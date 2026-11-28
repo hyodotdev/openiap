@@ -1,8 +1,9 @@
 import { createMiddleware } from "hono/factory";
 
-import { isSessionProjectKey } from "../../../convex/utils/helpers";
-
-const MAX_API_KEY_LENGTH = 128;
+import {
+  isSessionProjectKey,
+  MAX_API_KEY_LENGTH,
+} from "../../../convex/utils/helpers";
 
 function isValidApiKeyLength(apiKey: string): boolean {
   return apiKey.length <= MAX_API_KEY_LENGTH;

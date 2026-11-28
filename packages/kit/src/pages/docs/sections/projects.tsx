@@ -130,6 +130,12 @@ export default function ProjectsPage() {
         Regeneration preserves the key type.
       </p>
       <p>
+        The tab also shows when each key last handled a request. Revoke keys
+        nothing uses, and treat use you do not expect as a sign the key leaked.
+        Revoking or regenerating a key is final: a revoked key cannot be
+        switched back on, so create a new one instead.
+      </p>
+      <p>
         Extra keys are not separate environments. Every key on the same project
         reads and writes the same purchase log, subscription state, user
         bindings, and entitlement results. If staging and production need
@@ -139,7 +145,7 @@ export default function ProjectsPage() {
         and account reads.
       </p>
       <div className="my-4 overflow-x-auto rounded-lg border border-border">
-        <table className="min-w-[46rem] w-full text-sm">
+        <table className="min-w-184 w-full text-sm">
           <thead className="bg-muted/40">
             <tr>
               <th className="px-3 py-2 text-left font-medium">Key type</th>

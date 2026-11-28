@@ -3,6 +3,8 @@ import { MutationCtx, QueryCtx } from "../_generated/server";
 import { ConvexError } from "convex/values";
 import { sha256Hex } from "../utils/sha256";
 
+import { MAX_API_KEY_NAME_LENGTH } from "../utils/helpers";
+
 export type ApiKeyType = "publishable" | "secret";
 export type ApiKeyAccess = "client" | "admin";
 
@@ -27,6 +29,15 @@ export function assertApiKeyAccess(
     message:
       "This operation requires a secret admin key. Publishable mobile keys cannot access administrative operations.",
   });
+}
+
+const REGENERATED_SUFFIX = " (Regenerated)";
+
+/** The name a regenerated key takes: one suffix, within the name limit. */
+export function regeneratedKeyName(name: string): string {
+  if (name.endsWith(REGENERATED_SUFFIX)) return name;
+  const room = MAX_API_KEY_NAME_LENGTH - REGENERATED_SUFFIX.length;
+  return `${name.slice(0, room)}${REGENERATED_SUFFIX}`;
 }
 
 export async function hashApiKeyForStorage(apiKey: string): Promise<string> {

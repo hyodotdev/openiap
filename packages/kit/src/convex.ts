@@ -5,3 +5,7 @@ export { api } from "../convex/_generated/api";
 export type { Id, Doc } from "../convex/_generated/dataModel";
 export { HarmonizedPurchaseState } from "../convex/purchases/purchaseState";
 export { isValidState } from "../convex/purchases/shared";
+export {
+  MAX_API_KEY_DESCRIPTION_LENGTH,
+  MAX_API_KEY_NAME_LENGTH,
+} from "../convex/utils/helpers";

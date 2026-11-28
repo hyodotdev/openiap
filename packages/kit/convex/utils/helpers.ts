@@ -19,6 +19,15 @@ export function validateEmail(email: string): boolean {
   return emailRegex.test(email);
 }
 
+/** Longer credentials are rejected before any lookup or hashing. */
+export const MAX_API_KEY_LENGTH = 128;
+
+export const MAX_API_KEY_NAME_LENGTH = 100;
+export const MAX_API_KEY_DESCRIPTION_LENGTH = 500;
+
+/** Last-used stamps are rewritten at most this often. */
+export const USE_RECORD_INTERVAL_MS = 10 * 60 * 1000;
+
 export const SESSION_PROJECT_PREFIX = "session-project:";
 
 /** A CLI session's project pointer, which is not a key. */

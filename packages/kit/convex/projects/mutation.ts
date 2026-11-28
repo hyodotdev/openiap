@@ -15,7 +15,11 @@ import {
   DEFAULT_REPORTING_CURRENCY,
   normalizeReportingCurrency,
 } from "../utils/currency";
-import { apiKeyStorageFields, getApiKeyByKey } from "../apiKeys/helpers";
+import {
+  apiKeyStorageFields,
+  getApiKeyByKey,
+  regeneratedKeyName,
+} from "../apiKeys/helpers";
 
 const projectPlatformValidator = v.union(
   v.literal("react-native"),
@@ -602,7 +606,7 @@ export const regenerateApiKey = mutation({
       projectId: project._id,
       organizationId: project.organizationId,
       ...apiKeyFields,
-      name: "Default Production Key (Regenerated)",
+      name: regeneratedKeyName("Default Production Key"),
       description: "Regenerated through the legacy project API",
       keyType: "publishable",
       permissions: undefined,

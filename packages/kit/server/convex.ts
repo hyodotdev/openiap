@@ -1,7 +1,9 @@
 import { ConvexHttpClient } from "convex/browser";
 import { ConvexError } from "convex/values";
 import * as v from "valibot";
+import { api } from "@/convex";
 import { APP_ERROR_SCOPE } from "../convex/utils/errors";
+import { createApiKeyUseRecorder } from "./apiKeyUse";
 
 export function resolveServerConvexUrl(
   env: Readonly<Record<string, string | undefined>> = process.env,
@@ -26,7 +28,47 @@ export function resolveServerConvexUrl(
 // checkout writes VITE_CONVEX_URL, so keep that standard CLI value as the
 // final local-development fallback.
 const convexUrl = resolveServerConvexUrl();
-export const client = new ConvexHttpClient(convexUrl);
+const convex = new ConvexHttpClient(convexUrl);
+
+const noteApiKeyUse = createApiKeyUseRecorder((apiKey) =>
+  convex.mutation(
+    api.apiKeys.mutation.markUsed,
+    { apiKey },
+    { skipQueue: true },
+  ),
+);
+
+/**
+ * Adapts a Convex HTTP client to a server shared by every request:
+ *
+ * - Mutations skip the client's queue. It runs one mutation at a time, so one
+ *   slow write would hold up every other request on this machine.
+ * - A call that succeeds with an `apiKey` argument notes the key's use. Every
+ *   key-authenticated route passes its key to Convex that way, which makes the
+ *   client the one place that sees them all.
+ */
+export function sharedServerClient<Client extends object>(
+  target: Client,
+  note: (apiKey: unknown) => void,
+): Client {
+  return new Proxy(target, {
+    get(_, property) {
+      const member: unknown = Reflect.get(target, property);
+      if (typeof member !== "function") return member;
+      const call = member as (...args: unknown[]) => unknown;
+      if (!["query", "mutation", "action"].includes(String(property)))
+        return call.bind(target);
+      return async (...args: unknown[]) => {
+        if (property === "mutation") args[2] ??= { skipQueue: true };
+        const result = await call.apply(target, args);
+        note((args[1] as { apiKey?: unknown } | undefined)?.apiKey);
+        return result;
+      };
+    },
+  });
+}
+
+export const client = sharedServerClient(convex, noteApiKeyUse);
 
 interface ApiError {
   code: string;

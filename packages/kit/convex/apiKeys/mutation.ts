@@ -3,15 +3,49 @@ import { assertCliScope } from "../cli/scope";
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { generateApiKey } from "../utils/helpers";
+import {
+  generateApiKey,
+  MAX_API_KEY_DESCRIPTION_LENGTH,
+  MAX_API_KEY_LENGTH,
+  MAX_API_KEY_NAME_LENGTH,
+  USE_RECORD_INTERVAL_MS,
+} from "../utils/helpers";
 import { getProjectById } from "../projects/helpers";
-import { apiKeyStorageFields } from "./helpers";
+import {
+  apiKeyStorageFields,
+  getApiKeyByKey,
+  regeneratedKeyName,
+} from "./helpers";
 import type { Doc } from "../_generated/dataModel";
 
 const apiKeyTypeValidator = v.union(
   v.literal("publishable"),
   v.literal("secret"),
 );
+
+// The server throttles by its own clock, so a stamp slightly under the
+// interval old still counts as due.
+const USE_RECORD_SKEW_MS = 60 * 1000;
+
+// Labels are stored and listed as given, so bound them at the boundary.
+function assertKeyLabels(name?: string, description?: string): void {
+  if (
+    name !== undefined &&
+    (!name.trim() || name.length > MAX_API_KEY_NAME_LENGTH)
+  )
+    throw createError(
+      ErrorCode.INVALID_INPUT,
+      `API key name must be 1 to ${MAX_API_KEY_NAME_LENGTH} characters`,
+    );
+  if (
+    description !== undefined &&
+    description.length > MAX_API_KEY_DESCRIPTION_LENGTH
+  )
+    throw createError(
+      ErrorCode.INVALID_INPUT,
+      `API key description must be at most ${MAX_API_KEY_DESCRIPTION_LENGTH} characters`,
+    );
+}
 
 // Create a new API key for a project
 export const create = mutation({
@@ -48,6 +82,7 @@ export const create = mutation({
         "Insufficient permissions to create API keys",
       );
     }
+    assertKeyLabels(args.name, args.description);
 
     // Generate a new API key
     const apiKey = generateApiKey(args.keyType);
@@ -126,6 +161,14 @@ export const update = mutation({
         "Insufficient permissions to update API keys",
       );
     }
+    assertKeyLabels(args.name, args.description);
+    // Revocation is final: a revoked or regenerated key may have leaked, so a
+    // flag flip must not bring it back.
+    if (args.isActive === true && !apiKey.isActive)
+      throw createError(
+        ErrorCode.INVALID_INPUT,
+        "A revoked API key cannot be reactivated. Create a new key instead.",
+      );
 
     // Prepare update object
     const updates: Partial<Doc<"apiKeys">> = {
@@ -303,6 +346,7 @@ export const regenerate = mutation({
     const newApiKey = generateApiKey(keyType);
     const storageFields = await apiKeyStorageFields(newApiKey, keyType);
     const now = Date.now();
+    const name = regeneratedKeyName(oldApiKey.name);
     if (project.legacyApiKeyFallbackDisabledAt === undefined) {
       await ctx.db.patch(project._id, {
         legacyApiKeyFallbackDisabledAt: now,
@@ -321,7 +365,7 @@ export const regenerate = mutation({
       projectId: oldApiKey.projectId,
       organizationId: oldApiKey.organizationId,
       ...storageFields,
-      name: `${oldApiKey.name} (Regenerated)`,
+      name,
       description: oldApiKey.description,
       keyType,
       permissions: oldApiKey.permissions,
@@ -337,9 +381,30 @@ export const regenerate = mutation({
     return {
       _id: newKeyId,
       key: newApiKey, // Full key returned only once
-      name: `${oldApiKey.name} (Regenerated)`,
+      name,
       keyType,
       createdAt: now,
     };
+  },
+});
+
+/**
+ * Records API traffic on a key, about every ten minutes, for the dashboard.
+ * The key is the credential: the server calls this after a call that carried
+ * it succeeded, and an unknown or inactive key changes nothing.
+ */
+export const markUsed = mutation({
+  args: { apiKey: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { apiKey }) => {
+    if (apiKey.length > MAX_API_KEY_LENGTH) return null;
+    const row = await getApiKeyByKey(ctx, apiKey);
+    const now = Date.now();
+    if (
+      row?.isActive &&
+      now - (row.lastUsedAt ?? 0) >= USE_RECORD_INTERVAL_MS - USE_RECORD_SKEW_MS
+    )
+      await ctx.db.patch(row._id, { lastUsedAt: now });
+    return null;
   },
 });

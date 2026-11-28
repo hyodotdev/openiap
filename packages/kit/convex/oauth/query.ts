@@ -2,9 +2,9 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { query } from "../_generated/server";
 import { assertCliScope } from "../cli/scope";
+import { USE_RECORD_INTERVAL_MS } from "../utils/helpers";
 import {
   MAX_GRANTS_PER_PROJECT,
-  USE_RECORD_INTERVAL_MS,
   adminProject,
   assertOauthServer,
   grantByAccessToken,

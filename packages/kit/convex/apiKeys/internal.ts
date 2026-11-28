@@ -66,30 +66,6 @@ export const validateApiKey = internalQuery({
   },
 });
 
-// Internal mutation to update API key usage statistics
-export const updateUsageStats = internalMutation({
-  args: {
-    keyId: v.optional(v.id("apiKeys")), // Optional because legacy keys don't have IDs
-    apiKey: v.optional(v.string()), // For legacy keys
-  },
-  handler: async (ctx, args) => {
-    if (args.keyId) {
-      // Update usage stats for new API key
-      const apiKey = await ctx.db.get(args.keyId);
-      if (!apiKey) {
-        return;
-      }
-
-      await ctx.db.patch(args.keyId, {
-        lastUsedAt: Date.now(),
-        usageCount: (apiKey.usageCount || 0) + 1,
-        updatedAt: Date.now(),
-      });
-    }
-    // For legacy keys, we don't track usage stats
-  },
-});
-
 // Internal mutation to migrate a project from legacy API key to new system
 export const migrateProjectApiKey = internalMutation({
   args: {
