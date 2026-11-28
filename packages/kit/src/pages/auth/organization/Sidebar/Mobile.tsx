@@ -111,10 +111,10 @@ export function MobileSidebar({
             void onSelectOrganization(org);
           }}
         >
-          <span className="block text-sm font-medium text-foreground break-words">
+          <span className="block text-sm font-medium text-foreground wrap-break-word">
             {org.name}
           </span>
-          <span className="block text-xs text-muted-foreground break-words">
+          <span className="block text-xs text-muted-foreground wrap-break-word">
             {org.slug === orgSlug ? "Current" : org.slug}
           </span>
         </button>
@@ -197,7 +197,7 @@ export function MobileSidebar({
                     : "text-muted-foreground hover:bg-muted"
                 }`}
               >
-                <Icon className="w-4 h-4 flex-shrink-0" />
+                <Icon className="w-4 h-4 shrink-0" />
                 <span className="flex-1 text-left">{item.title}</span>
                 {item.badge && (
                   <span className="px-2 py-0.5 text-xs bg-primary/10 text-primary rounded font-medium">
@@ -216,14 +216,14 @@ export function MobileSidebar({
               onClick={handleDocsClick}
               className="w-full flex items-center gap-3 px-3 py-2 rounded-md text-sm text-muted-foreground hover:bg-muted transition-colors"
             >
-              <FileText className="w-4 h-4 flex-shrink-0" />
+              <FileText className="w-4 h-4 shrink-0" />
               <span className="font-medium">{docsLabel}</span>
             </button>
             <button
               onClick={handleSupportClick}
               className="w-full flex items-center gap-3 px-3 py-2 rounded-md text-sm text-muted-foreground hover:bg-muted transition-colors"
             >
-              <LifeBuoy className="w-4 h-4 flex-shrink-0" />
+              <LifeBuoy className="w-4 h-4 shrink-0" />
               <span className="font-medium">{supportLabel}</span>
             </button>
           </div>
@@ -238,7 +238,7 @@ export function MobileSidebar({
             }}
             className="w-full flex items-center gap-3 px-3 py-2 rounded hover:bg-muted transition-colors"
           >
-            <div className="w-8 h-8 bg-muted rounded-full flex items-center justify-center flex-shrink-0">
+            <div className="w-8 h-8 bg-muted rounded-full flex items-center justify-center shrink-0">
               <User className="w-4 h-4 text-muted-foreground" />
             </div>
             <div className="flex-1 min-w-0 text-left">

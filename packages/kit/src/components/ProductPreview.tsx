@@ -98,7 +98,7 @@ export function ProductPreview() {
       {/* Visual only: the table keeps its real markup but takes no input. */}
       <div inert aria-hidden="true" className="relative">
         {/* On narrow screens the table runs past the edge; fade it out there. */}
-        <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-24 bg-gradient-to-l from-card to-transparent xl:hidden" />
+        <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-24 bg-linear-to-l from-card to-transparent xl:hidden" />
         <nav className="flex overflow-hidden border-b border-border px-3">
           {TABS.map(({ label, icon: Icon }, index) => (
             <span

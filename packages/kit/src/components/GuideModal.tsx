@@ -59,8 +59,8 @@ export function GuideModal({
 
   return createPortal(
     <>
-      <div className="fixed inset-0 z-[9998] bg-black/70" onClick={onClose} />
-      <div className="fixed inset-0 z-[9999] overflow-y-auto pointer-events-none">
+      <div className="fixed inset-0 z-9998 bg-black/70" onClick={onClose} />
+      <div className="fixed inset-0 z-9999 overflow-y-auto pointer-events-none">
         <div className="flex min-h-full items-center justify-center p-4">
           <div className="relative w-full max-w-4xl bg-popover rounded-xl shadow-2xl border border-border pointer-events-auto">
             <div className="flex items-center justify-between p-4 border-b border-border">

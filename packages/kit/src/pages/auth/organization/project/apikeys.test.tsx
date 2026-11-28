@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => {
       keyType: "publishable",
       isActive: true,
       createdAt: Date.UTC(2026, 9, 1),
+      lastUsedAt: Date.UTC(2026, 10, 28, 9),
     },
     {
       _id: "key_revoked",
@@ -62,6 +63,8 @@ vi.mock("@/lib/mixpanel", () => ({
   trackEvent: vi.fn(),
 }));
 vi.mock("@/convex", () => ({
+  MAX_API_KEY_NAME_LENGTH: 100,
+  MAX_API_KEY_DESCRIPTION_LENGTH: 500,
   api: {
     organizations: { query: { getOrganizationBySlug: "org" } },
     projects: { query: { getProjectByOrgAndSlug: "project" } },
@@ -106,6 +109,20 @@ describe("API Keys page", () => {
     expect(table.className).toMatch(/\bhidden\b.*\bxl:table\b/);
     expect(list.className).toContain("xl:hidden");
   });
+
+  it.each(["table", "list"] as const)(
+    "shows when each key was last used in the %s",
+    (layout) => {
+      render(<ApiKeys />);
+      const view = within(screen.getByRole(layout));
+      const used = new Date(Date.UTC(2026, 10, 28, 9));
+      expect(
+        view.getByText(used.toLocaleDateString(), { selector: "time[title]" }),
+      ).toBeTruthy();
+      // A key with no stamp is not called unused: recording began later.
+      expect(view.getByText("No use recorded")).toBeTruthy();
+    },
+  );
 
   it.each(["table", "list"] as const)(
     "revokes only the confirmed key from the %s",

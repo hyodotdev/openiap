@@ -25,11 +25,36 @@ const RELEASES: ReleaseEntry[] = [
   {
     id: "week-2026-11-23",
     weekStart: "2026-11-23",
-    date: "2026-11-26",
-    pullRequests: [629, 630, 631, 632, 633],
+    date: "2026-11-29",
+    pullRequests: [629, 630, 631, 632, 633, 635],
     tagline:
-      "Claude and ChatGPT connect to a project with a GitHub sign-in, the dashboard tells sandbox purchases from production ones, product API mistakes answer with documented errors instead of 500, and the IAPKit runtime image gets a security update.",
+      "Claude and ChatGPT connect to a project with a GitHub sign-in, the dashboard tells sandbox purchases from production ones, API keys get safer with final revocation and a last-used time, product API mistakes answer with documented errors instead of 500, and the IAPKit runtime image gets a security update.",
     items: [
+      {
+        kind: "security",
+        topic: "API keys",
+        text: "Revoking or regenerating an API key is final. The dashboard never offered a way back, but the key update call, which the CLI's keys update command uses, could switch a revoked key on again; it now refuses. Create a new key instead.",
+      },
+      {
+        kind: "security",
+        topic: "API keys",
+        text: "The API keys page shows when each key last handled a request, updated about every ten minutes, so you can revoke keys nothing uses and notice use you did not expect. Recording starts with this release: a key not used since shows No use recorded.",
+      },
+      {
+        kind: "security",
+        topic: "API keys",
+        text: "Key names are limited to 100 characters and descriptions to 500, and regenerating a key again no longer stacks another (Regenerated) on its name.",
+      },
+      {
+        kind: "fix",
+        topic: "Dashboard",
+        text: "A long unbroken store error on the Orders page and a long product ID in the product sync failure list now wrap inside their cards instead of spilling out or hiding Dismiss.",
+      },
+      {
+        kind: "security",
+        topic: "Request isolation",
+        text: "One caller's slow write can no longer hold up other projects. Each server sent its writes one at a time, so a large product save delayed every other write on it, including SDK user binding.",
+      },
       {
         kind: "security",
         topic: "Runtime image",

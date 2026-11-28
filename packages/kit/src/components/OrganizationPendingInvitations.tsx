@@ -36,7 +36,7 @@ export function OrganizationPendingInvitations({
       <h3 className="font-medium">Pending invitations</h3>
       {results.map((invitation) => (
         <div key={invitation._id} className="contained-action-card">
-          <p className="min-w-0 break-words">
+          <p className="min-w-0 wrap-break-word">
             {invitation.email} — {invitation.role}
           </p>
           <button

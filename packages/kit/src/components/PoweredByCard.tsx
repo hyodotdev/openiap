@@ -28,16 +28,18 @@ export function PoweredByCard({
         <img
           src={imageSrc}
           alt={imageAlt}
-          className="w-16 h-16 rounded-lg flex-shrink-0"
+          className="w-16 h-16 rounded-lg shrink-0"
         />
         <div className="min-w-0">
-          <h3 className="text-xl font-semibold text-foreground group-hover:text-accent transition-colors break-words">
+          <h3 className="text-xl font-semibold text-foreground group-hover:text-accent transition-colors wrap-break-word">
             {name}
           </h3>
           <p className="text-sm text-muted-foreground">{subtitle}</p>
         </div>
       </div>
-      <p className="text-muted-foreground mb-4 break-words">{description}</p>
+      <p className="text-muted-foreground mb-4 wrap-break-word">
+        {description}
+      </p>
       <div className="flex items-center gap-4">
         <a
           href={documentationUrl}

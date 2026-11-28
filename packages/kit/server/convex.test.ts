@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ConvexError } from "convex/values";
 import { ErrorCode, createError } from "../convex/utils/errors";
 import {
@@ -8,7 +8,65 @@ import {
 
 process.env.VITE_KIT_CONVEX_URL ??= "https://placeholder.convex.cloud";
 
-const { handleConvexError, resolveServerConvexUrl } = await import("./convex");
+const { handleConvexError, sharedServerClient, resolveServerConvexUrl } =
+  await import("./convex");
+
+describe("sharedServerClient", () => {
+  function wrapped() {
+    const note = vi.fn();
+    const target = {
+      url: "https://example.convex.cloud",
+      query: vi.fn(async (_reference: string, args?: object) => args ?? null),
+      mutation: vi.fn(async (..._args: unknown[]) => null),
+      action: vi.fn(async () => {
+        throw new Error("rejected");
+      }),
+      setAuth(this: unknown) {
+        return this;
+      },
+    };
+    return { client: sharedServerClient(target, note), note, target };
+  }
+
+  it("notes the key of a call that succeeds", async () => {
+    const { client, note } = wrapped();
+
+    await expect(client.query("fn", { apiKey: "key" })).resolves.toEqual({
+      apiKey: "key",
+    });
+
+    expect(note).toHaveBeenCalledExactlyOnceWith("key");
+  });
+
+  it("notes nothing for a call that fails", async () => {
+    const { client, note } = wrapped();
+
+    await expect(client.action()).rejects.toThrow("rejected");
+
+    expect(note).not.toHaveBeenCalled();
+  });
+
+  it("sends mutations past the client's queue unless the caller chose", async () => {
+    const { client, target } = wrapped();
+
+    await client.mutation("fn", { name: "a" });
+    await client.mutation("fn");
+    await client.mutation("fn", {}, { skipQueue: false });
+
+    expect(target.mutation.mock.calls).toEqual([
+      ["fn", { name: "a" }, { skipQueue: true }],
+      ["fn", undefined, { skipQueue: true }],
+      ["fn", {}, { skipQueue: false }],
+    ]);
+  });
+
+  it("leaves other members bound to the client", () => {
+    const { client, target } = wrapped();
+
+    expect(client.url).toBe(target.url);
+    expect(client.setAuth()).toBe(target);
+  });
+});
 
 describe("resolveServerConvexUrl", () => {
   it("uses the Convex CLI variable for local development", () => {

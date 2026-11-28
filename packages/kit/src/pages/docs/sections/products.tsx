@@ -103,7 +103,7 @@ export default function ProductsPage() {
         different part of each request:
       </p>
       <div className="my-4 overflow-x-auto rounded-lg border border-border">
-        <table className="min-w-[42rem] w-full text-sm">
+        <table className="min-w-2xl w-full text-sm">
           <thead className="bg-muted/40">
             <tr>
               <th scope="col" className="px-3 py-2 text-left font-medium">
@@ -288,7 +288,7 @@ curl "https://kit.openiap.dev/v1/products/sync/jobs/<jobId>" \\
       </CodeBlock>
       <p>The catalog and sync routes, all with a secret key:</p>
       <div className="my-4 overflow-x-auto rounded-lg border border-border">
-        <table className="min-w-[36rem] w-full text-sm">
+        <table className="min-w-xl w-full text-sm">
           <thead className="bg-muted/40">
             <tr>
               <th scope="col" className="px-3 py-2 text-left font-medium">
@@ -365,7 +365,7 @@ curl "https://kit.openiap.dev/v1/products/sync/jobs/<jobId>" \\
         takes <code>?platform=IOS|Android</code> and a secret key:
       </p>
       <div className="my-4 overflow-x-auto rounded-lg border border-border">
-        <table className="min-w-[36rem] w-full text-sm">
+        <table className="min-w-xl w-full text-sm">
           <thead className="bg-muted/40">
             <tr>
               <th scope="col" className="px-3 py-2 text-left font-medium">

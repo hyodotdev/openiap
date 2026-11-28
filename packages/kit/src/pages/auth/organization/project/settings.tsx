@@ -1472,7 +1472,7 @@ export default function ProjectSettings() {
                         {showIosP8Requirement ? (
                           <div className="mt-3 p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-lg">
                             <div className="flex items-start gap-2">
-                              <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 mt-0.5 flex-shrink-0" />
+                              <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
                               <div className="space-y-1">
                                 <p className="text-sm font-medium text-amber-900 dark:text-amber-100">
                                   {"App Store Connect key missing"}
@@ -1488,7 +1488,7 @@ export default function ProjectSettings() {
                         ) : (
                           <div className="mt-3 p-3 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-lg">
                             <div className="flex items-start gap-2">
-                              <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 mt-0.5 flex-shrink-0" />
+                              <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
                               <div className="space-y-2">
                                 <p className="text-sm font-medium text-blue-900 dark:text-blue-200">
                                   {
@@ -2115,7 +2115,7 @@ export default function ProjectSettings() {
                         <span className="text-sm font-medium block">
                           {"Enable Meta Horizon (Quest / VR)"}
                         </span>
-                        <span className="text-sm text-muted-foreground block mt-1 break-words">
+                        <span className="text-sm text-muted-foreground block mt-1 wrap-break-word">
                           {
                             "Meta's billing SDK is Google-Play-compatible, but server verification goes through the Meta Graph API with its own credentials."
                           }
@@ -2142,7 +2142,7 @@ export default function ProjectSettings() {
                             onChange={(e) => setHorizonAppId(e.target.value)}
                             className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                           />
-                          <p className="text-sm text-muted-foreground mt-1 break-words">
+                          <p className="text-sm text-muted-foreground mt-1 wrap-break-word">
                             {
                               "Numeric ID from the Meta Developer Dashboard (6–20 digits)."
                             }
@@ -2203,7 +2203,7 @@ export default function ProjectSettings() {
                               className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary"
                             />
                           )}
-                          <p className="text-sm text-muted-foreground mt-1 break-words">
+                          <p className="text-sm text-muted-foreground mt-1 wrap-break-word">
                             {
                               "App Secret from the Meta Developer Dashboard. The IAPKit server combines it with the App ID as OC|APP_ID|APP_SECRET for each verify call — treat it like a password."
                             }
@@ -2270,7 +2270,7 @@ export default function ProjectSettings() {
                         <span className="text-sm font-medium block">
                           {"Allow Amazon App Tester / RVS Cloud Sandbox"}
                         </span>
-                        <span className="text-sm text-muted-foreground block mt-1 break-words">
+                        <span className="text-sm text-muted-foreground block mt-1 wrap-break-word">
                           {
                             "Enable only for App Tester receipts. Cloud Sandbox does not prove production validity."
                           }
@@ -2336,7 +2336,7 @@ export default function ProjectSettings() {
                           className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary"
                         />
                       )}
-                      <p className="text-sm text-muted-foreground mt-1 break-words">
+                      <p className="text-sm text-muted-foreground mt-1 wrap-break-word">
                         {
                           "Required for production and LAT. App Tester does not use this secret."
                         }

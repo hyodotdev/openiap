@@ -169,7 +169,7 @@ export function SiteHeader({ fullWidth = false }: { fullWidth?: boolean }) {
               renderNavItem(item, closeMobileMenu, "py-1"),
             )}
           </div>
-          <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4 [&>*]:w-full [&>*]:justify-center">
+          <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4 *:w-full *:justify-center">
             {renderAccountActions(closeMobileMenu)}
           </div>
         </nav>

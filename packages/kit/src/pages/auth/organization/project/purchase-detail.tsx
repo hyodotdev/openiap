@@ -72,7 +72,7 @@ function DetailSection({
             </dt>
             <dd
               className={cn(
-                "mt-1 text-sm text-foreground break-words",
+                "mt-1 text-sm text-foreground wrap-break-word",
                 item.monospace && "font-mono text-xs text-muted-foreground",
               )}
             >
@@ -194,7 +194,7 @@ export default function PurchaseDetail() {
         {
           label: "Request payload",
           value: requestPayload ? (
-            <pre className="whitespace-pre-wrap break-words text-xs text-muted-foreground">
+            <pre className="whitespace-pre-wrap wrap-break-word text-xs text-muted-foreground">
               {requestPayload}
             </pre>
           ) : undefined,

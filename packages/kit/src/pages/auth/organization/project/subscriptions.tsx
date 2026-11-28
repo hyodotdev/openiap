@@ -270,7 +270,7 @@ export default function ProjectSubscriptions() {
             size="sm"
             className="shrink flex-wrap"
           />
-          <div className="min-w-[9rem] flex-1 sm:w-56 sm:flex-none @4xl:ml-auto">
+          <div className="min-w-36 flex-1 sm:w-56 sm:flex-none @4xl:ml-auto">
             <Input
               aria-label="Filter by app user ID"
               className="w-full"
@@ -282,7 +282,7 @@ export default function ProjectSubscriptions() {
           </div>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-sm">
+          <table className="w-full min-w-180 text-sm">
             <thead className="bg-muted/40 text-xs uppercase text-muted-foreground">
               <tr>
                 <th className="px-4 py-2 text-left">User</th>

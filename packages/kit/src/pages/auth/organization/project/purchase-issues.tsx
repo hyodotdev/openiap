@@ -154,7 +154,7 @@ export default function PurchaseIssues() {
         </p>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-border">
-          <table className="w-full min-w-[64rem] text-sm">
+          <table className="w-full min-w-5xl text-sm">
             <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
               <tr>
                 <th className="px-3 py-2 font-medium">{"Cause"}</th>

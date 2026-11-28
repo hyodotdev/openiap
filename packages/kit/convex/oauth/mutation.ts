@@ -3,7 +3,7 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import { mutation } from "../_generated/server";
 import { assertCliScope } from "../cli/scope";
-import { randomHex } from "../utils/helpers";
+import { randomHex, USE_RECORD_INTERVAL_MS } from "../utils/helpers";
 import { sha256Hex } from "../utils/sha256";
 import {
   type OauthScope,
@@ -16,7 +16,6 @@ import {
   ACCESS_TTL_MS,
   CODE_TTL_MS,
   REFRESH_RETRY_MS,
-  USE_RECORD_INTERVAL_MS,
   adminProject,
   assertOauthServer,
   makeRoomForGrant,

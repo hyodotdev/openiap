@@ -170,7 +170,7 @@ export default function WebhookDeliveries() {
                     {`${delivery.attemptHistory.length} recent attempts`}
                   </summary>
                   <div className="mt-2 overflow-x-auto">
-                    <table className="w-full min-w-[420px]">
+                    <table className="w-full min-w-105">
                       <thead className="text-muted-foreground">
                         <tr>
                           <th className="py-1 pr-3 text-left">{"Time"}</th>

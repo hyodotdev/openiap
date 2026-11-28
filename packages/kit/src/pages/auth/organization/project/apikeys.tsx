@@ -2,7 +2,12 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation } from "convex/react";
 import { ConnectedApps } from "./ConnectedApps";
-import { api, Id } from "@/convex";
+import {
+  api,
+  Id,
+  MAX_API_KEY_DESCRIPTION_LENGTH,
+  MAX_API_KEY_NAME_LENGTH,
+} from "@/convex";
 import { toast } from "sonner";
 import {
   Key,
@@ -31,6 +36,7 @@ interface ApiKeyRow {
   keyType: "publishable" | "secret";
   isActive: boolean;
   createdAt: number;
+  lastUsedAt?: number;
 }
 
 interface ApiKeyCreateInput {
@@ -126,6 +132,27 @@ function KeyCreatedDate({
   );
 }
 
+// Recording began with this field, so an unset stamp is not proof of no use.
+function KeyLastUsed({
+  lastUsedAt,
+}: {
+  lastUsedAt?: number;
+}): React.JSX.Element {
+  const className = "whitespace-nowrap text-xs text-muted-foreground";
+  if (lastUsedAt === undefined)
+    return <span className={className}>{"No use recorded"}</span>;
+  const date = new Date(lastUsedAt);
+  return (
+    <time
+      dateTime={date.toISOString()}
+      title={date.toLocaleString()}
+      className={className}
+    >
+      {date.toLocaleDateString()}
+    </time>
+  );
+}
+
 const HEADER_CELL =
   "px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide";
 
@@ -154,6 +181,9 @@ function ApiKeyTable({
           </th>
           <th scope="col" className={`w-32 ${HEADER_CELL}`}>
             {"Created"}
+          </th>
+          <th scope="col" className={`w-36 ${HEADER_CELL}`}>
+            {"Last used"}
           </th>
           <th scope="col" className={`w-28 ${HEADER_CELL} text-right`}>
             {"Actions"}
@@ -187,6 +217,9 @@ function ApiKeyTable({
             </td>
             <td className="px-4 py-3 align-middle">
               <KeyCreatedDate createdAt={apiKey.createdAt} />
+            </td>
+            <td className="px-4 py-3 align-middle">
+              <KeyLastUsed lastUsedAt={apiKey.lastUsedAt} />
             </td>
             <td className="px-4 py-3 text-right align-middle">
               {apiKey.isActive ? (
@@ -270,6 +303,14 @@ function ApiKeyList({
               </dt>
               <dd>
                 <KeyCreatedDate createdAt={apiKey.createdAt} />
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 sm:block">
+              <dt className="text-muted-foreground sm:mb-1 sm:text-xs">
+                {"Last used"}
+              </dt>
+              <dd>
+                <KeyLastUsed lastUsedAt={apiKey.lastUsedAt} />
               </dd>
             </div>
           </dl>
@@ -423,6 +464,7 @@ function ApiKeysContent({
                 onChange={(e) => setKeyName(e.target.value)}
                 className="input"
                 placeholder={"e.g., Production Server Key"}
+                maxLength={MAX_API_KEY_NAME_LENGTH}
                 required
               />
             </div>
@@ -440,6 +482,7 @@ function ApiKeysContent({
                 onChange={(e) => setKeyDescription(e.target.value)}
                 className="input h-auto"
                 placeholder={"Optional description for this API key"}
+                maxLength={MAX_API_KEY_DESCRIPTION_LENGTH}
                 rows={2}
               />
             </div>
@@ -615,6 +658,7 @@ export default function ApiKeys(): React.JSX.Element {
       keyType: apiKey.keyType ?? "publishable",
       isActive: apiKey.isActive,
       createdAt: apiKey.createdAt,
+      lastUsedAt: apiKey.lastUsedAt,
     }),
   );
 

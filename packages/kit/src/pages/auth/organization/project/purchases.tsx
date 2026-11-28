@@ -35,7 +35,7 @@ interface OutletContext {
 }
 
 // Two to a row on a phone, natural width from `sm`.
-const FILTER_CONTROL = "min-w-[9rem] flex-1 sm:w-40 sm:flex-none";
+const FILTER_CONTROL = "min-w-36 flex-1 sm:w-40 sm:flex-none";
 
 export default function ProjectPurchases() {
   const PAGE_SIZE = 25;

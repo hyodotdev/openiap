@@ -8,7 +8,6 @@ import { hmacSha256Hex, sha256Hex, verifyHmacSha256Hex } from "../utils/sha256";
 export const CODE_TTL_MS = 60 * 1000;
 export const ACCESS_TTL_MS = 60 * 60 * 1000;
 export const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-export const USE_RECORD_INTERVAL_MS = 10 * 60 * 1000;
 export const REFRESH_RETRY_MS = 60 * 1000;
 // Bound what removing a member and listing a project's connections read.
 export const MAX_GRANTS_PER_USER = 50;
