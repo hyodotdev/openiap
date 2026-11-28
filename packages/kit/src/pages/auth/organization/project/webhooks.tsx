@@ -540,7 +540,7 @@ function CommerceDestinations({
                 {destination.enabled ? "Enabled" : "Disabled"} ·{" "}
                 {destination.consecutiveFailures} consecutive failures
               </div>
-              <div className="break-words text-muted-foreground">
+              <div className="wrap-break-word text-muted-foreground">
                 {destination.eventTypes?.length
                   ? destination.eventTypes.join(", ")
                   : "All events"}

@@ -26,7 +26,7 @@ export function DocsScreenshot({
   return (
     <figure className="mx-auto my-6" style={{ maxWidth }}>
       {failed ? (
-        <div className="flex aspect-[16/9] items-center justify-center rounded-lg border border-dashed border-border bg-muted/20 text-sm text-muted-foreground">
+        <div className="flex aspect-video items-center justify-center rounded-lg border border-dashed border-border bg-muted/20 text-sm text-muted-foreground">
           <ImageOff className="mr-2 h-4 w-4" />
           Screenshot pending
         </div>

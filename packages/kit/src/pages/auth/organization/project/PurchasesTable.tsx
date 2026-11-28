@@ -120,10 +120,7 @@ export function PurchasesTable({
         }
       >
         <table
-          className={cn(
-            "w-full text-sm",
-            variant === "preview" && "min-w-[68rem]",
-          )}
+          className={cn("w-full text-sm", variant === "preview" && "min-w-272")}
         >
           <thead className="text-xs uppercase text-muted-foreground border-b border-border">
             <tr className="text-left whitespace-nowrap">

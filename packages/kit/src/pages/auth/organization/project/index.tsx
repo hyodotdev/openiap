@@ -249,7 +249,7 @@ export default function ProjectIndex() {
             scrollbar, and tabs fade out at the edge they continue past. */}
         <div
           ref={tabScrollerRef}
-          className="no-scrollbar container max-w-7xl mx-auto px-4 overflow-x-auto overscroll-x-contain [mask-image:linear-gradient(to_right,transparent,black_1rem,black_calc(100%-1rem),transparent)]"
+          className="no-scrollbar container max-w-7xl mx-auto px-4 overflow-x-auto overscroll-x-contain mask-[linear-gradient(to_right,transparent,black_1rem,black_calc(100%-1rem),transparent)]"
         >
           <nav aria-label="Project sections" className="flex w-max min-w-full">
             {tabs.map((tab) => {

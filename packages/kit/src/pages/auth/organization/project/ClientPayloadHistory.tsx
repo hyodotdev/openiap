@@ -89,7 +89,7 @@ export function ClientPayloadHistory({
                   : ""}
               </span>
               {entry.note ? (
-                <span className="w-full min-w-0 break-words text-muted-foreground">
+                <span className="w-full min-w-0 wrap-break-word text-muted-foreground">
                   {entry.note}
                 </span>
               ) : null}

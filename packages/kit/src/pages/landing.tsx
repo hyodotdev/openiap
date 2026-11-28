@@ -108,7 +108,7 @@ function RoleDiagram() {
         </p>
       </div>
       <Connector label="sends the purchase" />
-      <div className="rounded-xl border-2 border-[var(--primary-600)] bg-card shadow-[0_24px_60px_-28px_rgba(58,37,31,0.55)]">
+      <div className="rounded-xl border-2 border-(--primary-600) bg-card shadow-[0_24px_60px_-28px_rgba(58,37,31,0.55)]">
         <div className="px-5 pt-5">
           <p className="text-xl font-bold tracking-tight text-foreground">
             {"IAPKit"}
@@ -117,7 +117,7 @@ function RoleDiagram() {
             href={COMMERCE_PROTOCOL_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-[var(--primary-700)] underline-offset-4 hover:underline dark:text-[var(--primary-300)]"
+            className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-(--primary-700) underline-offset-4 hover:underline dark:text-(--primary-300)"
           >
             {"Implements the OpenIAP Commerce Protocol"}
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -129,7 +129,7 @@ function RoleDiagram() {
               key={role.name}
               className="flex items-center gap-2 bg-card px-5 py-3 text-sm font-medium text-foreground"
             >
-              <span className="text-[var(--primary-600)]" aria-hidden="true">
+              <span className="text-(--primary-600)" aria-hidden="true">
                 {role.icon}
               </span>
               {role.name}
@@ -162,7 +162,7 @@ export default function LandingPage() {
       <section>
         <div className="container max-w-7xl mx-auto pt-16 md:pt-24">
           <div>
-            <h1 className="max-w-3xl text-[2.75rem] font-bold leading-[1.05] tracking-[-0.025em] text-foreground sm:text-6xl">
+            <h1 className="max-w-3xl text-[2.75rem] font-bold leading-[1.05] tracking-tight text-foreground sm:text-6xl">
               {"The open backend for in\u2011app purchases."}
             </h1>
             <p className="mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground sm:text-xl">
@@ -229,7 +229,7 @@ export default function LandingPage() {
             {CAPABILITIES.map((item) => (
               <li key={item.title} className="flex gap-4">
                 <span
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-secondary text-[var(--primary-700)] dark:text-[var(--primary-300)]"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-secondary text-(--primary-700) dark:text-(--primary-300)"
                   aria-hidden="true"
                 >
                   {item.icon}

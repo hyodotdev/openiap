@@ -607,7 +607,7 @@ export default function ProjectAnalytics() {
             className={SEGMENTS}
           />
           {metrics.productIds.length > 0 && (
-            <div className="min-w-[9rem] flex-1 sm:w-52 sm:flex-none">
+            <div className="min-w-36 flex-1 sm:w-52 sm:flex-none">
               <Select
                 aria-label="Product"
                 value={selectedProduct ?? undefined}
@@ -623,7 +623,7 @@ export default function ProjectAnalytics() {
             </div>
           )}
           {currencyOptions.length > 1 && (
-            <div className="min-w-[9rem] flex-1 sm:w-40 sm:flex-none">
+            <div className="min-w-36 flex-1 sm:w-40 sm:flex-none">
               {/* No allowClear: the chart needs exactly one currency. Other
                   currencies are for the chart only; totals stay in the
                   reporting currency. */}
@@ -1031,7 +1031,7 @@ function MetricCell({
         {value}
       </div>
       {detail && (
-        <p className="mt-1 break-words text-xs text-muted-foreground">
+        <p className="mt-1 wrap-break-word text-xs text-muted-foreground">
           {detail}
         </p>
       )}

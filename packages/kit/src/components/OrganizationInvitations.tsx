@@ -47,7 +47,7 @@ export function OrganizationInvitations() {
       </p>
       {results.map((invitation) => (
         <div key={invitation._id} className="contained-action-card">
-          <p className="min-w-0 break-words">
+          <p className="min-w-0 wrap-break-word">
             <strong>{invitation.organizationName}</strong>
             {" — "}
             {invitation.role}

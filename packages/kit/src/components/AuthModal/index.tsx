@@ -195,7 +195,7 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
 
         {error && (
           <div className="flex items-center gap-2 p-3 rounded-lg bg-destructive/10 text-destructive">
-            <AlertCircle className="h-4 w-4 flex-shrink-0" />
+            <AlertCircle className="h-4 w-4 shrink-0" />
             <p className="text-sm">{error}</p>
           </div>
         )}

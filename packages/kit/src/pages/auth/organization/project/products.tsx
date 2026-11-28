@@ -1336,7 +1336,7 @@ function ProductGroup({
         </div>
       ) : null}
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-sm">
+        <table className="w-full min-w-190 text-sm">
           <thead className="bg-muted/30 text-xs uppercase text-muted-foreground">
             <tr>
               <th scope="col" className="px-4 py-2 text-left">

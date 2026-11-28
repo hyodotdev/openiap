@@ -474,7 +474,7 @@ export default function ApiReferencePage() {
       </p>
 
       <div className="my-4 overflow-x-auto rounded-lg border border-border">
-        <table className="min-w-[42rem] w-full text-sm">
+        <table className="min-w-2xl w-full text-sm">
           <thead className="bg-muted/40">
             <tr>
               <th className="px-3 py-2 text-left font-medium">State</th>
@@ -560,7 +560,7 @@ export default function ApiReferencePage() {
         restore an old helper.
       </p>
       <div className="my-4 overflow-x-auto rounded-lg border border-border">
-        <table className="min-w-[42rem] w-full text-sm">
+        <table className="min-w-2xl w-full text-sm">
           <thead className="bg-muted/40">
             <tr>
               <th className="px-3 py-2 text-left font-medium">Endpoint</th>

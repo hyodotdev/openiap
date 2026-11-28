@@ -78,9 +78,7 @@ export function Badge({
       )}
     >
       {icon && (
-        <span className={cn("flex-shrink-0", iconSizeStyles[size])}>
-          {icon}
-        </span>
+        <span className={cn("shrink-0", iconSizeStyles[size])}>{icon}</span>
       )}
       {children}
     </span>

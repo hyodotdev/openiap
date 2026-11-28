@@ -20,7 +20,7 @@ export function ProductSyncFailureList({
       {failures.map((failure, index) => (
         <li
           key={`${failure.productId}:${failure.reason}:${index}`}
-          className="break-words"
+          className="wrap-break-word"
         >
           <span className="font-medium">{failure.productId}</span>
           {": "}

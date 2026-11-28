@@ -335,7 +335,7 @@ export function ProductClientPayloadDialog({
       <div className="space-y-5" aria-busy={isBusy || isLoading}>
         <div className="pr-8">
           <h2 className="text-lg font-semibold">Client payload</h2>
-          <p className="mt-1 min-w-0 break-words text-xs text-muted-foreground">
+          <p className="mt-1 min-w-0 wrap-break-word text-xs text-muted-foreground">
             <span className="break-all font-mono text-foreground">
               {selected.productId}
             </span>{" "}

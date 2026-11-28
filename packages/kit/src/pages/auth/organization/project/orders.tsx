@@ -213,7 +213,7 @@ function DetailField({
       </dt>
       <dd
         className={cn(
-          "mt-1 text-sm text-foreground break-words",
+          "mt-1 text-sm text-foreground wrap-break-word",
           monospace && "font-mono text-xs text-muted-foreground",
         )}
       >
@@ -231,7 +231,7 @@ function TechnicalNotice({ message }: { message: string }) {
   return (
     <div className="rounded-lg border border-blue-500/30 bg-blue-500/10 p-3 flex items-start gap-2 text-xs text-blue-700 dark:text-blue-200">
       <Info className="w-4 h-4 mt-0.5 shrink-0" />
-      <p className="leading-relaxed break-words">{message}</p>
+      <p className="leading-relaxed wrap-break-word">{message}</p>
     </div>
   );
 }
@@ -422,7 +422,9 @@ export default function ProjectOrders() {
             <p className="font-medium text-red-700 dark:text-red-300">
               {"Order lookup failed"}
             </p>
-            <p className="text-muted-foreground mt-1 break-words">{error}</p>
+            <p className="text-muted-foreground mt-1 wrap-break-word">
+              {error}
+            </p>
           </div>
         </div>
       )}
@@ -434,7 +436,7 @@ export default function ProjectOrders() {
             <p className="font-medium text-red-700 dark:text-red-300">
               {"Order not found"}
             </p>
-            <p className="text-sm text-muted-foreground mt-1 break-words">
+            <p className="text-sm text-muted-foreground mt-1 wrap-break-word">
               {`No ${STORE_LABELS[result.store]} order matches "${result.orderId}". `}
               {STORE_NOT_FOUND_HINTS[result.store]}
             </p>
@@ -614,7 +616,7 @@ export default function ProjectOrders() {
                 {"Raw store response"}
               </summary>
               <div className="border-t border-border p-5">
-                <pre className="whitespace-pre-wrap break-words font-mono text-xs text-muted-foreground">
+                <pre className="whitespace-pre-wrap wrap-break-word font-mono text-xs text-muted-foreground">
                   {formattedRaw}
                 </pre>
               </div>
@@ -627,7 +629,7 @@ export default function ProjectOrders() {
                 {"Raw subscription status"}
               </summary>
               <div className="border-t border-border p-5">
-                <pre className="whitespace-pre-wrap break-words font-mono text-xs text-muted-foreground">
+                <pre className="whitespace-pre-wrap wrap-break-word font-mono text-xs text-muted-foreground">
                   {formattedSubscriptionRaw}
                 </pre>
               </div>

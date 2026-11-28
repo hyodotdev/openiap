@@ -108,10 +108,10 @@ export function TabletSidebar({
               void onSelectOrganization(org);
             }}
           >
-            <span className="block text-sm font-medium text-foreground break-words">
+            <span className="block text-sm font-medium text-foreground wrap-break-word">
               {org.name}
             </span>
-            <span className="block text-xs text-muted-foreground break-words">
+            <span className="block text-xs text-muted-foreground wrap-break-word">
               {org.slug === orgSlug ? "Current" : org.slug}
             </span>
           </button>
@@ -237,7 +237,7 @@ export function TabletSidebar({
                   : "text-muted-foreground hover:bg-muted"
               }`}
             >
-              <Icon className="w-4 h-4 flex-shrink-0" />
+              <Icon className="w-4 h-4 shrink-0" />
               {isSidebarOpen && (
                 <>
                   <span className="flex-1 text-left">{item.title}</span>
@@ -264,7 +264,7 @@ export function TabletSidebar({
               isSidebarOpen ? "" : "justify-center"
             }`}
           >
-            <FileText className="w-4 h-4 flex-shrink-0" />
+            <FileText className="w-4 h-4 shrink-0" />
             {isSidebarOpen ? (
               <span className="font-medium">{docsLabel}</span>
             ) : (
@@ -277,7 +277,7 @@ export function TabletSidebar({
               isSidebarOpen ? "" : "justify-center"
             }`}
           >
-            <LifeBuoy className="w-4 h-4 flex-shrink-0" />
+            <LifeBuoy className="w-4 h-4 shrink-0" />
             {isSidebarOpen ? (
               <span className="font-medium">{supportLabel}</span>
             ) : (
@@ -295,7 +295,7 @@ export function TabletSidebar({
             isSidebarOpen ? "" : "justify-center"
           }`}
         >
-          <div className="w-8 h-8 bg-muted rounded-full flex items-center justify-center flex-shrink-0">
+          <div className="w-8 h-8 bg-muted rounded-full flex items-center justify-center shrink-0">
             <User className="w-4 h-4 text-muted-foreground" />
           </div>
           {isSidebarOpen && (

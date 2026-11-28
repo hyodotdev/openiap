@@ -89,7 +89,7 @@ export default function DocsLayout() {
         <button
           type="button"
           onClick={() => setCollapsed((v) => !v)}
-          className="sticky top-3 z-10 ml-0 hidden h-8 w-6 shrink-0 -translate-x-0 items-center justify-center self-start rounded-r-md border border-l-0 border-border bg-card text-muted-foreground shadow-sm hover:text-foreground md:flex"
+          className="sticky top-3 z-10 ml-0 hidden h-8 w-6 shrink-0 translate-x-0 items-center justify-center self-start rounded-r-md border border-l-0 border-border bg-card text-muted-foreground shadow-sm hover:text-foreground md:flex"
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
