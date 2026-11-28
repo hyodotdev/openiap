@@ -1,9 +1,9 @@
 import { createMiddleware } from "hono/factory";
 import type { Context, MiddlewareHandler } from "hono";
+import * as crypto from "node:crypto";
 
 import { IAPKIT_MCP_LOOPBACK_HEADER } from "@hyodotdev/openiap-mcp-server/kit-client";
 
-import { hashApiKey } from "../../utils/apiKeyHash";
 import { parsePositiveNumber } from "../../utils/env";
 
 // Per-machine, in-memory token buckets guarding /api/v1/* against stolen-key
@@ -62,8 +62,20 @@ export interface ConsumeResult {
   retryAfterSec: number;
 }
 
-// Re-exported for the routes and tests that import them from here.
-export { hashApiKey, parsePositiveNumber };
+const API_KEY_PSEUDONYM_KEY = crypto.randomBytes(32);
+
+export function hashApiKey(apiKey: string): string {
+  // A process-local HMAC keeps logs and bucket keys useful for correlation
+  // without allowing leaked output to serve as an offline API-key oracle.
+  return crypto
+    .createHmac("sha256", API_KEY_PSEUDONYM_KEY)
+    .update(apiKey)
+    .digest("hex")
+    .slice(0, 16);
+}
+
+// Re-exported for the tests that import it from here.
+export { parsePositiveNumber };
 
 /**
  * Evicts least-recently-used entries until the store fits `maxSize`. Map

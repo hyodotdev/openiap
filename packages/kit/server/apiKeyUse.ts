@@ -3,7 +3,7 @@ import {
   USE_RECORD_INTERVAL_MS,
 } from "../convex/utils/helpers";
 import { isGrantApiKey } from "../convex/oauth/grants";
-import { hashApiKey } from "./utils/apiKeyHash";
+import { hashApiKey } from "./api/v1/rate-limit";
 
 // Past this the least recently recorded key is forgotten, so random keys
 // cannot grow the map; a forgotten key only costs one extra record call.
