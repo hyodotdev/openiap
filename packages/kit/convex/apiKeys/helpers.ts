@@ -35,9 +35,12 @@ const REGENERATED_SUFFIX = " (Regenerated)";
 
 /** The name a regenerated key takes: one suffix, within the name limit. */
 export function regeneratedKeyName(name: string): string {
-  if (name.endsWith(REGENERATED_SUFFIX)) return name;
+  // Names saved before the limit can be longer, suffix included.
+  const base = name.endsWith(REGENERATED_SUFFIX)
+    ? name.slice(0, -REGENERATED_SUFFIX.length)
+    : name;
   const room = MAX_API_KEY_NAME_LENGTH - REGENERATED_SUFFIX.length;
-  return `${name.slice(0, room)}${REGENERATED_SUFFIX}`;
+  return `${base.slice(0, room)}${REGENERATED_SUFFIX}`;
 }
 
 export async function hashApiKeyForStorage(apiKey: string): Promise<string> {

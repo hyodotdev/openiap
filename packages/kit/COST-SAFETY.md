@@ -11,7 +11,10 @@ query/action as the requested operation. It performs one indexed `apiKeys`
 lookup and point-reads the project and organization (three documents total).
 It writes nothing. Separately, the server records a scoped key's `lastUsedAt`
 with one `apiKeys.markUsed` mutation per key per ten minutes per server
-machine: an indexed lookup, plus one write when the stamp is due. Invalid
+machine: an indexed lookup, plus one write when the stamp is due. That rate
+holds while the machine remembers the key; it keeps the 10,000 most recently
+recorded, so a key pushed out costs one more call on its next use, and Convex
+still bounds the writes. Invalid
 current-format keys perform bounded indexed misses; a
 legacy project key may perform one additional indexed `apiKeys.by_project`
 lookup while its compatibility fallback is active.

@@ -231,7 +231,7 @@ function TechnicalNotice({ message }: { message: string }) {
   return (
     <div className="rounded-lg border border-blue-500/30 bg-blue-500/10 p-3 flex items-start gap-2 text-xs text-blue-700 dark:text-blue-200">
       <Info className="w-4 h-4 mt-0.5 shrink-0" />
-      <p className="leading-relaxed wrap-break-word">{message}</p>
+      <p className="min-w-0 leading-relaxed wrap-break-word">{message}</p>
     </div>
   );
 }

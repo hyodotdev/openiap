@@ -215,4 +215,15 @@ describe("API key labels", () => {
     expect(name).toHaveLength(100);
     expect(name.endsWith(" (Regenerated)")).toBe(true);
   });
+
+  it("bounds an overlong name that already carries the suffix", async () => {
+    const f = await fixture();
+    const keyId = await f.addKey(`${"n".repeat(150)} (Regenerated)`);
+
+    const { name } = await f.owner.mutation(api.apiKeys.mutation.regenerate, {
+      keyId,
+    });
+
+    expect(name).toBe(`${"n".repeat(86)} (Regenerated)`);
+  });
 });
