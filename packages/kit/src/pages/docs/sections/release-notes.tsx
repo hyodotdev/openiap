@@ -25,7 +25,7 @@ const RELEASES: ReleaseEntry[] = [
   {
     id: "week-2026-11-23",
     weekStart: "2026-11-23",
-    date: "2026-11-26",
+    date: "2026-11-29",
     pullRequests: [629, 630, 631, 632, 633, 635],
     tagline:
       "Claude and ChatGPT connect to a project with a GitHub sign-in, the dashboard tells sandbox purchases from production ones, API keys get safer with final revocation and a last-used time, product API mistakes answer with documented errors instead of 500, and the IAPKit runtime image gets a security update.",
@@ -44,6 +44,11 @@ const RELEASES: ReleaseEntry[] = [
         kind: "security",
         topic: "API keys",
         text: "Key names are limited to 100 characters and descriptions to 500, and regenerating a key again no longer stacks another (Regenerated) on its name.",
+      },
+      {
+        kind: "fix",
+        topic: "Dashboard",
+        text: "A long unbroken store error on the Orders page and a long product ID in the product sync failure list now wrap inside their cards instead of spilling out or hiding Dismiss.",
       },
       {
         kind: "security",
