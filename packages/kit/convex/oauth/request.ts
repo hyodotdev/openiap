@@ -52,10 +52,11 @@ export function checkAuthorizationRequest(request: AuthorizationRequest):
     !/^[A-Za-z0-9_-]{43}$/.test(codeChallenge)
   )
     return { ok: false, error: "A PKCE S256 code challenge is required." };
-  if (request.resource !== undefined && request.resource !== oauthResource())
+  // Required: without it another MCP server's connector gets a token IAPKit accepts.
+  if (request.resource !== oauthResource())
     return {
       ok: false,
-      error: "This request is for a different MCP server.",
+      error: "This request is not for IAPKit's MCP server.",
     };
   return { ok: true, clientId, clientName, redirectUri, codeChallenge };
 }

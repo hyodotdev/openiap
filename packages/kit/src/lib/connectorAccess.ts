@@ -3,4 +3,4 @@ export const CONNECTOR_READS =
   "products, client payloads and their drafts, subscribers, purchases, revenue, sync jobs, store notifications and webhook deliveries";
 
 export const CONNECTOR_CHANGES =
-  "create, edit and remove products, sync the catalog with the stores, draft, publish, roll back and remove the client payloads apps receive, re-read purchases from the stores, and send test or repeated webhooks";
+  "create, edit and remove products, sync the catalog with the stores, draft, publish, roll back and remove the client payloads apps receive, re-read purchases from the stores, and send webhook deliveries again";

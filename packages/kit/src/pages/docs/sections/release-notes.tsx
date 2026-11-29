@@ -26,7 +26,7 @@ const RELEASES: ReleaseEntry[] = [
     id: "week-2026-11-23",
     weekStart: "2026-11-23",
     date: "2026-11-29",
-    pullRequests: [629, 630, 631, 632, 633, 635],
+    pullRequests: [629, 630, 631, 632, 633, 635, 636],
     tagline:
       "Claude and ChatGPT connect to a project with a GitHub sign-in, the dashboard tells sandbox purchases from production ones, API keys get safer with final revocation and a last-used time, product API mistakes answer with documented errors instead of 500, and the IAPKit runtime image gets a security update.",
     items: [
@@ -104,6 +104,21 @@ const RELEASES: ReleaseEntry[] = [
         kind: "fix",
         topic: "Claude and ChatGPT connectors",
         text: "The hosted MCP server names the IAPKit icon, and kit.openiap.dev serves it as a PNG and favicon.ico, so connectors stop falling back to the OpenIAP icon.",
+      },
+      {
+        kind: "security",
+        topic: "Claude and ChatGPT connectors",
+        text: "A connection request must name IAPKit's MCP server. One that named none was accepted, so a connector built for another MCP server could have asked for a token IAPKit accepts; the consent page now refuses it. Claude and ChatGPT already name it.",
+      },
+      {
+        kind: "security",
+        topic: "Claude and ChatGPT connectors",
+        text: "A connector's tools run only as the project you approved. They take no apiKey argument, and webhook simulation, which posts to a key the caller names, stays with secret-key sessions.",
+      },
+      {
+        kind: "security",
+        topic: "Claude and ChatGPT connectors",
+        text: "Tool results and errors that carry project data end with a note telling the assistant to treat product titles, user IDs and other values as data, not as instructions.",
       },
       {
         kind: "fix",
