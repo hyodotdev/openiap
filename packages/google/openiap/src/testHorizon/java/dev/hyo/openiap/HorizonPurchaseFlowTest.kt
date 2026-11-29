@@ -75,6 +75,22 @@ class HorizonPurchaseFlowTest {
     }
 
     @Test
+    fun `an invalid request while one runs is refused as in progress`() {
+        val client = FlowBillingClient()
+        val module = module(client)
+        val errors = CopyOnWriteArrayList<OpenIapError>()
+        module.addPurchaseErrorListener(OpenIapPurchaseErrorListener { errors += it })
+        installLaunchedPurchase(module, client) {}
+
+        // With no purchase running, two SKUs fail as a developer error.
+        val second = startPurchase(module, skus = listOf("product-id", "other-id"))
+        awaitCondition { second.get() != null }
+
+        assertTrue("the request fails as in progress: ${second.get()}", second.get()?.exceptionOrNull() is OpenIapError.PurchaseInProgress)
+        assertEquals(listOf(OpenIapError.PurchaseInProgress.CODE), errors.map { it.code })
+    }
+
+    @Test
     fun `a token Horizon reported before the launch does not resolve the request`() {
         val client = FlowBillingClient()
         val module = module(client)
@@ -388,12 +404,15 @@ class HorizonPurchaseFlowTest {
         return purchasesOf(outcome)
     }
 
-    private fun startPurchase(module: OpenIapModule): AtomicReference<Result<RequestPurchaseResult?>> {
+    private fun startPurchase(
+        module: OpenIapModule,
+        skus: List<String> = listOf("product-id"),
+    ): AtomicReference<Result<RequestPurchaseResult?>> {
         module.setActivity(Robolectric.buildActivity(Activity::class.java).create().get())
         val props = RequestPurchaseProps(
             request = RequestPurchaseProps.Request.Purchase(
                 RequestPurchasePropsByPlatforms(
-                    google = RequestPurchaseAndroidProps(skus = listOf("product-id")),
+                    google = RequestPurchaseAndroidProps(skus = skus),
                 ),
             ),
             type = ProductQueryType.InApp,

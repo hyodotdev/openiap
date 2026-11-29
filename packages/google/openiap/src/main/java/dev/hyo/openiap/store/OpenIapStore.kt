@@ -57,6 +57,7 @@ import dev.hyo.openiap.OpenIapProvider
 import dev.hyo.openiap.OpenIapProtocol
 import dev.hyo.openiap.VerifyPurchaseWithProviderProps
 import dev.hyo.openiap.VerifyPurchaseWithProviderResult
+import dev.hyo.openiap.helpers.toPurchaseError
 import dev.hyo.openiap.listener.OpenIapConnectionStateListener
 import dev.hyo.openiap.listener.OpenIapPurchaseErrorListener
 import dev.hyo.openiap.listener.OpenIapPurchaseUpdateListener
@@ -77,13 +78,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 internal object OpenIapStorePurchaseRequestResolver {
-    fun sku(props: RequestPurchaseProps): String? =
+    fun skus(props: RequestPurchaseProps): List<String> =
         when (val request = props.request) {
-            is RequestPurchaseProps.Request.Purchase ->
-                request.value.google?.skus?.firstOrNull()
-            is RequestPurchaseProps.Request.Subscription ->
-                request.value.google?.skus?.firstOrNull()
-        }
+            is RequestPurchaseProps.Request.Purchase -> request.value.google?.skus
+            is RequestPurchaseProps.Request.Subscription -> request.value.google?.skus
+        }.orEmpty()
 }
 
 /** Exposes provider operations and observable StateFlows for UI layers. */
@@ -155,8 +154,10 @@ class OpenIapStore(private val module: OpenIapProtocol) {
             transactionId = purchase.id,
             lastError = null,
         )
-        pendingRequest.set(null)
-        releasePurchasing(purchaseClaim.get())
+        endRequestFor(
+            listOf(purchase.productId) + purchase.ids.orEmpty() +
+                (purchase as? PurchaseAndroid)?.pendingPurchaseUpdateAndroid?.products.orEmpty()
+        )
 
         storeScope.launch {
             try {
@@ -190,8 +191,8 @@ class OpenIapStore(private val module: OpenIapProtocol) {
     private val purchaseErrorListener = OpenIapPurchaseErrorListener { error ->
         // A refused double tap is not a failure of the purchase in flight.
         if (error is OpenIapError.PurchaseInProgress) return@OpenIapPurchaseErrorListener
-        val productId = pendingRequest.getAndSet(null)?.sku
-        releasePurchasing(purchaseClaim.get())
+        val named = error.toPurchaseError().productId?.takeIf(String::isNotBlank)
+        val productId = endRequestFor(listOfNotNull(named))?.sku ?: named
         val code = OpenIapError.toCode(error)
         if (error is OpenIapError.UserCancelled || error is OpenIapError.PurchaseCancelled) {
             setStatusMessage(
@@ -451,8 +452,9 @@ class OpenIapStore(private val module: OpenIapProtocol) {
     val requestPurchase: MutationRequestPurchaseHandler = { props ->
         // Refused here, before native admission, so the purchase in flight keeps its flag and pending
         // sku. Like a native refusal, it reaches the error listeners too.
-        val sku = OpenIapStorePurchaseRequestResolver.sku(props)
-        val claim = sku?.let(::claimPurchasing)
+        val skus = OpenIapStorePurchaseRequestResolver.skus(props)
+        val sku = skus.firstOrNull()
+        val claim = sku?.let { claimPurchasing(skus) }
         if (sku != null && claim == null) {
             val refusal = OpenIapError.PurchaseInProgress().withProductId(sku)
             for (listener in purchaseErrorListeners) runCatching { listener.onPurchaseError(refusal) }
@@ -742,18 +744,37 @@ class OpenIapStore(private val module: OpenIapProtocol) {
         _status.update { it.copy(lastPurchaseResult = null) }
     }
 
-    private class PurchaseClaim(val sku: String) {
+    private class PurchaseClaim(skus: List<String>) {
+        // A copy, since the caller may reuse its list while the outcome is pending.
+        val skus: List<String> = skus.toList()
+        val sku: String get() = skus.first()
         val released = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        /** Whether an event naming [productIds] can be this request's outcome; one naming none can. */
+        fun mayOwn(productIds: List<String>): Boolean {
+            val named = productIds.filter(String::isNotBlank)
+            // Horizon reports a subscription under its SKU plus a `:` term suffix.
+            return named.isEmpty() || named.any { id -> skus.any { id == it || id.startsWith("$it:") } }
+        }
     }
 
-    /** Flags [sku] as purchasing unless another purchase is already in flight. */
-    private fun claimPurchasing(sku: String): PurchaseClaim? {
+    /** Flags the first of [skus] as purchasing unless another purchase is already in flight. */
+    private fun claimPurchasing(skus: List<String>): PurchaseClaim? {
         var claimed = false
         setLoading {
             claimed = it.purchasing.isEmpty()
-            if (claimed) it.purchasing = it.purchasing + sku
+            if (claimed) it.purchasing = it.purchasing + skus.first()
         }
-        return if (claimed) PurchaseClaim(sku).also(purchaseClaim::set) else null
+        return if (claimed) PurchaseClaim(skus).also(purchaseClaim::set) else null
+    }
+
+    /** Ends the request an event naming [productIds] can report, and returns it. */
+    private fun endRequestFor(productIds: List<String>): PurchaseClaim? {
+        val ended = pendingRequest.get()?.takeIf { it.mayOwn(productIds) } ?: return null
+        // Frees only the claim of the request this event ends, so a newer request keeps its flag.
+        if (!pendingRequest.compareAndSet(ended, null)) return null
+        releasePurchasing(ended)
+        return ended
     }
 
     /** Frees [claim] once, so a late release cannot drop the flag of the request that follows it. */

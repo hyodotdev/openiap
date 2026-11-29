@@ -11,6 +11,7 @@ import dev.hyo.openiap.MutationInitConnectionHandler
 import dev.hyo.openiap.MutationRequestPurchaseHandler
 import dev.hyo.openiap.OpenIapError
 import dev.hyo.openiap.OpenIapProtocol
+import dev.hyo.openiap.PendingPurchaseUpdateAndroid
 import dev.hyo.openiap.Purchase
 import dev.hyo.openiap.PurchaseAndroid
 import dev.hyo.openiap.PurchaseState
@@ -163,6 +164,71 @@ class OpenIapStoreConnectionLifecycleTest {
                 nativeResults.removeFirst().complete(RequestPurchaseResultPurchases(emptyList()))
                 next!!.await()
                 assertTrue(store.status.value.loadings.purchasing.isEmpty())
+            }
+        } finally {
+            store.clear()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun `an event for another product leaves the purchase in flight untouched`() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val module = FakeOpenIapProtocol()
+        val store = OpenIapStore(module.protocol)
+        val nativeResult = CompletableDeferred<RequestPurchaseResult?>()
+        module.onRequestPurchase = { nativeResult.await() }
+
+        try {
+            val request = async { store.requestPurchase(purchaseProps("coins")) }
+            runCurrent()
+            // A purchase that was pending completes in the background while the sheet is up.
+            module.emitPurchase(purchase("gems"))
+            assertEquals(setOf("coins"), store.status.value.loadings.purchasing)
+            module.emitError(OpenIapError.PurchaseFailed("Another purchase failed").withProductId("gems"))
+            assertEquals(setOf("coins"), store.status.value.loadings.purchasing)
+            assertEquals("gems", store.status.value.lastPurchaseResult?.productId)
+
+            module.emitError(OpenIapError.PurchaseFailed("The purchase failed"))
+            assertEquals("an error naming no product ends it", "coins", store.status.value.lastPurchaseResult?.productId)
+            assertTrue(store.status.value.loadings.purchasing.isEmpty())
+            nativeResult.complete(RequestPurchaseResultPurchases(emptyList()))
+            request.await()
+        } finally {
+            store.clear()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun `a purchase that answers the request under another id ends it`() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val module = FakeOpenIapProtocol()
+        val store = OpenIapStore(module.protocol)
+        val planChange = purchase("basic").copy(
+            pendingPurchaseUpdateAndroid = PendingPurchaseUpdateAndroid(products = listOf("premium"), purchaseToken = "change-token"),
+        )
+        val answers = listOf(
+            listOf("coins", "gems") to purchase("gems"),
+            // A plan change still to be paid arrives on the subscription it replaces.
+            listOf("premium") to planChange,
+            // Horizon reports a subscription under its base SKU plus a term suffix.
+            listOf("premium") to purchase("premium:SUBSCRIPTION__MONTHLY"),
+        )
+
+        try {
+            for ((skus, answer) in answers) {
+                val nativeResult = CompletableDeferred<RequestPurchaseResult?>()
+                module.onRequestPurchase = { nativeResult.await() }
+                val request = async { store.requestPurchase(purchaseProps(*skus.toTypedArray())) }
+                runCurrent()
+
+                module.emitPurchase(purchase("unrelated"))
+                assertEquals("another product's purchase keeps it", setOf(skus.first()), store.status.value.loadings.purchasing)
+                module.emitPurchase(answer)
+                assertTrue("${answer.productId} ends $skus", store.status.value.loadings.purchasing.isEmpty())
+                nativeResult.complete(RequestPurchaseResultPurchases(listOf(answer)))
+                request.await()
             }
         } finally {
             store.clear()
@@ -326,6 +392,22 @@ class OpenIapStoreConnectionLifecycleTest {
             Dispatchers.resetMain()
         }
     }
+
+    private fun purchaseProps(vararg skus: String): RequestPurchaseProps = RequestPurchaseProps.fromJson(
+        mapOf("requestPurchase" to mapOf("google" to mapOf("skus" to skus.toList()))),
+    )
+
+    private fun purchase(productId: String) = PurchaseAndroid(
+        id = "$productId-transaction",
+        isAutoRenewing = false,
+        productId = productId,
+        purchaseState = PurchaseState.Purchased,
+        purchaseToken = "$productId-token",
+        quantity = 1,
+        store = IapStore.Google,
+        storeId = "play",
+        transactionDate = 1.0,
+    )
 }
 
 internal class FakeOpenIapProtocol {

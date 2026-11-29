@@ -75,6 +75,30 @@ class AmazonPurchaseSafetyTest {
     }
 
     @Test
+    fun `an invalid request while one runs is refused as in progress`() {
+        val module = OpenIapModule(ApplicationProvider.getApplicationContext<Context>())
+        val errors = CopyOnWriteArrayList<OpenIapError>()
+        module.addPurchaseErrorListener(OpenIapPurchaseErrorListener { errors += it })
+        val running = OpenIapModule::class.java.getDeclaredField("activePurchaseSku").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        (running.get(module) as java.util.concurrent.atomic.AtomicReference<String?>).set("coins")
+        // With no purchase running, the offer token fails as unsupported.
+        val props = RequestPurchaseProps(
+            request = RequestPurchaseProps.Request.Purchase(
+                RequestPurchasePropsByPlatforms(
+                    google = RequestPurchaseAndroidProps(skus = listOf("gems"), offerToken = "one-time-offer"),
+                ),
+            ),
+            type = ProductQueryType.InApp,
+        )
+
+        val second = runCatching { runBlocking { module.requestPurchase(props) } }
+
+        assertTrue("the request fails as in progress: $second", second.exceptionOrNull() is OpenIapError.PurchaseInProgress)
+        assertEquals(listOf(OpenIapError.PurchaseInProgress.CODE to "gems"), errors.map { it.code to it.requestProductId })
+    }
+
+    @Test
     fun `unsupported Amazon purchase options are refused`() {
         assertTrue(
             amazonUnsupportedPurchaseError(
