@@ -194,6 +194,10 @@ const REACT_NATIVE_NITRO_CAUSE_RELEASES: readonly ReleaseMetadata[] = [
   },
 ];
 
+const PURCHASE_REQUEST_SCOPE_RELEASES: readonly ReleaseMetadata[] = [
+  { name: 'openiap-google', version: '4.4.1', tag: 'google-4.4.1' },
+];
+
 const PURCHASE_IN_FLIGHT_RELEASES: readonly ReleaseMetadata[] = [
   {
     name: '@hyodotdev/openiap-client-protocol',
@@ -961,6 +965,68 @@ function Releases() {
   }
 
   const allNotes: Note[] = [
+    {
+      id: 'purchase-request-scope-2026-11-29',
+      date: new Date('2026-11-29'),
+      element: (
+        <div key="purchase-request-scope-2026-11-29" style={noteCardStyle}>
+          {PURCHASE_REQUEST_SCOPE_RELEASES.map((release) => (
+            <span key={release.tag} id={release.tag} aria-hidden="true" />
+          ))}
+          <AnchorLink id="purchase-request-scope-2026-11-29" level="h4">
+            November 29, 2026 - A purchase in flight on Android keeps its state
+          </AnchorLink>
+          <p>
+            A second <code>requestPurchase</code> sent while a purchase was in
+            flight on Android could report its own validation error, such as a
+            missing offer token, which listeners read as the first
+            purchase&apos;s failure. It is now refused with{' '}
+            <code>PurchaseInProgress</code> before it is validated.
+          </p>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>
+            Protocols and native packages
+          </h5>
+          <ul>
+            <li>
+              <strong>openiap-google 4.4.1</strong>
+              <ul>
+                <li>
+                  Google Play, Meta Horizon, and Amazon check for a purchase in
+                  flight first, so a request refused for that reason reports
+                  only <code>PurchaseInProgress</code>.
+                </li>
+                <li>
+                  <code>OpenIapStore</code> keeps the purchasing flag and the
+                  product id of its next error when a purchase update or error
+                  names another product, such as an earlier pending purchase
+                  completing in the background.
+                </li>
+              </ul>
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
+          <div
+            style={{
+              border: '1px solid var(--border-color)',
+              borderRadius: '0.5rem',
+              padding: '1rem',
+            }}
+          >
+            <ul style={{ marginBottom: 0, paddingLeft: '1.25rem' }}>
+              {PURCHASE_REQUEST_SCOPE_RELEASES.map((release) => (
+                <li key={release.tag}>
+                  <a
+                    href={`https://github.com/hyodotdev/openiap/releases/tag/${release.tag}`}
+                  >
+                    {getReleaseLabel(release)}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      ),
+    },
     {
       id: 'purchase-in-flight-2026-11-27',
       date: new Date('2026-11-27'),

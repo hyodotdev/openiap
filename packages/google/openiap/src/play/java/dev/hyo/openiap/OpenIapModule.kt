@@ -1734,6 +1734,10 @@ class OpenIapModule(
     override val requestPurchase: MutationRequestPurchaseHandler = { props ->
         val errorEventGate = PurchaseErrorEventGate(::emitPurchaseError)
         val purchases = try { withContext(Dispatchers.IO) {
+            // A purchase in flight refuses this request before its own errors can reach listeners.
+            if (synchronized(connectionLifecycleLock) { pendingPurchase != null }) {
+                throw OpenIapError.PurchaseInProgress()
+            }
             val androidArgs = try {
                 props.toAndroidPurchaseArgs()
             } catch (error: IllegalArgumentException) {

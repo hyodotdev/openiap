@@ -7,7 +7,6 @@ import dev.hyo.openiap.RequestPurchasePropsByPlatforms
 import dev.hyo.openiap.RequestSubscriptionAndroidProps
 import dev.hyo.openiap.RequestSubscriptionPropsByPlatforms
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class OpenIapStorePurchaseRequestResolverTest {
@@ -35,17 +34,17 @@ class OpenIapStorePurchaseRequestResolverTest {
         )
 
         assertEquals(
-            "dev.hyo.purchase.google",
-            OpenIapStorePurchaseRequestResolver.sku(purchase),
+            listOf("dev.hyo.purchase.google"),
+            OpenIapStorePurchaseRequestResolver.skus(purchase),
         )
         assertEquals(
-            "dev.hyo.subscription.google",
-            OpenIapStorePurchaseRequestResolver.sku(subscription),
+            listOf("dev.hyo.subscription.google"),
+            OpenIapStorePurchaseRequestResolver.skus(subscription),
         )
     }
 
     @Test
-    fun `google payload with no sku resolves to null`() {
+    fun `google payload with no sku resolves to none`() {
         val props = RequestPurchaseProps(
             request = RequestPurchaseProps.Request.Purchase(
                 RequestPurchasePropsByPlatforms(
@@ -54,6 +53,6 @@ class OpenIapStorePurchaseRequestResolverTest {
             ),
             type = ProductQueryType.InApp,
         )
-        assertNull(OpenIapStorePurchaseRequestResolver.sku(props))
+        assertEquals(emptyList<String>(), OpenIapStorePurchaseRequestResolver.skus(props))
     }
 }

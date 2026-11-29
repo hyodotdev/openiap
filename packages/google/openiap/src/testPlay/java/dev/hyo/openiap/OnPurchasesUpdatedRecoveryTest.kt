@@ -919,6 +919,27 @@ class OnPurchasesUpdatedRecoveryTest {
     }
 
     @Test
+    fun `an invalid request while one runs is refused as in progress`() {
+        val client = RecordingBillingClient(
+            productDetails = listOf(inAppProductDetails("product-id")),
+            launchResponseCode = BillingClient.BillingResponseCode.OK,
+        )
+        val module = module()
+        val errors = mutableListOf<OpenIapError>()
+        module.addPurchaseErrorListener(OpenIapPurchaseErrorListener { errors += it })
+        val first = startPurchase(module, client)
+
+        // With no purchase running, the blank offer token fails as an offer mismatch.
+        val second = runCatching {
+            runBlocking { module.requestPurchase(upgradeProps("premium", offerToken = "")) }
+        }
+
+        assertTrue("the request fails as in progress: $second", second.exceptionOrNull() is OpenIapError.PurchaseInProgress)
+        assertEquals(listOf(OpenIapError.PurchaseInProgress.CODE), errors.map { it.code })
+        assertNull("the first request is still running", first.get())
+    }
+
+    @Test
     fun `a matching purchase stamped before the launch still resolves the request`() {
         val client = RecordingBillingClient()
         val module = module()
