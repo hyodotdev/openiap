@@ -744,7 +744,9 @@ class OpenIapStore(private val module: OpenIapProtocol) {
         _status.update { it.copy(lastPurchaseResult = null) }
     }
 
-    private class PurchaseClaim(val skus: List<String>) {
+    private class PurchaseClaim(skus: List<String>) {
+        // A copy, since the caller may reuse its list while the outcome is pending.
+        val skus: List<String> = skus.toList()
         val sku: String get() = skus.first()
         val released = java.util.concurrent.atomic.AtomicBoolean(false)
 
