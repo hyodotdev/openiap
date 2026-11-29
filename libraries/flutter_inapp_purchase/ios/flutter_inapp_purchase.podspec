@@ -3,7 +3,8 @@ raise <<~MESSAGE
   flutter_inapp_purchase installs with Swift Package Manager, not CocoaPods.
   Use Flutter 3.44 or newer, remove `enable-swift-package-manager: false` from
   pubspec.yaml, and run `flutter config --enable-swift-package-manager`.
-  `flutter build ios-framework` still uses CocoaPods: an add-to-app host builds
-  with `flutter build swift-package --platform ios` instead.
+  Add-to-app: `flutter build ios-framework` and Flutter modules still use
+  CocoaPods, so build from a Flutter app with
+  `flutter build swift-package --platform ios`, or stay on 11.6.0.
   flutter_inapp_purchase 11.6.0 is the last version that installs with CocoaPods.
 MESSAGE

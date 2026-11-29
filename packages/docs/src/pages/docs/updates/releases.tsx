@@ -990,8 +990,9 @@ function Releases() {
             Apple ships through Swift Package Manager alone and{' '}
             <code>pod &apos;openiap&apos;</code> resolves 4.4.0 at most.{' '}
             <code>flutter_inapp_purchase</code> drops its CocoaPods fallback,
-            which breaks iOS and macOS builds of apps on Flutter older than 3.44
-            or with Swift Package Manager turned off.
+            which breaks iOS and macOS builds of apps on Flutter older than
+            3.44, with Swift Package Manager turned off, or embedded as a
+            Flutter module.
           </p>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Framework libraries</h5>
           <ul>
@@ -1016,6 +1017,12 @@ function Releases() {
                 Flutter setup
               </Link>
               .
+            </li>
+            <li>
+              Add-to-app: Flutter still builds modules and{' '}
+              <code>flutter build ios-framework</code> with CocoaPods. Integrate
+              a Flutter app built with <code>flutter build swift-package</code>,
+              or stay on 11.6.0.
             </li>
             <li>
               Native iOS apps on CocoaPods: add OpenIAP with Swift Package

@@ -103,10 +103,13 @@ function FlutterSetup() {
         </p>
         <p>
           Add-to-app hosts hit the same message from{' '}
-          <code>flutter build ios-framework</code> and{' '}
-          <code>flutter build macos-framework</code>, which still use CocoaPods.
-          Build with <code>flutter build swift-package --platform ios</code> (or{' '}
-          <code>macos</code>) instead.
+          <code>flutter build ios-framework</code>,{' '}
+          <code>flutter build macos-framework</code>, and any Flutter module,
+          which Flutter still builds with CocoaPods. Integrate a Flutter app
+          instead of a module and build it with{' '}
+          <code>flutter build swift-package --platform ios</code> (or{' '}
+          <code>macos</code>), or stay on <code>flutter_inapp_purchase</code>{' '}
+          11.6.0.
         </p>
         <p>
           CocoaPods Trunk is read-only from December 2, 2026, so the plugin has
