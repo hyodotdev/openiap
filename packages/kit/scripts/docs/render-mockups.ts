@@ -146,48 +146,56 @@ const MOCKUPS: Mockup[] = [
   {
     filename: "api-keys.webp",
     width: 1200,
-    height: 700,
+    height: 400,
     body: `
-      <div style="max-width: 1000px; margin: 0 auto;">
+      <div style="max-width: 1120px; margin: 0 auto;">
         <div class="row" style="justify-content: space-between; margin-bottom: 20px;">
           <div>
-            <div class="title">API keys</div>
-            <div class="subtitle">Use publishable keys in apps and secret keys only for trusted administrative work.</div>
+            <div class="title">API Keys</div>
+            <div class="subtitle">Use publishable keys in apps. Keep secret keys on trusted backends and in CI or MCP.</div>
           </div>
-          <button class="btn">+ Issue new key</button>
+          <button class="btn">Create API Key +</button>
         </div>
         <div class="card" style="padding: 0; overflow: hidden;">
           <table>
             <thead>
               <tr>
                 <th>Name</th>
-                <th>Key preview</th>
+                <th>Key</th>
                 <th>Type</th>
-                <th>Use</th>
-                <th></th>
+                <th>Status</th>
+                <th>Created</th>
+                <th>Last used</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>Default Production Key <span class="pill pill-green" style="margin-left:6px;">ACTIVE</span></td>
-                <td class="mono muted">openiap-kit_pk_a4f2b9…</td>
-                <td><span class="pill pill-blue">PUBLISHABLE</span></td>
-                <td class="muted">Mobile verification</td>
-                <td class="muted mono">⋯</td>
+                <td>Default Production Key<div class="hint">Mobile verification</div></td>
+                <td class="mono muted">openiap-kit_...a4f2</td>
+                <td><span class="pill pill-blue">Publishable</span></td>
+                <td><span class="pill pill-green">Active</span></td>
+                <td class="muted">9/1/2026</td>
+                <td class="muted">11/28/2026</td>
+                <td class="muted mono">↻ &nbsp; ✕</td>
               </tr>
               <tr>
-                <td>Staging CI</td>
-                <td class="mono muted">openiap-kit_sk_c7e1d3…</td>
-                <td><span class="pill pill-orange">SECRET ADMIN</span></td>
-                <td class="muted">MCP, catalog, and sync</td>
-                <td class="muted mono">⋯</td>
+                <td>Staging CI<div class="hint">MCP, catalog, and sync</div></td>
+                <td class="mono muted">openiap-kit_...c7e1</td>
+                <td><span class="pill pill-orange">Secret admin</span></td>
+                <td><span class="pill pill-green">Active</span></td>
+                <td class="muted">10/14/2026</td>
+                <td class="muted">11/27/2026</td>
+                <td class="muted mono">↻ &nbsp; ✕</td>
               </tr>
               <tr>
-                <td>Dev — local</td>
-                <td class="mono muted">openiap-kit_pk_9a3f12…</td>
-                <td><span class="pill pill-blue">PUBLISHABLE</span></td>
-                <td class="muted">Local app testing</td>
-                <td class="muted mono">⋯</td>
+                <td>Dev — local<div class="hint">Local app testing</div></td>
+                <td class="mono muted">openiap-kit_...9a3f</td>
+                <td><span class="pill pill-blue">Publishable</span></td>
+                <td><span class="pill pill-green">Active</span></td>
+                <td class="muted">11/20/2026</td>
+                <td class="muted">No use recorded</td>
+                <td class="muted mono">↻ &nbsp; ✕</td>
               </tr>
             </tbody>
           </table>
