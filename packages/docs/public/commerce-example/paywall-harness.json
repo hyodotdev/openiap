@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-11-29T03:08:50.273Z",
+  "startedAt": "2026-11-29T18:46:28.559Z",
   "source": {
     "commit": "e93c68f3f7b62753f42d22002a927f5163a0c613",
     "status": "",
@@ -147,7 +147,7 @@
         "test"
       ],
       "stdout": "\n> openiap-commerce-protocol-example@0.0.0 test\n> bun test\n\nbun test v1.3.13 (bf2e2cec)\n{\n  \"suite\": \"portable-conformance\",\n  \"ok\": true,\n  \"results\": [\n    {\n      \"id\": \"capabilities.version-agreement\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"providerCapabilities.success.contract\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"subscriptionStatus.auth.missing-credential\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"subscriptionStatus.auth.unknown-credential\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"subscriptionStatus.auth.verification-role-refused\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"subscriptionStatus.auth.precedes-validation\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"subscriptionStatus.auth.precedes-structural-validation\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"subscriptionStatus.input.missing-required-member\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"subscriptionStatus.success.contract\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"entitlements.auth.missing-credential\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"entitlements.auth.unknown-credential\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"entitlements.auth.verification-role-refused\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"entitlements.auth.precedes-validation\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"entitlements.auth.precedes-structural-validation\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"entitlements.input.missing-required-member\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"entitlements.success.contract\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"verifyPurchase.auth.missing-credential\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"verifyPurchase.auth.unknown-credential\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"verifyPurchase.input.missing-required-member\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"verifyPurchase.success.contract\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"verifyPurchase.input.unknown-member-ignored\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"verifyPurchase.idempotent.repeat\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"verifyPurchase.success.contract.google\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"verifyPurchase.input.unknown-member-ignored.google\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"verifyPurchase.idempotent.repeat.google\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"bindPurchase.auth.missing-credential\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"bindPurchase.auth.unknown-credential\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"bindPurchase.auth.verification-role-refused\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"bindPurchase.auth.precedes-validation\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"bindPurchase.auth.precedes-structural-validation\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"bindPurchase.input.missing-required-member\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"bindPurchase.success.contract\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"bindPurchase.input.unknown-member-ignored\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"bindPurchase.idempotent.repeat\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"bindPurchase.success.contract.apple\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"bindPurchase.input.unknown-member-ignored.apple\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"bindPurchase.idempotent.repeat.apple\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"eraseUser.auth.missing-credential\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"eraseUser.auth.unknown-credential\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"eraseUser.auth.verification-role-refused\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"eraseUser.auth.precedes-validation\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"eraseUser.auth.precedes-structural-validation\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"eraseUser.input.missing-required-member\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"eraseUser.success.contract\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"eraseUser.input.unknown-member-ignored\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"eraseUser.idempotent.repeat\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"verifyPurchase.store.unsupported\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"verifyPurchase.input.mismatched-evidence\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"providerCapabilities.honesty.binding-declared\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"bindPurchase.unknown-evidence.not-bound\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    },\n    {\n      \"id\": \"entitlements.unknown-user.empty\",\n      \"binding\": \"rest\",\n      \"ok\": true,\n      \"failures\": []\n    }\n  ],\n  \"parityFailures\": []\n}\n",
-      "stderr": "\nconformance.test.mjs:\n(pass) published portable runner verifies the declared REST operation profiles [78.28ms]\n\npaywall.test.mjs:\n(pass) paywall purchase, renewal and cancellation join two store fixtures to the same experiment receiver [23.31ms]\n(pass) provider credentials require HTTPS outside literal loopback and never follow redirects [0.86ms]\n(pass) malformed provider success responses cannot fulfill or assign a purchase [19.19ms]\n(pass) a configured provider uses explicit account attribution only for missing chains [10.36ms]\n(pass) unsuccessful store results and denied ownership never finish a purchase [5.48ms]\n(pass) a renewal arriving at expiry emits a grant when it reopens access [8.69ms]\n(pass) reporting uses event IDs, preserves currencies and unknowns, and leaves refunds for reconciliation [8.79ms]\n(pass) event-to-experiment joins survive reopening, reject reassignment, and erase with the customer [33.23ms]\n\nrecovery.test.mjs:\n(pass) access closes at the exact expiry boundary before the lifecycle observation [4.44ms]\n(pass) separate process survives abrupt termination with pending events, ownership, inbox, and expiry [3531.71ms]\n\ndelivery.test.mjs:\n(pass) published signature and response vectors pass against the new transport [0.32ms]\n(pass) real HTTP retry and lost acknowledgement retain bytes and IDs, deduplicate, reject tampering, and dead-letter [8.06ms]\n\nownership.test.mjs:\n(pass) only server role can bind; concurrent claims select one owner and reads contain no evidence [10.28ms]\n\nerasure.test.mjs:\n(pass) provider and recipient erase independently; late events, stale sessions, and repeated erasure cannot restore Alice [23.91ms]\n(pass) erasure during an in-flight delivery removes both copies and queued follow-ups [10.77ms]\n\nverification.test.mjs:\n(pass) verification accepts evidence without creating ownership, rejects bad evidence, and distinguishes outage [7.14ms]\n(pass) Google-shaped fixtures verify, bind, and preserve the store in tokenless results [7.23ms]\n\nbackend.test.mjs:\n(pass) HTTP server starts with an empty SQLite database and schema-valid discovery [5.54ms]\n\nlifecycle.test.mjs:\n(pass) cancellation keeps paid access and atomically saves one observation and immutable event [9.27ms]\n\n 20 pass\n 0 fail\n 264 expect() calls\nRan 20 tests across 9 files. [3.89s]\n",
+      "stderr": "\nconformance.test.mjs:\n(pass) published portable runner verifies the declared REST operation profiles [82.93ms]\n\npaywall.test.mjs:\n(pass) paywall purchase, renewal and cancellation join two store fixtures to the same experiment receiver [24.50ms]\n(pass) provider credentials require HTTPS outside literal loopback and never follow redirects [1.08ms]\n(pass) malformed provider success responses cannot fulfill or assign a purchase [18.84ms]\n(pass) a configured provider uses explicit account attribution only for missing chains [9.09ms]\n(pass) unsuccessful store results and denied ownership never finish a purchase [4.49ms]\n(pass) a renewal arriving at expiry emits a grant when it reopens access [9.90ms]\n(pass) reporting uses event IDs, preserves currencies and unknowns, and leaves refunds for reconciliation [7.72ms]\n(pass) event-to-experiment joins survive reopening, reject reassignment, and erase with the customer [39.96ms]\n\nrecovery.test.mjs:\n(pass) access closes at the exact expiry boundary before the lifecycle observation [4.65ms]\n(pass) separate process survives abrupt termination with pending events, ownership, inbox, and expiry [3534.75ms]\n\ndelivery.test.mjs:\n(pass) published signature and response vectors pass against the new transport\n(pass) real HTTP retry and lost acknowledgement retain bytes and IDs, deduplicate, reject tampering, and dead-letter [7.56ms]\n\nownership.test.mjs:\n(pass) only server role can bind; concurrent claims select one owner and reads contain no evidence [7.20ms]\n\nerasure.test.mjs:\n(pass) provider and recipient erase independently; late events, stale sessions, and repeated erasure cannot restore Alice [24.68ms]\n(pass) erasure during an in-flight delivery removes both copies and queued follow-ups [8.02ms]\n\nverification.test.mjs:\n(pass) verification accepts evidence without creating ownership, rejects bad evidence, and distinguishes outage [5.86ms]\n(pass) Google-shaped fixtures verify, bind, and preserve the store in tokenless results [4.32ms]\n\nbackend.test.mjs:\n(pass) HTTP server starts with an empty SQLite database and schema-valid discovery [3.72ms]\n\nlifecycle.test.mjs:\n(pass) cancellation keeps paid access and atomically saves one observation and immutable event [4.52ms]\n\n 20 pass\n 0 fail\n 264 expect() calls\nRan 20 tests across 9 files. [3.89s]\n",
       "exitCode": 0,
       "signal": null
     },
@@ -158,16 +158,16 @@
       ],
       "environment": {
         "PORT": "0",
-        "DATA_DIR": "/tmp/openiap-evidence/tmp/commerce-verify-PZ52c0"
+        "DATA_DIR": "/tmp/openiap-evidence/tmp/commerce-verify-ZvxThh"
       },
-      "stdout": "Commerce Protocol from scratch: http://127.0.0.1:56996\n",
+      "stdout": "Commerce Protocol from scratch: http://127.0.0.1:59200\n",
       "stderr": "",
       "exitCode": 0,
       "signal": null
     },
     {
       "method": "POST",
-      "destination": "http://127.0.0.1:56996/paywall/buy",
+      "destination": "http://127.0.0.1:59200/paywall/buy",
       "request": {
         "store": "apple",
         "outcome": "pending"
@@ -181,7 +181,7 @@
     },
     {
       "method": "POST",
-      "destination": "http://127.0.0.1:56996/paywall/buy",
+      "destination": "http://127.0.0.1:59200/paywall/buy",
       "request": {
         "store": "apple",
         "outcome": "canceled"
@@ -195,7 +195,7 @@
     },
     {
       "method": "POST",
-      "destination": "http://127.0.0.1:56996/paywall/buy",
+      "destination": "http://127.0.0.1:59200/paywall/buy",
       "request": {
         "store": "apple",
         "outcome": "failed"
@@ -209,7 +209,7 @@
     },
     {
       "method": "POST",
-      "destination": "http://127.0.0.1:56996/paywall/buy",
+      "destination": "http://127.0.0.1:59200/paywall/buy",
       "request": {
         "store": "apple",
         "outcome": "success"
@@ -221,7 +221,7 @@
         "trace": [
           {
             "method": "POST",
-            "destination": "http://127.0.0.1:56996/commerce/v1/purchases/verify",
+            "destination": "http://127.0.0.1:59200/commerce/v1/purchases/verify",
             "input": {
               "store": "apple",
               "apple": {
@@ -239,7 +239,7 @@
           },
           {
             "method": "POST",
-            "destination": "http://127.0.0.1:56996/commerce/v1/purchases/bind",
+            "destination": "http://127.0.0.1:59200/commerce/v1/purchases/bind",
             "input": {
               "store": "apple",
               "apple": {
@@ -254,7 +254,7 @@
           },
           {
             "method": "GET",
-            "destination": "http://127.0.0.1:56996/commerce/v1/entitlements?userId=alice-apple",
+            "destination": "http://127.0.0.1:59200/commerce/v1/entitlements?userId=alice-apple",
             "status": 200,
             "response": {
               "userId": "alice-apple",
@@ -278,7 +278,7 @@
     },
     {
       "method": "POST",
-      "destination": "http://127.0.0.1:56996/paywall/deliver",
+      "destination": "http://127.0.0.1:59200/paywall/deliver",
       "request": {
         "store": "apple",
         "outcome": "success"
@@ -290,16 +290,16 @@
         "trace": [
           {
             "method": "POST",
-            "destination": "http://127.0.0.1:56995/webhooks/commerce",
+            "destination": "http://127.0.0.1:59199/webhooks/commerce",
             "headers": {
               "Content-Type": "application/json",
-              "openiap-timestamp": "1795921738",
-              "openiap-signature": "v1=9c2be4465d034e71d3da44b5f6291c91cb51fff00b832e57f7f32a98b7b8a0cd",
-              "openiap-event-id": "43459598-3187-40ff-b83a-02e3ea43f68a",
-              "openiap-delivery-id": "2af4d95e-ef86-441c-abe1-ef77df7a273b"
+              "openiap-timestamp": "1795977994",
+              "openiap-signature": "v1=135f6559c37ac51d506e174871ea22a2900ebb581194524e2eb41cf047ae4f62",
+              "openiap-event-id": "f788ed7d-bca8-4702-8bb6-4cea371715c9",
+              "openiap-delivery-id": "16afc4e9-17a4-41bf-9a78-8addba171360"
             },
             "body": {
-              "eventId": "43459598-3187-40ff-b83a-02e3ea43f68a",
+              "eventId": "f788ed7d-bca8-4702-8bb6-4cea371715c9",
               "eventType": "subscription.started",
               "eventVersion": "1.0",
               "occurredAt": 1789257600000,
@@ -331,16 +331,16 @@
           },
           {
             "method": "POST",
-            "destination": "http://127.0.0.1:56995/webhooks/commerce",
+            "destination": "http://127.0.0.1:59199/webhooks/commerce",
             "headers": {
               "Content-Type": "application/json",
-              "openiap-timestamp": "1795921738",
-              "openiap-signature": "v1=9794c96c0f6f89537c644fe7e1d97f7d4ce8fdc43185e3d0d039608328070850",
-              "openiap-event-id": "45290dc2-9eed-4747-b0f2-68870989135a",
-              "openiap-delivery-id": "10bc36b8-2c20-4966-ab52-53ed17548e49"
+              "openiap-timestamp": "1795977994",
+              "openiap-signature": "v1=500ea12fde278e6efa830bc207af98f0922518a7782547882556d6d7572c4e64",
+              "openiap-event-id": "a3fc4fb5-53f1-42ed-828f-d98623e6ff60",
+              "openiap-delivery-id": "1a8a556d-af24-405a-945e-17e6be7c2a36"
             },
             "body": {
-              "eventId": "45290dc2-9eed-4747-b0f2-68870989135a",
+              "eventId": "a3fc4fb5-53f1-42ed-828f-d98623e6ff60",
               "eventType": "entitlement.granted",
               "eventVersion": "1.0",
               "occurredAt": 1789257600000,
@@ -370,7 +370,7 @@
     },
     {
       "method": "POST",
-      "destination": "http://127.0.0.1:56996/paywall/renew",
+      "destination": "http://127.0.0.1:59200/paywall/renew",
       "request": {
         "store": "apple",
         "outcome": "success"
@@ -382,7 +382,7 @@
         "trace": [
           {
             "method": "POST",
-            "destination": "http://127.0.0.1:56996/fixture/renew",
+            "destination": "http://127.0.0.1:59200/fixture/renew",
             "input": {
               "userId": "alice-apple"
             },
@@ -393,7 +393,7 @@
           },
           {
             "method": "GET",
-            "destination": "http://127.0.0.1:56996/commerce/v1/entitlements?userId=alice-apple",
+            "destination": "http://127.0.0.1:59200/commerce/v1/entitlements?userId=alice-apple",
             "status": 200,
             "response": {
               "userId": "alice-apple",
@@ -417,7 +417,7 @@
     },
     {
       "method": "POST",
-      "destination": "http://127.0.0.1:56996/paywall/deliver",
+      "destination": "http://127.0.0.1:59200/paywall/deliver",
       "request": {
         "store": "apple",
         "outcome": "success"
@@ -429,16 +429,16 @@
         "trace": [
           {
             "method": "POST",
-            "destination": "http://127.0.0.1:56995/webhooks/commerce",
+            "destination": "http://127.0.0.1:59199/webhooks/commerce",
             "headers": {
               "Content-Type": "application/json",
-              "openiap-timestamp": "1795921738",
-              "openiap-signature": "v1=ccdc866a17254d660ca0bfde11e4ab433442ddc7cbf10e7f4720faf0dcbb19da",
-              "openiap-event-id": "2e589209-e380-4de7-b84a-d078a0aedd50",
-              "openiap-delivery-id": "047b55f1-f0c3-457d-a640-56215311185d"
+              "openiap-timestamp": "1795977995",
+              "openiap-signature": "v1=c071af94d96eb3e13c0a1eeec8e6811b91f264ba94260072a98dda9930da29f2",
+              "openiap-event-id": "470505f0-ec03-4343-9e07-faf1521dc062",
+              "openiap-delivery-id": "0e469ee8-05ff-4de8-9bd0-c3ccb92c5225"
             },
             "body": {
-              "eventId": "2e589209-e380-4de7-b84a-d078a0aedd50",
+              "eventId": "470505f0-ec03-4343-9e07-faf1521dc062",
               "eventType": "subscription.renewed",
               "eventVersion": "1.0",
               "occurredAt": 1789257600000,
@@ -473,7 +473,7 @@
     },
     {
       "method": "POST",
-      "destination": "http://127.0.0.1:56996/paywall/cancel",
+      "destination": "http://127.0.0.1:59200/paywall/cancel",
       "request": {
         "store": "apple",
         "outcome": "success"
@@ -485,19 +485,19 @@
         "trace": [
           {
             "method": "POST",
-            "destination": "http://127.0.0.1:56996/fixture/cancel",
+            "destination": "http://127.0.0.1:59200/fixture/cancel",
             "input": {
               "userId": "alice-apple"
             },
             "status": 200,
             "response": {
               "changed": true,
-              "eventId": "18e40106-113f-4aeb-a629-6c1b4dc8442f"
+              "eventId": "979d3a27-364b-470b-ac77-431c64e5ed0e"
             }
           },
           {
             "method": "GET",
-            "destination": "http://127.0.0.1:56996/commerce/v1/entitlements?userId=alice-apple",
+            "destination": "http://127.0.0.1:59200/commerce/v1/entitlements?userId=alice-apple",
             "status": 200,
             "response": {
               "userId": "alice-apple",
@@ -522,7 +522,7 @@
     },
     {
       "method": "POST",
-      "destination": "http://127.0.0.1:56996/paywall/deliver",
+      "destination": "http://127.0.0.1:59200/paywall/deliver",
       "request": {
         "store": "apple",
         "outcome": "success"
@@ -534,16 +534,16 @@
         "trace": [
           {
             "method": "POST",
-            "destination": "http://127.0.0.1:56995/webhooks/commerce",
+            "destination": "http://127.0.0.1:59199/webhooks/commerce",
             "headers": {
               "Content-Type": "application/json",
-              "openiap-timestamp": "1795921738",
-              "openiap-signature": "v1=1784650f4d273ff575f43043a235bbca3ce595247f641dd8c7c1513447947a01",
-              "openiap-event-id": "18e40106-113f-4aeb-a629-6c1b4dc8442f",
-              "openiap-delivery-id": "98c36ffc-da20-4af6-8333-8c3e1c42874e"
+              "openiap-timestamp": "1795977995",
+              "openiap-signature": "v1=ed3f1efccec8a8185e7685f60a4e203c995e7ad5cbbd6a1f55621bf659172f61",
+              "openiap-event-id": "979d3a27-364b-470b-ac77-431c64e5ed0e",
+              "openiap-delivery-id": "0348b8e5-7406-4d7b-aaa7-c75d53c44b77"
             },
             "body": {
-              "eventId": "18e40106-113f-4aeb-a629-6c1b4dc8442f",
+              "eventId": "979d3a27-364b-470b-ac77-431c64e5ed0e",
               "eventType": "subscription.canceled",
               "eventVersion": "1.0",
               "occurredAt": 1789257600000,
@@ -579,7 +579,7 @@
     },
     {
       "method": "POST",
-      "destination": "http://127.0.0.1:56996/paywall/buy",
+      "destination": "http://127.0.0.1:59200/paywall/buy",
       "request": {
         "store": "google",
         "outcome": "success"
@@ -591,7 +591,7 @@
         "trace": [
           {
             "method": "POST",
-            "destination": "http://127.0.0.1:56996/commerce/v1/purchases/verify",
+            "destination": "http://127.0.0.1:59200/commerce/v1/purchases/verify",
             "input": {
               "store": "google",
               "google": {
@@ -609,7 +609,7 @@
           },
           {
             "method": "POST",
-            "destination": "http://127.0.0.1:56996/commerce/v1/purchases/bind",
+            "destination": "http://127.0.0.1:59200/commerce/v1/purchases/bind",
             "input": {
               "store": "google",
               "google": {
@@ -624,7 +624,7 @@
           },
           {
             "method": "GET",
-            "destination": "http://127.0.0.1:56996/commerce/v1/entitlements?userId=alice-google",
+            "destination": "http://127.0.0.1:59200/commerce/v1/entitlements?userId=alice-google",
             "status": 200,
             "response": {
               "userId": "alice-google",
@@ -648,7 +648,7 @@
     },
     {
       "method": "POST",
-      "destination": "http://127.0.0.1:56996/paywall/deliver",
+      "destination": "http://127.0.0.1:59200/paywall/deliver",
       "request": {
         "store": "google",
         "outcome": "success"
@@ -660,16 +660,16 @@
         "trace": [
           {
             "method": "POST",
-            "destination": "http://127.0.0.1:56995/webhooks/commerce",
+            "destination": "http://127.0.0.1:59199/webhooks/commerce",
             "headers": {
               "Content-Type": "application/json",
-              "openiap-timestamp": "1795921738",
-              "openiap-signature": "v1=7213bb23e9978c3ffd2fd94a51b0f4ddaa5dd6453b647c269919e48b1bb2519d",
-              "openiap-event-id": "8b8c912a-8dc5-44b2-b064-89abe1ed98fd",
-              "openiap-delivery-id": "3d94d5a1-dda0-466e-938e-fcb4a99d918c"
+              "openiap-timestamp": "1795977995",
+              "openiap-signature": "v1=c06c9e9d1b637781efa30d7fc15a9948816280f41f1ef4a3844b40e24f18a191",
+              "openiap-event-id": "2e82781f-2643-47d4-b6ea-a5546fd99493",
+              "openiap-delivery-id": "49819087-e015-4a63-8d9a-738cd3019693"
             },
             "body": {
-              "eventId": "8b8c912a-8dc5-44b2-b064-89abe1ed98fd",
+              "eventId": "2e82781f-2643-47d4-b6ea-a5546fd99493",
               "eventType": "subscription.started",
               "eventVersion": "1.0",
               "occurredAt": 1789257600000,
@@ -696,16 +696,16 @@
           },
           {
             "method": "POST",
-            "destination": "http://127.0.0.1:56995/webhooks/commerce",
+            "destination": "http://127.0.0.1:59199/webhooks/commerce",
             "headers": {
               "Content-Type": "application/json",
-              "openiap-timestamp": "1795921738",
-              "openiap-signature": "v1=42be952de291c212ecf2dea122f7f3de885f0504d3303dbc60a4838c001d1b96",
-              "openiap-event-id": "78062d8f-c89d-494d-b9cb-26f578c8861e",
-              "openiap-delivery-id": "7881eb9d-0491-4aea-b856-77cd1573735b"
+              "openiap-timestamp": "1795977995",
+              "openiap-signature": "v1=91e1624776c9fec7d3c423bc1416e5da74b8a149157264f2506ace6c5b7219bf",
+              "openiap-event-id": "7c4d2fe7-945e-42ee-bcb9-3a838b65d0cc",
+              "openiap-delivery-id": "e81c17d8-89c6-4e97-8983-b5b541588f4f"
             },
             "body": {
-              "eventId": "78062d8f-c89d-494d-b9cb-26f578c8861e",
+              "eventId": "7c4d2fe7-945e-42ee-bcb9-3a838b65d0cc",
               "eventType": "entitlement.granted",
               "eventVersion": "1.0",
               "occurredAt": 1789257600000,
@@ -735,7 +735,7 @@
     },
     {
       "method": "POST",
-      "destination": "http://127.0.0.1:56996/paywall/redeliver",
+      "destination": "http://127.0.0.1:59200/paywall/redeliver",
       "request": {
         "store": "apple",
         "outcome": "success"
@@ -747,16 +747,16 @@
         "trace": [
           {
             "method": "POST",
-            "destination": "http://127.0.0.1:56995/webhooks/commerce",
+            "destination": "http://127.0.0.1:59199/webhooks/commerce",
             "headers": {
               "Content-Type": "application/json",
-              "openiap-timestamp": "1795921738",
-              "openiap-signature": "v1=9c2be4465d034e71d3da44b5f6291c91cb51fff00b832e57f7f32a98b7b8a0cd",
-              "openiap-event-id": "43459598-3187-40ff-b83a-02e3ea43f68a",
-              "openiap-delivery-id": "2af4d95e-ef86-441c-abe1-ef77df7a273b"
+              "openiap-timestamp": "1795977995",
+              "openiap-signature": "v1=51a822cbe18c0cd71771ff656e8b7831187931f77c3afa030b8bedeaaa7f1704",
+              "openiap-event-id": "f788ed7d-bca8-4702-8bb6-4cea371715c9",
+              "openiap-delivery-id": "16afc4e9-17a4-41bf-9a78-8addba171360"
             },
             "body": {
-              "eventId": "43459598-3187-40ff-b83a-02e3ea43f68a",
+              "eventId": "f788ed7d-bca8-4702-8bb6-4cea371715c9",
               "eventType": "subscription.started",
               "eventVersion": "1.0",
               "occurredAt": 1789257600000,
@@ -788,16 +788,16 @@
           },
           {
             "method": "POST",
-            "destination": "http://127.0.0.1:56995/webhooks/commerce",
+            "destination": "http://127.0.0.1:59199/webhooks/commerce",
             "headers": {
               "Content-Type": "application/json",
-              "openiap-timestamp": "1795921738",
-              "openiap-signature": "v1=9794c96c0f6f89537c644fe7e1d97f7d4ce8fdc43185e3d0d039608328070850",
-              "openiap-event-id": "45290dc2-9eed-4747-b0f2-68870989135a",
-              "openiap-delivery-id": "10bc36b8-2c20-4966-ab52-53ed17548e49"
+              "openiap-timestamp": "1795977995",
+              "openiap-signature": "v1=1df5cf44336aed00f4e03943a61ead4cdf19f88d7b8d39c0fb14c7de945fa420",
+              "openiap-event-id": "a3fc4fb5-53f1-42ed-828f-d98623e6ff60",
+              "openiap-delivery-id": "1a8a556d-af24-405a-945e-17e6be7c2a36"
             },
             "body": {
-              "eventId": "45290dc2-9eed-4747-b0f2-68870989135a",
+              "eventId": "a3fc4fb5-53f1-42ed-828f-d98623e6ff60",
               "eventType": "entitlement.granted",
               "eventVersion": "1.0",
               "occurredAt": 1789257600000,
@@ -824,16 +824,16 @@
           },
           {
             "method": "POST",
-            "destination": "http://127.0.0.1:56995/webhooks/commerce",
+            "destination": "http://127.0.0.1:59199/webhooks/commerce",
             "headers": {
               "Content-Type": "application/json",
-              "openiap-timestamp": "1795921738",
-              "openiap-signature": "v1=ccdc866a17254d660ca0bfde11e4ab433442ddc7cbf10e7f4720faf0dcbb19da",
-              "openiap-event-id": "2e589209-e380-4de7-b84a-d078a0aedd50",
-              "openiap-delivery-id": "047b55f1-f0c3-457d-a640-56215311185d"
+              "openiap-timestamp": "1795977995",
+              "openiap-signature": "v1=c071af94d96eb3e13c0a1eeec8e6811b91f264ba94260072a98dda9930da29f2",
+              "openiap-event-id": "470505f0-ec03-4343-9e07-faf1521dc062",
+              "openiap-delivery-id": "0e469ee8-05ff-4de8-9bd0-c3ccb92c5225"
             },
             "body": {
-              "eventId": "2e589209-e380-4de7-b84a-d078a0aedd50",
+              "eventId": "470505f0-ec03-4343-9e07-faf1521dc062",
               "eventType": "subscription.renewed",
               "eventVersion": "1.0",
               "occurredAt": 1789257600000,
@@ -865,16 +865,16 @@
           },
           {
             "method": "POST",
-            "destination": "http://127.0.0.1:56995/webhooks/commerce",
+            "destination": "http://127.0.0.1:59199/webhooks/commerce",
             "headers": {
               "Content-Type": "application/json",
-              "openiap-timestamp": "1795921738",
-              "openiap-signature": "v1=1784650f4d273ff575f43043a235bbca3ce595247f641dd8c7c1513447947a01",
-              "openiap-event-id": "18e40106-113f-4aeb-a629-6c1b4dc8442f",
-              "openiap-delivery-id": "98c36ffc-da20-4af6-8333-8c3e1c42874e"
+              "openiap-timestamp": "1795977995",
+              "openiap-signature": "v1=ed3f1efccec8a8185e7685f60a4e203c995e7ad5cbbd6a1f55621bf659172f61",
+              "openiap-event-id": "979d3a27-364b-470b-ac77-431c64e5ed0e",
+              "openiap-delivery-id": "0348b8e5-7406-4d7b-aaa7-c75d53c44b77"
             },
             "body": {
-              "eventId": "18e40106-113f-4aeb-a629-6c1b4dc8442f",
+              "eventId": "979d3a27-364b-470b-ac77-431c64e5ed0e",
               "eventType": "subscription.canceled",
               "eventVersion": "1.0",
               "occurredAt": 1789257600000,
@@ -910,7 +910,7 @@
     },
     {
       "method": "POST",
-      "destination": "http://127.0.0.1:56996/paywall/redeliver",
+      "destination": "http://127.0.0.1:59200/paywall/redeliver",
       "request": {
         "store": "google",
         "outcome": "success"
@@ -922,16 +922,16 @@
         "trace": [
           {
             "method": "POST",
-            "destination": "http://127.0.0.1:56995/webhooks/commerce",
+            "destination": "http://127.0.0.1:59199/webhooks/commerce",
             "headers": {
               "Content-Type": "application/json",
-              "openiap-timestamp": "1795921738",
-              "openiap-signature": "v1=7213bb23e9978c3ffd2fd94a51b0f4ddaa5dd6453b647c269919e48b1bb2519d",
-              "openiap-event-id": "8b8c912a-8dc5-44b2-b064-89abe1ed98fd",
-              "openiap-delivery-id": "3d94d5a1-dda0-466e-938e-fcb4a99d918c"
+              "openiap-timestamp": "1795977995",
+              "openiap-signature": "v1=c06c9e9d1b637781efa30d7fc15a9948816280f41f1ef4a3844b40e24f18a191",
+              "openiap-event-id": "2e82781f-2643-47d4-b6ea-a5546fd99493",
+              "openiap-delivery-id": "49819087-e015-4a63-8d9a-738cd3019693"
             },
             "body": {
-              "eventId": "8b8c912a-8dc5-44b2-b064-89abe1ed98fd",
+              "eventId": "2e82781f-2643-47d4-b6ea-a5546fd99493",
               "eventType": "subscription.started",
               "eventVersion": "1.0",
               "occurredAt": 1789257600000,
@@ -958,16 +958,16 @@
           },
           {
             "method": "POST",
-            "destination": "http://127.0.0.1:56995/webhooks/commerce",
+            "destination": "http://127.0.0.1:59199/webhooks/commerce",
             "headers": {
               "Content-Type": "application/json",
-              "openiap-timestamp": "1795921738",
-              "openiap-signature": "v1=42be952de291c212ecf2dea122f7f3de885f0504d3303dbc60a4838c001d1b96",
-              "openiap-event-id": "78062d8f-c89d-494d-b9cb-26f578c8861e",
-              "openiap-delivery-id": "7881eb9d-0491-4aea-b856-77cd1573735b"
+              "openiap-timestamp": "1795977995",
+              "openiap-signature": "v1=91e1624776c9fec7d3c423bc1416e5da74b8a149157264f2506ace6c5b7219bf",
+              "openiap-event-id": "7c4d2fe7-945e-42ee-bcb9-3a838b65d0cc",
+              "openiap-delivery-id": "e81c17d8-89c6-4e97-8983-b5b541588f4f"
             },
             "body": {
-              "eventId": "78062d8f-c89d-494d-b9cb-26f578c8861e",
+              "eventId": "7c4d2fe7-945e-42ee-bcb9-3a838b65d0cc",
               "eventType": "entitlement.granted",
               "eventVersion": "1.0",
               "occurredAt": 1789257600000,
@@ -1002,16 +1002,16 @@
       ],
       "environment": {
         "PORT": "0",
-        "DATA_DIR": "/tmp/openiap-evidence/tmp/commerce-verify-PZ52c0"
+        "DATA_DIR": "/tmp/openiap-evidence/tmp/commerce-verify-ZvxThh"
       },
-      "stdout": "Commerce Protocol from scratch: http://127.0.0.1:57007\n",
+      "stdout": "Commerce Protocol from scratch: http://127.0.0.1:59215\n",
       "stderr": "",
       "exitCode": 0,
       "signal": null
     },
     {
       "method": "POST",
-      "destination": "http://127.0.0.1:57007/paywall/redeliver",
+      "destination": "http://127.0.0.1:59215/paywall/redeliver",
       "request": {
         "store": "apple",
         "outcome": "success"
@@ -1023,16 +1023,16 @@
         "trace": [
           {
             "method": "POST",
-            "destination": "http://127.0.0.1:57006/webhooks/commerce",
+            "destination": "http://127.0.0.1:59214/webhooks/commerce",
             "headers": {
               "Content-Type": "application/json",
-              "openiap-timestamp": "1795921738",
-              "openiap-signature": "v1=9c2be4465d034e71d3da44b5f6291c91cb51fff00b832e57f7f32a98b7b8a0cd",
-              "openiap-event-id": "43459598-3187-40ff-b83a-02e3ea43f68a",
-              "openiap-delivery-id": "2af4d95e-ef86-441c-abe1-ef77df7a273b"
+              "openiap-timestamp": "1795977995",
+              "openiap-signature": "v1=51a822cbe18c0cd71771ff656e8b7831187931f77c3afa030b8bedeaaa7f1704",
+              "openiap-event-id": "f788ed7d-bca8-4702-8bb6-4cea371715c9",
+              "openiap-delivery-id": "16afc4e9-17a4-41bf-9a78-8addba171360"
             },
             "body": {
-              "eventId": "43459598-3187-40ff-b83a-02e3ea43f68a",
+              "eventId": "f788ed7d-bca8-4702-8bb6-4cea371715c9",
               "eventType": "subscription.started",
               "eventVersion": "1.0",
               "occurredAt": 1789257600000,
@@ -1064,16 +1064,16 @@
           },
           {
             "method": "POST",
-            "destination": "http://127.0.0.1:57006/webhooks/commerce",
+            "destination": "http://127.0.0.1:59214/webhooks/commerce",
             "headers": {
               "Content-Type": "application/json",
-              "openiap-timestamp": "1795921738",
-              "openiap-signature": "v1=9794c96c0f6f89537c644fe7e1d97f7d4ce8fdc43185e3d0d039608328070850",
-              "openiap-event-id": "45290dc2-9eed-4747-b0f2-68870989135a",
-              "openiap-delivery-id": "10bc36b8-2c20-4966-ab52-53ed17548e49"
+              "openiap-timestamp": "1795977995",
+              "openiap-signature": "v1=1df5cf44336aed00f4e03943a61ead4cdf19f88d7b8d39c0fb14c7de945fa420",
+              "openiap-event-id": "a3fc4fb5-53f1-42ed-828f-d98623e6ff60",
+              "openiap-delivery-id": "1a8a556d-af24-405a-945e-17e6be7c2a36"
             },
             "body": {
-              "eventId": "45290dc2-9eed-4747-b0f2-68870989135a",
+              "eventId": "a3fc4fb5-53f1-42ed-828f-d98623e6ff60",
               "eventType": "entitlement.granted",
               "eventVersion": "1.0",
               "occurredAt": 1789257600000,
@@ -1100,16 +1100,16 @@
           },
           {
             "method": "POST",
-            "destination": "http://127.0.0.1:57006/webhooks/commerce",
+            "destination": "http://127.0.0.1:59214/webhooks/commerce",
             "headers": {
               "Content-Type": "application/json",
-              "openiap-timestamp": "1795921738",
-              "openiap-signature": "v1=ccdc866a17254d660ca0bfde11e4ab433442ddc7cbf10e7f4720faf0dcbb19da",
-              "openiap-event-id": "2e589209-e380-4de7-b84a-d078a0aedd50",
-              "openiap-delivery-id": "047b55f1-f0c3-457d-a640-56215311185d"
+              "openiap-timestamp": "1795977995",
+              "openiap-signature": "v1=c071af94d96eb3e13c0a1eeec8e6811b91f264ba94260072a98dda9930da29f2",
+              "openiap-event-id": "470505f0-ec03-4343-9e07-faf1521dc062",
+              "openiap-delivery-id": "0e469ee8-05ff-4de8-9bd0-c3ccb92c5225"
             },
             "body": {
-              "eventId": "2e589209-e380-4de7-b84a-d078a0aedd50",
+              "eventId": "470505f0-ec03-4343-9e07-faf1521dc062",
               "eventType": "subscription.renewed",
               "eventVersion": "1.0",
               "occurredAt": 1789257600000,
@@ -1141,16 +1141,16 @@
           },
           {
             "method": "POST",
-            "destination": "http://127.0.0.1:57006/webhooks/commerce",
+            "destination": "http://127.0.0.1:59214/webhooks/commerce",
             "headers": {
               "Content-Type": "application/json",
-              "openiap-timestamp": "1795921738",
-              "openiap-signature": "v1=1784650f4d273ff575f43043a235bbca3ce595247f641dd8c7c1513447947a01",
-              "openiap-event-id": "18e40106-113f-4aeb-a629-6c1b4dc8442f",
-              "openiap-delivery-id": "98c36ffc-da20-4af6-8333-8c3e1c42874e"
+              "openiap-timestamp": "1795977995",
+              "openiap-signature": "v1=ed3f1efccec8a8185e7685f60a4e203c995e7ad5cbbd6a1f55621bf659172f61",
+              "openiap-event-id": "979d3a27-364b-470b-ac77-431c64e5ed0e",
+              "openiap-delivery-id": "0348b8e5-7406-4d7b-aaa7-c75d53c44b77"
             },
             "body": {
-              "eventId": "18e40106-113f-4aeb-a629-6c1b4dc8442f",
+              "eventId": "979d3a27-364b-470b-ac77-431c64e5ed0e",
               "eventType": "subscription.canceled",
               "eventVersion": "1.0",
               "occurredAt": 1789257600000,
@@ -1186,7 +1186,7 @@
     },
     {
       "method": "POST",
-      "destination": "http://127.0.0.1:57007/paywall/redeliver",
+      "destination": "http://127.0.0.1:59215/paywall/redeliver",
       "request": {
         "store": "google",
         "outcome": "success"
@@ -1198,16 +1198,16 @@
         "trace": [
           {
             "method": "POST",
-            "destination": "http://127.0.0.1:57006/webhooks/commerce",
+            "destination": "http://127.0.0.1:59214/webhooks/commerce",
             "headers": {
               "Content-Type": "application/json",
-              "openiap-timestamp": "1795921738",
-              "openiap-signature": "v1=7213bb23e9978c3ffd2fd94a51b0f4ddaa5dd6453b647c269919e48b1bb2519d",
-              "openiap-event-id": "8b8c912a-8dc5-44b2-b064-89abe1ed98fd",
-              "openiap-delivery-id": "3d94d5a1-dda0-466e-938e-fcb4a99d918c"
+              "openiap-timestamp": "1795977995",
+              "openiap-signature": "v1=c06c9e9d1b637781efa30d7fc15a9948816280f41f1ef4a3844b40e24f18a191",
+              "openiap-event-id": "2e82781f-2643-47d4-b6ea-a5546fd99493",
+              "openiap-delivery-id": "49819087-e015-4a63-8d9a-738cd3019693"
             },
             "body": {
-              "eventId": "8b8c912a-8dc5-44b2-b064-89abe1ed98fd",
+              "eventId": "2e82781f-2643-47d4-b6ea-a5546fd99493",
               "eventType": "subscription.started",
               "eventVersion": "1.0",
               "occurredAt": 1789257600000,
@@ -1234,16 +1234,16 @@
           },
           {
             "method": "POST",
-            "destination": "http://127.0.0.1:57006/webhooks/commerce",
+            "destination": "http://127.0.0.1:59214/webhooks/commerce",
             "headers": {
               "Content-Type": "application/json",
-              "openiap-timestamp": "1795921738",
-              "openiap-signature": "v1=42be952de291c212ecf2dea122f7f3de885f0504d3303dbc60a4838c001d1b96",
-              "openiap-event-id": "78062d8f-c89d-494d-b9cb-26f578c8861e",
-              "openiap-delivery-id": "7881eb9d-0491-4aea-b856-77cd1573735b"
+              "openiap-timestamp": "1795977995",
+              "openiap-signature": "v1=91e1624776c9fec7d3c423bc1416e5da74b8a149157264f2506ace6c5b7219bf",
+              "openiap-event-id": "7c4d2fe7-945e-42ee-bcb9-3a838b65d0cc",
+              "openiap-delivery-id": "e81c17d8-89c6-4e97-8983-b5b541588f4f"
             },
             "body": {
-              "eventId": "78062d8f-c89d-494d-b9cb-26f578c8861e",
+              "eventId": "7c4d2fe7-945e-42ee-bcb9-3a838b65d0cc",
               "eventType": "entitlement.granted",
               "eventVersion": "1.0",
               "occurredAt": 1789257600000,
@@ -1298,7 +1298,7 @@
       "evidence": {
         "events": [
           {
-            "eventId": "43459598-3187-40ff-b83a-02e3ea43f68a",
+            "eventId": "f788ed7d-bca8-4702-8bb6-4cea371715c9",
             "eventType": "subscription.started",
             "store": "apple",
             "customer": "alice-apple",
@@ -1313,7 +1313,7 @@
             "treatment": "known purchase amount"
           },
           {
-            "eventId": "45290dc2-9eed-4747-b0f2-68870989135a",
+            "eventId": "a3fc4fb5-53f1-42ed-828f-d98623e6ff60",
             "eventType": "entitlement.granted",
             "store": "apple",
             "customer": "alice-apple",
@@ -1324,7 +1324,7 @@
             "treatment": "lifecycle only"
           },
           {
-            "eventId": "2e589209-e380-4de7-b84a-d078a0aedd50",
+            "eventId": "470505f0-ec03-4343-9e07-faf1521dc062",
             "eventType": "subscription.renewed",
             "store": "apple",
             "customer": "alice-apple",
@@ -1339,7 +1339,7 @@
             "treatment": "known purchase amount"
           },
           {
-            "eventId": "18e40106-113f-4aeb-a629-6c1b4dc8442f",
+            "eventId": "979d3a27-364b-470b-ac77-431c64e5ed0e",
             "eventType": "subscription.canceled",
             "store": "apple",
             "customer": "alice-apple",
@@ -1368,7 +1368,7 @@
       "evidence": {
         "events": [
           {
-            "eventId": "43459598-3187-40ff-b83a-02e3ea43f68a",
+            "eventId": "f788ed7d-bca8-4702-8bb6-4cea371715c9",
             "eventType": "subscription.started",
             "store": "apple",
             "customer": "alice-apple",
@@ -1383,7 +1383,7 @@
             "treatment": "known purchase amount"
           },
           {
-            "eventId": "45290dc2-9eed-4747-b0f2-68870989135a",
+            "eventId": "a3fc4fb5-53f1-42ed-828f-d98623e6ff60",
             "eventType": "entitlement.granted",
             "store": "apple",
             "customer": "alice-apple",
@@ -1394,7 +1394,7 @@
             "treatment": "lifecycle only"
           },
           {
-            "eventId": "2e589209-e380-4de7-b84a-d078a0aedd50",
+            "eventId": "470505f0-ec03-4343-9e07-faf1521dc062",
             "eventType": "subscription.renewed",
             "store": "apple",
             "customer": "alice-apple",
@@ -1409,7 +1409,7 @@
             "treatment": "known purchase amount"
           },
           {
-            "eventId": "18e40106-113f-4aeb-a629-6c1b4dc8442f",
+            "eventId": "979d3a27-364b-470b-ac77-431c64e5ed0e",
             "eventType": "subscription.canceled",
             "store": "apple",
             "customer": "alice-apple",
@@ -1420,7 +1420,7 @@
             "treatment": "lifecycle only"
           },
           {
-            "eventId": "8b8c912a-8dc5-44b2-b064-89abe1ed98fd",
+            "eventId": "2e82781f-2643-47d4-b6ea-a5546fd99493",
             "eventType": "subscription.started",
             "store": "google",
             "customer": "alice-google",
@@ -1431,7 +1431,7 @@
             "treatment": "amount unknown"
           },
           {
-            "eventId": "78062d8f-c89d-494d-b9cb-26f578c8861e",
+            "eventId": "7c4d2fe7-945e-42ee-bcb9-3a838b65d0cc",
             "eventType": "entitlement.granted",
             "store": "google",
             "customer": "alice-google",
@@ -1458,12 +1458,12 @@
       "id": "redelivery",
       "result": "Repeated deliveries change neither counts nor amounts",
       "evidence": [
-        "43459598-3187-40ff-b83a-02e3ea43f68a",
-        "45290dc2-9eed-4747-b0f2-68870989135a",
-        "2e589209-e380-4de7-b84a-d078a0aedd50",
-        "18e40106-113f-4aeb-a629-6c1b4dc8442f",
-        "8b8c912a-8dc5-44b2-b064-89abe1ed98fd",
-        "78062d8f-c89d-494d-b9cb-26f578c8861e"
+        "f788ed7d-bca8-4702-8bb6-4cea371715c9",
+        "a3fc4fb5-53f1-42ed-828f-d98623e6ff60",
+        "470505f0-ec03-4343-9e07-faf1521dc062",
+        "979d3a27-364b-470b-ac77-431c64e5ed0e",
+        "2e82781f-2643-47d4-b6ea-a5546fd99493",
+        "7c4d2fe7-945e-42ee-bcb9-3a838b65d0cc"
       ]
     },
     {
@@ -1472,7 +1472,7 @@
       "evidence": {
         "events": [
           {
-            "eventId": "43459598-3187-40ff-b83a-02e3ea43f68a",
+            "eventId": "f788ed7d-bca8-4702-8bb6-4cea371715c9",
             "eventType": "subscription.started",
             "store": "apple",
             "customer": "alice-apple",
@@ -1487,7 +1487,7 @@
             "treatment": "known purchase amount"
           },
           {
-            "eventId": "45290dc2-9eed-4747-b0f2-68870989135a",
+            "eventId": "a3fc4fb5-53f1-42ed-828f-d98623e6ff60",
             "eventType": "entitlement.granted",
             "store": "apple",
             "customer": "alice-apple",
@@ -1498,7 +1498,7 @@
             "treatment": "lifecycle only"
           },
           {
-            "eventId": "2e589209-e380-4de7-b84a-d078a0aedd50",
+            "eventId": "470505f0-ec03-4343-9e07-faf1521dc062",
             "eventType": "subscription.renewed",
             "store": "apple",
             "customer": "alice-apple",
@@ -1513,7 +1513,7 @@
             "treatment": "known purchase amount"
           },
           {
-            "eventId": "18e40106-113f-4aeb-a629-6c1b4dc8442f",
+            "eventId": "979d3a27-364b-470b-ac77-431c64e5ed0e",
             "eventType": "subscription.canceled",
             "store": "apple",
             "customer": "alice-apple",
@@ -1524,7 +1524,7 @@
             "treatment": "lifecycle only"
           },
           {
-            "eventId": "8b8c912a-8dc5-44b2-b064-89abe1ed98fd",
+            "eventId": "2e82781f-2643-47d4-b6ea-a5546fd99493",
             "eventType": "subscription.started",
             "store": "google",
             "customer": "alice-google",
@@ -1535,7 +1535,7 @@
             "treatment": "amount unknown"
           },
           {
-            "eventId": "78062d8f-c89d-494d-b9cb-26f578c8861e",
+            "eventId": "7c4d2fe7-945e-42ee-bcb9-3a838b65d0cc",
             "eventType": "entitlement.granted",
             "store": "google",
             "customer": "alice-google",
@@ -1594,7 +1594,7 @@
     "report": {
       "events": [
         {
-          "eventId": "43459598-3187-40ff-b83a-02e3ea43f68a",
+          "eventId": "f788ed7d-bca8-4702-8bb6-4cea371715c9",
           "eventType": "subscription.started",
           "store": "apple",
           "customer": "alice-apple",
@@ -1609,7 +1609,7 @@
           "treatment": "known purchase amount"
         },
         {
-          "eventId": "45290dc2-9eed-4747-b0f2-68870989135a",
+          "eventId": "a3fc4fb5-53f1-42ed-828f-d98623e6ff60",
           "eventType": "entitlement.granted",
           "store": "apple",
           "customer": "alice-apple",
@@ -1620,7 +1620,7 @@
           "treatment": "lifecycle only"
         },
         {
-          "eventId": "2e589209-e380-4de7-b84a-d078a0aedd50",
+          "eventId": "470505f0-ec03-4343-9e07-faf1521dc062",
           "eventType": "subscription.renewed",
           "store": "apple",
           "customer": "alice-apple",
@@ -1635,7 +1635,7 @@
           "treatment": "known purchase amount"
         },
         {
-          "eventId": "18e40106-113f-4aeb-a629-6c1b4dc8442f",
+          "eventId": "979d3a27-364b-470b-ac77-431c64e5ed0e",
           "eventType": "subscription.canceled",
           "store": "apple",
           "customer": "alice-apple",
@@ -1646,7 +1646,7 @@
           "treatment": "lifecycle only"
         },
         {
-          "eventId": "8b8c912a-8dc5-44b2-b064-89abe1ed98fd",
+          "eventId": "2e82781f-2643-47d4-b6ea-a5546fd99493",
           "eventType": "subscription.started",
           "store": "google",
           "customer": "alice-google",
@@ -1657,7 +1657,7 @@
           "treatment": "amount unknown"
         },
         {
-          "eventId": "78062d8f-c89d-494d-b9cb-26f578c8861e",
+          "eventId": "7c4d2fe7-945e-42ee-bcb9-3a838b65d0cc",
           "eventType": "entitlement.granted",
           "store": "google",
           "customer": "alice-google",
@@ -1679,7 +1679,7 @@
       "unknownAmounts": 1,
       "reconciliation": 0
     },
-    "receiver": "http://127.0.0.1:57006/webhooks/commerce"
+    "receiver": "http://127.0.0.1:59214/webhooks/commerce"
   },
-  "finishedAt": "2026-11-29T03:08:58.503Z"
+  "finishedAt": "2026-11-29T18:46:35.268Z"
 }

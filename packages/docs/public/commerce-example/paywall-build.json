@@ -27,7 +27,7 @@
     "report": {
       "events": [
         {
-          "eventId": "43459598-3187-40ff-b83a-02e3ea43f68a",
+          "eventId": "f788ed7d-bca8-4702-8bb6-4cea371715c9",
           "eventType": "subscription.started",
           "store": "apple",
           "customer": "alice-apple",
@@ -42,7 +42,7 @@
           "treatment": "known purchase amount"
         },
         {
-          "eventId": "45290dc2-9eed-4747-b0f2-68870989135a",
+          "eventId": "a3fc4fb5-53f1-42ed-828f-d98623e6ff60",
           "eventType": "entitlement.granted",
           "store": "apple",
           "customer": "alice-apple",
@@ -53,7 +53,7 @@
           "treatment": "lifecycle only"
         },
         {
-          "eventId": "2e589209-e380-4de7-b84a-d078a0aedd50",
+          "eventId": "470505f0-ec03-4343-9e07-faf1521dc062",
           "eventType": "subscription.renewed",
           "store": "apple",
           "customer": "alice-apple",
@@ -68,7 +68,7 @@
           "treatment": "known purchase amount"
         },
         {
-          "eventId": "18e40106-113f-4aeb-a629-6c1b4dc8442f",
+          "eventId": "979d3a27-364b-470b-ac77-431c64e5ed0e",
           "eventType": "subscription.canceled",
           "store": "apple",
           "customer": "alice-apple",
@@ -79,7 +79,7 @@
           "treatment": "lifecycle only"
         },
         {
-          "eventId": "8b8c912a-8dc5-44b2-b064-89abe1ed98fd",
+          "eventId": "2e82781f-2643-47d4-b6ea-a5546fd99493",
           "eventType": "subscription.started",
           "store": "google",
           "customer": "alice-google",
@@ -90,7 +90,7 @@
           "treatment": "amount unknown"
         },
         {
-          "eventId": "78062d8f-c89d-494d-b9cb-26f578c8861e",
+          "eventId": "7c4d2fe7-945e-42ee-bcb9-3a838b65d0cc",
           "eventType": "entitlement.granted",
           "store": "google",
           "customer": "alice-google",
@@ -112,7 +112,7 @@
       "unknownAmounts": 1,
       "reconciliation": 0
     },
-    "receiver": "http://127.0.0.1:57006/webhooks/commerce"
+    "receiver": "http://127.0.0.1:59214/webhooks/commerce"
   },
   "browserSourceCommit": "abdbcef40fc710540853aa46e0b374711b6047ba",
   "browser": {
@@ -254,12 +254,12 @@
   },
   "harness": {
     "checks": 8,
-    "recordedAt": "2026-11-29T03:08:58.503Z"
+    "recordedAt": "2026-11-29T18:46:35.268Z"
   },
   "providerVerification": {
     "checks": 19,
     "regressionChecks": 177,
-    "recordedAt": "2026-11-29T03:08:49.967Z",
+    "recordedAt": "2026-11-29T18:46:28.220Z",
     "state": {
       "stores": [
         {
@@ -272,7 +272,7 @@
       "report": {
         "events": [
           {
-            "eventId": "k977ass124x1wdgpp8h5mv1km98k5316",
+            "eventId": "k976e9y1jhsb3ygh4tc0hrdxbd8k4ez3",
             "eventType": "subscription.started",
             "store": "google",
             "customer": "fresh_paywall_user",
@@ -287,7 +287,7 @@
             "treatment": "known purchase amount"
           },
           {
-            "eventId": "k974r7qvtr3tzaq2gw844q4wzh8k5de3",
+            "eventId": "k970td3hcr4z0wyc26b8m87bjh8k52tt",
             "eventType": "entitlement.granted",
             "store": "google",
             "customer": "fresh_paywall_user",
@@ -298,7 +298,7 @@
             "treatment": "lifecycle only"
           },
           {
-            "eventId": "k9763adymnfzmb4f1vmy1x0gn98k4wcm",
+            "eventId": "k97ex69nme75j55arxyaeh91t98k54fg",
             "eventType": "subscription.renewed",
             "store": "google",
             "customer": "fresh_paywall_user",
@@ -313,7 +313,7 @@
             "treatment": "known purchase amount"
           },
           {
-            "eventId": "k9730wrah4e53a1k3p61dxpdd58k5n5q",
+            "eventId": "k97egcrnx1zz4jwkb603eehfvn8k4a5v",
             "eventType": "subscription.canceled",
             "store": "google",
             "customer": "fresh_paywall_user",
@@ -335,7 +335,7 @@
         "unknownAmounts": 0,
         "reconciliation": 0
       },
-      "receiver": "http://127.0.0.1:56828/webhooks/commerce"
+      "receiver": "http://127.0.0.1:58994/webhooks/commerce"
     }
   }
 }

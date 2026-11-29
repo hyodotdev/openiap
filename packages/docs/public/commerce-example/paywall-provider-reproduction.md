@@ -15,8 +15,8 @@ The older regression example lives on its review branch, not the repository's
 ```sh
 git clone https://github.com/hyodotdev/openiap.git openiap-provider-check
 cd openiap-provider-check
-git fetch --depth=1 origin 59af2921a15b1551e89f38ebc561bd6d3771cc60
-git checkout 59af2921a15b1551e89f38ebc561bd6d3771cc60
+git fetch --depth=1 origin 9c2e23466bbd2fd9429d1a5b351308d513e84e30
+git checkout 9c2e23466bbd2fd9429d1a5b351308d513e84e30
 bun install --frozen-lockfile
 cd ..
 
