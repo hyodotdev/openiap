@@ -1,11 +1,101 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import AnchorLink from '../../../components/AnchorLink';
 import Callout from '../../../components/Callout';
 import CodeBlock from '../../../components/CodeBlock';
+import DataTable from '../../../components/DataTable';
 import LanguageTabs from '../../../components/LanguageTabs';
 import SEO from '../../../components/SEO';
 import StoreConnectionCallout from '../../../components/StoreConnectionCallout';
 import { useScrollToHash } from '../../../hooks/useScrollToHash';
+
+interface PurchaseInProgressDeliveryRow {
+  sdk: string;
+  call: ReactNode;
+  event: ReactNode;
+}
+
+const PURCHASE_IN_PROGRESS_DELIVERY: PurchaseInProgressDeliveryRow[] = [
+  {
+    sdk: 'react-native-iap',
+    call: (
+      <>
+        Resolves with <code>[]</code>
+      </>
+    ),
+    event: (
+      <>
+        <code>purchaseErrorListener</code>, or <code>onPurchaseError</code> in{' '}
+        <code>useIAP</code>
+      </>
+    ),
+  },
+  {
+    sdk: 'expo-iap',
+    call: 'Rejects with the error',
+    event: (
+      <>
+        <code>purchaseErrorListener</code>, or <code>onPurchaseError</code> in{' '}
+        <code>useIAP</code>
+      </>
+    ),
+  },
+  {
+    sdk: 'flutter_inapp_purchase',
+    call: (
+      <>
+        Throws <code>PurchaseError</code>
+      </>
+    ),
+    event: <code>purchaseErrorListener</code>,
+  },
+  {
+    sdk: 'kmp-iap',
+    call: (
+      <>
+        Throws <code>PurchaseException</code>
+      </>
+    ),
+    event: <code>purchaseErrorListener</code>,
+  },
+  {
+    sdk: 'OpenIap.Maui',
+    call: (
+      <>
+        Throws <code>OpenIapException</code>
+      </>
+    ),
+    event: <code>OpenIapClient.Instance.PurchaseError</code>,
+  },
+  {
+    sdk: 'godot-iap',
+    call: (
+      <>
+        Returns <code>null</code>, as for every dispatched request
+      </>
+    ),
+    event: (
+      <>
+        <code>purchase_error</code> signal
+      </>
+    ),
+  },
+  {
+    sdk: 'openiap-google',
+    call: (
+      <>
+        Throws <code>OpenIapError.PurchaseInProgress</code>
+      </>
+    ),
+    event: (
+      <>
+        Listeners added with <code>addPurchaseErrorListener</code>.{' '}
+        <code>OpenIapStore</code> does not record it in{' '}
+        <code>status.lastError</code>
+      </>
+    ),
+  },
+];
 
 function RequestPurchase() {
   useScrollToHash();
@@ -242,9 +332,26 @@ type RequestPurchaseProps =
       </p>
       <p>
         On Android, a request made while another purchase is still running is
-        refused with <code>purchase-in-progress</code>, on{' '}
-        <code>purchaseErrorListener</code> and on the call where the SDK rejects
-        it. The first purchase continues.
+        refused with <code>purchase-in-progress</code>. The first purchase
+        continues, so{' '}
+        <Link to="/docs/errors#retry-strategy">
+          ignore the error instead of showing a failure
+        </Link>
+        . Every SDK reports the refusal as an error event; the refused call
+        differs:
+      </p>
+      <DataTable
+        className="doc-table"
+        rows={PURCHASE_IN_PROGRESS_DELIVERY}
+        rowKey={(row) => row.sdk}
+        columns={[
+          { header: 'SDK', cell: (row) => row.sdk },
+          { header: 'Refused call', cell: (row) => row.call },
+          { header: 'Error event', cell: (row) => row.event },
+        ]}
+      />
+      <p>
+        iOS never reports <code>purchase-in-progress</code>.
       </p>
 
       <h2>Example</h2>
