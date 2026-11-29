@@ -102,6 +102,13 @@ function FlutterSetup() {
           <code>pod install</code> stops with a message from this plugin.
         </p>
         <p>
+          Add-to-app hosts hit the same message from{' '}
+          <code>flutter build ios-framework</code> and{' '}
+          <code>flutter build macos-framework</code>, which still use CocoaPods.
+          Build with <code>flutter build swift-package --platform ios</code> (or{' '}
+          <code>macos</code>) instead.
+        </p>
+        <p>
           CocoaPods Trunk is read-only from December 2, 2026, so the plugin has
           no CocoaPods fallback. <code>flutter_inapp_purchase</code> 11.6.0 is
           the last version that installs with CocoaPods.

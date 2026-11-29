@@ -139,9 +139,10 @@ entry there is a deliberate, reviewed act, not routine maintenance.
 
 CycloneDX is the primary format. The generator emits seven purl types — npm,
 Maven, NuGet, pub, CocoaPods, Swift, and generic — which vulnerability tooling
-can consume directly. The Apple artifact's own SBOM uses its CocoaPods purl; a
-framework that adds it as a Swift package (React Native, Expo, Flutter, KMP)
-records it as `pkg:swift/github.com/hyodotdev/openiap`. There is no second
+can consume directly. The Apple artifact's own SBOM uses its CocoaPods purl up
+to 4.4.0, the last version on CocoaPods, and
+`pkg:swift/github.com/hyodotdev/openiap` after it; a framework that adds it as a
+Swift package (React Native, Expo, Flutter, KMP) records it the same way. There is no second
 document format: publishing two inventories that can disagree is a liability,
 not a feature.
 

@@ -255,6 +255,17 @@ test("SBOM file name matches the documented convention", () => {
   assert.equal(sbomFileName("apple", "3.2.0"), "openiap-3.2.0.cdx.json");
 });
 
+test("the Apple SBOM names CocoaPods only up to its last pod", () => {
+  const { purl, distribution } = COMPONENTS.apple;
+  assert.equal(purl("4.4.0"), "pkg:cocoapods/openiap@4.4.0");
+  assert.equal(distribution("4.4.0"), "https://cocoapods.org/pods/openiap");
+  assert.equal(purl("4.4.1"), "pkg:swift/github.com/hyodotdev/openiap@4.4.1");
+  assert.equal(
+    distribution("4.4.1"),
+    "https://github.com/hyodotdev/openiap/releases/tag/4.4.1",
+  );
+});
+
 test("release tags match the release-tag SSOT", () => {
   assert.equal(
     releaseTagFor("react-native", "16.3.0"),

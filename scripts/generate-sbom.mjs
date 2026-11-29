@@ -220,6 +220,8 @@ const LEGACY_SBOM_REPAIRS = new Map([
  * adds only what an SBOM needs on top: how the component is distributed, and
  * which released input describes its runtime dependencies.
  */
+const LAST_COCOAPODS_APPLE_VERSION = "4.4.0";
+
 const COMPONENTS = {
   ...Object.fromEntries(
     ["client-protocol", "cli"].map((id) => {
@@ -243,8 +245,15 @@ const COMPONENTS = {
   apple: {
     sbomName: "openiap",
     type: "library",
-    purl: (version) => `pkg:cocoapods/openiap@${version}`,
-    distribution: (version) => `https://cocoapods.org/pods/openiap`,
+    // CocoaPods Trunk took no version after the last pod; later ones ship as a Swift package only.
+    purl: (version) =>
+      compareSemVer(version, LAST_COCOAPODS_APPLE_VERSION) > 0
+        ? `pkg:swift/github.com/hyodotdev/openiap@${version}`
+        : `pkg:cocoapods/openiap@${version}`,
+    distribution: (version) =>
+      compareSemVer(version, LAST_COCOAPODS_APPLE_VERSION) > 0
+        ? `https://github.com/hyodotdev/openiap/releases/tag/${version}`
+        : `https://cocoapods.org/pods/openiap`,
     directory: "packages/apple",
     // Package.swift declares `dependencies: []`; StoreKit is an OS framework,
     // not a distributed package, so it is not an SBOM component.
