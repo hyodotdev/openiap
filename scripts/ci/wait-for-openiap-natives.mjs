@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Waits until the registries serve the native versions openiap-versions.json
-// pins. A native release pushes its version and tag minutes before Maven
-// Central or CocoaPods serve it, and can fail in between, so CI jobs that
+// pins. A native release pushes its version before Maven Central serves it or
+// its Swift package tag exists, and can fail in between, so CI jobs that
 // resolve a pin from a registry and library releases that ship one wait here.
 // `--root` reads the pins of another checkout, such as a release tag.
 import { realpathSync } from "node:fs";
@@ -13,7 +13,7 @@ import {
 } from "../release-branch-policy.mjs";
 
 const USAGE =
-  "Usage: wait-for-openiap-natives.mjs [--root <checkout>] <google|apple|apple-swiftpm>...";
+  "Usage: wait-for-openiap-natives.mjs [--root <checkout>] <google|apple-swiftpm>...";
 const MAVEN = "https://repo1.maven.org/maven2/io/github/hyochan/openiap";
 const pom = (artifact) => ({
   name: `Maven Central ${artifact}`,
@@ -32,21 +32,7 @@ const REGISTRIES = {
     "openiap-gradle-plugin",
     "io.github.hyochan.openiap.gradle.plugin",
   ].map(pom),
-  apple: [
-    {
-      name: "CocoaPods openiap",
-      // `pod install` takes versions from this CDN index (sharded by
-      // md5("openiap")), which lags the podspec by minutes and stays up after
-      // trunk turns read-only.
-      url: () => "https://cdn.cocoapods.org/all_pods_versions_8_5_e.txt",
-      lists: (index, version) =>
-        index.split("\n").some((line) => {
-          const [pod, ...versions] = line.trim().split("/");
-          return pod === "openiap" && versions.includes(version);
-        }),
-    },
-  ],
-  // React Native and Expo resolve OpenIAP as a Swift package at the version tag.
+  // React Native, Expo and Flutter resolve OpenIAP as a Swift package tag.
   "apple-swiftpm": [
     {
       name: "Swift package OpenIAP",
@@ -56,7 +42,7 @@ const REGISTRIES = {
   ],
 };
 // The pin each channel reads from openiap-versions.json.
-const PINS = { google: "google", apple: "apple", "apple-swiftpm": "apple" };
+const PINS = { google: "google", "apple-swiftpm": "apple" };
 
 export async function waitForOpenIapNatives(
   pins,
@@ -72,27 +58,23 @@ export async function waitForOpenIapNatives(
   const checks = Object.entries(pins).flatMap(([native, pinned]) => {
     if (!Object.hasOwn(REGISTRIES, native))
       throw new Error(
-        `Unknown native '${native}'; expected google, apple or apple-swiftpm`,
+        `Unknown native '${native}'; expected google or apple-swiftpm`,
       );
     const version = validateVersion(pinned, `openiap-${PINS[native]} version`);
-    return REGISTRIES[native].map(({ name, url, lists }) => ({
+    return REGISTRIES[native].map(({ name, url }) => ({
       label: `${name} ${version}`,
       url: url(version),
-      listed: lists && ((body) => lists(body, version)),
     }));
   });
   const deadline = now() + timeoutMs;
   for (;;) {
     const missing = [];
-    for (const { label, url, listed } of checks) {
+    for (const { label, url } of checks) {
       const status = await fetchImpl(url, {
-        method: listed ? "GET" : "HEAD",
+        method: "HEAD",
         signal: AbortSignal.timeout(15_000),
       })
-        .then(async (response) => {
-          if (!response.ok) return `HTTP ${response.status}`;
-          return !listed || listed(await response.text()) ? null : "not listed";
-        })
+        .then((response) => (response.ok ? null : `HTTP ${response.status}`))
         .catch((error) => error.cause?.code ?? error.name ?? "fetch failed");
       if (status) missing.push(`${label} (${status})`);
     }

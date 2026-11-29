@@ -21,13 +21,9 @@ flutter pub get
 
 #### iOS and macOS
 
-- This plugin declares the OpenIAP Apple native module for both Swift Package Manager and CocoaPods. See [openiap-versions.json](./openiap-versions.json) for the current version.
-- Flutter 3.44 and newer enables Swift Package Manager by default. When testing SwiftPM locally, run `flutter config --enable-swift-package-manager`, then build from `example`.
-- CocoaPods remains supported for older Flutter projects or projects that disable SwiftPM. After upgrading or cloning, run `pod install` in each Apple example target you use:
-  ```bash
-  (cd example/ios && pod install)
-  (cd example/macos && pod install)
-  ```
+- This plugin takes the OpenIAP Apple native module as a Swift package. See [openiap-versions.json](./openiap-versions.json) for the current version.
+- Use Flutter 3.44 or newer, which enables Swift Package Manager by default. If you turned it off, run `flutter config --enable-swift-package-manager`, then build from `example`.
+- There is no CocoaPods fallback: both podspecs only raise a message that sends the app to Swift Package Manager.
 - Minimum deployment targets are iOS `15.0` and macOS `14.0`.
 
 #### Android

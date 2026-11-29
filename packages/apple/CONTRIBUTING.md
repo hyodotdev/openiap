@@ -96,30 +96,13 @@ Examples:
 
 ## Release Process (Maintainers Only)
 
-When your PR is merged, maintainers will handle the release:
+When your PR is merged, maintainers release from the monorepo's
+"A3. Release: Apple" workflow (`.github/workflows/release-apple.yml`). It bumps
+the version, tags it, and creates the GitHub Release; Swift Package Manager
+resolves the new version from that tag at once.
 
-1. **Version Update**: We use semantic versioning (major.minor.patch)
-
-   ```bash
-   ./scripts/bump-version.sh patch  # for bug fixes
-   ./scripts/bump-version.sh minor  # for new features
-   ./scripts/bump-version.sh major  # for breaking changes
-   ```
-
-2. **Deployment Workflows (separated)**
-   - Swift Package (SPM):
-     - Actions → "Release Swift Package" → Run workflow → enter version (e.g., `1.2.3` or `patch`).
-     - This bumps version, commits, tags, creates a GitHub Release, and runs build/tests. SPM picks up new versions from git tags automatically.
-
-   - CocoaPods:
-     - Actions → "Deploy to CocoaPods" → Run workflow.
-     - Uses the current `openiap.podspec` version and publishes via `pod trunk push` (requires `COCOAPODS_TRUNK_TOKEN` repository secret).
-
-   - These are decoupled. Run SPM release and CocoaPods deploy independently, or run both sequentially (SPM first, then CocoaPods).
-
-3. **Availability**:
-   - Swift Package: Available immediately after release
-   - CocoaPods: Available within ~10 minutes via `pod update`
+CocoaPods Trunk is read-only, so no pod is published: `pod 'openiap'` resolves
+4.4.0 at most.
 
 Contributors don't need to worry about deployment - just focus on making great contributions!
 

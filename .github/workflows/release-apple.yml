@@ -218,38 +218,6 @@ jobs:
       - name: Install CocoaPods
         run: BUNDLE_FROZEN=true bundle install
 
-      - name: Check CocoaPods publication state
-        id: check_cocoapods
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-          RELEASE_TAG_EXISTS: ${{ steps.check_tag.outputs.exists }}
-        run: |
-          if ! POD_INFO=$(bundle exec pod trunk info openiap); then
-            echo "::error::Unable to query CocoaPods Trunk for openiap publication state"
-            exit 1
-          fi
-          if awk -v version="$VERSION" \
-            '$1 == "-" && $2 == version { found=1 } END { exit !found }' \
-            <<<"$POD_INFO"; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-            if [ "$RELEASE_TAG_EXISTS" != "true" ]; then
-              echo "::error::openiap $VERSION is already published without a release tag; release a new version instead"
-              exit 1
-            fi
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Require CocoaPods credentials
-        if: steps.check_cocoapods.outputs.exists == 'false'
-        env:
-          COCOAPODS_TRUNK_TOKEN: ${{ secrets.COCOAPODS_TRUNK_TOKEN }}
-        run: |
-          if [ -z "$COCOAPODS_TRUNK_TOKEN" ]; then
-            echo "::error::COCOAPODS_TRUNK_TOKEN is required for an unpublished version"
-            exit 1
-          fi
-
       - name: Update version in openiap-versions.json
         if: steps.version.outputs.skip_version_commit != 'true'
         env:
@@ -270,6 +238,7 @@ jobs:
           node scripts/release-branch-policy.mjs assert-client-protocol
           ./scripts/sync-release-generated.sh
 
+      # Trunk is read-only: the podspec ships in the tag for git and path installs.
       - name: Validate Podspec
         run: |
           rm -f openiap.podspec
@@ -330,31 +299,6 @@ jobs:
             echo "✅ Created and pushed tag $VERSION"
           fi
 
-      - name: Deploy to CocoaPods
-        if: steps.check_cocoapods.outputs.exists == 'false'
-        env:
-          COCOAPODS_TRUNK_TOKEN: ${{ secrets.COCOAPODS_TRUNK_TOKEN }}
-          COCOAPODS_VALIDATOR_SKIP_XCODEBUILD: 1
-          CI: true
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          if bundle exec pod trunk push openiap.podspec --allow-warnings --skip-tests --verbose; then
-            echo "✅ Published to CocoaPods"
-            exit 0
-          fi
-          # Trunk can publish and still answer with an error; 3.5.0 got a 504
-          # after it went live, and failing here left it without a release.
-          for _ in 1 2 3 4 5 6; do
-            sleep 20
-            if bundle exec pod trunk info openiap | awk -v version="$VERSION" \
-              '$1 == "-" && $2 == version { found=1 } END { exit !found }'; then
-              echo "::warning::pod trunk push reported an error, but openiap $VERSION is on CocoaPods; continuing"
-              exit 0
-            fi
-          done
-          echo "::error::pod trunk push failed and openiap $VERSION is not on CocoaPods"
-          exit 1
-
       - name: Generate release notes
         id: release_notes
         env:
@@ -413,21 +357,11 @@ jobs:
           ]
           \`\`\`
 
-          **CocoaPods:**
-
-          \`\`\`ruby
-          pod 'openiap', '~> $VERSION'
-          \`\`\`
-
           ### Documentation
 
           - [API reference](https://openiap.dev/docs/apis)
           - [Release notes](https://openiap.dev/docs/updates/releases#$VERSION)
           - [GitHub (monorepo)](https://github.com/hyodotdev/openiap/tree/$VERSION/packages/apple)
-
-          ### Links
-
-          - [CocoaPods](https://cocoapods.org/pods/openiap)
           EOF
 
       - name: Create GitHub Release

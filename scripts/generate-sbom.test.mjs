@@ -255,6 +255,17 @@ test("SBOM file name matches the documented convention", () => {
   assert.equal(sbomFileName("apple", "3.2.0"), "openiap-3.2.0.cdx.json");
 });
 
+test("the Apple SBOM names CocoaPods only up to its last pod", () => {
+  const { purl, distribution } = COMPONENTS.apple;
+  assert.equal(purl("4.4.0"), "pkg:cocoapods/openiap@4.4.0");
+  assert.equal(distribution("4.4.0"), "https://cocoapods.org/pods/openiap");
+  assert.equal(purl("4.4.1"), "pkg:swift/github.com/hyodotdev/openiap@4.4.1");
+  assert.equal(
+    distribution("4.4.1"),
+    "https://github.com/hyodotdev/openiap/releases/tag/4.4.1",
+  );
+});
+
 test("release tags match the release-tag SSOT", () => {
   assert.equal(
     releaseTagFor("react-native", "16.3.0"),
@@ -1729,7 +1740,6 @@ test("framework SBOMs include every shipped native runtime contract", async () =
     expo: [...openIapNativeNames, "ExpoModulesCore", "OnsideKit"],
     flutter: [
       ...openIapNativeNames,
-      "Flutter",
       "androidx.annotation:annotation",
       "org.jetbrains.kotlinx:kotlinx-coroutines-android",
     ],
@@ -3312,8 +3322,8 @@ test("SDK resolver inventories retain legacy declarations and reject missing or 
   assert.deepEqual(await extractDirectDependencies(scratch, source), []);
 });
 
-test("RN and Expo record OpenIAP as the Swift package their podspecs add", async () => {
-  for (const id of ["react-native", "expo"]) {
+test("RN, Expo and Flutter record OpenIAP as the Swift package they add", async () => {
+  for (const id of ["react-native", "expo", "flutter"]) {
     const native = COMPONENTS[id].source.sources.find(
       (entry) => entry.kind === "openiap-native",
     );
@@ -3430,6 +3440,46 @@ test("RN and Expo SBOMs identify the podspec's Swift package while preserving hi
     (await extractDirectDependencies(scratch, source))[0].purl,
     "pkg:swift/github.com/hyodotdev/openiap@4.0.8",
   );
+});
+
+test("Flutter SBOMs follow the podspec from its pods to the Swift package", async (t) => {
+  const scratch = mkdtempSync(resolve(tmpdir(), "openiap-flutter-pod-sbom-"));
+  t.after(() => rmSync(scratch, { recursive: true, force: true }));
+  const sources = COMPONENTS.flutter.source.sources;
+  const native = {
+    ...sources.find((entry) => entry.kind === "openiap-native"),
+    google: [],
+  };
+  const pods = sources.find((entry) => entry.whileDeclared);
+  const podspec = resolve(scratch, pods.manifest);
+  mkdirSync(dirname(podspec), { recursive: true });
+  writeFileSync(
+    resolve(scratch, "openiap-versions.json"),
+    JSON.stringify({ apple: "4.4.0" }),
+  );
+  const purls = async () =>
+    (
+      await extractDirectDependencies(scratch, {
+        kind: "aggregate",
+        sources: [native, pods],
+      })
+    ).map((entry) => entry.purl);
+
+  writeFileSync(
+    podspec,
+    "  s.dependency 'Flutter'\n  s.dependency 'openiap', '4.4.0'\n",
+  );
+  assert.deepEqual(await purls(), [
+    "pkg:cocoapods/Flutter@any",
+    "pkg:cocoapods/openiap@4.4.0",
+  ]);
+  writeFileSync(podspec, "raise 'Swift Package Manager only'\n");
+  assert.deepEqual(await purls(), [
+    "pkg:swift/github.com/hyodotdev/openiap@4.4.0",
+  ]);
+  // A podspec that keeps the openiap pod must still model every other pod.
+  writeFileSync(podspec, "  s.dependency 'openiap', '4.4.0'\n");
+  await assert.rejects(purls, /Unmodelled dependency declaration/u);
 });
 
 test("legacy native SBOMs exclude core while provider releases require its manifest", async (t) => {

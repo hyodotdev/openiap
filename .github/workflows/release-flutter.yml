@@ -117,31 +117,6 @@ jobs:
           "$GITHUB_WORKSPACE/scripts/ci/retry-gradle.sh" \
             bash scripts/verify-android-consumer-build.sh
 
-  validate-ios:
-    needs: [release-branch]
-    runs-on: macos-26
-    timeout-minutes: 60
-    defaults:
-      run:
-        working-directory: libraries/flutter_inapp_purchase
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-
-      - name: Setup Flutter
-        uses: flutter-actions/setup-flutter@0e3ac53a5126c46be01612423cf26b5d59018adc # v5.0
-        with:
-          channel: "stable"
-          version: "3.44.9"
-
-      - name: Set up Xcode
-        uses: ./.github/actions/setup-xcode
-
-      - name: Build iOS CocoaPods consumer
-        run: bash scripts/verify-ios-cocoapods-consumer-build.sh
-
   validate-apple-swiftpm:
     needs: [release-branch]
     runs-on: xcode-27
@@ -168,7 +143,7 @@ jobs:
         run: bash scripts/verify-apple-swiftpm-consumer-build.sh
 
   deploy:
-    needs: [validate-android, validate-ios, validate-apple-swiftpm]
+    needs: [validate-android, validate-apple-swiftpm]
     environment: release
     permissions:
       actions: write
@@ -223,7 +198,7 @@ jobs:
       - name: Require published native packages
         run: >-
           node "$RUNNER_TEMP/openiap-scripts/ci/wait-for-openiap-natives.mjs"
-          --root "$GITHUB_WORKSPACE" google apple
+          --root "$GITHUB_WORKSPACE" google apple-swiftpm
 
       - name: Install dependencies
         run: flutter pub get

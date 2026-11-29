@@ -49,7 +49,7 @@ const releaseWorkflows = {
   apple: { filename: "release-apple.yml", guardedJobs: 1 },
   openiap: { filename: "release-openiap.yml", guardedJobs: 1 },
   expo: { filename: "release-expo.yml", guardedJobs: 2 },
-  flutter: { filename: "release-flutter.yml", guardedJobs: 3 },
+  flutter: { filename: "release-flutter.yml", guardedJobs: 2 },
   godot: { filename: "release-godot.yml", guardedJobs: 2 },
   google: { filename: "release-google.yml", guardedJobs: 1 },
   kmp: { filename: "release-kmp.yml", guardedJobs: 2 },
@@ -2442,7 +2442,7 @@ test("library releases wait for the natives of the tree they publish", () => {
   for (const [library, natives] of [
     ["react-native", "google apple-swiftpm"],
     ["expo", "google apple-swiftpm"],
-    ["flutter", "google apple"],
+    ["flutter", "google apple-swiftpm"],
     ["godot", "google"],
     ["kmp", "google"],
   ]) {
@@ -2494,30 +2494,17 @@ test("library releases wait for the natives of the tree they publish", () => {
   }
 });
 
-test("Apple release preflights CocoaPods before repository mutation", () => {
+test("Apple release lints the podspec before repository mutation and never calls Trunk", () => {
   const workflow = readWorkflow("release-apple.yml");
-  const registry = workflow.indexOf(
-    "- name: Check CocoaPods publication state",
-  );
-  const credentials = workflow.indexOf("- name: Require CocoaPods credentials");
-  const versionUpdate = workflow.indexOf(
-    "- name: Update version in openiap-versions.json",
-  );
   const validation = workflow.indexOf("- name: Validate Podspec");
   const commit = workflow.indexOf("- name: Commit version update");
   const tag = workflow.indexOf("- name: Create and push tag");
-  assert.ok(registry < credentials);
-  assert.ok(credentials < versionUpdate);
-  assert.ok(validation < commit);
+  const release = workflow.indexOf("- name: Create GitHub Release");
+  assert.ok(validation >= 0 && validation < commit);
   assert.ok(commit < tag);
-  assert.match(
-    workflow.slice(credentials, versionUpdate),
-    /if: steps\.check_cocoapods\.outputs\.exists == 'false'/u,
-  );
-  assert.match(
-    workflow.slice(registry, credentials),
-    /if ! POD_INFO=\$\(bundle exec pod trunk info openiap\); then/u,
-  );
+  // The tag is the Swift package release, so nothing may fail after it but the release page.
+  assert.doesNotMatch(workflow.slice(tag, release), /\bpod\b/u);
+  assert.doesNotMatch(workflow, /pod trunk|COCOAPODS_TRUNK_TOKEN/u);
 });
 
 test("Godot imports and removes signing credentials around codesigning", () => {

@@ -26,21 +26,18 @@ For manual `pubspec.yaml` edits, copy the current dependency from the
 
 ### iOS/macOS Native Dependency Resolution
 
-No manual `Package.swift` or `Podfile` entry is required. On Flutter 3.44 and
-newer, Swift Package Manager is enabled by default and the Flutter CLI resolves
-the native OpenIAP dependency automatically when you run or build the app.
+No manual `Package.swift` or `Podfile` entry is required. The plugin installs
+its iOS and macOS code, with the native OpenIAP dependency, as a Swift package
+that the Flutter CLI resolves when you run or build the app.
 
-Projects that disable Swift Package Manager, or projects using an older Flutter
-toolchain, continue to use CocoaPods. CocoaPods Trunk turns read-only on
-December 2, 2026, so releases after that need Swift Package Manager. Until then,
-run `pod install` after `flutter pub get` for each Apple target you use:
+iOS and macOS builds need Flutter 3.44 or newer, which enables Swift Package
+Manager by default. Keep it on: with `enable-swift-package-manager: false` in
+`pubspec.yaml`, or after `flutter config --no-enable-swift-package-manager`,
+`pod install` stops with a message from this plugin.
 
-```bash
-(cd ios && pod install)
-
-# If your app also has a macOS target:
-(cd macos && pod install)
-```
+CocoaPods Trunk is read-only from December 2, 2026, so the plugin has no
+CocoaPods fallback. `flutter_inapp_purchase` 11.6.0 is the last version that
+installs with CocoaPods.
 
 Apple platform targets require iOS 15.0+ or macOS 14.0+.
 

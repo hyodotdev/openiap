@@ -471,11 +471,8 @@ cd ios && pod install
 
 ### Swift (iOS/macOS)
 \`\`\`swift
-// Swift Package Manager
+// Swift Package Manager (CocoaPods Trunk is read-only: pod 'openiap' stops at 4.4.0)
 .package(url: "https://github.com/hyodotdev/openiap.git", from: "${versions.apple}")
-
-// CocoaPods
-pod 'openiap', '~> ${versions.apple}'
 \`\`\`
 
 ### Kotlin (Android)
