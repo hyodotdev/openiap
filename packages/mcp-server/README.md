@@ -12,9 +12,10 @@ testing. Full user-facing setup docs:
 
 ## Authentication
 
-Every transport authenticates with an **IAPKit secret admin key**
-(`openiap-kit_sk_…`) — not a mobile publishable key and not an OpenAI,
-ChatGPT, Anthropic, or Claude API key. The key is resolved from, in order:
+Every transport accepts an **IAPKit secret admin key** (`openiap-kit_sk_…`)
+— not a mobile publishable key and not an OpenAI, ChatGPT, Anthropic, or
+Claude API key. The hosted endpoint also accepts a connector's OAuth access
+token, described below. The key is resolved from, in order:
 a tool's explicit `apiKey` argument, then the MCP `Authorization: Bearer`
 token. The HTTP transports require the bearer on every request; only stdio
 falls back to the `IAPKIT_API_KEY` environment variable. Keep the key out of
@@ -23,8 +24,7 @@ placeholder.
 When MCP calls IAPKit's administrative REST surface, it forwards the secret in
 the `Authorization` header and never places it in the request URL.
 
-The hosted endpoint also accepts an OAuth access token from Claude or ChatGPT.
-That connection runs as the one project its user approved: its tools take no
+A Claude or ChatGPT connection signs in with OAuth instead of a key. It runs as the one project its user approved: its tools take no
 `apiKey` argument, and it has no `simulate_webhook`, which posts to a key the
 caller names.
 
