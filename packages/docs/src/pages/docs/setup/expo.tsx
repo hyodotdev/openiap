@@ -455,6 +455,8 @@ function Store() {
     },
     onPurchaseError: (error) => {
       if (error.code === ErrorCode.UserCancelled) return;
+      // A second tap on Android; the first purchase is still running.
+      if (error.code === ErrorCode.PurchaseInProgress) return;
       Alert.alert('Purchase Failed', error.message);
     },
   });

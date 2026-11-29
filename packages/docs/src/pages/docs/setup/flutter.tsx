@@ -326,6 +326,8 @@ class _StoreScreenState extends State<StoreScreen> {
 
     errorSub = iap.purchaseErrorListener.listen((error) {
       if (error.code == ErrorCode.UserCancelled) return;
+      // A second tap on Android; the first purchase is still running.
+      if (error.code == ErrorCode.PurchaseInProgress) return;
       print('\${error.code}: \${error.message}');
     });
   }

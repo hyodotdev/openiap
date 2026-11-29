@@ -115,26 +115,32 @@ bun run audit:commerce-evidence || echo "commerce evidence audit is advisory; se
     CODE_SIGNING_ALLOWED=NO \
     COMPILER_INDEX_STORE_ENABLE=NO)
 
-# Godot native bridges
+# Godot native bridges. `make setup` checks out the pinned SwiftGodot and
+# fetches godot-lib.aar with scripts/fetch-godot-lib.sh; both builds need them.
+(cd libraries/godot-iap && make setup)
 (cd libraries/godot-iap/android && ./gradlew build)
 (cd libraries/godot-iap/ios-gdextension && swift build)
 (cd libraries/godot-iap && bash scripts/run-godot-suite.sh test_types_only test_godot_iap)
 
-# KMP library/iOS framework checks plus every Android store's native example build
+# KMP library checks plus every Android store's native example build
 (cd libraries/kmp-iap && ./gradlew \
   --no-parallel \
   -Dorg.gradle.jvmargs=-Xmx8192M \
   -Dkotlin.daemon.jvm.options=-Xmx4096M \
   :library:build \
   :library:test \
-  :library:podspec \
-  :library:generateDummyFramework \
   :library:compilePlayDebugKotlinAndroid \
   :library:compileHorizonDebugKotlinAndroid \
   :library:compileAmazonDebugKotlinAndroid \
+  :library:testPlayDebugUnitTest \
+  :library:testHorizonDebugUnitTest \
+  :library:testAmazonDebugUnitTest \
+  :example:composeApp:testPlayDebugUnitTest \
   :example:composeApp:assemblePlayDebug \
   :example:composeApp:assembleHorizonDebug \
   :example:composeApp:assembleAmazonDebug)
+# KMP iOS frameworks, the Xcode app, and the Maven consumer, without CocoaPods
+(cd libraries/kmp-iap && bash scripts/verify-swiftpm-build.sh --allow-unreleased-apple)
 
 # MAUI shared contracts, Android bindings, and platform library
 (cd libraries/maui-iap && \
@@ -144,6 +150,7 @@ bun run audit:commerce-evidence || echo "commerce evidence audit is advisory; se
     --project tests/OpenIap.Maui.ContractTests/OpenIap.Maui.ContractTests.csproj \
     --framework net10.0 --no-launch-profile)
 (cd packages/google && ./gradlew \
+  :openiap-core:assembleRelease \
   :openiap:assemblePlayRelease \
   :openiap:assembleAmazonRelease \
   :openiap:assembleHorizonRelease)
