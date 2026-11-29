@@ -285,6 +285,8 @@ Delete temporary top-level comments that only record review automation activity:
 - CodeRabbit top-level "Action performed" replies created by those commands (`CodeRabbit review command invocation`)
 - CodeRabbit top-level terminal notices that explicitly say the review was
   skipped or unavailable, including file-limit skips
+- Gitdog top-level notices that a review did not run: already running, not
+  started, or cancelled
 
 With `--hide-reviews`, also hide (GitHub cannot delete a submitted review) bot
 reviews that only say nothing was found or the review could not run, including

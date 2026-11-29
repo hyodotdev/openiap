@@ -324,6 +324,25 @@ jobs:
         uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
         with:
           category: /language:java-kotlin/component:${{ matrix.component }}
+          output: sarif-results
+          upload: failure-only
+
+      # paths-ignore does not reach sources a manual build compiles, so the
+      # Gradle projects under node_modules are dropped from the results here.
+      - name: Drop node_modules results
+        run: |
+          for sarif in sarif-results/*.sarif; do
+            jq '.runs[].results |= map(select(
+                  (.locations[0].physicalLocation.artifactLocation.uri // "")
+                  | test("(^|/)node_modules/") | not))' "$sarif" > "$sarif.filtered"
+            mv "$sarif.filtered" "$sarif"
+          done
+
+      - name: Upload results
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        with:
+          sarif_file: sarif-results
+          category: /language:java-kotlin/component:${{ matrix.component }}
 
   analyze-swift:
     name: Analyze (swift)
