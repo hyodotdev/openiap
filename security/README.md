@@ -215,7 +215,7 @@ artifact or against a local copy that was never at risk.
 | Maven Central (`google`, `kmp`)                                  | no                                             | none                                                                       |
 | pub.dev (`flutter`)                                              | no                                             | none                                                                       |
 | NuGet (`maui`)                                                   | no                                             | none                                                                       |
-| CocoaPods / SwiftPM (`apple`)                                    | no                                             | none                                                                       |
+| SwiftPM (`apple`)                                                | no                                             | none                                                                       |
 | SBOM artifacts (all components)                                  | `attest-build-provenance` over the `.cdx.json` | `sbom.yml` re-verifies an existing SBOM before replacing it                |
 
 The `curl`-based HTTP status checks in the Maven, pub.dev, and NuGet lanes are

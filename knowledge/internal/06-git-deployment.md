@@ -461,23 +461,27 @@ workflow predates the tag-ref publisher cannot be repaired safely through
 
 **What happens:**
 
-1. Updates `openiap-versions.json`
-2. Regenerates the release-derived files staged by
+1. Builds and tests Swift package
+2. Updates `openiap-versions.json`
+3. Regenerates the release-derived files staged by
    `scripts/sync-release-generated.sh` so they land in the same version-bump
    commit
-3. Commits the version change to the guarded release branch
-4. Creates Git tag `<apple-version>` (bare semver)
-5. Builds and tests Swift package
-6. Validates and publishes to CocoaPods
+4. Lints `openiap.podspec`, which the tag still carries for git and path
+   installs
+5. Commits the version change to the guarded release branch
+6. Creates Git tag `<apple-version>` (bare semver), which is the Swift package
+   release
 7. Creates GitHub Release
 
 **Result:**
 
-- CocoaPods: `pod 'openiap', '~> <apple-version>'`, until CocoaPods Trunk turns
-  read-only on December 2, 2026
 - Swift Package Manager: `.package(url: "https://github.com/hyodotdev/openiap.git", from: "<apple-version>")`.
   React Native and Expo add it at the exact pinned version through React
-  Native's `spm_dependency`; KMP pins it with Gradle `swiftPMDependencies`.
+  Native's `spm_dependency`; KMP pins it with Gradle `swiftPMDependencies`;
+  Flutter declares it in the plugin's `Package.swift`.
+- CocoaPods: nothing is published. Trunk is read-only from December 2, 2026,
+  so `pod 'openiap'` resolves 4.4.0 at most. Never add a `pod trunk` step or a
+  `COCOAPODS_TRUNK_TOKEN` reference back; `bun audit:parity` rejects both.
 
 ### Deploying Google Package (Android)
 
@@ -507,22 +511,23 @@ workflow predates the tag-ref publisher cannot be repaired safely through
 
 ### Library Releases Wait For Their Natives
 
-Both native releases push their version and tag before they publish, and the
-library native gate reads tags. So each framework library's deploy job (KMP's
-`publish`), once it has checked out the tree it publishes (the existing tag on
-a `current` retry), waits up to 45 minutes before it pushes anything for the
-registries to serve the natives that tree pins
+The google release pushes its version and tag before it publishes, the apple
+release pushes its version before the tag that is its Swift package release,
+and the library native gate reads tags. So each framework library's deploy job
+(KMP's `publish`), once it has checked out the tree it publishes (the existing
+tag on a `current` retry), waits up to 45 minutes before it pushes anything for
+the registries to serve the natives that tree pins
 (`scripts/ci/wait-for-openiap-natives.mjs`):
 
-- React Native and Expo: Maven Central (core, the Play, Horizon, and Fire OS
-  flavors, and the Gradle plugin) and the `Package.swift` of the apple version
-  tag. Before publishing, their `validate-ios` job also builds the example
-  against that published Swift package (`scripts/verify-ios-swiftpm-consumer.sh`),
-  since the example itself builds the local `packages/apple`.
-- Flutter: the same Maven Central artifacts and the CocoaPods CDN version
-  index, which its CocoaPods fallback still installs from. After Trunk turns
-  read-only on December 2, 2026, the first apple release moves Flutter to Swift
-  Package Manager only and drops the apple CocoaPods push.
+- React Native, Expo, and Flutter: Maven Central (core, the Play, Horizon, and
+  Fire OS flavors, and the Gradle plugin) and the `Package.swift` of the apple
+  version tag. Before publishing, the React Native and Expo `validate-ios` jobs
+  also build the example against that published Swift package
+  (`scripts/verify-ios-swiftpm-consumer.sh`), since the example itself builds
+  the local `packages/apple`.
+- Flutter installs on iOS and macOS as a Swift package only. Its podspecs
+  raise a message that sends a CocoaPods build to Swift Package Manager, so no
+  Flutter release pairs new Dart code with the last openiap pod, 4.4.0.
 - Godot and KMP: Maven Central only, since their iOS builds take OpenIAP from
   source or the SwiftPM tag.
 - MAUI: no wait, since its NuGet package bundles natives built from source.
@@ -638,7 +643,7 @@ Each package uses a different tag format for GitHub Releases:
 | MAUI         | `maui-iap-{version}`         | `maui-iap-1.2.1`          |
 
 > **Apple is the exception** — it tags with the bare semver version because
-> CocoaPods and Swift Package Manager resolve directly from the Git tag.
+> Swift Package Manager resolves versions directly from the Git tag.
 
 Flutter's pub.dev trusted publisher is also event-sensitive: only
 `publish-flutter.yml` runs started by pushing a matching

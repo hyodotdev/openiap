@@ -1005,19 +1005,25 @@ function extractNone() {
   return [];
 }
 
+function declares(root, { file, marker }) {
+  return readText(root, file).includes(marker);
+}
+
 function extractOpenIapNative(
   root,
-  { apple = false, appleSwiftPMManifest, google = [] },
+  { apple = false, applePod, appleSwiftPMManifest, google = [] },
 ) {
   const versions = readJson(root, "openiap-versions.json");
   const entries = [];
   if (apple) {
-    // KMP's Gradle swiftPMDependencies block or a podspec's spm_dependency.
-    const usesSwiftPM =
-      appleSwiftPMManifest &&
-      /swiftPMDependencies \{|spm_dependency\(/u.test(
-        readText(root, appleSwiftPMManifest),
-      );
+    // KMP's Gradle swiftPMDependencies block, a podspec's spm_dependency, or
+    // Flutter's podspec no longer declaring the pod its Package.swift replaces.
+    const usesSwiftPM = applePod
+      ? !declares(root, applePod)
+      : appleSwiftPMManifest &&
+        /swiftPMDependencies \{|spm_dependency\(/u.test(
+          readText(root, appleSwiftPMManifest),
+        );
     entries.push(
       dependencyEntry({
         name: "openiap",
@@ -1218,6 +1224,8 @@ export async function extractDirectDependencies(root, source, context = {}) {
   ) {
     return [];
   }
+  // A source ends once its manifest stops declaring it.
+  if (source.whileDeclared && !declares(root, source.whileDeclared)) return [];
   if (source.kind === "aggregate") {
     const mergeObjects = (left = [], right = []) => [
       ...new Map(

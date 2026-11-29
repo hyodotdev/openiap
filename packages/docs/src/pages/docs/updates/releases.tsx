@@ -194,6 +194,14 @@ const REACT_NATIVE_NITRO_CAUSE_RELEASES: readonly ReleaseMetadata[] = [
   },
 ];
 
+const FLUTTER_SWIFT_PACKAGE_RELEASES: readonly ReleaseMetadata[] = [
+  {
+    name: 'flutter_inapp_purchase',
+    version: '11.7.0',
+    tag: 'flutter-iap-11.7.0',
+  },
+];
+
 const PURCHASE_REQUEST_SCOPE_RELEASES: readonly ReleaseMetadata[] = [
   { name: 'openiap-google', version: '4.4.1', tag: 'google-4.4.1' },
 ];
@@ -965,6 +973,70 @@ function Releases() {
   }
 
   const allNotes: Note[] = [
+    {
+      id: 'flutter-swift-package-only-2026-11-29',
+      date: new Date('2026-11-29'),
+      element: (
+        <div key="flutter-swift-package-only-2026-11-29" style={noteCardStyle}>
+          {FLUTTER_SWIFT_PACKAGE_RELEASES.map((release) => (
+            <span key={release.tag} id={release.tag} aria-hidden="true" />
+          ))}
+          <AnchorLink id="flutter-swift-package-only-2026-11-29" level="h4">
+            November 29, 2026 - Flutter installs on Apple as a Swift package
+            only
+          </AnchorLink>
+          <p>
+            CocoaPods Trunk is read-only from December 2, 2026, so OpenIAP for
+            Apple ships through Swift Package Manager alone and{' '}
+            <code>pod &apos;openiap&apos;</code> resolves 4.4.0 at most.{' '}
+            <code>flutter_inapp_purchase</code> drops its CocoaPods fallback,
+            which breaks iOS and macOS builds of apps on Flutter older than 3.44
+            or with Swift Package Manager turned off.
+          </p>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Framework libraries</h5>
+          <ul>
+            <li>
+              <strong>flutter_inapp_purchase 11.7.0</strong>: iOS and macOS
+              builds need Flutter 3.44 or newer with Swift Package Manager on,
+              its default. With it off, <code>pod install</code> stops with a
+              message naming the fix instead of installing the 4.4.0 pod next to
+              newer Dart code. Android builds are unchanged.
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Integration notes</h5>
+          <ul>
+            <li>
+              Flutter: upgrade to Flutter 3.44 or newer, remove{' '}
+              <code>enable-swift-package-manager: false</code> from{' '}
+              <code>pubspec.yaml</code>, and run{' '}
+              <code>flutter config --enable-swift-package-manager</code> if you
+              turned it off globally. To stay on CocoaPods, pin{' '}
+              <code>flutter_inapp_purchase</code> to 11.6.0. See{' '}
+              <Link to="/docs/setup/flutter#ios-macos-dependency-manager">
+                Flutter setup
+              </Link>
+              .
+            </li>
+            <li>
+              Native iOS apps on CocoaPods: add OpenIAP with Swift Package
+              Manager to get versions after 4.4.0.
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
+          <ul>
+            {FLUTTER_SWIFT_PACKAGE_RELEASES.map((release) => (
+              <li key={release.tag}>
+                <a
+                  href={`https://github.com/hyodotdev/openiap/releases/tag/${release.tag}`}
+                >
+                  {getReleaseLabel(release)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ),
+    },
     {
       id: 'purchase-request-scope-2026-11-29',
       date: new Date('2026-11-29'),

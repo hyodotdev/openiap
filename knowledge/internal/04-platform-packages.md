@@ -677,7 +677,7 @@ cd libraries/expo-iap/example/android && ./gradlew :expo-iap:compileDebugKotlin
 cd libraries/kmp-iap && ./gradlew :library:build -x test
 
 # iOS (Apple) downstream compile — framework libraries consume
-# openiap-apple through CocoaPods / SPM, so swift build on the source
+# openiap-apple as a Swift package, so swift build on the source
 # package is the minimum; add library-side Xcode builds when the
 # change is non-additive.
 cd packages/apple && swift build && swift test --filter OpenIapTests

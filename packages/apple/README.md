@@ -67,18 +67,16 @@ dependencies: [
 ]
 ```
 
+Use the latest version from the Swift Package badge above.
+
 ### CocoaPods
 
-Add to your `Podfile`:
+CocoaPods Trunk is read-only from December 2, 2026, so `pod 'openiap'` resolves
+4.4.0 at most. Later versions ship through Swift Package Manager only.
 
 ```ruby
-pod 'openiap', '~> <version>'
+pod 'openiap', '~> 4.4.0'
 ```
-
-CocoaPods Trunk stops accepting new versions on December 2, 2026; OpenIAP
-versions after that ship through Swift Package Manager only.
-
-Use the latest version from the Swift Package badge above.
 
 ## Quick Start
 

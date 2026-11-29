@@ -4253,24 +4253,15 @@ function checkFrameworkDependencyHygiene() {
   ]) {
     expectIncludes(
       flutterPodspec,
-      [
-        "pubspec_path",
-        "pubspec_version",
-        "s.version          = pubspec_version",
-      ],
-      "Flutter podspec version must derive from pubspec.yaml",
+      ["raise <<~MESSAGE", "flutter config --enable-swift-package-manager"],
+      "Flutter podspec must send a CocoaPods build to Swift Package Manager",
     );
     expectNotIncludes(
       flutterPodspec,
-      ["s.version          = '0.0.1'"],
-      "Flutter podspec version must not drift from pubspec.yaml",
+      ["Pod::Spec.new", "s.dependency"],
+      "Flutter podspec must not install an openiap pod CocoaPods Trunk never received",
     );
   }
-  expectNotIncludes(
-    "libraries/flutter_inapp_purchase/ios/flutter_inapp_purchase.podspec",
-    ["http://example.com", "Your Company", "email@example.com"],
-    "Flutter iOS podspec metadata must not use placeholders",
-  );
   expectIncludes(
     "packages/docs/src/lib/versioning.ts",
     [
@@ -4862,13 +4853,17 @@ function checkFrameworkDependencyHygiene() {
     ".github/workflows/release-apple.yml",
     [
       'echo "BUNDLE_GEMFILE=$TOOLING/Gemfile" >> "$GITHUB_ENV"',
-      "bundle exec pod trunk push openiap.podspec",
       "bare_exists=true",
       "bare_exists=false",
       "Checkout release tag (current version)",
       'LEGACY_TAG="apple-v$VERSION"',
     ],
     "Apple release workflow must distinguish current bare and legacy tags",
+  );
+  expectNotIncludes(
+    ".github/workflows/release-apple.yml",
+    ["pod trunk", "COCOAPODS_TRUNK_TOKEN"],
+    "Apple release workflow must not call the read-only CocoaPods Trunk",
   );
   const appleWorkflow = read(".github/workflows/release-apple.yml");
   if (
@@ -8671,10 +8666,15 @@ function checkXcode27StoreKitCoverage() {
     ".github/workflows/ci-flutter-inapp-purchase.yml",
     ".github/workflows/release-flutter.yml",
   ]) {
-    expectIncludes(
+    expectNotIncludes(
       workflowPath,
-      ["bash scripts/verify-ios-cocoapods-consumer-build.sh"],
-      `${workflowPath} Flutter CocoaPods consumer build`,
+      [
+        "cocoapods",
+        "CocoaPods",
+        "enable-swift-package-manager: false",
+        "example/pubspec.yaml",
+      ],
+      `${workflowPath} must not build Flutter against CocoaPods, which cannot serve new openiap versions`,
     );
   }
   expectIncludes(
@@ -8684,50 +8684,21 @@ function checkXcode27StoreKitCoverage() {
       "packages/apple/Package.swift",
       "openiap-versions.json",
       '".github/workflows/release-flutter.yml"',
-      "apple-cocoapods:",
-      "runs-on: macos-26",
-      "uses: ./.github/actions/setup-xcode",
     ],
-    "Flutter Apple dependency-manager trigger and toolchain coverage",
+    "Flutter Apple Swift package trigger coverage",
   );
   expectIncludes(
     ".github/workflows/release-flutter.yml",
     [
-      "Build iOS CocoaPods consumer",
       "validate-apple-swiftpm",
-      "needs: [validate-android, validate-ios, validate-apple-swiftpm]",
+      "needs: [validate-android, validate-apple-swiftpm]",
     ],
-    "Flutter release Apple dependency-manager coverage",
-  );
-  expectNotIncludes(
-    ".github/workflows/release-flutter.yml",
-    [
-      "Select CocoaPods fallback",
-      "enable-swift-package-manager: false",
-      "example/pubspec.yaml",
-    ],
-    "Flutter release must not mutate the tracked SwiftPM example into a CocoaPods consumer",
+    "Flutter release Apple Swift package coverage",
   );
   expectIncludes(
     "libraries/flutter_inapp_purchase/example/pubspec.yaml",
     ["enable-swift-package-manager: true"],
     "Flutter example SwiftPM enablement",
-  );
-  expectIncludes(
-    "libraries/flutter_inapp_purchase/scripts/verify-ios-cocoapods-consumer-build.sh",
-    [
-      "XDG_CONFIG_HOME",
-      "flutter config --no-enable-swift-package-manager",
-      "flutter create",
-      "ios/flutter_inapp_purchase.podspec",
-      "minimum_ios_version=",
-      '"flutter_inapp_purchase@{path: $package_root}"',
-      "FlutterGeneratedPluginSwiftPackage|XCLocalSwiftPackageReference",
-      "flutter build ios --simulator --debug --no-codesign",
-      "flutter_inapp_purchase ",
-      "openiap ",
-    ],
-    "Flutter CocoaPods consumer build isolation",
   );
   expectIncludes(
     "libraries/flutter_inapp_purchase/scripts/verify-apple-swiftpm-consumer-build.sh",

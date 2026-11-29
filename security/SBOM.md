@@ -35,7 +35,7 @@ The distribution and release-tag columns are prose and are not machine-checked:
 
 | Component           | SBOM name                   | Distribution                                 | Release tag                                     |
 | ------------------- | --------------------------- | -------------------------------------------- | ----------------------------------------------- |
-| `apple`             | `openiap`                   | CocoaPods, Swift Package Manager             | `<version>`                                     |
+| `apple`             | `openiap`                   | Swift Package Manager; CocoaPods up to 4.4.0 | `<version>`                                     |
 | `google`            | `openiap-google`            | Maven Central                                | `google-<version>`                              |
 | `react-native`      | `react-native-iap`          | npm                                          | `react-native-iap-<version>`                    |
 | `expo`              | `expo-iap`                  | npm                                          | `expo-iap-<version>`                            |
@@ -140,9 +140,10 @@ entry there is a deliberate, reviewed act, not routine maintenance.
 CycloneDX is the primary format. The generator emits seven purl types — npm,
 Maven, NuGet, pub, CocoaPods, Swift, and generic — which vulnerability tooling
 can consume directly. The Apple artifact's own SBOM uses its CocoaPods purl; a
-framework that adds it as a Swift package (React Native, Expo, KMP) records it
-as `pkg:swift/github.com/hyodotdev/openiap`. There is no second document format:
-publishing two inventories that can disagree is a liability, not a feature.
+framework that adds it as a Swift package (React Native, Expo, Flutter, KMP)
+records it as `pkg:swift/github.com/hyodotdev/openiap`. There is no second
+document format: publishing two inventories that can disagree is a liability,
+not a feature.
 
 ## What this system depends on
 

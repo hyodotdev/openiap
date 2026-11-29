@@ -88,24 +88,24 @@ function FlutterSetup() {
           </a>
         </h3>
         <p>
-          The Dart install command above is the only package install step for
-          most apps. On Flutter 3.44 and newer, Swift Package Manager is enabled
-          by default, and the Flutter CLI resolves the native OpenIAP dependency
-          automatically when you run or build the app.
+          The Dart install command above is the only package install step. The
+          plugin installs its iOS and macOS code, with the native OpenIAP
+          dependency, as a Swift package that the Flutter CLI resolves when you
+          run or build the app.
         </p>
         <p>
-          Projects that disable Swift Package Manager, or projects using an
-          older Flutter toolchain, continue to use CocoaPods. CocoaPods Trunk
-          turns read-only on December 2, 2026, so releases after that need Swift
-          Package Manager. Until then, run CocoaPods after{' '}
-          <code>flutter pub get</code>:
+          iOS and macOS builds need Flutter 3.44 or newer, which enables Swift
+          Package Manager by default. Keep it on: with{' '}
+          <code>enable-swift-package-manager: false</code> in{' '}
+          <code>pubspec.yaml</code>, or after{' '}
+          <code>flutter config --no-enable-swift-package-manager</code>,{' '}
+          <code>pod install</code> stops with a message from this plugin.
         </p>
-        <CodeBlock language="bash">
-          {`(cd ios && pod install)
-
-# If your app also has a macOS target:
-(cd macos && pod install)`}
-        </CodeBlock>
+        <p>
+          CocoaPods Trunk is read-only from December 2, 2026, so the plugin has
+          no CocoaPods fallback. <code>flutter_inapp_purchase</code> 11.6.0 is
+          the last version that installs with CocoaPods.
+        </p>
         <p>
           Do not add OpenIAP manually to your app&apos;s{' '}
           <code>Package.swift</code> or <code>Podfile</code>; the Flutter plugin

@@ -1,38 +1,7 @@
-#
-# To learn more about a Podspec see http://guides.cocoapods.org/syntax/podspec.html
-#
-require 'json'
-require 'pathname'
-
-podspec_dir = Pathname.new(__dir__).realpath
-versions_path = podspec_dir.join('..', 'openiap-versions.json')
-openiap_versions = JSON.parse(File.read(versions_path))
-pubspec_path = podspec_dir.join('..', 'pubspec.yaml')
-pubspec_version = File.read(pubspec_path).match(/^version:\s*([^\s#]+)/)&.[](1)
-raise 'flutter_inapp_purchase: version missing in pubspec.yaml' if pubspec_version.to_s.empty?
-
-Pod::Spec.new do |s|
-  s.name             = 'flutter_inapp_purchase'
-  s.version          = pubspec_version
-  s.summary          = 'In App Purchase plugin for flutter. This project has been forked by react-native-iap and we are willing to share same experience with that on react-native.'
-  s.description      = <<-DESC
-In App Purchase plugin for flutter. This project has been forked by react-native-iap and we are willing to share same experience with that on react-native.
-                       DESC
-  s.homepage         = 'https://github.com/hyodotdev/openiap/tree/main/libraries/flutter_inapp_purchase'
-  s.license          = { :file => '../LICENSE' }
-  s.author           = { 'Hyo Dev' => 'hyo@hyo.dev' }
-  s.source           = { :path => '.' }
-  s.source_files = 'flutter_inapp_purchase/Sources/flutter_inapp_purchase/**/*.swift'
-  s.dependency 'FlutterMacOS'
-  # Use OpenIAP Apple native module (via CocoaPods)
-  s.dependency 'openiap', openiap_versions['apple']
-
-  s.osx.deployment_target = '14.0'
-  s.swift_version = '5.5'
-
-  # Swift/Objective-C compatibility
-  s.pod_target_xcconfig = {
-    'DEFINES_MODULE' => 'YES',
-    'SWIFT_COMPILATION_MODE' => 'wholemodule'
-  }
-end
+# CocoaPods Trunk is read-only, so this plugin installs only as a Swift package.
+raise <<~MESSAGE
+  flutter_inapp_purchase installs with Swift Package Manager, not CocoaPods.
+  Use Flutter 3.44 or newer, remove `enable-swift-package-manager: false` from
+  pubspec.yaml, and run `flutter config --enable-swift-package-manager`.
+  flutter_inapp_purchase 11.6.0 is the last version that installs with CocoaPods.
+MESSAGE

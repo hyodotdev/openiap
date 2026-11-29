@@ -224,8 +224,9 @@ Before each later dispatch, wait for the previous version commit's checks as
 
 ## Published but the Workflow Failed
 
-A registry can publish and still fail the step: CocoaPods trunk answered
-openiap-apple 3.5.0 with a 504 after the pod went live. Check the registry
+A registry can publish and still fail the step: when Apple releases still
+pushed to CocoaPods Trunk, it answered openiap-apple 3.5.0 with a 504 after the
+pod went live. Check the registry
 (Verification Sources) before touching anything.
 
 - **The artifact is public.** The release happened. Keep the release commit and
@@ -316,7 +317,7 @@ Verify the registry, not only the GitHub Actions conclusion:
 
 | Package      | Verification                                                                                                                                                     |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Apple        | `pod trunk info openiap`; GitHub tag `{version}`                                                                                                                 |
+| Apple        | GitHub tag `{version}`, which is the Swift package release; nothing goes to CocoaPods Trunk                                                                      |
 | Google       | Maven Central POMs for core, Play, Amazon, Horizon, plugin and its marker; stable releases also verify the independent conformance suite; tag `google-{version}` |
 | React Native | `npm view react-native-iap@{version} version dist-tags --json`                                                                                                   |
 | Expo         | `npm view expo-iap@{version} version dist-tags --json`                                                                                                           |

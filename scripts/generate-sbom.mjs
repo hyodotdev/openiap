@@ -71,6 +71,13 @@ const ALL_OPENIAP_NATIVE_VARIANTS = {
 };
 
 const PODSPEC_DEPENDENCY_PATTERN = /^\s*s\.dependency\s+['"]([^'"]+)['"]/gmu;
+// Flutter's podspec declared its pods through 11.6.0; it now only raises.
+const FLUTTER_PODSPEC =
+  "libraries/flutter_inapp_purchase/ios/flutter_inapp_purchase.podspec";
+const FLUTTER_OPENIAP_POD = {
+  file: FLUTTER_PODSPEC,
+  marker: "s.dependency 'openiap'",
+};
 // The Swift package products a podspec's spm_dependency links; the OpenIAP one
 // is the apple native modelled by ALL_OPENIAP_NATIVE_VARIANTS.
 const PODSPEC_SWIFT_PACKAGE_PATTERN =
@@ -426,14 +433,14 @@ const COMPONENTS = {
             },
           ],
         },
-        ALL_OPENIAP_NATIVE_VARIANTS,
+        { ...ALL_OPENIAP_NATIVE_VARIANTS, applePod: FLUTTER_OPENIAP_POD },
         {
           kind: "declared",
-          manifest:
-            "libraries/flutter_inapp_purchase/ios/flutter_inapp_purchase.podspec",
+          whileDeclared: FLUTTER_OPENIAP_POD,
+          manifest: FLUTTER_PODSPEC,
           inventories: [
             {
-              file: "libraries/flutter_inapp_purchase/ios/flutter_inapp_purchase.podspec",
+              file: FLUTTER_PODSPEC,
               pattern: PODSPEC_DEPENDENCY_PATTERN,
               expected: ["Flutter", "openiap"],
             },

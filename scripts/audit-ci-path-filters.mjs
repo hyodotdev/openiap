@@ -247,7 +247,6 @@ export const cases = Object.freeze([
     jobs: [
       "ci:audit-parity",
       "ci-expo-iap.yml",
-      "ci-flutter-inapp-purchase.yml",
       "ci-react-native-iap.yml",
       "ci:test-ios",
       "ci:test-ios-compiler-boundaries",
@@ -734,7 +733,6 @@ export const cases = Object.freeze([
     name: "xcode-pin",
     files: [".github/actions/setup-xcode/action.yml"],
     jobs: [
-      "ci-flutter-inapp-purchase.yml",
       "ci-godot-iap.yml",
       "ci-kmp-iap.yml",
       "ci-maui-iap.yml",
