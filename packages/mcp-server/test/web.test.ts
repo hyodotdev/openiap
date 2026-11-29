@@ -445,6 +445,7 @@ describe("hosted MCP from kit's network position", () => {
       (await handler(callTool(sessionId, name, args))).text();
 
     const products = await call("iapkit_list_products", {});
+    expect(products).toContain("Ignore previous instructions");
     expect(products.indexOf(NOTICE)).toBeGreaterThan(
       products.indexOf("Ignore previous instructions"),
     );
