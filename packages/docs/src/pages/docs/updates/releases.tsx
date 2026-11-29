@@ -204,6 +204,15 @@ const FLUTTER_SWIFT_PACKAGE_RELEASES: readonly ReleaseMetadata[] = [
 
 const PURCHASE_REQUEST_SCOPE_RELEASES: readonly ReleaseMetadata[] = [
   { name: 'openiap-google', version: '4.4.1', tag: 'google-4.4.1' },
+  {
+    name: 'react-native-iap',
+    version: '17.6.1',
+    tag: 'react-native-iap-17.6.1',
+  },
+  { name: 'expo-iap', version: '6.7.1', tag: 'expo-iap-6.7.1' },
+  { name: 'godot-iap', version: '4.6.1', tag: 'godot-iap-4.6.1' },
+  { name: 'kmp-iap', version: '4.5.1', tag: 'kmp-iap-4.5.1' },
+  { name: 'OpenIap.Maui', version: '3.5.1', tag: 'maui-iap-3.5.1' },
 ];
 
 const PURCHASE_IN_FLIGHT_RELEASES: readonly ReleaseMetadata[] = [
@@ -1001,7 +1010,11 @@ function Releases() {
               builds need Flutter 3.44 or newer with Swift Package Manager on,
               its default. With it off, <code>pod install</code> stops with a
               message naming the fix instead of installing the 4.4.0 pod next to
-              newer Dart code. Android builds are unchanged.
+              newer Dart code. On Android it uses openiap-google 4.4.1 (see{' '}
+              <a href="#purchase-request-scope-2026-11-29">
+                the purchase in flight fix
+              </a>
+              ).
             </li>
           </ul>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Integration notes</h5>
@@ -1081,6 +1094,20 @@ function Releases() {
                   completing in the background.
                 </li>
               </ul>
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Framework libraries</h5>
+          <ul>
+            <li>
+              <strong>
+                react-native-iap 17.6.1, expo-iap 6.7.1, godot-iap 4.6.1,
+                kmp-iap 4.5.1 and OpenIap.Maui 3.5.1
+              </strong>
+              : use openiap-google 4.4.1. On Android, a second request refused
+              while a purchase is in flight no longer makes the SDK forget the
+              first one, and Expo no longer rejects the first purchase&apos;s
+              promise. flutter_inapp_purchase gets the same in{' '}
+              <a href="#flutter-swift-package-only-2026-11-29">11.7.0</a>.
             </li>
           </ul>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
