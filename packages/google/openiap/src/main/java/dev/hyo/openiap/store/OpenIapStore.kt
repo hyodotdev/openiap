@@ -768,10 +768,10 @@ class OpenIapStore(private val module: OpenIapProtocol) {
 
     /** Ends the request an event naming [productIds] can report, and returns it. */
     private fun endRequestFor(productIds: List<String>): PurchaseClaim? {
-        // Cleared before the claim is freed, so a request that claims next keeps its pending state.
-        val ended = pendingRequest.get()?.takeIf { it.mayOwn(productIds) }
-            ?.also { pendingRequest.compareAndSet(it, null) }
-        purchaseClaim.get()?.takeIf { it.mayOwn(productIds) }?.let(::releasePurchasing)
+        val ended = pendingRequest.get()?.takeIf { it.mayOwn(productIds) } ?: return null
+        // Frees only the claim of the request this event ends, so a newer request keeps its flag.
+        if (!pendingRequest.compareAndSet(ended, null)) return null
+        releasePurchasing(ended)
         return ended
     }
 
