@@ -41,6 +41,26 @@ for (const body of [
   });
 }
 
+const gitdog = (body) => comment({ user: { login: "gitdogai[bot]" }, body });
+
+for (const body of [
+  "**A review is already running.** Comment `@gitdogai review` again once it is posted.",
+  "**Review not started**\n\nGitdog reviews open pull requests that are ready for review.",
+  "**Review cancelled** for 59f54d392dd339432e3efb2364a43f99084e6e3c\n\nThe pull request changed.",
+]) {
+  test(`a Gitdog notice that no review ran is noise: ${JSON.stringify(body.slice(0, 30))}`, () => {
+    assert.equal(isAutomationNoise(gitdog(body)), true);
+  });
+}
+
+test("any other Gitdog comment is kept", () => {
+  assert.equal(isAutomationNoise(gitdog("**Review failed** on `src/a.ts`: see the findings below.")), false);
+});
+
+test("a Gitdog notice quoted by a person is kept", () => {
+  assert.equal(isAutomationNoise(comment({ body: "**Review not started**" })), false);
+});
+
 test("a bot command invocation reply is noise", () => {
   assert.equal(
     isAutomationNoise(
@@ -184,6 +204,13 @@ for (const [name, over] of [
   ["Gitdog with no defects", {}],
   ["Gitdog that could not review", { body: "Gitdog could not review the 5 changed files in `10fa44a6f082`." }],
   [
+    "the Gitdog app with no issues",
+    {
+      author: { login: "gitdogai" },
+      body: "**No issues found** in f56acbdfb9d13da19c906eb30dbc806aee6f08fd\n\nReviewed the 1 file changed since 9d4c4740db444b0cb5ddf1a5389b00f4eb472dc8.",
+    },
+  ],
+  [
     "Copilot out of quota",
     {
       author: { login: "copilot-pull-request-reviewer" },
@@ -200,6 +227,10 @@ for (const [name, over] of [
   ["a review with inline comments", { comments: { totalCount: 1 } }],
   ["an already hidden review", { isMinimized: true }],
   ["a Gitdog review with findings", { body: "Gitdog found 2 defects in `c1c2533dfe2c`." }],
+  [
+    "a Gitdog app review with findings",
+    { author: { login: "gitdogai" }, body: "**2 issues found** in f56acbdfb9d13da19c906eb30dbc806aee6f08fd" },
+  ],
   ["the same words from a person", { author: { login: "hyochan" } }],
   ["a CodeRabbit review", { author: { login: "coderabbitai" }, body: "**Actionable comments posted: 1**" }],
   ["a review with no body", { body: undefined }],
