@@ -158,6 +158,7 @@ describe("OAuth connectors", () => {
     ["a missing challenge", { codeChallenge: undefined }],
     ["an implicit flow", { responseType: "token" }],
     ["another resource", { resource: "https://kit.openiap.dev/v1" }],
+    ["no resource", { resource: undefined }],
     ["another Claude document", { clientId: "https://claude.ai/oauth/other" }],
     ["a Claude ID with a suffix", { clientId: `${CLAUDE.clientId}?x` }],
     [

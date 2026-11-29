@@ -23,6 +23,11 @@ placeholder.
 When MCP calls IAPKit's administrative REST surface, it forwards the secret in
 the `Authorization` header and never places it in the request URL.
 
+The hosted endpoint also accepts an OAuth access token from Claude or ChatGPT.
+That connection runs as the one project its user approved: its tools take no
+`apiKey` argument, and it has no `simulate_webhook`, which posts to a key the
+caller names.
+
 ## Transports
 
 ```bash
