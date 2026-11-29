@@ -309,6 +309,7 @@ async function handlePost(
   const server = createIapKitMcpServer({
     kitBaseUrl,
     readOnly: grant?.readOnly,
+    sessionKeyOnly: grant !== undefined,
   });
   try {
     await server.connect(transport);

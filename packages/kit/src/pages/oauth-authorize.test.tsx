@@ -11,14 +11,14 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const SEARCH =
-  "?response_type=code&client_id=https%3A%2F%2Fclaude.ai%2Foauth%2Fx&redirect_uri=https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback&code_challenge=abc&code_challenge_method=S256&state=s1";
+  "?response_type=code&client_id=https%3A%2F%2Fclaude.ai%2Foauth%2Fx&redirect_uri=https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback&code_challenge=abc&code_challenge_method=S256&state=s1&resource=https%3A%2F%2Fkit.openiap.dev%2Fmcp";
 const REQUEST = {
   responseType: "code",
   clientId: "https://claude.ai/oauth/x",
   redirectUri: "https://claude.ai/api/mcp/auth_callback",
   codeChallenge: "abc",
   codeChallengeMethod: "S256",
-  resource: undefined,
+  resource: "https://kit.openiap.dev/mcp",
 };
 
 const mocks = vi.hoisted(() => ({
