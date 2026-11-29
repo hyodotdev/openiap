@@ -252,6 +252,19 @@ const scheduledRemovals = [
     ],
   },
   {
+    title: 'Removal in Client Protocol 2.0',
+    rows: [
+      [
+        'ErrorCode.DuplicatePurchase',
+        'Drop the case; no store reports it. On Android, a second request made while a purchase runs reports ErrorCode.PurchaseInProgress',
+      ],
+      [
+        'isDuplicatePurchaseError / DUPLICATE_PURCHASE_CODE (react-native-iap, expo-iap)',
+        'Drop the check; compare error.code with ErrorCode.PurchaseInProgress',
+      ],
+    ],
+  },
+  {
     title:
       'Removal in openiap-google 5.0, react-native-iap 18.0, expo-iap 7.0, and flutter_inapp_purchase 12.0',
     rows: [

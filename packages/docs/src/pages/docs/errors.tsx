@@ -555,6 +555,11 @@ function isUserCancellation(error: { code?: unknown }) {
               <td>Do not retry</td>
             </tr>
             <tr>
+              <td>PurchaseInProgress</td>
+              <td>No</td>
+              <td>Ignore it and show no failure</td>
+            </tr>
+            <tr>
               <td>AlreadyOwned</td>
               <td>No</td>
               <td>Restore instead</td>
@@ -736,7 +741,7 @@ function isUserCancellation(error: { code?: unknown }) {
   BillingUnavailable = 'billing-unavailable',
   FeatureNotSupported = 'feature-not-supported',
   EmptySkuList = 'empty-sku-list',
-  DuplicatePurchase = 'duplicate-purchase',
+  DuplicatePurchase = 'duplicate-purchase', // Deprecated; removal scheduled for client protocol 2.0.0
   PurchaseInProgress = 'purchase-in-progress',
 }`}</CodeBlock>
             ),
@@ -777,7 +782,7 @@ function isUserCancellation(error: { code?: unknown }) {
     case billingUnavailable
     case featureNotSupported
     case emptySkuList
-    case duplicatePurchase
+    case duplicatePurchase // Deprecated; removal scheduled for client protocol 2.0.0
     case purchaseInProgress
 }`}</CodeBlock>
             ),
@@ -818,7 +823,7 @@ function isUserCancellation(error: { code?: unknown }) {
     BillingUnavailable,
     FeatureNotSupported,
     EmptySkuList,
-    DuplicatePurchase,
+    DuplicatePurchase, // Deprecated; removal scheduled for client protocol 2.0.0
     PurchaseInProgress,
 }`}</CodeBlock>
             ),
@@ -859,7 +864,7 @@ function isUserCancellation(error: { code?: unknown }) {
     BillingUnavailable,
     FeatureNotSupported,
     EmptySkuList,
-    DuplicatePurchase,
+    DuplicatePurchase, // Deprecated; removal scheduled for client protocol 2.0.0
     PurchaseInProgress,
 }`}</CodeBlock>
             ),
@@ -900,7 +905,7 @@ function isUserCancellation(error: { code?: unknown }) {
   BillingUnavailable,
   FeatureNotSupported,
   EmptySkuList,
-  DuplicatePurchase,
+  DuplicatePurchase, // Deprecated; removal scheduled for client protocol 2.0.0
   PurchaseInProgress,
 }`}</CodeBlock>
             ),
@@ -944,7 +949,7 @@ public enum ErrorCode
     BillingUnavailable,
     FeatureNotSupported,
     EmptySkuList,
-    DuplicatePurchase,
+    DuplicatePurchase, // Deprecated; removal scheduled for client protocol 2.0.0
     PurchaseInProgress,
 }`}</CodeBlock>
             ),
@@ -985,7 +990,7 @@ public enum ErrorCode
     BILLING_UNAVAILABLE,
     FEATURE_NOT_SUPPORTED,
     EMPTY_SKU_LIST,
-    DUPLICATE_PURCHASE,
+    DUPLICATE_PURCHASE, # Deprecated; removal scheduled for client protocol 2.0.0
     PURCHASE_IN_PROGRESS,
 }`}</CodeBlock>
             ),

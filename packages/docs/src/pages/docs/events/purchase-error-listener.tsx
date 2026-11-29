@@ -72,6 +72,9 @@ const subscription = purchaseErrorListener((error) => {
     case ErrorCode.UserCancelled:
       // User cancelled - no action needed
       break;
+    case ErrorCode.PurchaseInProgress:
+      // Second request while one runs - the first purchase continues
+      break;
     case ErrorCode.AlreadyOwned:
       // Restore purchases instead
       restorePurchases();
@@ -153,6 +156,9 @@ lifecycleScope.launch {
             ErrorCode.UserCancelled -> {
                 // User cancelled - no action needed
             }
+            ErrorCode.PurchaseInProgress -> {
+                // Second request while one runs - the first purchase continues
+            }
             ErrorCode.AlreadyOwned -> {
                 // Restore purchases instead
                 kmpIAP.restorePurchases()
@@ -176,6 +182,9 @@ final subscription = FlutterInappPurchase.instance.purchaseErrorListener.listen(
   switch (error.code) {
     case ErrorCode.UserCancelled:
       // User cancelled - no action needed
+      break;
+    case ErrorCode.PurchaseInProgress:
+      // Second request while one runs - the first purchase continues
       break;
     case ErrorCode.AlreadyOwned:
       // Restore purchases instead
@@ -204,6 +213,7 @@ async Task HandlePurchaseErrorSafelyAsync(PurchaseError error)
         switch (error.Code)
         {
             case ErrorCode.UserCancelled:
+            case ErrorCode.PurchaseInProgress:
                 break;
             case ErrorCode.AlreadyOwned:
                 await OpenIapClient.Mutation.RestorePurchasesAsync();
@@ -245,6 +255,13 @@ subscription.Dispose();`}</CodeBlock>
       <ul>
         <li>
           <code>UserCancelled</code> - No action required
+        </li>
+        <li>
+          <code>PurchaseInProgress</code> - Ignore it; the first purchase is
+          still running. See{' '}
+          <Link to="/docs/apis/request-purchase#throws">
+            how each SDK reports it
+          </Link>
         </li>
         <li>
           <code>ItemUnavailable</code> - Check product availability

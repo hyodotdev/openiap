@@ -2,7 +2,8 @@
 
 // Deletes top-level PR comments that only record review automation activity:
 // a review trigger such as `@coderabbitai review @gitdog review`, CodeRabbit's "Action performed"
-// replies to it, and CodeRabbit's terminal skipped/unavailable notices. This
+// replies to it, CodeRabbit's terminal skipped/unavailable notices, and
+// Gitdog's notices that a review did not run. This
 // was an inline jq loop inside `.claude/commands/review-pr.md`; prose cannot
 // be tested, and an untested deletion filter is a loaded footgun. This can.
 // With --hide-reviews it also hides bot reviews that report nothing, which
@@ -38,8 +39,14 @@ const NOISE =
 const SUBSTANCE =
   /analysis chain|script executed|actionable comments posted|walkthrough|<!-- (cr-|fingerprinting)/i;
 
+// Gitdog comments only to say a review did not run; its findings are reviews.
+const GITDOG_LOGIN = "gitdogai[bot]";
+const GITDOG_NOTICE = /^\*\*(A review is already running\.|Review not started|Review cancelled)\*\*/;
+
 // Bot reviews that say only that nothing was found or nothing could run.
+// GraphQL names an app author without the REST `[bot]` suffix.
 const EMPTY_REVIEWS = [
+  { login: "gitdogai", body: /^\*\*No issues found\*\* in [0-9a-f]{7,40}\b/ },
   { login: "gitdogbot", body: /^Gitdog (found no supported defects|could not review) / },
   { login: "copilot-pull-request-reviewer", body: /^Copilot was unable to review this pull request / },
 ];
@@ -59,6 +66,7 @@ export function isAutomationNoise(comment) {
   const body = comment?.body;
   if (typeof body !== "string") return false;
   if (TRIGGERS.has(body)) return true;
+  if (comment?.user?.login === GITDOG_LOGIN) return GITDOG_NOTICE.test(body);
   if (comment?.user?.login !== BOT_LOGIN) return false;
   const noise = body.includes(INVOCATION_MARKER) || NOISE.test(body);
   return noise && !SUBSTANCE.test(body);
