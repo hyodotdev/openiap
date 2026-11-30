@@ -227,7 +227,6 @@ async function handleUpsertProduct(c: Context, apiKey: string) {
     subscriptionGroupName?: string;
     reviewNote?: string;
     state?: ProductState;
-    storeRef?: string;
     localizations?: Array<{
       locale?: unknown;
       title?: unknown;
@@ -300,12 +299,11 @@ async function handleUpsertProduct(c: Context, apiKey: string) {
       payload.currency,
       payload.subscriptionGroupName,
       payload.reviewNote,
-      payload.storeRef,
     )
   ) {
     return invalidInput(
       c,
-      "description, currency, subscriptionGroupName, reviewNote, storeRef must be strings",
+      "description, currency, subscriptionGroupName, reviewNote must be strings",
     );
   }
   if (
@@ -354,7 +352,6 @@ async function handleUpsertProduct(c: Context, apiKey: string) {
       subscriptionGroupName: payload.subscriptionGroupName,
       reviewNote: payload.reviewNote,
       state: payload.state,
-      storeRef: payload.storeRef,
     });
     return c.json(result);
   } catch (error) {

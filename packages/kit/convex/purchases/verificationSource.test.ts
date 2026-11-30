@@ -183,6 +183,32 @@ describe("verification source boundary", () => {
     },
   );
 
+  // Computed with the flat signer on main, so a split Fly/Convex deploy keeps
+  // accepting flat calls.
+  it("signs flat arguments byte-for-byte like the previous release", () => {
+    vi.spyOn(Date, "now").mockReturnValue(1_767_225_600_000);
+    expect(withVerificationSource("apple", appleArgs).sourceAuth.mac).toBe(
+      "b52207e4390d6a671848ad4dce57298307cc1f8ca299bbac764b274e6da7a6da",
+    );
+  });
+
+  it("verifies nested objects whatever their field order", () => {
+    const { sourceAuth } = withVerificationSource("webhook", {
+      apiKey: "key",
+      payload: { messageId: "m", nested: { b: 2, a: [{ y: 1, x: 0 }] } },
+    });
+    expect(() =>
+      assertVerificationSource(
+        "webhook",
+        {
+          payload: { nested: { a: [{ x: 0, y: 1 }], b: 2 }, messageId: "m" },
+          apiKey: "key",
+        },
+        sourceAuth,
+      ),
+    ).not.toThrow();
+  });
+
   it("binds the proof to exact operation, evidence, key and trusted metadata", () => {
     const { sourceAuth } = withVerificationSource("apple", appleArgs);
     expect(() =>

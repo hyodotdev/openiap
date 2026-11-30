@@ -4,9 +4,8 @@ import { X509Certificate, verify } from "node:crypto";
 import { ConvexError } from "convex/values";
 import { parseAmazonSnsTopic, type AmazonRtnMessage } from "./amazonShared";
 import { readBoundedResponseText } from "../utils/httpResponse";
-import { WEBHOOK_RETENTION_MS } from "./shared";
+import { MAX_WEBHOOK_BODY_BYTES, WEBHOOK_RETENTION_MS } from "./shared";
 
-const MAX_ENVELOPE_BYTES = 256 * 1024;
 const MAX_SNS_RESPONSE_BYTES = 64 * 1024;
 const SNS_REQUEST_TIMEOUT_MS = 10_000;
 const MAX_FUTURE_SKEW_MS = 5 * 60 * 1000;
@@ -51,7 +50,7 @@ export function parseAmazonSnsEnvelope(
   raw: string,
   now = Date.now(),
 ): AmazonSnsEnvelope {
-  if (Buffer.byteLength(raw, "utf8") > MAX_ENVELOPE_BYTES)
+  if (Buffer.byteLength(raw, "utf8") > MAX_WEBHOOK_BODY_BYTES)
     fail("INVALID_INPUT", "Amazon SNS payload is too large");
   let value: unknown;
   try {
@@ -70,7 +69,7 @@ export function parseAmazonSnsEnvelope(
     fail("INVALID_SIGNATURE", "Unsupported Amazon SNS signature version");
   const envelope: AmazonSnsEnvelope = {
     Type: value.Type,
-    Message: requiredString(value, "Message", MAX_ENVELOPE_BYTES),
+    Message: requiredString(value, "Message", MAX_WEBHOOK_BODY_BYTES),
     MessageId: requiredString(value, "MessageId", 128),
     TopicArn: requiredString(value, "TopicArn", 2048),
     Timestamp: requiredString(value, "Timestamp", 64),

@@ -76,6 +76,9 @@ const subscriptionV2Shape = v.object({
 const subscriptionEvaluationRowShape = v.object({
   ...subscriptionFields,
   createdAt: v.number(),
+  // Sandbox rows still entitle (App Review buys in Sandbox); servers can
+  // exclude them by this. Omitted when the store never reported it.
+  environment: v.optional(receiptEnvironmentValidator),
 });
 type SubscriptionRow = Infer<typeof subscriptionShape>;
 type SubscriptionV2Row = Infer<typeof subscriptionV2Shape>;
@@ -86,18 +89,27 @@ const environmentScopeValidator = v.union(
   ...SUBSCRIPTION_ENVIRONMENT_SCOPES.map((scope) => v.literal(scope)),
 );
 
+// Xcode counts as Sandbox, as for receipts.
+function reportedEnvironment(
+  sub: Doc<"subscriptions">,
+): "Sandbox" | "Production" | undefined {
+  const environment = sub.environment ?? sub.lastEventSource?.environment;
+  if (environment === undefined) return undefined;
+  return environment === "Production" ? "Production" : "Sandbox";
+}
+
 function subscriptionInEnvironment(
   sub: Doc<"subscriptions">,
   scope: SubscriptionEnvironmentScope | undefined,
 ): boolean {
   if (scope === undefined) return true;
-  const environment = sub.environment ?? sub.lastEventSource?.environment;
+  const environment = reportedEnvironment(sub);
   if (environment === undefined) return false;
   return (
     scope === "all" ||
     (scope === "production"
       ? environment === "Production"
-      : environment !== "Production")
+      : environment === "Sandbox")
   );
 }
 
@@ -155,9 +167,11 @@ export function shapeSubscriptionEvaluationSnapshot(
 function shapeSubscriptionEvaluationRow(
   sub: Doc<"subscriptions">,
 ): SubscriptionEvaluationRow {
+  const environment = reportedEnvironment(sub);
   return {
     ...shapeSubscriptionRow(sub),
     createdAt: sub._creationTime,
+    ...(environment ? { environment } : {}),
   };
 }
 

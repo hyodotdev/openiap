@@ -11,7 +11,12 @@ import { moneyToMicros } from "../products/play";
 import { publicBaseUrl } from "../utils/helpers";
 import { getProjectByApiKey, googlePlayEnvironment } from "../purchases/shared";
 import {
+  assertVerificationSource,
+  verificationSourceValidator,
+} from "../purchases/verificationSource";
+import {
   isUnauthenticatedPubSubAllowed,
+  MAX_WEBHOOK_BODY_BYTES,
   normalizeGoogleRtdn,
   mapGoogleSubscriptionNotificationType,
   WebhookNormalizationError,
@@ -219,7 +224,8 @@ type IngestResult = {
   deduped: boolean;
 };
 
-// Called from server/api/v1/webhooks.ts with message.data already decoded.
+// Called from server/api/v1/webhooks.ts, which signs the call, with
+// message.data already decoded.
 // The route checks OIDC early; this public boundary checks it again and binds
 // the sender to the project's uploaded service account.
 //
@@ -261,13 +267,23 @@ export const ingestGoogleRtdn = action({
       ),
       testNotification: v.optional(v.object({ version: v.string() })),
     }),
+    sourceAuth: verificationSourceValidator,
   },
   returns: v.object({
     eventId: v.id("webhookEvents"),
     type: v.string(),
     deduped: v.boolean(),
   }),
-  handler: async (ctx, args): Promise<IngestResult> => {
+  handler: async (ctx, { sourceAuth, ...args }): Promise<IngestResult> => {
+    if (
+      args.rawMessage.length > MAX_WEBHOOK_BODY_BYTES ||
+      JSON.stringify(args.payload).length > MAX_WEBHOOK_BODY_BYTES
+    )
+      throw new ConvexError({
+        code: "PAYLOAD_TOO_LARGE",
+        message: "Webhook payload is too large",
+      });
+    assertVerificationSource("webhook", args, sourceAuth);
     await assertCliScope(ctx, "write");
     const project = await getProjectByApiKey(ctx, args.apiKey);
     let authenticatedPlayAuth: PlayProjectAuth | undefined;

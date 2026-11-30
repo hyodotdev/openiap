@@ -366,6 +366,8 @@ try {
   const { verifyGooglePlayReceiptInternalV1 } =
     await import("../../convex/purchases/android.ts");
   const { ingestGoogleRtdn } = await import("../../convex/webhooks/google.ts");
+  const { withVerificationSource } =
+    await import("../../convex/purchases/verificationSource.ts");
   const { deliverPendingEventsHandler } =
     await import("../../convex/commerce/delivery.ts");
   const { client } = await import("../../server/convex.ts");
@@ -512,28 +514,31 @@ try {
         : kind === "cancel"
           ? "SUBSCRIPTION_STATE_CANCELED"
           : "SUBSCRIPTION_STATE_ACTIVE";
-    return ingestGoogleRtdn._handler(ctx, {
-      apiKey: publishable,
-      oidcToken: "local-fixture-oidc",
-      rawMessage: "local-fixture",
-      payload: {
-        messageId: id,
-        packageName: "dev.openiap.interop",
-        eventTimeMillis: Date.now(),
-        subscriptionNotification: {
-          notificationType:
-            kind === "expire"
-              ? 13
-              : kind === "cancel"
-                ? 3
-                : kind === "renew"
-                  ? 2
-                  : 4,
-          purchaseToken: token,
-          subscriptionId: productId,
+    return ingestGoogleRtdn._handler(
+      ctx,
+      withVerificationSource("webhook", {
+        apiKey: publishable,
+        oidcToken: "local-fixture-oidc",
+        rawMessage: "local-fixture",
+        payload: {
+          messageId: id,
+          packageName: "dev.openiap.interop",
+          eventTimeMillis: Date.now(),
+          subscriptionNotification: {
+            notificationType:
+              kind === "expire"
+                ? 13
+                : kind === "cancel"
+                  ? 3
+                  : kind === "renew"
+                    ? 2
+                    : 4,
+            purchaseToken: token,
+            subscriptionId: productId,
+          },
         },
-      },
-    });
+      }),
+    );
   }
   for (const name of Object.keys(providers)) {
     select(name);

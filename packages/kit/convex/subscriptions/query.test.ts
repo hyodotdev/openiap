@@ -487,6 +487,24 @@ describe("assertUserSubscriptionRowLimit", () => {
 });
 
 describe("shapeSubscriptionEvaluationSnapshot", () => {
+  // Secur0 #4500: sandbox rows still entitle, so servers need a way to tell.
+  it("labels the store environment, with Xcode as Sandbox", () => {
+    const environmentOf = (overrides: Partial<Doc<"subscriptions">>) =>
+      shapeSubscriptionEvaluationSnapshot([subscriptionDoc(overrides)]).fallback
+        ?.environment;
+    expect(environmentOf({ environment: "Sandbox" })).toBe("Sandbox");
+    expect(environmentOf({ environment: "Xcode" })).toBe("Sandbox");
+    expect(
+      environmentOf({ lastEventSource: { environment: "Production" } }),
+    ).toBe("Production");
+    expect(
+      shapeSubscriptionEvaluationSnapshot([subscriptionDoc({})]).fallback,
+    ).not.toHaveProperty("environment");
+    expect(
+      shapeSubscriptionRow(subscriptionDoc({ environment: "Sandbox" })),
+    ).not.toHaveProperty("environment");
+  });
+
   it("exposes only entitlement candidates and the latest status fallback", () => {
     const rows = [
       subscriptionDoc({

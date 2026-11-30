@@ -3,8 +3,10 @@ import type { Context, Next } from "hono";
 import { OAuth2Client } from "google-auth-library";
 
 import { api } from "@/convex";
+import { withVerificationSource } from "../../../convex/purchases/verificationSource";
 import {
   isUnauthenticatedPubSubAllowed,
+  MAX_WEBHOOK_BODY_BYTES,
   resolvePubSubOidcAudiences,
 } from "../../../convex/webhooks/shared";
 import { client, handleConvexError } from "../../convex";
@@ -22,8 +24,6 @@ function describeError(error: unknown): string {
   return error instanceof Error ? error.name : typeof error;
 }
 
-const MAX_WEBHOOK_BODY_BYTES = 256 * 1024;
-
 export function isWebhookBodyTooLarge(contentLengthHeader: string | undefined) {
   return isContentLengthOverLimit(contentLengthHeader, MAX_WEBHOOK_BODY_BYTES);
 }
@@ -38,7 +38,7 @@ export async function readWebhookJsonBody(request: Request): Promise<unknown> {
 
 // Inbound receivers authenticate Apple ASN v2, Google RTDN and Amazon SNS.
 //
-// Auth:
+// Auth (each ingest action also requires this edge's "webhook" source MAC):
 // - Apple ASN can't send an Authorization header, so the project key rides in
 //   the path: https://kit.openiap.dev/v1/webhooks/{apiKey}. Rotating the key
 //   invalidates the URL. The Convex action checks the signedPayload against
@@ -106,10 +106,13 @@ const unifiedHandler = async (c: Context) => {
     "TopicArn" in body
   ) {
     try {
-      const result = await client.action(api.webhooks.amazon.ingestAmazonRtn, {
-        apiKey,
-        rawEnvelope: JSON.stringify(body),
-      });
+      const result = await client.action(
+        api.webhooks.amazon.ingestAmazonRtn,
+        withVerificationSource("webhook", {
+          apiKey,
+          rawEnvelope: JSON.stringify(body),
+        }),
+      );
       return c.json({
         ok: true,
         eventType: result.type,
@@ -254,10 +257,13 @@ async function handleAppleNotification(
     );
   }
   try {
-    const result = await client.action(api.webhooks.apple.ingestAppleAsnIOS, {
-      apiKey,
-      signedPayload: body.signedPayload,
-    });
+    const result = await client.action(
+      api.webhooks.apple.ingestAppleAsnIOS,
+      withVerificationSource("webhook", {
+        apiKey,
+        signedPayload: body.signedPayload,
+      }),
+    );
     return c.json({
       ok: true,
       eventType: result.type,
@@ -377,12 +383,15 @@ async function handleGoogleNotification(
   };
 
   try {
-    const result = await client.action(api.webhooks.google.ingestGoogleRtdn, {
-      apiKey,
-      ...(oidcToken ? { oidcToken } : {}),
-      rawMessage: decodedRaw,
-      payload,
-    });
+    const result = await client.action(
+      api.webhooks.google.ingestGoogleRtdn,
+      withVerificationSource("webhook", {
+        apiKey,
+        ...(oidcToken ? { oidcToken } : {}),
+        rawMessage: decodedRaw,
+        payload,
+      }),
+    );
     return c.json({
       ok: true,
       eventType: result.type,

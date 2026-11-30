@@ -370,6 +370,8 @@ export const upsertProduct = mutation({
     subscriptionGroupName: v.optional(v.string()),
     reviewNote: v.optional(v.string()),
     state: v.optional(stateValidator),
+    // Ignored, kept so older callers still validate: only store sync links a
+    // row to a store resource, which push-sync then edits or deletes.
     storeRef: v.optional(v.string()),
   },
   returns: v.object({
@@ -482,7 +484,6 @@ export const upsertProduct = mutation({
         // it returns to Draft (the `listDraft*Products` queue) unless the
         // caller set a state.
         state: nextStateForKitProductUpsert(args.state),
-        storeRef: args.storeRef ?? existing.storeRef,
         updatedAt: now,
         // An edit claims the row for kit so push-sync picks it up; a row left
         // `origin: "store"` is skipped by `listDraft*Products`. Pull-sync
@@ -512,7 +513,6 @@ export const upsertProduct = mutation({
       subscriptionGroupName: args.subscriptionGroupName,
       reviewNote: args.reviewNote,
       state: args.state ?? "Draft",
-      storeRef: args.storeRef,
       updatedAt: now,
       origin: "kit",
     });

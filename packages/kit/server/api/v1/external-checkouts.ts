@@ -3,6 +3,8 @@ import { describeRoute, resolver } from "hono-openapi";
 import { bodyLimit } from "hono/body-limit";
 import * as v from "valibot";
 import { api } from "@/convex";
+import { withVerificationSource } from "../../../convex/purchases/verificationSource";
+import { MAX_WEBHOOK_BODY_BYTES } from "../../../convex/webhooks/shared";
 import { client, handleConvexError } from "../../convex";
 import { validator } from "./validator";
 import { apiKeyMiddleware } from "./middleware";
@@ -177,15 +179,18 @@ app.post(
   // Anyone can call this before the signature check, so the source limits
   // keep a flood away from Convex.
   sourceRateLimitMiddleware(),
-  bodyLimit({ maxSize: 262_144 }),
+  bodyLimit({ maxSize: MAX_WEBHOOK_BODY_BYTES }),
   async (c) => {
     try {
       return c.json(
-        await client.action(external.ingestStripe, {
-          integrationId: c.req.param("integrationId"),
-          raw: await c.req.text(),
-          signature: c.req.header("Stripe-Signature") ?? "",
-        }),
+        await client.action(
+          external.ingestStripe,
+          withVerificationSource("webhook", {
+            integrationId: c.req.param("integrationId"),
+            raw: await c.req.text(),
+            signature: c.req.header("Stripe-Signature") ?? "",
+          }),
+        ),
       );
     } catch (error) {
       return errorResponse(c, error);

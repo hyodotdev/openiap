@@ -737,6 +737,52 @@ describe("upsertProduct iOS subscription group validation", () => {
   });
 });
 
+// Secur0 #4509: push-sync edits and deletes the ASC resource a storeRef names,
+// so callers cannot point a row at one.
+describe("upsertProduct storeRef", () => {
+  const base = {
+    projectId: "projects_a" as Id<"projects">,
+    productId: "coins",
+    platform: "IOS" as const,
+    type: "Consumable" as const,
+    title: "Coins",
+    storeRef: "other-app-iap",
+  };
+
+  beforeEach(() => {
+    projectMocks.byProjectId.mockResolvedValue({
+      project: { _id: base.projectId },
+      role: "member",
+      userId: "user_a",
+    });
+  });
+
+  it("ignores a caller storeRef on create", async () => {
+    const ctx = makeCtx();
+    await upsertProduct._handler(ctx, base);
+    expect(ctx.db.rows("products")).toEqual([
+      expect.not.objectContaining({ storeRef: expect.anything() }),
+    ]);
+  });
+
+  it("keeps the synced storeRef on update", async () => {
+    const ctx = makeCtx();
+    ctx.db.seed("products", {
+      _id: "product_ios",
+      projectId: base.projectId,
+      productId: base.productId,
+      platform: "IOS",
+      type: "Consumable",
+      title: "Coins",
+      storeRef: "own-iap",
+    });
+    await upsertProduct._handler(ctx, base);
+    expect(ctx.db.rows("products")).toEqual([
+      expect.objectContaining({ storeRef: "own-iap" }),
+    ]);
+  });
+});
+
 describe("upsertProduct sales-region contract", () => {
   const PROJECT = "projects_a" as Id<"projects">;
   const base = {

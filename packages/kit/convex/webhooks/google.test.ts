@@ -1,4 +1,13 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 const playMocks = vi.hoisted(() => ({ subscriptionsGet: vi.fn() }));
 const oidcMocks = vi.hoisted(() => ({ verifyIdToken: vi.fn() }));
@@ -23,9 +32,24 @@ import {
   selectSubscriptionMoney,
   verifyPubSubOidcPrincipal,
 } from "./google";
+import { withVerificationSource } from "../purchases/verificationSource";
 import { testableFunction } from "../test.setup";
 
-const ingestGoogleRtdn = testableFunction(registeredIngestGoogleRtdn);
+const ingestGoogleRtdnHandler = testableFunction(
+  registeredIngestGoogleRtdn,
+)._handler;
+type IngestGoogleRtdnArgs = Parameters<typeof ingestGoogleRtdnHandler>[1];
+// Signs each call the way the Bun edge does.
+const ingestGoogleRtdn = {
+  _handler: (ctx: unknown, args: Omit<IngestGoogleRtdnArgs, "sourceAuth">) =>
+    ingestGoogleRtdnHandler(ctx, withVerificationSource("webhook", args)),
+};
+beforeEach(() => {
+  vi.stubEnv("IAPKIT_VERIFICATION_SOURCE_SECRET", "a".repeat(64));
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 const serviceAccountContent = JSON.stringify({
   client_email: "pubsub@project.iam.gserviceaccount.com",
 });
@@ -163,6 +187,54 @@ describe("selectSubscriptionMoney", () => {
 });
 
 describe("ingestGoogleRtdn preflight", () => {
+  const sourceArgs = {
+    apiKey: "test_key",
+    rawMessage: "raw",
+    payload: {
+      messageId: "source_event",
+      eventTimeMillis: 1_000,
+      testNotification: { version: "1.0" },
+    },
+  };
+
+  it("rejects an unsigned direct call before any parsing", async () => {
+    const runQuery = vi.fn();
+    await expect(
+      ingestGoogleRtdnHandler(
+        { runAction: vi.fn(), runMutation: vi.fn(), runQuery },
+        sourceArgs,
+      ),
+    ).rejects.toThrow("Webhook source authentication failed.");
+    await expect(
+      ingestGoogleRtdnHandler(
+        { runAction: vi.fn(), runMutation: vi.fn(), runQuery },
+        {
+          ...withVerificationSource("webhook", sourceArgs),
+          rawMessage: "tampered",
+        },
+      ),
+    ).rejects.toThrow("Webhook source authentication failed.");
+    expect(runQuery).not.toHaveBeenCalled();
+  });
+
+  it("rejects an oversize payload before the source check", async () => {
+    const runQuery = vi.fn();
+    for (const args of [
+      { ...sourceArgs, rawMessage: "x".repeat(256 * 1024 + 1) },
+      {
+        ...sourceArgs,
+        payload: { ...sourceArgs.payload, messageId: "x".repeat(256 * 1024) },
+      },
+    ])
+      await expect(
+        ingestGoogleRtdn._handler(
+          { runAction: vi.fn(), runMutation: vi.fn(), runQuery },
+          args,
+        ),
+      ).rejects.toThrow("Webhook payload is too large");
+    expect(runQuery).not.toHaveBeenCalled();
+  });
+
   it("rejects a direct Convex call without Pub/Sub OIDC", async () => {
     delete process.env.KIT_ALLOW_UNAUTHENTICATED_PUBSUB;
     const runAction = vi.fn();

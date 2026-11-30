@@ -402,7 +402,12 @@ export default function ApiReferencePage() {
           <code>410 LEGACY_ACCOUNT_ROUTE_RETIRED</code>. Move them to your
           authenticated backend using tokenless v2 reads. Canonical v1 server
           responses remain available with a secret admin key; publishable keys
-          receive <code>403 INSUFFICIENT_SCOPE</code>.
+          receive <code>403 INSUFFICIENT_SCOPE</code>. Their{" "}
+          <code>/v1/subscriptions/status</code> and{" "}
+          <code>/v1/subscriptions/entitlements</code> rows include Sandbox
+          (TestFlight) purchases, which carry{" "}
+          <code>environment: &quot;Sandbox&quot;</code> so a backend can exclude
+          them.
         </p>
         <p>
           A user snapshot supports up to 200 subscription rows. IAPKit reads one

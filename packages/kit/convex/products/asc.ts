@@ -1064,6 +1064,38 @@ export function createAscReviewEligibilityLoader(args: {
   };
 }
 
+// Whether a storeRef is listed under the project's app. The team key reaches
+// every app on the team, so push-sync checks this before editing or deleting.
+export function createAscAppStoreRefCheck(args: {
+  client: Pick<
+    AscReviewEligibilityClient,
+    "listInAppPurchases" | "listSubscriptionGroups" | "listSubscriptionsInGroup"
+  >;
+  appId: string;
+}): (kind: "iap" | "subscription", storeRef: string) => Promise<boolean> {
+  const { client, appId } = args;
+  let iapIds: Promise<Set<string>> | null = null;
+  let subscriptionIds: Promise<Set<string>> | null = null;
+  return async (kind, storeRef) => {
+    if (kind === "iap") {
+      iapIds ??= client
+        .listInAppPurchases(appId)
+        .then((list) => new Set(list.data.map((iap) => iap.id)));
+      return (await iapIds).has(storeRef);
+    }
+    subscriptionIds ??= (async () => {
+      const ids = new Set<string>();
+      const groups = await client.listSubscriptionGroups(appId);
+      for (const group of groups.data) {
+        const subscriptions = await client.listSubscriptionsInGroup(group.id);
+        for (const sub of subscriptions.data) ids.add(sub.id);
+      }
+      return ids;
+    })();
+    return (await subscriptionIds).has(storeRef);
+  };
+}
+
 // Every USA price point Apple publishes for a product (the tier ladder), used
 // to turn a USD amount into the price-point id a price schedule needs.
 // `AscManualPricesResponse` is the operator's pick.
@@ -1445,6 +1477,12 @@ async function performIosSync(
   }> = [];
 
   const appIdStr = String(project.iosAppAppleId);
+  const appOwnsStoreRef = createAscAppStoreRefCheck({
+    client,
+    appId: appIdStr,
+  });
+  const notInAppReason = (kind: "iap" | "subscription", storeRef: string) =>
+    `storeRef=${storeRef} is not ${kind === "iap" ? "an in-app purchase" : "a subscription"} of App Store app ${appIdStr}`;
   let deleted = 0;
   const ascReviewProductTypeByStoreRef = new Map<
     string,
@@ -1693,10 +1731,15 @@ async function performIosSync(
       }
       try {
         if (row.storeRef) {
-          if (row.type === "Subscription") {
-            await client.deleteSubscription(row.storeRef);
-          } else {
-            await client.deleteInAppPurchase(row.storeRef);
+          const kind = row.type === "Subscription" ? "subscription" : "iap";
+          // Absent from this app (already deleted, or another app's): drop
+          // only the kit row, as on 404.
+          if (await appOwnsStoreRef(kind, row.storeRef)) {
+            if (kind === "subscription") {
+              await client.deleteSubscription(row.storeRef);
+            } else {
+              await client.deleteInAppPurchase(row.storeRef);
+            }
           }
         }
         const didDelete = await ctx.runMutation(
@@ -2157,6 +2200,9 @@ async function performIosSync(
           let storeRef: string;
           if (row.storeRef) {
             storeRef = row.storeRef;
+            if (!(await appOwnsStoreRef("subscription", storeRef))) {
+              throw new Error(notInAppReason("subscription", storeRef));
+            }
             if (dryRun) {
               plannedWrites.push({
                 productId: row.productId,
@@ -2355,6 +2401,9 @@ async function performIosSync(
           let reviewProductType: AscReviewVersionItem["productType"] = row.type;
           if (row.storeRef) {
             storeRef = row.storeRef;
+            if (!(await appOwnsStoreRef("iap", storeRef))) {
+              throw new Error(notInAppReason("iap", storeRef));
+            }
             if (dryRun) {
               plannedWrites.push({
                 productId: row.productId,

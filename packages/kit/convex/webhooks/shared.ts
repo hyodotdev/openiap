@@ -10,6 +10,9 @@ import type { ReceiptEnvironment } from "../purchases/shared";
 
 export const WEBHOOK_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
+// Store notification body cap, shared by the Bun edge and the ingest actions.
+export const MAX_WEBHOOK_BODY_BYTES = 256 * 1024;
+
 // ---------------------------------------------------------------------------
 // Private IAPKit lifecycle literals. These are not part of the OpenIAP
 // native or framework SDK contract.

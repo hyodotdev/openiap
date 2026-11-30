@@ -29,7 +29,7 @@ describe("hashPayload", () => {
     expect(apple).not.toBe(google);
   });
 
-  test("distinguishes product match guards for the same store token", () => {
+  test("keys on store evidence, not the product match guard", () => {
     const left = hashPayload({
       store: "google",
       purchaseToken: "same-token",
@@ -40,7 +40,10 @@ describe("hashPayload", () => {
       purchaseToken: "same-token",
       expectedProductId: "coins_100",
     });
-    expect(left).not.toBe(right);
+    expect(left).toBe(right);
+    expect(left).toBe(
+      hashPayload({ store: "google", purchaseToken: "same-token" }),
+    );
   });
 
   test("distinguishes Horizon (userId, sku) pairs with a separator", () => {
@@ -95,7 +98,7 @@ describe("hashPayload", () => {
 
     expect(tupleLeft).not.toBe(tupleRight);
     expect(tupleLeft).not.toBe(production);
-    expect(tupleLeft).not.toBe(differentExpectedProduct);
+    expect(tupleLeft).toBe(differentExpectedProduct);
   });
 });
 
@@ -336,7 +339,7 @@ describe("replayGuardMiddleware cooldown wiring", () => {
   function runMiddleware(options: {
     store: Map<string, ReplayBucket>;
     body?:
-      | { store: "google"; purchaseToken: string }
+      | { store: "google"; purchaseToken: string; expectedProductId?: string }
       | { store: "horizon"; userId: string; sku: string };
     outcome?: {
       isValid: boolean;
@@ -495,6 +498,65 @@ describe("replayGuardMiddleware cooldown wiring", () => {
     expect(second.payload).toMatchObject({
       errors: [{ code: "REPEATED_FAILURE" }],
     });
+  });
+
+  it("shares one bucket across expectedProductId values for the same evidence", async () => {
+    const store = new Map<string, ReplayBucket>();
+    for (let attempt = 0; attempt < capacity; attempt += 1) {
+      const result = await runMiddleware({
+        store,
+        body: {
+          store: "google",
+          purchaseToken: "tok",
+          expectedProductId: `product_${attempt}`,
+        },
+        now: 1_000,
+      });
+      expect(result.reachedUpstream).toBe(true);
+    }
+
+    const replayed = await runMiddleware({
+      store,
+      body: {
+        store: "google",
+        purchaseToken: "tok",
+        expectedProductId: "product_fresh",
+      },
+      now: 1_000,
+    });
+    expect(replayed.reachedUpstream).toBe(false);
+    expect(replayed.payload).toMatchObject({
+      errors: [{ code: "DUPLICATE_PAYLOAD" }],
+    });
+  });
+
+  it("keeps a wrong-product rejection from blocking the right product", async () => {
+    const store = new Map<string, ReplayBucket>();
+    const wrong = {
+      store: "google" as const,
+      purchaseToken: "tok",
+      expectedProductId: "coins_100",
+    };
+    await runMiddleware({
+      store,
+      body: wrong,
+      outcome: { isValid: false, state: "INAUTHENTIC" },
+      now: 1_000,
+    });
+
+    const repeated = await runMiddleware({ store, body: wrong, now: 2_000 });
+    expect(repeated.reachedUpstream).toBe(false);
+    expect(repeated.payload).toMatchObject({
+      errors: [{ code: "REPEATED_FAILURE" }],
+    });
+
+    const right = await runMiddleware({
+      store,
+      body: { ...wrong, expectedProductId: "premium_monthly" },
+      now: 2_000,
+    });
+    expect(right.reachedUpstream).toBe(true);
+    expect(right.status).toBe(200);
   });
 
   it("does not arm it for a successful verification", async () => {

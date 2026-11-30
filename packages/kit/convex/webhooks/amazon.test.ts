@@ -1,12 +1,24 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getFunctionName } from "convex/server";
 import { ConvexError } from "convex/values";
 import fixture from "./fixtures/amazon-sns.json";
-import { ingestAmazonRtnHandler } from "./amazon";
+import { ingestAmazonRtnHandler as handleAmazonRtn } from "./amazon";
+import { withVerificationSource } from "../purchases/verificationSource";
+
+// Signs each call the way the Bun edge does.
+const ingestAmazonRtnHandler = (
+  ctx: Parameters<typeof handleAmazonRtn>[0],
+  args: { apiKey: string; rawEnvelope: string },
+) => handleAmazonRtn(ctx, withVerificationSource("webhook", args));
+
+beforeEach(() => {
+  vi.stubEnv("IAPKIT_VERIFICATION_SOURCE_SECRET", "a".repeat(64));
+});
 
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 function context(overrides: Record<string, unknown> = {}, duplicate = false) {
@@ -30,7 +42,7 @@ function context(overrides: Record<string, unknown> = {}, duplicate = false) {
       ? 1
       : { type: "SubscriptionRenewed", deduped: false },
   );
-  return { ctx: { runQuery, runMutation } as never, runMutation };
+  return { ctx: { runQuery, runMutation } as never, runMutation, runQuery };
 }
 
 function fetchUrl(input: string | URL | Request): string {
@@ -61,6 +73,25 @@ function store(overrides: Record<string, unknown> = {}, status = 200) {
 }
 
 describe("Amazon RTN receiver", () => {
+  it("rejects an unsigned or altered direct call before any parsing", async () => {
+    const { ctx, runMutation, runQuery } = context();
+    const args = {
+      apiKey: "publishable",
+      rawEnvelope: JSON.stringify(fixture.v2),
+    };
+    const fetch = store();
+    for (const call of [
+      args,
+      { ...withVerificationSource("webhook", args), apiKey: "other" },
+    ])
+      await expect(handleAmazonRtn(ctx, call)).rejects.toThrow(
+        "Webhook source authentication failed.",
+      );
+    expect(fetch).not.toHaveBeenCalled();
+    expect(runQuery).not.toHaveBeenCalled();
+    expect(runMutation).not.toHaveBeenCalled();
+  });
+
   it("verifies the actual signature before RVS, and LAT uses production credentials with verified Sandbox provenance", async () => {
     const { ctx, runMutation } = context();
     const fetch = store();

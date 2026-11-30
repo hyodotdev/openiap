@@ -3,17 +3,76 @@ import {
   NotificationTypeV2,
   SignedDataVerifier,
 } from "@apple/app-store-server-library";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   ingestAppleAsnIOS as registeredIngest,
   mapPreviewEnvironment,
 } from "./apple";
+import { withVerificationSource } from "../purchases/verificationSource";
 import { testableFunction } from "../test.setup";
+
+const ingestHandler = testableFunction(registeredIngest)._handler;
+// Signs each call the way the Bun edge does.
+const ingest = (
+  ctx: unknown,
+  args: { apiKey: string; signedPayload: string },
+) => ingestHandler(ctx, withVerificationSource("webhook", args));
+
+beforeEach(() => {
+  vi.stubEnv("IAPKIT_VERIFICATION_SOURCE_SECRET", "a".repeat(64));
+});
 
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
+});
+
+describe("ingestAppleAsnIOS source", () => {
+  const args = { apiKey: "fixture_key", signedPayload: "e30.e30.fixture" };
+
+  it("rejects an unsigned or altered direct call before any parsing", async () => {
+    const runQuery = vi.fn();
+    const verify = vi.spyOn(
+      SignedDataVerifier.prototype,
+      "verifyAndDecodeNotification",
+    );
+    await expect(ingestHandler({ runQuery }, args)).rejects.toThrow(
+      "Webhook source authentication failed.",
+    );
+    await expect(
+      ingestHandler(
+        { runQuery },
+        {
+          ...withVerificationSource("webhook", args),
+          signedPayload: "e30.e30.other",
+        },
+      ),
+    ).rejects.toThrow("Webhook source authentication failed.");
+    expect(runQuery).not.toHaveBeenCalled();
+    expect(verify).not.toHaveBeenCalled();
+  });
+
+  it("fails closed when the source secret is unset", async () => {
+    const signed = withVerificationSource("webhook", args);
+    vi.stubEnv("IAPKIT_VERIFICATION_SOURCE_SECRET", undefined);
+    const runQuery = vi.fn();
+    await expect(ingestHandler({ runQuery }, signed)).rejects.toThrow(
+      "Webhook source authentication failed.",
+    );
+    expect(runQuery).not.toHaveBeenCalled();
+  });
+
+  it("rejects an oversize signedPayload", async () => {
+    const runQuery = vi.fn();
+    await expect(
+      ingest(
+        { runQuery },
+        { ...args, signedPayload: "x".repeat(256 * 1024 + 1) },
+      ),
+    ).rejects.toThrow("Webhook payload is too large");
+    expect(runQuery).not.toHaveBeenCalled();
+  });
 });
 
 // The environment is read from the notification before its signature is
@@ -74,7 +133,7 @@ describe("Apple notification evidence dates", () => {
         .mockResolvedValueOnce({ eventId: "event_fixture", deduped: false })
         .mockResolvedValueOnce({ active: true });
 
-      await testableFunction(registeredIngest)._handler(
+      await ingest(
         {
           runQuery: vi.fn().mockResolvedValue({
             _id: "project_fixture",
@@ -150,7 +209,7 @@ describe("Apple external purchase token notifications", () => {
     const jws = `e30.${Buffer.from(JSON.stringify(payload)).toString("base64url")}.fixture`;
 
     await expect(
-      testableFunction(registeredIngest)._handler(
+      ingest(
         { runQuery: vi.fn().mockResolvedValue(project), runMutation },
         { apiKey: "fixture_key", signedPayload: jws },
       ),
