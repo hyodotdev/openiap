@@ -1,5 +1,12 @@
 # Changelog
 
+## 11.7.0 (2026-11-30)
+
+- chore: drop CocoaPods Trunk from Apple and Flutter releases (#639)
+- fix(google): keep an in-flight purchase's state when another request fails (#638)
+- See the consolidated OpenIAP release notes: https://openiap.dev/docs/updates/releases#flutter-iap-11.7.0
+
+
 ## 11.6.0 (2026-11-28)
 
 - feat: report a refused double tap as PurchaseInProgress (#634)
