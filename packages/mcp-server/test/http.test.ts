@@ -11,10 +11,13 @@ import {
   createRemoteMcpHttpServer,
   startRemoteMcpHttpServer,
   type RemoteMcpHttpServer,
+  type RemoteMcpHttpServerOptions,
 } from "../src/http";
 
 let remote: RemoteMcpHttpServer | null = null;
 let kitApi: Server | null = null;
+// A session answers only the key that opened it.
+const sessionKeys = new Map<string, string>();
 
 const TEST_SECRET_KEY = "openiap-kit_sk_test";
 const INITIALIZE_REQUEST = {
@@ -328,6 +331,65 @@ describe("remote MCP HTTP server", () => {
     });
 
     expect(status).toBe(403);
+  });
+
+  it("answers a session only for its own key, capped per key", async () => {
+    const baseUrl = await startServer();
+    const owner = "openiap-kit_sk_owner";
+    const sessionId = await openSession(baseUrl, owner);
+    const statusFor = async (apiKey: string, method = "POST") => {
+      const response = await fetch(`${baseUrl}/mcp`, {
+        method,
+        headers: {
+          accept: "application/json, text/event-stream",
+          "content-type": "application/json",
+          authorization: `Bearer ${apiKey}`,
+          "mcp-session-id": sessionId,
+        },
+        body:
+          method === "POST"
+            ? JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" })
+            : undefined,
+      });
+      await response.text();
+      return response.status;
+    };
+
+    for (const method of ["POST", "GET", "DELETE"]) {
+      expect(await statusFor("openiap-kit_sk_other", method)).toBe(404);
+    }
+    expect(await statusFor(owner)).toBe(200);
+
+    // A 17th session for the same key evicts that key's oldest.
+    for (let i = 0; i < 16; i += 1) await openSession(baseUrl, owner);
+    expect(await statusFor(owner)).toBe(404);
+  });
+
+  it("ignores a tool's baseUrl when bound off loopback", async () => {
+    const previousBaseUrl = process.env.IAPKIT_BASE_URL;
+    const kitPaths: string[] = [];
+    process.env.IAPKIT_BASE_URL = await startKitApi((req, res) => {
+      kitPaths.push(req.url ?? "");
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ products: [], hasMore: false }));
+    });
+
+    try {
+      const baseUrl = await startServer({ host: "0.0.0.0" });
+      const sessionId = await openSession(baseUrl, TEST_SECRET_KEY);
+      const payload = await callTool<{ products: unknown[] }>(
+        baseUrl,
+        sessionId,
+        "iapkit_list_products",
+        { baseUrl: "http://attacker.invalid" },
+      );
+
+      expect(payload).toMatchObject({ products: [] });
+      expect(kitPaths).toEqual(["/v1/products"]);
+    } finally {
+      if (previousBaseUrl === undefined) delete process.env.IAPKIT_BASE_URL;
+      else process.env.IAPKIT_BASE_URL = previousBaseUrl;
+    }
   });
 
   it("paginates the product catalog through MCP", async () => {
@@ -1494,7 +1556,9 @@ describe("remote MCP HTTP server", () => {
   });
 });
 
-async function startServer(options?: { machineId?: string }): Promise<string> {
+async function startServer(
+  options?: Pick<RemoteMcpHttpServerOptions, "host" | "machineId">,
+): Promise<string> {
   remote = createRemoteMcpHttpServer({
     logger: {
       error: () => undefined,
@@ -1528,26 +1592,18 @@ async function initializeMcpSession(
   apiKey = TEST_SECRET_KEY,
 ): Promise<{ baseUrl: string; sessionId: string }> {
   const baseUrl = await startServer();
-  const headers = { authorization: `Bearer ${apiKey}` };
-  const initResponse = await postMcp(
-    baseUrl,
-    {
-      jsonrpc: "2.0",
-      id: 1,
-      method: "initialize",
-      params: {
-        protocolVersion: "2025-06-18",
-        capabilities: {},
-        clientInfo: { name: "vitest", version: "0.0.0" },
-      },
-    },
-    undefined,
-    headers,
-  );
-  const sessionId = initResponse.headers.get("mcp-session-id");
+  return { baseUrl, sessionId: await openSession(baseUrl, apiKey) };
+}
+
+async function openSession(baseUrl: string, apiKey: string): Promise<string> {
+  const initResponse = await postMcp(baseUrl, INITIALIZE_REQUEST, undefined, {
+    authorization: `Bearer ${apiKey}`,
+  });
+  const sessionId = initResponse.headers.get("mcp-session-id") ?? "";
   expect(sessionId).toBeTruthy();
   await initResponse.text();
-  return { baseUrl, sessionId: sessionId ?? "" };
+  sessionKeys.set(sessionId, apiKey);
+  return sessionId;
 }
 
 async function callTool<T>(
@@ -1568,6 +1624,9 @@ async function callTool<T>(
       },
     },
     sessionId,
+    {
+      authorization: `Bearer ${sessionKeys.get(sessionId) ?? TEST_SECRET_KEY}`,
+    },
   );
   expect(response.status).toBe(200);
   const event = parseSseJson(await response.text());

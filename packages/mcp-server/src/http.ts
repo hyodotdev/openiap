@@ -6,6 +6,7 @@ import {
   type Server as NodeHttpServer,
   type ServerResponse,
 } from "node:http";
+import { isIPv4 } from "node:net";
 import { pathToFileURL } from "node:url";
 
 import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
@@ -17,6 +18,7 @@ import {
   isSecretApiKey,
   MISSING_API_KEY_MESSAGE,
 } from "./auth.js";
+import { normalizeKitBaseUrl } from "./kit-client.js";
 import {
   createIapKitMcpServer,
   IAPKIT_MCP_SERVER_NAME,
@@ -50,10 +52,13 @@ const DEFAULT_ALLOWED_ORIGINS = [
   "http://127.0.0.1:5173",
 ];
 
-type AuthenticatedRequest = IncomingMessage & { auth?: AuthInfo };
+type AuthenticatedRequest = IncomingMessage & { auth: AuthInfo };
 
 export interface RemoteMcpHttpServerOptions {
-  /** Interface address to bind. Defaults to HOST, then 127.0.0.1. */
+  /**
+   * Interface address to bind. Defaults to HOST, then 127.0.0.1. Off loopback,
+   * tools ignore their `baseUrl` argument and call IAPKIT_BASE_URL.
+   */
   host?: string;
   /**
    * Host header names accepted on the MCP path. Defaults to
@@ -104,6 +109,11 @@ export function createRemoteMcpHttpServer(
     parseList(process.env.IAPKIT_MCP_ALLOWED_HOSTS) ??
     DEFAULT_ALLOWED_HOSTS;
   const machineId = options.machineId ?? currentMachineId();
+  // Off loopback a tool call's `baseUrl` would let network callers pick the
+  // hosts this server fetches, so only a loopback bind keeps it.
+  const kitBaseUrl = isLoopbackHost(resolveHost(options))
+    ? undefined
+    : normalizeKitBaseUrl(process.env.IAPKIT_BASE_URL);
   const transports =
     createMcpSessionStore<StreamableHTTPServerTransport>(logger);
 
@@ -181,12 +191,18 @@ export function createRemoteMcpHttpServer(
           transports,
           logger,
           machineId,
+          kitBaseUrl,
         );
         return;
       }
 
       if (req.method === "GET" || req.method === "DELETE") {
-        await handleExistingMcpSession(req, res, transports, machineId);
+        await handleExistingMcpSession(
+          req as AuthenticatedRequest,
+          res,
+          transports,
+          machineId,
+        );
         return;
       }
 
@@ -234,7 +250,7 @@ export function createRemoteMcpHttpServer(
 export async function startRemoteMcpHttpServer(
   options: RemoteMcpHttpServerOptions = {},
 ): Promise<RemoteMcpHttpServer> {
-  const host = options.host ?? process.env.HOST ?? DEFAULT_HOST;
+  const host = resolveHost(options);
   const port =
     options.port ??
     parsePort(process.env.PORT) ??
@@ -268,10 +284,14 @@ async function handleMcpPost(
   transports: BoundedSessionStore<StreamableHTTPServerTransport>,
   logger: Pick<Console, "error" | "info">,
   machineId: string | undefined,
+  kitBaseUrl: string | undefined,
 ): Promise<void> {
   const sessionId = headerString(req.headers["mcp-session-id"]);
   const body = await readJsonBody(req);
-  const existingTransport = sessionId ? transports.get(sessionId) : undefined;
+  // A session answers only the key that opened it.
+  const existingTransport = sessionId
+    ? transports.get(sessionId, req.auth.token)
+    : undefined;
 
   if (existingTransport) {
     await existingTransport.handleRequest(req, res, body);
@@ -293,8 +313,8 @@ async function handleMcpPost(
     return;
   }
 
-  // Single-tenant: the operator's own process needs no per-key share.
-  const reservation = transports.reserve();
+  // The key owns the session, so the per-key session cap applies.
+  const reservation = transports.reserve(req.auth.token, req.auth.token);
   if (!reservation) {
     res.setHeader(
       "Retry-After",
@@ -323,7 +343,7 @@ async function handleMcpPost(
     }
   };
 
-  const mcpServer = createIapKitMcpServer();
+  const mcpServer = createIapKitMcpServer({ kitBaseUrl });
   try {
     await mcpServer.connect(transport);
     await transport.handleRequest(req, res, body);
@@ -340,13 +360,15 @@ async function handleMcpPost(
 }
 
 async function handleExistingMcpSession(
-  req: IncomingMessage,
+  req: AuthenticatedRequest,
   res: ServerResponse,
   transports: BoundedSessionStore<StreamableHTTPServerTransport>,
   machineId: string | undefined,
 ): Promise<void> {
   const sessionId = headerString(req.headers["mcp-session-id"]);
-  const transport = sessionId ? transports.get(sessionId) : undefined;
+  const transport = sessionId
+    ? transports.get(sessionId, req.auth.token)
+    : undefined;
 
   if (!transport) {
     if (sessionId) {
@@ -357,7 +379,7 @@ async function handleExistingMcpSession(
     return;
   }
 
-  await transport.handleRequest(req as AuthenticatedRequest, res);
+  await transport.handleRequest(req, res);
 }
 
 /**
@@ -482,6 +504,18 @@ function isAllowedHost(
     return false;
   }
   return allowedHosts.includes(hostname);
+}
+
+function resolveHost(options: RemoteMcpHttpServerOptions): string {
+  return options.host ?? process.env.HOST ?? DEFAULT_HOST;
+}
+
+function isLoopbackHost(host: string): boolean {
+  return (
+    host === "localhost" ||
+    host === "::1" ||
+    (isIPv4(host) && host.startsWith("127."))
+  );
 }
 
 function requestPathname(req: IncomingMessage): string {
