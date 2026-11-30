@@ -388,7 +388,7 @@ describe("iOS push-sync storeRef ownership", () => {
         data: [{ id: "group-own" }],
       },
       "/v1/subscriptionGroups/group-own/subscriptions?limit=200": {
-        data: [{ id: "sub-own" }],
+        data: [{ id: "sub-own" }, { id: "sub-own-removed" }],
       },
     };
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -433,6 +433,11 @@ describe("iOS push-sync storeRef ownership", () => {
                 productId: "own.removed",
                 type: "Consumable",
                 storeRef: "iap-own-removed",
+              },
+              {
+                productId: "own.sub.removed",
+                type: "Subscription",
+                storeRef: "sub-own-removed",
               },
               {
                 productId: "iap.removed",
@@ -520,13 +525,17 @@ describe("iOS push-sync storeRef ownership", () => {
           method: "DELETE",
           path: "/v2/inAppPurchases/iap-own-removed",
         }),
+        expect.objectContaining({
+          method: "DELETE",
+          path: "/v1/subscriptions/sub-own-removed",
+        }),
       ]),
     );
     expect(
       writes
         .filter((w) => w.name === "products/sync:deleteRemovedProductRow")
         .map((w) => w.args.productId),
-    ).toEqual(["own.removed", "iap.removed", "sub.removed"]);
+    ).toEqual(["own.removed", "own.sub.removed", "iap.removed", "sub.removed"]);
     const result = writes.find(
       (w) => w.name === "products/jobs:markJobSucceeded",
     )?.args;
