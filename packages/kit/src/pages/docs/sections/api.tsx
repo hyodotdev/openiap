@@ -257,6 +257,18 @@ export default function ApiReferencePage() {
           report the later grace deadline instead.
         </li>
         <li>
+          <code>appAccountToken</code> — Apple only: the{" "}
+          <code>appAccountToken</code> the app set when it started the purchase,
+          read from the verified transaction.
+        </li>
+        <li>
+          <code>obfuscatedAccountId</code> — Google Play only: the{" "}
+          <code>obfuscatedAccountId</code> the app set when it started the
+          purchase, as Play returns it. Compare either one with the account your
+          backend expects before granting, so a receipt naming another of your
+          users is refused.
+        </li>
+        <li>
           <code>commerceEnvironment</code> — <code>production</code> or{" "}
           <code>sandbox</code>, the event spelling. <code>environment</code>{" "}
           keeps its <code>Production</code> / <code>Sandbox</code> spelling.

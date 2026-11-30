@@ -228,6 +228,9 @@ export function appStoreTransactionDetails(
     ...(transaction.expiresDate !== undefined
       ? { expiresAt: transaction.expiresDate }
       : {}),
+    ...(transaction.appAccountToken
+      ? { appAccountToken: transaction.appAccountToken }
+      : {}),
   };
 }
 
@@ -361,6 +364,7 @@ export async function verifyJWSTransaction(
       signedDate: verifiedTransaction.signedDate,
       transactionReason: verifiedTransaction.transactionReason,
       appTransactionId: verifiedTransaction.appTransactionId,
+      appAccountToken: verifiedTransaction.appAccountToken,
     };
 
     return transactionData;
