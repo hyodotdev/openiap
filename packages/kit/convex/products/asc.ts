@@ -1713,27 +1713,30 @@ async function performIosSync(
     );
     for (const row of removals) {
       await checkCancelled();
-      const deleteStep =
-        row.storeRef === undefined
-          ? "delete local product row"
-          : row.type === "Subscription"
-            ? "delete subscription"
-            : "delete in-app purchase";
-      if (dryRun) {
-        plannedWrites.push({
-          productId: row.productId,
-          step: deleteStep,
-          detail: row.storeRef
-            ? `storeRef=${row.storeRef}; Apple product IDs cannot be reused after deletion`
-            : "kit-only row has no upstream storeRef",
-        });
-        continue;
-      }
       try {
         const kind = row.type === "Subscription" ? "subscription" : "iap";
         // Absent from this app (already deleted, or another app's): drop only
         // the kit row.
-        if (row.storeRef && (await appOwnsStoreRef(kind, row.storeRef))) {
+        const deletesUpstream =
+          row.storeRef !== undefined &&
+          (await appOwnsStoreRef(kind, row.storeRef));
+        if (dryRun) {
+          plannedWrites.push({
+            productId: row.productId,
+            step: !deletesUpstream
+              ? "delete local product row"
+              : kind === "subscription"
+                ? "delete subscription"
+                : "delete in-app purchase",
+            detail: deletesUpstream
+              ? `storeRef=${row.storeRef}; Apple product IDs cannot be reused after deletion`
+              : row.storeRef
+                ? `storeRef=${row.storeRef} is not in this App Store app; only the kit row is removed`
+                : "kit-only row has no upstream storeRef",
+          });
+          continue;
+        }
+        if (deletesUpstream && row.storeRef) {
           const request =
             kind === "subscription"
               ? client.deleteSubscription(row.storeRef)

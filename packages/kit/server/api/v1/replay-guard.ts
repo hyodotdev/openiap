@@ -18,20 +18,26 @@ import type { VerificationReceipt } from "./verification-result";
 // Replay fanned across machines is acceptable: the Convex monthly cap is the
 // backstop, and this layer only needs to drop the common case cheaply.
 
+export interface ReplayFailure {
+  atMs: number;
+  // Answered again during the cooldown; without one the payload gets
+  // `REPEATED_FAILURE`.
+  rejection?: VerificationReceipt;
+}
+
 export interface ReplayBucket {
   tokens: number;
   lastRefillMs: number;
-  // Set when the last verify of this (key, payload) was a stable rejection,
-  // including a failed product-match guard. Until the cooldown ends the same
-  // payload is answered without asking the store again, so a replayed revoked
-  // receipt can't burn quota by pacing under the burst cap.
-  lastFailureMs?: number;
-  // That rejection, answered again during the cooldown; without one the
-  // payload gets `REPEATED_FAILURE`.
-  lastRejection?: VerificationReceipt;
-  // `replayFailureProduct` of that rejection; absent when it had none.
-  failureProduct?: string;
+  // Stable rejections of this (key, payload), including a failed product-match
+  // guard, keyed by `replayFailureProduct` ("" for none). Until a product's
+  // cooldown ends it is answered without asking the store again, so a replayed
+  // revoked receipt can't burn quota by pacing under the burst cap.
+  failures?: Map<string, ReplayFailure>;
 }
+
+// Bounds the products one receipt keeps cooldowns for; each new product still
+// spends a token from the shared bucket.
+const MAX_FAILURE_PRODUCTS = 8;
 
 // Runs after the JSON validator; its parsed body is the default payload.
 type ReplayGuardEnv = { Variables: ReplayGuardVars };
@@ -179,20 +185,21 @@ export function tryConsumeReplay(
 
   // The cooldown applies even when the bucket has tokens: a rejected payload
   // must not reach the store again until it ends.
-  if (bucket.lastFailureMs !== undefined) {
-    const elapsedSinceFailureMs = Math.max(0, nowMs - bucket.lastFailureMs);
-    if (elapsedSinceFailureMs >= failureCooldownMs) {
-      delete bucket.lastFailureMs;
-      delete bucket.lastRejection;
-      delete bucket.failureProduct;
-    } else if (bucket.failureProduct === failureProduct) {
-      const remainingMs = failureCooldownMs - elapsedSinceFailureMs;
+  if (bucket.failures) {
+    for (const [product, failure] of bucket.failures) {
+      if (nowMs - failure.atMs >= failureCooldownMs)
+        bucket.failures.delete(product);
+    }
+    const failure = bucket.failures.get(failureProduct ?? "");
+    if (bucket.failures.size === 0) delete bucket.failures;
+    if (failure) {
+      const remainingMs = failureCooldownMs - Math.max(0, nowMs - failure.atMs);
       return {
         allowed: false,
         remaining: 0,
         retryAfterSec: Math.max(1, Math.ceil(remainingMs / 1000)),
         reason: "repeated_failure",
-        ...(bucket.lastRejection ? { rejection: bucket.lastRejection } : {}),
+        ...(failure.rejection ? { rejection: failure.rejection } : {}),
       };
     }
   }
@@ -270,27 +277,22 @@ export function markPayloadFailure(
   rejection?: VerificationReceipt,
   failureProduct?: string,
 ): void {
+  const product = failureProduct ?? "";
   const existing = store.get(bucketKey);
-  if (existing) {
-    store.delete(bucketKey);
-    // A rejection without a verdict, such as one through the commerce
-    // binding, keeps the verdict an earlier rejection of that product left.
-    if (rejection) existing.lastRejection = rejection;
-    else if (existing.failureProduct !== failureProduct)
-      delete existing.lastRejection;
-    existing.lastFailureMs = nowMs;
-    existing.failureProduct = failureProduct;
-    store.set(bucketKey, existing);
-    return;
+  const bucket = existing ?? { tokens: capacity, lastRefillMs: nowMs };
+  const failures = (bucket.failures ??= new Map<string, ReplayFailure>());
+  // A rejection without a verdict, such as one through the commerce binding,
+  // keeps the verdict an earlier rejection of that product left.
+  const kept = rejection ?? failures.get(product)?.rejection;
+  failures.delete(product);
+  failures.set(product, { atMs: nowMs, ...(kept ? { rejection: kept } : {}) });
+  if (failures.size > MAX_FAILURE_PRODUCTS) {
+    const [oldest] = failures.keys();
+    failures.delete(oldest);
   }
-  store.set(bucketKey, {
-    tokens: capacity,
-    lastRefillMs: nowMs,
-    lastFailureMs: nowMs,
-    ...(rejection ? { lastRejection: rejection } : {}),
-    failureProduct,
-  });
-  evictIfNeeded(store, maxStoreSize);
+  store.delete(bucketKey);
+  store.set(bucketKey, bucket);
+  if (!existing) evictIfNeeded(store, maxStoreSize);
 }
 
 const DEFAULT_CAPACITY = parsePositiveNumber(

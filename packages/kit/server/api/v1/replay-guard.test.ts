@@ -217,7 +217,7 @@ describe("markPayloadFailure + tryConsumeReplay cooldown", () => {
     const after = tryConsumeReplay(store, "k:p", 30, 1, 62_000, 100, 60_000);
     expect(after.allowed).toBe(true);
     expect(after.rejection).toBeUndefined();
-    expect(store.get("k:p")?.lastRejection).toBeUndefined();
+    expect(store.get("k:p")?.failures).toBeUndefined();
   });
 
   test("a rejection without a verdict keeps the earlier verdict", () => {
@@ -229,6 +229,46 @@ describe("markPayloadFailure + tryConsumeReplay cooldown", () => {
     const blocked = tryConsumeReplay(store, "k:p", 30, 1, 3_000, 100, 60_000);
     expect(blocked.reason).toBe("repeated_failure");
     expect(blocked.rejection).toBe(rejection);
+  });
+
+  test("each product keeps its own cooldown on a shared receipt", () => {
+    const store = new Map<string, ReplayBucket>();
+    const cooldownMs = 60_000;
+    markPayloadFailure(store, "k:p", 30, 1_000, 100, undefined, "a");
+    markPayloadFailure(store, "k:p", 30, 2_000, 100, undefined, "b");
+
+    for (const product of ["a", "b", "a"]) {
+      const result = tryConsumeReplay(
+        store,
+        "k:p",
+        30,
+        1,
+        3_000,
+        100,
+        cooldownMs,
+        product,
+      );
+      expect(result.reason).toBe("repeated_failure");
+    }
+    const other = tryConsumeReplay(
+      store,
+      "k:p",
+      30,
+      1,
+      3_000,
+      100,
+      cooldownMs,
+      "c",
+    );
+    expect(other.allowed).toBe(true);
+  });
+
+  test("keeps cooldowns for a bounded number of products", () => {
+    const store = new Map<string, ReplayBucket>();
+    for (let i = 0; i < 20; i++)
+      markPayloadFailure(store, "k:p", 30, 1_000 + i, 100, undefined, `p${i}`);
+    expect(store.get("k:p")?.failures?.size).toBe(8);
+    expect(store.get("k:p")?.failures?.has("p19")).toBe(true);
   });
 
   test("failure on key A does not affect key B (cooldown is per-bucket)", () => {

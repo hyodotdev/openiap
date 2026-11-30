@@ -384,6 +384,7 @@ describe("iOS push-sync storeRef ownership", () => {
     catalog: Record<string, unknown>;
     removals: Row[];
     drafts?: Row[];
+    dryRun?: boolean;
   }) {
     const requests: Array<{ method: string; path: string; body: string }> = [];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -412,7 +413,7 @@ describe("iOS push-sync storeRef ownership", () => {
               status: "queued",
               projectId: "project",
               direction: "push",
-              dryRun: false,
+              dryRun: options.dryRun ?? false,
             };
           case "projects/internal:getProjectById":
             return {
@@ -460,8 +461,49 @@ describe("iOS push-sync storeRef ownership", () => {
         .map((w) => w.args.productId),
       failures: writes.find((w) => w.name === "products/jobs:markJobSucceeded")
         ?.args.failures,
+      plannedWrites: writes.find(
+        (w) => w.name === "products/jobs:markJobSucceeded",
+      )?.args.plannedWrites,
     };
   }
+
+  it("previews only the deletions the live sync would send", async () => {
+    const { requests, deletedRows, plannedWrites } = await runPushSync({
+      dryRun: true,
+      catalog: {
+        "GET /v1/apps/app-1/inAppPurchasesV2?limit=200": {
+          data: [{ id: "iap-own-removed" }],
+        },
+      },
+      removals: [
+        {
+          productId: "own.removed",
+          type: "Consumable",
+          storeRef: "iap-own-removed",
+        },
+        {
+          productId: "taken.removed",
+          type: "Consumable",
+          storeRef: "iap-other-app",
+        },
+      ],
+    });
+
+    expect(requests.filter((r) => r.method !== "GET")).toEqual([]);
+    expect(deletedRows).toEqual([]);
+    expect(plannedWrites).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          productId: "own.removed",
+          step: "delete in-app purchase",
+        }),
+        expect.objectContaining({
+          productId: "taken.removed",
+          step: "delete local product row",
+        }),
+      ]),
+    );
+  });
 
   it("never edits, prices or deletes another app's storeRef", async () => {
     const draft = { state: "Draft", priceAmountMicros: 990_000 } as const;
