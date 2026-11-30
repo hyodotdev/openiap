@@ -51,6 +51,7 @@ describe("enforceVerifyResponseContract", () => {
     const details = {
       transactionId: "2000000000000002",
       originalTransactionId: "2000000000000001",
+      appAccountToken: "7f1c2b9e-3d4a-4f5b-8c6d-0e1f2a3b4c5d",
       commerceEnvironment: "production",
       correlationId: "0f8fad5b-d9cb-469f-a165-70867728950e",
     };
@@ -59,9 +60,10 @@ describe("enforceVerifyResponseContract", () => {
       ...ENTITLED,
       ...details,
       expiresAt: "tomorrow",
+      obfuscatedAccountId: 42,
     });
 
-    expect(result.violations).toEqual(["expiresAt"]);
+    expect(result.violations).toEqual(["expiresAt", "obfuscatedAccountId"]);
     expect(result.ok && result.response).toEqual({ ...ENTITLED, ...details });
     assertMatchesPublishedSchema(result.ok && result.response);
   });
