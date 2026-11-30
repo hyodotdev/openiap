@@ -247,7 +247,9 @@ const verifyPurchaseRouteDescription = describeRoute({
     "and Horizon or Amazon requests. Client payloads are public app data, " +
     "not secrets or server-authoritative entitlement rules.\n\n" +
     "Set `includeTransactionDetails: true` to add `transactionId`, " +
-    "`originalTransactionId`, `expiresAt`, `commerceEnvironment` and " +
+    "`originalTransactionId`, `expiresAt`, the checkout account id " +
+    "(`appAccountToken` on Apple, `obfuscatedAccountId` on Google Play), " +
+    "`commerceEnvironment` and " +
     "`correlationId`, to match a verification with commerce events. A rejection " +
     "also carries `finalVerdict`: true when retrying the same evidence " +
     "will not change it. Apple returns " +

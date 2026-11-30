@@ -48,6 +48,8 @@ export const googlePlayReceiptDataValidator = v.object({
   willRenew: v.optional(v.boolean()),
   currency: v.optional(v.string()),
   priceAmountMicros: v.optional(v.number()),
+  // The account id the app set at checkout (obfuscatedAccountId).
+  obfuscatedAccountId: v.optional(v.string()),
 });
 
 export type GooglePlayReceiptData = Infer<
@@ -88,6 +90,8 @@ export const appStoreReceiptDataValidator = v.object({
   signedDate: v.optional(v.number()),
   transactionReason: v.optional(v.string()),
   appTransactionId: v.optional(v.string()),
+  // The account token the app set at checkout.
+  appAccountToken: v.optional(v.string()),
   failureReason: v.optional(
     v.object({
       code: v.string(),
@@ -134,6 +138,8 @@ export const receiptResponseValidator = v.object({
       transactionId: v.optional(v.string()),
       originalTransactionId: v.optional(v.string()),
       expiresAt: v.optional(v.number()),
+      appAccountToken: v.optional(v.string()),
+      obfuscatedAccountId: v.optional(v.string()),
     }),
   ),
 });

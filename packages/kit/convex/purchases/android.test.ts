@@ -51,6 +51,40 @@ describe("revoked Google token response", () => {
 });
 
 describe("Google Play v2 mappings", () => {
+  it("keeps the account id the app set at checkout, and nothing when it set none", () => {
+    const product = (obfuscatedExternalAccountId?: string) =>
+      mapProductResponseToReceiptData({
+        packageName,
+        purchaseToken: "account-product",
+        productResponse: {
+          purchaseStateContext: { purchaseState: "PURCHASED" },
+          productLineItem: [{ productId: "premium" }],
+          obfuscatedExternalAccountId,
+        },
+      }).obfuscatedAccountId;
+    expect(product("account-1")).toBe("account-1");
+    expect(product(undefined)).toBeUndefined();
+    expect(product("")).toBeUndefined();
+
+    const subscription = (obfuscatedExternalAccountId?: string) =>
+      mapSubscriptionResponseToReceiptData({
+        packageName,
+        purchaseToken: "account-subscription",
+        subscriptionResponse: {
+          subscriptionState: "SUBSCRIPTION_STATE_ACTIVE",
+          lineItems: [
+            { productId: "premium", expiryTime: "2099-01-01T00:00:00Z" },
+          ],
+          externalAccountIdentifiers:
+            obfuscatedExternalAccountId === undefined
+              ? undefined
+              : { obfuscatedExternalAccountId },
+        },
+      }).obfuscatedAccountId;
+    expect(subscription("account-2")).toBe("account-2");
+    expect(subscription(undefined)).toBeUndefined();
+  });
+
   it.each([
     { testPurchase: undefined, environment: "Production" },
     { testPurchase: {}, environment: "Sandbox" },

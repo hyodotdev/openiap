@@ -28,6 +28,37 @@ describe("transaction details", () => {
     ).toEqual({ transactionId: "3", originalTransactionId: "3" });
   });
 
+  it("carries the account id the app set at checkout, under each store's name", () => {
+    expect(
+      appStoreTransactionDetails({
+        transactionId: "4",
+        originalTransactionId: "4",
+        appAccountToken: "7f1c2b9e-3d4a-4f5b-8c6d-0e1f2a3b4c5d",
+        environment: "Production",
+      }),
+    ).toEqual({
+      transactionId: "4",
+      originalTransactionId: "4",
+      appAccountToken: "7f1c2b9e-3d4a-4f5b-8c6d-0e1f2a3b4c5d",
+    });
+    expect(
+      googlePlayTransactionDetails({
+        transactionId: "play-purchase-token",
+        packageName: "com.example",
+        productId: "coins",
+        purchaseToken: "play-purchase-token",
+        purchaseDate: 0,
+        quantity: 1,
+        type: "InApp",
+        orderId: "GPA.1234-5678-9012-34567",
+        obfuscatedAccountId: "account-1",
+      }),
+    ).toEqual({
+      transactionId: "GPA.1234-5678-9012-34567",
+      obfuscatedAccountId: "account-1",
+    });
+  });
+
   it("never labels a Play purchase token as a transaction id", () => {
     const receipt = {
       transactionId: "play-purchase-token",

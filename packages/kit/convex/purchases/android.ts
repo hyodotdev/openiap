@@ -252,6 +252,9 @@ export function googlePlayTransactionDetails(
     ...(receipt.type === "Subscription" && receipt.expiryTime !== undefined
       ? { expiresAt: receipt.expiryTime }
       : {}),
+    ...(receipt.obfuscatedAccountId
+      ? { obfuscatedAccountId: receipt.obfuscatedAccountId }
+      : {}),
   };
 }
 
@@ -458,6 +461,9 @@ export function mapSubscriptionResponseToReceiptData(args: {
     expiryTime: expiryTime,
     renewsAt: willRenew === true ? expiryTime : undefined,
     willRenew,
+    obfuscatedAccountId:
+      args.subscriptionResponse.externalAccountIdentifiers
+        ?.obfuscatedExternalAccountId || undefined,
     currency: recurringPrice?.currencyCode ?? undefined,
     priceAmountMicros: moneyToMicros(recurringPrice),
   };
@@ -524,6 +530,8 @@ export function mapProductResponseToReceiptData(args: {
       args.productResponse.acknowledgementState || undefined,
     consumptionState:
       lineItem?.productOfferDetails?.consumptionState || undefined,
+    obfuscatedAccountId:
+      args.productResponse.obfuscatedExternalAccountId || undefined,
   };
 }
 

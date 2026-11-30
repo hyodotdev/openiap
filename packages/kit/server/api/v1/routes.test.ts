@@ -1049,6 +1049,70 @@ describe("apiRoutes", () => {
       ).toBeUndefined();
     });
 
+    it("returns the checkout account id only on request", async () => {
+      const withAccount = (transactionDetails: Record<string, unknown>) => ({
+        isValid: true,
+        state: "READY_TO_CONSUME",
+        productId: "coins",
+        environment: "Production",
+        transactionDetails,
+      });
+      const send = (
+        apiKey: string,
+        body: Record<string, unknown>,
+      ): Promise<Response> =>
+        Promise.resolve(
+          apiRoutes.request("/purchase/verify", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+              "content-type": "application/json",
+            },
+            body: JSON.stringify(body),
+          }),
+        );
+
+      convexClientMock.action.mockResolvedValueOnce(
+        withAccount({ transactionId: "4", appAccountToken: "token-1" }),
+      );
+      const off = await send("route-test-account-off", {
+        store: "apple",
+        jws,
+      });
+      expect(await off.text()).toBe(
+        '{"store":"apple","isValid":true,"state":"READY_TO_CONSUME","productId":"coins","environment":"Production"}',
+      );
+
+      convexClientMock.action.mockResolvedValueOnce(
+        withAccount({ transactionId: "5", appAccountToken: "token-1" }),
+      );
+      const apple = await send("route-test-account-apple", {
+        store: "apple",
+        jws: `${jws}5`,
+        includeTransactionDetails: true,
+      });
+      expect(await apple.json()).toMatchObject({
+        transactionId: "5",
+        appAccountToken: "token-1",
+      });
+
+      convexClientMock.action.mockResolvedValueOnce(
+        withAccount({
+          transactionId: "GPA.1",
+          obfuscatedAccountId: "account-1",
+        }),
+      );
+      const google = await send("route-test-account-google", {
+        store: "google",
+        purchaseToken: "k".repeat(80),
+        includeTransactionDetails: true,
+      });
+      expect(await google.json()).toMatchObject({
+        transactionId: "GPA.1",
+        obfuscatedAccountId: "account-1",
+      });
+    });
+
     it("adds only what the store supplied", async () => {
       convexClientMock.action.mockResolvedValueOnce({
         isValid: true,
@@ -1088,6 +1152,8 @@ describe("apiRoutes", () => {
         "transactionId",
         "originalTransactionId",
         "expiresAt",
+        "appAccountToken",
+        "obfuscatedAccountId",
         "commerceEnvironment",
         "correlationId",
         "finalVerdict",

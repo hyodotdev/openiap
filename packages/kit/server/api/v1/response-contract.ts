@@ -1,6 +1,7 @@
 import * as v from "valibot";
 
 import {
+  appAccountTokenSchema,
   clientPayloadSchema,
   commerceEnvironmentSchema,
   correlationIdSchema,
@@ -8,6 +9,7 @@ import {
   expiresAtSchema,
   FALLBACK_PURCHASE_STATE,
   finalVerdictSchema,
+  obfuscatedAccountIdSchema,
   originalTransactionIdSchema,
   productIdSchema,
   transactionIdSchema,
@@ -56,6 +58,8 @@ export const enforceVerifyResponseContract = (
     ["transactionId", transactionIdSchema],
     ["originalTransactionId", originalTransactionIdSchema],
     ["expiresAt", expiresAtSchema],
+    ["appAccountToken", appAccountTokenSchema],
+    ["obfuscatedAccountId", obfuscatedAccountIdSchema],
     ["commerceEnvironment", commerceEnvironmentSchema],
     ["correlationId", correlationIdSchema],
     ["finalVerdict", finalVerdictSchema],

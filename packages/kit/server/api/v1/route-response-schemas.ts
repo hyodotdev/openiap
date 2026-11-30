@@ -113,6 +113,20 @@ export const expiresAtSchema = v.pipe(
   ),
 );
 
+export const appAccountTokenSchema = v.pipe(
+  v.string(),
+  v.description(
+    "Apple only: the appAccountToken the app set when it started this purchase, read from the verified transaction. Absent when the purchase carries none. Compare it with the account your server expects before granting.",
+  ),
+);
+
+export const obfuscatedAccountIdSchema = v.pipe(
+  v.string(),
+  v.description(
+    "Google Play only: the obfuscatedAccountId the app set when it started this purchase, as Google Play returns it. Absent when the purchase carries none. Compare it with the account your server expects before granting.",
+  ),
+);
+
 export const commerceEnvironmentSchema = v.pipe(
   v.string(),
   v.description(
@@ -151,6 +165,8 @@ const baseReceiptResponseSchema = v.object({
   transactionId: v.optional(transactionIdSchema),
   originalTransactionId: v.optional(originalTransactionIdSchema),
   expiresAt: v.optional(expiresAtSchema),
+  appAccountToken: v.optional(appAccountTokenSchema),
+  obfuscatedAccountId: v.optional(obfuscatedAccountIdSchema),
   commerceEnvironment: v.optional(commerceEnvironmentSchema),
   correlationId: v.optional(correlationIdSchema),
   finalVerdict: v.optional(finalVerdictSchema),

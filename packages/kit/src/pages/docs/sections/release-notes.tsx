@@ -23,6 +23,20 @@ const CHANGE_GROUPS = [
 
 const RELEASES: ReleaseEntry[] = [
   {
+    id: "week-2026-11-30",
+    weekStart: "2026-11-30",
+    date: "2026-11-30",
+    tagline:
+      "Verify can return the account id an app set at checkout, so a backend can refuse a receipt that names another of its users.",
+    items: [
+      {
+        kind: "feature",
+        topic: "Verification",
+        text: "With includeTransactionDetails, verify now also returns the account id the app set when it started the purchase: appAccountToken for Apple, read from the verified transaction, and obfuscatedAccountId for Google Play, as Play returns it for one-time products and subscriptions. It is absent when the purchase carries none. Responses without the flag are unchanged.",
+      },
+    ],
+  },
+  {
     id: "week-2026-11-23",
     weekStart: "2026-11-23",
     date: "2026-11-29",
