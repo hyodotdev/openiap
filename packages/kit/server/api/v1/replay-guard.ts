@@ -29,6 +29,8 @@ export interface ReplayBucket {
   // That rejection, answered again during the cooldown; without one the
   // payload gets `REPEATED_FAILURE`.
   lastRejection?: VerificationReceipt;
+  // `replayFailureProduct` of that rejection; absent when it had none.
+  failureProduct?: string;
 }
 
 // Runs after the JSON validator; its parsed body is the default payload.
@@ -129,22 +131,18 @@ export function hashPayload(body: ReplayPayload): string {
 }
 
 /**
- * Keys a kept rejection by evidence plus `expectedProductId`, so a
- * wrong-product rejection never blocks the same receipt for its real product.
+ * Scopes a kept rejection to `expectedProductId`, so a wrong-product rejection
+ * never blocks the same receipt for its real product.
  */
-export function replayFailureKey(
-  bucketKey: string,
-  body: ReplayPayload,
-): string {
+export function replayFailureProduct(body: ReplayPayload): string | undefined {
   const productId =
     "expectedProductId" in body ? body.expectedProductId : undefined;
-  if (productId === undefined) return bucketKey;
-  const productHash = crypto
+  if (productId === undefined) return undefined;
+  return crypto
     .createHash("sha256")
     .update(productId)
     .digest("hex")
     .slice(0, 16);
-  return `${bucketKey}:${productHash}`;
 }
 
 function evictIfNeeded(
@@ -166,29 +164,8 @@ export function tryConsumeReplay(
   nowMs: number,
   maxStoreSize: number,
   failureCooldownMs: number = 0,
-  failureKey: string = bucketKey,
+  failureProduct?: string,
 ): ReplayConsumeResult {
-  // The cooldown applies even when the bucket has tokens: a rejected payload
-  // must not reach the store again until it ends.
-  const failure = store.get(failureKey);
-  if (failureCooldownMs > 0 && failure?.lastFailureMs !== undefined) {
-    const elapsedSinceFailureMs = Math.max(0, nowMs - failure.lastFailureMs);
-    if (elapsedSinceFailureMs < failureCooldownMs) {
-      store.delete(failureKey);
-      store.set(failureKey, failure);
-      const remainingMs = failureCooldownMs - elapsedSinceFailureMs;
-      return {
-        allowed: false,
-        remaining: 0,
-        retryAfterSec: Math.max(1, Math.ceil(remainingMs / 1000)),
-        reason: "repeated_failure",
-        ...(failure.lastRejection ? { rejection: failure.lastRejection } : {}),
-      };
-    }
-    delete failure.lastFailureMs;
-    delete failure.lastRejection;
-  }
-
   const bucket = store.get(bucketKey);
 
   if (!bucket) {
@@ -199,6 +176,26 @@ export function tryConsumeReplay(
 
   store.delete(bucketKey);
   store.set(bucketKey, bucket);
+
+  // The cooldown applies even when the bucket has tokens: a rejected payload
+  // must not reach the store again until it ends.
+  if (bucket.lastFailureMs !== undefined) {
+    const elapsedSinceFailureMs = Math.max(0, nowMs - bucket.lastFailureMs);
+    if (elapsedSinceFailureMs >= failureCooldownMs) {
+      delete bucket.lastFailureMs;
+      delete bucket.lastRejection;
+      delete bucket.failureProduct;
+    } else if (bucket.failureProduct === failureProduct) {
+      const remainingMs = failureCooldownMs - elapsedSinceFailureMs;
+      return {
+        allowed: false,
+        remaining: 0,
+        retryAfterSec: Math.max(1, Math.ceil(remainingMs / 1000)),
+        reason: "repeated_failure",
+        ...(bucket.lastRejection ? { rejection: bucket.lastRejection } : {}),
+      };
+    }
+  }
 
   const elapsedSec = Math.max(0, (nowMs - bucket.lastRefillMs) / 1000);
   const refilled = Math.min(
@@ -271,14 +268,18 @@ export function markPayloadFailure(
   nowMs: number,
   maxStoreSize: number,
   rejection?: VerificationReceipt,
+  failureProduct?: string,
 ): void {
   const existing = store.get(bucketKey);
   if (existing) {
     store.delete(bucketKey);
-    existing.lastFailureMs = nowMs;
     // A rejection without a verdict, such as one through the commerce
-    // binding, keeps the verdict an earlier rejection left.
+    // binding, keeps the verdict an earlier rejection of that product left.
     if (rejection) existing.lastRejection = rejection;
+    else if (existing.failureProduct !== failureProduct)
+      delete existing.lastRejection;
+    existing.lastFailureMs = nowMs;
+    existing.failureProduct = failureProduct;
     store.set(bucketKey, existing);
     return;
   }
@@ -287,6 +288,7 @@ export function markPayloadFailure(
     lastRefillMs: nowMs,
     lastFailureMs: nowMs,
     ...(rejection ? { lastRejection: rejection } : {}),
+    failureProduct,
   });
   evictIfNeeded(store, maxStoreSize);
 }
@@ -383,7 +385,7 @@ export function replayGuardMiddleware(
       const body = getPayload(c);
 
       const bucketKey = `${apiKeyHash}:${hashPayload(body)}`;
-      const failureKey = replayFailureKey(bucketKey, body);
+      const failureProduct = replayFailureProduct(body);
       const result = tryConsumeReplay(
         store,
         bucketKey,
@@ -392,7 +394,7 @@ export function replayGuardMiddleware(
         clock(),
         maxStoreSize,
         failureCooldownMs,
-        failureKey,
+        failureProduct,
       );
 
       // The same verdict, not an error: the store would answer the same way.
@@ -437,11 +439,12 @@ export function replayGuardMiddleware(
           if (outcome && isSettledRejection(body.store, outcome)) {
             markPayloadFailure(
               store,
-              failureKey,
+              bucketKey,
               capacity,
               clock(),
               maxStoreSize,
               c.get("verifyReceipt"),
+              failureProduct,
             );
           }
         }

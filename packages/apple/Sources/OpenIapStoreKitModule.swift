@@ -847,11 +847,18 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
         guard case .verified(let transaction) = result else {
             return VerifyPurchaseResultIOS(isValid: false, jwsRepresentation: result.jwsRepresentation, receiptData: receiptData)
         }
-        let isValid = await StoreKitTypesBridge.isVerifiedPurchaseValidIOS(
-            revocationDate: transaction.revocationDate,
-            expirationDate: transaction.expirationDate,
-            isInBillingGrace: await StoreKitTypesBridge.isInBillingGraceIOS(transaction)
-        )
+        let isValid: Bool
+        do {
+            isValid = try await StoreKitTypesBridge.isVerifiedPurchaseValidIOS(
+                revocationDate: transaction.revocationDate,
+                expirationDate: transaction.expirationDate,
+                isInBillingGrace: try await StoreKitTypesBridge.isInBillingGraceIOS(transaction)
+            )
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            throw PurchaseError.wrap(error, fallback: .serviceError, productId: appleOptions.sku)
+        }
         let purchase = await StoreKitTypesBridge.purchaseIOS(from: transaction, jwsRepresentation: result.jwsRepresentation)
         return VerifyPurchaseResultIOS(
             isValid: isValid,

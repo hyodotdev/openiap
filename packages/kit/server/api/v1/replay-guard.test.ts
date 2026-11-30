@@ -352,11 +352,12 @@ describe("replayGuardMiddleware cooldown wiring", () => {
       rejection: { isValid: boolean; state: string },
     ) => Response;
     now: number;
+    maxStoreSize?: number;
   }) {
     const middleware = replayGuardMiddleware({
       capacity,
       refillPerSecond: 1 / 60,
-      maxStoreSize: 1000,
+      maxStoreSize: options.maxStoreSize ?? 1000,
       failureCooldownMs: 300_000,
       store: options.store,
       now: () => options.now,
@@ -557,6 +558,48 @@ describe("replayGuardMiddleware cooldown wiring", () => {
     });
     expect(right.reachedUpstream).toBe(true);
     expect(right.status).toBe(200);
+  });
+
+  it("keeps a product rejection on the evidence bucket, so it can't reset it", async () => {
+    const store = new Map<string, ReplayBucket>();
+    const wrong = {
+      store: "google" as const,
+      purchaseToken: "tok",
+      expectedProductId: "coins_100",
+    };
+    for (let attempt = 1; attempt <= capacity; attempt += 1) {
+      await runMiddleware({
+        store,
+        body: wrong,
+        maxStoreSize: 1,
+        now: 1_000,
+        ...(attempt === capacity
+          ? { outcome: { isValid: false, state: "INAUTHENTIC" } }
+          : {}),
+      });
+    }
+    expect(store.size).toBe(1);
+
+    const repeated = await runMiddleware({
+      store,
+      body: wrong,
+      maxStoreSize: 1,
+      now: 2_000,
+    });
+    expect(repeated.payload).toMatchObject({
+      errors: [{ code: "REPEATED_FAILURE" }],
+    });
+
+    const otherProduct = await runMiddleware({
+      store,
+      body: { ...wrong, expectedProductId: "premium_monthly" },
+      maxStoreSize: 1,
+      now: 2_000,
+    });
+    expect(otherProduct.reachedUpstream).toBe(false);
+    expect(otherProduct.payload).toMatchObject({
+      errors: [{ code: "DUPLICATE_PAYLOAD" }],
+    });
   });
 
   it("does not arm it for a successful verification", async () => {

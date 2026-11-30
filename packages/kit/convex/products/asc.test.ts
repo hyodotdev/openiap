@@ -378,34 +378,30 @@ describe("createAscAppStoreRefCheck", () => {
 });
 
 describe("iOS push-sync storeRef ownership", () => {
-  it("never edits, prices or deletes another app's storeRef", async () => {
+  type Row = Record<string, unknown> & { productId: string };
+
+  async function runPushSync(options: {
+    catalog: Record<string, unknown>;
+    removals: Row[];
+    drafts?: Row[];
+  }) {
     const requests: Array<{ method: string; path: string; body: string }> = [];
-    const catalog: Record<string, unknown> = {
-      "/v1/apps/app-1/inAppPurchasesV2?limit=200": {
-        data: [{ id: "iap-own" }, { id: "iap-own-removed" }],
-      },
-      "/v1/apps/app-1/subscriptionGroups?limit=200": {
-        data: [{ id: "group-own" }],
-      },
-      "/v1/subscriptionGroups/group-own/subscriptions?limit=200": {
-        data: [{ id: "sub-own" }, { id: "sub-own-removed" }],
-      },
-    };
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const method = init?.method ?? "GET";
       const url = input instanceof Request ? input.url : input.toString();
       const path = url.replace("https://api.appstoreconnect.apple.com", "");
       const body = typeof init?.body === "string" ? init.body : "";
       requests.push({ method, path, body });
+      const canned = options.catalog[`${method} ${path}`];
+      if (canned instanceof Response) return canned;
       if (method === "DELETE") return new Response(null, { status: 204 });
       return Response.json(
-        catalog[path] ??
+        canned ??
           (method === "GET"
             ? { data: [] }
             : { data: { id: "created", attributes: {} } }),
       );
     });
-    const draft = { state: "Draft", priceAmountMicros: 990_000 } as const;
     const writes: Array<{ name: string; args: Record<string, unknown> }> = [];
     const ctx = {
       storage: { get: async () => new Blob(["p8"]) },
@@ -428,63 +424,9 @@ describe("iOS push-sync storeRef ownership", () => {
           case "files/internal:getAppleP8KeyFile":
             return { storageId: "p8" };
           case "products/sync:listRemovedIosProducts":
-            return [
-              {
-                productId: "own.removed",
-                type: "Consumable",
-                storeRef: "iap-own-removed",
-              },
-              {
-                productId: "own.sub.removed",
-                type: "Subscription",
-                storeRef: "sub-own-removed",
-              },
-              {
-                productId: "iap.removed",
-                type: "Consumable",
-                storeRef: "iap-other-app",
-              },
-              {
-                productId: "sub.removed",
-                type: "Subscription",
-                storeRef: "sub-other-app",
-              },
-            ];
+            return options.removals;
           case "products/sync:listDraftIosProducts":
-            return [
-              {
-                ...draft,
-                productId: "iap.own",
-                type: "NonConsumable",
-                title: "Own",
-                storeRef: "iap-own",
-              },
-              {
-                ...draft,
-                productId: "iap.taken",
-                type: "NonConsumable",
-                title: "Taken",
-                storeRef: "iap-other-app",
-              },
-              {
-                ...draft,
-                productId: "sub.own",
-                type: "Subscription",
-                title: "Own",
-                storeRef: "sub-own",
-                subscriptionGroupName: "Premium",
-                billingPeriod: "P1M",
-              },
-              {
-                ...draft,
-                productId: "sub.taken",
-                type: "Subscription",
-                title: "Taken",
-                storeRef: "sub-other-app",
-                subscriptionGroupName: "Premium",
-                billingPeriod: "P1M",
-              },
-            ];
+            return options.drafts ?? [];
           case "products/jobs:isCancelRequested":
           case "files/internal:getAppleReviewScreenshotByProjectInternal":
             return null;
@@ -504,8 +446,93 @@ describe("iOS push-sync storeRef ownership", () => {
       },
     };
 
-    await testableFunction(runProductSyncIOS)._handler(ctx, {
-      jobId: "job" as Id<"productSyncJobs">,
+    try {
+      await testableFunction(runProductSyncIOS)._handler(ctx, {
+        jobId: "job" as Id<"productSyncJobs">,
+      });
+    } finally {
+      vi.restoreAllMocks();
+    }
+    return {
+      requests,
+      deletedRows: writes
+        .filter((w) => w.name === "products/sync:deleteRemovedProductRow")
+        .map((w) => w.args.productId),
+      failures: writes.find((w) => w.name === "products/jobs:markJobSucceeded")
+        ?.args.failures,
+    };
+  }
+
+  it("never edits, prices or deletes another app's storeRef", async () => {
+    const draft = { state: "Draft", priceAmountMicros: 990_000 } as const;
+    const { requests, deletedRows, failures } = await runPushSync({
+      catalog: {
+        "GET /v1/apps/app-1/inAppPurchasesV2?limit=200": {
+          data: [{ id: "iap-own" }, { id: "iap-own-removed" }],
+        },
+        "GET /v1/apps/app-1/subscriptionGroups?limit=200": {
+          data: [{ id: "group-own" }],
+        },
+        "GET /v1/subscriptionGroups/group-own/subscriptions?limit=200": {
+          data: [{ id: "sub-own" }, { id: "sub-own-removed" }],
+        },
+      },
+      removals: [
+        {
+          productId: "own.removed",
+          type: "Consumable",
+          storeRef: "iap-own-removed",
+        },
+        {
+          productId: "own.sub.removed",
+          type: "Subscription",
+          storeRef: "sub-own-removed",
+        },
+        {
+          productId: "iap.removed",
+          type: "Consumable",
+          storeRef: "iap-other-app",
+        },
+        {
+          productId: "sub.removed",
+          type: "Subscription",
+          storeRef: "sub-other-app",
+        },
+      ],
+      drafts: [
+        {
+          ...draft,
+          productId: "iap.own",
+          type: "NonConsumable",
+          title: "Own",
+          storeRef: "iap-own",
+        },
+        {
+          ...draft,
+          productId: "iap.taken",
+          type: "NonConsumable",
+          title: "Taken",
+          storeRef: "iap-other-app",
+        },
+        {
+          ...draft,
+          productId: "sub.own",
+          type: "Subscription",
+          title: "Own",
+          storeRef: "sub-own",
+          subscriptionGroupName: "Premium",
+          billingPeriod: "P1M",
+        },
+        {
+          ...draft,
+          productId: "sub.taken",
+          type: "Subscription",
+          title: "Taken",
+          storeRef: "sub-other-app",
+          subscriptionGroupName: "Premium",
+          billingPeriod: "P1M",
+        },
+      ],
     });
 
     expect(
@@ -531,15 +558,13 @@ describe("iOS push-sync storeRef ownership", () => {
         }),
       ]),
     );
-    expect(
-      writes
-        .filter((w) => w.name === "products/sync:deleteRemovedProductRow")
-        .map((w) => w.args.productId),
-    ).toEqual(["own.removed", "own.sub.removed", "iap.removed", "sub.removed"]);
-    const result = writes.find(
-      (w) => w.name === "products/jobs:markJobSucceeded",
-    )?.args;
-    expect(result?.failures).toEqual(
+    expect(deletedRows).toEqual([
+      "own.removed",
+      "own.sub.removed",
+      "iap.removed",
+      "sub.removed",
+    ]);
+    expect(failures).toEqual(
       expect.arrayContaining([
         {
           productId: "iap.taken",
@@ -553,10 +578,49 @@ describe("iOS push-sync storeRef ownership", () => {
         },
       ]),
     );
-    expect(result?.failures).not.toContainEqual(
+    expect(failures).not.toContainEqual(
       expect.objectContaining({
         productId: expect.stringContaining("(delete)"),
       }),
+    );
+  });
+
+  it("keeps the row when the ownership lookup fails, dropping it only on a DELETE 404", async () => {
+    const notFound = () =>
+      Response.json(
+        { errors: [{ status: "404", detail: "not found" }] },
+        { status: 404 },
+      );
+    const { requests, deletedRows, failures } = await runPushSync({
+      catalog: {
+        "GET /v1/apps/app-1/inAppPurchasesV2?limit=200": notFound(),
+        "GET /v1/apps/app-1/subscriptionGroups?limit=200": {
+          data: [{ id: "group-own" }],
+        },
+        "GET /v1/subscriptionGroups/group-own/subscriptions?limit=200": {
+          data: [{ id: "sub-gone" }],
+        },
+        "DELETE /v1/subscriptions/sub-gone": notFound(),
+      },
+      removals: [
+        { productId: "iap.removed", type: "Consumable", storeRef: "iap-own" },
+        {
+          productId: "sub.removed",
+          type: "Subscription",
+          storeRef: "sub-gone",
+        },
+      ],
+    });
+
+    expect(
+      requests.filter((r) => r.method === "DELETE").map((r) => r.path),
+    ).toEqual(["/v1/subscriptions/sub-gone"]);
+    expect(deletedRows).toEqual(["sub.removed"]);
+    expect(failures).toContainEqual(
+      expect.objectContaining({ productId: "iap.removed (delete)" }),
+    );
+    expect(failures).not.toContainEqual(
+      expect.objectContaining({ productId: "sub.removed (delete)" }),
     );
   });
 });

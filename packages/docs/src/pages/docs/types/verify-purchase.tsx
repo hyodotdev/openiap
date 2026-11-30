@@ -33,8 +33,8 @@ function VerifyPurchase() {
           >
             Apple docs
           </a>
-          ). <strong>Android:</strong> sends the <code>purchaseToken</code> to
-          the Google Play Developer API (
+          ). <strong>Google Play:</strong> sends the <code>purchaseToken</code>{' '}
+          and your <code>accessToken</code> to the Google Play Developer API (
           <a
             href="https://developer.android.com/google/play/developer-api"
             target="_blank"
@@ -42,8 +42,9 @@ function VerifyPurchase() {
           >
             Google docs
           </a>
-          ) or Meta&apos;s server API with the <code>accessToken</code> you
-          pass.
+          ). <strong>Meta Horizon:</strong> sends the <code>sku</code>,{' '}
+          <code>userId</code> and your <code>accessToken</code> to Meta&apos;s
+          server API.
         </p>
         <Callout kind="warning" title="Google and Horizon: local testing only">
           Their <code>accessToken</code> is a server credential. Never ship a
@@ -153,7 +154,8 @@ function VerifyPurchase() {
                       <td>
                         Whether verification succeeded. Revoked transactions and
                         expired subscriptions outside billing grace return{' '}
-                        <code>false</code>.
+                        <code>false</code>; the call throws if StoreKit
+                        can&apos;t report billing grace.
                       </td>
                     </tr>
                     <tr>

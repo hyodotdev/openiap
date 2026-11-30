@@ -646,17 +646,17 @@ enum StoreKitTypesBridge {
         revocationDate: Date?,
         expirationDate: Date?,
         now: Date = Date(),
-        isInBillingGrace: @autoclosure () async -> Bool
-    ) async -> Bool {
+        isInBillingGrace: @autoclosure () async throws -> Bool
+    ) async throws -> Bool {
         guard revocationDate == nil else { return false }
         guard let expirationDate, expirationDate <= now else { return true }
-        return await isInBillingGrace()
+        return try await isInBillingGrace()
     }
 
-    /// Whether the transaction's subscription group reports its product in billing grace.
-    static func isInBillingGraceIOS(_ transaction: StoreKit.Transaction) async -> Bool {
-        guard let groupId = transaction.subscriptionGroupID,
-              let statuses = try? await StoreKit.Product.SubscriptionInfo.status(for: groupId) else { return false }
+    /// Whether the transaction's subscription group reports its product in billing grace; throws when StoreKit can't say.
+    static func isInBillingGraceIOS(_ transaction: StoreKit.Transaction) async throws -> Bool {
+        guard let groupId = transaction.subscriptionGroupID else { return false }
+        let statuses = try await StoreKit.Product.SubscriptionInfo.status(for: groupId)
         return statuses.contains { status in
             guard status.state == .inGracePeriod,
                   case .verified(let current) = status.transaction else { return false }

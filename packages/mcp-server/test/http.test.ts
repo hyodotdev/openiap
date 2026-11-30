@@ -365,7 +365,7 @@ describe("remote MCP HTTP server", () => {
     expect(await statusFor(owner)).toBe(404);
   });
 
-  it("ignores a tool's baseUrl when bound off loopback", async () => {
+  it("ignores a tool's baseUrl on a listener off loopback, however it was bound", async () => {
     const previousBaseUrl = process.env.IAPKIT_BASE_URL;
     const kitPaths: string[] = [];
     process.env.IAPKIT_BASE_URL = await startKitApi((req, res) => {
@@ -375,7 +375,8 @@ describe("remote MCP HTTP server", () => {
     });
 
     try {
-      const baseUrl = await startServer({ host: "0.0.0.0" });
+      // The factory gets no host; the caller binds the wildcard itself.
+      const baseUrl = await startServer({}, "0.0.0.0");
       const sessionId = await openSession(baseUrl, TEST_SECRET_KEY);
       const payload = await callTool<{ products: unknown[] }>(
         baseUrl,
@@ -1557,7 +1558,8 @@ describe("remote MCP HTTP server", () => {
 });
 
 async function startServer(
-  options?: Pick<RemoteMcpHttpServerOptions, "host" | "machineId">,
+  options?: Pick<RemoteMcpHttpServerOptions, "machineId">,
+  listenHost = "127.0.0.1",
 ): Promise<string> {
   remote = createRemoteMcpHttpServer({
     logger: {
@@ -1568,7 +1570,7 @@ async function startServer(
   });
 
   await new Promise<void>((resolve) => {
-    remote?.server.listen(0, "127.0.0.1", resolve);
+    remote?.server.listen(0, listenHost, resolve);
   });
 
   const address = remote.server.address() as AddressInfo;

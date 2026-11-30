@@ -1730,17 +1730,20 @@ async function performIosSync(
         continue;
       }
       try {
-        if (row.storeRef) {
-          const kind = row.type === "Subscription" ? "subscription" : "iap";
-          // Absent from this app (already deleted, or another app's): drop
-          // only the kit row, as on 404.
-          if (await appOwnsStoreRef(kind, row.storeRef)) {
-            if (kind === "subscription") {
-              await client.deleteSubscription(row.storeRef);
-            } else {
-              await client.deleteInAppPurchase(row.storeRef);
+        const kind = row.type === "Subscription" ? "subscription" : "iap";
+        // Absent from this app (already deleted, or another app's): drop only
+        // the kit row.
+        if (row.storeRef && (await appOwnsStoreRef(kind, row.storeRef))) {
+          const request =
+            kind === "subscription"
+              ? client.deleteSubscription(row.storeRef)
+              : client.deleteInAppPurchase(row.storeRef);
+          // A 404 on the DELETE itself means it's already gone upstream.
+          await request.catch((error: unknown) => {
+            if (!(error instanceof AscApiError && error.status === 404)) {
+              throw error;
             }
-          }
+          });
         }
         const didDelete = await ctx.runMutation(
           internal.products.sync.deleteRemovedProductRow,
@@ -1753,18 +1756,6 @@ async function performIosSync(
         if (didDelete) deleted += 1;
       } catch (error) {
         if (isProductSyncAbortError(error)) throw error;
-        if (error instanceof AscApiError && error.status === 404) {
-          const didDelete = await ctx.runMutation(
-            internal.products.sync.deleteRemovedProductRow,
-            {
-              projectId: project._id,
-              productId: row.productId,
-              platform: "IOS",
-            },
-          );
-          if (didDelete) deleted += 1;
-          continue;
-        }
         failures.push({
           productId: `${row.productId} (delete)`,
           reason: error instanceof Error ? error.message : String(error),

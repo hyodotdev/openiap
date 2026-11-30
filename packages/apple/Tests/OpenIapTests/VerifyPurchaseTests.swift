@@ -255,13 +255,13 @@ final class VerifyPurchaseTests: XCTestCase {
         XCTAssertEqual(result.map(\.id), ["changed", "added"])
     }
 
-    func testVerifiedPurchaseValidityRejectsRevokedAndExpiredOutsideGrace() async {
+    func testVerifiedPurchaseValidityRejectsRevokedAndExpiredOutsideGrace() async throws {
         let now = Date(timeIntervalSince1970: 1_000_000)
         let past = now.addingTimeInterval(-60)
         let future = now.addingTimeInterval(60)
 
-        func isValid(revoked: Date?, expires: Date?, inGrace: Bool) async -> Bool {
-            await StoreKitTypesBridge.isVerifiedPurchaseValidIOS(
+        func isValid(revoked: Date?, expires: Date?, inGrace: Bool) async throws -> Bool {
+            try await StoreKitTypesBridge.isVerifiedPurchaseValidIOS(
                 revocationDate: revoked,
                 expirationDate: expires,
                 now: now,
@@ -269,13 +269,13 @@ final class VerifyPurchaseTests: XCTestCase {
             )
         }
 
-        let oneTime = await isValid(revoked: nil, expires: nil, inGrace: false)
-        let activeSubscription = await isValid(revoked: nil, expires: future, inGrace: false)
-        let expiredInGrace = await isValid(revoked: nil, expires: past, inGrace: true)
-        let revoked = await isValid(revoked: past, expires: nil, inGrace: false)
-        let revokedInGrace = await isValid(revoked: past, expires: past, inGrace: true)
-        let expired = await isValid(revoked: nil, expires: past, inGrace: false)
-        let expiresNow = await isValid(revoked: nil, expires: now, inGrace: false)
+        let oneTime = try await isValid(revoked: nil, expires: nil, inGrace: false)
+        let activeSubscription = try await isValid(revoked: nil, expires: future, inGrace: false)
+        let expiredInGrace = try await isValid(revoked: nil, expires: past, inGrace: true)
+        let revoked = try await isValid(revoked: past, expires: nil, inGrace: false)
+        let revokedInGrace = try await isValid(revoked: past, expires: past, inGrace: true)
+        let expired = try await isValid(revoked: nil, expires: past, inGrace: false)
+        let expiresNow = try await isValid(revoked: nil, expires: now, inGrace: false)
         XCTAssertTrue(oneTime)
         XCTAssertTrue(activeSubscription)
         XCTAssertTrue(expiredInGrace)
@@ -285,7 +285,7 @@ final class VerifyPurchaseTests: XCTestCase {
         XCTAssertFalse(expiresNow)
     }
 
-    func testVerifiedPurchaseValidityChecksGraceOnlyAfterExpiry() async {
+    func testVerifiedPurchaseValidityChecksGraceOnlyAfterExpiry() async throws {
         let now = Date(timeIntervalSince1970: 1_000_000)
         var graceChecks = 0
         func grace() async -> Bool {
@@ -293,19 +293,37 @@ final class VerifyPurchaseTests: XCTestCase {
             return true
         }
 
-        _ = await StoreKitTypesBridge.isVerifiedPurchaseValidIOS(
+        _ = try await StoreKitTypesBridge.isVerifiedPurchaseValidIOS(
             revocationDate: nil,
             expirationDate: now.addingTimeInterval(60),
             now: now,
             isInBillingGrace: await grace()
         )
-        _ = await StoreKitTypesBridge.isVerifiedPurchaseValidIOS(
+        _ = try await StoreKitTypesBridge.isVerifiedPurchaseValidIOS(
             revocationDate: now,
             expirationDate: now.addingTimeInterval(-60),
             now: now,
             isInBillingGrace: await grace()
         )
         XCTAssertEqual(graceChecks, 0)
+    }
+
+    func testVerifiedPurchaseValidityPropagatesAFailedGraceLookup() async {
+        struct LookupFailed: Error {}
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        func grace() async throws -> Bool { throw LookupFailed() }
+
+        do {
+            _ = try await StoreKitTypesBridge.isVerifiedPurchaseValidIOS(
+                revocationDate: nil,
+                expirationDate: now.addingTimeInterval(-60),
+                now: now,
+                isInBillingGrace: try await grace()
+            )
+            XCTFail("An expired subscription whose grace lookup failed must not read as lapsed")
+        } catch {
+            XCTAssertTrue(error is LookupFailed)
+        }
     }
 
     private func makeVerifyPurchaseResult() -> VerifyPurchaseResultIOS {

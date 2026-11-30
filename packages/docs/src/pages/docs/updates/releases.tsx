@@ -1027,8 +1027,10 @@ function Releases() {
             <li>
               <strong>openiap-apple 4.4.1</strong>: <code>verifyPurchase</code>{' '}
               reads the transaction&apos;s revocation and expiry, and asks
-              StoreKit for billing grace only once a subscription has expired.
-              The transaction, its JWS and the receipt are still returned.
+              StoreKit for billing grace only once a subscription has expired,
+              throwing if StoreKit can&apos;t answer rather than reporting a
+              lapse. The transaction, its JWS and the receipt are still
+              returned.
             </li>
           </ul>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Framework libraries</h5>

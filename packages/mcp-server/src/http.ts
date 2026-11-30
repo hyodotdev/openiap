@@ -56,8 +56,8 @@ type AuthenticatedRequest = IncomingMessage & { auth: AuthInfo };
 
 export interface RemoteMcpHttpServerOptions {
   /**
-   * Interface address to bind. Defaults to HOST, then 127.0.0.1. Off loopback,
-   * tools ignore their `baseUrl` argument and call IAPKIT_BASE_URL.
+   * Interface address to bind. Defaults to HOST, then 127.0.0.1. On a listener
+   * off loopback, tools ignore their `baseUrl` argument and call IAPKIT_BASE_URL.
    */
   host?: string;
   /**
@@ -110,10 +110,8 @@ export function createRemoteMcpHttpServer(
     DEFAULT_ALLOWED_HOSTS;
   const machineId = options.machineId ?? currentMachineId();
   // Off loopback a tool call's `baseUrl` would let network callers pick the
-  // hosts this server fetches, so only a loopback bind keeps it.
-  const kitBaseUrl = isLoopbackHost(resolveHost(options))
-    ? undefined
-    : normalizeKitBaseUrl(process.env.IAPKIT_BASE_URL);
+  // hosts this server fetches, so only a loopback listener keeps it.
+  const pinnedKitBaseUrl = normalizeKitBaseUrl(process.env.IAPKIT_BASE_URL);
   const transports =
     createMcpSessionStore<StreamableHTTPServerTransport>(logger);
 
@@ -191,7 +189,8 @@ export function createRemoteMcpHttpServer(
           transports,
           logger,
           machineId,
-          kitBaseUrl,
+          // The actual listener, so a caller binding `server` itself can't skip it.
+          listensOnLoopback(server) ? undefined : pinnedKitBaseUrl,
         );
         return;
       }
@@ -510,11 +509,12 @@ function resolveHost(options: RemoteMcpHttpServerOptions): string {
   return options.host ?? process.env.HOST ?? DEFAULT_HOST;
 }
 
-function isLoopbackHost(host: string): boolean {
+function listensOnLoopback(server: NodeHttpServer): boolean {
+  const bound = server.address();
+  if (bound === null || typeof bound === "string") return false;
   return (
-    host === "localhost" ||
-    host === "::1" ||
-    (isIPv4(host) && host.startsWith("127."))
+    bound.address === "::1" ||
+    (isIPv4(bound.address) && bound.address.startsWith("127."))
   );
 }
 
