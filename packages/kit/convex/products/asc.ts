@@ -1064,6 +1064,43 @@ export function createAscReviewEligibilityLoader(args: {
   };
 }
 
+// Whether a storeRef is listed under the project's app. The team key reaches
+// every app on the team, so push-sync checks this before editing or deleting.
+export function createAscAppStoreRefCheck(args: {
+  client: Pick<
+    AscReviewEligibilityClient,
+    "listInAppPurchases" | "listSubscriptionGroups" | "listSubscriptionsInGroup"
+  >;
+  appId: string;
+}): (kind: "iap" | "subscription", storeRef: string) => Promise<boolean> {
+  const { client, appId } = args;
+  const iapIds = loadOnce(async () => {
+    const list = await client.listInAppPurchases(appId);
+    return new Set(list.data.map((iap) => iap.id));
+  });
+  const subscriptionIds = loadOnce(async () => {
+    const ids = new Set<string>();
+    const groups = await client.listSubscriptionGroups(appId);
+    for (const group of groups.data) {
+      const subscriptions = await client.listSubscriptionsInGroup(group.id);
+      for (const sub of subscriptions.data) ids.add(sub.id);
+    }
+    return ids;
+  });
+  return async (kind, storeRef) =>
+    (await (kind === "iap" ? iapIds() : subscriptionIds())).has(storeRef);
+}
+
+// Shares one load; a failed one is dropped, so one ASC error fails one row.
+function loadOnce<T>(load: () => Promise<T>): () => Promise<T> {
+  let cached: Promise<T> | null = null;
+  return () =>
+    (cached ??= load().catch((error: unknown) => {
+      cached = null;
+      throw error;
+    }));
+}
+
 // Every USA price point Apple publishes for a product (the tier ladder), used
 // to turn a USD amount into the price-point id a price schedule needs.
 // `AscManualPricesResponse` is the operator's pick.
@@ -1445,6 +1482,12 @@ async function performIosSync(
   }> = [];
 
   const appIdStr = String(project.iosAppAppleId);
+  const appOwnsStoreRef = createAscAppStoreRefCheck({
+    client,
+    appId: appIdStr,
+  });
+  const notInAppReason = (kind: "iap" | "subscription", storeRef: string) =>
+    `storeRef=${storeRef} is not ${kind === "iap" ? "an in-app purchase" : "a subscription"} of App Store app ${appIdStr}`;
   let deleted = 0;
   const ascReviewProductTypeByStoreRef = new Map<
     string,
@@ -1675,29 +1718,40 @@ async function performIosSync(
     );
     for (const row of removals) {
       await checkCancelled();
-      const deleteStep =
-        row.storeRef === undefined
-          ? "delete local product row"
-          : row.type === "Subscription"
-            ? "delete subscription"
-            : "delete in-app purchase";
-      if (dryRun) {
-        plannedWrites.push({
-          productId: row.productId,
-          step: deleteStep,
-          detail: row.storeRef
-            ? `storeRef=${row.storeRef}; Apple product IDs cannot be reused after deletion`
-            : "kit-only row has no upstream storeRef",
-        });
-        continue;
-      }
       try {
-        if (row.storeRef) {
-          if (row.type === "Subscription") {
-            await client.deleteSubscription(row.storeRef);
-          } else {
-            await client.deleteInAppPurchase(row.storeRef);
-          }
+        const kind = row.type === "Subscription" ? "subscription" : "iap";
+        // Absent from this app (already deleted, or another app's): drop only
+        // the kit row.
+        const deletesUpstream =
+          row.storeRef !== undefined &&
+          (await appOwnsStoreRef(kind, row.storeRef));
+        if (dryRun) {
+          plannedWrites.push({
+            productId: row.productId,
+            step: !deletesUpstream
+              ? "delete local product row"
+              : kind === "subscription"
+                ? "delete subscription"
+                : "delete in-app purchase",
+            detail: deletesUpstream
+              ? `storeRef=${row.storeRef}; Apple product IDs cannot be reused after deletion`
+              : row.storeRef
+                ? `storeRef=${row.storeRef} is not in this App Store app; only the kit row is removed`
+                : "kit-only row has no upstream storeRef",
+          });
+          continue;
+        }
+        if (deletesUpstream && row.storeRef) {
+          const request =
+            kind === "subscription"
+              ? client.deleteSubscription(row.storeRef)
+              : client.deleteInAppPurchase(row.storeRef);
+          // A 404 on the DELETE itself means it's already gone upstream.
+          await request.catch((error: unknown) => {
+            if (!(error instanceof AscApiError && error.status === 404)) {
+              throw error;
+            }
+          });
         }
         const didDelete = await ctx.runMutation(
           internal.products.sync.deleteRemovedProductRow,
@@ -1710,18 +1764,6 @@ async function performIosSync(
         if (didDelete) deleted += 1;
       } catch (error) {
         if (isProductSyncAbortError(error)) throw error;
-        if (error instanceof AscApiError && error.status === 404) {
-          const didDelete = await ctx.runMutation(
-            internal.products.sync.deleteRemovedProductRow,
-            {
-              projectId: project._id,
-              productId: row.productId,
-              platform: "IOS",
-            },
-          );
-          if (didDelete) deleted += 1;
-          continue;
-        }
         failures.push({
           productId: `${row.productId} (delete)`,
           reason: error instanceof Error ? error.message : String(error),
@@ -2157,6 +2199,9 @@ async function performIosSync(
           let storeRef: string;
           if (row.storeRef) {
             storeRef = row.storeRef;
+            if (!(await appOwnsStoreRef("subscription", storeRef))) {
+              throw new Error(notInAppReason("subscription", storeRef));
+            }
             if (dryRun) {
               plannedWrites.push({
                 productId: row.productId,
@@ -2355,6 +2400,9 @@ async function performIosSync(
           let reviewProductType: AscReviewVersionItem["productType"] = row.type;
           if (row.storeRef) {
             storeRef = row.storeRef;
+            if (!(await appOwnsStoreRef("iap", storeRef))) {
+              throw new Error(notInAppReason("iap", storeRef));
+            }
             if (dryRun) {
               plannedWrites.push({
                 productId: row.productId,

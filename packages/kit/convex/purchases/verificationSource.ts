@@ -12,8 +12,9 @@ type VerificationScope =
   | "amazon"
   | "horizon"
   | "enqueue"
-  | "read";
-interface SourceAuthentication {
+  | "read"
+  | "webhook";
+export interface SourceAuthentication {
   issuedAt: number;
   mac: string;
 }
@@ -26,6 +27,9 @@ export const verificationSourceValidator = v.optional(
 );
 
 function unavailable(scope: VerificationScope): never {
+  // Not a ConvexError: webhook routes answer it with a 5xx the store retries.
+  if (scope === "webhook")
+    throw new Error("Webhook source authentication failed.");
   if (scope === "enqueue" || scope === "read")
     throw new ConvexError({
       code: "UNKNOWN_ERROR",
@@ -52,16 +56,29 @@ export function verificationSourceSecret(scope: VerificationScope): string {
   return secret;
 }
 
+// Sorted [key, value] pairs at every depth, so nested objects sign the same
+// whatever field order Convex delivers them in.
+function canonicalFields(value: Record<string, unknown>): unknown[] {
+  return Object.keys(value)
+    .filter((key) => value[key] !== undefined)
+    .sort()
+    .map((key) => [key, canonicalValue(value[key])]);
+}
+
+function canonicalValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalValue);
+  if (value !== null && typeof value === "object")
+    return canonicalFields(value as Record<string, unknown>);
+  return value;
+}
+
 function signature(
   scope: VerificationScope,
   args: Record<string, unknown>,
   issuedAt: number,
   secret: string,
 ): string {
-  const fields = Object.keys(args)
-    .filter((key) => args[key] !== undefined)
-    .sort()
-    .map((key) => [key, args[key]]);
+  const fields = canonicalFields(args);
   return createHmac("sha256", secret)
     .update(
       JSON.stringify([

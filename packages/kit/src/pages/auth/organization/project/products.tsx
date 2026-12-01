@@ -45,11 +45,11 @@ type DashboardProject = Omit<
   Doc<"projects">,
   "apiKey" | "horizonAppSecret" | "amazonSharedSecret"
 >;
-type ProjectContext = { project: DashboardProject };
+type ProjectContext = { project: DashboardProject; canEdit: boolean };
 type SyncJob = Doc<"productSyncJobs">;
 
 export default function ProjectProducts() {
-  const { project } = useOutletContext<ProjectContext>();
+  const { project, canEdit } = useOutletContext<ProjectContext>();
   const products = useQuery(api.products.query.listProducts, {
     projectId: project._id,
   });
@@ -450,302 +450,310 @@ export default function ProjectProducts() {
 
       {project.horizonEnabled ? <HorizonCatalogNotice /> : null}
 
-      <div className="border border-border rounded-lg bg-card p-4 space-y-3">
-        <div className="grid md:grid-cols-4 gap-3">
-          <Field label="Product ID">
-            <input
-              value={draft.productId}
-              onChange={(e) =>
-                setDraft({ ...draft, productId: e.target.value })
-              }
-              placeholder="com.example.premium"
-              className="w-full px-2 py-1.5 rounded border border-border bg-background"
-            />
-          </Field>
-          <Field label="Title">
-            <input
-              value={draft.title}
-              onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-              placeholder="Premium Monthly"
-              className="w-full px-2 py-1.5 rounded border border-border bg-background"
-            />
-          </Field>
-          <Field label="Platform">
-            <Select
-              className="py-1.5 pl-2"
-              value={draft.platform}
-              onChange={({ target: { value } }) =>
-                setDraft({
-                  ...draft,
-                  platform: value as "IOS" | "Android",
-                })
-              }
-              options={[
-                { value: "IOS", label: "iOS" },
-                { value: "Android", label: "Android" },
-              ]}
-            />
-          </Field>
-          <Field label="Type">
-            <Select
-              className="py-1.5 pl-2"
-              value={draft.type}
-              onChange={({ target: { value } }) =>
-                setDraft({
-                  ...draft,
-                  type: value as
-                    | "Subscription"
-                    | "NonConsumable"
-                    | "Consumable",
-                })
-              }
-              options={[
-                { value: "Subscription", label: "Subscription" },
-                { value: "NonConsumable", label: "Non-consumable" },
-                { value: "Consumable", label: "Consumable" },
-              ]}
-            />
-          </Field>
-        </div>
-        <div className="grid md:grid-cols-4 gap-3">
-          <Field label="Price (USD)">
-            <input
-              value={draft.priceUsd}
-              onChange={(e) => setDraft({ ...draft, priceUsd: e.target.value })}
-              placeholder="9.99"
-              inputMode="decimal"
-              className="w-full px-2 py-1.5 rounded border border-border bg-background"
-            />
-          </Field>
-          {draft.type === "Subscription" && (
-            <Field label="Billing period">
+      {canEdit && (
+        <div className="border border-border rounded-lg bg-card p-4 space-y-3">
+          <div className="grid md:grid-cols-4 gap-3">
+            <Field label="Product ID">
+              <input
+                value={draft.productId}
+                onChange={(e) =>
+                  setDraft({ ...draft, productId: e.target.value })
+                }
+                placeholder="com.example.premium"
+                className="w-full px-2 py-1.5 rounded border border-border bg-background"
+              />
+            </Field>
+            <Field label="Title">
+              <input
+                value={draft.title}
+                onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                placeholder="Premium Monthly"
+                className="w-full px-2 py-1.5 rounded border border-border bg-background"
+              />
+            </Field>
+            <Field label="Platform">
               <Select
                 className="py-1.5 pl-2"
-                value={draft.billingPeriod}
+                value={draft.platform}
                 onChange={({ target: { value } }) =>
                   setDraft({
                     ...draft,
-                    billingPeriod: value as
-                      | "P1W"
-                      | "P1M"
-                      | "P2M"
-                      | "P3M"
-                      | "P6M"
-                      | "P1Y",
+                    platform: value as "IOS" | "Android",
                   })
                 }
                 options={[
-                  { value: "P1W", label: "Weekly" },
-                  { value: "P1M", label: "Monthly" },
-                  { value: "P2M", label: "Bi-monthly" },
-                  { value: "P3M", label: "Quarterly" },
-                  { value: "P6M", label: "Semi-annual" },
-                  { value: "P1Y", label: "Yearly" },
+                  { value: "IOS", label: "iOS" },
+                  { value: "Android", label: "Android" },
                 ]}
               />
             </Field>
-          )}
-          {draft.type === "Subscription" && draft.platform === "IOS" && (
-            <Field label="Subscription group (iOS)">
-              <input
-                list="asc-subscription-groups"
-                required
-                value={draft.subscriptionGroupName}
-                onFocus={() => {
-                  if (ascGroupNames !== null || ascGroupLoadFailed) return;
-                  void listAscGroups({ projectId: project._id })
-                    .then((groups) =>
-                      setAscGroupNames(groups.map((g) => g.referenceName)),
-                    )
-                    .catch(() => setAscGroupLoadFailed(true));
-                }}
-                onChange={(e) =>
+            <Field label="Type">
+              <Select
+                className="py-1.5 pl-2"
+                value={draft.type}
+                onChange={({ target: { value } }) =>
                   setDraft({
                     ...draft,
-                    subscriptionGroupName: e.target.value,
+                    type: value as
+                      | "Subscription"
+                      | "NonConsumable"
+                      | "Consumable",
                   })
                 }
-                placeholder="Premium"
+                options={[
+                  { value: "Subscription", label: "Subscription" },
+                  { value: "NonConsumable", label: "Non-consumable" },
+                  { value: "Consumable", label: "Consumable" },
+                ]}
+              />
+            </Field>
+          </div>
+          <div className="grid md:grid-cols-4 gap-3">
+            <Field label="Price (USD)">
+              <input
+                value={draft.priceUsd}
+                onChange={(e) =>
+                  setDraft({ ...draft, priceUsd: e.target.value })
+                }
+                placeholder="9.99"
+                inputMode="decimal"
                 className="w-full px-2 py-1.5 rounded border border-border bg-background"
               />
-              <datalist id="asc-subscription-groups">
-                {(ascGroupNames ?? []).map((name) => (
-                  <option key={name} value={name} />
-                ))}
-              </datalist>
+            </Field>
+            {draft.type === "Subscription" && (
+              <Field label="Billing period">
+                <Select
+                  className="py-1.5 pl-2"
+                  value={draft.billingPeriod}
+                  onChange={({ target: { value } }) =>
+                    setDraft({
+                      ...draft,
+                      billingPeriod: value as
+                        | "P1W"
+                        | "P1M"
+                        | "P2M"
+                        | "P3M"
+                        | "P6M"
+                        | "P1Y",
+                    })
+                  }
+                  options={[
+                    { value: "P1W", label: "Weekly" },
+                    { value: "P1M", label: "Monthly" },
+                    { value: "P2M", label: "Bi-monthly" },
+                    { value: "P3M", label: "Quarterly" },
+                    { value: "P6M", label: "Semi-annual" },
+                    { value: "P1Y", label: "Yearly" },
+                  ]}
+                />
+              </Field>
+            )}
+            {draft.type === "Subscription" && draft.platform === "IOS" && (
+              <Field label="Subscription group (iOS)">
+                <input
+                  list="asc-subscription-groups"
+                  required
+                  value={draft.subscriptionGroupName}
+                  onFocus={() => {
+                    if (ascGroupNames !== null || ascGroupLoadFailed) return;
+                    void listAscGroups({ projectId: project._id })
+                      .then((groups) =>
+                        setAscGroupNames(groups.map((g) => g.referenceName)),
+                      )
+                      .catch(() => setAscGroupLoadFailed(true));
+                  }}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      subscriptionGroupName: e.target.value,
+                    })
+                  }
+                  placeholder="Premium"
+                  className="w-full px-2 py-1.5 rounded border border-border bg-background"
+                />
+                <datalist id="asc-subscription-groups">
+                  {(ascGroupNames ?? []).map((name) => (
+                    <option key={name} value={name} />
+                  ))}
+                </datalist>
+                <p className="mt-1 text-[10px] text-muted-foreground">
+                  Type a new name to create a group, or pick an existing one.
+                  Android has no equivalent — Play uses base plans within a
+                  single subscription product instead.
+                </p>
+              </Field>
+            )}
+            <Field label="Description">
+              <input
+                value={draft.description}
+                onChange={(e) =>
+                  setDraft({ ...draft, description: e.target.value })
+                }
+                placeholder="Unlock all premium features"
+                className="w-full px-2 py-1.5 rounded border border-border bg-background"
+              />
+            </Field>
+          </div>
+          {supportsSalesRegions && (
+            <Field label="Sales regions">
+              <Select
+                value={regionMode}
+                onChange={(e) =>
+                  setRegionMode(e.target.value as "inherit" | "all" | "list")
+                }
+                className="py-1.5 pl-2"
+                options={REGION_MODE_OPTIONS}
+              />
+              {regionMode === "list" && (
+                <input
+                  value={regionsInput}
+                  onChange={(e) => setRegionsInput(e.target.value)}
+                  placeholder="US, KR, JP"
+                  className="mt-2 w-full px-2 py-1.5 rounded border border-border bg-background"
+                />
+              )}
               <p className="mt-1 text-[10px] text-muted-foreground">
-                Type a new name to create a group, or pick an existing one.
-                Android has no equivalent — Play uses base plans within a single
-                subscription product instead.
+                {regionMode === "inherit"
+                  ? "A product the store already has keeps exactly the regions it has today — a price change will not widen where it sells. A new product is priced in every region the store supports, converted from the price above."
+                  : regionMode === "all"
+                    ? "Prices the product in every region the store supports, and follows the store into markets it adds later."
+                    : "Two-letter country codes, comma separated. Restricts the product to those markets and keeps it out of regions the store adds later. Stores refuse to drop a region once it has been added, so the others are withdrawn rather than removed."}
               </p>
             </Field>
           )}
-          <Field label="Description">
-            <input
-              value={draft.description}
-              onChange={(e) =>
-                setDraft({ ...draft, description: e.target.value })
-              }
-              placeholder="Unlock all premium features"
-              className="w-full px-2 py-1.5 rounded border border-border bg-background"
-            />
-          </Field>
-        </div>
-        {supportsSalesRegions && (
-          <Field label="Sales regions">
-            <Select
-              value={regionMode}
-              onChange={(e) =>
-                setRegionMode(e.target.value as "inherit" | "all" | "list")
-              }
-              className="py-1.5 pl-2"
-              options={REGION_MODE_OPTIONS}
-            />
-            {regionMode === "list" && (
-              <input
-                value={regionsInput}
-                onChange={(e) => setRegionsInput(e.target.value)}
-                placeholder="US, KR, JP"
-                className="mt-2 w-full px-2 py-1.5 rounded border border-border bg-background"
-              />
-            )}
-            <p className="mt-1 text-[10px] text-muted-foreground">
-              {regionMode === "inherit"
-                ? "A product the store already has keeps exactly the regions it has today — a price change will not widen where it sells. A new product is priced in every region the store supports, converted from the price above."
-                : regionMode === "all"
-                  ? "Prices the product in every region the store supports, and follows the store into markets it adds later."
-                  : "Two-letter country codes, comma separated. Restricts the product to those markets and keeps it out of regions the store adds later. Stores refuse to drop a region once it has been added, so the others are withdrawn rather than removed."}
-            </p>
-          </Field>
-        )}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">
-              Other languages (optional)
-            </span>
-            {editingExisting && !isLoadedRow && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-muted-foreground">
+                Other languages (optional)
+              </span>
+              {editingExisting && !isLoadedRow && (
+                <button
+                  onClick={loadStoredMetadata}
+                  className="text-xs text-primary hover:underline"
+                >
+                  Load stored languages
+                  {supportsSalesRegions ? " & regions" : ""}
+                </button>
+              )}
               <button
-                onClick={loadStoredMetadata}
-                className="text-xs text-primary hover:underline"
+                onClick={() =>
+                  setLocalizations([
+                    ...localizations,
+                    { locale: "", title: "", description: "" },
+                  ])
+                }
+                className="flex items-center gap-1 text-xs text-primary hover:underline"
               >
-                Load stored languages{supportsSalesRegions ? " & regions" : ""}
+                <Plus className="w-3 h-3" /> Add language
               </button>
+            </div>
+            {localizations.length === 0 ? (
+              <p className="text-[10px] text-muted-foreground">
+                The title and description above publish as {baseListingLocale}.
+                Add a language to show a translated name in that store locale —
+                pricing is already converted per region automatically.
+                {editingExisting
+                  ? " This product already exists: leaving this empty keeps its stored languages. Load them to edit or remove them."
+                  : ""}
+              </p>
+            ) : (
+              localizations.map((entry, index) => (
+                <div
+                  key={index}
+                  className="grid md:grid-cols-[7rem_1fr_1fr_auto] gap-2 items-center"
+                >
+                  <input
+                    value={entry.locale}
+                    onChange={(e) =>
+                      setLocalizations(
+                        localizations.map((row, i) =>
+                          i === index
+                            ? { ...row, locale: e.target.value }
+                            : row,
+                        ),
+                      )
+                    }
+                    placeholder="ko-KR"
+                    className="w-full px-2 py-1.5 rounded border border-border bg-background text-sm"
+                  />
+                  <input
+                    value={entry.title}
+                    onChange={(e) =>
+                      setLocalizations(
+                        localizations.map((row, i) =>
+                          i === index ? { ...row, title: e.target.value } : row,
+                        ),
+                      )
+                    }
+                    placeholder="Title in this language"
+                    className="w-full px-2 py-1.5 rounded border border-border bg-background text-sm"
+                  />
+                  <input
+                    value={entry.description}
+                    onChange={(e) =>
+                      setLocalizations(
+                        localizations.map((row, i) =>
+                          i === index
+                            ? { ...row, description: e.target.value }
+                            : row,
+                        ),
+                      )
+                    }
+                    placeholder="Description in this language"
+                    className="w-full px-2 py-1.5 rounded border border-border bg-background text-sm"
+                  />
+                  <button
+                    onClick={() =>
+                      setLocalizations(
+                        localizations.filter((_, i) => i !== index),
+                      )
+                    }
+                    aria-label={`Remove ${entry.locale || "language"}`}
+                    className="p-1.5 rounded text-muted-foreground hover:text-foreground hover:bg-muted"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))
             )}
+          </div>
+          <div className="grid md:grid-cols-[1fr_auto] gap-3 items-end">
+            <Field label="Review note (optional)">
+              <input
+                value={draft.reviewNote}
+                onChange={(e) =>
+                  setDraft({ ...draft, reviewNote: e.target.value })
+                }
+                placeholder="Use account testflight@example.com to trigger this purchase."
+                className="w-full px-2 py-1.5 rounded border border-border bg-background"
+              />
+            </Field>
             <button
-              onClick={() =>
-                setLocalizations([
-                  ...localizations,
-                  { locale: "", title: "", description: "" },
-                ])
-              }
-              className="flex items-center gap-1 text-xs text-primary hover:underline"
+              onClick={() => {
+                void onAdd();
+              }}
+              className="flex items-center justify-center gap-2 px-3 py-2 rounded bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90"
             >
-              <Plus className="w-3 h-3" /> Add language
+              <Plus className="w-4 h-4" /> Add product
             </button>
           </div>
-          {localizations.length === 0 ? (
-            <p className="text-[10px] text-muted-foreground">
-              The title and description above publish as {baseListingLocale}.
-              Add a language to show a translated name in that store locale —
-              pricing is already converted per region automatically.
-              {editingExisting
-                ? " This product already exists: leaving this empty keeps its stored languages. Load them to edit or remove them."
-                : ""}
-            </p>
-          ) : (
-            localizations.map((entry, index) => (
-              <div
-                key={index}
-                className="grid md:grid-cols-[7rem_1fr_1fr_auto] gap-2 items-center"
-              >
-                <input
-                  value={entry.locale}
-                  onChange={(e) =>
-                    setLocalizations(
-                      localizations.map((row, i) =>
-                        i === index ? { ...row, locale: e.target.value } : row,
-                      ),
-                    )
-                  }
-                  placeholder="ko-KR"
-                  className="w-full px-2 py-1.5 rounded border border-border bg-background text-sm"
-                />
-                <input
-                  value={entry.title}
-                  onChange={(e) =>
-                    setLocalizations(
-                      localizations.map((row, i) =>
-                        i === index ? { ...row, title: e.target.value } : row,
-                      ),
-                    )
-                  }
-                  placeholder="Title in this language"
-                  className="w-full px-2 py-1.5 rounded border border-border bg-background text-sm"
-                />
-                <input
-                  value={entry.description}
-                  onChange={(e) =>
-                    setLocalizations(
-                      localizations.map((row, i) =>
-                        i === index
-                          ? { ...row, description: e.target.value }
-                          : row,
-                      ),
-                    )
-                  }
-                  placeholder="Description in this language"
-                  className="w-full px-2 py-1.5 rounded border border-border bg-background text-sm"
-                />
-                <button
-                  onClick={() =>
-                    setLocalizations(
-                      localizations.filter((_, i) => i !== index),
-                    )
-                  }
-                  aria-label={`Remove ${entry.locale || "language"}`}
-                  className="p-1.5 rounded text-muted-foreground hover:text-foreground hover:bg-muted"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))
+          {draft.platform === "IOS" && (
+            <div className="rounded border border-border/80 bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground">
+              On iOS, Sync pushes the row to App Store Connect, creates the base
+              localization, and sets the USA price tier. App Store Connect may
+              still show &quot;Missing Metadata&quot; until review metadata and
+              screenshots are added and the product is attached to an app
+              version for review.
+            </div>
           )}
         </div>
-        <div className="grid md:grid-cols-[1fr_auto] gap-3 items-end">
-          <Field label="Review note (optional)">
-            <input
-              value={draft.reviewNote}
-              onChange={(e) =>
-                setDraft({ ...draft, reviewNote: e.target.value })
-              }
-              placeholder="Use account testflight@example.com to trigger this purchase."
-              className="w-full px-2 py-1.5 rounded border border-border bg-background"
-            />
-          </Field>
-          <button
-            onClick={() => {
-              void onAdd();
-            }}
-            className="flex items-center justify-center gap-2 px-3 py-2 rounded bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90"
-          >
-            <Plus className="w-4 h-4" /> Add product
-          </button>
-        </div>
-        {draft.platform === "IOS" && (
-          <div className="rounded border border-border/80 bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground">
-            On iOS, Sync pushes the row to App Store Connect, creates the base
-            localization, and sets the USA price tier. App Store Connect may
-            still show &quot;Missing Metadata&quot; until review metadata and
-            screenshots are added and the product is attached to an app version
-            for review.
-          </div>
-        )}
-      </div>
+      )}
 
       <ProductGroup
         platform="IOS"
         rows={grouped.ios}
         job={iosJob ?? null}
+        canEdit={canEdit}
         onSync={() => {
           void onSync("IOS");
         }}
@@ -774,6 +782,7 @@ export default function ProjectProducts() {
         platform="Android"
         rows={grouped.android}
         job={androidJob ?? null}
+        canEdit={canEdit}
         onSync={() => {
           void onSync("Android");
         }}
@@ -1187,6 +1196,7 @@ function ProductGroup({
   platform,
   rows,
   job,
+  canEdit,
   onSync,
   onDryRun,
   onPurge,
@@ -1197,6 +1207,7 @@ function ProductGroup({
   platform: "IOS" | "Android";
   rows: Array<ProductRow>;
   job: SyncJob | null;
+  canEdit: boolean;
   onSync: () => void;
   onDryRun?: () => void;
   onPurge: () => void;
@@ -1220,43 +1231,45 @@ function ProductGroup({
             {rows.length} product{rows.length === 1 ? "" : "s"}
           </span>
         </div>
-        <div className="flex items-center gap-2">
-          {onDryRun && (
-            <DryRunButton
-              onDryRun={onDryRun}
-              disabled={isActive}
-              platform={platform}
-            />
-          )}
-          <ResetCatalogButton
-            disabled={isActive || rows.length === 0}
-            onClick={() => setPurgeOpen(true)}
-          />
-          {isActive && job ? (
-            <button
-              onClick={() => onCancel(job._id)}
-              className="flex items-center gap-2 px-3 py-1.5 rounded text-xs border border-border hover:bg-muted/40"
-              title="Cancel takes effect at the next phase boundary"
-            >
-              <X className="w-3.5 h-3.5" />
-              Cancel
-            </button>
-          ) : null}
-          <button
-            onClick={onSync}
-            disabled={isActive}
-            className="flex items-center gap-2 px-3 py-1.5 rounded text-xs bg-muted hover:bg-muted/80 disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            {isActive ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <RefreshCw className="w-3.5 h-3.5" />
+        {canEdit && (
+          <div className="flex items-center gap-2">
+            {onDryRun && (
+              <DryRunButton
+                onDryRun={onDryRun}
+                disabled={isActive}
+                platform={platform}
+              />
             )}
-            {isActive
-              ? formatJobPhaseLabel(job, storeLabel)
-              : `Sync with ${storeLabel}`}
-          </button>
-        </div>
+            <ResetCatalogButton
+              disabled={isActive || rows.length === 0}
+              onClick={() => setPurgeOpen(true)}
+            />
+            {isActive && job ? (
+              <button
+                onClick={() => onCancel(job._id)}
+                className="flex items-center gap-2 px-3 py-1.5 rounded text-xs border border-border hover:bg-muted/40"
+                title="Cancel takes effect at the next phase boundary"
+              >
+                <X className="w-3.5 h-3.5" />
+                Cancel
+              </button>
+            ) : null}
+            <button
+              onClick={onSync}
+              disabled={isActive}
+              className="flex items-center gap-2 px-3 py-1.5 rounded text-xs bg-muted hover:bg-muted/80 disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {isActive ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <RefreshCw className="w-3.5 h-3.5" />
+              )}
+              {isActive
+                ? formatJobPhaseLabel(job, storeLabel)
+                : `Sync with ${storeLabel}`}
+            </button>
+          </div>
+        )}
       </div>
       <PurgeConfirmDialog
         open={purgeOpen}
@@ -1327,12 +1340,14 @@ function ProductGroup({
               </div>
             )}
           </div>
-          <button
-            onClick={() => onDismiss(job._id)}
-            className="text-xs text-muted-foreground hover:text-foreground"
-          >
-            Dismiss
-          </button>
+          {canEdit && (
+            <button
+              onClick={() => onDismiss(job._id)}
+              className="text-xs text-muted-foreground hover:text-foreground"
+            >
+              Dismiss
+            </button>
+          )}
         </div>
       ) : null}
       <div className="overflow-x-auto">
@@ -1483,21 +1498,29 @@ function ProductGroup({
                       : "—"}
                   </td>
                   <td className="px-4 py-2">
-                    <button
-                      type="button"
-                      onClick={() => onEditClientPayload(entry.row)}
-                      aria-label={`${
-                        entry.row.clientPayload ? "Edit" : "Add"
-                      } client payload for ${entry.row.productId} on ${
-                        platform === "IOS" ? "iOS" : "Android"
-                      }`}
-                      className="inline-flex items-center gap-1.5 rounded border border-border px-2 py-1 text-xs text-muted-foreground hover:border-primary/40 hover:bg-muted/50 hover:text-foreground"
-                    >
-                      <FileCode2 className="h-3.5 w-3.5" />
-                      {entry.row.clientPayload
-                        ? `${entry.row.clientPayload.format.toUpperCase()} v${entry.row.clientPayload.version}`
-                        : "Add payload"}
-                    </button>
+                    {canEdit ? (
+                      <button
+                        type="button"
+                        onClick={() => onEditClientPayload(entry.row)}
+                        aria-label={`${
+                          entry.row.clientPayload ? "Edit" : "Add"
+                        } client payload for ${entry.row.productId} on ${
+                          platform === "IOS" ? "iOS" : "Android"
+                        }`}
+                        className="inline-flex items-center gap-1.5 rounded border border-border px-2 py-1 text-xs text-muted-foreground hover:border-primary/40 hover:bg-muted/50 hover:text-foreground"
+                      >
+                        <FileCode2 className="h-3.5 w-3.5" />
+                        {entry.row.clientPayload
+                          ? `${entry.row.clientPayload.format.toUpperCase()} v${entry.row.clientPayload.version}`
+                          : "Add payload"}
+                      </button>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">
+                        {entry.row.clientPayload
+                          ? `${entry.row.clientPayload.format.toUpperCase()} v${entry.row.clientPayload.version}`
+                          : "—"}
+                      </span>
+                    )}
                   </td>
                 </tr>
               ),

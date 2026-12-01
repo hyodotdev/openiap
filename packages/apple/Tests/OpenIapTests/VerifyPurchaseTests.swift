@@ -255,6 +255,89 @@ final class VerifyPurchaseTests: XCTestCase {
         XCTAssertEqual(result.map(\.id), ["changed", "added"])
     }
 
+    func testVerifiedPurchaseValidityRejectsRevokedUpgradedAndExpiredOutsideGrace() async throws {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let past = now.addingTimeInterval(-60)
+        let future = now.addingTimeInterval(60)
+
+        func isValid(
+            revoked: Date?,
+            expires: Date?,
+            inGrace: Bool,
+            upgraded: Bool = false
+        ) async throws -> Bool {
+            try await StoreKitTypesBridge.isVerifiedPurchaseValidIOS(
+                revocationDate: revoked,
+                isUpgraded: upgraded,
+                expirationDate: expires,
+                now: now,
+                isInBillingGrace: inGrace
+            )
+        }
+
+        let oneTime = try await isValid(revoked: nil, expires: nil, inGrace: false)
+        let activeSubscription = try await isValid(revoked: nil, expires: future, inGrace: false)
+        let expiredInGrace = try await isValid(revoked: nil, expires: past, inGrace: true)
+        let revoked = try await isValid(revoked: past, expires: nil, inGrace: false)
+        let revokedInGrace = try await isValid(revoked: past, expires: past, inGrace: true)
+        let expired = try await isValid(revoked: nil, expires: past, inGrace: false)
+        let expiresNow = try await isValid(revoked: nil, expires: now, inGrace: false)
+        // After an in-group upgrade, Transaction.latest(for:) can still return the old tier.
+        let upgradedAway = try await isValid(revoked: nil, expires: future, inGrace: false, upgraded: true)
+        XCTAssertTrue(oneTime)
+        XCTAssertTrue(activeSubscription)
+        XCTAssertTrue(expiredInGrace)
+        XCTAssertFalse(revoked)
+        XCTAssertFalse(revokedInGrace)
+        XCTAssertFalse(expired)
+        XCTAssertFalse(expiresNow)
+        XCTAssertFalse(upgradedAway)
+    }
+
+    func testVerifiedPurchaseValidityChecksGraceOnlyAfterExpiry() async throws {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        var graceChecks = 0
+        func grace() async -> Bool {
+            graceChecks += 1
+            return true
+        }
+
+        _ = try await StoreKitTypesBridge.isVerifiedPurchaseValidIOS(
+            revocationDate: nil,
+            isUpgraded: false,
+            expirationDate: now.addingTimeInterval(60),
+            now: now,
+            isInBillingGrace: await grace()
+        )
+        _ = try await StoreKitTypesBridge.isVerifiedPurchaseValidIOS(
+            revocationDate: now,
+            isUpgraded: false,
+            expirationDate: now.addingTimeInterval(-60),
+            now: now,
+            isInBillingGrace: await grace()
+        )
+        XCTAssertEqual(graceChecks, 0)
+    }
+
+    func testVerifiedPurchaseValidityPropagatesAFailedGraceLookup() async {
+        struct LookupFailed: Error {}
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        func grace() async throws -> Bool { throw LookupFailed() }
+
+        do {
+            _ = try await StoreKitTypesBridge.isVerifiedPurchaseValidIOS(
+                revocationDate: nil,
+                isUpgraded: false,
+                expirationDate: now.addingTimeInterval(-60),
+                now: now,
+                isInBillingGrace: try await grace()
+            )
+            XCTFail("An expired subscription whose grace lookup failed must not read as lapsed")
+        } catch {
+            XCTAssertTrue(error is LookupFailed)
+        }
+    }
+
     private func makeVerifyPurchaseResult() -> VerifyPurchaseResultIOS {
         VerifyPurchaseResultIOS(
             isValid: true,

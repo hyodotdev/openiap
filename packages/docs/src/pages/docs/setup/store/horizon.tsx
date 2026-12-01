@@ -412,8 +412,8 @@ if (iapkit?.isValid && iapkit.productId === purchase.productId) {
           </Link>{' '}
           with the <code>horizon</code> payload calls Meta directly and needs a
           Meta access token. The token is a Meta app credential: use this call
-          only on trusted infrastructure, never with a token embedded in the
-          shipped app. An entitlement Meta does not confirm throws{' '}
+          only for local testing, and never ship the token in an app. An
+          entitlement Meta does not confirm throws{' '}
           <code>purchase-verification-failed</code>.
         </p>
         <CodeBlock language="typescript">{`const result = await verifyPurchase({

@@ -15,6 +15,11 @@ import type { Id } from "../_generated/dataModel";
 import { loadAppleRootCertificates } from "../certificates/apple_root_certificates";
 import { getProjectByApiKey } from "../purchases/shared";
 import {
+  assertVerificationSource,
+  verificationSourceValidator,
+} from "../purchases/verificationSource";
+import {
+  MAX_WEBHOOK_BODY_BYTES,
   normalizeAppleAsn,
   WebhookNormalizationError,
   type AppleAsnPayload,
@@ -36,9 +41,10 @@ type IngestResult = {
   deduped: boolean;
 };
 
-// Called from server/api/v1/webhooks.ts with the signedPayload from Apple's
-// POST body and the project's API key. Apple retries a notificationUUID on
-// transient 5xx; recordWebhookEvent dedups it and the route still returns 200.
+// Called from server/api/v1/webhooks.ts, which signs the call, with the
+// signedPayload from Apple's POST body and the project's API key. Apple
+// retries a notificationUUID on transient 5xx; recordWebhookEvent dedups it
+// and the route still returns 200.
 //
 // The IOS suffix follows knowledge/internal/01-naming-conventions.md even
 // though "Apple" already implies iOS.
@@ -46,13 +52,20 @@ export const ingestAppleAsnIOS = action({
   args: {
     apiKey: v.string(),
     signedPayload: v.string(),
+    sourceAuth: verificationSourceValidator,
   },
   returns: v.object({
     eventId: v.optional(v.id("webhookEvents")),
     type: v.string(),
     deduped: v.boolean(),
   }),
-  handler: async (ctx, args): Promise<IngestResult> => {
+  handler: async (ctx, { sourceAuth, ...args }): Promise<IngestResult> => {
+    if (args.signedPayload.length > MAX_WEBHOOK_BODY_BYTES)
+      throw new ConvexError({
+        code: "PAYLOAD_TOO_LARGE",
+        message: "Webhook payload is too large",
+      });
+    assertVerificationSource("webhook", args, sourceAuth);
     await assertCliScope(ctx, "write");
     const project = await getProjectByApiKey(ctx, args.apiKey);
 

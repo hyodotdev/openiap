@@ -498,6 +498,39 @@ describe("drainAccountDeletionBatch — phase ordering", () => {
     expect(patched?.role).toBe("owner");
   });
 
+  it("promotes an editor beyond the bounded page before any viewer", async () => {
+    const orgId = await ctx.db.insert("organizations", { name: "readers" });
+    await ctx.db.insert("organizationMembers", {
+      userId: USER_ID,
+      organizationId: orgId,
+      role: "owner",
+      joinedAt: 0,
+    });
+    for (let index = 1; index <= 10; index++) {
+      await ctx.db.insert("organizationMembers", {
+        userId: `users_viewer_${index}`,
+        organizationId: orgId,
+        role: "viewer",
+        joinedAt: index,
+      });
+    }
+    const editorId = await ctx.db.insert("organizationMembers", {
+      userId: "users_editor",
+      organizationId: orgId,
+      role: "member",
+      joinedAt: 11,
+    });
+
+    await runDrainToCompletion(ctx);
+
+    expect((await ctx.db.get(editorId))?.role).toBe("owner");
+    const members = await ctx.db
+      .query("organizationMembers")
+      .withIndex("by_organization", (q) => q.eq("organizationId", orgId))
+      .collect();
+    expect(members.filter((member) => member.role === "owner")).toHaveLength(1);
+  });
+
   it("does not promote from the bounded page when an owner exists later", async () => {
     const orgId = await ctx.db.insert("organizations", { name: "large team" });
     await ctx.db.insert("organizationMembers", {

@@ -18,18 +18,26 @@ import type { VerificationReceipt } from "./verification-result";
 // Replay fanned across machines is acceptable: the Convex monthly cap is the
 // backstop, and this layer only needs to drop the common case cheaply.
 
+export interface ReplayFailure {
+  atMs: number;
+  // Answered again during the cooldown; without one the payload gets
+  // `REPEATED_FAILURE`.
+  rejection?: VerificationReceipt;
+}
+
 export interface ReplayBucket {
   tokens: number;
   lastRefillMs: number;
-  // Set when the last verify of this (key, payload) was a stable rejection,
-  // including a failed product-match guard. Until the cooldown ends the same
-  // payload is answered without asking the store again, so a replayed revoked
-  // receipt can't burn quota by pacing under the burst cap.
-  lastFailureMs?: number;
-  // That rejection, answered again during the cooldown; without one the
-  // payload gets `REPEATED_FAILURE`.
-  lastRejection?: VerificationReceipt;
+  // Stable rejections of this (key, payload), including a failed product-match
+  // guard, keyed by `replayFailureProduct` ("" for none). Until a product's
+  // cooldown ends it is answered without asking the store again, so a replayed
+  // revoked receipt can't burn quota by pacing under the burst cap.
+  failures?: Map<string, ReplayFailure>;
 }
+
+// Bounds the products one receipt keeps cooldowns for; each new product still
+// spends a token from the shared bucket.
+const MAX_FAILURE_PRODUCTS = 8;
 
 // Runs after the JSON validator; its parsed body is the default payload.
 type ReplayGuardEnv = { Variables: ReplayGuardVars };
@@ -97,7 +105,8 @@ export type ReplayPayload =
 
 /**
  * Hashed so the bucket map never holds a plaintext JWS, purchase token, or
- * (userId, sku). A SHA-256 prefix, like `hashApiKey`.
+ * (userId, sku). A SHA-256 prefix, like `hashApiKey`. Only store evidence
+ * counts: varying `expectedProductId` must not buy a fresh bucket.
  */
 export function hashPayload(body: ReplayPayload): string {
   const hasher = crypto.createHash("sha256");
@@ -106,17 +115,9 @@ export function hashPayload(body: ReplayPayload): string {
   switch (body.store) {
     case "apple":
       hasher.update(body.jws);
-      if (body.expectedProductId !== undefined) {
-        hasher.update("\0");
-        hasher.update(body.expectedProductId);
-      }
       break;
     case "google":
       hasher.update(body.purchaseToken);
-      if (body.expectedProductId !== undefined) {
-        hasher.update("\0");
-        hasher.update(body.expectedProductId);
-      }
       break;
     case "horizon":
       // `sandbox` is a label, not evidence, so it stays out of the hash.
@@ -130,13 +131,49 @@ export function hashPayload(body: ReplayPayload): string {
       hasher.update(body.receiptId);
       hasher.update("\0");
       hasher.update(body.sandbox === true ? "sandbox" : "production");
-      if (body.expectedProductId !== undefined) {
-        hasher.update("\0");
-        hasher.update(body.expectedProductId);
-      }
       break;
   }
   return hasher.digest("hex").slice(0, 16);
+}
+
+function productKey(productId: string): string {
+  return crypto
+    .createHash("sha256")
+    .update(productId)
+    .digest("hex")
+    .slice(0, 16);
+}
+
+/** The `expectedProductId` a request names, hashed like the evidence. */
+export function replayFailureProduct(body: ReplayPayload): string | undefined {
+  const productId =
+    "expectedProductId" in body ? body.expectedProductId : undefined;
+  return productId === undefined ? undefined : productKey(productId);
+}
+
+/**
+ * Where a settled rejection is kept. A product-match refusal, a refusal without
+ * a verdict to tell, and a consumed Google line item stay with their product,
+ * so they never block the receipt's other products. A rejection the store gave
+ * the named product, or with no product named, holds for the whole receipt.
+ */
+export function replayFailureScope(
+  body: ReplayPayload,
+  rejection: VerificationReceipt | undefined,
+): string | undefined {
+  const expected =
+    "expectedProductId" in body ? body.expectedProductId : undefined;
+  // One Play token can carry several one-time products, consumed separately.
+  const consumedItem =
+    body.store === "google" && rejection?.state === "CONSUMED"
+      ? rejection.productId
+      : undefined;
+  if (expected === undefined) {
+    return consumedItem === undefined ? undefined : productKey(consumedItem);
+  }
+  return rejection?.productId === expected && consumedItem === undefined
+    ? undefined
+    : productKey(expected);
 }
 
 function evictIfNeeded(
@@ -158,6 +195,7 @@ export function tryConsumeReplay(
   nowMs: number,
   maxStoreSize: number,
   failureCooldownMs: number = 0,
+  failureProduct?: string,
 ): ReplayConsumeResult {
   const bucket = store.get(bucketKey);
 
@@ -172,20 +210,37 @@ export function tryConsumeReplay(
 
   // The cooldown applies even when the bucket has tokens: a rejected payload
   // must not reach the store again until it ends.
-  if (failureCooldownMs > 0 && bucket.lastFailureMs !== undefined) {
-    const elapsedSinceFailureMs = Math.max(0, nowMs - bucket.lastFailureMs);
-    if (elapsedSinceFailureMs < failureCooldownMs) {
-      const remainingMs = failureCooldownMs - elapsedSinceFailureMs;
+  if (bucket.failures) {
+    for (const [product, failure] of bucket.failures) {
+      if (nowMs - failure.atMs >= failureCooldownMs)
+        bucket.failures.delete(product);
+    }
+    const own =
+      failureProduct === undefined
+        ? undefined
+        : bucket.failures.get(failureProduct);
+    const receiptWide = bucket.failures.get("");
+    if (bucket.failures.size === 0) delete bucket.failures;
+    const failure = own ?? receiptWide;
+    if (failure) {
+      const remainingMs = failureCooldownMs - Math.max(0, nowMs - failure.atMs);
+      // A receipt-wide verdict names its own product; another one would have
+      // been refused as a mismatch, so it gets a 429 rather than that verdict.
+      const rejection =
+        own ||
+        failureProduct === undefined ||
+        (failure.rejection?.productId !== undefined &&
+          productKey(failure.rejection.productId) === failureProduct)
+          ? failure.rejection
+          : undefined;
       return {
         allowed: false,
         remaining: 0,
         retryAfterSec: Math.max(1, Math.ceil(remainingMs / 1000)),
         reason: "repeated_failure",
-        ...(bucket.lastRejection ? { rejection: bucket.lastRejection } : {}),
+        ...(rejection ? { rejection } : {}),
       };
     }
-    delete bucket.lastFailureMs;
-    delete bucket.lastRejection;
   }
 
   const elapsedSec = Math.max(0, (nowMs - bucket.lastRefillMs) / 1000);
@@ -259,24 +314,24 @@ export function markPayloadFailure(
   nowMs: number,
   maxStoreSize: number,
   rejection?: VerificationReceipt,
+  failureProduct?: string,
 ): void {
+  const product = failureProduct ?? "";
   const existing = store.get(bucketKey);
-  if (existing) {
-    store.delete(bucketKey);
-    existing.lastFailureMs = nowMs;
-    // A rejection without a verdict, such as one through the commerce
-    // binding, keeps the verdict an earlier rejection left.
-    if (rejection) existing.lastRejection = rejection;
-    store.set(bucketKey, existing);
-    return;
+  const bucket = existing ?? { tokens: capacity, lastRefillMs: nowMs };
+  const failures = (bucket.failures ??= new Map<string, ReplayFailure>());
+  // A rejection without a verdict, such as one through the commerce binding,
+  // keeps the verdict an earlier rejection of that product left.
+  const kept = rejection ?? failures.get(product)?.rejection;
+  failures.delete(product);
+  failures.set(product, { atMs: nowMs, ...(kept ? { rejection: kept } : {}) });
+  if (failures.size > MAX_FAILURE_PRODUCTS) {
+    const [oldest] = failures.keys();
+    failures.delete(oldest);
   }
-  store.set(bucketKey, {
-    tokens: capacity,
-    lastRefillMs: nowMs,
-    lastFailureMs: nowMs,
-    ...(rejection ? { lastRejection: rejection } : {}),
-  });
-  evictIfNeeded(store, maxStoreSize);
+  store.delete(bucketKey);
+  store.set(bucketKey, bucket);
+  if (!existing) evictIfNeeded(store, maxStoreSize);
 }
 
 const DEFAULT_CAPACITY = parsePositiveNumber(
@@ -379,6 +434,7 @@ export function replayGuardMiddleware(
         clock(),
         maxStoreSize,
         failureCooldownMs,
+        replayFailureProduct(body),
       );
 
       // The same verdict, not an error: the store would answer the same way.
@@ -421,13 +477,15 @@ export function replayGuardMiddleware(
           // rejection. The token bucket still limits Horizon bursts.
           const outcome = c.get("verifyOutcome");
           if (outcome && isSettledRejection(body.store, outcome)) {
+            const receipt = c.get("verifyReceipt");
             markPayloadFailure(
               store,
               bucketKey,
               capacity,
               clock(),
               maxStoreSize,
-              c.get("verifyReceipt"),
+              receipt,
+              replayFailureScope(body, receipt),
             );
           }
         }

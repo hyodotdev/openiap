@@ -251,7 +251,9 @@ to your authenticated backend: use tokenless v2 routes for account reads and
 header-authenticated `POST /v1/subscriptions/bind-user` for ownership binding.
 Canonical v1 server responses remain available with a secret admin key;
 publishable keys receive `403 INSUFFICIENT_SCOPE`. Never put a secret key in an
-app.
+app. `GET /v1/subscriptions/status` and `GET /v1/subscriptions/entitlements`
+include Sandbox (TestFlight) rows, which carry `environment: "Sandbox"` so a
+backend can exclude them.
 
 This raw HTTP contract replaces the removed outbound IAPKit-to-app event
 stream. IAPKit accepts Apple ASN v2 and Google RTDN, updates canonical state,

@@ -76,6 +76,7 @@ function subscriptionRow(
     createdAt: number;
     purchaseToken: string;
     userId: string;
+    environment: "Sandbox" | "Production";
   }> = {},
 ) {
   return {
@@ -369,6 +370,43 @@ describe("subscriptionsRoutes", () => {
       entitlementsBody.subscriptions.map((row: { id: string }) => row.id),
     ).toEqual(["grace-current", "active-duplicate-product"]);
     expect(mocks.mutation).not.toHaveBeenCalled();
+  });
+
+  // Secur0 #4500: sandbox rows still entitle; `environment` lets servers
+  // exclude them.
+  it("passes each row's store environment through status and entitlements", async () => {
+    const app = buildApp();
+    vi.spyOn(Date, "now").mockReturnValue(1_000);
+    mocks.query.mockResolvedValue(
+      evaluationSnapshot([
+        subscriptionRow({
+          id: "sandbox",
+          environment: "Sandbox",
+          updatedAt: 3,
+        }),
+        subscriptionRow({ id: "production", environment: "Production" }),
+      ]),
+    );
+    const headers = { authorization: "Bearer openiap-kit_sk_admin" };
+
+    const status = await app.request("/subscriptions/status?userId=user-1", {
+      headers,
+    });
+    const entitlements = await app.request(
+      "/subscriptions/entitlements?userId=user-1",
+      { headers },
+    );
+
+    await expect(status.json()).resolves.toMatchObject({
+      active: true,
+      subscription: { id: "sandbox", environment: "Sandbox" },
+    });
+    await expect(entitlements.json()).resolves.toMatchObject({
+      subscriptions: [
+        { id: "sandbox", environment: "Sandbox" },
+        { id: "production", environment: "Production" },
+      ],
+    });
   });
 
   it("uses creation time to break equal-updatedAt status ties", async () => {

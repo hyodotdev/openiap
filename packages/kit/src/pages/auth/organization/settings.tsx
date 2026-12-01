@@ -10,12 +10,19 @@ import { OrganizationPendingInvitations } from "@/components/OrganizationPending
 import { ErrorCode } from "../../../../convex/utils/errors";
 import { appErrorCode } from "@/lib/appError";
 import {
+  ASSIGNABLE_ROLE_OPTIONS,
+  ORGANIZATION_ROLE_LABELS,
+  type AssignableRole,
+} from "@/lib/organizationRoles";
+import type { OrganizationRole } from "../../../../convex/organizations/roles";
+import {
   Building2,
   Users,
   Plus,
   Crown,
   Shield,
   User,
+  Eye,
   Trash2,
   Save,
 } from "lucide-react";
@@ -24,7 +31,7 @@ type OrganizationMember = {
   userId: Id<"users">;
   email: string | null;
   name: string | null;
-  role: "owner" | "admin" | "member";
+  role: OrganizationRole;
   joinedAt?: number | null;
 };
 
@@ -47,10 +54,13 @@ export default function OrganizationSettings() {
   );
   const inviteMember = useMutation(api.organizations.mutation.inviteMember);
   const removeMember = useMutation(api.organizations.mutation.removeMember);
+  const updateMemberRole = useMutation(
+    api.organizations.mutation.updateMemberRole,
+  );
   const [isEditing, setIsEditing] = useState(false);
   const [orgName, setOrgName] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteRole, setInviteRole] = useState<"admin" | "member">("member");
+  const [inviteRole, setInviteRole] = useState<AssignableRole>("member");
   const [isInviting, setIsInviting] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -158,6 +168,23 @@ export default function OrganizationSettings() {
         default:
           toast.error("Failed to remove member");
       }
+    }
+  };
+
+  const handleRoleChange = async (
+    userId: Id<"users">,
+    role: AssignableRole,
+  ) => {
+    if (!currentOrg) return;
+    try {
+      await updateMemberRole({ organizationId: currentOrg._id, userId, role });
+      toast.success(`Role changed to ${ORGANIZATION_ROLE_LABELS[role]}`);
+    } catch (error: unknown) {
+      toast.error(
+        appErrorCode(error) === ErrorCode.INSUFFICIENT_PERMISSIONS
+          ? "You don't have permission to perform this action."
+          : "Failed to change role",
+      );
     }
   };
 
@@ -270,24 +297,7 @@ export default function OrganizationSettings() {
             <div>
               <p className="text-sm text-muted-foreground">{"Your Role"}</p>
               <div className="flex items-center gap-2">
-                {currentOrg.role === "owner" && (
-                  <>
-                    <Crown className="w-4 h-4 text-amber-500" />
-                    <span className="font-medium">{"Owner"}</span>
-                  </>
-                )}
-                {currentOrg.role === "admin" && (
-                  <>
-                    <Shield className="w-4 h-4 text-blue-500" />
-                    <span className="font-medium">{"Admin"}</span>
-                  </>
-                )}
-                {currentOrg.role === "member" && (
-                  <>
-                    <User className="w-4 h-4 text-muted-foreground" />
-                    <span className="font-medium">{"Member"}</span>
-                  </>
-                )}
+                <RoleBadge role={currentOrg.role} className="font-medium" />
               </div>
             </div>
           </div>
@@ -356,17 +366,8 @@ export default function OrganizationSettings() {
               />
               <CustomDropdown
                 value={inviteRole}
-                onChange={(value) => setInviteRole(value as "admin" | "member")}
-                options={[
-                  {
-                    value: "member",
-                    label: "Member",
-                  },
-                  {
-                    value: "admin",
-                    label: "Admin",
-                  },
-                ]}
+                onChange={(value) => setInviteRole(value as AssignableRole)}
+                options={ASSIGNABLE_ROLE_OPTIONS}
               />
               <button
                 type="submit"
@@ -406,10 +407,10 @@ export default function OrganizationSettings() {
             return (
               <div
                 key={member.userId}
-                className="flex items-center justify-between p-3 bg-card rounded border border-border hover:bg-muted/50 transition-colors"
+                className="contained-action-card p-3 bg-card rounded border border-border hover:bg-muted/50 transition-colors"
               >
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-muted rounded-full flex items-center justify-center">
+                <div className="contained-action-card__content gap-3">
+                  <div className="w-10 h-10 shrink-0 bg-muted rounded-full flex items-center justify-center">
                     {displayInitial ? (
                       <span className="text-sm font-semibold text-primary">
                         {displayInitial}
@@ -418,7 +419,7 @@ export default function OrganizationSettings() {
                       <User className="w-5 h-5" />
                     )}
                   </div>
-                  <div>
+                  <div className="contained-action-card__text">
                     <p className="font-medium">
                       {member.name || "Unknown User"}
                     </p>
@@ -427,27 +428,23 @@ export default function OrganizationSettings() {
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-1">
-                    {member.role === "owner" && (
-                      <>
-                        <Crown className="w-4 h-4 text-amber-500" />
-                        <span className="text-sm">{"Owner"}</span>
-                      </>
-                    )}
-                    {member.role === "admin" && (
-                      <>
-                        <Shield className="w-4 h-4 text-blue-500" />
-                        <span className="text-sm">{"Admin"}</span>
-                      </>
-                    )}
-                    {member.role === "member" && (
-                      <>
-                        <User className="w-4 h-4 text-muted-foreground" />
-                        <span className="text-sm">{"Member"}</span>
-                      </>
-                    )}
-                  </div>
+                <div className="contained-action-card__actions gap-3">
+                  {canEdit &&
+                  member.role !== "owner" &&
+                  member.userId !== loggedInUser?._id ? (
+                    <CustomDropdown
+                      value={member.role}
+                      onChange={(value) => {
+                        void handleRoleChange(
+                          member.userId,
+                          value as AssignableRole,
+                        );
+                      }}
+                      options={ASSIGNABLE_ROLE_OPTIONS}
+                    />
+                  ) : (
+                    <RoleBadge role={member.role} className="text-sm" />
+                  )}
                   {canEdit && member.role !== "owner" && (
                     <button
                       onClick={() => {
@@ -469,5 +466,36 @@ export default function OrganizationSettings() {
         </div>
       </div>
     </div>
+  );
+}
+
+const ROLE_ICONS: Record<OrganizationRole, typeof User> = {
+  owner: Crown,
+  admin: Shield,
+  member: User,
+  viewer: Eye,
+};
+
+function RoleBadge({
+  role,
+  className,
+}: {
+  role: OrganizationRole;
+  className: string;
+}) {
+  const Icon = ROLE_ICONS[role];
+  return (
+    <span className="flex items-center gap-1">
+      <Icon
+        className={`w-4 h-4 ${
+          role === "owner"
+            ? "text-amber-500"
+            : role === "admin"
+              ? "text-blue-500"
+              : "text-muted-foreground"
+        }`}
+      />
+      <span className={className}>{ORGANIZATION_ROLE_LABELS[role]}</span>
+    </span>
   );
 }

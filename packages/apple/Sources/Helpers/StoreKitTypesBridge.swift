@@ -641,6 +641,30 @@ enum StoreKitTypesBridge {
         return productIds.contains(productId)
     }
 
+    /// `verifyPurchase` validity: a revoked or upgraded-away transaction never counts; an expired one only during billing grace.
+    static func isVerifiedPurchaseValidIOS(
+        revocationDate: Date?,
+        isUpgraded: Bool,
+        expirationDate: Date?,
+        now: Date = Date(),
+        isInBillingGrace: @autoclosure () async throws -> Bool
+    ) async throws -> Bool {
+        guard revocationDate == nil, !isUpgraded else { return false }
+        guard let expirationDate, expirationDate <= now else { return true }
+        return try await isInBillingGrace()
+    }
+
+    /// Whether the transaction's subscription group reports its product in billing grace; throws when StoreKit can't say.
+    static func isInBillingGraceIOS(_ transaction: StoreKit.Transaction) async throws -> Bool {
+        guard let groupId = transaction.subscriptionGroupID else { return false }
+        let statuses = try await StoreKit.Product.SubscriptionInfo.status(for: groupId)
+        return statuses.contains { status in
+            guard status.state == .inGracePeriod,
+                  case .verified(let current) = status.transaction else { return false }
+            return current.productID == transaction.productID
+        }
+    }
+
     static func renewalOfferInfoIOS(from info: StoreKit.Product.SubscriptionInfo.RenewalInfo) -> (id: String?, type: String?)? {
         #if compiler(>=6.1)
         if #available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *) {

@@ -31,6 +31,7 @@ import {
   resolveProjectByApiKeyFromDb,
   resolveProjectByIdForCurrentUserFromDb,
 } from "../projects/helpers";
+import { canEditProjects } from "../organizations/roles";
 
 const platformValidator = v.union(v.literal("IOS"), v.literal("Android"));
 const typeValidator = v.union(
@@ -61,6 +62,12 @@ async function resolveProjectForMutationArgs(
       ctx,
       args.projectId,
     );
+    if (resolved && !canEditProjects(resolved.role)) {
+      throw createError(
+        ErrorCode.INSUFFICIENT_PERMISSIONS,
+        "Viewers cannot change products",
+      );
+    }
     return resolved?.project ?? null;
   }
 
@@ -81,7 +88,7 @@ type ClientPayloadWriter = {
   author: ClientPayloadAuthor;
 };
 
-// Every project member may change payloads, as they may change products.
+// Every member but a viewer may change payloads, as they may change products.
 async function resolveDashboardClientPayloadWriter(
   ctx: MutationCtx,
   args: {
@@ -98,6 +105,12 @@ async function resolveDashboardClientPayloadWriter(
     throw clientPayloadError(
       "PROJECT_ACCESS_DENIED",
       "Project not found or access denied",
+    );
+  }
+  if (!canEditProjects(resolved.role)) {
+    throw clientPayloadError(
+      "PROJECT_ACCESS_DENIED",
+      "Viewers cannot change client payloads",
     );
   }
   return {
@@ -370,6 +383,8 @@ export const upsertProduct = mutation({
     subscriptionGroupName: v.optional(v.string()),
     reviewNote: v.optional(v.string()),
     state: v.optional(stateValidator),
+    // Ignored, kept so older callers still validate: only store sync links a
+    // row to a store resource, which push-sync then edits or deletes.
     storeRef: v.optional(v.string()),
   },
   returns: v.object({
@@ -482,7 +497,6 @@ export const upsertProduct = mutation({
         // it returns to Draft (the `listDraft*Products` queue) unless the
         // caller set a state.
         state: nextStateForKitProductUpsert(args.state),
-        storeRef: args.storeRef ?? existing.storeRef,
         updatedAt: now,
         // An edit claims the row for kit so push-sync picks it up; a row left
         // `origin: "store"` is skipped by `listDraft*Products`. Pull-sync
@@ -512,7 +526,6 @@ export const upsertProduct = mutation({
       subscriptionGroupName: args.subscriptionGroupName,
       reviewNote: args.reviewNote,
       state: args.state ?? "Draft",
-      storeRef: args.storeRef,
       updatedAt: now,
       origin: "kit",
     });

@@ -2,11 +2,13 @@ import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 import { ConvexError } from "convex/values";
 import { getFunctionName } from "convex/server";
+import { assertVerificationSource } from "../../../convex/purchases/verificationSource";
 
 let app: Hono;
 let client: typeof import("../../convex").client;
 beforeAll(async () => {
   vi.stubEnv("VITE_KIT_CONVEX_URL", "https://placeholder.convex.cloud");
+  vi.stubEnv("IAPKIT_VERIFICATION_SOURCE_SECRET", "a".repeat(64));
   ({ client } = await import("../../convex"));
   const { externalCheckoutRoutes } = await import("./external-checkouts");
   app = new Hono().route("/v1", externalCheckoutRoutes);
@@ -94,11 +96,17 @@ it("passes the exact Stripe bytes to the signature check without a project key",
   expect(getFunctionName(action.mock.calls[0][0])).toBe(
     "externalCheckouts/action:ingestStripe",
   );
-  expect(action.mock.calls[0][1]).toEqual({
+  const { sourceAuth, ...args } = action.mock.calls[0][1] as {
+    sourceAuth?: { issuedAt: number; mac: string };
+  };
+  expect(args).toEqual({
     integrationId: "integration-test",
     raw: body,
     signature: "t=1,v1=signature",
   });
+  expect(() =>
+    assertVerificationSource("webhook", args, sourceAuth),
+  ).not.toThrow();
 });
 
 it("registers Apple tokens and maps each route's errors", async () => {

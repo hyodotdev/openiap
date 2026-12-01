@@ -114,6 +114,7 @@ export default function Projects() {
   const createProject = useMutation(api.projects.mutation.createProject);
   const deleteProject = useMutation(api.projects.mutation.deleteProject);
 
+  const canCreate = currentOrg?.role !== "viewer";
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [newProjectName, setNewProjectName] = useState("");
   const [newProjectSlug, setNewProjectSlug] = useState("");
@@ -223,10 +224,12 @@ export default function Projects() {
             {"Manage your organization's projects"}
           </p>
         </div>
-        <ButtonPrimary onClick={() => setShowCreateForm(true)} size="md">
-          {"Create Project"}
-          <Plus className="w-5 h-5" />
-        </ButtonPrimary>
+        {canCreate && (
+          <ButtonPrimary onClick={() => setShowCreateForm(true)} size="md">
+            {"Create Project"}
+            <Plus className="w-5 h-5" />
+          </ButtonPrimary>
+        )}
       </div>
 
       {/* Create Form */}
@@ -414,10 +417,12 @@ export default function Projects() {
           <p className="text-muted-foreground mb-6">
             {"Create your first project to get started"}
           </p>
-          <ButtonPrimary onClick={() => setShowCreateForm(true)} size="md">
-            {"Create Project"}
-            <Plus className="w-5 h-5" />
-          </ButtonPrimary>
+          {canCreate && (
+            <ButtonPrimary onClick={() => setShowCreateForm(true)} size="md">
+              {"Create Project"}
+              <Plus className="w-5 h-5" />
+            </ButtonPrimary>
+          )}
         </div>
       )}
     </div>

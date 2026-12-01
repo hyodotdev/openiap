@@ -7,6 +7,7 @@ import { compareValues, getConvexSize, type Value } from "convex/values";
 
 import type { TableNames } from "./_generated/dataModel";
 import schema from "./schema";
+import type { OrganizationRole } from "./organizations/roles";
 
 export type Row = Record<string, Value | undefined> & {
   _id: string;
@@ -255,10 +256,7 @@ export function memoryCtx(db: MemoryDb, userId?: string) {
 }
 
 /** A project in an organization where `users_1` holds `role`. */
-export function seedProject(
-  db: MemoryDb,
-  role: "owner" | "admin" | "member",
-): void {
+export function seedProject(db: MemoryDb, role: OrganizationRole): void {
   db.seed("organizations", { _id: "organizations_1" });
   db.seed("projects", { _id: "projects_1", organizationId: "organizations_1" });
   db.seed("organizationMembers", {

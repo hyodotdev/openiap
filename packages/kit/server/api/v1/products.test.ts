@@ -595,7 +595,7 @@ describe("productsRoutes", () => {
         {
           code: "INVALID_INPUT",
           message:
-            "description, currency, subscriptionGroupName, reviewNote, storeRef must be strings",
+            "description, currency, subscriptionGroupName, reviewNote must be strings",
         },
       ],
     ] as const;
@@ -880,7 +880,6 @@ describe("productsRoutes", () => {
       subscriptionGroupName: "premium_tiers",
       reviewNote: "Sandbox review note",
       state: undefined,
-      storeRef: undefined,
     });
   });
 

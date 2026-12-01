@@ -25,6 +25,7 @@ import {
   storeEnvironmentValidator,
   subscriptionStateValidator,
 } from "./utils/validation";
+import { organizationRoleValidator } from "./organizations/roles";
 
 // Same shape as authTables.users, redeclared so `.withIndex("email", ...)`
 // typechecks: spreading authTables loses the index names to a wide generic.
@@ -238,7 +239,7 @@ const schema = defineSchema({
   organizationMembers: defineTable({
     organizationId: v.id("organizations"),
     userId: v.id("users"),
-    role: v.union(v.literal("owner"), v.literal("admin"), v.literal("member")),
+    role: organizationRoleValidator,
 
     // Timestamps
     joinedAt: v.number(),

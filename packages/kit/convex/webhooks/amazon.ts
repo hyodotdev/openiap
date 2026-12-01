@@ -13,6 +13,11 @@ import {
   mapAmazonReceiptState,
 } from "../purchases/amazonReceipt";
 import { HarmonizedPurchaseState } from "../purchases/purchaseState";
+import {
+  assertVerificationSource,
+  verificationSourceValidator,
+  type SourceAuthentication,
+} from "../purchases/verificationSource";
 import { parseAmazonSnsTopic } from "./amazonShared";
 import {
   confirmAmazonSnsSubscription,
@@ -22,8 +27,16 @@ import {
 
 export async function ingestAmazonRtnHandler(
   ctx: ActionCtx,
-  args: { apiKey: string; rawEnvelope: string },
+  {
+    sourceAuth,
+    ...args
+  }: {
+    apiKey: string;
+    rawEnvelope: string;
+    sourceAuth?: SourceAuthentication;
+  },
 ): Promise<{ type: string; deduped: boolean }> {
+  assertVerificationSource("webhook", args, sourceAuth);
   const project = await ctx.runQuery(
     internal.webhooks.internal.getAmazonWebhookProject,
     { apiKey: args.apiKey },
@@ -158,7 +171,11 @@ export async function ingestAmazonRtnHandler(
 }
 
 export const ingestAmazonRtn = action({
-  args: { apiKey: v.string(), rawEnvelope: v.string() },
+  args: {
+    apiKey: v.string(),
+    rawEnvelope: v.string(),
+    sourceAuth: verificationSourceValidator,
+  },
   returns: v.object({ type: v.string(), deduped: v.boolean() }),
   handler: ingestAmazonRtnHandler,
 });

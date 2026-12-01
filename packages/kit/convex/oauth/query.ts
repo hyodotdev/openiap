@@ -16,6 +16,7 @@ import {
   checkAuthorizationRequest,
   isCliIdentity,
 } from "./request";
+import { isOrganizationAdmin } from "../organizations/roles";
 
 /** What the consent page shows: the app asking, and the projects it may get. */
 export const authorizationRequest = query({
@@ -33,7 +34,7 @@ export const authorizationRequest = query({
       .collect();
     const projects = [];
     for (const membership of memberships) {
-      if (membership.role === "member") continue;
+      if (!isOrganizationAdmin(membership.role)) continue;
       const organization = await ctx.db.get(membership.organizationId);
       if (!organization || organization.pendingDeletion) continue;
       const rows = await ctx.db

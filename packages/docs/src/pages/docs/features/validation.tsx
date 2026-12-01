@@ -117,7 +117,8 @@ function Validation() {
             <a href="#verify-purchase">
               <code>verifyPurchase</code>
             </a>
-            : Verify with explicit Apple, Google, or Horizon options
+            : Verify on the device with explicit Apple, Google, or Horizon
+            options; Google and Horizon options are for local testing only
           </li>
           <li>
             <a href="#verify-purchase-with-provider">
@@ -789,12 +790,22 @@ if (
           verifyPurchase
         </AnchorLink>
         <p>
-          Verify a purchase with explicit platform options. The current API
-          accepts <code>apple</code>, <code>google</code>, or{' '}
+          Verify a purchase on the device with explicit platform options. The
+          current API accepts <code>apple</code>, <code>google</code>, or{' '}
           <code>horizon</code>; it does not accept a Purchase object or a server
-          URL. Keep Google and Horizon access tokens on trusted infrastructure
-          whenever possible.
+          URL.
         </p>
+        <Callout kind="warning" title="Google and Horizon: local testing only">
+          With <code>google</code> or <code>horizon</code> options, the device
+          calls the Google Play Developer API or Meta&apos;s server API with the{' '}
+          <code>accessToken</code> you pass, a server credential. Use it only
+          for local testing, and never ship a Play service-account token or Meta
+          app secret in an app. In production, verify on your own server or with{' '}
+          <a href="#verify-purchase-with-provider">
+            <code>verifyPurchaseWithProvider</code>
+          </a>
+          .
+        </Callout>
 
         <h4>Signature</h4>
         <LanguageTabs>
@@ -855,7 +866,7 @@ if case let .verifyPurchaseResultIos(iosResult) = result,
 }`}</CodeBlock>
             ),
             kotlin: (
-              <CodeBlock language="kotlin">{`// Keep accessToken on trusted infrastructure; shown here to document the API shape.
+              <CodeBlock language="kotlin">{`// Local testing only: never ship accessToken in an app.
 val result = module.verifyPurchase(
     VerifyPurchaseProps(
         google = VerifyPurchaseGoogleOptions(
@@ -888,6 +899,7 @@ if (result is VerifyPurchaseResultIOS && result.isValid) {
               <CodeBlock language="csharp">{`using OpenIap;
 using OpenIap.Maui;
 
+// Local testing only: never ship AccessToken in an app.
 var result = await OpenIapClient.Mutation.VerifyPurchaseAsync(
     new VerifyPurchaseProps
     {

@@ -202,6 +202,25 @@ const FLUTTER_SWIFT_PACKAGE_RELEASES: readonly ReleaseMetadata[] = [
   },
 ];
 
+const VERIFY_PURCHASE_REVOKED_RELEASES: readonly ReleaseMetadata[] = [
+  { name: '@hyodotdev/openiap', version: '0.5.0', tag: 'openiap-0.5.0' },
+  { name: 'openiap-apple', version: '4.4.1', tag: '4.4.1' },
+  {
+    name: 'react-native-iap',
+    version: '17.6.2',
+    tag: 'react-native-iap-17.6.2',
+  },
+  { name: 'expo-iap', version: '6.7.2', tag: 'expo-iap-6.7.2' },
+  {
+    name: 'flutter_inapp_purchase',
+    version: '11.7.1',
+    tag: 'flutter-iap-11.7.1',
+  },
+  { name: 'godot-iap', version: '4.6.2', tag: 'godot-iap-4.6.2' },
+  { name: 'kmp-iap', version: '4.5.2', tag: 'kmp-iap-4.5.2' },
+  { name: 'OpenIap.Maui', version: '3.5.2', tag: 'maui-iap-3.5.2' },
+];
+
 const PURCHASE_REQUEST_SCOPE_RELEASES: readonly ReleaseMetadata[] = [
   { name: 'openiap-google', version: '4.4.1', tag: 'google-4.4.1' },
   {
@@ -982,6 +1001,109 @@ function Releases() {
   }
 
   const allNotes: Note[] = [
+    {
+      id: 'verify-purchase-revoked-2026-12-01',
+      date: new Date('2026-12-01'),
+      element: (
+        <div key="verify-purchase-revoked-2026-12-01" style={noteCardStyle}>
+          {VERIFY_PURCHASE_REVOKED_RELEASES.map((release) => (
+            <span key={release.tag} id={release.tag} aria-hidden="true" />
+          ))}
+          <AnchorLink id="verify-purchase-revoked-2026-12-01" level="h4">
+            December 1, 2026 - iOS verifyPurchase rejects refunded and expired
+            transactions
+          </AnchorLink>
+          <p>
+            On iOS, <code>verifyPurchase</code> returned{' '}
+            <code>isValid: true</code> for any transaction StoreKit had signed,
+            so a refunded purchase or a lapsed subscription still unlocked
+            content. It now returns <code>false</code> for a revoked
+            transaction, for a subscription the user upgraded to another tier,
+            and for a subscription past its expiry unless it is in billing
+            grace. Android already worked this way.
+          </p>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>
+            Protocols and native packages
+          </h5>
+          <ul>
+            <li>
+              <strong>openiap-apple 4.4.1</strong>: <code>verifyPurchase</code>{' '}
+              reads the transaction&apos;s revocation, upgrade and expiry, and
+              asks StoreKit for billing grace only once a subscription has
+              expired, throwing if StoreKit can&apos;t answer rather than
+              reporting a lapse. The transaction, its JWS and the receipt are
+              still returned.
+            </li>
+            <li>
+              <strong>OpenIAP CLI 0.5.0</strong>:{' '}
+              <code>openiap kit members invite</code> accepts the{' '}
+              <code>viewer</code> role, and{' '}
+              <code>openiap kit members role</code> changes a member&apos;s role
+              among <code>admin</code>, <code>member</code> (shown as Editor)
+              and <code>viewer</code>.
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Framework libraries</h5>
+          <ul>
+            <li>
+              <strong>
+                react-native-iap 17.6.2, expo-iap 6.7.2, flutter_inapp_purchase
+                11.7.1, godot-iap 4.6.2, kmp-iap 4.5.2 and OpenIap.Maui 3.5.2
+              </strong>
+              : use openiap-apple 4.4.1, so iOS <code>verifyPurchase</code> gets
+              the same result.
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Integration notes</h5>
+          <ul>
+            <li>
+              Rebuild the iOS app. A user who was refunded or whose subscription
+              lapsed now sees <code>isValid: false</code> where they saw{' '}
+              <code>true</code>.
+            </li>
+            <li>
+              On Android, <code>verifyPurchase</code> with Google or Horizon
+              options calls the store&apos;s server API from the device with a
+              server credential. Use it only for local testing; production apps
+              verify on their own server or with{' '}
+              <Link to="/docs/features/validation#verify-purchase-with-provider">
+                verifyPurchaseWithProvider
+              </Link>
+              .
+            </li>
+          </ul>
+          <p>
+            Hosted IAPKit adds a read-only Viewer role for organizations and
+            gets security fixes for product sync, webhooks and its replay guard;
+            see the{' '}
+            <a href="https://kit.openiap.dev/docs/release-notes#week-2026-11-30">
+              IAPKit weekly history
+            </a>
+            .
+          </p>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
+          <div
+            style={{
+              border: '1px solid var(--border-color)',
+              borderRadius: '0.5rem',
+              padding: '1rem',
+            }}
+          >
+            <ul style={{ marginBottom: 0, paddingLeft: '1.25rem' }}>
+              {VERIFY_PURCHASE_REVOKED_RELEASES.map((release) => (
+                <li key={release.tag}>
+                  <a
+                    href={`https://github.com/hyodotdev/openiap/releases/tag/${release.tag}`}
+                  >
+                    {getReleaseLabel(release)}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      ),
+    },
     {
       id: 'flutter-swift-package-only-2026-11-29',
       date: new Date('2026-11-29'),

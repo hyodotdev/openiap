@@ -22,6 +22,7 @@ import { randomHex } from "../utils/helpers";
 import { resolveProjectByIdForCurrentUserFromDb } from "../projects/helpers";
 import { COMMERCE_EVENT_TYPES } from "./contract";
 import { COMMERCE_EVENT_RETENTION_MS, checkDestinationUrl } from "./signing";
+import { isOrganizationAdmin } from "../organizations/roles";
 
 const SECRET_BYTES = 32;
 /** Window during which a rotated-out secret still signs alongside the new one. */
@@ -49,7 +50,7 @@ export async function assertProjectAdmin(
       q.eq("organizationId", project.organizationId).eq("userId", userId),
     )
     .first();
-  if (!membership || membership.role === "member") {
+  if (!membership || !isOrganizationAdmin(membership.role)) {
     throw new ConvexError("Insufficient permissions to manage destinations");
   }
 }
@@ -117,7 +118,7 @@ export const canManage = query({
       ctx,
       args.projectId,
     );
-    return resolved !== null && resolved.role !== "member";
+    return resolved !== null && isOrganizationAdmin(resolved.role);
   },
 });
 

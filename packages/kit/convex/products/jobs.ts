@@ -31,6 +31,7 @@ import {
   truncateManualActions,
   truncatePlannedWrites,
 } from "./syncResult";
+import { canEditProjects } from "../organizations/roles";
 
 export {
   PRODUCT_SYNC_JOB_DEADLINE_MS,
@@ -145,6 +146,12 @@ async function resolveProjectForMutationArgs(
     );
     if (!resolved) {
       throw createError(ErrorCode.PROJECT_NOT_FOUND);
+    }
+    if (!canEditProjects(resolved.role)) {
+      throw createError(
+        ErrorCode.INSUFFICIENT_PERMISSIONS,
+        "Viewers cannot sync products",
+      );
     }
     return resolved;
   }

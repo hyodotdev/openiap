@@ -8,6 +8,7 @@ import schema from "./schema";
 import { getAppStoreServerCredentials } from "./purchases/ios";
 import { sha256Hex } from "./utils/sha256";
 import { stripeEvent, Stripe } from "./externalCheckouts/stripe";
+import { withVerificationSource } from "./purchases/verificationSource";
 import {
   buildAppleReport,
   buildGooglePurchase,
@@ -88,7 +89,11 @@ function event(
   });
   const t = Math.floor(Date.now() / 1000);
   const signature = `t=${t},v1=${createHmac("sha256", integration.signingSecret).update(`${t}.${raw}`).digest("hex")}`;
-  return { raw, signature, integrationId: integration.id };
+  return withVerificationSource("webhook", {
+    raw,
+    signature,
+    integrationId: integration.id,
+  });
 }
 
 const paidCharge = {
@@ -324,7 +329,6 @@ async function fixture() {
       profiles: [profile, appleProfile],
     }),
   );
-  vi.stubEnv("IAPKIT_VERIFICATION_SOURCE_SECRET", "a".repeat(64));
   const create = (key = "first", body: CheckoutInput = input) =>
     t.action(external.create, { apiKey, key, input: body });
   const jobs = () =>
@@ -363,6 +367,7 @@ async function fixture() {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(now);
+  vi.stubEnv("IAPKIT_VERIFICATION_SOURCE_SECRET", "a".repeat(64));
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -389,6 +394,29 @@ describe("external checkout", () => {
     expect(() =>
       stripeEvent(webhook.raw, webhook.signature, integration, now + 301_000),
     ).toThrow("INVALID_SIGNATURE");
+    const unsigned = {
+      raw: webhook.raw,
+      signature: webhook.signature,
+      integrationId: webhook.integrationId,
+    };
+    await expect(t.action(external.ingestStripe, unsigned)).rejects.toThrow(
+      "Webhook source authentication failed.",
+    );
+    await expect(
+      t.action(external.ingestStripe, {
+        ...webhook,
+        integrationId: "other",
+      }),
+    ).rejects.toThrow("Webhook source authentication failed.");
+    await expect(
+      t.action(external.ingestStripe, {
+        ...webhook,
+        raw: "x".repeat(256 * 1024 + 1),
+      }),
+    ).rejects.toThrow("INVALID_SIGNATURE");
+    expect(
+      (await jobs()).filter((job) => job.task.kind === "stripe"),
+    ).toHaveLength(0);
     await t.action(external.ingestStripe, webhook);
     await t.action(external.ingestStripe, webhook);
     expect(

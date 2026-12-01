@@ -2,6 +2,7 @@ import {
   afterAll,
   afterEach,
   beforeAll,
+  beforeEach,
   describe,
   expect,
   it,
@@ -10,6 +11,7 @@ import {
 import { Hono } from "hono";
 import { ConvexError } from "convex/values";
 import { getFunctionName } from "convex/server";
+import { assertVerificationSource } from "../../../convex/purchases/verificationSource";
 
 const oidcMocks = vi.hoisted(() => ({ verifyIdToken: vi.fn() }));
 vi.mock("google-auth-library", () => ({
@@ -41,7 +43,12 @@ afterAll(() => {
   }
 });
 
+beforeEach(() => {
+  vi.stubEnv("IAPKIT_VERIFICATION_SOURCE_SECRET", "a".repeat(64));
+});
+
 afterEach(() => {
+  vi.unstubAllEnvs();
   if (originalGooglePubsubPushAudience === undefined) {
     delete process.env.GOOGLE_PUBSUB_PUSH_AUDIENCE;
   } else {
@@ -127,10 +134,16 @@ describe("webhooksRoutes", () => {
     expect(getFunctionName(action.mock.calls[0][0])).toBe(
       "webhooks/amazon:ingestAmazonRtn",
     );
-    expect(action.mock.calls[0][1]).toEqual({
+    const { sourceAuth, ...args } = action.mock.calls[0][1] as {
+      sourceAuth?: { issuedAt: number; mac: string };
+    };
+    expect(args).toEqual({
       apiKey: "openiap-kit_pk_amazon",
       rawEnvelope: JSON.stringify(envelope),
     });
+    expect(() =>
+      assertVerificationSource("webhook", args, sourceAuth),
+    ).not.toThrow();
     await expect(response.json()).resolves.toMatchObject({
       ok: true,
       eventType: "SubscriptionRenewed",
@@ -329,6 +342,24 @@ describe("webhooksRoutes", () => {
     });
   });
 
+  it("asks the store to retry when the source secret is unset", async () => {
+    vi.stubEnv("IAPKIT_VERIFICATION_SOURCE_SECRET", undefined);
+    const action = vi.spyOn(client, "action");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const response = await createApp().request(
+      "/webhooks/openiap-kit_pk_mobile",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ signedPayload: "opaque-signed-payload" }),
+      },
+    );
+
+    expect(response.status).toBe(500);
+    expect(action).not.toHaveBeenCalled();
+  });
+
   it("rejects empty Apple signed payloads", async () => {
     const response = await createApp().request(
       "/webhooks/openiap-kit_pk_mobile",
@@ -502,6 +533,19 @@ describe("webhooksRoutes", () => {
       }),
     );
     expect(action.mock.calls[0]?.[1]).not.toHaveProperty("oidcAudiences");
+    // Convex may deliver nested fields in another order; the MAC must hold.
+    const { sourceAuth, payload, ...args } = action.mock.calls[0][1] as {
+      sourceAuth?: { issuedAt: number; mac: string };
+      payload: Record<string, unknown>;
+    };
+    const reordered = Object.fromEntries(Object.entries(payload).reverse());
+    expect(() =>
+      assertVerificationSource(
+        "webhook",
+        { ...args, payload: reordered },
+        sourceAuth,
+      ),
+    ).not.toThrow();
   });
 
   it("maps authoritative Convex OIDC rejection to 401", async () => {

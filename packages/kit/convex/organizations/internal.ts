@@ -3,6 +3,7 @@ import type { MutationCtx } from "../_generated/server";
 import { internal } from "../_generated/api";
 import { Doc } from "../_generated/dataModel";
 import { v } from "convex/values";
+import { organizationRoleValidator } from "./roles";
 
 // Internal mutation to reset monthly request counts (for cron job)
 export const resetMonthlyRequestCounts = internalMutation({
@@ -39,11 +40,7 @@ export const getMembership = internalQuery({
   returns: v.union(
     v.null(),
     v.object({
-      role: v.union(
-        v.literal("owner"),
-        v.literal("admin"),
-        v.literal("member"),
-      ),
+      role: organizationRoleValidator,
     }),
   ),
   handler: async (ctx, args) => {

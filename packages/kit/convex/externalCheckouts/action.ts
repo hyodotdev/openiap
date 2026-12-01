@@ -12,6 +12,11 @@ import {
   decryptVerificationJob,
   encryptVerificationJob,
 } from "../purchases/verificationJobCrypto";
+import {
+  assertVerificationSource,
+  verificationSourceValidator,
+} from "../purchases/verificationSource";
+import { MAX_WEBHOOK_BODY_BYTES } from "../webhooks/shared";
 import { checkoutInput, fail, paymentEvents, validPrice } from "./model";
 import { findIntegration, requireProfile } from "./config";
 import {
@@ -266,15 +271,24 @@ export const verify = action({
 });
 
 export const ingestStripe = action({
-  args: { integrationId: v.string(), raw: v.string(), signature: v.string() },
-  handler: async (ctx, args): Promise<{ received: true }> => {
-    const integration = findIntegration(args.integrationId);
+  args: {
+    integrationId: v.string(),
+    raw: v.string(),
+    signature: v.string(),
+    sourceAuth: verificationSourceValidator,
+  },
+  handler: async (
+    ctx,
+    { sourceAuth, ...args },
+  ): Promise<{ received: true }> => {
     if (
-      !integration ||
-      args.raw.length > 262_144 ||
+      args.raw.length > MAX_WEBHOOK_BODY_BYTES ||
       args.signature.length > 2048
     )
       fail("INVALID_SIGNATURE", "Stripe signature is invalid");
+    assertVerificationSource("webhook", args, sourceAuth);
+    const integration = findIntegration(args.integrationId);
+    if (!integration) fail("INVALID_SIGNATURE", "Stripe signature is invalid");
     const event = stripeEvent(args.raw, args.signature, integration);
     if (event) {
       const projectId = await ctx.runQuery(state.projectId, {

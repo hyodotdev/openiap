@@ -16,6 +16,7 @@ import {
   validateGoogleServiceAccountContent,
   validateP8Content,
 } from "./validation";
+import { isOrganizationAdmin } from "../organizations/roles";
 
 const SCREENSHOT_FETCH_TIMEOUT_MS = 30_000;
 const SCREENSHOT_MAX_INPUT_PIXELS = 25_000_000;
@@ -189,7 +190,7 @@ export const validateAppleReviewScreenshotUpload = action({
         internal.organizations.internal.getMembership,
         { userId, organizationId: args.organizationId },
       );
-      if (!membership || membership.role === "member") {
+      if (!membership || !isOrganizationAdmin(membership.role)) {
         throw new ConvexError("Insufficient permissions");
       }
       validateFileUpload(
@@ -304,7 +305,7 @@ export const validateGoogleServiceAccountUpload = action({
         internal.organizations.internal.getMembership,
         { userId, organizationId: args.organizationId },
       );
-      if (!membership || membership.role === "member") {
+      if (!membership || !isOrganizationAdmin(membership.role)) {
         throw new ConvexError("Insufficient permissions");
       }
       validateFileUpload(
@@ -403,7 +404,7 @@ export const downloadFile = action({
       internal.organizations.internal.getMembership,
       { userId, organizationId: file.organizationId },
     );
-    if (!membership || membership.role === "member") {
+    if (!membership || !isOrganizationAdmin(membership.role)) {
       throw new ConvexError("Insufficient permissions");
     }
 

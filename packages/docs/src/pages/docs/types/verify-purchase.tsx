@@ -1,4 +1,6 @@
+import { Link } from 'react-router-dom';
 import AnchorLink from '../../../components/AnchorLink';
+import Callout from '../../../components/Callout';
 import PlatformTabs from '../../../components/PlatformTabs';
 import SEO from '../../../components/SEO';
 import { useScrollToHash } from '../../../hooks/useScrollToHash';
@@ -20,12 +22,8 @@ function VerifyPurchase() {
           Purchase Verification Types
         </AnchorLink>
         <p>
-          Types used with <code>verifyPurchase()</code> for server-side purchase
-          verification.
-        </p>
-        <p>
-          Input/output shape for <code>verifyPurchase</code>.{' '}
-          <strong>iOS:</strong> StoreKit verifies the{' '}
+          Input/output shape for <code>verifyPurchase()</code>, which verifies a
+          purchase from the device. <strong>iOS:</strong> StoreKit verifies the{' '}
           <code>jwsRepresentation</code> of the SKU&apos;s{' '}
           <code>Product.latestTransaction</code> on the device (
           <a
@@ -35,8 +33,8 @@ function VerifyPurchase() {
           >
             Apple docs
           </a>
-          ). <strong>Android:</strong> validates the <code>purchaseToken</code>{' '}
-          against Google Play Developer API (
+          ). <strong>Google Play:</strong> sends the <code>purchaseToken</code>{' '}
+          and your <code>accessToken</code> to the Google Play Developer API (
           <a
             href="https://developer.android.com/google/play/developer-api"
             target="_blank"
@@ -44,8 +42,19 @@ function VerifyPurchase() {
           >
             Google docs
           </a>
-          ).
+          ). <strong>Meta Horizon:</strong> sends the <code>sku</code>,{' '}
+          <code>userId</code> and your <code>accessToken</code> to Meta&apos;s
+          server API.
         </p>
+        <Callout kind="warning" title="Google and Horizon: local testing only">
+          Their <code>accessToken</code> is a server credential. Never ship a
+          Play service-account token or Meta app secret in an app; in
+          production, verify on your own server or with{' '}
+          <Link to="/docs/features/validation#verify-purchase-with-provider">
+            <code>verifyPurchaseWithProvider</code>
+          </Link>
+          .
+        </Callout>
         <p className="type-link">
           <strong>Native references:</strong>{' '}
           <a
@@ -142,7 +151,13 @@ function VerifyPurchase() {
                       <td>
                         <code>isValid</code>
                       </td>
-                      <td>Whether verification succeeded</td>
+                      <td>
+                        Whether verification succeeded. Revoked transactions,
+                        subscriptions upgraded to another tier, and expired
+                        subscriptions outside billing grace return{' '}
+                        <code>false</code>; the call throws if StoreKit
+                        can&apos;t report billing grace.
+                      </td>
                     </tr>
                     <tr>
                       <td>

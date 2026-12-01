@@ -1,11 +1,15 @@
+import { getFunctionName } from "convex/server";
 import { describe, expect, it, vi } from "vitest";
 
+import type { Id } from "../_generated/dataModel";
+import { testableFunction } from "../test.setup";
 import {
   ProductSyncCancelledError,
   ascPriceStartAttributes,
   pushAscReviewLocalizations,
   syncAscReviewLocalization,
   ascCustomerPriceToMicros,
+  createAscAppStoreRefCheck,
   createAscReviewEligibilityLoader,
   getAscReviewFinalizeDisposition,
   mapAscReviewProductType,
@@ -16,9 +20,12 @@ import {
   pickActivePriceRow,
   pickPricePointIdMatching,
   relativizeAscPath,
+  runProductSyncIOS,
   shouldMarkAscReviewSubmissionOutcomePushed,
 } from "./asc";
 import type { AscReviewVersionItem } from "./ascReview";
+
+vi.mock("./jwt", () => ({ mintAscJwt: () => "asc-token" }));
 
 type EligibilityClient = Parameters<
   typeof createAscReviewEligibilityLoader
@@ -315,6 +322,356 @@ describe("createAscReviewEligibilityLoader", () => {
     );
     expect(client.listSubscriptionGroupVersions).not.toHaveBeenCalledWith(
       "group-approved-elsewhere",
+    );
+  });
+});
+
+// Secur0 #4509: the ASC team key reaches every app on the team, so push-sync
+// must not edit or delete a storeRef listed under another app.
+describe("createAscAppStoreRefCheck", () => {
+  function appClient() {
+    const client = createEligibilityClient();
+    client.listInAppPurchases.mockResolvedValue({
+      data: [{ id: "iap-own", type: "inAppPurchases", attributes: {} }],
+    });
+    client.listSubscriptionGroups.mockResolvedValue({
+      data: [{ id: "group-own", type: "subscriptionGroups", attributes: {} }],
+    });
+    client.listSubscriptionsInGroup.mockResolvedValue({
+      data: [{ id: "sub-own", type: "subscriptions", attributes: {} }],
+    });
+    return client;
+  }
+
+  it("accepts resources listed under the project's app", async () => {
+    const client = appClient();
+    const owns = createAscAppStoreRefCheck({ client, appId: "app-1" });
+    await expect(owns("iap", "iap-own")).resolves.toBe(true);
+    await expect(owns("subscription", "sub-own")).resolves.toBe(true);
+    expect(client.listInAppPurchases).toHaveBeenCalledWith("app-1");
+    expect(client.listSubscriptionGroups).toHaveBeenCalledWith("app-1");
+  });
+
+  it("refuses another app's resource and a mismatched kind", async () => {
+    const owns = createAscAppStoreRefCheck({
+      client: appClient(),
+      appId: "app-1",
+    });
+    await expect(owns("iap", "iap-other-app")).resolves.toBe(false);
+    await expect(owns("subscription", "sub-other-app")).resolves.toBe(false);
+    await expect(owns("subscription", "iap-own")).resolves.toBe(false);
+  });
+
+  it("lists each catalog once per sync", async () => {
+    const client = appClient();
+    const owns = createAscAppStoreRefCheck({ client, appId: "app-1" });
+    await Promise.all([
+      owns("iap", "iap-own"),
+      owns("iap", "iap-other-app"),
+      owns("subscription", "sub-own"),
+      owns("subscription", "sub-other-app"),
+    ]);
+    expect(client.listInAppPurchases).toHaveBeenCalledTimes(1);
+    expect(client.listSubscriptionGroups).toHaveBeenCalledTimes(1);
+    expect(client.listSubscriptionsInGroup).toHaveBeenCalledTimes(1);
+  });
+
+  it("lists again after a failed lookup, so one ASC error fails one row", async () => {
+    const client = appClient();
+    client.listInAppPurchases.mockRejectedValueOnce(new Error("ASC 503"));
+    const owns = createAscAppStoreRefCheck({ client, appId: "app-1" });
+    await expect(owns("iap", "iap-own")).rejects.toThrow("ASC 503");
+    await expect(owns("iap", "iap-own")).resolves.toBe(true);
+    expect(client.listInAppPurchases).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("iOS push-sync storeRef ownership", () => {
+  type Row = Record<string, unknown> & { productId: string };
+
+  async function runPushSync(options: {
+    catalog: Record<string, unknown>;
+    removals: Row[];
+    drafts?: Row[];
+    dryRun?: boolean;
+  }) {
+    const requests: Array<{ method: string; path: string; body: string }> = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const method = init?.method ?? "GET";
+      const url = input instanceof Request ? input.url : input.toString();
+      const path = url.replace("https://api.appstoreconnect.apple.com", "");
+      const body = typeof init?.body === "string" ? init.body : "";
+      requests.push({ method, path, body });
+      const canned = options.catalog[`${method} ${path}`];
+      if (canned instanceof Response) return canned;
+      if (method === "DELETE") return new Response(null, { status: 204 });
+      return Response.json(
+        canned ??
+          (method === "GET"
+            ? { data: [] }
+            : { data: { id: "created", attributes: {} } }),
+      );
+    });
+    const writes: Array<{ name: string; args: Record<string, unknown> }> = [];
+    const ctx = {
+      storage: { get: async () => new Blob(["p8"]) },
+      runQuery: async (ref: Parameters<typeof getFunctionName>[0]) => {
+        switch (getFunctionName(ref)) {
+          case "products/jobs:getJobForWorker":
+            return {
+              status: "queued",
+              projectId: "project",
+              direction: "push",
+              dryRun: options.dryRun ?? false,
+            };
+          case "projects/internal:getProjectById":
+            return {
+              _id: "project",
+              iosBundleId: "dev.test",
+              iosAppAppleId: "app-1",
+              iosAscKeyId: "key",
+            };
+          case "files/internal:getAppleP8KeyFile":
+            return { storageId: "p8" };
+          case "products/sync:listRemovedIosProducts":
+            return options.removals;
+          case "products/sync:listDraftIosProducts":
+            return options.drafts ?? [];
+          case "products/jobs:isCancelRequested":
+          case "files/internal:getAppleReviewScreenshotByProjectInternal":
+            return null;
+          default:
+            throw new Error(`Unexpected query: ${getFunctionName(ref)}`);
+        }
+      },
+      runMutation: async (
+        ref: Parameters<typeof getFunctionName>[0],
+        args: Record<string, unknown>,
+      ) => {
+        const name = getFunctionName(ref);
+        writes.push({ name, args });
+        if (name === "products/jobs:markJobRunning")
+          return Date.now() + 600_000;
+        return name === "products/sync:deleteRemovedProductRow";
+      },
+    };
+
+    try {
+      await testableFunction(runProductSyncIOS)._handler(ctx, {
+        jobId: "job" as Id<"productSyncJobs">,
+      });
+    } finally {
+      vi.restoreAllMocks();
+    }
+    return {
+      requests,
+      deletedRows: writes
+        .filter((w) => w.name === "products/sync:deleteRemovedProductRow")
+        .map((w) => w.args.productId),
+      failures: writes.find((w) => w.name === "products/jobs:markJobSucceeded")
+        ?.args.failures,
+      plannedWrites: writes.find(
+        (w) => w.name === "products/jobs:markJobSucceeded",
+      )?.args.plannedWrites,
+    };
+  }
+
+  it("previews only the deletions the live sync would send", async () => {
+    const { requests, deletedRows, plannedWrites } = await runPushSync({
+      dryRun: true,
+      catalog: {
+        "GET /v1/apps/app-1/inAppPurchasesV2?limit=200": {
+          data: [{ id: "iap-own-removed" }],
+        },
+      },
+      removals: [
+        {
+          productId: "own.removed",
+          type: "Consumable",
+          storeRef: "iap-own-removed",
+        },
+        {
+          productId: "taken.removed",
+          type: "Consumable",
+          storeRef: "iap-other-app",
+        },
+      ],
+    });
+
+    expect(requests.filter((r) => r.method !== "GET")).toEqual([]);
+    expect(deletedRows).toEqual([]);
+    expect(plannedWrites).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          productId: "own.removed",
+          step: "delete in-app purchase",
+        }),
+        expect.objectContaining({
+          productId: "taken.removed",
+          step: "delete local product row",
+        }),
+      ]),
+    );
+  });
+
+  it("never edits, prices or deletes another app's storeRef", async () => {
+    const draft = { state: "Draft", priceAmountMicros: 990_000 } as const;
+    const { requests, deletedRows, failures } = await runPushSync({
+      catalog: {
+        "GET /v1/apps/app-1/inAppPurchasesV2?limit=200": {
+          data: [{ id: "iap-own" }, { id: "iap-own-removed" }],
+        },
+        "GET /v1/apps/app-1/subscriptionGroups?limit=200": {
+          data: [{ id: "group-own" }],
+        },
+        "GET /v1/subscriptionGroups/group-own/subscriptions?limit=200": {
+          data: [{ id: "sub-own" }, { id: "sub-own-removed" }],
+        },
+      },
+      removals: [
+        {
+          productId: "own.removed",
+          type: "Consumable",
+          storeRef: "iap-own-removed",
+        },
+        {
+          productId: "own.sub.removed",
+          type: "Subscription",
+          storeRef: "sub-own-removed",
+        },
+        {
+          productId: "iap.removed",
+          type: "Consumable",
+          storeRef: "iap-other-app",
+        },
+        {
+          productId: "sub.removed",
+          type: "Subscription",
+          storeRef: "sub-other-app",
+        },
+      ],
+      drafts: [
+        {
+          ...draft,
+          productId: "iap.own",
+          type: "NonConsumable",
+          title: "Own",
+          storeRef: "iap-own",
+        },
+        {
+          ...draft,
+          productId: "iap.taken",
+          type: "NonConsumable",
+          title: "Taken",
+          storeRef: "iap-other-app",
+        },
+        {
+          ...draft,
+          productId: "sub.own",
+          type: "Subscription",
+          title: "Own",
+          storeRef: "sub-own",
+          subscriptionGroupName: "Premium",
+          billingPeriod: "P1M",
+        },
+        {
+          ...draft,
+          productId: "sub.taken",
+          type: "Subscription",
+          title: "Taken",
+          storeRef: "sub-other-app",
+          subscriptionGroupName: "Premium",
+          billingPeriod: "P1M",
+        },
+      ],
+    });
+
+    expect(
+      requests.filter((r) => `${r.path} ${r.body}`.includes("other-app")),
+    ).toEqual([]);
+    expect(requests).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          method: "PATCH",
+          path: "/v2/inAppPurchases/iap-own",
+        }),
+        expect.objectContaining({
+          method: "PATCH",
+          path: "/v1/subscriptions/sub-own",
+        }),
+        expect.objectContaining({
+          method: "DELETE",
+          path: "/v2/inAppPurchases/iap-own-removed",
+        }),
+        expect.objectContaining({
+          method: "DELETE",
+          path: "/v1/subscriptions/sub-own-removed",
+        }),
+      ]),
+    );
+    expect(deletedRows).toEqual([
+      "own.removed",
+      "own.sub.removed",
+      "iap.removed",
+      "sub.removed",
+    ]);
+    expect(failures).toEqual(
+      expect.arrayContaining([
+        {
+          productId: "iap.taken",
+          reason:
+            "storeRef=iap-other-app is not an in-app purchase of App Store app app-1",
+        },
+        {
+          productId: "sub.taken",
+          reason:
+            "storeRef=sub-other-app is not a subscription of App Store app app-1",
+        },
+      ]),
+    );
+    expect(failures).not.toContainEqual(
+      expect.objectContaining({
+        productId: expect.stringContaining("(delete)"),
+      }),
+    );
+  });
+
+  it("keeps the row when the ownership lookup fails, dropping it only on a DELETE 404", async () => {
+    const notFound = () =>
+      Response.json(
+        { errors: [{ status: "404", detail: "not found" }] },
+        { status: 404 },
+      );
+    const { requests, deletedRows, failures } = await runPushSync({
+      catalog: {
+        "GET /v1/apps/app-1/inAppPurchasesV2?limit=200": notFound(),
+        "GET /v1/apps/app-1/subscriptionGroups?limit=200": {
+          data: [{ id: "group-own" }],
+        },
+        "GET /v1/subscriptionGroups/group-own/subscriptions?limit=200": {
+          data: [{ id: "sub-gone" }],
+        },
+        "DELETE /v1/subscriptions/sub-gone": notFound(),
+      },
+      removals: [
+        { productId: "iap.removed", type: "Consumable", storeRef: "iap-own" },
+        {
+          productId: "sub.removed",
+          type: "Subscription",
+          storeRef: "sub-gone",
+        },
+      ],
+    });
+
+    expect(
+      requests.filter((r) => r.method === "DELETE").map((r) => r.path),
+    ).toEqual(["/v1/subscriptions/sub-gone"]);
+    expect(deletedRows).toEqual(["sub.removed"]);
+    expect(failures).toContainEqual(
+      expect.objectContaining({ productId: "iap.removed (delete)" }),
+    );
+    expect(failures).not.toContainEqual(
+      expect.objectContaining({ productId: "sub.removed (delete)" }),
     );
   });
 });

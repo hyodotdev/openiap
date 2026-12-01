@@ -9,6 +9,7 @@ import {
   effectiveApiKeyType,
 } from "../apiKeys/helpers";
 import { resolveProjectByIdForCurrentUserFromDb } from "./helpers";
+import { isOrganizationAdmin } from "../organizations/roles";
 
 type ProjectPrivateField =
   | "horizonAppSecret"
@@ -279,7 +280,7 @@ export const getWebhookEndpointPaths = query({
       args.projectId,
     );
     if (!resolved) return null;
-    if (resolved.role === "member") return null;
+    if (!isOrganizationAdmin(resolved.role)) return null;
 
     const publishableKey = await getActivePublishableApiKey(
       ctx,

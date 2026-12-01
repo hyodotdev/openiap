@@ -310,6 +310,55 @@
               {
                 "type": "literal",
                 "value": "member"
+              },
+              {
+                "type": "literal",
+                "value": "viewer"
+              }
+            ]
+          },
+          "optional": false
+        }
+      }
+    }
+  },
+  {
+    "command": "members role",
+    "target": "organizations/mutation:updateMemberRole",
+    "kind": "mutation",
+    "effect": "write",
+    "args": {
+      "type": "object",
+      "value": {
+        "organizationId": {
+          "fieldType": {
+            "type": "id",
+            "tableName": "organizations"
+          },
+          "optional": false
+        },
+        "userId": {
+          "fieldType": {
+            "type": "id",
+            "tableName": "users"
+          },
+          "optional": false
+        },
+        "role": {
+          "fieldType": {
+            "type": "union",
+            "value": [
+              {
+                "type": "literal",
+                "value": "admin"
+              },
+              {
+                "type": "literal",
+                "value": "member"
+              },
+              {
+                "type": "literal",
+                "value": "viewer"
               }
             ]
           },

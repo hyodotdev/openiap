@@ -227,7 +227,18 @@ export const drainAccountDeletionBatch = internalMutation({
               .eq("role", "admin"),
           )
           .first();
-        const replacement = existingAdmin ?? sorted[0];
+        // A viewer becomes owner only when no admin or editor remains.
+        const existingEditor = existingAdmin
+          ? null
+          : await ctx.db
+              .query("organizationMembers")
+              .withIndex("by_organization_and_role", (q) =>
+                q
+                  .eq("organizationId", membership.organizationId)
+                  .eq("role", "member"),
+              )
+              .first();
+        const replacement = existingAdmin ?? existingEditor ?? sorted[0];
         if (replacement) {
           await ctx.db.patch(replacement._id, {
             role: "owner",

@@ -25,14 +25,50 @@ const RELEASES: ReleaseEntry[] = [
   {
     id: "week-2026-11-30",
     weekStart: "2026-11-30",
-    date: "2026-11-30",
+    date: "2026-12-01",
+    pullRequests: [640, 641],
     tagline:
-      "Verify can return the account id an app set at checkout, so a backend can refuse a receipt that names another of its users.",
+      "Verify can return the account id an app set at checkout, so a backend can refuse a receipt that names another of its users, organizations get a read-only Viewer role, and security fixes cover product sync, webhooks, the replay guard and the self-hosted MCP server.",
     items: [
+      {
+        kind: "feature",
+        topic: "Organization roles",
+        text: "Organizations can add read-only Viewers, who see projects, products, purchases and subscriptions but change nothing. Members are now called Editors and keep what they could do. Owners and admins pick the role when they invite someone and can change it later in Settings.",
+      },
       {
         kind: "feature",
         topic: "Verification",
         text: "With includeTransactionDetails, verify now also returns the account id the app set when it started the purchase: appAccountToken for Apple, read from the verified transaction, and obfuscatedAccountId for Google Play, as Play returns it for one-time products and subscriptions. It is absent when the purchase carries none. Responses without the flag are unchanged.",
+      },
+      {
+        kind: "security",
+        topic: "Products",
+        text: "Only store sync links a product to its App Store Connect record. The product update call now ignores storeRef, and push sync confirms each in-app purchase or subscription belongs to the project's App Store app before it edits, reprices or deletes it, so a member can no longer point a product at another app's record.",
+      },
+      {
+        kind: "security",
+        topic: "Webhooks",
+        text: "Store and Stripe notifications reach the backend only through the IAPKit server, which signs each one it forwards. A direct call to the backend is refused before any parsing, and notification bodies are held to 256 KB there as well.",
+      },
+      {
+        kind: "security",
+        topic: "Verification",
+        text: "Changing expectedProductId no longer gets a replayed receipt past the replay guard: the guard counts each receipt once whatever product it names, and a wrong-product refusal still lets the right product through.",
+      },
+      {
+        kind: "feature",
+        topic: "Subscriptions",
+        text: "Rows from the legacy /v1/subscriptions status and entitlements routes carry environment, Sandbox or Production, when it is known, so a backend can leave TestFlight and other sandbox subscriptions out. Who is entitled is unchanged.",
+      },
+      {
+        kind: "security",
+        topic: "MCP",
+        text: "When you run the MCP server yourself over HTTP, a session answers only the key that opened it, each key holds at most 16 sessions, and a server bound beyond localhost ignores a tool's baseUrl. The hosted server at kit.openiap.dev already worked this way.",
+      },
+      {
+        kind: "security",
+        topic: "Dashboard",
+        text: "The dashboard updates React Router to 7.18.7, which fixes a prototype pollution advisory and a cross-site scripting advisory.",
       },
     ],
   },

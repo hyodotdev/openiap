@@ -6,6 +6,7 @@ import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { getWritableProject } from "../projects/writable";
 import { apiKeyPreview } from "./helpers";
+import { isOrganizationAdmin } from "../organizations/roles";
 
 type SafeApiKey = Omit<Doc<"apiKeys">, "key" | "keyHash" | "keyPreview"> & {
   keyPreview: string;
@@ -148,7 +149,7 @@ export const getById = query({
       )
       .first();
 
-    if (!membership || membership.role === "member") {
+    if (!membership || !isOrganizationAdmin(membership.role)) {
       throw createError(
         ErrorCode.INSUFFICIENT_PERMISSIONS,
         "Insufficient permissions to view API key details",
