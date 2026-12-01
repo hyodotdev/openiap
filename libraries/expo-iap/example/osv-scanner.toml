@@ -7,3 +7,8 @@ reason = "The fix is glob 14.0.2. This lock resolves glob 13 for Jest 30, glob 1
 id = "GHSA-g3hv-75wg-m249"
 ignoreUntil = 2026-12-24
 reason = "The fix is minimatch 11.0.1. Glob 11, glob 13, test-exclude and Expo fingerprint require minimatch 10. These copies serve local project discovery, test coverage and fingerprinting; the example mobile entry points and published expo-iap runtime do not import them. Patterns come from the trusted checkout and build configuration; do not load untrusted project patterns or expose this tooling as a public request handler. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-g3hv-75wg-m249. Rechecked 2026-11-27: none of the four has a release that accepts the fix."
+
+[[IgnoredVulns]]
+id = "GHSA-qxr8-q827-836c"
+ignoreUntil = 2026-12-24
+reason = "The fix is glob 14.0.6. This lock resolves glob 13 for Jest 30, which still requires it. Its ignore patterns come from the trusted checkout and test configuration, never from request input. The example mobile entry points and published expo-iap runtime do not import glob. Do not pass untrusted ignore patterns to this tooling or expose it as a public request handler. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-qxr8-q827-836c. Rechecked 2026-12-01: Jest 30.5.2 still requires glob 13."

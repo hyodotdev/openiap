@@ -35,7 +35,7 @@
     "react-compiler-runtime": "^19.1.0-rc.2",
     "react-dom": "^19.0.0",
     "react-icons": "^5.5.0",
-    "react-router-dom": "^7.18.2",
+    "react-router-dom": "^7.18.5",
     "react-toastify": "^11.0.2",
     "zod": "^4.6.7"
   },
