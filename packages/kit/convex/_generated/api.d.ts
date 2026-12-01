@@ -56,6 +56,7 @@ import type * as organizations_internal from "../organizations/internal.js";
 import type * as organizations_mutation from "../organizations/mutation.js";
 import type * as organizations_query from "../organizations/query.js";
 import type * as organizations_reservedSlugs from "../organizations/reservedSlugs.js";
+import type * as organizations_roles from "../organizations/roles.js";
 import type * as plans from "../plans.js";
 import type * as products_asc from "../products/asc.js";
 import type * as products_ascReview from "../products/ascReview.js";
@@ -208,6 +209,7 @@ declare const fullApi: ApiFromModules<{
   "organizations/mutation": typeof organizations_mutation;
   "organizations/query": typeof organizations_query;
   "organizations/reservedSlugs": typeof organizations_reservedSlugs;
+  "organizations/roles": typeof organizations_roles;
   plans: typeof plans;
   "products/asc": typeof products_asc;
   "products/ascReview": typeof products_ascReview;
