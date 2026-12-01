@@ -240,6 +240,13 @@ state. Require all of the following before PASS:
    finishing, reverify it once and require the same row and unchanged
    aggregate; never persist plaintext receipt material just to replay it.
 
+When nobody can answer the store's password prompt, a recovered receipt
+stands in for the new purchase. This is an unfinished sandbox transaction from
+an earlier run that the example verifies through the local server on launch.
+It passes when it meets checks 1–6 on the revision under test, measured
+against a snapshot taken before that launch. Report it as recovered, and never
+leave a transaction unfinished on purpose to create one.
+
 If the device, sandbox account, Martie catalog, API key, Convex deployment, or
 purchase approval is unavailable, report this row as `BLOCKED` with that exact
 prerequisite. A server health check, build, mocked receipt, or HTTP 400 route
