@@ -152,19 +152,28 @@ export function replayFailureProduct(body: ReplayPayload): string | undefined {
 }
 
 /**
- * Where a settled rejection is kept. Only a product-match refusal, or one
- * without a verdict to tell, is scoped to `expectedProductId`, so it never
- * blocks the receipt's real product; a revoked or forged receipt is refused
- * for every product.
+ * Where a settled rejection is kept. A product-match refusal, a refusal without
+ * a verdict to tell, and a consumed Google line item stay with their product,
+ * so they never block the receipt's other products. A rejection the store gave
+ * the named product, or with no product named, holds for the whole receipt.
  */
 export function replayFailureScope(
   body: ReplayPayload,
   rejection: VerificationReceipt | undefined,
 ): string | undefined {
-  const product = replayFailureProduct(body);
-  if (product === undefined) return undefined;
-  const expected = "expectedProductId" in body ? body.expectedProductId : "";
-  return rejection?.productId === expected ? undefined : product;
+  const expected =
+    "expectedProductId" in body ? body.expectedProductId : undefined;
+  // One Play token can carry several one-time products, consumed separately.
+  const consumedItem =
+    body.store === "google" && rejection?.state === "CONSUMED"
+      ? rejection.productId
+      : undefined;
+  if (expected === undefined) {
+    return consumedItem === undefined ? undefined : productKey(consumedItem);
+  }
+  return rejection?.productId === expected && consumedItem === undefined
+    ? undefined
+    : productKey(expected);
 }
 
 function evictIfNeeded(

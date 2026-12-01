@@ -605,7 +605,7 @@ describe("replayGuardMiddleware cooldown wiring", () => {
     expect(right.status).toBe(200);
   });
 
-  it("refuses a revoked receipt for every product, not just the one named", async () => {
+  it("refuses a rejection the store gave the named product for every product", async () => {
     const store = new Map<string, ReplayBucket>();
     const revoked = {
       isValid: false,
@@ -651,6 +651,38 @@ describe("replayGuardMiddleware cooldown wiring", () => {
     expect(unnamed.reachedUpstream).toBe(false);
     // Only a request the kept verdict answers gets it back.
     expect(replayed).toEqual([revoked]);
+  });
+
+  it("keeps a consumed Play line item from blocking the token's other products", async () => {
+    const store = new Map<string, ReplayBucket>();
+    const consumed = {
+      isValid: false,
+      state: "CONSUMED",
+      productId: "coins_100",
+    };
+    const coins = {
+      store: "google" as const,
+      purchaseToken: "tok",
+      expectedProductId: "coins_100",
+    };
+    await runMiddleware({
+      store,
+      body: coins,
+      outcome: consumed,
+      receipt: consumed,
+      now: 1_000,
+    });
+
+    const repeated = await runMiddleware({ store, body: coins, now: 2_000 });
+    expect(repeated.reachedUpstream).toBe(false);
+
+    const gems = await runMiddleware({
+      store,
+      body: { ...coins, expectedProductId: "gems_50" },
+      now: 2_000,
+    });
+    expect(gems.reachedUpstream).toBe(true);
+    expect(gems.status).toBe(200);
   });
 
   it("keeps a product rejection on the evidence bucket, so it can't reset it", async () => {
