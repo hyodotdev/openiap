@@ -407,10 +407,10 @@ export default function OrganizationSettings() {
             return (
               <div
                 key={member.userId}
-                className="flex items-center justify-between p-3 bg-card rounded border border-border hover:bg-muted/50 transition-colors"
+                className="contained-action-card p-3 bg-card rounded border border-border hover:bg-muted/50 transition-colors"
               >
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-muted rounded-full flex items-center justify-center">
+                <div className="contained-action-card__content gap-3">
+                  <div className="w-10 h-10 shrink-0 bg-muted rounded-full flex items-center justify-center">
                     {displayInitial ? (
                       <span className="text-sm font-semibold text-primary">
                         {displayInitial}
@@ -419,7 +419,7 @@ export default function OrganizationSettings() {
                       <User className="w-5 h-5" />
                     )}
                   </div>
-                  <div>
+                  <div className="contained-action-card__text">
                     <p className="font-medium">
                       {member.name || "Unknown User"}
                     </p>
@@ -428,7 +428,7 @@ export default function OrganizationSettings() {
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="contained-action-card__actions gap-3">
                   {canEdit &&
                   member.role !== "owner" &&
                   member.userId !== loggedInUser?._id ? (

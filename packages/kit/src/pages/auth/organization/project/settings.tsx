@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useOutletContext } from "react-router-dom";
 import { toast } from "sonner";
 import { useAction, useMutation, useQuery } from "convex/react";
@@ -1543,14 +1543,13 @@ export default function ProjectSettings() {
                                 {"How to get your Server API .p8 file:"}
                               </span>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => setShowIosGuide(true)}
+                            <GuideLink
+                              onOpen={() => setShowIosGuide(true)}
                               className="p-1 hover:bg-muted rounded-lg transition-colors"
                               title={"View Guide"}
                             >
                               <HelpCircle className="w-4 h-4 text-primary" />
-                            </button>
+                            </GuideLink>
                           </div>
                           <ol className="text-sm text-muted-foreground space-y-1 list-decimal list-inside">
                             <li>
@@ -1575,14 +1574,13 @@ export default function ProjectSettings() {
                             </li>
                           </ol>
                           <div className="flex items-center gap-2 mt-2">
-                            <button
-                              type="button"
-                              onClick={() => setShowIosGuide(true)}
+                            <GuideLink
+                              onOpen={() => setShowIosGuide(true)}
                               className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
                             >
                               {"View Screenshots"}
                               <HelpCircle className="w-3 h-3" />
-                            </button>
+                            </GuideLink>
                             <span className="text-sm text-muted-foreground">
                               •
                             </span>
@@ -2054,14 +2052,13 @@ export default function ProjectSettings() {
                             {"Setup Guide:"}
                           </span>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => setShowAndroidGuide(true)}
+                        <GuideLink
+                          onOpen={() => setShowAndroidGuide(true)}
                           className="p-1 hover:bg-muted rounded-lg transition-colors"
                           title={"View Guide"}
                         >
                           <HelpCircle className="w-4 h-4 text-primary" />
-                        </button>
+                        </GuideLink>
                       </div>
                       <ol className="text-sm text-muted-foreground space-y-1 list-decimal list-inside">
                         <li>
@@ -2092,14 +2089,13 @@ export default function ProjectSettings() {
                         <li>{"Click Invite user"}</li>
                       </ol>
                       <div className="flex items-center gap-2 mt-2">
-                        <button
-                          type="button"
-                          onClick={() => setShowAndroidGuide(true)}
+                        <GuideLink
+                          onOpen={() => setShowAndroidGuide(true)}
                           className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
                         >
                           {"View Screenshots"}
                           <HelpCircle className="w-3 h-3" />
-                        </button>
+                        </GuideLink>
                         <span className="text-sm text-muted-foreground">•</span>
                         <a
                           href="https://developers.google.com/android-publisher/getting_started#using_a_service_account"
@@ -2481,5 +2477,32 @@ export default function ProjectSettings() {
         />
       </fieldset>
     </div>
+  );
+}
+
+// A link, not a button, so the disabled fieldset still lets viewers read it.
+function GuideLink({
+  onOpen,
+  className,
+  title,
+  children,
+}: {
+  onOpen: () => void;
+  className: string;
+  title?: string;
+  children: ReactNode;
+}) {
+  return (
+    <a
+      href="#"
+      onClick={(event) => {
+        event.preventDefault();
+        onOpen();
+      }}
+      className={className}
+      title={title}
+    >
+      {children}
+    </a>
   );
 }

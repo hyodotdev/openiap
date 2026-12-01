@@ -204,6 +204,9 @@ describe("ProjectSettings", () => {
     mocks.canEdit = false;
     render(<ProjectSettings />);
 
+    fireEvent.click(screen.getAllByText("View Screenshots")[0]);
+    expect(screen.getByAltText("In-App Purchase Key location")).toBeTruthy();
+
     expect(
       screen
         .getByRole("button", { name: "Save identifiers" })
