@@ -20,6 +20,7 @@ import {
   getApiKeyByKey,
   regeneratedKeyName,
 } from "../apiKeys/helpers";
+import { canEditProjects, isOrganizationAdmin } from "../organizations/roles";
 
 const projectPlatformValidator = v.union(
   v.literal("react-native"),
@@ -236,6 +237,9 @@ export const createProject = mutation({
     if (!membership) {
       throw createError(ErrorCode.NOT_ORGANIZATION_MEMBER);
     }
+    if (!canEditProjects(membership.role)) {
+      throw createError(ErrorCode.INSUFFICIENT_PERMISSIONS);
+    }
 
     const organization = await getOrganizationById(ctx, args.organizationId);
     if (!organization) {
@@ -383,7 +387,11 @@ export const updateProject = mutation({
       )
       .first();
 
-    if (!membership || (membership.role === "member" && updatesCredentials)) {
+    if (
+      !membership ||
+      !canEditProjects(membership.role) ||
+      (!isOrganizationAdmin(membership.role) && updatesCredentials)
+    ) {
       throw createError(ErrorCode.INSUFFICIENT_PERMISSIONS);
     }
 
@@ -582,7 +590,7 @@ export const regenerateApiKey = mutation({
       )
       .first();
 
-    if (!membership || membership.role === "member") {
+    if (!membership || !isOrganizationAdmin(membership.role)) {
       throw createError(ErrorCode.INSUFFICIENT_PERMISSIONS);
     }
 

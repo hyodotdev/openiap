@@ -11,6 +11,7 @@ export const commands = [
   ["orgs update", "organizations/mutation:updateOrganization"],
   ["members list", "organizations/query:listOrganizationMembers"],
   ["members invite", "organizations/mutation:inviteMember"],
+  ["members role", "organizations/mutation:updateMemberRole"],
   ["members remove", "organizations/mutation:removeMember", "destructive"],
   ["invitations list", "organizations/query:getMyInvitations"],
   ["invitations pending", "organizations/query:getPendingInvitations"],

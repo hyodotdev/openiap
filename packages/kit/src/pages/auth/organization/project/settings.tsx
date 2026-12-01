@@ -191,6 +191,7 @@ interface ProjectData {
 
 interface OutletContext {
   project: ProjectData;
+  canEdit: boolean;
 }
 
 function errorMessage(error: unknown): string | undefined {
@@ -198,7 +199,7 @@ function errorMessage(error: unknown): string | undefined {
 }
 
 export default function ProjectSettings() {
-  const { project } = useOutletContext<OutletContext>();
+  const { project, canEdit } = useOutletContext<OutletContext>();
   const [iosFileUploaded, setIosFileUploaded] = useState(false);
   const [iosAscFileUploaded, setIosAscFileUploaded] = useState(false);
   const [androidFileUploaded, setAndroidFileUploaded] = useState(false);
@@ -1040,625 +1041,384 @@ export default function ProjectSettings() {
         </p>
       </div>
 
-      <form
-        onSubmit={(event) => {
-          void handleReportingCurrencySubmit(event);
-        }}
-        className="bg-card rounded-lg border border-border p-6 mb-6"
-      >
-        <div className="flex items-center gap-2 mb-2">
-          <CircleDollarSign className="w-5 h-5" />
-          <h3 className="font-semibold text-lg">Reporting currency</h3>
-        </div>
-        <p className="text-sm text-muted-foreground mb-4">
-          Main MRR and revenue totals only include rows already stored in this
-          currency. IAPKit keeps other currencies visible separately and does
-          not convert them.
-        </p>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-          <div className="sm:w-40">
-            <label className="block text-sm font-medium mb-2">
-              Currency code
-            </label>
-            <input
-              type="text"
-              value={reportingCurrency}
-              onChange={(event) =>
-                setReportingCurrency(event.target.value.toUpperCase())
-              }
-              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm uppercase tracking-normal focus:outline-none focus:ring-2 focus:ring-primary"
-              placeholder="USD"
-              maxLength={3}
-              spellCheck={false}
-              aria-invalid={!isReportingCurrencyValid}
-              aria-describedby={
-                !isReportingCurrencyValid ? reportingCurrencyErrorId : undefined
-              }
-            />
-            {!isReportingCurrencyValid && (
-              <p
-                id={reportingCurrencyErrorId}
-                className="text-sm text-destructive mt-1"
+      {/* A viewer reads settings; every control below is a write. */}
+      <fieldset disabled={!canEdit} className="m-0 min-w-0 border-0 p-0">
+        <form
+          onSubmit={(event) => {
+            void handleReportingCurrencySubmit(event);
+          }}
+          className="bg-card rounded-lg border border-border p-6 mb-6"
+        >
+          <div className="flex items-center gap-2 mb-2">
+            <CircleDollarSign className="w-5 h-5" />
+            <h3 className="font-semibold text-lg">Reporting currency</h3>
+          </div>
+          <p className="text-sm text-muted-foreground mb-4">
+            Main MRR and revenue totals only include rows already stored in this
+            currency. IAPKit keeps other currencies visible separately and does
+            not convert them.
+          </p>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+            <div className="sm:w-40">
+              <label className="block text-sm font-medium mb-2">
+                Currency code
+              </label>
+              <input
+                type="text"
+                value={reportingCurrency}
+                onChange={(event) =>
+                  setReportingCurrency(event.target.value.toUpperCase())
+                }
+                className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm uppercase tracking-normal focus:outline-none focus:ring-2 focus:ring-primary"
+                placeholder="USD"
+                maxLength={3}
+                spellCheck={false}
+                aria-invalid={!isReportingCurrencyValid}
+                aria-describedby={
+                  !isReportingCurrencyValid
+                    ? reportingCurrencyErrorId
+                    : undefined
+                }
+              />
+              {!isReportingCurrencyValid && (
+                <p
+                  id={reportingCurrencyErrorId}
+                  className="text-sm text-destructive mt-1"
+                >
+                  Enter a 3-letter ISO 4217 code.
+                </p>
+              )}
+            </div>
+            <div className="flex-1 sm:pt-7">
+              <ButtonPrimary
+                type="submit"
+                size="sm"
+                disabled={disableSaveReportingCurrency}
               >
-                Enter a 3-letter ISO 4217 code.
-              </p>
-            )}
+                {savingReportingCurrency ? "Saving..." : "Save currency"}
+              </ButtonPrimary>
+            </div>
           </div>
-          <div className="flex-1 sm:pt-7">
-            <ButtonPrimary
-              type="submit"
-              size="sm"
-              disabled={disableSaveReportingCurrency}
-            >
-              {savingReportingCurrency ? "Saving..." : "Save currency"}
-            </ButtonPrimary>
-          </div>
-        </div>
-      </form>
+        </form>
 
-      {/* Supported platforms — gates which configuration cards render
+        {/* Supported platforms — gates which configuration cards render
           below. Identifiers + credentials live INSIDE each platform's
           card so the iOS/Android boundary is unambiguous: everything
           related to one store stays in one place. */}
-      <div className="bg-card rounded-lg border border-border p-6 mb-6">
-        <h3 className="font-semibold text-lg mb-1">{"Supported platforms"}</h3>
-        <p className="text-sm text-muted-foreground mb-4">
-          {
-            "Pick the stores you want kit to validate. Each platform's identifiers, credentials, and setup guide live in the matching card below."
-          }
-        </p>
-        <div className="flex flex-col gap-3 md:flex-row">
-          <label
-            className={`flex flex-1 items-start gap-2 rounded-md border border-border bg-background px-3 py-2 shadow-sm focus-within:ring-2 focus-within:ring-primary ${
-              applePlatformsLocked
-                ? "cursor-not-allowed opacity-60"
-                : "cursor-pointer"
-            }`}
-            aria-disabled={applePlatformsLocked}
-          >
-            <input
-              type="checkbox"
-              className="mt-1 h-4 w-4 rounded border-border text-primary focus:ring-primary"
-              checked={showAppleSection}
-              onChange={(event) => {
-                if (applePlatformsLocked) {
-                  return;
-                }
-                setApplePlatformsSelected(event.target.checked);
-              }}
-              disabled={applePlatformsLocked}
-            />
-            <span className="text-sm font-medium">
-              {"iOS, macOS, tvOS, iPadOS"}
-            </span>
-          </label>
-          <label
-            className={`flex flex-1 items-start gap-2 rounded-md border border-border bg-background px-3 py-2 shadow-sm focus-within:ring-2 focus-within:ring-primary ${
-              androidPlatformsLocked
-                ? "cursor-not-allowed opacity-60"
-                : "cursor-pointer"
-            }`}
-            aria-disabled={androidPlatformsLocked}
-          >
-            <input
-              type="checkbox"
-              className="mt-1 h-4 w-4 rounded border-border text-primary focus:ring-primary"
-              checked={showAndroidSection}
-              onChange={(event) => {
-                if (androidPlatformsLocked) {
-                  return;
-                }
-                setAndroidPlatformsSelected(event.target.checked);
-              }}
-              disabled={androidPlatformsLocked}
-            />
-            <span className="text-sm font-medium">{"Android"}</span>
-          </label>
+        <div className="bg-card rounded-lg border border-border p-6 mb-6">
+          <h3 className="font-semibold text-lg mb-1">
+            {"Supported platforms"}
+          </h3>
+          <p className="text-sm text-muted-foreground mb-4">
+            {
+              "Pick the stores you want kit to validate. Each platform's identifiers, credentials, and setup guide live in the matching card below."
+            }
+          </p>
+          <div className="flex flex-col gap-3 md:flex-row">
+            <label
+              className={`flex flex-1 items-start gap-2 rounded-md border border-border bg-background px-3 py-2 shadow-sm focus-within:ring-2 focus-within:ring-primary ${
+                applePlatformsLocked
+                  ? "cursor-not-allowed opacity-60"
+                  : "cursor-pointer"
+              }`}
+              aria-disabled={applePlatformsLocked}
+            >
+              <input
+                type="checkbox"
+                className="mt-1 h-4 w-4 rounded border-border text-primary focus:ring-primary"
+                checked={showAppleSection}
+                onChange={(event) => {
+                  if (applePlatformsLocked) {
+                    return;
+                  }
+                  setApplePlatformsSelected(event.target.checked);
+                }}
+                disabled={applePlatformsLocked}
+              />
+              <span className="text-sm font-medium">
+                {"iOS, macOS, tvOS, iPadOS"}
+              </span>
+            </label>
+            <label
+              className={`flex flex-1 items-start gap-2 rounded-md border border-border bg-background px-3 py-2 shadow-sm focus-within:ring-2 focus-within:ring-primary ${
+                androidPlatformsLocked
+                  ? "cursor-not-allowed opacity-60"
+                  : "cursor-pointer"
+              }`}
+              aria-disabled={androidPlatformsLocked}
+            >
+              <input
+                type="checkbox"
+                className="mt-1 h-4 w-4 rounded border-border text-primary focus:ring-primary"
+                checked={showAndroidSection}
+                onChange={(event) => {
+                  if (androidPlatformsLocked) {
+                    return;
+                  }
+                  setAndroidPlatformsSelected(event.target.checked);
+                }}
+                disabled={androidPlatformsLocked}
+              />
+              <span className="text-sm font-medium">{"Android"}</span>
+            </label>
+          </div>
         </div>
-      </div>
 
-      {/* Configuration Required banner — fires whenever any
+        {/* Configuration Required banner — fires whenever any
           *enabled* platform is missing its credential file. iOS-only
           projects need the .p8; Android-only projects need the JSON;
           dual-platform projects need both. The message is composed
           from whichever platforms are missing so we don't tell an
           iOS-only operator they need to upload an Android file. */}
-      {(() => {
-        const missingIos = showAppleSection && !iosFileUploaded && !hasIosFile;
-        const missingAndroid =
-          showAndroidSection && !androidFileUploaded && !hasAndroidFile;
-        if (!missingIos && !missingAndroid) return null;
-        const parts: string[] = [];
-        if (missingIos) {
-          parts.push(
-            "the Apple App Store Connect .p8 key with Issuer ID and Key ID",
-          );
-        }
-        if (missingAndroid) {
-          parts.push("the Android service account JSON");
-        }
-        const message = `Upload ${parts.join(" and ")} to enable purchase verification.`;
-        return (
-          <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-lg p-4 mb-6">
-            <div className="flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-500 mt-0.5" />
-              <div>
-                <h3 className="font-semibold text-amber-900 dark:text-amber-200 mb-1">
-                  {"Configuration Required"}
-                </h3>
-                <p className="text-sm text-amber-700 dark:text-amber-400">
-                  {message}
-                </p>
+        {(() => {
+          const missingIos =
+            showAppleSection && !iosFileUploaded && !hasIosFile;
+          const missingAndroid =
+            showAndroidSection && !androidFileUploaded && !hasAndroidFile;
+          if (!missingIos && !missingAndroid) return null;
+          const parts: string[] = [];
+          if (missingIos) {
+            parts.push(
+              "the Apple App Store Connect .p8 key with Issuer ID and Key ID",
+            );
+          }
+          if (missingAndroid) {
+            parts.push("the Android service account JSON");
+          }
+          const message = `Upload ${parts.join(" and ")} to enable purchase verification.`;
+          return (
+            <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-lg p-4 mb-6">
+              <div className="flex items-start gap-3">
+                <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-500 mt-0.5" />
+                <div>
+                  <h3 className="font-semibold text-amber-900 dark:text-amber-200 mb-1">
+                    {"Configuration Required"}
+                  </h3>
+                  <p className="text-sm text-amber-700 dark:text-amber-400">
+                    {message}
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
-        );
-      })()}
+          );
+        })()}
 
-      {(showAppleSection || showAndroidSection) && (
-        <form
-          onSubmit={(event) => {
-            void handleMetadataSubmit(event);
-          }}
-        >
-          <div className={`grid gap-6 ${configurationGridColumns}`}>
-            {/* iOS Configuration — bundle ID + Apple ID + ASC Issuer/Key
+        {(showAppleSection || showAndroidSection) && (
+          <form
+            onSubmit={(event) => {
+              void handleMetadataSubmit(event);
+            }}
+          >
+            <div className={`grid gap-6 ${configurationGridColumns}`}>
+              {/* iOS Configuration — bundle ID + Apple ID + ASC Issuer/Key
                 + .p8 file all live here so iOS-only configuration is
                 self-contained. */}
-            {showAppleSection && (
-              <div className="bg-card rounded-lg border border-border p-6">
-                <div className="flex items-center gap-2 mb-4">
-                  <Apple className="w-5 h-5" />
-                  <h3 className="font-semibold text-lg">
-                    {"iOS Configuration"}
-                  </h3>
-                </div>
+              {showAppleSection && (
+                <div className="bg-card rounded-lg border border-border p-6">
+                  <div className="flex items-center gap-2 mb-4">
+                    <Apple className="w-5 h-5" />
+                    <h3 className="font-semibold text-lg">
+                      {"iOS Configuration"}
+                    </h3>
+                  </div>
 
-                <div className="space-y-4">
-                  {/* iOS identifiers (App Store bundle ID + Apple ID +
+                  <div className="space-y-4">
+                    {/* iOS identifiers (App Store bundle ID + Apple ID +
                       ASC Issuer/Key) — submitted via this card's parent
                       form. The .p8 file upload below is a separate flow
                       (file uploads don't go through form submit). */}
-                  <div>
-                    <label className="block text-sm font-medium mb-2">
-                      {"App Store bundle ID"}{" "}
-                      <span className="text-destructive" aria-hidden="true">
-                        *
-                      </span>
-                      <span className="sr-only">{"Required"}</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={iosBundleId}
-                      onChange={(event) => setIosBundleId(event.target.value)}
-                      className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:bg-muted/40"
-                      placeholder="com.example.ios"
-                      spellCheck={false}
-                      aria-invalid={!isIosBundleValid}
-                      disabled={iosBundleLocked}
-                    />
-                    <p className="text-sm text-muted-foreground mt-1">
-                      {
-                        "Use the bundle identifier from Xcode / App Store Connect (e.g., com.example.ios)."
-                      }
-                    </p>
-                    {iosBundleLocked && (
+                    <div>
+                      <label className="block text-sm font-medium mb-2">
+                        {"App Store bundle ID"}{" "}
+                        <span className="text-destructive" aria-hidden="true">
+                          *
+                        </span>
+                        <span className="sr-only">{"Required"}</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={iosBundleId}
+                        onChange={(event) => setIosBundleId(event.target.value)}
+                        className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:bg-muted/40"
+                        placeholder="com.example.ios"
+                        spellCheck={false}
+                        aria-invalid={!isIosBundleValid}
+                        disabled={iosBundleLocked}
+                      />
                       <p className="text-sm text-muted-foreground mt-1">
-                        {"Bundle IDs can’t be edited once saved."}
-                      </p>
-                    )}
-                    {!isIosBundleValid && (
-                      <p className="text-sm text-destructive mt-1">
-                        {"Enter a valid App Store bundle ID."}
-                      </p>
-                    )}
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-2">
-                      {"App Apple ID"}
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      pattern="\d*"
-                      value={iosAppAppleId}
-                      onChange={(event) => setIosAppAppleId(event.target.value)}
-                      className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:bg-muted/40"
-                      placeholder="1234567890"
-                      aria-invalid={!isIosAppleIdValid}
-                      disabled={iosAppleIdLocked}
-                    />
-                    <p className="text-sm text-muted-foreground mt-1">
-                      {
-                        "Required for production validations. This is the numeric Apple ID found in App Store Connect under Apps → <Your App> → App Information -> Apple ID."
-                      }
-                    </p>
-                    {iosAppleIdLocked && (
-                      <p className="text-sm text-muted-foreground mt-1">
-                        {"Apple App IDs can’t be edited once saved."}
-                      </p>
-                    )}
-                    {!isIosAppleIdValid && (
-                      <p className="text-sm text-destructive mt-1">
-                        {"App Apple ID must be numeric."}
-                      </p>
-                    )}
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-2">
-                      {"Server API Issuer ID"}{" "}
-                      <span className="text-destructive" aria-hidden="true">
-                        *
-                      </span>
-                      <span className="sr-only">{"Required"}</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={iosAppStoreIssuerId}
-                      onChange={(event) =>
-                        setIosAppStoreIssuerId(event.target.value)
-                      }
-                      className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:bg-muted/40"
-                      placeholder="12345678-ABCD-1234-ABCD-1234567890AB"
-                      spellCheck={false}
-                      aria-invalid={!isIosIssuerIdValid}
-                    />
-                    <p className="text-sm text-muted-foreground mt-1">
-                      {
-                        "App Store Server API issuer. Find it in App Store Connect → Users and Access → Integrations → In-App Purchase (under Keys)."
-                      }
-                    </p>
-                    {iosIssuerLocked && (
-                      <p className="text-sm text-muted-foreground mt-1">
-                        {"Issuer IDs can’t be cleared once saved."}
-                      </p>
-                    )}
-                    {!isIosIssuerIdValid && (
-                      <p className="text-sm text-destructive mt-1">
                         {
-                          "Issuer ID must match the UUID format (XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX)."
+                          "Use the bundle identifier from Xcode / App Store Connect (e.g., com.example.ios)."
                         }
                       </p>
-                    )}
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-2">
-                      {"Server API Key ID"}{" "}
-                      <span className="text-destructive" aria-hidden="true">
-                        *
-                      </span>
-                      <span className="sr-only">{"Required"}</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={iosAppStoreKeyId}
-                      onChange={(event) =>
-                        setIosAppStoreKeyId(event.target.value.toUpperCase())
-                      }
-                      className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:bg-muted/40"
-                      placeholder="ABCDE12345"
-                      spellCheck={false}
-                      aria-invalid={!isIosKeyIdValid}
-                    />
-                    <p className="text-sm text-muted-foreground mt-1">
-                      {
-                        "Ten-character identifier shown next to the In-App Purchase .p8 key in App Store Connect."
-                      }
-                    </p>
-                    {iosKeyLocked && (
+                      {iosBundleLocked && (
+                        <p className="text-sm text-muted-foreground mt-1">
+                          {"Bundle IDs can’t be edited once saved."}
+                        </p>
+                      )}
+                      {!isIosBundleValid && (
+                        <p className="text-sm text-destructive mt-1">
+                          {"Enter a valid App Store bundle ID."}
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium mb-2">
+                        {"App Apple ID"}
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        pattern="\d*"
+                        value={iosAppAppleId}
+                        onChange={(event) =>
+                          setIosAppAppleId(event.target.value)
+                        }
+                        className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:bg-muted/40"
+                        placeholder="1234567890"
+                        aria-invalid={!isIosAppleIdValid}
+                        disabled={iosAppleIdLocked}
+                      />
                       <p className="text-sm text-muted-foreground mt-1">
-                        {"Key IDs can’t be cleared once saved."}
-                      </p>
-                    )}
-                    {!isIosKeyIdValid && (
-                      <p className="text-sm text-destructive mt-1">
-                        {"Key ID must be 10 uppercase letters or numbers."}
-                      </p>
-                    )}
-                    {!isIosCredentialPairValid && (
-                      <p className="text-sm text-destructive mt-1">
                         {
-                          "Provide both Issuer ID and Key ID to enable the App Store Server API."
+                          "Required for production validations. This is the numeric Apple ID found in App Store Connect under Apps → <Your App> → App Information -> Apple ID."
                         }
                       </p>
-                    )}
-                  </div>
+                      {iosAppleIdLocked && (
+                        <p className="text-sm text-muted-foreground mt-1">
+                          {"Apple App IDs can’t be edited once saved."}
+                        </p>
+                      )}
+                      {!isIosAppleIdValid && (
+                        <p className="text-sm text-destructive mt-1">
+                          {"App Apple ID must be numeric."}
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium mb-2">
+                        {"Server API Issuer ID"}{" "}
+                        <span className="text-destructive" aria-hidden="true">
+                          *
+                        </span>
+                        <span className="sr-only">{"Required"}</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={iosAppStoreIssuerId}
+                        onChange={(event) =>
+                          setIosAppStoreIssuerId(event.target.value)
+                        }
+                        className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:bg-muted/40"
+                        placeholder="12345678-ABCD-1234-ABCD-1234567890AB"
+                        spellCheck={false}
+                        aria-invalid={!isIosIssuerIdValid}
+                      />
+                      <p className="text-sm text-muted-foreground mt-1">
+                        {
+                          "App Store Server API issuer. Find it in App Store Connect → Users and Access → Integrations → In-App Purchase (under Keys)."
+                        }
+                      </p>
+                      {iosIssuerLocked && (
+                        <p className="text-sm text-muted-foreground mt-1">
+                          {"Issuer IDs can’t be cleared once saved."}
+                        </p>
+                      )}
+                      {!isIosIssuerIdValid && (
+                        <p className="text-sm text-destructive mt-1">
+                          {
+                            "Issuer ID must match the UUID format (XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX)."
+                          }
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium mb-2">
+                        {"Server API Key ID"}{" "}
+                        <span className="text-destructive" aria-hidden="true">
+                          *
+                        </span>
+                        <span className="sr-only">{"Required"}</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={iosAppStoreKeyId}
+                        onChange={(event) =>
+                          setIosAppStoreKeyId(event.target.value.toUpperCase())
+                        }
+                        className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:bg-muted/40"
+                        placeholder="ABCDE12345"
+                        spellCheck={false}
+                        aria-invalid={!isIosKeyIdValid}
+                      />
+                      <p className="text-sm text-muted-foreground mt-1">
+                        {
+                          "Ten-character identifier shown next to the In-App Purchase .p8 key in App Store Connect."
+                        }
+                      </p>
+                      {iosKeyLocked && (
+                        <p className="text-sm text-muted-foreground mt-1">
+                          {"Key IDs can’t be cleared once saved."}
+                        </p>
+                      )}
+                      {!isIosKeyIdValid && (
+                        <p className="text-sm text-destructive mt-1">
+                          {"Key ID must be 10 uppercase letters or numbers."}
+                        </p>
+                      )}
+                      {!isIosCredentialPairValid && (
+                        <p className="text-sm text-destructive mt-1">
+                          {
+                            "Provide both Issuer ID and Key ID to enable the App Store Server API."
+                          }
+                        </p>
+                      )}
+                    </div>
 
-                  {/* ── 1. App Store Server API Key (.p8) ─────────────
+                    {/* ── 1. App Store Server API Key (.p8) ─────────────
                       The In-App Purchase key. Used by kit's receipt
                       verifier (purchases/ios.ts) for the App Store
                       Server API gateway. Required for receipt
                       verification, subscription status, refund
                       history. */}
-                  <div className="pt-4 border-t border-border/60">
-                    <label className="block text-sm font-medium mb-2">
-                      {"App Store Server API Key (.p8)"}{" "}
-                      <span className="text-destructive" aria-hidden="true">
-                        *
-                      </span>
-                      <span className="sr-only">{"Required"}</span>
-                    </label>
-                    <p className="text-sm text-muted-foreground mb-2">
-                      {
-                        "Used by kit to talk to Apple's App Store Server API: receipt verification on initial purchase, subscription status queries, transaction lookup, refund history. Generate at App Store Connect → Users and Access → Integrations → In-App Purchase."
-                      }
-                    </p>
-
-                    {iosFileUploaded || hasIosFile ? (
-                      <div className="space-y-2">
-                        <div className="contained-action-card p-3 bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 rounded-lg">
-                          <div className="contained-action-card__content">
-                            <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-500" />
-                            <div className="contained-action-card__text">
-                              <span className="text-sm text-green-700 dark:text-green-400">
-                                {"Authentication file uploaded successfully"}
-                              </span>
-                              {iosFile && (
-                                <p className="text-sm text-green-600 dark:text-green-500 mt-1">
-                                  {iosFile.fileName} •{" "}
-                                  {(iosFile.fileSize / 1024).toFixed(2)} KB
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                          <div className="contained-action-card__actions">
-                            {iosFile && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void handleFileDownload(
-                                    iosFile._id,
-                                    "App Store Server API key",
-                                  )
-                                }
-                                className="p-2 text-green-700 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/20 rounded-lg transition-colors"
-                                title={"Download file"}
-                              >
-                                <Download className="w-4 h-4" />
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => void handleIosFileDelete()}
-                              className="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-colors"
-                              title={"Delete file"}
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    ) : (
-                      <>
-                        <div className="relative">
-                          <input
-                            type="file"
-                            accept=".p8"
-                            onChange={(e) => void handleIosFileUpload(e)}
-                            className="hidden"
-                            id="ios-file-upload"
-                            disabled={uploadingIos}
-                          />
-                          <label
-                            htmlFor="ios-file-upload"
-                            className={`flex items-center justify-center gap-2 w-full p-4 border-2 border-dashed rounded-lg transition-colors cursor-pointer ${
-                              uploadingIos
-                                ? "border-muted bg-muted/20 cursor-not-allowed"
-                                : "border-border hover:border-primary hover:bg-primary/5"
-                            }`}
-                          >
-                            <Upload className="w-5 h-5" />
-                            <span className="text-sm font-medium">
-                              {uploadingIos
-                                ? "Uploading..."
-                                : "Click to upload .p8 file"}
-                            </span>
-                          </label>
-                        </div>
-                        <p className="text-sm text-muted-foreground mt-2">
-                          {
-                            "Required for App Store receipt verification. Generate the .p8 key in App Store Connect and upload it here."
-                          }
-                        </p>
-                        {showIosP8Requirement && (
-                          <p className="text-sm text-destructive mt-1">
-                            {
-                              "Upload your App Store Connect .p8 key to finish iOS setup."
-                            }
-                          </p>
-                        )}
-
-                        {/* P8 requirement reminder / advanced context */}
-                        {showIosP8Requirement ? (
-                          <div className="mt-3 p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-lg">
-                            <div className="flex items-start gap-2">
-                              <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
-                              <div className="space-y-1">
-                                <p className="text-sm font-medium text-amber-900 dark:text-amber-100">
-                                  {"App Store Connect key missing"}
-                                </p>
-                                <p className="text-sm text-amber-800 dark:text-amber-200">
-                                  {
-                                    "You must upload the downloaded .p8 key before IAPKit can verify App Store receipts."
-                                  }
-                                </p>
-                              </div>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="mt-3 p-3 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-lg">
-                            <div className="flex items-start gap-2">
-                              <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
-                              <div className="space-y-2">
-                                <p className="text-sm font-medium text-blue-900 dark:text-blue-200">
-                                  {
-                                    "When P8 key is provided, these advanced features become available:"
-                                  }
-                                </p>
-                                <ul className="text-sm text-blue-700 dark:text-blue-400 ml-3 space-y-0.5">
-                                  <li>• {"Subscription Status Query"}</li>
-                                  <li>
-                                    •{" "}
-                                    {
-                                      "Subscription Renewal/Cancellation Prediction"
-                                    }
-                                  </li>
-                                  <li>• {"Refund History Query"}</li>
-                                  <li>
-                                    •{" "}
-                                    {
-                                      "Consumption API (consumable item usage tracking)"
-                                    }
-                                  </li>
-                                </ul>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </>
-                    )}
-
-                    {/* Inline setup guide — sits with the Server API
-                        .p8 upload so the operator doesn't have to
-                        scroll to a separate "How to" block to remember
-                        which Apple page to open. Hidden once the .p8
-                        is uploaded; instructions become noise once
-                        the slot is filled. */}
-                    {!iosFileUploaded && !hasIosFile && (
-                      <div className="mt-4 pt-4 border-t border-border/60">
-                        <div className="flex items-center justify-between mb-2">
-                          <div className="flex items-center gap-2">
-                            <Info className="w-4 h-4 text-muted-foreground" />
-                            <span className="text-sm font-medium">
-                              {"How to get your Server API .p8 file:"}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setShowIosGuide(true)}
-                            className="p-1 hover:bg-muted rounded-lg transition-colors"
-                            title={"View Guide"}
-                          >
-                            <HelpCircle className="w-4 h-4 text-primary" />
-                          </button>
-                        </div>
-                        <ol className="text-sm text-muted-foreground space-y-1 list-decimal list-inside">
-                          <li>
-                            {
-                              "Go to App Store Connect → Users and Access → Integrations → In-App Purchase"
-                            }
-                          </li>
-                          <li>
-                            {
-                              "Click 'Generate In-App Purchase Key' or '+' button"
-                            }
-                          </li>
-                          <li>
-                            {
-                              "Enter a name and download the .p8 file (can only be downloaded once)"
-                            }
-                          </li>
-                          <li>
-                            {
-                              "Copy the Issuer ID at the top of the page and the Key ID next to your new key"
-                            }
-                          </li>
-                        </ol>
-                        <div className="flex items-center gap-2 mt-2">
-                          <button
-                            type="button"
-                            onClick={() => setShowIosGuide(true)}
-                            className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
-                          >
-                            {"View Screenshots"}
-                            <HelpCircle className="w-3 h-3" />
-                          </button>
-                          <span className="text-sm text-muted-foreground">
-                            •
-                          </span>
-                          <a
-                            href="https://developer.apple.com/documentation/appstoreserverapi/creating_api_keys_to_use_with_the_app_store_server_api"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
-                          >
-                            {"Apple docs"}
-                            <FileText className="w-3 h-3" />
-                          </a>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* ── 2. App Store Connect API Key (.p8) ──────────
-                      Genuinely a different key from the Server API one
-                      above. Used by kit's catalog sync (products/asc.ts)
-                      against the App Store Connect API gateway. Apple
-                      scopes the two gateways separately — a key
-                      generated under "In-App Purchase" returns 401 for
-                      Connect endpoints, and vice versa. Optional. */}
-                  <div className="pt-4 border-t border-border/60">
-                    <label className="block text-sm font-medium mb-2">
-                      {"App Store Connect API Key (.p8)"}
-                    </label>
-                    <p className="text-sm text-muted-foreground mb-3">
-                      {
-                        "A second .p8 — different from the Server API key above. Apple scopes its two API gateways separately: the In-App Purchase key only authenticates receipt-verification endpoints, while catalog management (list / create / update IAPs) lives on the App Store Connect API gateway and rejects the Server API key with 401. Optional — only needed if you want kit to push-sync your IAP catalog from the dashboard. Generate at App Store Connect → Users and Access → Integrations → App Store Connect API → Team Keys (or Individual Keys)."
-                      }
-                    </p>
-
-                    <p className="text-sm text-muted-foreground mb-3">
-                      {
-                        "Issuer ID is shared with the Server API above (Apple uses one Issuer per team across both pages); only the Key ID + .p8 file differ between the two."
-                      }
-                    </p>
-
-                    <label className="block text-sm font-medium mb-2">
-                      {"Connect API Key ID"}
-                    </label>
-                    <input
-                      type="text"
-                      value={iosAscKeyId}
-                      onChange={(event) =>
-                        setIosAscKeyId(event.target.value.toUpperCase())
-                      }
-                      className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:bg-muted/40"
-                      placeholder="ABCDE12345"
-                      spellCheck={false}
-                      aria-invalid={!isIosAscKeyIdValid}
-                    />
-                    {!isIosAscKeyIdValid && (
-                      <p className="text-sm text-destructive mt-1">
-                        {"Key ID must be 10 uppercase letters or numbers."}
+                    <div className="pt-4 border-t border-border/60">
+                      <label className="block text-sm font-medium mb-2">
+                        {"App Store Server API Key (.p8)"}{" "}
+                        <span className="text-destructive" aria-hidden="true">
+                          *
+                        </span>
+                        <span className="sr-only">{"Required"}</span>
+                      </label>
+                      <p className="text-sm text-muted-foreground mb-2">
+                        {
+                          "Used by kit to talk to Apple's App Store Server API: receipt verification on initial purchase, subscription status queries, transaction lookup, refund history. Generate at App Store Connect → Users and Access → Integrations → In-App Purchase."
+                        }
                       </p>
-                    )}
 
-                    <div className="mt-4">
-                      {iosAscFileUploaded || hasIosAscFile ? (
+                      {iosFileUploaded || hasIosFile ? (
                         <div className="space-y-2">
                           <div className="contained-action-card p-3 bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 rounded-lg">
                             <div className="contained-action-card__content">
                               <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-500" />
                               <div className="contained-action-card__text">
                                 <span className="text-sm text-green-700 dark:text-green-400">
-                                  {"Connect API key uploaded successfully"}
+                                  {"Authentication file uploaded successfully"}
                                 </span>
-                                {iosAscFile && (
+                                {iosFile && (
                                   <p className="text-sm text-green-600 dark:text-green-500 mt-1">
-                                    {iosAscFile.fileName} •{" "}
-                                    {(iosAscFile.fileSize / 1024).toFixed(2)} KB
+                                    {iosFile.fileName} •{" "}
+                                    {(iosFile.fileSize / 1024).toFixed(2)} KB
                                   </p>
                                 )}
                               </div>
                             </div>
                             <div className="contained-action-card__actions">
-                              {iosAscFile && (
+                              {iosFile && (
                                 <button
                                   type="button"
                                   onClick={() =>
                                     void handleFileDownload(
-                                      iosAscFile._id,
-                                      "Connect API key",
+                                      iosFile._id,
+                                      "App Store Server API key",
                                     )
                                   }
                                   className="p-2 text-green-700 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/20 rounded-lg transition-colors"
@@ -1669,7 +1429,7 @@ export default function ProjectSettings() {
                               )}
                               <button
                                 type="button"
-                                onClick={() => void handleIosAscFileDelete()}
+                                onClick={() => void handleIosFileDelete()}
                                 className="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-colors"
                                 title={"Delete file"}
                               >
@@ -1684,786 +1444,1042 @@ export default function ProjectSettings() {
                             <input
                               type="file"
                               accept=".p8"
-                              onChange={(e) => void handleIosAscFileUpload(e)}
+                              onChange={(e) => void handleIosFileUpload(e)}
                               className="hidden"
-                              id="ios-asc-file-upload"
-                              disabled={uploadingIosAsc}
+                              id="ios-file-upload"
+                              disabled={uploadingIos}
                             />
                             <label
-                              htmlFor="ios-asc-file-upload"
+                              htmlFor="ios-file-upload"
                               className={`flex items-center justify-center gap-2 w-full p-4 border-2 border-dashed rounded-lg transition-colors cursor-pointer ${
-                                uploadingIosAsc
+                                uploadingIos
                                   ? "border-muted bg-muted/20 cursor-not-allowed"
                                   : "border-border hover:border-primary hover:bg-primary/5"
                               }`}
                             >
                               <Upload className="w-5 h-5" />
                               <span className="text-sm font-medium">
-                                {uploadingIosAsc
+                                {uploadingIos
                                   ? "Uploading..."
-                                  : "Click to upload Connect API .p8 file"}
+                                  : "Click to upload .p8 file"}
                               </span>
                             </label>
                           </div>
                           <p className="text-sm text-muted-foreground mt-2">
                             {
-                              "Upload only after you've generated the Team Key (or Individual Key) under App Store Connect API — uploading the In-App Purchase key here will result in 401 errors during sync."
+                              "Required for App Store receipt verification. Generate the .p8 key in App Store Connect and upload it here."
                             }
                           </p>
+                          {showIosP8Requirement && (
+                            <p className="text-sm text-destructive mt-1">
+                              {
+                                "Upload your App Store Connect .p8 key to finish iOS setup."
+                              }
+                            </p>
+                          )}
+
+                          {/* P8 requirement reminder / advanced context */}
+                          {showIosP8Requirement ? (
+                            <div className="mt-3 p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-lg">
+                              <div className="flex items-start gap-2">
+                                <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+                                <div className="space-y-1">
+                                  <p className="text-sm font-medium text-amber-900 dark:text-amber-100">
+                                    {"App Store Connect key missing"}
+                                  </p>
+                                  <p className="text-sm text-amber-800 dark:text-amber-200">
+                                    {
+                                      "You must upload the downloaded .p8 key before IAPKit can verify App Store receipts."
+                                    }
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="mt-3 p-3 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-lg">
+                              <div className="flex items-start gap-2">
+                                <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
+                                <div className="space-y-2">
+                                  <p className="text-sm font-medium text-blue-900 dark:text-blue-200">
+                                    {
+                                      "When P8 key is provided, these advanced features become available:"
+                                    }
+                                  </p>
+                                  <ul className="text-sm text-blue-700 dark:text-blue-400 ml-3 space-y-0.5">
+                                    <li>• {"Subscription Status Query"}</li>
+                                    <li>
+                                      •{" "}
+                                      {
+                                        "Subscription Renewal/Cancellation Prediction"
+                                      }
+                                    </li>
+                                    <li>• {"Refund History Query"}</li>
+                                    <li>
+                                      •{" "}
+                                      {
+                                        "Consumption API (consumable item usage tracking)"
+                                      }
+                                    </li>
+                                  </ul>
+                                </div>
+                              </div>
+                            </div>
+                          )}
                         </>
+                      )}
+
+                      {/* Inline setup guide — sits with the Server API
+                        .p8 upload so the operator doesn't have to
+                        scroll to a separate "How to" block to remember
+                        which Apple page to open. Hidden once the .p8
+                        is uploaded; instructions become noise once
+                        the slot is filled. */}
+                      {!iosFileUploaded && !hasIosFile && (
+                        <div className="mt-4 pt-4 border-t border-border/60">
+                          <div className="flex items-center justify-between mb-2">
+                            <div className="flex items-center gap-2">
+                              <Info className="w-4 h-4 text-muted-foreground" />
+                              <span className="text-sm font-medium">
+                                {"How to get your Server API .p8 file:"}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setShowIosGuide(true)}
+                              className="p-1 hover:bg-muted rounded-lg transition-colors"
+                              title={"View Guide"}
+                            >
+                              <HelpCircle className="w-4 h-4 text-primary" />
+                            </button>
+                          </div>
+                          <ol className="text-sm text-muted-foreground space-y-1 list-decimal list-inside">
+                            <li>
+                              {
+                                "Go to App Store Connect → Users and Access → Integrations → In-App Purchase"
+                              }
+                            </li>
+                            <li>
+                              {
+                                "Click 'Generate In-App Purchase Key' or '+' button"
+                              }
+                            </li>
+                            <li>
+                              {
+                                "Enter a name and download the .p8 file (can only be downloaded once)"
+                              }
+                            </li>
+                            <li>
+                              {
+                                "Copy the Issuer ID at the top of the page and the Key ID next to your new key"
+                              }
+                            </li>
+                          </ol>
+                          <div className="flex items-center gap-2 mt-2">
+                            <button
+                              type="button"
+                              onClick={() => setShowIosGuide(true)}
+                              className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
+                            >
+                              {"View Screenshots"}
+                              <HelpCircle className="w-3 h-3" />
+                            </button>
+                            <span className="text-sm text-muted-foreground">
+                              •
+                            </span>
+                            <a
+                              href="https://developer.apple.com/documentation/appstoreserverapi/creating_api_keys_to_use_with_the_app_store_server_api"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
+                            >
+                              {"Apple docs"}
+                              <FileText className="w-3 h-3" />
+                            </a>
+                          </div>
+                        </div>
                       )}
                     </div>
 
-                    {/* Inline setup guide — sits with the Connect API
+                    {/* ── 2. App Store Connect API Key (.p8) ──────────
+                      Genuinely a different key from the Server API one
+                      above. Used by kit's catalog sync (products/asc.ts)
+                      against the App Store Connect API gateway. Apple
+                      scopes the two gateways separately — a key
+                      generated under "In-App Purchase" returns 401 for
+                      Connect endpoints, and vice versa. Optional. */}
+                    <div className="pt-4 border-t border-border/60">
+                      <label className="block text-sm font-medium mb-2">
+                        {"App Store Connect API Key (.p8)"}
+                      </label>
+                      <p className="text-sm text-muted-foreground mb-3">
+                        {
+                          "A second .p8 — different from the Server API key above. Apple scopes its two API gateways separately: the In-App Purchase key only authenticates receipt-verification endpoints, while catalog management (list / create / update IAPs) lives on the App Store Connect API gateway and rejects the Server API key with 401. Optional — only needed if you want kit to push-sync your IAP catalog from the dashboard. Generate at App Store Connect → Users and Access → Integrations → App Store Connect API → Team Keys (or Individual Keys)."
+                        }
+                      </p>
+
+                      <p className="text-sm text-muted-foreground mb-3">
+                        {
+                          "Issuer ID is shared with the Server API above (Apple uses one Issuer per team across both pages); only the Key ID + .p8 file differ between the two."
+                        }
+                      </p>
+
+                      <label className="block text-sm font-medium mb-2">
+                        {"Connect API Key ID"}
+                      </label>
+                      <input
+                        type="text"
+                        value={iosAscKeyId}
+                        onChange={(event) =>
+                          setIosAscKeyId(event.target.value.toUpperCase())
+                        }
+                        className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:bg-muted/40"
+                        placeholder="ABCDE12345"
+                        spellCheck={false}
+                        aria-invalid={!isIosAscKeyIdValid}
+                      />
+                      {!isIosAscKeyIdValid && (
+                        <p className="text-sm text-destructive mt-1">
+                          {"Key ID must be 10 uppercase letters or numbers."}
+                        </p>
+                      )}
+
+                      <div className="mt-4">
+                        {iosAscFileUploaded || hasIosAscFile ? (
+                          <div className="space-y-2">
+                            <div className="contained-action-card p-3 bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 rounded-lg">
+                              <div className="contained-action-card__content">
+                                <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-500" />
+                                <div className="contained-action-card__text">
+                                  <span className="text-sm text-green-700 dark:text-green-400">
+                                    {"Connect API key uploaded successfully"}
+                                  </span>
+                                  {iosAscFile && (
+                                    <p className="text-sm text-green-600 dark:text-green-500 mt-1">
+                                      {iosAscFile.fileName} •{" "}
+                                      {(iosAscFile.fileSize / 1024).toFixed(2)}{" "}
+                                      KB
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="contained-action-card__actions">
+                                {iosAscFile && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void handleFileDownload(
+                                        iosAscFile._id,
+                                        "Connect API key",
+                                      )
+                                    }
+                                    className="p-2 text-green-700 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/20 rounded-lg transition-colors"
+                                    title={"Download file"}
+                                  >
+                                    <Download className="w-4 h-4" />
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => void handleIosAscFileDelete()}
+                                  className="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-colors"
+                                  title={"Delete file"}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="relative">
+                              <input
+                                type="file"
+                                accept=".p8"
+                                onChange={(e) => void handleIosAscFileUpload(e)}
+                                className="hidden"
+                                id="ios-asc-file-upload"
+                                disabled={uploadingIosAsc}
+                              />
+                              <label
+                                htmlFor="ios-asc-file-upload"
+                                className={`flex items-center justify-center gap-2 w-full p-4 border-2 border-dashed rounded-lg transition-colors cursor-pointer ${
+                                  uploadingIosAsc
+                                    ? "border-muted bg-muted/20 cursor-not-allowed"
+                                    : "border-border hover:border-primary hover:bg-primary/5"
+                                }`}
+                              >
+                                <Upload className="w-5 h-5" />
+                                <span className="text-sm font-medium">
+                                  {uploadingIosAsc
+                                    ? "Uploading..."
+                                    : "Click to upload Connect API .p8 file"}
+                                </span>
+                              </label>
+                            </div>
+                            <p className="text-sm text-muted-foreground mt-2">
+                              {
+                                "Upload only after you've generated the Team Key (or Individual Key) under App Store Connect API — uploading the In-App Purchase key here will result in 401 errors during sync."
+                              }
+                            </p>
+                          </>
+                        )}
+                      </div>
+
+                      {/* Inline setup guide — sits with the Connect API
                         .p8 upload so the operator sees the steps right
                         next to the slot that uses them. Hidden once
                         the .p8 is uploaded. */}
-                    {!iosAscFileUploaded && !hasIosAscFile && (
-                      <div className="mt-4 pt-4 border-t border-border/60">
-                        <div className="flex items-center gap-2 mb-2">
-                          <Info className="w-4 h-4 text-muted-foreground" />
-                          <span className="text-sm font-medium">
-                            {"How to get your Connect API .p8 file:"}
-                          </span>
-                        </div>
-                        <ol className="text-sm text-muted-foreground space-y-1 list-decimal list-inside">
-                          <li>
-                            {
-                              "Go to App Store Connect → Users and Access → Integrations → App Store Connect API"
-                            }
-                          </li>
-                          <li>
-                            {
-                              "Pick the Team Keys tab (or Individual Keys for a personal key)"
-                            }
-                          </li>
-                          <li>
-                            {
-                              "Click '+' / 'Generate API Key' and assign at least the 'App Manager' role so the key can list and modify in-app purchases"
-                            }
-                          </li>
-                          <li>
-                            {
-                              "Download the .p8 file (can only be downloaded once)"
-                            }
-                          </li>
-                          <li>
-                            {
-                              "Copy the Issuer ID at the top of the page and the Key ID next to your new key — these are different from the Server API ones"
-                            }
-                          </li>
-                        </ol>
-                        <div className="flex items-center gap-2 mt-2">
-                          <a
-                            href="https://developer.apple.com/documentation/appstoreconnectapi/creating_api_keys_for_app_store_connect_api"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
-                          >
-                            {"Apple docs"}
-                            <FileText className="w-3 h-3" />
-                          </a>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="pt-4 border-t border-border/60">
-                    <label className="block text-sm font-medium mb-2">
-                      {"App Review screenshot"}
-                    </label>
-                    <p className="text-sm text-muted-foreground mb-3">
-                      {
-                        "Upload one flattened PNG (no alpha) or JPEG (up to 10 MB) whose dimensions match a screenshot size your app supports. IAPKit reuses this project-level image for each eligible iOS in-app purchase and subscription during Push Sync; Apple validates the app-specific dimensions while processing the asset. Apple still requires first-of-type products to be submitted with an app version; those rows are reported as manual follow-up instead of a failed sync."
-                      }
-                    </p>
-
-                    {hasIosReviewScreenshot ? (
-                      <div className="contained-action-card p-3 bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 rounded-lg">
-                        <div className="contained-action-card__content">
-                          <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-500" />
-                          <div className="contained-action-card__text">
-                            <span className="text-sm text-green-700 dark:text-green-400">
-                              {"App Review screenshot configured"}
+                      {!iosAscFileUploaded && !hasIosAscFile && (
+                        <div className="mt-4 pt-4 border-t border-border/60">
+                          <div className="flex items-center gap-2 mb-2">
+                            <Info className="w-4 h-4 text-muted-foreground" />
+                            <span className="text-sm font-medium">
+                              {"How to get your Connect API .p8 file:"}
                             </span>
-                            {iosReviewScreenshot && (
-                              <p className="text-sm text-green-600 dark:text-green-500 mt-1">
-                                {iosReviewScreenshot.fileName} •{" "}
-                                {(
-                                  iosReviewScreenshot.fileSize /
-                                  (1024 * 1024)
-                                ).toFixed(2)}{" "}
-                                MB
-                              </p>
-                            )}
+                          </div>
+                          <ol className="text-sm text-muted-foreground space-y-1 list-decimal list-inside">
+                            <li>
+                              {
+                                "Go to App Store Connect → Users and Access → Integrations → App Store Connect API"
+                              }
+                            </li>
+                            <li>
+                              {
+                                "Pick the Team Keys tab (or Individual Keys for a personal key)"
+                              }
+                            </li>
+                            <li>
+                              {
+                                "Click '+' / 'Generate API Key' and assign at least the 'App Manager' role so the key can list and modify in-app purchases"
+                              }
+                            </li>
+                            <li>
+                              {
+                                "Download the .p8 file (can only be downloaded once)"
+                              }
+                            </li>
+                            <li>
+                              {
+                                "Copy the Issuer ID at the top of the page and the Key ID next to your new key — these are different from the Server API ones"
+                              }
+                            </li>
+                          </ol>
+                          <div className="flex items-center gap-2 mt-2">
+                            <a
+                              href="https://developer.apple.com/documentation/appstoreconnectapi/creating_api_keys_for_app_store_connect_api"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
+                            >
+                              {"Apple docs"}
+                              <FileText className="w-3 h-3" />
+                            </a>
                           </div>
                         </div>
-                        <div className="contained-action-card__actions">
-                          {iosReviewScreenshot && (
+                      )}
+                    </div>
+
+                    <div className="pt-4 border-t border-border/60">
+                      <label className="block text-sm font-medium mb-2">
+                        {"App Review screenshot"}
+                      </label>
+                      <p className="text-sm text-muted-foreground mb-3">
+                        {
+                          "Upload one flattened PNG (no alpha) or JPEG (up to 10 MB) whose dimensions match a screenshot size your app supports. IAPKit reuses this project-level image for each eligible iOS in-app purchase and subscription during Push Sync; Apple validates the app-specific dimensions while processing the asset. Apple still requires first-of-type products to be submitted with an app version; those rows are reported as manual follow-up instead of a failed sync."
+                        }
+                      </p>
+
+                      {hasIosReviewScreenshot ? (
+                        <div className="contained-action-card p-3 bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 rounded-lg">
+                          <div className="contained-action-card__content">
+                            <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-500" />
+                            <div className="contained-action-card__text">
+                              <span className="text-sm text-green-700 dark:text-green-400">
+                                {"App Review screenshot configured"}
+                              </span>
+                              {iosReviewScreenshot && (
+                                <p className="text-sm text-green-600 dark:text-green-500 mt-1">
+                                  {iosReviewScreenshot.fileName} •{" "}
+                                  {(
+                                    iosReviewScreenshot.fileSize /
+                                    (1024 * 1024)
+                                  ).toFixed(2)}{" "}
+                                  MB
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                          <div className="contained-action-card__actions">
+                            {iosReviewScreenshot && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleFileDownload(
+                                    iosReviewScreenshot._id,
+                                    "App Review screenshot",
+                                  )
+                                }
+                                className="p-2 text-green-700 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/20 rounded-lg transition-colors"
+                                title={"Download screenshot"}
+                                aria-label={"Download App Review screenshot"}
+                              >
+                                <Download className="w-4 h-4" />
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() =>
-                                void handleFileDownload(
-                                  iosReviewScreenshot._id,
-                                  "App Review screenshot",
-                                )
+                                void handleIosReviewScreenshotDelete()
                               }
-                              className="p-2 text-green-700 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/20 rounded-lg transition-colors"
-                              title={"Download screenshot"}
-                              aria-label={"Download App Review screenshot"}
+                              className="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-colors"
+                              title={"Remove stored screenshot from IAPKit"}
+                              aria-label={"Remove stored App Review screenshot"}
                             >
-                              <Download className="w-4 h-4" />
+                              <Trash2 className="w-4 h-4" />
                             </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void handleIosReviewScreenshotDelete()
-                            }
-                            className="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-colors"
-                            title={"Remove stored screenshot from IAPKit"}
-                            aria-label={"Remove stored App Review screenshot"}
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          </div>
                         </div>
-                      </div>
-                    ) : null}
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,.png,.jpg,.jpeg"
-                      onChange={(event) =>
-                        void handleIosReviewScreenshotUpload(event)
-                      }
-                      className="sr-only"
-                      id="ios-review-screenshot-upload"
-                      disabled={uploadingIosReviewScreenshot}
-                    />
-                    <label
-                      htmlFor="ios-review-screenshot-upload"
-                      aria-disabled={uploadingIosReviewScreenshot}
-                      className={`mt-3 flex items-center justify-center gap-2 w-full p-4 border-2 border-dashed rounded-lg transition-colors cursor-pointer ${
-                        uploadingIosReviewScreenshot
-                          ? "border-muted bg-muted/20 cursor-not-allowed"
-                          : "border-border hover:border-primary hover:bg-primary/5"
-                      }`}
-                    >
-                      <Upload className="w-5 h-5" />
-                      <span className="text-sm font-medium">
-                        {uploadingIosReviewScreenshot
-                          ? "Uploading..."
-                          : hasIosReviewScreenshot
-                            ? "Replace stored screenshot"
-                            : "Click to upload PNG or JPEG"}
-                      </span>
-                    </label>
+                      ) : null}
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,.png,.jpg,.jpeg"
+                        onChange={(event) =>
+                          void handleIosReviewScreenshotUpload(event)
+                        }
+                        className="sr-only"
+                        id="ios-review-screenshot-upload"
+                        disabled={uploadingIosReviewScreenshot}
+                      />
+                      <label
+                        htmlFor="ios-review-screenshot-upload"
+                        aria-disabled={uploadingIosReviewScreenshot}
+                        className={`mt-3 flex items-center justify-center gap-2 w-full p-4 border-2 border-dashed rounded-lg transition-colors cursor-pointer ${
+                          uploadingIosReviewScreenshot
+                            ? "border-muted bg-muted/20 cursor-not-allowed"
+                            : "border-border hover:border-primary hover:bg-primary/5"
+                        }`}
+                      >
+                        <Upload className="w-5 h-5" />
+                        <span className="text-sm font-medium">
+                          {uploadingIosReviewScreenshot
+                            ? "Uploading..."
+                            : hasIosReviewScreenshot
+                              ? "Replace stored screenshot"
+                              : "Click to upload PNG or JPEG"}
+                        </span>
+                      </label>
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {/* Android Configuration — package name + service-account JSON
+              {/* Android Configuration — package name + service-account JSON
               + Horizon (Quest / VR) toggle all live here so Android-only
               configuration is self-contained. */}
-            {showAndroidSection && (
-              <div className="bg-card rounded-lg border border-border p-6">
-                <div className="flex items-center gap-2 mb-4">
-                  <Smartphone className="w-5 h-5" />
-                  <h3 className="font-semibold text-lg">
-                    {"Android Configuration"}
-                  </h3>
-                </div>
+              {showAndroidSection && (
+                <div className="bg-card rounded-lg border border-border p-6">
+                  <div className="flex items-center gap-2 mb-4">
+                    <Smartphone className="w-5 h-5" />
+                    <h3 className="font-semibold text-lg">
+                      {"Android Configuration"}
+                    </h3>
+                  </div>
 
-                <div className="space-y-4">
-                  {/* Android package name — submitted via the parent
+                  <div className="space-y-4">
+                    {/* Android package name — submitted via the parent
                     form's metadata save. The JSON file upload below is
                     a separate flow. */}
-                  <div>
-                    <label
-                      htmlFor="android-package-name"
-                      className="block text-sm font-medium mb-2"
-                    >
-                      {"Android package name"}{" "}
-                      <span className="text-destructive" aria-hidden="true">
-                        *
-                      </span>
-                      <span className="sr-only">{"Required"}</span>
-                    </label>
-                    <input
-                      id="android-package-name"
-                      type="text"
-                      value={androidPackageName}
-                      onChange={(event) =>
-                        setAndroidPackageName(event.target.value)
-                      }
-                      className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:bg-muted/40"
-                      placeholder="com.example.app"
-                      spellCheck={false}
-                      aria-invalid={!isAndroidPackageValid}
-                    />
-                    <p className="text-sm text-muted-foreground mt-1">
-                      {
-                        "Package names are case-sensitive. Use the exact value from the Google Play Console (e.g., com.example.app)."
-                      }
-                    </p>
-                    {originalAndroidPackageName && (
+                    <div>
+                      <label
+                        htmlFor="android-package-name"
+                        className="block text-sm font-medium mb-2"
+                      >
+                        {"Android package name"}{" "}
+                        <span className="text-destructive" aria-hidden="true">
+                          *
+                        </span>
+                        <span className="sr-only">{"Required"}</span>
+                      </label>
+                      <input
+                        id="android-package-name"
+                        type="text"
+                        value={androidPackageName}
+                        onChange={(event) =>
+                          setAndroidPackageName(event.target.value)
+                        }
+                        className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:bg-muted/40"
+                        placeholder="com.example.app"
+                        spellCheck={false}
+                        aria-invalid={!isAndroidPackageValid}
+                      />
                       <p className="text-sm text-muted-foreground mt-1">
                         {
-                          "You can correct capitalization, but changing to a different package name requires a new project."
+                          "Package names are case-sensitive. Use the exact value from the Google Play Console (e.g., com.example.app)."
                         }
                       </p>
-                    )}
-                    {!isAndroidPackageFormatValid && (
-                      <p className="text-sm text-destructive mt-1">
-                        {"Enter a valid Android package name."}
-                      </p>
-                    )}
-                    {isAndroidPackageFormatValid &&
-                      !isAndroidPackageIdentityValid && (
-                        <p className="text-sm text-destructive mt-1">
+                      {originalAndroidPackageName && (
+                        <p className="text-sm text-muted-foreground mt-1">
                           {
-                            "A saved Android package name can only be updated to correct capitalization."
+                            "You can correct capitalization, but changing to a different package name requires a new project."
                           }
                         </p>
                       )}
-                  </div>
-
-                  <div className="pt-4 border-t border-border/60">
-                    <label className="block text-sm font-medium mb-2">
-                      {"Google Service Account (JSON)"}
-                    </label>
-                    <input
-                      type="file"
-                      accept=".json"
-                      onChange={(event) => void handleAndroidFileUpload(event)}
-                      className="peer sr-only"
-                      id="android-file-upload"
-                      disabled={uploadingAndroid}
-                    />
-                    <div className="rounded-lg peer-focus-visible:ring-2 peer-focus-visible:ring-primary">
-                      {androidFileUploaded || hasAndroidFile ? (
-                        <div className="space-y-2">
-                          <div className="contained-action-card p-3 bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 rounded-lg">
-                            <div className="contained-action-card__content">
-                              <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-500" />
-                              <div className="contained-action-card__text">
-                                <span className="text-sm text-green-700 dark:text-green-400">
-                                  {"Service account file uploaded successfully"}
-                                </span>
-                                {androidFile && (
-                                  <p className="text-sm text-green-600 dark:text-green-500 mt-1">
-                                    {androidFile.fileName} •{" "}
-                                    {(androidFile.fileSize / 1024).toFixed(2)}{" "}
-                                    KB
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-                            <div className="contained-action-card__actions">
-                              {androidFile && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    void handleFileDownload(
-                                      androidFile._id,
-                                      "Service account JSON",
-                                    )
-                                  }
-                                  className="p-2 text-green-700 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/20 rounded-lg transition-colors"
-                                  title={"Download file"}
-                                >
-                                  <Download className="w-4 h-4" />
-                                </button>
-                              )}
-                              <label
-                                htmlFor="android-file-upload"
-                                className={`flex cursor-pointer items-center gap-1 rounded-lg p-2 text-green-700 transition-colors hover:bg-green-100 dark:text-green-400 dark:hover:bg-green-900/20 ${
-                                  uploadingAndroid
-                                    ? "cursor-not-allowed opacity-60"
-                                    : ""
-                                }`}
-                                title={"Replace JSON file"}
-                                aria-disabled={uploadingAndroid}
-                              >
-                                <Upload className="w-4 h-4" />
-                                <span className="sr-only">
-                                  {"Replace service account JSON"}
-                                </span>
-                              </label>
-                              <button
-                                type="button"
-                                onClick={() => void handleAndroidFileDelete()}
-                                className="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-colors"
-                                title={"Delete file"}
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      ) : (
-                        <>
-                          <div className="relative">
-                            <label
-                              htmlFor="android-file-upload"
-                              className={`flex items-center justify-center gap-2 w-full p-4 border-2 border-dashed rounded-lg transition-colors cursor-pointer ${
-                                uploadingAndroid
-                                  ? "border-muted bg-muted/20 cursor-not-allowed"
-                                  : "border-border hover:border-primary hover:bg-primary/5"
-                              }`}
-                            >
-                              <Upload className="w-5 h-5" />
-                              <span className="text-sm font-medium">
-                                {uploadingAndroid
-                                  ? "Uploading..."
-                                  : "Click to upload JSON file"}
-                              </span>
-                            </label>
-                          </div>
-                          <p className="text-sm text-muted-foreground mt-2">
-                            {
-                              "Required for validating Google Play purchases. Use minimum permissions principle."
-                            }
-                          </p>
-                        </>
+                      {!isAndroidPackageFormatValid && (
+                        <p className="text-sm text-destructive mt-1">
+                          {"Enter a valid Android package name."}
+                        </p>
                       )}
-                    </div>
-                  </div>
-
-                  {/* Android Setup Guide */}
-                  <div className="pt-4 border-t">
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-2">
-                        <Info className="w-4 h-4 text-muted-foreground" />
-                        <span className="text-sm font-medium">
-                          {"Setup Guide:"}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setShowAndroidGuide(true)}
-                        className="p-1 hover:bg-muted rounded-lg transition-colors"
-                        title={"View Guide"}
-                      >
-                        <HelpCircle className="w-4 h-4 text-primary" />
-                      </button>
-                    </div>
-                    <ol className="text-sm text-muted-foreground space-y-1 list-decimal list-inside">
-                      <li>
-                        {"In the Google Cloud Console go to Service Accounts"}
-                      </li>
-                      <li>
-                        {"Click Create service account and follow the steps"}
-                      </li>
-                      <li>
-                        {
-                          "Go to the Users & Permissions page on the Google Play Console"
-                        }
-                      </li>
-                      <li>{"Click Invite new users"}</li>
-                      <li>
-                        {
-                          "Put an email address for your service account in the email address field and grant the necessary rights:"
-                        }
-                        <div className="ml-4 mt-1 space-y-0.5">
-                          <div>
+                      {isAndroidPackageFormatValid &&
+                        !isAndroidPackageIdentityValid && (
+                          <p className="text-sm text-destructive mt-1">
                             {
-                              "• View financial data, orders, and cancellation survey responses"
-                            }
-                          </div>
-                          <div>{"• Manage orders and subscriptions"}</div>
-                        </div>
-                      </li>
-                      <li>{"Click Invite user"}</li>
-                    </ol>
-                    <div className="flex items-center gap-2 mt-2">
-                      <button
-                        type="button"
-                        onClick={() => setShowAndroidGuide(true)}
-                        className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
-                      >
-                        {"View Screenshots"}
-                        <HelpCircle className="w-3 h-3" />
-                      </button>
-                      <span className="text-sm text-muted-foreground">•</span>
-                      <a
-                        href="https://developers.google.com/android-publisher/getting_started#using_a_service_account"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
-                      >
-                        {"Learn more"}
-                        <FileText className="w-3 h-3" />
-                      </a>
-                    </div>
-                  </div>
-
-                  {/* Meta Horizon subsection — same card as Android because
-                    the client SDK is Google-Play-Billing-compatible, but
-                    verification goes through Meta's Graph API with its
-                    own App ID + Access Token pair. Gated by a checkbox
-                    so Android-only projects aren't cluttered. */}
-                  <div className="pt-4 border-t">
-                    <label className="flex items-start gap-3 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        className="mt-1 h-4 w-4 rounded border-border text-primary focus:ring-primary"
-                        checked={horizonEnabled}
-                        onChange={(e) => setHorizonEnabled(e.target.checked)}
-                      />
-                      <span className="flex-1">
-                        <span className="text-sm font-medium block">
-                          {"Enable Meta Horizon (Quest / VR)"}
-                        </span>
-                        <span className="text-sm text-muted-foreground block mt-1 wrap-break-word">
-                          {
-                            "Meta's billing SDK is Google-Play-compatible, but server verification goes through the Meta Graph API with its own credentials."
-                          }
-                        </span>
-                      </span>
-                    </label>
-
-                    {horizonEnabled && (
-                      <div className="mt-4 space-y-4 pl-7">
-                        <div>
-                          <label
-                            htmlFor="horizon-app-id"
-                            className="block text-sm font-medium mb-2"
-                          >
-                            {"Meta App ID"}
-                          </label>
-                          <input
-                            id="horizon-app-id"
-                            type="text"
-                            inputMode="numeric"
-                            autoComplete="off"
-                            placeholder="123456789012345"
-                            value={horizonAppId}
-                            onChange={(e) => setHorizonAppId(e.target.value)}
-                            className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-                          />
-                          <p className="text-sm text-muted-foreground mt-1 wrap-break-word">
-                            {
-                              "Numeric ID from the Meta Developer Dashboard (6–20 digits)."
-                            }
-                          </p>
-                          {!horizonAppIdValid &&
-                            trimmedHorizonAppId.length > 0 && (
-                              <p className="text-sm text-red-500 mt-1">
-                                {
-                                  "App ID must be a numeric string (6–20 digits)."
-                                }
-                              </p>
-                            )}
-                        </div>
-
-                        <div>
-                          <label
-                            htmlFor="horizon-app-secret"
-                            className="block text-sm font-medium mb-2"
-                          >
-                            {"App Secret"}
-                          </label>
-                          {hasHorizonAppSecretConfigured &&
-                          !isReplacingHorizonAppSecret ? (
-                            // Secret already on file. Server never echoes
-                            // it back, so instead of rendering an empty
-                            // password input (which would imply "clear"
-                            // semantics) show a "configured" affordance
-                            // with a Replace button.
-                            <div className="flex items-center justify-between p-3 bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 rounded-lg">
-                              <div className="flex items-center gap-2">
-                                <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-500" />
-                                <span className="text-sm text-green-700 dark:text-green-400">
-                                  {"App Secret configured"}
-                                </span>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setIsReplacingHorizonAppSecret(true);
-                                  setHorizonAppSecret("");
-                                }}
-                                className="px-3 py-1 text-sm font-medium text-primary hover:bg-primary/10 rounded transition-colors"
-                              >
-                                {"Replace"}
-                              </button>
-                            </div>
-                          ) : (
-                            <input
-                              id="horizon-app-secret"
-                              type="password"
-                              autoComplete="off"
-                              spellCheck={false}
-                              placeholder="••••••••••••••••••••••••••••••••"
-                              value={horizonAppSecret}
-                              onChange={(e) =>
-                                setHorizonAppSecret(e.target.value)
-                              }
-                              className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary"
-                            />
-                          )}
-                          <p className="text-sm text-muted-foreground mt-1 wrap-break-word">
-                            {
-                              "App Secret from the Meta Developer Dashboard. The IAPKit server combines it with the App ID as OC|APP_ID|APP_SECRET for each verify call — treat it like a password."
-                            }
-                          </p>
-                          {!horizonAppSecretValid &&
-                            trimmedHorizonAppSecret.length > 0 && (
-                              <p className="text-sm text-red-500 mt-1">
-                                {
-                                  "App Secret looks malformed (expected 16–2048 characters)."
-                                }
-                              </p>
-                            )}
-                        </div>
-
-                        <a
-                          href="https://developers.meta.com/horizon/resources/publish-iap-overview/"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
-                        >
-                          {"Meta billing docs"}
-                          <FileText className="w-3 h-3" />
-                        </a>
-                      </div>
-                    )}
-
-                    {/* Save button only renders when there's actually
-                     * something to save: either the user has Horizon
-                     * checked (saving config), or they unchecked a
-                     * previously-enabled toggle (persisting the
-                     * disable). When the project never had Horizon and
-                     * the toggle is off, the button is meaningless and
-                     * hidden — the unchecked toggle alone is the
-                     * "disabled" state, no extra click required. */}
-                    {(horizonEnabled || originalHorizonEnabled) && (
-                      <div className="mt-4 flex justify-end">
-                        <button
-                          type="button"
-                          onClick={() => void handleHorizonSubmit()}
-                          disabled={disableSaveHorizon}
-                          className="px-4 py-2 rounded-lg text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                        >
-                          {savingHorizon
-                            ? "Saving…"
-                            : horizonEnabled
-                              ? "Save Horizon config"
-                              : "Save changes"}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="pt-4 border-t">
-                    <label className="flex items-start gap-3 cursor-pointer select-none mb-4">
-                      <input
-                        type="checkbox"
-                        className="mt-1 h-4 w-4 rounded border-border text-primary focus:ring-primary"
-                        checked={amazonSandboxEnabled}
-                        onChange={(event) =>
-                          setAmazonSandboxEnabled(event.target.checked)
-                        }
-                      />
-                      <span className="flex-1">
-                        <span className="text-sm font-medium block">
-                          {"Allow Amazon App Tester / RVS Cloud Sandbox"}
-                        </span>
-                        <span className="text-sm text-muted-foreground block mt-1 wrap-break-word">
-                          {
-                            "Enable only for App Tester receipts. Cloud Sandbox does not prove production validity."
-                          }
-                        </span>
-                      </span>
-                    </label>
-
-                    <div>
-                      <label
-                        htmlFor="amazon-shared-secret"
-                        className="block text-sm font-medium mb-2"
-                      >
-                        {"Amazon RVS Shared Secret"}
-                      </label>
-                      {hasAmazonSharedSecretConfigured &&
-                      !isReplacingAmazonSharedSecret ? (
-                        <div className="flex items-center justify-between p-3 bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 rounded-lg">
-                          <div className="flex items-center gap-2">
-                            <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-500" />
-                            <span className="text-sm text-green-700 dark:text-green-400">
-                              {"Configured"}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setIsReplacingAmazonSharedSecret(true);
-                                setAmazonSharedSecret("");
-                              }}
-                              disabled={savingAmazon}
-                              className="px-3 py-1 text-sm font-medium text-primary hover:bg-primary/10 disabled:opacity-50 disabled:cursor-not-allowed rounded transition-colors"
-                            >
-                              {"Replace"}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleAmazonClear()}
-                              disabled={savingAmazon}
-                              className="px-3 py-1 text-sm font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 disabled:opacity-50 disabled:cursor-not-allowed rounded transition-colors"
-                            >
-                              {"Remove"}
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <input
-                          id="amazon-shared-secret"
-                          type="password"
-                          autoComplete="off"
-                          spellCheck={false}
-                          placeholder="Amazon RVS shared secret"
-                          value={amazonSharedSecret}
-                          onChange={(e) =>
-                            setAmazonSharedSecret(e.target.value)
-                          }
-                          onKeyDown={(event) => {
-                            if (event.key === "Enter") {
-                              event.preventDefault();
-                              void handleAmazonSubmit();
-                            }
-                          }}
-                          className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary"
-                        />
-                      )}
-                      <p className="text-sm text-muted-foreground mt-1 wrap-break-word">
-                        {
-                          "Required for production and LAT. App Tester does not use this secret."
-                        }
-                      </p>
-                      {!amazonSharedSecretValid &&
-                        trimmedAmazonSharedSecret.length > 0 && (
-                          <p className="text-sm text-red-500 mt-1">
-                            {
-                              "Shared Secret must be 1–2048 characters after trimming."
+                              "A saved Android package name can only be updated to correct capitalization."
                             }
                           </p>
                         )}
                     </div>
 
-                    <div className="mt-4">
-                      <label
-                        htmlFor="amazon-rtn-topic"
-                        className="mb-2 block text-sm font-medium"
-                      >
-                        Amazon RTN topic ARN (beta, optional)
+                    <div className="pt-4 border-t border-border/60">
+                      <label className="block text-sm font-medium mb-2">
+                        {"Google Service Account (JSON)"}
                       </label>
                       <input
-                        id="amazon-rtn-topic"
-                        value={amazonRtnTopicArn}
+                        type="file"
+                        accept=".json"
                         onChange={(event) =>
-                          setAmazonRtnTopicArn(event.target.value)
+                          void handleAndroidFileUpload(event)
                         }
-                        placeholder="arn:aws:sns:us-east-1:123456789012:AmazonIAP"
-                        autoComplete="off"
-                        spellCheck={false}
-                        className="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm"
+                        className="peer sr-only"
+                        id="android-file-upload"
+                        disabled={uploadingAndroid}
                       />
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        Use the topic from Amazon Developer Console and
-                        subscribe the store lifecycle URL from Webhooks. Leave
-                        blank to disable notifications only; RVS verification
-                        and rechecks still update subscription state.
-                      </p>
-                      <a
-                        href="/docs/verification/amazon"
-                        className="mt-2 inline-block text-sm text-primary underline"
-                      >
-                        Amazon beta setup and testing limits
-                      </a>
+                      <div className="rounded-lg peer-focus-visible:ring-2 peer-focus-visible:ring-primary">
+                        {androidFileUploaded || hasAndroidFile ? (
+                          <div className="space-y-2">
+                            <div className="contained-action-card p-3 bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 rounded-lg">
+                              <div className="contained-action-card__content">
+                                <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-500" />
+                                <div className="contained-action-card__text">
+                                  <span className="text-sm text-green-700 dark:text-green-400">
+                                    {
+                                      "Service account file uploaded successfully"
+                                    }
+                                  </span>
+                                  {androidFile && (
+                                    <p className="text-sm text-green-600 dark:text-green-500 mt-1">
+                                      {androidFile.fileName} •{" "}
+                                      {(androidFile.fileSize / 1024).toFixed(2)}{" "}
+                                      KB
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="contained-action-card__actions">
+                                {androidFile && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void handleFileDownload(
+                                        androidFile._id,
+                                        "Service account JSON",
+                                      )
+                                    }
+                                    className="p-2 text-green-700 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/20 rounded-lg transition-colors"
+                                    title={"Download file"}
+                                  >
+                                    <Download className="w-4 h-4" />
+                                  </button>
+                                )}
+                                <label
+                                  htmlFor="android-file-upload"
+                                  className={`flex cursor-pointer items-center gap-1 rounded-lg p-2 text-green-700 transition-colors hover:bg-green-100 dark:text-green-400 dark:hover:bg-green-900/20 ${
+                                    uploadingAndroid
+                                      ? "cursor-not-allowed opacity-60"
+                                      : ""
+                                  }`}
+                                  title={"Replace JSON file"}
+                                  aria-disabled={uploadingAndroid}
+                                >
+                                  <Upload className="w-4 h-4" />
+                                  <span className="sr-only">
+                                    {"Replace service account JSON"}
+                                  </span>
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleAndroidFileDelete()}
+                                  className="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-colors"
+                                  title={"Delete file"}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="relative">
+                              <label
+                                htmlFor="android-file-upload"
+                                className={`flex items-center justify-center gap-2 w-full p-4 border-2 border-dashed rounded-lg transition-colors cursor-pointer ${
+                                  uploadingAndroid
+                                    ? "border-muted bg-muted/20 cursor-not-allowed"
+                                    : "border-border hover:border-primary hover:bg-primary/5"
+                                }`}
+                              >
+                                <Upload className="w-5 h-5" />
+                                <span className="text-sm font-medium">
+                                  {uploadingAndroid
+                                    ? "Uploading..."
+                                    : "Click to upload JSON file"}
+                                </span>
+                              </label>
+                            </div>
+                            <p className="text-sm text-muted-foreground mt-2">
+                              {
+                                "Required for validating Google Play purchases. Use minimum permissions principle."
+                              }
+                            </p>
+                          </>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="mt-3 flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() => void handleAmazonSubmit()}
-                        disabled={disableSaveAmazon}
-                        className="px-4 py-2 rounded-lg text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                      >
-                        {savingAmazon ? "Saving…" : "Save Amazon config"}
-                      </button>
+                    {/* Android Setup Guide */}
+                    <div className="pt-4 border-t">
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center gap-2">
+                          <Info className="w-4 h-4 text-muted-foreground" />
+                          <span className="text-sm font-medium">
+                            {"Setup Guide:"}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setShowAndroidGuide(true)}
+                          className="p-1 hover:bg-muted rounded-lg transition-colors"
+                          title={"View Guide"}
+                        >
+                          <HelpCircle className="w-4 h-4 text-primary" />
+                        </button>
+                      </div>
+                      <ol className="text-sm text-muted-foreground space-y-1 list-decimal list-inside">
+                        <li>
+                          {"In the Google Cloud Console go to Service Accounts"}
+                        </li>
+                        <li>
+                          {"Click Create service account and follow the steps"}
+                        </li>
+                        <li>
+                          {
+                            "Go to the Users & Permissions page on the Google Play Console"
+                          }
+                        </li>
+                        <li>{"Click Invite new users"}</li>
+                        <li>
+                          {
+                            "Put an email address for your service account in the email address field and grant the necessary rights:"
+                          }
+                          <div className="ml-4 mt-1 space-y-0.5">
+                            <div>
+                              {
+                                "• View financial data, orders, and cancellation survey responses"
+                              }
+                            </div>
+                            <div>{"• Manage orders and subscriptions"}</div>
+                          </div>
+                        </li>
+                        <li>{"Click Invite user"}</li>
+                      </ol>
+                      <div className="flex items-center gap-2 mt-2">
+                        <button
+                          type="button"
+                          onClick={() => setShowAndroidGuide(true)}
+                          className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
+                        >
+                          {"View Screenshots"}
+                          <HelpCircle className="w-3 h-3" />
+                        </button>
+                        <span className="text-sm text-muted-foreground">•</span>
+                        <a
+                          href="https://developers.google.com/android-publisher/getting_started#using_a_service_account"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
+                        >
+                          {"Learn more"}
+                          <FileText className="w-3 h-3" />
+                        </a>
+                      </div>
+                    </div>
+
+                    {/* Meta Horizon subsection — same card as Android because
+                    the client SDK is Google-Play-Billing-compatible, but
+                    verification goes through Meta's Graph API with its
+                    own App ID + Access Token pair. Gated by a checkbox
+                    so Android-only projects aren't cluttered. */}
+                    <div className="pt-4 border-t">
+                      <label className="flex items-start gap-3 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          className="mt-1 h-4 w-4 rounded border-border text-primary focus:ring-primary"
+                          checked={horizonEnabled}
+                          onChange={(e) => setHorizonEnabled(e.target.checked)}
+                        />
+                        <span className="flex-1">
+                          <span className="text-sm font-medium block">
+                            {"Enable Meta Horizon (Quest / VR)"}
+                          </span>
+                          <span className="text-sm text-muted-foreground block mt-1 wrap-break-word">
+                            {
+                              "Meta's billing SDK is Google-Play-compatible, but server verification goes through the Meta Graph API with its own credentials."
+                            }
+                          </span>
+                        </span>
+                      </label>
+
+                      {horizonEnabled && (
+                        <div className="mt-4 space-y-4 pl-7">
+                          <div>
+                            <label
+                              htmlFor="horizon-app-id"
+                              className="block text-sm font-medium mb-2"
+                            >
+                              {"Meta App ID"}
+                            </label>
+                            <input
+                              id="horizon-app-id"
+                              type="text"
+                              inputMode="numeric"
+                              autoComplete="off"
+                              placeholder="123456789012345"
+                              value={horizonAppId}
+                              onChange={(e) => setHorizonAppId(e.target.value)}
+                              className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                            />
+                            <p className="text-sm text-muted-foreground mt-1 wrap-break-word">
+                              {
+                                "Numeric ID from the Meta Developer Dashboard (6–20 digits)."
+                              }
+                            </p>
+                            {!horizonAppIdValid &&
+                              trimmedHorizonAppId.length > 0 && (
+                                <p className="text-sm text-red-500 mt-1">
+                                  {
+                                    "App ID must be a numeric string (6–20 digits)."
+                                  }
+                                </p>
+                              )}
+                          </div>
+
+                          <div>
+                            <label
+                              htmlFor="horizon-app-secret"
+                              className="block text-sm font-medium mb-2"
+                            >
+                              {"App Secret"}
+                            </label>
+                            {hasHorizonAppSecretConfigured &&
+                            !isReplacingHorizonAppSecret ? (
+                              // Secret already on file. Server never echoes
+                              // it back, so instead of rendering an empty
+                              // password input (which would imply "clear"
+                              // semantics) show a "configured" affordance
+                              // with a Replace button.
+                              <div className="flex items-center justify-between p-3 bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 rounded-lg">
+                                <div className="flex items-center gap-2">
+                                  <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-500" />
+                                  <span className="text-sm text-green-700 dark:text-green-400">
+                                    {"App Secret configured"}
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setIsReplacingHorizonAppSecret(true);
+                                    setHorizonAppSecret("");
+                                  }}
+                                  className="px-3 py-1 text-sm font-medium text-primary hover:bg-primary/10 rounded transition-colors"
+                                >
+                                  {"Replace"}
+                                </button>
+                              </div>
+                            ) : (
+                              <input
+                                id="horizon-app-secret"
+                                type="password"
+                                autoComplete="off"
+                                spellCheck={false}
+                                placeholder="••••••••••••••••••••••••••••••••"
+                                value={horizonAppSecret}
+                                onChange={(e) =>
+                                  setHorizonAppSecret(e.target.value)
+                                }
+                                className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary"
+                              />
+                            )}
+                            <p className="text-sm text-muted-foreground mt-1 wrap-break-word">
+                              {
+                                "App Secret from the Meta Developer Dashboard. The IAPKit server combines it with the App ID as OC|APP_ID|APP_SECRET for each verify call — treat it like a password."
+                              }
+                            </p>
+                            {!horizonAppSecretValid &&
+                              trimmedHorizonAppSecret.length > 0 && (
+                                <p className="text-sm text-red-500 mt-1">
+                                  {
+                                    "App Secret looks malformed (expected 16–2048 characters)."
+                                  }
+                                </p>
+                              )}
+                          </div>
+
+                          <a
+                            href="https://developers.meta.com/horizon/resources/publish-iap-overview/"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
+                          >
+                            {"Meta billing docs"}
+                            <FileText className="w-3 h-3" />
+                          </a>
+                        </div>
+                      )}
+
+                      {/* Save button only renders when there's actually
+                       * something to save: either the user has Horizon
+                       * checked (saving config), or they unchecked a
+                       * previously-enabled toggle (persisting the
+                       * disable). When the project never had Horizon and
+                       * the toggle is off, the button is meaningless and
+                       * hidden — the unchecked toggle alone is the
+                       * "disabled" state, no extra click required. */}
+                      {(horizonEnabled || originalHorizonEnabled) && (
+                        <div className="mt-4 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => void handleHorizonSubmit()}
+                            disabled={disableSaveHorizon}
+                            className="px-4 py-2 rounded-lg text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                          >
+                            {savingHorizon
+                              ? "Saving…"
+                              : horizonEnabled
+                                ? "Save Horizon config"
+                                : "Save changes"}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="pt-4 border-t">
+                      <label className="flex items-start gap-3 cursor-pointer select-none mb-4">
+                        <input
+                          type="checkbox"
+                          className="mt-1 h-4 w-4 rounded border-border text-primary focus:ring-primary"
+                          checked={amazonSandboxEnabled}
+                          onChange={(event) =>
+                            setAmazonSandboxEnabled(event.target.checked)
+                          }
+                        />
+                        <span className="flex-1">
+                          <span className="text-sm font-medium block">
+                            {"Allow Amazon App Tester / RVS Cloud Sandbox"}
+                          </span>
+                          <span className="text-sm text-muted-foreground block mt-1 wrap-break-word">
+                            {
+                              "Enable only for App Tester receipts. Cloud Sandbox does not prove production validity."
+                            }
+                          </span>
+                        </span>
+                      </label>
+
+                      <div>
+                        <label
+                          htmlFor="amazon-shared-secret"
+                          className="block text-sm font-medium mb-2"
+                        >
+                          {"Amazon RVS Shared Secret"}
+                        </label>
+                        {hasAmazonSharedSecretConfigured &&
+                        !isReplacingAmazonSharedSecret ? (
+                          <div className="flex items-center justify-between p-3 bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 rounded-lg">
+                            <div className="flex items-center gap-2">
+                              <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-500" />
+                              <span className="text-sm text-green-700 dark:text-green-400">
+                                {"Configured"}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setIsReplacingAmazonSharedSecret(true);
+                                  setAmazonSharedSecret("");
+                                }}
+                                disabled={savingAmazon}
+                                className="px-3 py-1 text-sm font-medium text-primary hover:bg-primary/10 disabled:opacity-50 disabled:cursor-not-allowed rounded transition-colors"
+                              >
+                                {"Replace"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleAmazonClear()}
+                                disabled={savingAmazon}
+                                className="px-3 py-1 text-sm font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 disabled:opacity-50 disabled:cursor-not-allowed rounded transition-colors"
+                              >
+                                {"Remove"}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <input
+                            id="amazon-shared-secret"
+                            type="password"
+                            autoComplete="off"
+                            spellCheck={false}
+                            placeholder="Amazon RVS shared secret"
+                            value={amazonSharedSecret}
+                            onChange={(e) =>
+                              setAmazonSharedSecret(e.target.value)
+                            }
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter") {
+                                event.preventDefault();
+                                void handleAmazonSubmit();
+                              }
+                            }}
+                            className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary"
+                          />
+                        )}
+                        <p className="text-sm text-muted-foreground mt-1 wrap-break-word">
+                          {
+                            "Required for production and LAT. App Tester does not use this secret."
+                          }
+                        </p>
+                        {!amazonSharedSecretValid &&
+                          trimmedAmazonSharedSecret.length > 0 && (
+                            <p className="text-sm text-red-500 mt-1">
+                              {
+                                "Shared Secret must be 1–2048 characters after trimming."
+                              }
+                            </p>
+                          )}
+                      </div>
+
+                      <div className="mt-4">
+                        <label
+                          htmlFor="amazon-rtn-topic"
+                          className="mb-2 block text-sm font-medium"
+                        >
+                          Amazon RTN topic ARN (beta, optional)
+                        </label>
+                        <input
+                          id="amazon-rtn-topic"
+                          value={amazonRtnTopicArn}
+                          onChange={(event) =>
+                            setAmazonRtnTopicArn(event.target.value)
+                          }
+                          placeholder="arn:aws:sns:us-east-1:123456789012:AmazonIAP"
+                          autoComplete="off"
+                          spellCheck={false}
+                          className="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm"
+                        />
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          Use the topic from Amazon Developer Console and
+                          subscribe the store lifecycle URL from Webhooks. Leave
+                          blank to disable notifications only; RVS verification
+                          and rechecks still update subscription state.
+                        </p>
+                        <a
+                          href="/docs/verification/amazon"
+                          className="mt-2 inline-block text-sm text-primary underline"
+                        >
+                          Amazon beta setup and testing limits
+                        </a>
+                      </div>
+
+                      <div className="mt-3 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => void handleAmazonSubmit()}
+                          disabled={disableSaveAmazon}
+                          className="px-4 py-2 rounded-lg text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        >
+                          {savingAmazon ? "Saving…" : "Save Amazon config"}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
 
-          <div className="flex flex-col gap-3 pt-4 border-t border-border/60 mt-6 md:flex-row md:items-center md:justify-between">
-            <ButtonPrimary
-              type="submit"
-              disabled={disableSaveMetadata}
-              loading={savingMetadata}
-              size="sm"
-            >
-              {"Save identifiers"}
-            </ButtonPrimary>
-          </div>
-        </form>
-      )}
+            <div className="flex flex-col gap-3 pt-4 border-t border-border/60 mt-6 md:flex-row md:items-center md:justify-between">
+              <ButtonPrimary
+                type="submit"
+                disabled={disableSaveMetadata}
+                loading={savingMetadata}
+                size="sm"
+              >
+                {"Save identifiers"}
+              </ButtonPrimary>
+            </div>
+          </form>
+        )}
 
-      {/* Guide Modal for iOS */}
-      <GuideModal
-        isOpen={showIosGuide}
-        onClose={() => setShowIosGuide(false)}
-        title={"How to get your .p8 file:"}
-        images={[
-          {
-            src: "/guides/[IOS] 1. In-App Purchase Key.webp",
-            alt: "In-App Purchase Key location",
-            caption:
-              "Go to App Store Connect → Users and Access → Integrations → In-App Purchase",
-          },
-          {
-            src: "/guides/[IOS] 2. Download In-App Purchase Key.webp",
-            alt: "Download In-App Purchase Key",
-            caption:
-              "Click 'Generate In-App Purchase Key' or '+' button" +
-              " & " +
-              "Enter a name and download the .p8 file (can only be downloaded once)",
-          },
-        ]}
-      />
+        {/* Guide Modal for iOS */}
+        <GuideModal
+          isOpen={showIosGuide}
+          onClose={() => setShowIosGuide(false)}
+          title={"How to get your .p8 file:"}
+          images={[
+            {
+              src: "/guides/[IOS] 1. In-App Purchase Key.webp",
+              alt: "In-App Purchase Key location",
+              caption:
+                "Go to App Store Connect → Users and Access → Integrations → In-App Purchase",
+            },
+            {
+              src: "/guides/[IOS] 2. Download In-App Purchase Key.webp",
+              alt: "Download In-App Purchase Key",
+              caption:
+                "Click 'Generate In-App Purchase Key' or '+' button" +
+                " & " +
+                "Enter a name and download the .p8 file (can only be downloaded once)",
+            },
+          ]}
+        />
 
-      {/* Guide Modal for Android */}
-      <GuideModal
-        isOpen={showAndroidGuide}
-        onClose={() => setShowAndroidGuide(false)}
-        title={"Setup Guide:"}
-        images={[
-          {
-            src: "/guides/[Android] 1. Create JSON Key.webp",
-            alt: "Create JSON Key",
-            caption:
-              "In the Google Cloud Console go to Service Accounts" +
-              " & " +
-              "Click Create service account and follow the steps",
-          },
-          {
-            src: "/guides/[Android] 2. Add Permission when inviting service account.webp",
-            alt: "Add Permission when inviting service account",
-            caption:
-              "Go to the Users & Permissions page on the Google Play Console" +
-              " - " +
-              "Put an email address for your service account in the email address field and grant the necessary rights:",
-          },
-          {
-            src: "/guides/[Android] 3. Invite Service Account.webp",
-            alt: "Invite Service Account",
-            caption: "Click Invite user",
-          },
-        ]}
-      />
+        {/* Guide Modal for Android */}
+        <GuideModal
+          isOpen={showAndroidGuide}
+          onClose={() => setShowAndroidGuide(false)}
+          title={"Setup Guide:"}
+          images={[
+            {
+              src: "/guides/[Android] 1. Create JSON Key.webp",
+              alt: "Create JSON Key",
+              caption:
+                "In the Google Cloud Console go to Service Accounts" +
+                " & " +
+                "Click Create service account and follow the steps",
+            },
+            {
+              src: "/guides/[Android] 2. Add Permission when inviting service account.webp",
+              alt: "Add Permission when inviting service account",
+              caption:
+                "Go to the Users & Permissions page on the Google Play Console" +
+                " - " +
+                "Put an email address for your service account in the email address field and grant the necessary rights:",
+            },
+            {
+              src: "/guides/[Android] 3. Invite Service Account.webp",
+              alt: "Invite Service Account",
+              caption: "Click Invite user",
+            },
+          ]}
+        />
+      </fieldset>
     </div>
   );
 }

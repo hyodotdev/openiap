@@ -7,6 +7,7 @@ import { statsAreCurrent, statsContributionFor } from "../subscriptions/stats";
 import type { Id } from "../_generated/dataModel";
 import { getLink } from "./links";
 import { GRACE_PERIOD_MS, normalizeGitHubLogin } from "./logic";
+import { isOrganizationAdmin } from "../organizations/roles";
 
 const stageValidator = v.union(v.literal("advisory"), v.literal("request"));
 
@@ -329,7 +330,7 @@ export const listRecipients = internalQuery({
       .collect();
     const emails = new Set<string>();
     for (const member of members) {
-      if (member.role === "member") continue;
+      if (!isOrganizationAdmin(member.role)) continue;
       const user = await ctx.db.get(member.userId);
       if (user?.email) emails.add(user.email);
     }

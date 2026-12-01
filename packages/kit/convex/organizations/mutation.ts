@@ -7,6 +7,7 @@ import { revokeMemberGrants } from "../oauth/grants";
 import { SPONSOR_CTA_THRESHOLD } from "../plans";
 import { createError, ErrorCode } from "../utils/errors";
 import { organizationInviteRoleValidator } from "../utils/validation";
+import { isOrganizationAdmin } from "./roles";
 import { RESERVED_ORG_SLUGS } from "./reservedSlugs";
 
 // Helper to generate URL-friendly slug
@@ -373,6 +374,47 @@ export const removeMember = mutation({
         });
       }
     }
+  },
+});
+
+// Owners and admins change anyone's role but their own and an owner's.
+export const updateMemberRole = mutation({
+  args: {
+    organizationId: v.id("organizations"),
+    userId: v.id("users"),
+    role: organizationInviteRoleValidator,
+  },
+  handler: async (ctx, args) => {
+    await assertCliScope(ctx, "admin");
+    const currentUserId = await getAuthUserId(ctx);
+    if (!currentUserId) throw createError(ErrorCode.NOT_AUTHENTICATED);
+    if (currentUserId === args.userId)
+      throw createError(ErrorCode.CANNOT_UPDATE_OWN_ROLE);
+    const currentUserMembership = await ctx.db
+      .query("organizationMembers")
+      .withIndex("by_org_and_user", (q) =>
+        q.eq("organizationId", args.organizationId).eq("userId", currentUserId),
+      )
+      .first();
+    if (
+      !currentUserMembership ||
+      !isOrganizationAdmin(currentUserMembership.role)
+    )
+      throw createError(ErrorCode.INSUFFICIENT_PERMISSIONS);
+    const target = await ctx.db
+      .query("organizationMembers")
+      .withIndex("by_org_and_user", (q) =>
+        q.eq("organizationId", args.organizationId).eq("userId", args.userId),
+      )
+      .first();
+    if (!target) throw createError(ErrorCode.NOT_ORGANIZATION_MEMBER);
+    if (target.role === "owner")
+      throw createError(ErrorCode.INSUFFICIENT_PERMISSIONS);
+    if (target.role === args.role) return;
+    await ctx.db.patch(target._id, { role: args.role, updatedAt: Date.now() });
+    // Connectors this member approved act with admin rights.
+    if (!isOrganizationAdmin(args.role))
+      await revokeMemberGrants(ctx, args.userId, args.organizationId);
   },
 });
 

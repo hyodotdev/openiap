@@ -6,7 +6,11 @@ import {
   deleteProjectWithData,
   resolveOperatorProject,
   resolveProjectByApiKeyFromDb,
+  resolveProjectByIdForCurrentUserFromDb,
 } from "./helpers";
+import { canEditProjects } from "../organizations/roles";
+import { createError, ErrorCode } from "../utils/errors";
+import { isSessionProjectKey } from "../utils/helpers";
 
 export const getProjectByApiKey = internalQuery({
   args: {
@@ -21,7 +25,21 @@ export const getProjectByApiKey = internalQuery({
       args.apiKey,
       args.requiredAccess ?? "client",
     );
-    return resolved?.project ?? null;
+    if (!resolved) return null;
+    // Callers write (verify, ingest, checkout), so a viewer's CLI session may not.
+    if (isSessionProjectKey(args.apiKey)) {
+      const member = await resolveProjectByIdForCurrentUserFromDb(
+        ctx,
+        resolved.project._id,
+      );
+      if (!member || !canEditProjects(member.role)) {
+        throw createError(
+          ErrorCode.INSUFFICIENT_PERMISSIONS,
+          "Viewers cannot verify purchases",
+        );
+      }
+    }
+    return resolved.project;
   },
 });
 

@@ -33,6 +33,7 @@ import {
   type OrderLookupResponse,
   type OrderSubscriptionStatus,
 } from "./shared";
+import type { OrganizationRole } from "../organizations/roles";
 
 // Read-only order lookup for the dashboard (discussion #284).
 //
@@ -96,7 +97,7 @@ async function getProjectForMember(
   projectId: Id<"projects">,
 ): Promise<{
   project: Doc<"projects">;
-  role: "owner" | "admin" | "member";
+  role: OrganizationRole;
 }> {
   const userId: Id<"users"> | null = await getAuthUserId(ctx);
   if (!userId) {

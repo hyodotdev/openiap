@@ -21,6 +21,10 @@ import {
 } from "../oauth/grants";
 import { deleteClientPayloadVersion } from "../products/clientPayloads";
 import { deleteVerificationJob } from "../purchases/verificationJobState";
+import {
+  isOrganizationAdmin,
+  type OrganizationRole,
+} from "../organizations/roles";
 export {
   getWritableOrganization as getOrganizationById,
   getWritableProject as getProjectById,
@@ -68,7 +72,10 @@ export async function resolveProjectByApiKeyFromDb(
       ctx,
       projectId,
     );
-    if (!resolved || (requiredAccess === "admin" && resolved.role === "member"))
+    if (
+      !resolved ||
+      (requiredAccess === "admin" && !isOrganizationAdmin(resolved.role))
+    )
       return null;
     return {
       project: resolved.project,
@@ -129,10 +136,8 @@ export async function resolveProjectByApiKeyFromDb(
 
 // Signed JWS, purchase tokens, receipts and store responses can be replayed
 // against verify and bind, so only project admins and owners read them.
-export function canReadRawStoreEvidence(
-  role: "owner" | "admin" | "member",
-): boolean {
-  return role === "owner" || role === "admin";
+export function canReadRawStoreEvidence(role: OrganizationRole): boolean {
+  return isOrganizationAdmin(role);
 }
 
 export async function resolveProjectByIdForCurrentUserFromDb(
@@ -141,7 +146,7 @@ export async function resolveProjectByIdForCurrentUserFromDb(
 ): Promise<{
   project: Doc<"projects">;
   userId: Id<"users">;
-  role: "owner" | "admin" | "member";
+  role: OrganizationRole;
 } | null> {
   const userId = await getAuthUserId(ctx);
   if (!userId) return null;
@@ -254,7 +259,7 @@ export async function resolveOperatorAccess(
   if (!resolved) {
     throw new ConvexError({ code: "NOT_FOUND", message: "Project not found" });
   }
-  if (access === "write" && resolved.role === "member") {
+  if (access === "write" && !isOrganizationAdmin(resolved.role)) {
     throw new ConvexError({
       code: "INSUFFICIENT_PERMISSIONS",
       message: "Only organization owners and admins can do this",

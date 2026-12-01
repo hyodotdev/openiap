@@ -45,6 +45,28 @@ export default function ProjectsPage() {
       </p>
 
       <h2 className="mt-10 text-2xl font-semibold">Team membership</h2>
+      <p>Each organization member has one role:</p>
+      <ul className="my-3 list-disc space-y-1 pl-6">
+        <li>
+          <strong>Owner</strong> and <strong>Admin</strong> manage members, API
+          keys, store credentials, webhooks and connected apps, and see raw
+          store evidence. Only an owner can remove an owner.
+        </li>
+        <li>
+          <strong>Editor</strong> creates projects, edits project details,
+          changes products, client payloads and product sync, and verifies
+          purchases from the CLI.
+        </li>
+        <li>
+          <strong>Viewer</strong> reads projects, products, purchases and
+          subscriptions and changes nothing.
+        </li>
+      </ul>
+      <p>
+        Owners and admins choose the role when they invite someone and can
+        change it later in Settings, except their own and an owner&apos;s.
+        Moving an admin to Editor or Viewer disconnects the apps they approved.
+      </p>
       <p>
         Owners and admins invite existing IAPKit accounts from organization
         Settings. The invited account chooses Accept or Decline in its

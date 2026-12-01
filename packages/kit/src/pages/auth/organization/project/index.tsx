@@ -59,6 +59,8 @@ export default function ProjectIndex() {
       : "skip",
   );
 
+  const canEdit = currentOrg?.role !== "viewer";
+
   const tabs: Tab[] = [
     {
       id: "purchases",
@@ -283,7 +285,13 @@ export default function ProjectIndex() {
 
       {/* Content */}
       <div className="container max-w-7xl min-w-0 mx-auto p-8">
-        <Outlet context={{ project }} />
+        {canEdit ? null : (
+          <p className="mb-6 rounded border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+            You have view-only access. Ask an owner or admin to change your
+            role.
+          </p>
+        )}
+        <Outlet context={{ project, canEdit }} />
       </div>
     </div>
   );

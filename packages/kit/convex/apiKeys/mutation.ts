@@ -17,6 +17,7 @@ import {
   regeneratedKeyName,
 } from "./helpers";
 import type { Doc } from "../_generated/dataModel";
+import { isOrganizationAdmin } from "../organizations/roles";
 
 const apiKeyTypeValidator = v.union(
   v.literal("publishable"),
@@ -76,7 +77,7 @@ export const create = mutation({
       )
       .first();
 
-    if (!membership || membership.role === "member") {
+    if (!membership || !isOrganizationAdmin(membership.role)) {
       throw createError(
         ErrorCode.INSUFFICIENT_PERMISSIONS,
         "Insufficient permissions to create API keys",
@@ -155,7 +156,7 @@ export const update = mutation({
       )
       .first();
 
-    if (!membership || membership.role === "member") {
+    if (!membership || !isOrganizationAdmin(membership.role)) {
       throw createError(
         ErrorCode.INSUFFICIENT_PERMISSIONS,
         "Insufficient permissions to update API keys",
@@ -225,7 +226,7 @@ export const remove = mutation({
       )
       .first();
 
-    if (!membership || membership.role === "member") {
+    if (!membership || !isOrganizationAdmin(membership.role)) {
       throw createError(
         ErrorCode.INSUFFICIENT_PERMISSIONS,
         "Insufficient permissions to delete API keys",
@@ -278,7 +279,7 @@ export const revoke = mutation({
       )
       .first();
 
-    if (!membership || membership.role === "member") {
+    if (!membership || !isOrganizationAdmin(membership.role)) {
       throw createError(
         ErrorCode.INSUFFICIENT_PERMISSIONS,
         "Insufficient permissions to revoke API keys",
@@ -332,7 +333,7 @@ export const regenerate = mutation({
       )
       .first();
 
-    if (!membership || membership.role === "member") {
+    if (!membership || !isOrganizationAdmin(membership.role)) {
       throw createError(
         ErrorCode.INSUFFICIENT_PERMISSIONS,
         "Insufficient permissions to regenerate API keys",

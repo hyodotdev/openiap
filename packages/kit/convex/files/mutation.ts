@@ -17,6 +17,7 @@ import {
   validateFileUpload,
   type AppleP8Purpose,
 } from "./validation";
+import { isOrganizationAdmin } from "../organizations/roles";
 
 export const FILE_UPLOAD_RESERVATION_TTL_MS = 15 * 60 * 1000;
 // Convex upload URLs last one hour and an upload POST can take two minutes;
@@ -163,7 +164,7 @@ async function checkCredentialSaveAccess(
     )
     .first();
   if (!membership) return { denial: "AUTHORIZATION_LOST" };
-  if (membership.role === "member") {
+  if (!isOrganizationAdmin(membership.role)) {
     return { denial: "INSUFFICIENT_PERMISSIONS" };
   }
   return { userId };
@@ -734,7 +735,7 @@ export const remove = mutation({
       )
       .first();
 
-    if (!membership || membership.role === "member") {
+    if (!membership || !isOrganizationAdmin(membership.role)) {
       throw new ConvexError("Insufficient permissions");
     }
 
@@ -802,7 +803,7 @@ export const generateUploadUrl = mutation({
       throw new ConvexError("Not a member of this organization");
     }
     // Every save path needs an admin, so a member's upload could only be discarded.
-    if (membership.role === "member") {
+    if (!isOrganizationAdmin(membership.role)) {
       throw new ConvexError("Insufficient permissions");
     }
 

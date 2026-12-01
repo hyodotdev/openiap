@@ -3,6 +3,7 @@ import { useMutation, usePaginatedQuery } from "convex/react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { api, type Id } from "@/convex";
+import { ORGANIZATION_ROLE_LABELS } from "@/lib/organizationRoles";
 
 export function OrganizationInvitations() {
   const { results, status, loadMore } = usePaginatedQuery(
@@ -50,7 +51,7 @@ export function OrganizationInvitations() {
           <p className="min-w-0 wrap-break-word">
             <strong>{invitation.organizationName}</strong>
             {" — "}
-            {invitation.role}
+            {ORGANIZATION_ROLE_LABELS[invitation.role]}
           </p>
           <div className="flex flex-wrap gap-2 shrink-0">
             <button

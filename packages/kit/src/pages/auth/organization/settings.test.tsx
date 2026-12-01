@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 const mocks = vi.hoisted(() => ({
   org: {
@@ -23,6 +24,7 @@ const mocks = vi.hoisted(() => ({
     },
   ],
   remove: vi.fn(),
+  updateRole: vi.fn(),
   navigate: vi.fn(),
   error: vi.fn(),
 }));
@@ -33,7 +35,12 @@ vi.mock("convex/react", () => ({
       : ref === "org"
         ? mocks.org
         : mocks.members,
-  useMutation: (ref: string) => (ref === "remove" ? mocks.remove : vi.fn()),
+  useMutation: (ref: string) =>
+    ref === "remove"
+      ? mocks.remove
+      : ref === "updateRole"
+        ? mocks.updateRole
+        : vi.fn(),
 }));
 vi.mock("react-router-dom", () => ({
   useParams: () => ({ orgSlug: "test" }),
@@ -50,6 +57,7 @@ vi.mock("@/convex", () => ({
       },
       mutation: {
         removeMember: "remove",
+        updateMemberRole: "updateRole",
         inviteMember: "invite",
         updateOrganization: "update",
       },
@@ -72,6 +80,7 @@ describe("organization self-leave controls", () => {
       },
     ];
     mocks.remove.mockReset().mockResolvedValue(undefined);
+    mocks.updateRole.mockReset().mockResolvedValue(undefined);
     mocks.navigate.mockReset();
     mocks.error.mockReset();
     vi.spyOn(window, "confirm").mockReturnValue(true);
@@ -128,5 +137,35 @@ describe("organization self-leave controls", () => {
     fireEvent.click(screen.getByRole("button", { name: "Leave organization" }));
     await waitFor(() => expect(mocks.error).toHaveBeenCalled());
     expect(mocks.navigate).not.toHaveBeenCalled();
+  });
+  it("lets an admin make an editor a viewer", async () => {
+    mocks.org.role = "admin";
+    mocks.members[0].role = "admin";
+    mocks.members.push({
+      userId: "users_other",
+      email: "other@example.test",
+      name: "Other",
+      role: "member",
+    });
+    render(<OrganizationSettings />);
+    const row = within(
+      screen.getByText("other@example.test").closest(".p-3") as HTMLElement,
+    );
+    fireEvent.click(row.getByRole("button", { name: "Editor" }));
+    fireEvent.click(row.getByRole("button", { name: "Viewer" }));
+    await waitFor(() =>
+      expect(mocks.updateRole).toHaveBeenCalledWith({
+        organizationId: "organizations_test",
+        userId: "users_other",
+        role: "viewer",
+      }),
+    );
+  });
+  it("shows a role badge, not a picker, for the signed-in admin", () => {
+    mocks.org.role = "admin";
+    mocks.members[0].role = "admin";
+    render(<OrganizationSettings />);
+    expect(screen.queryByRole("button", { name: "Admin" })).toBeNull();
+    expect(screen.getAllByText("Admin").length).toBeGreaterThan(0);
   });
 });

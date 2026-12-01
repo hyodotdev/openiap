@@ -3,6 +3,7 @@ import { v } from "convex/values";
 export const organizationInviteRoleValidator = v.union(
   v.literal("admin"),
   v.literal("member"),
+  v.literal("viewer"),
 );
 
 export const subscriptionStateValidator = v.union(

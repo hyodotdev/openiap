@@ -4,6 +4,7 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { randomHex, verificationSourceConfigured } from "../utils/helpers";
 import type { OauthScope } from "./clients";
 import { hmacSha256Hex, sha256Hex, verifyHmacSha256Hex } from "../utils/sha256";
+import { isOrganizationAdmin } from "../organizations/roles";
 
 export const CODE_TTL_MS = 60 * 1000;
 export const ACCESS_TTL_MS = 60 * 60 * 1000;
@@ -117,7 +118,7 @@ export async function adminProject(
       q.eq("organizationId", project.organizationId).eq("userId", userId),
     )
     .first();
-  return membership && membership.role !== "member" ? project : null;
+  return membership && isOrganizationAdmin(membership.role) ? project : null;
 }
 
 /**

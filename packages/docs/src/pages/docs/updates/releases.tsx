@@ -203,6 +203,7 @@ const FLUTTER_SWIFT_PACKAGE_RELEASES: readonly ReleaseMetadata[] = [
 ];
 
 const VERIFY_PURCHASE_REVOKED_RELEASES: readonly ReleaseMetadata[] = [
+  { name: '@hyodotdev/openiap', version: '0.5.0', tag: 'openiap-0.5.0' },
   { name: 'openiap-apple', version: '4.4.1', tag: '4.4.1' },
   {
     name: 'react-native-iap',
@@ -1032,6 +1033,14 @@ function Releases() {
               lapse. The transaction, its JWS and the receipt are still
               returned.
             </li>
+            <li>
+              <strong>OpenIAP CLI 0.5.0</strong>:{' '}
+              <code>openiap kit members invite</code> accepts the{' '}
+              <code>viewer</code> role, and{' '}
+              <code>openiap kit members role</code> changes a member&apos;s role
+              among <code>admin</code>, <code>member</code> (shown as Editor)
+              and <code>viewer</code>.
+            </li>
           </ul>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Framework libraries</h5>
           <ul>
@@ -1063,8 +1072,9 @@ function Releases() {
             </li>
           </ul>
           <p>
-            Hosted IAPKit gets security fixes for product sync, webhooks and its
-            replay guard; see the{' '}
+            Hosted IAPKit adds a read-only Viewer role for organizations and
+            gets security fixes for product sync, webhooks and its replay guard;
+            see the{' '}
             <a href="https://kit.openiap.dev/docs/release-notes#week-2026-11-30">
               IAPKit weekly history
             </a>

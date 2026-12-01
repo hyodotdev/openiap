@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, usePaginatedQuery } from "convex/react";
 import { toast } from "sonner";
 import { api, type Id } from "@/convex";
+import { ORGANIZATION_ROLE_LABELS } from "@/lib/organizationRoles";
 
 export function OrganizationPendingInvitations({
   organizationId,
@@ -37,7 +38,7 @@ export function OrganizationPendingInvitations({
       {results.map((invitation) => (
         <div key={invitation._id} className="contained-action-card">
           <p className="min-w-0 wrap-break-word">
-            {invitation.email} — {invitation.role}
+            {invitation.email} — {ORGANIZATION_ROLE_LABELS[invitation.role]}
           </p>
           <button
             type="button"

@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 
 const mocks = vi.hoisted(() => ({
+  canEdit: true,
   downloadFile: vi.fn(),
   fetch: vi.fn(),
   generateUploadUrl: vi.fn(),
@@ -68,6 +69,7 @@ function pngBytesWithTransparencyChunk(): Uint8Array {
 vi.mock("react-router-dom", () => ({
   useOutletContext: () => ({
     project: mocks.project,
+    canEdit: mocks.canEdit,
   }),
 }));
 
@@ -130,6 +132,7 @@ const AUTHORIZATION_LOST_MESSAGE =
 
 describe("ProjectSettings", () => {
   beforeEach(() => {
+    mocks.canEdit = true;
     mocks.project.amazonSandboxEnabled = false;
     mocks.project.amazonRtnTopicArn = undefined;
     mocks.downloadFile.mockReset();
@@ -195,6 +198,22 @@ describe("ProjectSettings", () => {
     expect(mocks.toastSuccess).toHaveBeenCalledWith(
       "Identifiers updated successfully",
     );
+  });
+
+  it("locks every settings control for a viewer", () => {
+    mocks.canEdit = false;
+    render(<ProjectSettings />);
+
+    expect(
+      screen
+        .getByRole("button", { name: "Save identifiers" })
+        .matches(":disabled"),
+    ).toBe(true);
+    expect(
+      screen
+        .getByLabelText<HTMLInputElement>(/Android package name/)
+        .matches(":disabled"),
+    ).toBe(true);
   });
 
   it("prevents replacing a stored Android package name", () => {
