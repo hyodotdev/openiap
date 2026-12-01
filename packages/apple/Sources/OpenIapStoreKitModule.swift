@@ -851,6 +851,7 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
         do {
             isValid = try await StoreKitTypesBridge.isVerifiedPurchaseValidIOS(
                 revocationDate: transaction.revocationDate,
+                isUpgraded: transaction.isUpgraded,
                 expirationDate: transaction.expirationDate,
                 isInBillingGrace: try await StoreKitTypesBridge.isInBillingGraceIOS(transaction)
             )

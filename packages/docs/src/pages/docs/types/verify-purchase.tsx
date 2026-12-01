@@ -152,8 +152,9 @@ function VerifyPurchase() {
                         <code>isValid</code>
                       </td>
                       <td>
-                        Whether verification succeeded. Revoked transactions and
-                        expired subscriptions outside billing grace return{' '}
+                        Whether verification succeeded. Revoked transactions,
+                        subscriptions upgraded to another tier, and expired
+                        subscriptions outside billing grace return{' '}
                         <code>false</code>; the call throws if StoreKit
                         can&apos;t report billing grace.
                       </td>

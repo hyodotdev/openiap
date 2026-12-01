@@ -1017,8 +1017,9 @@ function Releases() {
             On iOS, <code>verifyPurchase</code> returned{' '}
             <code>isValid: true</code> for any transaction StoreKit had signed,
             so a refunded purchase or a lapsed subscription still unlocked
-            content. It now returns <code>false</code> for a revoked transaction
-            and for a subscription past its expiry, unless it is in billing
+            content. It now returns <code>false</code> for a revoked
+            transaction, for a subscription the user upgraded to another tier,
+            and for a subscription past its expiry unless it is in billing
             grace. Android already worked this way.
           </p>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>
@@ -1027,11 +1028,11 @@ function Releases() {
           <ul>
             <li>
               <strong>openiap-apple 4.4.1</strong>: <code>verifyPurchase</code>{' '}
-              reads the transaction&apos;s revocation and expiry, and asks
-              StoreKit for billing grace only once a subscription has expired,
-              throwing if StoreKit can&apos;t answer rather than reporting a
-              lapse. The transaction, its JWS and the receipt are still
-              returned.
+              reads the transaction&apos;s revocation, upgrade and expiry, and
+              asks StoreKit for billing grace only once a subscription has
+              expired, throwing if StoreKit can&apos;t answer rather than
+              reporting a lapse. The transaction, its JWS and the receipt are
+              still returned.
             </li>
             <li>
               <strong>OpenIAP CLI 0.5.0</strong>:{' '}

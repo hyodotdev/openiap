@@ -375,6 +375,15 @@ describe("createAscAppStoreRefCheck", () => {
     expect(client.listSubscriptionGroups).toHaveBeenCalledTimes(1);
     expect(client.listSubscriptionsInGroup).toHaveBeenCalledTimes(1);
   });
+
+  it("lists again after a failed lookup, so one ASC error fails one row", async () => {
+    const client = appClient();
+    client.listInAppPurchases.mockRejectedValueOnce(new Error("ASC 503"));
+    const owns = createAscAppStoreRefCheck({ client, appId: "app-1" });
+    await expect(owns("iap", "iap-own")).rejects.toThrow("ASC 503");
+    await expect(owns("iap", "iap-own")).resolves.toBe(true);
+    expect(client.listInAppPurchases).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("iOS push-sync storeRef ownership", () => {

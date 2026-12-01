@@ -386,10 +386,10 @@ describe("replayGuardMiddleware cooldown wiring", () => {
       state: string;
       stableRejection?: boolean;
     };
-    receipt?: { isValid: boolean; state: string };
+    receipt?: { isValid: boolean; state: string; productId?: string };
     replayRejection?: (
       c: unknown,
-      rejection: { isValid: boolean; state: string },
+      rejection: { isValid: boolean; state: string; productId?: string },
     ) => Response;
     now: number;
     maxStoreSize?: number;
@@ -582,6 +582,11 @@ describe("replayGuardMiddleware cooldown wiring", () => {
       store,
       body: wrong,
       outcome: { isValid: false, state: "INAUTHENTIC" },
+      receipt: {
+        isValid: false,
+        state: "INAUTHENTIC",
+        productId: "premium_monthly",
+      },
       now: 1_000,
     });
 
@@ -598,6 +603,54 @@ describe("replayGuardMiddleware cooldown wiring", () => {
     });
     expect(right.reachedUpstream).toBe(true);
     expect(right.status).toBe(200);
+  });
+
+  it("refuses a revoked receipt for every product, not just the one named", async () => {
+    const store = new Map<string, ReplayBucket>();
+    const revoked = {
+      isValid: false,
+      state: "INAUTHENTIC",
+      productId: "premium_monthly",
+    };
+    const replayed: unknown[] = [];
+    const replayRejection = (_c: unknown, kept: unknown) => {
+      replayed.push(kept);
+      return new Response(null, { status: 200 });
+    };
+    const named = {
+      store: "google" as const,
+      purchaseToken: "tok",
+      expectedProductId: "premium_monthly",
+    };
+    await runMiddleware({
+      store,
+      body: named,
+      outcome: revoked,
+      receipt: revoked,
+      replayRejection,
+      now: 1_000,
+    });
+
+    const otherProduct = await runMiddleware({
+      store,
+      body: { ...named, expectedProductId: "coins_100" },
+      replayRejection,
+      now: 2_000,
+    });
+    expect(otherProduct.reachedUpstream).toBe(false);
+    expect(otherProduct.payload).toMatchObject({
+      errors: [{ code: "REPEATED_FAILURE" }],
+    });
+
+    const unnamed = await runMiddleware({
+      store,
+      body: { store: "google", purchaseToken: "tok" },
+      replayRejection,
+      now: 2_000,
+    });
+    expect(unnamed.reachedUpstream).toBe(false);
+    // Only a request the kept verdict answers gets it back.
+    expect(replayed).toEqual([revoked]);
   });
 
   it("keeps a product rejection on the evidence bucket, so it can't reset it", async () => {

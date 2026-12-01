@@ -255,14 +255,20 @@ final class VerifyPurchaseTests: XCTestCase {
         XCTAssertEqual(result.map(\.id), ["changed", "added"])
     }
 
-    func testVerifiedPurchaseValidityRejectsRevokedAndExpiredOutsideGrace() async throws {
+    func testVerifiedPurchaseValidityRejectsRevokedUpgradedAndExpiredOutsideGrace() async throws {
         let now = Date(timeIntervalSince1970: 1_000_000)
         let past = now.addingTimeInterval(-60)
         let future = now.addingTimeInterval(60)
 
-        func isValid(revoked: Date?, expires: Date?, inGrace: Bool) async throws -> Bool {
+        func isValid(
+            revoked: Date?,
+            expires: Date?,
+            inGrace: Bool,
+            upgraded: Bool = false
+        ) async throws -> Bool {
             try await StoreKitTypesBridge.isVerifiedPurchaseValidIOS(
                 revocationDate: revoked,
+                isUpgraded: upgraded,
                 expirationDate: expires,
                 now: now,
                 isInBillingGrace: inGrace
@@ -276,6 +282,8 @@ final class VerifyPurchaseTests: XCTestCase {
         let revokedInGrace = try await isValid(revoked: past, expires: past, inGrace: true)
         let expired = try await isValid(revoked: nil, expires: past, inGrace: false)
         let expiresNow = try await isValid(revoked: nil, expires: now, inGrace: false)
+        // After an in-group upgrade, Transaction.latest(for:) can still return the old tier.
+        let upgradedAway = try await isValid(revoked: nil, expires: future, inGrace: false, upgraded: true)
         XCTAssertTrue(oneTime)
         XCTAssertTrue(activeSubscription)
         XCTAssertTrue(expiredInGrace)
@@ -283,6 +291,7 @@ final class VerifyPurchaseTests: XCTestCase {
         XCTAssertFalse(revokedInGrace)
         XCTAssertFalse(expired)
         XCTAssertFalse(expiresNow)
+        XCTAssertFalse(upgradedAway)
     }
 
     func testVerifiedPurchaseValidityChecksGraceOnlyAfterExpiry() async throws {
@@ -295,12 +304,14 @@ final class VerifyPurchaseTests: XCTestCase {
 
         _ = try await StoreKitTypesBridge.isVerifiedPurchaseValidIOS(
             revocationDate: nil,
+            isUpgraded: false,
             expirationDate: now.addingTimeInterval(60),
             now: now,
             isInBillingGrace: await grace()
         )
         _ = try await StoreKitTypesBridge.isVerifiedPurchaseValidIOS(
             revocationDate: now,
+            isUpgraded: false,
             expirationDate: now.addingTimeInterval(-60),
             now: now,
             isInBillingGrace: await grace()
@@ -316,6 +327,7 @@ final class VerifyPurchaseTests: XCTestCase {
         do {
             _ = try await StoreKitTypesBridge.isVerifiedPurchaseValidIOS(
                 revocationDate: nil,
+                isUpgraded: false,
                 expirationDate: now.addingTimeInterval(-60),
                 now: now,
                 isInBillingGrace: try await grace()

@@ -136,19 +136,35 @@ export function hashPayload(body: ReplayPayload): string {
   return hasher.digest("hex").slice(0, 16);
 }
 
-/**
- * Scopes a kept rejection to `expectedProductId`, so a wrong-product rejection
- * never blocks the same receipt for its real product.
- */
-export function replayFailureProduct(body: ReplayPayload): string | undefined {
-  const productId =
-    "expectedProductId" in body ? body.expectedProductId : undefined;
-  if (productId === undefined) return undefined;
+function productKey(productId: string): string {
   return crypto
     .createHash("sha256")
     .update(productId)
     .digest("hex")
     .slice(0, 16);
+}
+
+/** The `expectedProductId` a request names, hashed like the evidence. */
+export function replayFailureProduct(body: ReplayPayload): string | undefined {
+  const productId =
+    "expectedProductId" in body ? body.expectedProductId : undefined;
+  return productId === undefined ? undefined : productKey(productId);
+}
+
+/**
+ * Where a settled rejection is kept. Only a product-match refusal, or one
+ * without a verdict to tell, is scoped to `expectedProductId`, so it never
+ * blocks the receipt's real product; a revoked or forged receipt is refused
+ * for every product.
+ */
+export function replayFailureScope(
+  body: ReplayPayload,
+  rejection: VerificationReceipt | undefined,
+): string | undefined {
+  const product = replayFailureProduct(body);
+  if (product === undefined) return undefined;
+  const expected = "expectedProductId" in body ? body.expectedProductId : "";
+  return rejection?.productId === expected ? undefined : product;
 }
 
 function evictIfNeeded(
@@ -190,16 +206,30 @@ export function tryConsumeReplay(
       if (nowMs - failure.atMs >= failureCooldownMs)
         bucket.failures.delete(product);
     }
-    const failure = bucket.failures.get(failureProduct ?? "");
+    const own =
+      failureProduct === undefined
+        ? undefined
+        : bucket.failures.get(failureProduct);
+    const receiptWide = bucket.failures.get("");
     if (bucket.failures.size === 0) delete bucket.failures;
+    const failure = own ?? receiptWide;
     if (failure) {
       const remainingMs = failureCooldownMs - Math.max(0, nowMs - failure.atMs);
+      // A receipt-wide verdict names its own product; another one would have
+      // been refused as a mismatch, so it gets a 429 rather than that verdict.
+      const rejection =
+        own ||
+        failureProduct === undefined ||
+        (failure.rejection?.productId !== undefined &&
+          productKey(failure.rejection.productId) === failureProduct)
+          ? failure.rejection
+          : undefined;
       return {
         allowed: false,
         remaining: 0,
         retryAfterSec: Math.max(1, Math.ceil(remainingMs / 1000)),
         reason: "repeated_failure",
-        ...(failure.rejection ? { rejection: failure.rejection } : {}),
+        ...(rejection ? { rejection } : {}),
       };
     }
   }
@@ -387,7 +417,6 @@ export function replayGuardMiddleware(
       const body = getPayload(c);
 
       const bucketKey = `${apiKeyHash}:${hashPayload(body)}`;
-      const failureProduct = replayFailureProduct(body);
       const result = tryConsumeReplay(
         store,
         bucketKey,
@@ -396,7 +425,7 @@ export function replayGuardMiddleware(
         clock(),
         maxStoreSize,
         failureCooldownMs,
-        failureProduct,
+        replayFailureProduct(body),
       );
 
       // The same verdict, not an error: the store would answer the same way.
@@ -439,14 +468,15 @@ export function replayGuardMiddleware(
           // rejection. The token bucket still limits Horizon bursts.
           const outcome = c.get("verifyOutcome");
           if (outcome && isSettledRejection(body.store, outcome)) {
+            const receipt = c.get("verifyReceipt");
             markPayloadFailure(
               store,
               bucketKey,
               capacity,
               clock(),
               maxStoreSize,
-              c.get("verifyReceipt"),
-              failureProduct,
+              receipt,
+              replayFailureScope(body, receipt),
             );
           }
         }

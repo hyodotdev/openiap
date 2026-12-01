@@ -641,14 +641,15 @@ enum StoreKitTypesBridge {
         return productIds.contains(productId)
     }
 
-    /// `verifyPurchase` validity: a revoked transaction never counts; an expired one only during billing grace.
+    /// `verifyPurchase` validity: a revoked or upgraded-away transaction never counts; an expired one only during billing grace.
     static func isVerifiedPurchaseValidIOS(
         revocationDate: Date?,
+        isUpgraded: Bool,
         expirationDate: Date?,
         now: Date = Date(),
         isInBillingGrace: @autoclosure () async throws -> Bool
     ) async throws -> Bool {
-        guard revocationDate == nil else { return false }
+        guard revocationDate == nil, !isUpgraded else { return false }
         guard let expirationDate, expirationDate <= now else { return true }
         return try await isInBillingGrace()
     }

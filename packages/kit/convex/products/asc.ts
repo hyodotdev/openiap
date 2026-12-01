@@ -1074,26 +1074,31 @@ export function createAscAppStoreRefCheck(args: {
   appId: string;
 }): (kind: "iap" | "subscription", storeRef: string) => Promise<boolean> {
   const { client, appId } = args;
-  let iapIds: Promise<Set<string>> | null = null;
-  let subscriptionIds: Promise<Set<string>> | null = null;
-  return async (kind, storeRef) => {
-    if (kind === "iap") {
-      iapIds ??= client
-        .listInAppPurchases(appId)
-        .then((list) => new Set(list.data.map((iap) => iap.id)));
-      return (await iapIds).has(storeRef);
+  const iapIds = loadOnce(async () => {
+    const list = await client.listInAppPurchases(appId);
+    return new Set(list.data.map((iap) => iap.id));
+  });
+  const subscriptionIds = loadOnce(async () => {
+    const ids = new Set<string>();
+    const groups = await client.listSubscriptionGroups(appId);
+    for (const group of groups.data) {
+      const subscriptions = await client.listSubscriptionsInGroup(group.id);
+      for (const sub of subscriptions.data) ids.add(sub.id);
     }
-    subscriptionIds ??= (async () => {
-      const ids = new Set<string>();
-      const groups = await client.listSubscriptionGroups(appId);
-      for (const group of groups.data) {
-        const subscriptions = await client.listSubscriptionsInGroup(group.id);
-        for (const sub of subscriptions.data) ids.add(sub.id);
-      }
-      return ids;
-    })();
-    return (await subscriptionIds).has(storeRef);
-  };
+    return ids;
+  });
+  return async (kind, storeRef) =>
+    (await (kind === "iap" ? iapIds() : subscriptionIds())).has(storeRef);
+}
+
+// Shares one load; a failed one is dropped, so one ASC error fails one row.
+function loadOnce<T>(load: () => Promise<T>): () => Promise<T> {
+  let cached: Promise<T> | null = null;
+  return () =>
+    (cached ??= load().catch((error: unknown) => {
+      cached = null;
+      throw error;
+    }));
 }
 
 // Every USA price point Apple publishes for a product (the tier ladder), used
