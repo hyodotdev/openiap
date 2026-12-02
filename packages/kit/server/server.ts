@@ -33,7 +33,9 @@ function acceptsHtml(accept = ""): boolean {
     const [type, ...params] = range
       .split(";")
       .map((part) => part.trim().toLowerCase());
-    return type === "text/html" && !params.some((p) => /^q=0(\.0*)?$/.test(p));
+    return (
+      type === "text/html" && !params.some((p) => /^q\s*=\s*0(\.0*)?$/.test(p))
+    );
   });
 }
 
@@ -98,8 +100,7 @@ app.route("/", oauthRoutes);
 // Codex / MCP plugin endpoint for IAPKit. This must sit before
 // static serving so `/mcp` never falls through to the React Router SPA.
 app.use("/mcp", mcpRateLimit);
-// A person who opens the connector address in a browser gets the setup guide;
-// MCP clients never ask for HTML.
+// A browser opening the connector address gets the setup guide.
 app.get("/mcp", (c, next) =>
   acceptsHtml(c.req.header("Accept")) && !c.req.header("Authorization")
     ? c.redirect("/docs/ai-assistants#connect-claude-or-chatgpt")

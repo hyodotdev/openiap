@@ -167,6 +167,9 @@ describe("server entrypoint", () => {
         },
       }),
       new Request("http://localhost/mcp", {
+        headers: { Accept: "text/html; q = 0.0" },
+      }),
+      new Request("http://localhost/mcp", {
         headers: {
           Accept: "text/html",
           Authorization: "Bearer openiap-kit_sk_test",
