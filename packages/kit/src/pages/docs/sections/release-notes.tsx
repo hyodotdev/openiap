@@ -66,6 +66,11 @@ const RELEASES: ReleaseEntry[] = [
         text: "When you run the MCP server yourself over HTTP, a session answers only the key that opened it, each key holds at most 16 sessions, and a server bound beyond localhost ignores a tool's baseUrl. The hosted server at kit.openiap.dev already worked this way.",
       },
       {
+        kind: "fix",
+        topic: "MCP",
+        text: "Opening kit.openiap.dev/mcp in a browser now shows the guide for connecting Claude or ChatGPT instead of an authorization error. Connectors and MCP clients get the same responses as before.",
+      },
+      {
         kind: "security",
         topic: "Dashboard",
         text: "The dashboard updates React Router to 7.18.7, which fixes a prototype pollution advisory and a cross-site scripting advisory.",

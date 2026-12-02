@@ -88,6 +88,14 @@ app.route("/", oauthRoutes);
 // Codex / MCP plugin endpoint for IAPKit. This must sit before
 // static serving so `/mcp` never falls through to the React Router SPA.
 app.use("/mcp", mcpRateLimit);
+// A person who opens the connector address in a browser gets the setup guide;
+// MCP clients never ask for HTML.
+app.get("/mcp", (c, next) =>
+  c.req.header("Accept")?.includes("text/html") &&
+  !c.req.header("Authorization")
+    ? c.redirect("/docs/ai-assistants#connect-claude-or-chatgpt")
+    : next(),
+);
 app.all("/mcp", (c) => handleIapKitMcpRequest(c.req.raw));
 
 // Never let an unknown API subroute fall through to the React Router SPA.
