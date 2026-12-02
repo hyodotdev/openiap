@@ -76,7 +76,7 @@
       "ios": "https://apps.apple.com/us/app/shelfify-vinyl-organizer/id6759003070",
       "android": "https://play.google.com/store/apps/details?id=com.appfium.shelfify",
       "ratings": 0,
-      "installs": 100
+      "installs": 500
     },
     {
       "name": "FestMates",
@@ -136,7 +136,17 @@
       "ios": "https://apps.apple.com/us/app/minulo-block-reels-shorts/id6809352229",
       "android": "https://play.google.com/store/apps/details?id=app.feedminus",
       "web": "https://minulo.app/en/",
-      "installs": 1
+      "installs": 100
+    },
+    {
+      "name": "정치왕 (PoliticsKing)",
+      "tagline": "Win Korea's regions by answering civics questions",
+      "category": "Games",
+      "logo": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/d5/c9/b1/d5c9b160-20ab-aa43-6aa3-7e6969f55a4b/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/512x512bb.jpg",
+      "library": "expo-iap",
+      "ios": "https://apps.apple.com/kr/app/id6807610346",
+      "android": "https://play.google.com/store/apps/details?id=com.incodelabs.politicsking",
+      "installs": 50
     }
   ],
   "github": {
@@ -616,7 +626,7 @@
         "ios": "https://apps.apple.com/us/app/linkwarden/id6752550960?uo=4",
         "android": "https://play.google.com/store/apps/details?id=app.linkwarden",
         "web": "https://linkwarden.app",
-        "installs": 5000
+        "installs": 10000
       },
       {
         "repository": "streetwriters/notesnook",
@@ -656,7 +666,7 @@
         "ios": "https://apps.apple.com/us/app/haptic-feedback-tryout/id6760615313?uo=4",
         "android": "https://play.google.com/store/apps/details?id=com.hapticfeedbackexample",
         "web": "https://mkuczera.github.io/react-native-haptic-feedback/",
-        "installs": 100
+        "installs": 500
       },
       {
         "repository": "astashov/liftosaur",
@@ -770,7 +780,7 @@
         "logo": "https://play-lh.googleusercontent.com/K1NsyqfjZwaURDkwGmJgOp5Pw8bqN4jorLEY9CI2u4hYRtja5USdNrjW06gUdYYM0D1LIHX5nLj1Opu-aC_fJg=s0-br30",
         "android": "https://play.google.com/store/apps/details?id=app.getopencode",
         "web": "https://getopencode.app/",
-        "installs": 1000
+        "installs": 10000
       },
       {
         "repository": "alizahid/acorn",
@@ -1110,7 +1120,7 @@
         "logo": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/a4/0c/1a/a40c1adc-4fac-dc61-23fd-100227f5fe47/AppIcon-0-0-1x_U007epad-0-1-85-220.png/512x512bb.jpg",
         "ios": "https://apps.apple.com/us/app/kilo-code-code-with-ai-agents/id6761193135?uo=4",
         "android": "https://play.google.com/store/apps/details?id=com.kilocode.kiloapp",
-        "installs": 5000
+        "installs": 10000
       },
       {
         "repository": "shogo-labs/shogo-ai",
