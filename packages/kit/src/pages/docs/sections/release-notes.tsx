@@ -26,7 +26,7 @@ const RELEASES: ReleaseEntry[] = [
     id: "week-2026-11-30",
     weekStart: "2026-11-30",
     date: "2026-12-01",
-    pullRequests: [640, 641],
+    pullRequests: [640, 641, 649, 650],
     tagline:
       "Verify can return the account id an app set at checkout, so a backend can refuse a receipt that names another of its users, organizations get a read-only Viewer role, and security fixes cover product sync, webhooks, the replay guard and the self-hosted MCP server.",
     items: [
@@ -66,9 +66,19 @@ const RELEASES: ReleaseEntry[] = [
         text: "When you run the MCP server yourself over HTTP, a session answers only the key that opened it, each key holds at most 16 sessions, and a server bound beyond localhost ignores a tool's baseUrl. The hosted server at kit.openiap.dev already worked this way.",
       },
       {
+        kind: "fix",
+        topic: "MCP",
+        text: "Opening kit.openiap.dev/mcp in a browser now shows the guide for connecting Claude or ChatGPT instead of an authorization error. Connectors and MCP clients get the same responses as before.",
+      },
+      {
         kind: "security",
         topic: "Dashboard",
         text: "The dashboard updates React Router to 7.18.7, which fixes a prototype pollution advisory and a cross-site scripting advisory.",
+      },
+      {
+        kind: "security",
+        topic: "Server",
+        text: "The server's Convex client now runs on ws 8.23.1, which fixes a memory exhaustion advisory in WebSocket pong handling.",
       },
     ],
   },

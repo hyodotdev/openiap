@@ -140,6 +140,57 @@ describe("server entrypoint", () => {
     expect(redocPolicy).toContain(`, ${htmlPolicy}`);
   });
 
+  it("sends a browser opening /mcp to the setup guide, not MCP clients", async () => {
+    const fetch = serverState.fetch;
+    if (!fetch) throw new Error("server fetch handler was not captured");
+
+    for (const accept of [
+      "text/html,application/xhtml+xml,*/*;q=0.8",
+      "Text/HTML",
+    ]) {
+      const browser = await fetch(
+        new Request("http://localhost/mcp", { headers: { Accept: accept } }),
+      );
+      expect(browser.status).toBe(302);
+      expect(browser.headers.get("Location")).toBe(
+        "/docs/ai-assistants#connect-claude-or-chatgpt",
+      );
+    }
+
+    const clients = [
+      new Request("http://localhost/mcp", {
+        headers: { Accept: "application/json, text/event-stream" },
+      }),
+      new Request("http://localhost/mcp", {
+        headers: {
+          Accept: "application/json, text/event-stream, text/html;q=0",
+        },
+      }),
+      new Request("http://localhost/mcp", {
+        headers: { Accept: "text/html; q = 0.0" },
+      }),
+      new Request("http://localhost/mcp", {
+        headers: {
+          Accept: "text/html",
+          Authorization: "Bearer openiap-kit_sk_test",
+        },
+      }),
+      new Request("http://localhost/mcp", {
+        method: "POST",
+        headers: {
+          Accept: "text/html",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }),
+      }),
+    ];
+    for (const request of clients) {
+      const response = await fetch(request);
+      expect(response.status).not.toBe(302);
+      expect(response.headers.has("Location")).toBe(false);
+    }
+  });
+
   it("drains once when shutdown signals arrive", () => {
     const sigterm = process
       .listeners("SIGTERM")

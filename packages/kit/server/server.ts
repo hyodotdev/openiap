@@ -27,6 +27,18 @@ function mcpRequestCost(c: Context): number {
   return c.req.method === "OPTIONS" ? 0 : 1;
 }
 
+// True when Accept lists text/html without refusing it (q=0).
+function acceptsHtml(accept = ""): boolean {
+  return accept.split(",").some((range) => {
+    const [type, ...params] = range
+      .split(";")
+      .map((part) => part.trim().toLowerCase());
+    return (
+      type === "text/html" && !params.some((p) => /^q\s*=\s*0(\.0*)?$/.test(p))
+    );
+  });
+}
+
 // Production is served only over HTTPS (Fly `force_https`).
 const strictTransportSecurity =
   process.env.APP_ENV === "production" ? "max-age=31536000" : null;
@@ -88,6 +100,12 @@ app.route("/", oauthRoutes);
 // Codex / MCP plugin endpoint for IAPKit. This must sit before
 // static serving so `/mcp` never falls through to the React Router SPA.
 app.use("/mcp", mcpRateLimit);
+// A browser opening the connector address gets the setup guide.
+app.get("/mcp", (c, next) =>
+  acceptsHtml(c.req.header("Accept")) && !c.req.header("Authorization")
+    ? c.redirect("/docs/ai-assistants#connect-claude-or-chatgpt")
+    : next(),
+);
 app.all("/mcp", (c) => handleIapKitMcpRequest(c.req.raw));
 
 // Never let an unknown API subroute fall through to the React Router SPA.
