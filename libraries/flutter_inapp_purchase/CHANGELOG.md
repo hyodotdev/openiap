@@ -1,5 +1,11 @@
 # Changelog
 
+## 11.7.1 (2026-12-02)
+
+- fix: close open Secur0 security reports across IAPKit, MCP server and iOS verifyPurchase (#641)
+- See the consolidated OpenIAP release notes: https://openiap.dev/docs/updates/releases#flutter-iap-11.7.1
+
+
 ## 11.7.0 (2026-11-30)
 
 - chore: drop CocoaPods Trunk from Apple and Flutter releases (#639)
