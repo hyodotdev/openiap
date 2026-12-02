@@ -26,7 +26,7 @@ const RELEASES: ReleaseEntry[] = [
     id: "week-2026-11-30",
     weekStart: "2026-11-30",
     date: "2026-12-01",
-    pullRequests: [640, 641],
+    pullRequests: [640, 641, 649],
     tagline:
       "Verify can return the account id an app set at checkout, so a backend can refuse a receipt that names another of its users, organizations get a read-only Viewer role, and security fixes cover product sync, webhooks, the replay guard and the self-hosted MCP server.",
     items: [
