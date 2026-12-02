@@ -1,0 +1,84 @@
+[[IgnoredVulns]]
+id = "GHSA-25mm-r35j-6hgm"
+ignoreUntil = 2026-12-24
+reason = "The fix is tar 8, which no node-gyp release accepts: node-gyp 11 through 13.1.0 require tar 7, and tar 8 breaks its header download because extract() without a file returns a Promise. This lock reaches tar 7.5.24 only through node-gyp and its cacache, which Yarn adds for the optional macOS fsevents build; the published react-native-iap package does not import them. node-gyp extracts Node headers from the official release site or a local tarball, not untrusted archives. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-25mm-r35j-6hgm. Checked 2026-12-02: node-gyp 13.1.0 still requires tar ^7.5.7."
+
+[[IgnoredVulns]]
+id = "GHSA-3wwj-8j6r-q339"
+ignoreUntil = 2026-12-24
+reason = "The fix is tar 8, which no node-gyp release accepts: node-gyp 11 through 13.1.0 require tar 7, and tar 8 breaks its header download because extract() without a file returns a Promise. This lock reaches tar 7.5.24 only through node-gyp and its cacache, which Yarn adds for the optional macOS fsevents build; the published react-native-iap package does not import them. node-gyp extracts Node headers from the official release site or a local tarball, not untrusted archives. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-3wwj-8j6r-q339. Checked 2026-12-02: node-gyp 13.1.0 still requires tar ^7.5.7."
+
+[[IgnoredVulns]]
+id = "GHSA-4pf9-5fpx-xmr6"
+ignoreUntil = 2026-12-24
+reason = "The fix is tar 8, which no node-gyp release accepts: node-gyp 11 through 13.1.0 require tar 7, and tar 8 breaks its header download because extract() without a file returns a Promise. This lock reaches tar 7.5.24 only through node-gyp and its cacache, which Yarn adds for the optional macOS fsevents build; the published react-native-iap package does not import them. node-gyp extracts Node headers from the official release site or a local tarball, not untrusted archives. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-4pf9-5fpx-xmr6. Checked 2026-12-02: node-gyp 13.1.0 still requires tar ^7.5.7."
+
+[[IgnoredVulns]]
+id = "GHSA-6wwr-g865-f46r"
+ignoreUntil = 2026-12-24
+reason = "The fix is tar 8, which no node-gyp release accepts: node-gyp 11 through 13.1.0 require tar 7, and tar 8 breaks its header download because extract() without a file returns a Promise. This lock reaches tar 7.5.24 only through node-gyp and its cacache, which Yarn adds for the optional macOS fsevents build; the published react-native-iap package does not import them. node-gyp extracts Node headers from the official release site or a local tarball, not untrusted archives. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-6wwr-g865-f46r. Checked 2026-12-02: node-gyp 13.1.0 still requires tar ^7.5.7."
+
+[[IgnoredVulns]]
+id = "GHSA-72fp-85cc-g945"
+ignoreUntil = 2026-12-24
+reason = "The fix is tar 8, which no node-gyp release accepts: node-gyp 11 through 13.1.0 require tar 7, and tar 8 breaks its header download because extract() without a file returns a Promise. This lock reaches tar 7.5.24 only through node-gyp and its cacache, which Yarn adds for the optional macOS fsevents build; the published react-native-iap package does not import them. node-gyp extracts Node headers from the official release site or a local tarball, not untrusted archives. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-72fp-85cc-g945. Checked 2026-12-02: node-gyp 13.1.0 still requires tar ^7.5.7."
+
+[[IgnoredVulns]]
+id = "GHSA-7c32-79xj-j3jp"
+ignoreUntil = 2026-12-24
+reason = "The fix is tar 8, which no node-gyp release accepts: node-gyp 11 through 13.1.0 require tar 7, and tar 8 breaks its header download because extract() without a file returns a Promise. This lock reaches tar 7.5.24 only through node-gyp and its cacache, which Yarn adds for the optional macOS fsevents build; the published react-native-iap package does not import them. node-gyp extracts Node headers from the official release site or a local tarball, not untrusted archives. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-7c32-79xj-j3jp. Checked 2026-12-02: node-gyp 13.1.0 still requires tar ^7.5.7."
+
+[[IgnoredVulns]]
+id = "GHSA-98v3-7xjr-fg83"
+ignoreUntil = 2026-12-24
+reason = "The fix is tar 8, which no node-gyp release accepts: node-gyp 11 through 13.1.0 require tar 7, and tar 8 breaks its header download because extract() without a file returns a Promise. This lock reaches tar 7.5.24 only through node-gyp and its cacache, which Yarn adds for the optional macOS fsevents build; the published react-native-iap package does not import them. node-gyp extracts Node headers from the official release site or a local tarball, not untrusted archives. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-98v3-7xjr-fg83. Checked 2026-12-02: node-gyp 13.1.0 still requires tar ^7.5.7."
+
+[[IgnoredVulns]]
+id = "GHSA-ffhw-4r4q-5cwv"
+ignoreUntil = 2026-12-24
+reason = "The fix is tar 8, which no node-gyp release accepts: node-gyp 11 through 13.1.0 require tar 7, and tar 8 breaks its header download because extract() without a file returns a Promise. This lock reaches tar 7.5.24 only through node-gyp and its cacache, which Yarn adds for the optional macOS fsevents build; the published react-native-iap package does not import them. node-gyp extracts Node headers from the official release site or a local tarball, not untrusted archives. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-ffhw-4r4q-5cwv. Checked 2026-12-02: node-gyp 13.1.0 still requires tar ^7.5.7."
+
+[[IgnoredVulns]]
+id = "GHSA-gvrf-jx37-rjv5"
+ignoreUntil = 2026-12-24
+reason = "The fix is tar 8, which no node-gyp release accepts: node-gyp 11 through 13.1.0 require tar 7, and tar 8 breaks its header download because extract() without a file returns a Promise. This lock reaches tar 7.5.24 only through node-gyp and its cacache, which Yarn adds for the optional macOS fsevents build; the published react-native-iap package does not import them. node-gyp extracts Node headers from the official release site or a local tarball, not untrusted archives. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-gvrf-jx37-rjv5. Checked 2026-12-02: node-gyp 13.1.0 still requires tar ^7.5.7."
+
+[[IgnoredVulns]]
+id = "GHSA-hqgx-p3r3-2cfg"
+ignoreUntil = 2026-12-24
+reason = "The fix is tar 8, which no node-gyp release accepts: node-gyp 11 through 13.1.0 require tar 7, and tar 8 breaks its header download because extract() without a file returns a Promise. This lock reaches tar 7.5.24 only through node-gyp and its cacache, which Yarn adds for the optional macOS fsevents build; the published react-native-iap package does not import them. node-gyp extracts Node headers from the official release site or a local tarball, not untrusted archives. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-hqgx-p3r3-2cfg. Checked 2026-12-02: node-gyp 13.1.0 still requires tar ^7.5.7."
+
+[[IgnoredVulns]]
+id = "GHSA-jmj2-9c5q-vw73"
+ignoreUntil = 2026-12-24
+reason = "The fix is tar 8, which no node-gyp release accepts: node-gyp 11 through 13.1.0 require tar 7, and tar 8 breaks its header download because extract() without a file returns a Promise. This lock reaches tar 7.5.24 only through node-gyp and its cacache, which Yarn adds for the optional macOS fsevents build; the published react-native-iap package does not import them. node-gyp extracts Node headers from the official release site or a local tarball, not untrusted archives. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-jmj2-9c5q-vw73. Checked 2026-12-02: node-gyp 13.1.0 still requires tar ^7.5.7."
+
+[[IgnoredVulns]]
+id = "GHSA-mhqm-9wj8-w7r4"
+ignoreUntil = 2026-12-24
+reason = "The fix is tar 8, which no node-gyp release accepts: node-gyp 11 through 13.1.0 require tar 7, and tar 8 breaks its header download because extract() without a file returns a Promise. This lock reaches tar 7.5.24 only through node-gyp and its cacache, which Yarn adds for the optional macOS fsevents build; the published react-native-iap package does not import them. node-gyp extracts Node headers from the official release site or a local tarball, not untrusted archives. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-mhqm-9wj8-w7r4. Checked 2026-12-02: node-gyp 13.1.0 still requires tar ^7.5.7."
+
+[[IgnoredVulns]]
+id = "GHSA-mpg7-vg3p-wc3m"
+ignoreUntil = 2026-12-24
+reason = "The fix is tar 8, which no node-gyp release accepts: node-gyp 11 through 13.1.0 require tar 7, and tar 8 breaks its header download because extract() without a file returns a Promise. This lock reaches tar 7.5.24 only through node-gyp and its cacache, which Yarn adds for the optional macOS fsevents build; the published react-native-iap package does not import them. node-gyp extracts Node headers from the official release site or a local tarball, not untrusted archives. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-mpg7-vg3p-wc3m. Checked 2026-12-02: node-gyp 13.1.0 still requires tar ^7.5.7."
+
+[[IgnoredVulns]]
+id = "GHSA-p96f-8xj2-g85p"
+ignoreUntil = 2026-12-24
+reason = "The fix is tar 8, which no node-gyp release accepts: node-gyp 11 through 13.1.0 require tar 7, and tar 8 breaks its header download because extract() without a file returns a Promise. This lock reaches tar 7.5.24 only through node-gyp and its cacache, which Yarn adds for the optional macOS fsevents build; the published react-native-iap package does not import them. node-gyp extracts Node headers from the official release site or a local tarball, not untrusted archives. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-p96f-8xj2-g85p. Checked 2026-12-02: node-gyp 13.1.0 still requires tar ^7.5.7."
+
+[[IgnoredVulns]]
+id = "GHSA-qv2w-fc3h-pm27"
+ignoreUntil = 2026-12-24
+reason = "The fix is tar 8, which no node-gyp release accepts: node-gyp 11 through 13.1.0 require tar 7, and tar 8 breaks its header download because extract() without a file returns a Promise. This lock reaches tar 7.5.24 only through node-gyp and its cacache, which Yarn adds for the optional macOS fsevents build; the published react-native-iap package does not import them. node-gyp extracts Node headers from the official release site or a local tarball, not untrusted archives. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-qv2w-fc3h-pm27. Checked 2026-12-02: node-gyp 13.1.0 still requires tar ^7.5.7."
+
+[[IgnoredVulns]]
+id = "GHSA-rgjp-p5j7-w36x"
+ignoreUntil = 2026-12-24
+reason = "The fix is tar 8, which no node-gyp release accepts: node-gyp 11 through 13.1.0 require tar 7, and tar 8 breaks its header download because extract() without a file returns a Promise. This lock reaches tar 7.5.24 only through node-gyp and its cacache, which Yarn adds for the optional macOS fsevents build; the published react-native-iap package does not import them. node-gyp extracts Node headers from the official release site or a local tarball, not untrusted archives. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-rgjp-p5j7-w36x. Checked 2026-12-02: node-gyp 13.1.0 still requires tar ^7.5.7."
+
+[[IgnoredVulns]]
+id = "GHSA-wpwg-r92p-fjjh"
+ignoreUntil = 2026-12-24
+reason = "The fix is tar 8, which no node-gyp release accepts: node-gyp 11 through 13.1.0 require tar 7, and tar 8 breaks its header download because extract() without a file returns a Promise. This lock reaches tar 7.5.24 only through node-gyp and its cacache, which Yarn adds for the optional macOS fsevents build; the published react-native-iap package does not import them. node-gyp extracts Node headers from the official release site or a local tarball, not untrusted archives. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-wpwg-r92p-fjjh. Checked 2026-12-02: node-gyp 13.1.0 still requires tar ^7.5.7."
