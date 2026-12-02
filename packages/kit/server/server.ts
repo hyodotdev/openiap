@@ -27,6 +27,16 @@ function mcpRequestCost(c: Context): number {
   return c.req.method === "OPTIONS" ? 0 : 1;
 }
 
+// True when Accept lists text/html without refusing it (q=0).
+function acceptsHtml(accept = ""): boolean {
+  return accept.split(",").some((range) => {
+    const [type, ...params] = range
+      .split(";")
+      .map((part) => part.trim().toLowerCase());
+    return type === "text/html" && !params.some((p) => /^q=0(\.0*)?$/.test(p));
+  });
+}
+
 // Production is served only over HTTPS (Fly `force_https`).
 const strictTransportSecurity =
   process.env.APP_ENV === "production" ? "max-age=31536000" : null;
@@ -91,8 +101,7 @@ app.use("/mcp", mcpRateLimit);
 // A person who opens the connector address in a browser gets the setup guide;
 // MCP clients never ask for HTML.
 app.get("/mcp", (c, next) =>
-  c.req.header("Accept")?.includes("text/html") &&
-  !c.req.header("Authorization")
+  acceptsHtml(c.req.header("Accept")) && !c.req.header("Authorization")
     ? c.redirect("/docs/ai-assistants#connect-claude-or-chatgpt")
     : next(),
 );

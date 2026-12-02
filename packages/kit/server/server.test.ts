@@ -144,19 +144,27 @@ describe("server entrypoint", () => {
     const fetch = serverState.fetch;
     if (!fetch) throw new Error("server fetch handler was not captured");
 
-    const browser = await fetch(
-      new Request("http://localhost/mcp", {
-        headers: { Accept: "text/html,application/xhtml+xml,*/*;q=0.8" },
-      }),
-    );
-    expect(browser.status).toBe(302);
-    expect(browser.headers.get("Location")).toBe(
-      "/docs/ai-assistants#connect-claude-or-chatgpt",
-    );
+    for (const accept of [
+      "text/html,application/xhtml+xml,*/*;q=0.8",
+      "Text/HTML",
+    ]) {
+      const browser = await fetch(
+        new Request("http://localhost/mcp", { headers: { Accept: accept } }),
+      );
+      expect(browser.status).toBe(302);
+      expect(browser.headers.get("Location")).toBe(
+        "/docs/ai-assistants#connect-claude-or-chatgpt",
+      );
+    }
 
     const clients = [
       new Request("http://localhost/mcp", {
         headers: { Accept: "application/json, text/event-stream" },
+      }),
+      new Request("http://localhost/mcp", {
+        headers: {
+          Accept: "application/json, text/event-stream, text/html;q=0",
+        },
       }),
       new Request("http://localhost/mcp", {
         headers: {
