@@ -75,6 +75,11 @@ const RELEASES: ReleaseEntry[] = [
         topic: "Dashboard",
         text: "The dashboard updates React Router to 7.18.7, which fixes a prototype pollution advisory and a cross-site scripting advisory.",
       },
+      {
+        kind: "security",
+        topic: "Server",
+        text: "The server's Convex client now runs on ws 8.23.1, which fixes a memory exhaustion advisory in WebSocket pong handling.",
+      },
     ],
   },
   {
