@@ -34,6 +34,11 @@ ignoreUntil = 2026-12-24
 reason = "The fix is tar 8, where extract() without a file returns a Promise instead of a stream. node-gyp requires tar 7 and pipes its header download into that stream, so tar 8 breaks it. This lock reaches tar only through node-gyp, which Yarn adds for fsevents; fsevents ships a prebuilt binary, so node-gyp does not run here and would only unpack Node headers from nodejs.org. The published react-native-iap package does not include it; do not extract untrusted archives with this copy. Recheck node-gyp before expiry: https://github.com/advisories/GHSA-98v3-7xjr-fg83. Checked 2026-12-02: node-gyp 13.1.0 requires tar ^7.5.7."
 
 [[IgnoredVulns]]
+id = "GHSA-9hmx-4f52-v64x"
+ignoreUntil = 2026-12-24
+reason = "The fix is tar 8, where extract() without a file returns a Promise instead of a stream. node-gyp requires tar 7 and pipes its header download into that stream, so tar 8 breaks it. This lock reaches tar only through node-gyp, which Yarn adds for fsevents; fsevents ships a prebuilt binary, so node-gyp does not run here and would only unpack Node headers from nodejs.org. The published react-native-iap package does not include it; do not extract untrusted archives with this copy. Recheck node-gyp before expiry: https://github.com/advisories/GHSA-9hmx-4f52-v64x. Checked 2026-12-04: node-gyp 13.1.0 requires tar ^7.5.7."
+
+[[IgnoredVulns]]
 id = "GHSA-ffhw-4r4q-5cwv"
 ignoreUntil = 2026-12-24
 reason = "The fix is tar 8, where extract() without a file returns a Promise instead of a stream. node-gyp requires tar 7 and pipes its header download into that stream, so tar 8 breaks it. This lock reaches tar only through node-gyp, which Yarn adds for fsevents; fsevents ships a prebuilt binary, so node-gyp does not run here and would only unpack Node headers from nodejs.org. The published react-native-iap package does not include it; do not extract untrusted archives with this copy. Recheck node-gyp before expiry: https://github.com/advisories/GHSA-ffhw-4r4q-5cwv. Checked 2026-12-02: node-gyp 13.1.0 requires tar ^7.5.7."
@@ -82,3 +87,8 @@ reason = "The fix is tar 8, where extract() without a file returns a Promise ins
 id = "GHSA-wpwg-r92p-fjjh"
 ignoreUntil = 2026-12-24
 reason = "The fix is tar 8, where extract() without a file returns a Promise instead of a stream. node-gyp requires tar 7 and pipes its header download into that stream, so tar 8 breaks it. This lock reaches tar only through node-gyp, which Yarn adds for fsevents; fsevents ships a prebuilt binary, so node-gyp does not run here and would only unpack Node headers from nodejs.org. The published react-native-iap package does not include it; do not extract untrusted archives with this copy. Recheck node-gyp before expiry: https://github.com/advisories/GHSA-wpwg-r92p-fjjh. Checked 2026-12-02: node-gyp 13.1.0 requires tar ^7.5.7."
+
+[[IgnoredVulns]]
+id = "GHSA-xm6h-2993-3ch9"
+ignoreUntil = 2026-12-24
+reason = "The fix is tar 8, where extract() without a file returns a Promise instead of a stream. node-gyp requires tar 7 and pipes its header download into that stream, so tar 8 breaks it. This lock reaches tar only through node-gyp, which Yarn adds for fsevents; fsevents ships a prebuilt binary, so node-gyp does not run here and would only unpack Node headers from nodejs.org. The published react-native-iap package does not include it; do not extract untrusted archives with this copy. Recheck node-gyp before expiry: https://github.com/advisories/GHSA-xm6h-2993-3ch9. Checked 2026-12-04: node-gyp 13.1.0 requires tar ^7.5.7."

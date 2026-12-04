@@ -78,7 +78,7 @@
     "@hyodotdev/openiap-client-protocol": "workspace:*",
     "@playwright/test": "^1.59.1",
     "@tailwindcss/postcss": "^4.2.4",
-    "@testing-library/jest-dom": "^8",
+    "@testing-library/jest-dom": "^7",
     "@testing-library/react": "^16",
     "@testing-library/user-event": "^14",
     "@types/bun": "^1.2.0",
