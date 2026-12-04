@@ -25,8 +25,8 @@ const RELEASES: ReleaseEntry[] = [
   {
     id: "week-2026-11-30",
     weekStart: "2026-11-30",
-    date: "2026-12-01",
-    pullRequests: [640, 641, 649, 650],
+    date: "2026-12-04",
+    pullRequests: [640, 641, 642, 649, 650],
     tagline:
       "Verify can return the account id an app set at checkout, so a backend can refuse a receipt that names another of its users, organizations get a read-only Viewer role, and security fixes cover product sync, webhooks, the replay guard and the self-hosted MCP server.",
     items: [
@@ -79,6 +79,11 @@ const RELEASES: ReleaseEntry[] = [
         kind: "security",
         topic: "Server",
         text: "The server's Convex client now runs on ws 8.23.1, which fixes a memory exhaustion advisory in WebSocket pong handling.",
+      },
+      {
+        kind: "ops",
+        topic: "Runtime image",
+        text: "The IAPKit image now builds with Bun 1.4.5 on a newer distroless base that ships the zstd fix for CVE-2026-124851 itself, so the separate zstd patch layer is gone. Self-hosted deployments get both on their next rebuild.",
       },
     ],
   },
