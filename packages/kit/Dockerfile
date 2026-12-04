@@ -75,32 +75,8 @@ RUN --mount=type=secret,id=VITE_KIT_MIXPANEL_TOKEN,required=false \
     VITE_KIT_MIXPANEL_TOKEN="$(cat /run/secrets/VITE_KIT_MIXPANEL_TOKEN 2>/dev/null || true)" \
     bun run build:all
 
-FROM gcr.io/distroless/base-debian13:nonroot@sha256:7088bf1cdc94a65af4e0d5ad94518ed489a372dec1ece38ff4411c6c15fb5864 AS runtime-base
-
-# Overlays Debian's fix for CVE-2026-124851. The build fails once the base
-# ships that version or newer: remove this stage then.
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS zstd-security
-WORKDIR /tmp
-ARG TARGETARCH
-COPY --from=runtime-base /var/lib/dpkg/status.d/libzstd1 base-libzstd1
-ADD https://snapshot.debian.org/archive/debian-security/20261124T215723Z/pool/updates/main/libz/libzstd/libzstd1_1.5.7+dfsg-1+deb13u1_${TARGETARCH}.deb libzstd1.deb
-RUN --network=none set -eux; \
-    case "$TARGETARCH" in \
-      amd64) checksum=23a6f8a774d5dceda5f759b4ecdcdd652dfbefbf8271912e6a7ab0ee3250dc75 ;; \
-      arm64) checksum=ab5ad90f986b315bfa12be50f438aa3453e32da3b29540844d2d847800d2ce08 ;; \
-      *) exit 1 ;; \
-    esac; \
-    printf '%s  libzstd1.deb\n' "$checksum" | sha256sum -c -; \
-    dpkg --compare-versions "$(sed -n 's/^Version: //p' base-libzstd1)" lt \
-      "$(dpkg-deb --field libzstd1.deb Version)"; \
-    dpkg-deb --extract libzstd1.deb /zstd; \
-    mkdir -p /zstd/var/lib/dpkg/status.d; \
-    dpkg-deb --field libzstd1.deb > /zstd/var/lib/dpkg/status.d/libzstd1; \
-    dpkg-deb --control libzstd1.deb control; \
-    cp control/md5sums /zstd/var/lib/dpkg/status.d/libzstd1.md5sums
-
 # --- Runtime image (single binary + static assets) -----------------------
-FROM runtime-base AS runtime
+FROM gcr.io/distroless/base-debian13:nonroot@sha256:7088bf1cdc94a65af4e0d5ad94518ed489a372dec1ece38ff4411c6c15fb5864 AS runtime
 WORKDIR /srv
 
 ARG IAPKIT_REVISION=unknown
@@ -108,7 +84,6 @@ LABEL org.opencontainers.image.title="IAPKit" \
       org.opencontainers.image.source="https://github.com/hyodotdev/openiap" \
       org.opencontainers.image.revision="${IAPKIT_REVISION}"
 
-COPY --from=zstd-security /zstd/ /
 COPY --from=builder --chown=65532:65532 /app/packages/kit/openiap-kit-server ./openiap-kit-server
 COPY --from=builder --chown=65532:65532 /app/packages/kit/dist ./public
 
