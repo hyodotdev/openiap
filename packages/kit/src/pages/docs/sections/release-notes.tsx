@@ -23,6 +23,20 @@ const CHANGE_GROUPS = [
 
 const RELEASES: ReleaseEntry[] = [
   {
+    id: "week-2026-12-07",
+    weekStart: "2026-12-07",
+    date: "2026-12-07",
+    pullRequests: [652],
+    tagline: "A security update for the IAPKit runtime image.",
+    items: [
+      {
+        kind: "security",
+        topic: "Runtime image",
+        text: "The IAPKit image now builds on a distroless base with OpenSSL 3.5.10, which fixes CVE-2026-107494 and CVE-2026-124709 in OpenSSL's QUIC stack. IAPKit never used that library, so the hosted service was not exposed. Self-hosted deployments get the fix on their next rebuild.",
+      },
+    ],
+  },
+  {
     id: "week-2026-11-30",
     weekStart: "2026-11-30",
     date: "2026-12-04",
