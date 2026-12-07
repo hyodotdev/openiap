@@ -503,9 +503,14 @@ git worktree remove --force "$SBOM_REPRO_DIR"
 
 - Every current release workflow produces an SBOM automatically.
 - SBOMs are write-once by workflow policy; GitHub release immutability is not
-  currently enabled. Replacing one takes a reviewed change that raises its BOM
-  version in `REGENERATED_SBOM_VERSIONS`, then a maintainer deleting the asset
-  and dispatching `sbom.yml` for that tag.
+  currently enabled. Replacing one is a manual procedure:
+  1. Merge a reviewed change that raises its BOM version in
+     `REGENERATED_SBOM_VERSIONS`.
+  2. Check that no `sbom.yml` run for the tag is queued or running, then delete
+     the asset and dispatch `sbom.yml` for that tag.
+  3. Confirm the published SBOM carries the raised version. If the dispatch
+     failed, dispatch it again: the release has no SBOM until it succeeds, and
+     the daily scan does not restore a prerelease.
 - Fourteen SBOMs are at BOM version 2. On 2026-08-15 they replaced an
   inaccurate first edition for the first covered release and its first patch
   of Google, React Native, Expo, Flutter, Godot, KMP and MAUI.
