@@ -52,7 +52,7 @@ jobs:
           node scripts/generate-sbom.mjs missing-release-tags \
             "$RUNNER_TEMP/releases.json" > "$RUNNER_TEMP/missing-tags.txt"
           if [ -s "$RUNNER_TEMP/missing-tags.txt" ]; then
-            echo "::error::Newest stable releases or approved legacy repairs are missing a verified SBOM:"
+            echo "::error::Newest stable releases are missing an SBOM:"
             cat "$RUNNER_TEMP/missing-tags.txt"
             exit 1
           fi

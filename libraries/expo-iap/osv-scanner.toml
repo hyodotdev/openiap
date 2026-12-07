@@ -17,3 +17,8 @@ reason = "The fix is glob 14.0.6. This lock resolves glob 13 for expo-module-scr
 id = "GHSA-c859-jr93-m5j4"
 ignoreUntil = 2026-12-24
 reason = "The fix is minimatch 11.0.8. Expo fingerprint and glob 13 require minimatch 10, and so does the resolved TypeScript-ESLint parser, which accepts 11 from 8.73.0. The flaw is in minimatch.escape(); glob only re-exports it and nothing in this lock calls it. These copies serve local project discovery, fingerprinting and lint; the published expo-iap mobile entry points do not import them. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-c859-jr93-m5j4. Checked 2026-12-02: Expo fingerprint and glob 13 have no release that accepts the fix."
+
+[[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g"
+ignoreUntil = 2026-12-24
+reason = "The fix is glob 14.0.6. This lock resolves glob 13 for expo-module-scripts and glob 7 for Babel CLI 7, Jest 29 and test-exclude 6; each requires its line. An absolute ignore pattern is dropped only when the root or cwd path contains braces. These copies run builds, lint and tests in the trusted checkout, where a missed exclusion exposes nothing, and the published expo-iap mobile entry points do not import glob. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-c6wh-w8c3-cv3g. Checked 2026-12-07: expo-module-scripts 56.0.8 still requires glob 13."

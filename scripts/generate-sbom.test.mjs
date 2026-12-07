@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { parse as parseYaml } from "yaml";
 
 import {
   PUBLISHED_METADATA_UNAVAILABLE_EXIT_CODE,
@@ -23,18 +24,14 @@ import {
   findMissingCoverageTags,
   findMissingLatestSbomTags,
   generateSbom,
-  latestSbomAssets,
   listComponentIds,
   normalizeLicense,
-  parseTrivyExceptions,
   prepareSbomForExactVulnerabilityScan,
   publishedSbomAssets,
   readComponentVersion,
   readVexStatements,
   releaseTagFor,
-  repairSbomDigestForTag,
   sbomFileName,
-  sbomRevisionForTag,
   verifyPublishedSbom,
   verifySbomGeneratorAttestation,
 } from "./generate-sbom.mjs";
@@ -330,178 +327,32 @@ test("backfill selects only the newest missing SBOM per component", () => {
   assert.deepEqual(findMissingLatestSbomTags(releases), ["kmp-iap-3.3.0"]);
 });
 
-test("backfill repairs only exact guarded legacy SBOMs", () => {
-  const published_at = "2026-08-11T00:00:00Z";
-  const repairs = [
-    [
-      "google-3.3.0",
-      "openiap-google-3.3.0.cdx.json",
-      "sha256:704362aa07a458ccd76b1d0e89358c8db3d4e3ad4b6d8ff0521c90634597936b",
-    ],
-    [
-      "google-3.3.1",
-      "openiap-google-3.3.1.cdx.json",
-      "sha256:f38d4c8cae6fedbbcac4790d7ee920f0880ce698aa63e27f36125297509890df",
-    ],
-    [
-      "react-native-iap-16.3.0",
-      "react-native-iap-16.3.0.cdx.json",
-      "sha256:47cc1b6a63c27918df1fe15a83d6cc8aff5320a378f6f0f0454d0f542a1aa12a",
-    ],
-    [
-      "react-native-iap-16.3.1",
-      "react-native-iap-16.3.1.cdx.json",
-      "sha256:807c9fb163aa18ed75bb471eed5c4eb62c7ef566c2686bd432e9da9ad01b2ef8",
-    ],
-    [
-      "expo-iap-5.3.0",
-      "expo-iap-5.3.0.cdx.json",
-      "sha256:a5875e9cdd861387ee0887252f9009e848d85a1e62b245ba22972e9fbe83da70",
-    ],
-    [
-      "expo-iap-5.3.1",
-      "expo-iap-5.3.1.cdx.json",
-      "sha256:ac221c082413c0a9df586028f86bed3d0d9a3915bcb1adea237064efeb5c9a6a",
-    ],
-    [
-      "flutter-iap-10.3.0",
-      "flutter_inapp_purchase-10.3.0.cdx.json",
-      "sha256:52b11ca531fa7a8e5250bd6a83d6400412ad4cbb0f527f0b134fa515b0659c8e",
-    ],
-    [
-      "flutter-iap-10.3.1",
-      "flutter_inapp_purchase-10.3.1.cdx.json",
-      "sha256:82f658347af445d497083b50c133867c87d2fd9426412aa6f7ff2ffe1b79e99e",
-    ],
-    [
-      "godot-iap-3.3.0",
-      "godot-iap-3.3.0.cdx.json",
-      "sha256:23fd3f2a48c01d5d276b43adabcec1f98630bb0615d20c4ce94b59fb26b210e5",
-    ],
-    [
-      "godot-iap-3.3.1",
-      "godot-iap-3.3.1.cdx.json",
-      "sha256:70724bcaf51c3ad79b2767f89606ab3f24f1543bfc804dcba0c8377541e0239b",
-    ],
-    [
-      "kmp-iap-3.3.0",
-      "kmp-iap-3.3.0.cdx.json",
-      "sha256:533ffbcb5670d3826a508ecc74c49eea3da46d0a8a5f0672e00bb491857236dc",
-    ],
-    [
-      "kmp-iap-3.3.1",
-      "kmp-iap-3.3.1.cdx.json",
-      "sha256:63ad3182a4a96690d385d701d77dd200676ee65d54d74ba6e960a796af6684e6",
-    ],
-    [
-      "maui-iap-2.3.0",
-      "OpenIap.Maui-2.3.0.cdx.json",
-      "sha256:b87c308bf9e5bf9480fca2764190098103611b4df60658f218a50c9f9851baef",
-    ],
-    [
-      "maui-iap-2.3.1",
-      "OpenIap.Maui-2.3.1.cdx.json",
-      "sha256:376b57fd4fa83bb0d67f6fe78b6b146b6e11c0952d3a56af19941814d8e06ed4",
-    ],
-  ];
-
-  for (const [tag, name, expectedDigest] of repairs) {
-    const repairDigest = repairSbomDigestForTag(tag);
-    assert.equal(repairDigest, expectedDigest);
-    assert.deepEqual(
-      findMissingLatestSbomTags([
-        {
-          tag_name: tag,
-          published_at,
-          assets: [{ name, digest: repairDigest }],
-        },
-      ]),
-      [tag],
-    );
-    assert.deepEqual(
-      findMissingLatestSbomTags([
-        {
-          tag_name: tag,
-          published_at,
-          assets: [{ name, digest: `sha256:${"0".repeat(64)}` }],
-        },
-      ]),
-      [],
-    );
-  }
-
-  assert.equal(sbomRevisionForTag("google-3.3.0"), 2);
-  assert.equal(sbomRevisionForTag("react-native-iap-16.3.0"), 2);
-  assert.equal(sbomRevisionForTag("google-3.3.1"), 2);
-  assert.equal(sbomRevisionForTag("expo-iap-5.3.1"), 2);
-  assert.equal(sbomRevisionForTag("google-9.9.9"), 1);
-
-  const [tag, name] = repairs[0];
-  const repairDigest = repairSbomDigestForTag(tag);
-  assert.deepEqual(
-    findMissingLatestSbomTags([
-      {
-        tag_name: tag,
-        published_at,
-        assets: [
-          { name, digest: `sha256:${"0".repeat(64)}` },
-          { name: `${name}.replacement` },
-        ],
-      },
-    ]),
-    [tag],
-  );
-  assert.deepEqual(
-    findMissingLatestSbomTags([
-      {
-        tag_name: "google-3.4.0",
-        published_at: "2026-08-12T00:00:00Z",
-        assets: [{ name: "openiap-google-3.4.0.cdx.json" }],
-      },
-      {
-        tag_name: tag,
-        published_at,
-        assets: [{ name, digest: repairDigest }],
-      },
-    ]),
-    [tag],
-  );
-});
-
-test("latest release inventory fails closed when an asset is missing", () => {
+test("published release inventory fails closed when a digest is missing", () => {
   const published_at = "2026-08-11T00:00:00Z";
   const digest = `sha256:${"1".repeat(64)}`;
+  const name = "openiap-google-3.3.0.cdx.json";
   assert.deepEqual(
-    latestSbomAssets([
-      {
-        tag_name: "google-3.3.0",
-        published_at,
-        assets: [
-          {
-            name: "openiap-google-3.3.0.cdx.json",
-            digest,
-          },
-        ],
-      },
+    publishedSbomAssets([
+      { tag_name: "google-3.3.0", published_at, assets: [{ name, digest }] },
     ]),
     [
       {
         componentId: "google",
         version: "3.3.0",
         tag: "google-3.3.0",
-        fileName: "openiap-google-3.3.0.cdx.json",
+        fileName: name,
         digest,
       },
     ],
   );
   assert.throws(
     () =>
-      latestSbomAssets([
-        { tag_name: "google-3.3.0", published_at, assets: [] },
+      publishedSbomAssets([
+        { tag_name: "google-3.3.0", published_at, assets: [{ name }] },
       ]),
-    /Missing published SBOM asset/u,
+    /Missing published SBOM digest/u,
   );
-  assert.throws(() => latestSbomAssets([]), /No published component releases/u);
+  assert.throws(() => publishedSbomAssets([]), /No published release SBOMs/u);
 });
 
 test("scheduled release inventory ignores unsupported prereleases", () => {
@@ -527,7 +378,7 @@ test("scheduled release inventory ignores unsupported prereleases", () => {
     },
   ];
 
-  assert.deepEqual(latestSbomAssets(releases), [
+  assert.deepEqual(publishedSbomAssets(releases), [
     {
       componentId: "google",
       version: "3.3.0",
@@ -666,25 +517,9 @@ test("SBOM publication waits for registry propagation and repairs daily", () => 
   assert.match(source, /for attempt in \{1\.\.16\}/u);
   assert.match(source, /\[ "\$STATUS" -ne 75 \]/u);
   assert.doesNotMatch(source, /grep.+Published/u);
-  assert.match(source, /A staged legacy repair will be reconciled/u);
-  assert.match(source, /CURRENT_DIGEST.*!=.*REPAIR_DIGEST/u);
-  const stagedUpload = source.indexOf(
-    'gh release upload "$RELEASE_TAG" "$STAGED_FILE"',
-  );
-  const legacyDelete = source.indexOf(
-    'gh api --method DELETE \\\n            "repos/$GITHUB_REPOSITORY/releases/assets/$CANONICAL_ASSET_ID"',
-  );
-  const stagedRename = source.indexOf(
-    "\n          finalize_staged_asset\n",
-    legacyDelete,
-  );
-  assert.ok(stagedUpload >= 0, "replacement must be uploaded before deletion");
-  assert.ok(legacyDelete > stagedUpload, "legacy deletion must follow staging");
-  assert.ok(stagedRename > legacyDelete, "staged asset must be finalized last");
-  assert.match(source, /STAGED_DIGEST.*!=.*LOCAL_DIGEST/u);
-  assert.match(source, /STAGED_NAME="\$SBOM_NAME\.replacement"/u);
-  assert.match(source, /if \[ -z "\$CANONICAL_ASSET_ID" \]/u);
-  assert.match(source, /STAGED_DIGEST" = "\$LOCAL_DIGEST/u);
+  // An SBOM already on a release is verified and kept; nothing replaces it.
+  assert.doesNotMatch(source, /--clobber|delete-asset|DELETE|PATCH/u);
+  assert.match(source, /gh release upload "\$RELEASE_TAG" "\$SBOM_FILE"/u);
   assert.match(source, /verify-file "\$EXISTING_FILE"/u);
   assert.match(source, /--digest "\$ASSET_DIGEST"/u);
   assert.match(source, /verify-file "\$SBOM_FILE"/u);
@@ -736,30 +571,6 @@ test("SBOM publication waits for registry propagation and repairs daily", () => 
     /--generator-commit "\$EXPECTED_GENERATOR_COMMIT"/u,
   );
   assert.match(publishedVerifyBlock, /for attempt in \{1\.\.12\}/u);
-  assert.ok(
-    source.indexOf('verify-file "$EXISTING_FILE"') <
-      source.indexOf("A staged legacy repair will be reconciled"),
-    "canonical verification must precede staged repair reconciliation",
-  );
-  assert.match(source, /Removed a stale staged repair after verifying/u);
-  const changedDuringRepair = source.indexOf(
-    "changed during repair; leaving the staged asset",
-  );
-  assert.ok(
-    changedDuringRepair > stagedUpload,
-    "a repair race must leave a staged marker for the next verified retry",
-  );
-  const finalRaceBlock = source.match(
-    /if \[ "\$CURRENT_DIGEST" != "\$REPAIR_DIGEST" \]; then\n([\s\S]*?)\n\s+fi/u,
-  )?.[1];
-  assert.ok(finalRaceBlock, "final live-digest race guard is missing");
-  assert.match(finalRaceBlock, /leaving the staged asset/u);
-  assert.match(finalRaceBlock, /^\s+exit 1$/mu);
-  assert.doesNotMatch(finalRaceBlock, /--method DELETE|STAGED_ASSET_ID/u);
-  assert.doesNotMatch(
-    source,
-    /already corrected; any staged repair was removed/u,
-  );
   assert.match(source, /persist-credentials: false/u);
   assert.match(source, /sleep 120/u);
   const provenanceIndex = source.indexOf(
@@ -800,10 +611,7 @@ test("published release SBOMs and the Kit image are rescanned read-only", () => 
   assert.doesNotMatch(source, /contents: write/u);
   assert.match(releaseJob, /fetch-depth: 0/u);
   assert.match(source, /missing-release-tags/u);
-  assert.match(
-    source,
-    /Newest stable releases or approved legacy repairs are missing a verified SBOM/u,
-  );
+  assert.match(source, /Newest stable releases are missing an SBOM/u);
   assert.match(source, /published-release-assets/u);
   assert.match(source, /assert-release-tag\.mjs/u);
   assert.match(
@@ -836,12 +644,13 @@ test("every Trivy exception is complete and still in date", () => {
   // Asserting the current CVE's text would pin a snapshot: removing a properly
   // expired exception would fail this test, and a new one could be added with
   // no expiry at all. These are the properties that actually matter.
-  const exceptions = parseTrivyExceptions(
-    readFileSync(resolve(repoRoot, "packages/kit/.trivyignore.yaml"), "utf8"),
-  );
+  const exceptions =
+    parseYaml(
+      readFileSync(resolve(repoRoot, "packages/kit/.trivyignore.yaml"), "utf8"),
+    )?.vulnerabilities ?? [];
   // No lower bound on the count. Every exception carries an expiry and says to
   // remove it by then, so requiring a non-empty list would make our own test
-  // block the cleanup it asks for. The parser is proven separately, below.
+  // block the cleanup it asks for.
 
   const today = new Date().toISOString().slice(0, 10);
   for (const entry of exceptions) {
@@ -856,10 +665,7 @@ test("every Trivy exception is complete and still in date", () => {
       Array.isArray(entry.purls) && entry.purls.length > 0,
       `${entry.id} names no package, so it would suppress the advisory everywhere`,
     );
-    const expiry =
-      entry.expired_at instanceof Date
-        ? entry.expired_at.toISOString().slice(0, 10)
-        : String(entry.expired_at ?? "");
+    const expiry = String(entry.expired_at ?? "");
     assert.match(
       expiry,
       /^\d{4}-\d{2}-\d{2}$/u,
@@ -885,36 +691,6 @@ test("every Trivy exception is complete and still in date", () => {
       `${entry.id} carries no statement explaining why it is accepted`,
     );
   }
-});
-
-test("the Trivy exception parser reads entries and an empty list", () => {
-  // Proven against fixtures so the audit above can stop asserting that the
-  // committed file is non-empty.
-  assert.deepEqual(parseTrivyExceptions("vulnerabilities:\n"), []);
-  assert.deepEqual(parseTrivyExceptions("vulnerabilities: []\n"), []);
-
-  const [entry, ...rest] = parseTrivyExceptions(
-    [
-      "vulnerabilities:",
-      "  - id: CVE-2026-14456",
-      "    purls:",
-      "      - pkg:deb/debian/libssl3@3.0.20-1~deb12u2",
-      "    expired_at: 2026-09-14",
-      "    statement: >-",
-      "      Not present in this branch.",
-      "",
-    ].join("\n"),
-  );
-  assert.equal(rest.length, 0);
-  assert.equal(entry.id, "CVE-2026-14456");
-  assert.deepEqual(entry.purls, ["pkg:deb/debian/libssl3@3.0.20-1~deb12u2"]);
-  assert.match(
-    entry.expired_at instanceof Date
-      ? entry.expired_at.toISOString().slice(0, 10)
-      : String(entry.expired_at),
-    /^2026-09-14$/u,
-  );
-  assert.match(String(entry.statement), /Not present in this branch/u);
 });
 
 test("Google releases require complete credentials before version mutation", () => {
@@ -1049,6 +825,20 @@ test("serial number is derived from release identity, not randomness", () => {
     dependencies: [],
   });
   assert.notEqual(first.serialNumber, otherCommit.serialNumber);
+});
+
+test("a regenerated SBOM keeps its raised BOM version", () => {
+  const versionFor = (componentId, version) =>
+    buildSbom({
+      componentId,
+      version,
+      commit: "0".repeat(40),
+      timestamp: "2026-01-01T00:00:00.000Z",
+      dependencies: [],
+    }).version;
+  assert.equal(versionFor("google", "3.3.0"), 2);
+  assert.equal(versionFor("react-native", "16.3.1"), 2);
+  assert.equal(versionFor("google", "3.4.0"), 1);
 });
 
 test("SBOM carries the metadata a release must be traceable by", () => {
@@ -2983,25 +2773,6 @@ test("a coverage floor must belong to its own component", () => {
         { floors: { godot: "google-9.0.0" }, components: ["godot"] },
       ),
     /belongs to google, not godot/u,
-  );
-});
-
-test("the Trivy reader refuses syntax it cannot read", () => {
-  // Skipping an unrecognised entry returned no exceptions at all, which made
-  // every lifecycle, expiry and package-scope check below vacuous.
-  assert.throws(
-    () =>
-      parseTrivyExceptions(
-        "vulnerabilities:\n  - { id: CVE-2026-12345, expired_at: 2099-01-01, statement: ok }\n",
-      ),
-    /Unsupported Trivy exception syntax/u,
-  );
-  assert.throws(
-    () =>
-      parseTrivyExceptions(
-        "vulnerabilities:\n  - id: CVE-2026-99999 # temporary\n    statement: forever\n",
-      ),
-    /Unsupported Trivy exception syntax/u,
   );
 });
 
