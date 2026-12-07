@@ -8,7 +8,6 @@ import { fileURLToPath } from "node:url";
 import { isAlias, parse as parseYaml, parseDocument, visit } from "yaml";
 
 import { BUN_PROJECTS, OSV_LOCKFILES } from "./dependency-projects.mjs";
-import { parseTrivyExceptions } from "./generate-sbom.mjs";
 
 const repoRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
@@ -599,9 +598,8 @@ export function findExpiringExceptions(now = new Date(), root = repoRoot) {
       ([id, { ignoreUntil }]) => ({ file, id, expires: ignoreUntil }),
     ),
   );
-  for (const { id, expired_at } of parseTrivyExceptions(
-    read(TRIVY_EXCEPTIONS),
-  )) {
+  for (const { id, expired_at } of parseYaml(read(TRIVY_EXCEPTIONS))
+    ?.vulnerabilities ?? []) {
     dated.push({ file: TRIVY_EXCEPTIONS, id, expires: String(expired_at) });
   }
   return dated

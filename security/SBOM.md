@@ -124,8 +124,8 @@ declared rather than what publishing produced.
 
 **When backfill is appropriate.** Only when the SBOM can be generated from the
 exact committed state of that tag and is labelled as generated after the fact.
-`repairSbomDigestForTag` exists for approved repairs of that kind; adding an
-entry there is a deliberate, reviewed act, not routine maintenance.
+A reviewed entry in `REGENERATED_SBOM_VERSIONS` raises its BOM version; adding
+one is a deliberate act, not routine maintenance.
 
 ## Standards
 
@@ -393,11 +393,8 @@ local filesystem path leaked into the document. Any mismatch fails the run.
 
 Tags that do not belong to a component are skipped with a notice rather than
 failing. A duplicate dispatch verifies an existing SBOM's identity, generator
-commit, GitHub digest, and provenance before preserving it. The repair scan
-recognizes only the exact tag/digest pairs recorded in
-`LEGACY_SBOM_REPAIRS`. It uploads and verifies a corrected document under a
-temporary name before removing an approved legacy asset; no unlisted existing
-asset is overwritten.
+commit, GitHub digest, and provenance before preserving it. The workflow never
+replaces or removes an existing asset.
 
 ## Storage location
 
@@ -460,9 +457,8 @@ workflow uses live registries to enrich dependencies with licenses and
 suppliers, so those fields are point-in-time metadata and are not guaranteed to
 be byte-identical later.
 
-The example below reproduces the corrected Google 3.3.0 asset from its recorded
-generator commit. The one-time repair replaces the known inaccurate legacy
-digest with the published-POM inventory before this procedure is used.
+The example below reproduces the Google 3.3.0 asset from its recorded generator
+commit.
 
 ```bash
 RELEASE_TAG=google-3.3.0
@@ -507,9 +503,13 @@ git worktree remove --force "$SBOM_REPRO_DIR"
 ## Update policy
 
 - Every current release workflow produces an SBOM automatically.
-- SBOMs are write-once by workflow policy. See
-  [Release integration](#release-integration) for the digest-guarded legacy
-  repair exception; GitHub release immutability is not currently enabled.
+- SBOMs are write-once by workflow policy; GitHub release immutability is not
+  currently enabled. The workflow never replaces an asset. Replacing one takes
+  a reviewed change that raises its BOM version in `REGENERATED_SBOM_VERSIONS`,
+  then a maintainer deleting the asset and dispatching `sbom.yml` for that tag.
+- Fourteen SBOMs are at BOM version 2. The first covered release and its first
+  patch for Google, React Native, Expo, Flutter, Godot, KMP and MAUI replaced an
+  inaccurate first edition once, on 2026-08-15.
 - A release that predates this system and has no SBOM asset can be described
   with `workflow_dispatch` when its tag alias and released tree are supported by
   the current generator. Otherwise, use its recorded full commit SHA, tag as

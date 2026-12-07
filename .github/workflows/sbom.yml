@@ -5,9 +5,9 @@ name: "Security: SBOM"
 # produced it.
 #
 # Release workflows dispatch this workflow explicitly because releases created
-# with GITHUB_TOKEN do not emit another workflow run. A scheduled scan repairs
-# every stable in-coverage miss, below-floor newest misses, and the exact
-# legacy assets approved by the repair SSOT.
+# with GITHUB_TOKEN do not emit another workflow run. A scheduled scan fills
+# every stable in-coverage miss and below-floor newest misses. An asset that
+# already exists is verified and kept, never replaced.
 
 on:
   push:
@@ -72,8 +72,8 @@ jobs:
             : > "$RUNNER_TEMP/coverage-tags.txt"
             FAILED=1
           fi
-          # The union covers in-coverage misses, below-floor approved legacy
-          # repairs, and newest-by-date backports the semver filter misses.
+          # The union covers in-coverage misses and the newest-by-date
+          # backports the semver filter misses.
           sort -u "$RUNNER_TEMP/missing-tags.txt" \
             "$RUNNER_TEMP/coverage-tags.txt" > "$RUNNER_TEMP/repair-tags.txt"
 
@@ -174,7 +174,6 @@ jobs:
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPAIR_DIGEST: ${{ steps.component.outputs.repair-digest }}
           RELEASE_TAG: ${{ steps.tag.outputs.tag }}
           SBOM_NAME: ${{ steps.component.outputs.sbom-name }}
         run: |
@@ -186,47 +185,32 @@ jobs:
           ASSET=$(jq -c --arg name "$SBOM_NAME" \
             '[.assets[] | select(.name == $name)][0] // empty' \
             <<< "$RELEASE_JSON")
-          STAGED_ASSET=$(jq -c --arg name "$SBOM_NAME.replacement" \
-            '[.assets[] | select(.name == $name)][0] // empty' \
-            <<< "$RELEASE_JSON")
-          ASSET_DIGEST=$(jq -r '.digest // ""' <<< "$ASSET")
-          if [ -n "$ASSET" ] && \
-            { [ -z "$REPAIR_DIGEST" ] || [ "$ASSET_DIGEST" != "$REPAIR_DIGEST" ]; }; then
-            ASSET_ID=$(jq -r '.id' <<< "$ASSET")
-            EXISTING_FILE="$RUNNER_TEMP/$SBOM_NAME"
-            gh api "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET_ID" \
-              -H "Accept: application/octet-stream" > "$EXISTING_FILE"
-            node scripts/generate-sbom.mjs verify-file "$EXISTING_FILE" \
-              --tag "$RELEASE_TAG" --digest "$ASSET_DIGEST"
-            "$RUNNER_TEMP/cyclonedx" validate \
-              --input-file "$EXISTING_FILE" --input-format json \
-              --input-version v1_6 --fail-on-errors
-            CERT_IDENTITY="https://github.com/$GITHUB_REPOSITORY/.github/workflows/sbom.yml@refs/heads/$DEFAULT_BRANCH"
-            ATTESTATION_FILE="$RUNNER_TEMP/$SBOM_NAME.attestation.json"
-            gh attestation verify "$EXISTING_FILE" \
-              --repo "$GITHUB_REPOSITORY" \
-              --cert-identity "$CERT_IDENTITY" \
-              --deny-self-hosted-runners --format json > "$ATTESTATION_FILE"
-            node scripts/generate-sbom.mjs verify-attested-generator \
-              "$EXISTING_FILE" "$ATTESTATION_FILE" \
-              --repository "$GITHUB_REPOSITORY" --branch "$DEFAULT_BRANCH"
-            if [ -n "$REPAIR_DIGEST" ] && [ -n "$STAGED_ASSET" ]; then
-              STAGED_ASSET_ID=$(jq -r '.id' <<< "$STAGED_ASSET")
-              gh api --method DELETE \
-                "repos/$GITHUB_REPOSITORY/releases/assets/$STAGED_ASSET_ID"
-              echo "::notice::Removed a stale staged repair after verifying $SBOM_NAME."
-            fi
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "::notice::$SBOM_NAME is verified and will be preserved."
-          elif [ -n "$REPAIR_DIGEST" ] && [ -n "$STAGED_ASSET" ]; then
+          if [ -z "$ASSET" ]; then
             echo "exists=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::A staged legacy repair will be reconciled."
-          elif [ -z "$ASSET" ]; then
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::$SBOM_NAME matches a guarded legacy digest and will be replaced once."
+            exit 0
           fi
+
+          ASSET_ID=$(jq -r '.id' <<< "$ASSET")
+          ASSET_DIGEST=$(jq -r '.digest // ""' <<< "$ASSET")
+          EXISTING_FILE="$RUNNER_TEMP/$SBOM_NAME"
+          gh api "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET_ID" \
+            -H "Accept: application/octet-stream" > "$EXISTING_FILE"
+          node scripts/generate-sbom.mjs verify-file "$EXISTING_FILE" \
+            --tag "$RELEASE_TAG" --digest "$ASSET_DIGEST"
+          "$RUNNER_TEMP/cyclonedx" validate \
+            --input-file "$EXISTING_FILE" --input-format json \
+            --input-version v1_6 --fail-on-errors
+          CERT_IDENTITY="https://github.com/$GITHUB_REPOSITORY/.github/workflows/sbom.yml@refs/heads/$DEFAULT_BRANCH"
+          ATTESTATION_FILE="$RUNNER_TEMP/$SBOM_NAME.attestation.json"
+          gh attestation verify "$EXISTING_FILE" \
+            --repo "$GITHUB_REPOSITORY" \
+            --cert-identity "$CERT_IDENTITY" \
+            --deny-self-hosted-runners --format json > "$ATTESTATION_FILE"
+          node scripts/generate-sbom.mjs verify-attested-generator \
+            "$EXISTING_FILE" "$ATTESTATION_FILE" \
+            --repository "$GITHUB_REPOSITORY" --branch "$DEFAULT_BRANCH"
+          echo "exists=true" >> "$GITHUB_OUTPUT"
+          echo "::notice::$SBOM_NAME is verified and will be preserved."
 
       # CI tests the generator and its historical fixtures in their owning tree.
 
@@ -288,94 +272,10 @@ jobs:
         if: ${{ steps.component.outputs.matched == 'true' && steps.existing.outputs.exists == 'false' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPAIR_DIGEST: ${{ steps.component.outputs.repair-digest }}
           RELEASE_TAG: ${{ steps.tag.outputs.tag }}
           SBOM_FILE: ${{ steps.generate.outputs.sbom-file }}
-          SBOM_NAME: ${{ steps.component.outputs.sbom-name }}
-        run: |
-          if [ -z "$REPAIR_DIGEST" ]; then
-            gh release upload "$RELEASE_TAG" "$SBOM_FILE"
-            exit 0
-          fi
-
-          STAGED_NAME="$SBOM_NAME.replacement"
-          STAGED_FILE="$RUNNER_TEMP/$STAGED_NAME"
-          cp "$SBOM_FILE" "$STAGED_FILE"
-          RELEASE_JSON=$(gh api \
-            "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG")
-          CANONICAL_ASSET=$(jq -c --arg name "$SBOM_NAME" \
-            '[.assets[] | select(.name == $name)][0] // empty' \
-            <<< "$RELEASE_JSON")
-          STAGED_ASSET=$(jq -c --arg name "$STAGED_NAME" \
-            '[.assets[] | select(.name == $name)][0] // empty' \
-            <<< "$RELEASE_JSON")
-          CANONICAL_ASSET_ID=$(jq -r '.id // ""' <<< "$CANONICAL_ASSET")
-          CANONICAL_DIGEST=$(jq -r '.digest // ""' <<< "$CANONICAL_ASSET")
-          STAGED_ASSET_ID=$(jq -r '.id' <<< "$STAGED_ASSET")
-          STAGED_DIGEST=$(jq -r '.digest // ""' <<< "$STAGED_ASSET")
-          LOCAL_DIGEST="sha256:$(sha256sum "$STAGED_FILE" | cut -d ' ' -f 1)"
-
-          finalize_staged_asset() {
-            for _ in {1..5}; do
-              if gh api --method PATCH \
-                "repos/$GITHUB_REPOSITORY/releases/assets/$STAGED_ASSET_ID" \
-                -f name="$SBOM_NAME" >/dev/null; then
-                return 0
-              fi
-              sleep 5
-            done
-            echo "::error::The verified replacement remains attached as $STAGED_NAME but could not be renamed."
-            return 1
-          }
-
-          if [ -z "$CANONICAL_ASSET_ID" ]; then
-            if [ -n "$STAGED_ASSET_ID" ] && [ "$STAGED_DIGEST" = "$LOCAL_DIGEST" ]; then
-              finalize_staged_asset
-            else
-              if [ -n "$STAGED_ASSET_ID" ]; then
-                gh api --method DELETE \
-                  "repos/$GITHUB_REPOSITORY/releases/assets/$STAGED_ASSET_ID"
-              fi
-              gh release upload "$RELEASE_TAG" "$SBOM_FILE"
-            fi
-            exit 0
-          fi
-
-          if [ -n "$STAGED_ASSET_ID" ] && [ "$STAGED_DIGEST" != "$LOCAL_DIGEST" ]; then
-            gh api --method DELETE \
-              "repos/$GITHUB_REPOSITORY/releases/assets/$STAGED_ASSET_ID"
-            STAGED_ASSET_ID=""
-          fi
-          if [ -z "$STAGED_ASSET_ID" ]; then
-            gh release upload "$RELEASE_TAG" "$STAGED_FILE"
-            RELEASE_JSON=$(gh api \
-              "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG")
-            STAGED_ASSET=$(jq -c --arg name "$STAGED_NAME" \
-              '[.assets[] | select(.name == $name)][0] // empty' \
-              <<< "$RELEASE_JSON")
-            STAGED_ASSET_ID=$(jq -r '.id // ""' <<< "$STAGED_ASSET")
-            STAGED_DIGEST=$(jq -r '.digest // ""' <<< "$STAGED_ASSET")
-          fi
-          if [ -z "$STAGED_ASSET_ID" ] || [ "$STAGED_DIGEST" != "$LOCAL_DIGEST" ]; then
-            echo "::error::The staged replacement SBOM failed digest verification."
-            exit 1
-          fi
-
-          if [ "$CANONICAL_DIGEST" != "$REPAIR_DIGEST" ]; then
-            echo "::error::$SBOM_NAME changed during repair; leaving the staged asset for verified reconciliation."
-            exit 1
-          fi
-
-          CURRENT_DIGEST=$(gh api \
-            "repos/$GITHUB_REPOSITORY/releases/assets/$CANONICAL_ASSET_ID" \
-            --jq '.digest // ""')
-          if [ "$CURRENT_DIGEST" != "$REPAIR_DIGEST" ]; then
-            echo "::error::The legacy SBOM asset changed during repair; leaving the staged asset for verified reconciliation."
-            exit 1
-          fi
-          gh api --method DELETE \
-            "repos/$GITHUB_REPOSITORY/releases/assets/$CANONICAL_ASSET_ID"
-          finalize_staged_asset
+        # A plain upload fails when the asset already exists, so nothing is replaced.
+        run: gh release upload "$RELEASE_TAG" "$SBOM_FILE"
 
       - name: Verify the published SBOM
         if: ${{ steps.component.outputs.matched == 'true' && steps.existing.outputs.exists == 'false' }}

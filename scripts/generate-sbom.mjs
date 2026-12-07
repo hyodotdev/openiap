@@ -98,120 +98,26 @@ function storeResolverInventory(file, configuration, version, localProject) {
   };
 }
 
-const LEGACY_SBOM_REPAIRS = new Map([
-  [
-    "google-3.3.0",
-    {
-      digest:
-        "sha256:704362aa07a458ccd76b1d0e89358c8db3d4e3ad4b6d8ff0521c90634597936b",
-      bomVersion: 2,
-    },
-  ],
-  [
-    "google-3.3.1",
-    {
-      digest:
-        "sha256:f38d4c8cae6fedbbcac4790d7ee920f0880ce698aa63e27f36125297509890df",
-      bomVersion: 2,
-    },
-  ],
-  [
-    "expo-iap-5.3.0",
-    {
-      digest:
-        "sha256:a5875e9cdd861387ee0887252f9009e848d85a1e62b245ba22972e9fbe83da70",
-      bomVersion: 2,
-    },
-  ],
-  [
-    "expo-iap-5.3.1",
-    {
-      digest:
-        "sha256:ac221c082413c0a9df586028f86bed3d0d9a3915bcb1adea237064efeb5c9a6a",
-      bomVersion: 2,
-    },
-  ],
-  [
-    "flutter-iap-10.3.0",
-    {
-      digest:
-        "sha256:52b11ca531fa7a8e5250bd6a83d6400412ad4cbb0f527f0b134fa515b0659c8e",
-      bomVersion: 2,
-    },
-  ],
-  [
-    "flutter-iap-10.3.1",
-    {
-      digest:
-        "sha256:82f658347af445d497083b50c133867c87d2fd9426412aa6f7ff2ffe1b79e99e",
-      bomVersion: 2,
-    },
-  ],
-  [
-    "godot-iap-3.3.0",
-    {
-      digest:
-        "sha256:23fd3f2a48c01d5d276b43adabcec1f98630bb0615d20c4ce94b59fb26b210e5",
-      bomVersion: 2,
-    },
-  ],
-  [
-    "godot-iap-3.3.1",
-    {
-      digest:
-        "sha256:70724bcaf51c3ad79b2767f89606ab3f24f1543bfc804dcba0c8377541e0239b",
-      bomVersion: 2,
-    },
-  ],
-  [
-    "kmp-iap-3.3.0",
-    {
-      digest:
-        "sha256:533ffbcb5670d3826a508ecc74c49eea3da46d0a8a5f0672e00bb491857236dc",
-      bomVersion: 2,
-    },
-  ],
-  [
-    "kmp-iap-3.3.1",
-    {
-      digest:
-        "sha256:63ad3182a4a96690d385d701d77dd200676ee65d54d74ba6e960a796af6684e6",
-      bomVersion: 2,
-    },
-  ],
-  [
-    "maui-iap-2.3.0",
-    {
-      digest:
-        "sha256:b87c308bf9e5bf9480fca2764190098103611b4df60658f218a50c9f9851baef",
-      bomVersion: 2,
-    },
-  ],
-  [
-    "maui-iap-2.3.1",
-    {
-      digest:
-        "sha256:376b57fd4fa83bb0d67f6fe78b6b146b6e11c0952d3a56af19941814d8e06ed4",
-      bomVersion: 2,
-    },
-  ],
-  [
-    "react-native-iap-16.3.0",
-    {
-      digest:
-        "sha256:47cc1b6a63c27918df1fe15a83d6cc8aff5320a378f6f0f0454d0f542a1aa12a",
-      bomVersion: 2,
-    },
-  ],
-  [
-    "react-native-iap-16.3.1",
-    {
-      digest:
-        "sha256:807c9fb163aa18ed75bb471eed5c4eb62c7ef566c2686bd432e9da9ad01b2ef8",
-      bomVersion: 2,
-    },
-  ],
+// BOM version of each SBOM generated again after its release; every other is 1.
+// These fourteen replaced an inaccurate first edition on 2026-08-15.
+const REGENERATED_SBOM_VERSIONS = new Map([
+  ["google-3.3.0", 2],
+  ["google-3.3.1", 2],
+  ["expo-iap-5.3.0", 2],
+  ["expo-iap-5.3.1", 2],
+  ["flutter-iap-10.3.0", 2],
+  ["flutter-iap-10.3.1", 2],
+  ["godot-iap-3.3.0", 2],
+  ["godot-iap-3.3.1", 2],
+  ["kmp-iap-3.3.0", 2],
+  ["kmp-iap-3.3.1", 2],
+  ["maui-iap-2.3.0", 2],
+  ["maui-iap-2.3.1", 2],
+  ["react-native-iap-16.3.0", 2],
+  ["react-native-iap-16.3.1", 2],
 ]);
+
+const LAST_COCOAPODS_APPLE_VERSION = "4.4.0";
 
 /**
  * SBOM-specific metadata per releasable component.
@@ -220,8 +126,6 @@ const LEGACY_SBOM_REPAIRS = new Map([
  * adds only what an SBOM needs on top: how the component is distributed, and
  * which released input describes its runtime dependencies.
  */
-const LAST_COCOAPODS_APPLE_VERSION = "4.4.0";
-
 const COMPONENTS = {
   ...Object.fromEntries(
     ["client-protocol", "cli"].map((id) => {
@@ -854,86 +758,6 @@ export function sbomFileName(componentId, version) {
   return `${COMPONENTS[componentId].sbomName}-${version}.cdx.json`;
 }
 
-export function repairSbomDigestForTag(tag) {
-  return LEGACY_SBOM_REPAIRS.get(tag)?.digest ?? "";
-}
-
-export function sbomRevisionForTag(tag) {
-  return LEGACY_SBOM_REPAIRS.get(tag)?.bomVersion ?? 1;
-}
-
-// The first stable release of each component that is required to carry an SBOM.
-// Entries are legacy exemptions only, derived from the published releases: they
-// record where SBOM publication actually began, so earlier releases are not
-// reported as gaps. A component with no entry is required from its very first
-// release, which is what keeps a newly added component covered without anyone
-// remembering to add it here.
-/**
- * Read the Trivy exception list without a YAML dependency. The release
- * automation CI job installs nothing, so a parser import there would fail to
- * resolve; the file is a flat list of scalar fields plus one folded block, so
- * this reads exactly that shape and nothing more.
- */
-export function parseTrivyExceptions(contents) {
-  const entries = [];
-  let current = null;
-  let folding = null;
-  let inVulnerabilities = false;
-  for (const raw of contents.split("\n")) {
-    if (/^vulnerabilities:/u.test(raw)) {
-      inVulnerabilities = !/^vulnerabilities:\s*\[\s*\]\s*$/u.test(raw);
-      continue;
-    }
-    if (/^\S/u.test(raw)) inVulnerabilities = false;
-    const item = raw.match(/^\s*-\s+id:\s*(\S+)\s*$/);
-    if (item) {
-      current = { id: item[1], purls: [] };
-      entries.push(current);
-      folding = null;
-      continue;
-    }
-    // Reached only for a line this reader does not recognise as an entry.
-    // Skipping it silently made every lifecycle check below vacuous — a YAML
-    // flow entry parsed to no exceptions at all — so refuse instead.
-    if (!current) {
-      if (
-        inVulnerabilities &&
-        raw.trim() !== "" &&
-        !raw.trim().startsWith("#")
-      ) {
-        throw new Error(
-          `Unsupported Trivy exception syntax: ${raw.trim().slice(0, 80)}`,
-        );
-      }
-      continue;
-    }
-    const purl = raw.match(/^\s*-\s+(pkg:\S+)\s*$/);
-    if (purl) {
-      current.purls.push(purl[1]);
-      continue;
-    }
-    const scalar = raw.match(/^\s{4}(\w+):\s*(.*)$/);
-    if (scalar) {
-      const [, key, rawValue] = scalar;
-      const value = rawValue.trim();
-      folding = value === ">-" || value === "|" ? key : null;
-      // A key with no value on its line introduces a nested list.
-      current[key] = folding ? "" : value === "" ? [] : value;
-      continue;
-    }
-    if (folding && raw.trim() !== "") {
-      current[folding] = `${current[folding]} ${raw.trim()}`.trim();
-      continue;
-    }
-    if (inVulnerabilities && raw.trim() !== "" && !raw.trim().startsWith("#")) {
-      throw new Error(
-        `Unsupported Trivy exception syntax: ${raw.trim().slice(0, 80)}`,
-      );
-    }
-  }
-  return entries;
-}
-
 // A component merged before its first release has no releases to find and no
 // floor tag to name, so requiring either would leave no state the audit can
 // pass between merging it and publishing. Listing it here is the explicit,
@@ -941,6 +765,12 @@ export function parseTrivyExceptions(contents) {
 // and the floor goes in.
 export const UNRELEASED_COMPONENTS = new Set(["cli"]);
 
+// The first stable release of each component that is required to carry an SBOM.
+// Entries are legacy exemptions only, derived from the published releases: they
+// record where SBOM publication actually began, so earlier releases are not
+// reported as gaps. A component with no entry is required from its very first
+// release, which is what keeps a newly added component covered without anyone
+// remembering to add it here.
 export const SBOM_COVERAGE_FLOOR = {
   // Every released component is anchored to the first release required to
   // carry an SBOM. "Covered from its first release" cannot be proved from a
@@ -1051,7 +881,7 @@ export function findMissingCoverageTags(
   return missing;
 }
 
-/** Return newest missing releases plus every approved legacy repair. */
+/** Return the newest stable release of each component when it has no SBOM. */
 export function findMissingLatestSbomTags(releases) {
   const seen = new Set();
   const missing = [];
@@ -1066,68 +896,15 @@ export function findMissingLatestSbomTags(releases) {
     );
   for (const release of newestFirst) {
     const resolvedTag = componentFromTag(release.tag_name);
-    if (!resolvedTag) continue;
-    const expected = sbomFileName(resolvedTag.componentId, resolvedTag.version);
-    const assets = Array.isArray(release.assets) ? release.assets : [];
-    const asset = assets.find((entry) => entry?.name === expected);
-    const stagedAsset = assets.find(
-      (entry) => entry?.name === `${expected}.replacement`,
-    );
-    const repairDigest = repairSbomDigestForTag(release.tag_name);
-
-    // Legacy repairs remain eligible even after a newer component release.
-    if (
-      repairDigest &&
-      (stagedAsset || !asset || asset.digest === repairDigest)
-    ) {
-      missing.push(release.tag_name);
-    }
-
-    if (seen.has(resolvedTag.componentId)) continue;
-    seen.add(resolvedTag.componentId);
-    if (!asset && !repairDigest) missing.push(release.tag_name);
-  }
-  return missing;
-}
-
-/** Return the expected SBOM asset for the newest release of each component. */
-export function latestSbomAssets(releases) {
-  const seen = new Set();
-  const assets = [];
-  const newestFirst = releases
-    .filter(
-      (release) =>
-        !release?.draft && !release?.prerelease && release?.published_at,
-    )
-    .sort(
-      (left, right) =>
-        Date.parse(right.published_at) - Date.parse(left.published_at),
-    );
-
-  for (const release of newestFirst) {
-    const resolvedTag = componentFromTag(release.tag_name);
     if (!resolvedTag || seen.has(resolvedTag.componentId)) continue;
     seen.add(resolvedTag.componentId);
-    const fileName = sbomFileName(resolvedTag.componentId, resolvedTag.version);
-    const asset = (release.assets ?? []).find(
-      (entry) => entry?.name === fileName,
-    );
-    if (!asset?.digest) {
-      throw new Error(`Missing published SBOM asset for ${release.tag_name}`);
+    const expected = sbomFileName(resolvedTag.componentId, resolvedTag.version);
+    const assets = Array.isArray(release.assets) ? release.assets : [];
+    if (!assets.some((entry) => entry?.name === expected)) {
+      missing.push(release.tag_name);
     }
-    assets.push({
-      componentId: resolvedTag.componentId,
-      version: resolvedTag.version,
-      tag: release.tag_name,
-      fileName,
-      digest: asset.digest,
-    });
   }
-
-  if (assets.length === 0) {
-    throw new Error("No published component releases found");
-  }
-  return assets;
+  return missing;
 }
 
 /** Return every published stable release that already carries an SBOM. */
@@ -1451,7 +1228,7 @@ export function buildSbom({
     bomFormat: "CycloneDX",
     specVersion: SPEC_VERSION,
     serialNumber: deterministicSerialNumber(`${purl}@${commit}`),
-    version: sbomRevisionForTag(tag),
+    version: REGENERATED_SBOM_VERSIONS.get(tag) ?? 1,
     metadata: {
       timestamp,
       lifecycles: [{ phase: "build" }],
@@ -2310,15 +2087,8 @@ async function main() {
     return;
   }
 
-  if (
-    maybeCommand === "latest-release-assets" ||
-    maybeCommand === "published-release-assets"
-  ) {
-    const releases = readReleaseList(process.argv[3]);
-    const assets =
-      maybeCommand === "latest-release-assets"
-        ? latestSbomAssets(releases)
-        : publishedSbomAssets(releases);
+  if (maybeCommand === "published-release-assets") {
+    const assets = publishedSbomAssets(readReleaseList(process.argv[3]));
     process.stdout.write(
       assets
         .map((asset) =>
@@ -2458,7 +2228,7 @@ async function main() {
     const tag = process.argv[3];
     const resolved = componentFromTag(tag);
     const line = resolved
-      ? `component=${resolved.componentId}\nversion=${resolved.version}\nsbom-name=${sbomFileName(resolved.componentId, resolved.version)}\nrepair-digest=${repairSbomDigestForTag(tag)}\nmatched=true\n`
+      ? `component=${resolved.componentId}\nversion=${resolved.version}\nsbom-name=${sbomFileName(resolved.componentId, resolved.version)}\nmatched=true\n`
       : "matched=false\n";
     process.stdout.write(line);
     if (process.env.GITHUB_OUTPUT) {
