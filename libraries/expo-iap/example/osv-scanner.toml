@@ -17,3 +17,8 @@ reason = "The fix is glob 14.0.6. This lock resolves glob 13 for Jest 30, which 
 id = "GHSA-c859-jr93-m5j4"
 ignoreUntil = 2026-12-24
 reason = "The fix is minimatch 11.0.8. Glob 11, glob 13, test-exclude and Expo fingerprint require minimatch 10, and the coverage tooling's glob 10 requires minimatch 9. The flaw is in minimatch.escape(); glob only re-exports it and nothing in this lock calls it. These copies serve local project discovery, test coverage and fingerprinting; the example mobile entry points and published expo-iap runtime do not import them. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-c859-jr93-m5j4. Checked 2026-12-02: none of them has a release that accepts the fix."
+
+[[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g"
+ignoreUntil = 2026-12-24
+reason = "The fix is glob 14.0.6. This lock resolves glob 13 for Jest 30, glob 11 for the React Native TV config plugin, glob 10 for test-exclude 7, and glob 7 for rimraf 3 and test-exclude 6; each requires its line. An ignore pattern is dropped only when the root or cwd path contains braces. These copies run tests, coverage and project setup in the trusted checkout, where a missed exclusion exposes nothing, and the example mobile entry points and published expo-iap runtime do not import glob. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-c6wh-w8c3-cv3g. Checked 2026-12-07: Jest 30.5.2 still requires glob 13 and the TV config plugin 0.1.7 requires glob 11."
