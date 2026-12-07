@@ -508,7 +508,7 @@ git worktree remove --force "$SBOM_REPRO_DIR"
      `REGENERATED_SBOM_VERSIONS`.
   2. Check that no `sbom.yml` run for the tag is queued or running, then delete
      the asset and dispatch from `main`, the only ref the publishing job runs
-     on: `gh workflow run sbom.yml --ref main -f tag="$RELEASE_TAG"`.
+     on: `gh workflow run sbom.yml --ref main -f tag=<release-tag>`.
   3. Confirm the published SBOM carries the raised version. If the dispatch
      failed, dispatch it again: the release has no SBOM until it succeeds, and
      the daily scan does not restore a prerelease.
