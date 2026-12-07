@@ -98,8 +98,7 @@ function storeResolverInventory(file, configuration, version, localProject) {
   };
 }
 
-// BOM version of each SBOM generated again after its release; every other is 1.
-// These fourteen replaced an inaccurate first edition on 2026-08-15.
+// BOM version of each SBOM that replaced a published one; every other is 1.
 const REGENERATED_SBOM_VERSIONS = new Map([
   ["google-3.3.0", 2],
   ["google-3.3.1", 2],

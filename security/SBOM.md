@@ -123,9 +123,8 @@ nuspec instead, so a manifest answer for those three describes what the tag
 declared rather than what publishing produced.
 
 **When backfill is appropriate.** Only when the SBOM can be generated from the
-exact committed state of that tag and is labelled as generated after the fact.
-A reviewed entry in `REGENERATED_SBOM_VERSIONS` raises its BOM version; adding
-one is a deliberate act, not routine maintenance.
+exact committed state of that tag. [Update policy](#update-policy) describes
+the manual dispatch.
 
 ## Standards
 
@@ -504,12 +503,12 @@ git worktree remove --force "$SBOM_REPRO_DIR"
 
 - Every current release workflow produces an SBOM automatically.
 - SBOMs are write-once by workflow policy; GitHub release immutability is not
-  currently enabled. The workflow never replaces an asset. Replacing one takes
-  a reviewed change that raises its BOM version in `REGENERATED_SBOM_VERSIONS`,
-  then a maintainer deleting the asset and dispatching `sbom.yml` for that tag.
-- Fourteen SBOMs are at BOM version 2. The first covered release and its first
-  patch for Google, React Native, Expo, Flutter, Godot, KMP and MAUI replaced an
-  inaccurate first edition once, on 2026-08-15.
+  currently enabled. Replacing one takes a reviewed change that raises its BOM
+  version in `REGENERATED_SBOM_VERSIONS`, then a maintainer deleting the asset
+  and dispatching `sbom.yml` for that tag.
+- Fourteen SBOMs are at BOM version 2. On 2026-08-15 they replaced an
+  inaccurate first edition for the first covered release and its first patch
+  of Google, React Native, Expo, Flutter, Godot, KMP and MAUI.
 - A release that predates this system and has no SBOM asset can be described
   with `workflow_dispatch` when its tag alias and released tree are supported by
   the current generator. Otherwise, use its recorded full commit SHA, tag as

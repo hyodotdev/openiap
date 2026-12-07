@@ -665,10 +665,7 @@ test("every Trivy exception is complete and still in date", () => {
       Array.isArray(entry.purls) && entry.purls.length > 0,
       `${entry.id} names no package, so it would suppress the advisory everywhere`,
     );
-    const expiry =
-      entry.expired_at instanceof Date
-        ? entry.expired_at.toISOString().slice(0, 10)
-        : String(entry.expired_at ?? "");
+    const expiry = String(entry.expired_at ?? "");
     assert.match(
       expiry,
       /^\d{4}-\d{2}-\d{2}$/u,
