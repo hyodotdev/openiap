@@ -28,7 +28,8 @@ The contracts every package and library implements live under `specs/`. They are
 This monorepo contains all OpenIAP packages:
 
 - **[google](packages/google)** - Android library [![Maven Central (Play)](https://img.shields.io/maven-central/v/io.github.hyochan.openiap/openiap-google?label=Play%20Store)](https://central.sonatype.com/artifact/io.github.hyochan.openiap/openiap-google) [![Maven Central (Horizon)](https://img.shields.io/maven-central/v/io.github.hyochan.openiap/openiap-google-horizon?label=Meta%20Horizon)](https://central.sonatype.com/artifact/io.github.hyochan.openiap/openiap-google-horizon) [![Maven Central (Amazon)](https://img.shields.io/maven-central/v/io.github.hyochan.openiap/openiap-google-amazon?label=Fire%20OS)](https://central.sonatype.com/artifact/io.github.hyochan.openiap/openiap-google-amazon) [![CI](https://github.com/hyodotdev/openiap/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hyodotdev/openiap/actions/workflows/ci.yml?query=branch%3Amain)
-- **[apple](packages/apple)** - iOS/macOS library [![Swift Package](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fhyodotdev%2Fopeniap%2Fmain%2Fopeniap-versions.json&query=%24.apple&label=version&logo=swift&color=orange&prefix=v)](https://github.com/hyodotdev/openiap/releases?q=Apple&expanded=true) [![CocoaPods](https://img.shields.io/cocoapods/v/openiap?color=E35A5F&logo=cocoapods)](https://cocoapods.org/pods/openiap) [![CI](https://github.com/hyodotdev/openiap/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hyodotdev/openiap/actions/workflows/ci.yml?query=branch%3Amain)
+- **[apple](packages/apple)** - iOS/macOS library [![Swift Package](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fhyodotdev%2Fopeniap%2Fmain%2Fopeniap-versions.json&query=%24.apple&label=version&logo=swift&color=orange&prefix=v)](https://github.com/hyodotdev/openiap/releases?q=Apple&expanded=true) [![CI](https://github.com/hyodotdev/openiap/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hyodotdev/openiap/actions/workflows/ci.yml?query=branch%3Amain)
+  - [![CocoaPods](https://img.shields.io/cocoapods/v/openiap?color=E35A5F&label=CocoaPods&logo=cocoapods)](https://cocoapods.org/pods/openiap) Final pod release ([details](#cocoapods))
 - **[docs](packages/docs)** - Documentation site at [openiap.dev](https://openiap.dev)
 - **[cli](packages/cli)** - `@hyodotdev/openiap` prints an AI implementation brief and runs local configuration checks. [![npm](https://img.shields.io/npm/v/@hyodotdev/openiap/latest)](https://www.npmjs.com/package/@hyodotdev/openiap)
 - **[mcp-server](packages/mcp-server)** - IAPKit MCP server, hosted at [kit.openiap.dev/mcp](https://kit.openiap.dev/mcp) for AI coding agents
@@ -69,6 +70,14 @@ Framework SDK implementations built on top of OpenIAP. These libraries are manag
 ## Documentation
 
 Visit [openiap.dev](https://openiap.dev) for complete documentation and API reference. Explore the [app showcase](https://openiap.dev/showcase) for apps built with OpenIAP.
+
+## CocoaPods
+
+CocoaPods Trunk is read-only from December 2, 2026, so `pod 'openiap'` stops at 4.4.0. Later Apple releases ship through Swift Package Manager only; see [packages/apple](packages/apple#installation) to add it. Apps that stay on CocoaPods can pin the last pod:
+
+```ruby
+pod 'openiap', '~> 4.4.0'
+```
 
 ## Community
 
