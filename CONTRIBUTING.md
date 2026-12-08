@@ -28,7 +28,7 @@ from that directory. CI runs the same commands.
 | Android native (`packages/google`)            | JDK 17, Android SDK           | `./gradlew :openiap-core:test :openiap:test`                                                                                  |
 | Client schema (`specs/client`)                | Bun                           | See [Changing the Client Schema](#changing-the-client-schema)                                                                 |
 | Commerce Protocol (`specs/commerce-protocol`) | Bun, Node.js 20               | See [Changing the Commerce Protocol](#changing-the-commerce-protocol)                                                         |
-| `libraries/react-native-iap`                  | Node.js 22, Yarn 3 (Corepack) | `yarn install && yarn lint:tsc && yarn test:ci`                                                                               |
+| `libraries/react-native-iap`                  | Node 22.13+, Yarn 3, Corepack | `yarn install && yarn lint:tsc && yarn test:ci`                                                                               |
 | `libraries/expo-iap`                          | Bun, Node.js 22               | `bun install && bun run lint:tsc && bun run test`                                                                             |
 | `libraries/flutter_inapp_purchase`            | Flutter 3.44                  | `flutter pub get && flutter analyze && flutter test`                                                                          |
 | `libraries/godot-iap`                         | Godot 4.7.1                   | `make test`                                                                                                                   |

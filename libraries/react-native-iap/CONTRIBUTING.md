@@ -4,7 +4,7 @@ Start with the [root guide](../../CONTRIBUTING.md) for forking, commits, and pul
 
 ## Setup
 
-You need Node.js 22 and Yarn 3 through Corepack. iOS work needs macOS, Xcode, and Ruby 3.3 or newer; Android work needs Android Studio.
+You need Node.js 22.13 or newer and Yarn 3 through Corepack. iOS work needs macOS, Xcode, and Ruby 3.3 or newer; Android work needs Android Studio.
 
 ```bash
 cd libraries/react-native-iap
