@@ -1,170 +1,65 @@
 # Contributing to godot-iap
 
-Thank you for your interest in contributing to godot-iap! This guide will help you get started with development, testing, and submitting changes.
+Start with the [root guide](../../CONTRIBUTING.md) for forking, commits, and
+pull requests. This page covers what is specific to this library.
 
-## Development Setup
+## Setup
 
-### Prerequisites
-
-- macOS (required for iOS builds)
-- [Godot 4.7.1](https://godotengine.org/download) for source-build verification (the released plugin remains compatible with Godot 4.3+)
-- [Xcode 26.5+](https://developer.apple.com/xcode/) (Swift 6.3 is required by the pinned SwiftGodot runtime)
-- [Android Studio](https://developer.android.com/studio) with SDK (for Android)
-- Java 17+ (for Android builds)
-
-### Initial Setup
+You need [Godot 4.7.1](https://godotengine.org/download); the released plugin
+still supports Godot 4.3 and newer. Android work needs Android Studio and
+JDK 17. iOS and macOS work needs macOS with Xcode 26.5 or newer.
 
 ```bash
-# Clone the repository
-git clone https://github.com/hyodotdev/openiap.git
-cd openiap/libraries/godot-iap
-
-# Setup build environment (downloads dependencies, installs git hooks)
+cd libraries/godot-iap
 make setup
 ```
 
-This will:
+`make setup` downloads `godot-lib.aar` for Android builds and the pinned
+SwiftGodot source for the iOS extension.
 
-- Download `godot-lib.aar` for Android builds
-- Clone the pinned SwiftGodot source used by the iOS GDExtension
-- Install git pre-commit hooks that auto-build iOS when `ios-gdextension/` files change
+## Checks
 
-## Project Structure
+Run the headless GDScript tests before opening a pull request. CI runs these
+suites.
 
+```bash
+make test
 ```
+
+`make test` looks for Godot at `/Applications/Godot.app`. Set `GODOT` if it is
+elsewhere, for example `make test GODOT=$(which godot)`.
+
+## Where Code Lives
+
+```text
 godot-iap/
-├── android/              # Android plugin (Kotlin)
-├── ios-gdextension/      # iOS plugin (Swift GDExtension)
-├── Example/              # Development project
-│   └── addons/godot-iap/ # Plugin files (source of truth)
-├── TestProject/          # Release testing (auto-generated, gitignored)
-├── scripts/              # Build and utility scripts
-└── docs/                 # Documentation site
+├── addons/godot-iap/   # Plugin source; Example/addons links here
+├── android/            # Android plugin (Kotlin)
+├── ios-gdextension/    # iOS and macOS extension (Swift)
+├── Example/            # Development project
+└── scripts/            # Build and test scripts
 ```
 
-## Building
+Edit `addons/godot-iap/` only; `Example/addons` is a link to it.
 
-### Build Commands
+## Build and Run the Example
 
 ```bash
-make help          # Show all available commands
-
-# Build plugins
-make android       # Build Android AAR
-make ios           # Build iOS frameworks
-make all           # Build everything
-
-# Development (uses Example/ directly)
-make run-android   # Build, export, install and run on Android device
-make run-ios       # Build, export, open Xcode for iOS
-
-# Release testing (uses TestProject/ with release structure)
-make test-android  # Reset TestProject, copy binaries, run on Android
-make test-ios      # Reset TestProject, copy binaries, open Xcode
+make help          # List every command
+make android       # Build the Android AAR
+make ios           # Build the iOS frameworks
+make run-android   # Build, export, and run on a connected Android device
+make run-ios       # Export the iOS project and open it in Xcode
 ```
 
-## Testing
+Running on a device needs that device connected. Product fetch and purchases
+also need a store test account and a configured catalog.
 
-### Development vs Release Testing
+The iOS and macOS frameworks under `addons/godot-iap/bin/` are prebuilt and
+committed. If you change `ios-gdextension/`, CI builds the frameworks for your
+pull request; leave the committed binaries for the maintainer to update.
 
-| Command             | Purpose                   | Source                               |
-| ------------------- | ------------------------- | ------------------------------------ |
-| `make run-android`  | Quick development testing | `Example/` directly                  |
-| `make run-ios`      | Quick development testing | `Example/` directly                  |
-| `make test-android` | Verify release structure  | `TestProject/` (copied from Example) |
-| `make test-ios`     | Verify release structure  | `TestProject/` (copied from Example) |
+## Code Conventions
 
-### Testing Workflow
-
-1. **Development**: Make changes in the canonical `addons/godot-iap/` tree (the tracked `Example/addons` symlink exposes the same files) and test with `make run-*`
-2. **Pre-release**: Test with `make test-*` to verify the release zip structure works correctly
-3. **TestProject** is automatically reset from `Example/` on each test run
-
-### iOS Testing Notes
-
-- iOS frameworks are pre-built and committed to git for faster CI
-- The pre-commit hook auto-rebuilds iOS when `ios-gdextension/` files are staged
-- Run `make ios` manually if you need to rebuild without committing
-
-### Android Testing Notes
-
-- Requires a connected device or emulator
-- Debug and release AARs are both needed for Godot export
-
-## Making Changes
-
-### Code Style
-
-Follow the conventions in [AGENTS.md](AGENTS.md):
-
-- **GDScript**: snake_case for functions/signals, PascalCase for classes
-- **Kotlin**: Standard Kotlin conventions
-- **Swift**: Standard Swift conventions
-
-### Modifying the Plugin
-
-1. Edit files in `addons/godot-iap/`; do not maintain a second copy under `Example/`
-2. Test with `make run-android` or `make run-ios`
-3. Verify release structure with `make test-android` or `make test-ios`
-
-### Modifying Native Code
-
-**Android (`android/`):**
-
-```bash
-# Edit Kotlin files in android/src/main/java/
-make android       # Rebuild AAR
-make run-android   # Test
-```
-
-**iOS (`ios-gdextension/`):**
-
-```bash
-# Edit Swift files in ios-gdextension/Sources/
-make ios           # Rebuild frameworks
-make run-ios       # Test
-```
-
-## Submitting Changes
-
-### Pull Request Process
-
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature/my-feature`
-3. Make your changes and test thoroughly
-4. Commit with descriptive messages
-5. Push and create a Pull Request
-
-### Commit Messages
-
-Follow the monorepo's [Git Commit Message Format](https://github.com/hyodotdev/openiap/blob/main/knowledge/internal/06-git-deployment.md#git-commit-message-format),
-for example `fix(godot): handle async products_fetched on iOS`.
-
-## Release Process
-
-Releases are automated via GitHub Actions:
-
-1. Go to **Actions → Release → Run workflow**
-2. Select version bump type (`patch`, `minor`, `major`, or `custom`)
-3. Optionally mark as prerelease
-4. The workflow will:
-   - Bump version in `plugin.cfg`
-   - Build Android AAR
-   - Verify iOS frameworks exist
-   - Create release zip with addon files
-   - Create GitHub release with auto-generated notes
-
-### Pre-release Checklist
-
-Before triggering a release:
-
-- [ ] Test on Android device with `make test-android`
-- [ ] Test on iOS device with `make test-ios`
-- [ ] Ensure iOS frameworks are committed (`Example/addons/godot-iap/bin/ios/`)
-- [ ] All changes are pushed to `main`
-
-## Getting Help
-
-- Open an [issue](https://github.com/hyodotdev/openiap/issues) for bugs or feature requests
-- Check the [documentation](https://openiap.dev/docs/setup/godot) for usage guides
-- Reference the [OpenIAP specification](https://openiap.dev) for API design
+Naming and API rules are in [AGENTS.md](AGENTS.md). `addons/godot-iap/types.gd`
+is generated; never edit it by hand.

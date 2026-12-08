@@ -87,12 +87,12 @@ final allPurchases = await iap.getAvailablePurchases(
 
 ### Pre-Commit Checks
 
-**Pre-commit hooks are now set up** to automatically run these checks before each commit. If any check fails, the commit will be blocked.
+The monorepo pre-commit hook runs only `flutter analyze`; run the format and test steps yourself.
 
 Before committing any changes, run these commands in order and ensure ALL pass:
 
 1. **Format check**: `git ls-files '*.dart' | grep -v '^lib/types.dart$' | xargs dart format --page-width 80 --output=none --set-exit-if-changed`
-   - This matches the CI formatter and skips the generated `lib/types.dart`
+   - Skips the generated `lib/types.dart`; CI does not check formatting
    - If it fails, run the same command without `--set-exit-if-changed` (or drop the `--output` flag) to auto-format, then retry
    - Always format code before committing to maintain consistent style
 2. **Lint check**: `flutter analyze`
@@ -101,10 +101,8 @@ Before committing any changes, run these commands in order and ensure ALL pass:
 3. **Test validation**: `flutter test`
    - All tests must pass
    - When you need coverage data, run `flutter test --coverage` then `dart run tool/filter_coverage.dart` to strip `lib/types.dart` from reports
-4. **Final verification**: Re-run `dart format --set-exit-if-changed .` to confirm no formatting issues
+4. **Final verification**: Re-run the step 1 format check
 5. Only commit if ALL checks succeed with exit code 0
-
-**Manual check script**: You can also run `./scripts/pre-commit-checks.sh` to manually execute all checks.
 
 ### Code Coverage (Codecov)
 
@@ -143,7 +141,7 @@ with the `flutter` scope, e.g. `fix(flutter): correct discount mapping`.
 
 **Important**:
 
-- Use `--set-exit-if-changed` flag to match CI behavior and catch formatting issues locally before they cause CI failures
+- Use `--set-exit-if-changed` to catch formatting changes before you commit
 - When using generic functions like `showModalBottomSheet`, always specify explicit type arguments (e.g., `showModalBottomSheet<void>`) to avoid type inference errors
 
 ### Platform-Specific Naming Conventions
