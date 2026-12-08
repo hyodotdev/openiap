@@ -447,6 +447,12 @@ test("exact vulnerability scan copy omits version constraints", () => {
       { ref: constraintRef, dependsOn: [] },
       { ref: dynamicRef, dependsOn: [] },
     ],
+    compositions: [
+      {
+        aggregate: "unknown",
+        dependencies: [exactRef, constraintRef, dynamicRef],
+      },
+    ],
     vulnerabilities: [
       { id: "OSV-1", affects: [{ ref: exactRef }, { ref: constraintRef }] },
       { id: "OSV-2", affects: [{ ref: constraintRef }] },
@@ -461,6 +467,25 @@ test("exact vulnerability scan copy omits version constraints", () => {
     { ref: rootRef, dependsOn: [exactRef] },
     { ref: exactRef, dependsOn: [] },
   ]);
+  assert.deepEqual(prepared.document.compositions, [
+    { aggregate: "unknown", dependencies: [exactRef] },
+  ]);
+  assert.deepEqual(
+    prepareSbomForExactVulnerabilityScan({
+      bomFormat: "CycloneDX",
+      components: [
+        {
+          "bom-ref": constraintRef,
+          version: "^1.2.0",
+          properties: [
+            { name: "openiap:sbom:version-constraint", value: "^1.2.0" },
+          ],
+        },
+      ],
+      compositions: [{ aggregate: "unknown", dependencies: [constraintRef] }],
+    }).document.compositions,
+    [],
+  );
   assert.deepEqual(prepared.document.vulnerabilities, [
     { id: "OSV-1", affects: [{ ref: exactRef }] },
   ]);
@@ -874,6 +899,75 @@ test("SBOM carries the metadata a release must be traceable by", () => {
     ]),
   );
   assert.equal(toolProperties["openiap:generator:commit"], stubCommit);
+});
+
+test("SBOM states its own licence, declared licences and unknown transitives", () => {
+  const dependencies = [
+    {
+      name: "a",
+      version: "1.0.0",
+      purl: "pkg:npm/a@1.0.0",
+      licenses: [{ license: { id: "MIT" } }],
+    },
+    {
+      name: "b",
+      version: "2.0.0",
+      purl: "pkg:npm/b@2.0.0",
+      licenses: [{ expression: "MIT OR Apache-2.0" }],
+    },
+  ];
+  const build = (list) =>
+    buildSbom({
+      componentId: "react-native",
+      version: "16.3.0",
+      commit: stubCommit,
+      timestamp: "2026-01-01T00:00:00.000Z",
+      dependencies: list,
+    });
+  const document = build(dependencies);
+
+  assert.deepEqual(document.metadata.licenses, [
+    { license: { id: "CC0-1.0" } },
+  ]);
+  assert.deepEqual(document.metadata.component.licenses, [
+    { license: { id: "MIT", acknowledgement: "declared" } },
+  ]);
+  assert.deepEqual(
+    document.components.map((component) => component.licenses),
+    [
+      [{ license: { id: "MIT", acknowledgement: "declared" } }],
+      [{ expression: "MIT OR Apache-2.0", acknowledgement: "declared" }],
+    ],
+  );
+  // The input entries are shared with the caller and must stay as they were.
+  assert.deepEqual(dependencies[0].licenses, [{ license: { id: "MIT" } }]);
+
+  // A dependency's own dependencies are not resolved. An empty row would say
+  // it has none, so only the root has a row and the composition says unknown.
+  const refs = ["pkg:npm/a@1.0.0", "pkg:npm/b@2.0.0"];
+  assert.deepEqual(document.dependencies, [
+    { ref: "pkg:npm/react-native-iap@16.3.0", dependsOn: refs },
+  ]);
+  assert.deepEqual(document.compositions, [
+    { aggregate: "unknown", dependencies: refs },
+  ]);
+  assert.equal("compositions" in build([]), false);
+
+  const verify = (candidate) =>
+    verifyPublishedSbom(JSON.stringify(candidate), {
+      releaseTag: "react-native-iap-16.3.0",
+      releaseCommit: stubCommit,
+    });
+  assert.equal(verify(document).version, "16.3.0");
+  // Generator 1.0.0 wrote one empty row per component; those stay valid.
+  const legacy = structuredClone(document);
+  legacy.dependencies.push(...refs.map((ref) => ({ ref, dependsOn: [] })));
+  assert.equal(verify(legacy).version, "16.3.0");
+  legacy.dependencies.push({ ref: refs[0], dependsOn: [] });
+  assert.throws(
+    () => verify(legacy),
+    /Duplicate published SBOM dependency row/u,
+  );
 });
 
 test("published SBOM verification requires reproducible release evidence", () => {
@@ -1598,6 +1692,24 @@ test("framework SBOMs include every shipped native runtime contract", async () =
     assert.equal(binary.supplier.name, "Miguel de Icaza");
     assert.equal(binary.licenses[0].license.id, "MIT");
   }
+  // Its POM names two developers and no organization, so no one supplier.
+  const coreSupplier = (document) =>
+    document.components.find(
+      (component) =>
+        component.name === "io.github.hyochan.openiap:openiap-core",
+    ).supplier.name;
+  assert.equal(coreSupplier(godot.document), "OpenIAP");
+  // The reviewed group only fills silence: a supplier the registry states wins.
+  const enriched = await generateSbom("godot", {
+    root: repoRoot,
+    runGit: stubGit,
+    withLicenses: true,
+    lookupMetadata: async (entry) =>
+      entry.name.endsWith(":openiap-core")
+        ? { supplier: "From The POM" }
+        : null,
+  });
+  assert.equal(coreSupplier(enriched.document), "From The POM");
 
   const kmp = await generateSbom("kmp", { root: repoRoot, runGit: stubGit });
   for (const component of kmp.document.components.filter(
@@ -1627,7 +1739,12 @@ test("framework SBOMs include every shipped native runtime contract", async () =
   );
   assert.equal(playServicesBase.supplier.name, "Google LLC");
   assert.deepEqual(playServicesBase.licenses, [
-    { license: { name: "Android Software Development Kit License" } },
+    {
+      license: {
+        name: "Android Software Development Kit License",
+        acknowledgement: "declared",
+      },
+    },
   ]);
 });
 
@@ -1894,6 +2011,157 @@ test("NuGet's deprecated licence-url placeholder states nothing", async () => {
   );
   assert.equal(found.license, undefined);
   assert.equal(found.copyright, "\u00a9 Microsoft Corporation.");
+});
+
+test("a nuspec licence file is referenced where nuget.org serves it", async () => {
+  const found = await generatorTesting.lookupComponentMetadata(
+    {
+      name: "Xamarin.Example",
+      version: "1.2.3",
+      purl: "pkg:nuget/Xamarin.Example@1.2.3",
+    },
+    {
+      fetcher: async () =>
+        '<package><metadata><license type="file">LICENSE.md</license>' +
+        "<licenseUrl>https://aka.ms/deprecateLicenseUrl</licenseUrl>" +
+        "</metadata></package>",
+    },
+  );
+  assert.deepEqual(found, {
+    licenseUrl: "https://www.nuget.org/packages/Xamarin.Example/1.2.3/License",
+  });
+
+  // The placeholder alone still states nothing.
+  assert.equal(
+    await lookupNuspec(
+      "<licenseUrl>https://aka.ms/deprecateLicenseUrl</licenseUrl>",
+    ),
+    null,
+  );
+});
+
+test("a POM names its supplier under developers when it has no organization", async () => {
+  const look = (body) =>
+    generatorTesting.lookupComponentMetadata(
+      { name: "g:a", version: "1.0", purl: "pkg:maven/g/a@1.0" },
+      { fetcher: async () => `<project>${body}</project>` },
+    );
+  const developers = (...entries) =>
+    `<developers>${entries.map((entry) => `<developer>${entry}</developer>`).join("")}</developers>`;
+
+  assert.deepEqual(
+    await look(
+      developers(
+        "<name>Kotlin Team</name><organization>JetBrains</organization>",
+        "<name>Someone Else</name><organization>JetBrains</organization>",
+      ),
+    ),
+    { supplier: "JetBrains" },
+  );
+  assert.deepEqual(await look(developers("<name>Amazon Appstore</name>")), {
+    supplier: "Amazon Appstore",
+  });
+  assert.deepEqual(
+    await look(
+      developers(
+        "<name>Jo</name><organization>Example Org</organization>",
+        "<name>Sam</name>",
+      ),
+    ),
+    { supplier: "Example Org" },
+  );
+  // <organization> is the publisher's own statement and wins.
+  assert.deepEqual(
+    await look(
+      "<organization><name>Example Org</name></organization>" +
+        developers("<name>Jo</name><organization>Other</organization>"),
+    ),
+    { supplier: "Example Org" },
+  );
+  // Several organizations, or several unaffiliated people, name no one
+  // supplier; picking one would be a guess.
+  assert.equal(
+    await look(
+      developers(
+        "<organization>One</organization>",
+        "<organization>Two</organization>",
+      ),
+    ),
+    null,
+  );
+  assert.equal(
+    await look(developers("<name>hyo.dev</name>", "<name>hyochan</name>")),
+    null,
+  );
+});
+
+test("an npm range is looked up at its lower bound", async () => {
+  const requested = [];
+  const look = (version) =>
+    generatorTesting.lookupComponentMetadata(
+      { name: "yaml", version, purl: `pkg:npm/yaml@${version}` },
+      {
+        fetcher: async (url) => {
+          requested.push(url);
+          return JSON.stringify({ license: "ISC", author: { name: "Eemeli" } });
+        },
+      },
+    );
+  const found = {
+    license: { license: { id: "ISC" } },
+    supplier: "Eemeli",
+  };
+
+  assert.deepEqual(await look("^2.9.0"), found);
+  assert.deepEqual(await look(">=0.36.5"), found);
+  assert.deepEqual(await look("~1.4.0"), found);
+  assert.deepEqual(await look("1.2.3-rc.1"), found);
+  assert.deepEqual(requested, [
+    "https://registry.npmjs.org/yaml/2.9.0",
+    "https://registry.npmjs.org/yaml/0.36.5",
+    "https://registry.npmjs.org/yaml/1.4.0",
+    "https://registry.npmjs.org/yaml/1.2.3-rc.1",
+  ]);
+  // A range with no single lower bound is not looked up at all.
+  assert.equal(await look("*"), null);
+  assert.equal(await look(">=1.0.0 <2.0.0"), null);
+  assert.equal(requested.length, 4);
+});
+
+test("a reviewed Maven group names the supplier its POMs leave out", () => {
+  const entry = (purl, supplier) => ({
+    name: "x",
+    version: "1.0",
+    purl,
+    ...(supplier ? { supplier } : {}),
+  });
+  const { withReviewedSupplier } = generatorTesting;
+
+  assert.equal(
+    withReviewedSupplier(entry("pkg:maven/com.android.billingclient/billing@9"))
+      .supplier,
+    "Google LLC",
+  );
+  assert.equal(
+    withReviewedSupplier(
+      entry("pkg:maven/io.github.hyochan.openiap/openiap-core@4.4.1"),
+    ).supplier,
+    "OpenIAP",
+  );
+  // A value already reviewed for this dependency is kept.
+  assert.equal(
+    withReviewedSupplier(
+      entry("pkg:maven/com.google.android.play/integrity@1", "Reviewed"),
+    ).supplier,
+    "Reviewed",
+  );
+  // A longer group and another ecosystem are not this group.
+  for (const purl of [
+    "pkg:maven/com.android.billingclient.extra/billing@9",
+    "pkg:npm/com.android.billingclient@9",
+  ]) {
+    assert.equal("supplier" in withReviewedSupplier(entry(purl)), false);
+  }
 });
 
 test("registry metadata never guesses suppliers or replaces reviewed values", async () => {

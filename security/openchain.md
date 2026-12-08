@@ -10,11 +10,12 @@ submitted a self-certification.
 
 Reference material, all openly licensed:
 
-| Source                                                                                                                                                          | Use                                                         |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| [OpenChain ISO/IEC 18974](https://openchainproject.org/security-assurance) ([spec text](https://github.com/OpenChain-Project/Security-Assurance-Specification)) | Security-assurance requirements assessed below              |
-| [OpenChain ISO/IEC 5230](https://openchainproject.org/license-compliance)                                                                                       | License-compliance requirements                             |
-| [Trusted OSS](https://trustedoss.github.io/en)                                                                                                                  | Self-study guide mapping the standards to concrete evidence |
+| Source                                                                                                                                                                                  | Use                                                         |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| [OpenChain ISO/IEC 18974](https://openchainproject.org/security-assurance) ([spec text](https://github.com/OpenChain-Project/Security-Assurance-Specification))                         | Security-assurance requirements assessed below              |
+| [OpenChain ISO/IEC 5230](https://openchainproject.org/license-compliance)                                                                                                               | License-compliance requirements                             |
+| [Trusted OSS](https://trustedoss.github.io/en)                                                                                                                                          | Self-study guide mapping the standards to concrete evidence |
+| [OpenChain SBOM Document Quality Guide](https://openchainproject.org/sbom-resources) ([text](https://github.com/OpenChain-Project/SBOM-wg/tree/main/Cross-Industry-SBOM-Quality-Guide)) | Document-quality elements assessed below                    |
 
 Why bother: 18974 is the closest existing standard to what the CRA expects of
 software suppliers, and it is expressed as verifiable materials rather than
@@ -48,6 +49,32 @@ Only the parts touched by the SBOM work are assessed here.
 | License policy (allowed/conditional/forbidden tiers) | **Met**     | [`ASSURANCE.md`](ASSURANCE.md#dependency-and-license-policy) defines preferred licenses and changes requiring explicit maintainer review; [`dependency-reviews.md`](dependency-reviews.md) tracks the custom-terms trigger and names the four it does not yet derive |
 | Attribution / NOTICE generation                      | **Missing** | Not generated. Release SBOMs expose native and framework dependencies but do not produce consumer attribution bundles                                                                                                                                                |
 | Per-package LICENSE files                            | **Partial** | Every currently published package carries licence text in its tarball, including `openiap-conformance` from 2.0.0. It stays Partial because `openiap-conformance` 1.0.0 and 1.0.1 remain downloadable without one                                                    |
+
+## SBOM Document Quality Guide
+
+Assessed against version 2026.04.03 for SBOMs from generator 1.1.0 on. Earlier
+SBOMs stay as published: they lack the document licence, the declared marking
+and the composition, give every dependency an empty graph row, and some lack a
+supplier name.
+
+| Element (guide section)                     | Status      | Notes                                                                                                                                                                                                  |
+| ------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Standard machine-readable format (3.1, 3.3) | **Met**     | CycloneDX 1.6 JSON, schema-validated before upload                                                                                                                                                     |
+| Format version and unique ID (3.2)          | **Met**     | `specVersion` and `serialNumber`                                                                                                                                                                       |
+| Creation time (3.2)                         | **Partial** | `metadata.timestamp` is the release commit's time, which keeps the inventory reproducible; it is not the moment the document was generated                                                             |
+| Author and generation context (3.2)         | **Partial** | `metadata.authors` and the `build` lifecycle are set. The author carries no email or contact URL                                                                                                       |
+| Licence for the SBOM document (3.2)         | **Met**     | CC0-1.0 in `metadata.licenses`                                                                                                                                                                         |
+| Package name, version, identifier (3.2)     | **Partial** | Every component has a name and a purl. Where a library manifest publishes a range, the version is that range ([`SBOM.md`](SBOM.md#version-constraints))                                                |
+| Package supplier (3.2)                      | **Partial** | Named from a reviewed value or the registry's own statement; no contact detail                                                                                                                         |
+| Package hash (3.2)                          | **Missing** | Components are dependency declarations the consumer's build resolves, so there is no delivered file to hash. Only the binaries embedded in the Godot addon carry one                                   |
+| Proprietary software indicator (3.2)        | **Missing** | Components under custom terms carry their licence name and supplier, but nothing marks them proprietary                                                                                                |
+| Declared licence (3.2)                      | **Partial** | Marked `declared`, with an SPDX id where the registry states one. Custom terms keep their name, and NuGet bindings that ship their licence as a file only reference it ([`SBOM.md`](SBOM.md#licenses)) |
+| Concluded licence (3.2)                     | **Missing** | Nothing is concluded beyond what packages declare                                                                                                                                                      |
+| Primary component and relationships (3.2)   | **Met**     | `metadata.component` and its dependency row                                                                                                                                                            |
+| Available at delivery (3.4)                 | **Partial** | Generated by a separate workflow right after the package is published. A failed run leaves the release without one until the daily scan fills it                                                       |
+| Scope and known unknowns (3.5)              | **Met**     | Direct dependencies are listed; a composition declares each one's own dependencies unknown                                                                                                             |
+| Signature (3.6)                             | **Met**     | Sigstore-signed provenance attestation                                                                                                                                                                 |
+| Redistribution (3.7)                        | **Met**     | Public, with no access control                                                                                                                                                                         |
 
 ## Proportionality
 

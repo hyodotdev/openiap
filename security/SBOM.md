@@ -128,13 +128,15 @@ the manual dispatch.
 
 ## Standards
 
-| Concern            | Standard                                                                                                                                                   |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Document format    | [CycloneDX 1.6](https://cyclonedx.org/specification/overview/), JSON encoding ([schema](https://github.com/CycloneDX/specification))                       |
-| Component identity | [Package URL (purl)](https://github.com/package-url/purl-spec)                                                                                             |
-| License identity   | [SPDX license identifiers](https://spdx.org/licenses/)                                                                                                     |
-| Vulnerability data | [CycloneDX VEX](https://cyclonedx.org/capabilities/vex/)                                                                                                   |
-| Attestation        | [in-toto](https://in-toto.io/) statements carrying [SLSA provenance](https://slsa.dev/provenance/v1), signed through [Sigstore](https://www.sigstore.dev/) |
+| Concern            | Standard                                                                                                                                                        |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Document format    | [CycloneDX 1.6](https://cyclonedx.org/specification/overview/), JSON encoding ([schema](https://github.com/CycloneDX/specification))                            |
+| Component identity | [Package URL (purl)](https://github.com/package-url/purl-spec)                                                                                                  |
+| License identity   | [SPDX license identifiers](https://spdx.org/licenses/)                                                                                                          |
+| Vulnerability data | [CycloneDX VEX](https://cyclonedx.org/capabilities/vex/)                                                                                                        |
+| Attestation        | [in-toto](https://in-toto.io/) statements carrying [SLSA provenance](https://slsa.dev/provenance/v1), signed through [Sigstore](https://www.sigstore.dev/)      |
+| Document licence   | [CC0-1.0](https://spdx.org/licenses/CC0-1.0.html), the licence SPDX documents carry                                                                             |
+| Document quality   | [OpenChain SBOM Document Quality Guide](https://openchainproject.org/sbom-resources); the [gap list](openchain.md#sbom-document-quality-guide) says what is met |
 
 CycloneDX is the primary format. The generator emits seven purl types — npm,
 Maven, NuGet, pub, CocoaPods, Swift, and generic — which vulnerability tooling
@@ -162,13 +164,13 @@ consumer-visible descriptor over HTTPS as a required inventory input. With
 `--with-licenses`, the generator also performs best-effort license and supplier
 enrichment:
 
-| Registry                                          | Required inventory input     | Best-effort enrichment         |
-| ------------------------------------------------- | ---------------------------- | ------------------------------ |
-| [Maven Central](https://repo1.maven.org/maven2/)  | Maven coordinate POMs        | License and organization       |
-| [Google Maven](https://maven.google.com/)         | Android/Google Maven POMs    | License and organization       |
-| [nuget.org](https://www.nuget.org/)               | NuGet `.nuspec` dependencies | License and authors            |
-| [registry.npmjs.org](https://registry.npmjs.org/) | —                            | npm license and author data    |
-| [pub.dev](https://pub.dev/help/api)               | —                            | Dart license tag and publisher |
+| Registry                                          | Required inventory input     | Best-effort enrichment                                |
+| ------------------------------------------------- | ---------------------------- | ----------------------------------------------------- |
+| [Maven Central](https://repo1.maven.org/maven2/)  | Maven coordinate POMs        | License, organization or developers                   |
+| [Google Maven](https://maven.google.com/)         | Android/Google Maven POMs    | License, organization or developers                   |
+| [nuget.org](https://www.nuget.org/)               | NuGet `.nuspec` dependencies | License or license-file reference, authors, copyright |
+| [registry.npmjs.org](https://registry.npmjs.org/) | —                            | npm license and author data                           |
+| [pub.dev](https://pub.dev/help/api)               | —                            | Dart license tag and publisher                        |
 
 Failure to read a required POM or nuspec blocks generation because the
 dependency inventory would be incomplete. A metadata-enrichment failure
@@ -285,6 +287,9 @@ preserves reviewed local metadata and leaves any remaining field empty rather
 than failing the release — license data is compliance metadata, not part of the
 security inventory.
 
+Every component licence carries `acknowledgement: declared`: it is what the
+package states, never a licence OpenIAP concluded for it.
+
 License coverage is best-effort where an ecosystem does not publish a standard
 machine-readable value. Current structural gaps include:
 
@@ -293,10 +298,10 @@ machine-readable value. Current structural gaps include:
   reference is not lost, but the component still carries no SPDX id. CycloneDX
   has no licence object for a bare URL, and it types that reference as an
   IRI, so a value carrying whitespace is dropped rather than emitted invalid.
-  `Xamarin.Android.Google.BillingClient` is the sharper case: its `<licenseUrl>`
-  is NuGet's `aka.ms/deprecateLicenseUrl` placeholder, which states no terms and
-  is dropped, and its `<license>` names a file inside the package rather than an
-  expression. It resolves to no licence at all, correctly.
+  A `<license>` that names a file inside the package, as the
+  `Xamarin.GooglePlayServices` bindings do, is referenced the same way, at the
+  address where nuget.org serves that file. NuGet's `aka.ms/deprecateLicenseUrl`
+  placeholder states no terms and is dropped.
 - **Dart lockfiles are not committed, deliberately.** `pubspec.lock` pins the
   versions one application resolved; a package published for others to depend
   on must not ship one, because the consumer resolves against their own
@@ -310,13 +315,19 @@ machine-readable value. Current structural gaps include:
   from whatever pub.dev most recently scored. That is the same point-in-time
   caveat `--with-licenses` carries generally, but it is worth stating because
   the identifier looks exact.
+- **An npm range records the license of its lower bound.** `^2.9.0` names no
+  single release, so its license and supplier are read from 2.9.0.
 
 `bun run sbom <component> --with-licenses` prints the resolved count for a
 component, so current coverage is checkable rather than quoted here — a fixed
 number would go stale the next time a dependency changes.
 
-Supplier is an NTIA minimum field; reviewed local suppliers and registry
-authors are included when available. A missing registry value remains visible
+Supplier is an NTIA minimum field. A supplier reviewed for one dependency
+comes first. Otherwise the registry's own statement is used: a POM's
+`<organization>`, or its `<developers>` when they name one organization or one
+person; a nuspec's authors; an npm author; a pub.dev publisher. A Maven group
+whose POM names no single supplier falls back to
+`REVIEWED_MAVEN_GROUP_SUPPLIERS`. A supplier no source states remains visible
 as missing metadata instead of being guessed.
 
 ### Transitive dependencies
@@ -335,6 +346,11 @@ The file is a JSON array (or `{"components": [...]}`) of `{name, version, purl}`
 entries. Merged entries are marked with an `openiap:sbom:relationship`
 property of `transitive`; all entries remain reachable from the root dependency
 graph.
+
+Only the root has a row in the dependency graph. CycloneDX reads a row with an
+empty `dependsOn` as "has no dependencies", and nothing here resolves a
+dependency's own, so a `compositions` entry with `aggregate: unknown` names
+every listed dependency instead.
 
 Where an input declares a dependency this reader cannot resolve, generation
 **fails** rather than emitting a shorter list. An SBOM that silently omits a
@@ -452,9 +468,9 @@ Maintainers can reproduce the core dependency inventory from the full release
 commit recorded in the SBOM, after verifying the current tag still points to
 that commit, and the generator commit recorded under
 `openiap:generator:commit`. The release
-workflow uses live registries to enrich dependencies with licenses and
-suppliers, so those fields are point-in-time metadata and are not guaranteed to
-be byte-identical later.
+workflow uses live registries to enrich dependencies with licenses, license
+references, suppliers and copyright lines, so those fields are point-in-time
+metadata and are not guaranteed to be byte-identical later.
 
 The example below reproduces the Google 3.3.0 asset from its recorded generator
 commit.
@@ -490,9 +506,9 @@ git -C "$SBOM_REPRO_DIR" checkout "$GENERATOR_COMMIT" -- \
     --output-dir sbom
 )
 
-jq '(.components[]? |= del(.licenses, .supplier))' \
+jq '(.components[]? |= del(.licenses, .supplier, .copyright, .externalReferences))' \
   "$PUBLISHED_SBOM" > /tmp/published-core.json
-jq '(.components[]? |= del(.licenses, .supplier))' \
+jq '(.components[]? |= del(.licenses, .supplier, .copyright, .externalReferences))' \
   "$SBOM_REPRO_DIR/sbom/openiap-google-3.3.0.cdx.json" \
   > /tmp/generated-core.json
 diff /tmp/published-core.json /tmp/generated-core.json

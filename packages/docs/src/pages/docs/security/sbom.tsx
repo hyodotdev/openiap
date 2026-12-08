@@ -127,7 +127,7 @@ const LIMITS: Limit[] = [
   {
     title: 'Transitive dependencies',
     detail:
-      "are included only where the ecosystem's resolver output is available. Release SBOMs otherwise describe the documented direct-dependency source.",
+      "are included only where the ecosystem's resolver output is available. Release SBOMs otherwise describe the documented direct-dependency source and declare each dependency's own dependencies unknown.",
   },
   {
     title: 'Licenses and suppliers',
