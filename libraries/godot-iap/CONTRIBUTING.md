@@ -58,8 +58,8 @@ from `~/Library/Android/sdk`, the macOS Android Studio default. Product fetch an
 also need a store test account and a configured catalog.
 
 The iOS and macOS frameworks under `addons/godot-iap/bin/` are prebuilt and
-committed. If you change `ios-gdextension/`, build them with `make ios` to test
-locally, but leave the committed binaries for the maintainer to update; CI does
+committed. If you change `ios-gdextension/`, build them with `make ios` or
+`make macos` to test locally, but leave the committed binaries for the maintainer to update; CI does
 not build frameworks for pull requests from forks.
 
 ## Code Conventions
