@@ -6,12 +6,8 @@ pull requests. This page covers what is specific to this package.
 ## Setup
 
 You need JDK 17 and Android Studio with the Android SDK. Open
-`packages/google` in Android Studio and let it sync Gradle, or open it with:
-
-```bash
-cd packages/google
-./scripts/open-android-studio.sh
-```
+`packages/google` in Android Studio and let it sync Gradle. On macOS,
+`./scripts/open-android-studio.sh` does the same.
 
 ## Checks
 
@@ -48,10 +44,10 @@ Use `installHorizonDebug` or `installAmazonDebug` for the other stores.
 Product fetch and purchases need a store test account and a configured
 catalog; without one, the app still builds and launches.
 
-Local settings go in `local.properties`, copied from
-`local.properties.example`. Horizon billing needs `EXAMPLE_HORIZON_APP_ID`,
-which comes from an app in a Meta developer account; without it, the Horizon
-billing client cannot connect.
+Android Studio writes your SDK path to `local.properties` on the first sync.
+Add optional settings there, such as `iapkit.api.key`; `local.properties.example`
+lists them. The Horizon example uses a shared app ID unless you set
+`EXAMPLE_HORIZON_APP_ID` to your own.
 
 ## Code Conventions
 

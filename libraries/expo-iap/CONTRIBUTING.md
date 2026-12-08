@@ -18,7 +18,7 @@ Run these from `libraries/expo-iap` before opening a pull request. CI runs the s
 ```bash
 bun run lint:tsc
 bun run test
-cd example && bun install && bun run test
+(cd example && bun install && bun run test)
 ```
 
 Use `bun run test`, not `bun test`: the second runs Bun's own test runner instead of Jest. Library tests live in `src/__tests__/`, example tests in `example/__tests__/`.

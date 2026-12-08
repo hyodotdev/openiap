@@ -29,9 +29,9 @@ xed example/iosApp                                # iOS: open in Xcode, then Run
 ```
 
 Product fetch and purchases need a store test account and a configured
-catalog; without one, the app still builds and launches. To try IAPKit
-verification, copy `libraries/kmp-iap/.env.example` to `.env` in the same
-folder and set `IAPKIT_API_KEY`.
+catalog; without one, the app still builds and launches. IAPKit verification
+settings are in [example/README.md](example/README.md): `.env` for Android and
+`Secrets.xcconfig` for iOS.
 
 ## Where Code Lives
 

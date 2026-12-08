@@ -4,7 +4,7 @@ Start with the [root guide](../../CONTRIBUTING.md) for forking, commits, and pul
 
 ## Setup
 
-You need Node.js 20 and Yarn 3 through Corepack. iOS work needs macOS, Xcode, and Ruby 3.3 or newer; Android work needs Android Studio.
+You need Node.js 22 and Yarn 3 through Corepack. iOS work needs macOS, Xcode, and Ruby 3.3 or newer; Android work needs Android Studio.
 
 ```bash
 cd libraries/react-native-iap
@@ -30,12 +30,19 @@ The example uses the library source from this folder.
 
 ```bash
 cd example
-bundle install
-cd ios && bundle exec pod install && cd ..
-yarn ios          # or: yarn android
+yarn android
 ```
 
-Run `bundle exec pod install` again after native dependencies change. Product fetch and purchases need a store test account and a configured catalog; without one, the app still builds and launches. IAPKit verification settings go in `example/.env`, copied from `example/.env.example`; see [example/README.md](example/README.md).
+For iOS, install the pods first. Rerun `bundle exec pod install` after native dependencies change.
+
+```bash
+cd example
+bundle install
+(cd ios && bundle exec pod install)
+yarn ios
+```
+
+Product fetch and purchases need a store test account and a configured catalog; without one, the app still builds and launches. IAPKit verification settings go in `example/.env`, copied from `example/.env.example`; see [example/README.md](example/README.md).
 
 ## Code Conventions
 

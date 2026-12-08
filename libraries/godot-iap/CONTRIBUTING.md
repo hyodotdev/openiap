@@ -19,8 +19,8 @@ SwiftGodot source for the iOS extension.
 
 ## Checks
 
-Run the headless GDScript tests before opening a pull request. CI runs these
-suites.
+Run the headless GDScript tests before opening a pull request. CI runs most of
+these suites but not all, so run them locally.
 
 ```bash
 make test
@@ -52,12 +52,15 @@ make run-android   # Build, export, and run on a connected Android device
 make run-ios       # Export the iOS project and open it in Xcode
 ```
 
-Running on a device needs that device connected. Product fetch and purchases
+Running on a device needs that device connected. `make run-android` needs the
+Godot 4.7.1 export templates (Editor > Manage Export Templates) and calls `adb`
+from `~/Library/Android/sdk`, the macOS Android Studio default. Product fetch and purchases
 also need a store test account and a configured catalog.
 
 The iOS and macOS frameworks under `addons/godot-iap/bin/` are prebuilt and
-committed. If you change `ios-gdextension/`, CI builds the frameworks for your
-pull request; leave the committed binaries for the maintainer to update.
+committed. If you change `ios-gdextension/`, build them with `make ios` to test
+locally, but leave the committed binaries for the maintainer to update; CI does
+not build frameworks for pull requests from forks.
 
 ## Code Conventions
 

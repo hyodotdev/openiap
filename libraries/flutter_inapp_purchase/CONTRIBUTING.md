@@ -29,7 +29,9 @@ flutter analyze
 flutter test
 ```
 
-The format command skips the generated `lib/types.dart`.
+The format command covers tracked files and skips the generated
+`lib/types.dart`, so `git add` new Dart files first. CI does not check
+formatting.
 
 ## Run the Example
 

@@ -28,7 +28,7 @@ from that directory. CI runs the same commands.
 | Android native (`packages/google`)            | JDK 17, Android SDK           | `./gradlew :openiap-core:test :openiap:test`                                                                                  |
 | Client schema (`specs/client`)                | Bun                           | See [Changing the Client Schema](#changing-the-client-schema)                                                                 |
 | Commerce Protocol (`specs/commerce-protocol`) | Bun, Node.js 20               | See [Changing the Commerce Protocol](#changing-the-commerce-protocol)                                                         |
-| `libraries/react-native-iap`                  | Node.js 20, Yarn 3 (Corepack) | `yarn install && yarn lint:tsc && yarn test:ci`                                                                               |
+| `libraries/react-native-iap`                  | Node.js 22, Yarn 3 (Corepack) | `yarn install && yarn lint:tsc && yarn test:ci`                                                                               |
 | `libraries/expo-iap`                          | Bun, Node.js 22               | `bun install && bun run lint:tsc && bun run test`                                                                             |
 | `libraries/flutter_inapp_purchase`            | Flutter 3.44                  | `flutter pub get && flutter analyze && flutter test`                                                                          |
 | `libraries/godot-iap`                         | Godot 4.7.1                   | `make test`                                                                                                                   |
@@ -51,8 +51,8 @@ bun install
 To preview the docs site while you edit, run `bun run dev` in `packages/docs`
 and open the URL it prints.
 
-Each package and library has its own `CONTRIBUTING.md` with setup, checks, and
-how to run its example app. Purchases in an example app need a store test
+`packages/apple`, `packages/google`, and each library under `libraries/` have
+their own `CONTRIBUTING.md` with setup, checks, and how to run the example app. Purchases in an example app need a store test
 account; building and launching it does not.
 
 ## Changing the Client Schema
