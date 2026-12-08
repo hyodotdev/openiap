@@ -5,6 +5,15 @@ for a bug, or start a [Discussion](https://github.com/hyodotdev/openiap/discussi
 before building a new API so its shape is agreed first. Small fixes can go
 straight to a pull request.
 
+## Good First Contributions
+
+New to open source? Pick an issue labeled
+[good first issue](https://github.com/hyodotdev/openiap/issues?q=is%3Aissue+is%3Aopen+label%3A%221%EF%B8%8F%E2%83%A3+good+first+issue%22)
+and comment that you are taking it. Docs fixes, clearer error messages, and
+missing tests are also welcome without an issue. Ask in
+[Discussions](https://github.com/hyodotdev/openiap/discussions) whenever you
+are stuck.
+
 ## What You Need For Your Change
 
 A docs text fix needs nothing local: edit the page under
@@ -19,10 +28,10 @@ from that directory. CI runs the same commands.
 | Android native (`packages/google`)            | JDK 17, Android SDK           | `./gradlew :openiap-core:test :openiap:test`                                                                                  |
 | Client schema (`specs/client`)                | Bun                           | See [Changing the Client Schema](#changing-the-client-schema)                                                                 |
 | Commerce Protocol (`specs/commerce-protocol`) | Bun, Node.js 20               | See [Changing the Commerce Protocol](#changing-the-commerce-protocol)                                                         |
-| `libraries/react-native-iap`                  | Node.js 20, Yarn 3 (Corepack) | `yarn install && yarn lint:tsc && yarn test:ci`                                                                               |
-| `libraries/expo-iap`                          | Bun                           | `bun install && bun run lint:tsc && bun run test`                                                                             |
+| `libraries/react-native-iap`                  | Node 22.13+, Yarn 3, Corepack | `yarn install && yarn lint:tsc && yarn test:ci`                                                                               |
+| `libraries/expo-iap`                          | Bun, Node.js 22               | `bun install && bun run lint:tsc && bun run test`                                                                             |
 | `libraries/flutter_inapp_purchase`            | Flutter 3.44                  | `flutter pub get && flutter analyze && flutter test`                                                                          |
-| `libraries/godot-iap`                         | Godot 4.5+                    | `bash scripts/run-godot-suite.sh test_types_only test_api_surface test_godot_iap`                                             |
+| `libraries/godot-iap`                         | Godot 4.7.1                   | `make test`                                                                                                                   |
 | `libraries/kmp-iap`                           | JDK 17, Android SDK           | `./gradlew :library:testPlayDebugUnitTest`                                                                                    |
 | `libraries/maui-iap`                          | .NET 10 SDK                   | `dotnet test tests/OpenIap.Maui.Tests/OpenIap.Maui.Tests.csproj -p:TargetFrameworks=net10.0`                                  |
 
@@ -39,10 +48,12 @@ cd openiap
 bun install
 ```
 
-Each library's `CONTRIBUTING.md` explains how to run its example app; for
-`maui-iap`, see [`example/README.md`](libraries/maui-iap/example/README.md).
-React Native's `example/` is a Yarn workspace, so the library's `yarn install`
-already installs it.
+To preview the docs site while you edit, run `bun run dev` in `packages/docs`
+and open the URL it prints.
+
+`packages/apple`, `packages/google`, and each library under `libraries/` have
+their own `CONTRIBUTING.md` with setup, checks, and how to run the example app. Purchases in an example app need a store test
+account; building and launching it does not.
 
 ## Changing the Client Schema
 
@@ -79,6 +90,10 @@ GraphQL layer under `schema/`, then run `bun run build && bun run test` in
 - Skip labels and the release-notes card. The maintainer adds both, and on
   outside PRs the release-note check only warns.
 - Do not bump versions. Releases run from CI.
+
+The pre-commit hook runs the checks your staged files affect, so a commit can
+take a minute or two. On your first pull request, CI waits until a maintainer
+approves the run; that is normal, not a failure.
 
 Maintainers: releases, versioning, and deployment are in
 [`knowledge/internal/06-git-deployment.md`](knowledge/internal/06-git-deployment.md).
