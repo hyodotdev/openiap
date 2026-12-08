@@ -29,9 +29,10 @@ flutter analyze
 flutter test
 ```
 
+Run them before you stage your changes, so the commit gets the formatted code.
 The format command covers tracked files and skips the generated
-`lib/types.dart`, so run `git add -N <file>` on a new Dart file first. CI does
-not check formatting.
+`lib/types.dart`; run `git add -N <file>` on a new Dart file first. CI does not
+check formatting.
 
 ## Run the Example
 
