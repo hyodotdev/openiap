@@ -54,8 +54,17 @@ const SUPPLIER = {
 // The repository LICENSE. A component that publishes under different terms
 // must override this, or its SBOM would assert a licence it does not ship.
 const DEFAULT_LICENSE = "MIT";
+// The licence of the SBOM document itself, the same one SPDX documents carry.
+const SBOM_DOCUMENT_LICENSE = "CC0-1.0";
+// Maven groups whose own POM names no single supplier.
+const REVIEWED_MAVEN_GROUP_SUPPLIERS = new Map([
+  ["com.android.billingclient", "Google LLC"],
+  ["com.google.android.play", "Google LLC"],
+  ["com.google.code.gson", "Google LLC"],
+  ["io.github.hyochan.openiap", SUPPLIER.name],
+]);
 const GENERATOR_NAME = "openiap-sbom-generator";
-const GENERATOR_VERSION = "1.0.0";
+const GENERATOR_VERSION = "1.1.0";
 const SPEC_VERSION = "1.6";
 export const PUBLISHED_METADATA_UNAVAILABLE_EXIT_CODE = 75;
 
@@ -988,6 +997,16 @@ export function prepareSbomForExactVulnerabilityScan(document) {
         ),
       }));
   }
+  if (Array.isArray(prepared.compositions)) {
+    prepared.compositions = prepared.compositions
+      .map((composition) => ({
+        ...composition,
+        dependencies: (composition.dependencies ?? []).filter(
+          (reference) => !constraintRefs.has(reference),
+        ),
+      }))
+      .filter((composition) => composition.dependencies.length > 0);
+  }
   if (Array.isArray(prepared.vulnerabilities)) {
     prepared.vulnerabilities = prepared.vulnerabilities
       .map((vulnerability) => ({
@@ -1128,6 +1147,13 @@ export function normalizeLicense(raw) {
   return { license: { name: value } };
 }
 
+// Every licence here is what the package itself states, never one we concluded.
+function declaredLicense(entry) {
+  return entry.license
+    ? { license: { ...entry.license, acknowledgement: "declared" } }
+    : { ...entry, acknowledgement: "declared" };
+}
+
 function dependencyComponent(entry) {
   const component = {
     "bom-ref": entry.purl,
@@ -1142,7 +1168,7 @@ function dependencyComponent(entry) {
     component.supplier = { name: entry.supplier };
   }
   if (entry.licenses?.length) {
-    component.licenses = entry.licenses;
+    component.licenses = entry.licenses.map(declaredLicense);
   }
   // Attribution evidence the registry states outright; CycloneDX carries it as
   // a first-class field, and it is the one datum a NOTICE file needs that a
@@ -1230,6 +1256,7 @@ export function buildSbom({
     version: REGENERATED_SBOM_VERSIONS.get(tag) ?? 1,
     metadata: {
       timestamp,
+      licenses: [{ license: { id: SBOM_DOCUMENT_LICENSE } }],
       lifecycles: [{ phase: "build" }],
       // NTIA minimum elements require an author distinct from the supplier.
       authors: [{ name: SUPPLIER.name }],
@@ -1255,7 +1282,14 @@ export function buildSbom({
         version,
         purl,
         supplier: SUPPLIER,
-        licenses: [{ license: { id: definition.license ?? DEFAULT_LICENSE } }],
+        licenses: [
+          {
+            license: {
+              id: definition.license ?? DEFAULT_LICENSE,
+              acknowledgement: "declared",
+            },
+          },
+        ],
         externalReferences,
         properties: [
           { name: "openiap:release:tag", value: tag },
@@ -1284,8 +1318,20 @@ export function buildSbom({
         ref: componentRef,
         dependsOn: dependencies.map((entry) => entry.purl),
       },
-      ...dependencies.map((entry) => ({ ref: entry.purl, dependsOn: [] })),
     ],
+    // CycloneDX reads a row with an empty dependsOn as "has no dependencies".
+    // Nothing here resolves a dependency's own, so they get no row and are
+    // declared unknown.
+    ...(dependencies.length > 0
+      ? {
+          compositions: [
+            {
+              aggregate: "unknown",
+              dependencies: dependencies.map((entry) => entry.purl),
+            },
+          ],
+        }
+      : {}),
     // Omitted entirely when there is nothing analysed, rather than emitted as
     // an empty array that reads like "we checked and found none".
     ...(vulnerabilities.length > 0 ? { vulnerabilities } : {}),
@@ -1534,9 +1580,10 @@ export function verifyPublishedSbom(
       throw new Error(`Unknown published SBOM dependency target in ${row.ref}`);
     }
   }
+  // SBOMs from generator 1.0.0 carry one empty row per component.
   for (const ref of componentRefs) {
-    if (dependencyRows.filter((row) => row?.ref === ref).length !== 1) {
-      throw new Error(`Published SBOM dependency row is missing for ${ref}`);
+    if (dependencyRows.filter((row) => row?.ref === ref).length > 1) {
+      throw new Error(`Duplicate published SBOM dependency row for ${ref}`);
     }
   }
 
@@ -1633,6 +1680,23 @@ function nonEmpty(fields) {
   return Object.keys(kept).length > 0 ? kept : null;
 }
 
+// Many POMs name their publisher only under <developers>. One organization,
+// or failing that one developer, is a statement; several would be a choice.
+function pomDeveloperSupplier(project) {
+  const developers = project.first("developers")?.all("developer") ?? [];
+  const distinct = (field) => [
+    ...new Set(developers.map((dev) => dev.value(field)).filter(Boolean)),
+  ];
+  const organizations = distinct("organization");
+  const stated = organizations.length > 0 ? organizations : distinct("name");
+  return stated.length === 1 ? stated[0] : undefined;
+}
+
+// A range names no single release, so its metadata is read at the lower bound.
+function npmLookupVersion(version) {
+  return version.match(/^(?:\^|~|>=)?\s*(\d+\.\d+\.\d+(?:-[\w.-]+)?)$/u)?.[1];
+}
+
 async function lookupComponentMetadata(entry, { fetcher = fetchText } = {}) {
   try {
     if (entry.purl.startsWith("pkg:maven/")) {
@@ -1694,7 +1758,9 @@ async function lookupComponentMetadata(entry, { fetcher = fetchText } = {}) {
               .map((entry) => [JSON.stringify(entry), entry]),
           ).values(),
         ];
-        const supplier = project.first("organization")?.value("name");
+        const supplier =
+          project.first("organization")?.value("name") ??
+          pomDeveloperSupplier(project);
         const only = declared.length === 1 ? declared[0] : undefined;
         // Maven's model descriptor settles what several licences mean: "If
         // multiple licenses are listed, it is assumed that the user can select
@@ -1746,26 +1812,37 @@ async function lookupComponentMetadata(entry, { fetcher = fetchText } = {}) {
       const fromUrl = url?.match(/licenses\.nuget\.org\/(.+)$/u)?.[1];
       const raw = expression ?? (fromUrl && decodeURIComponent(fromUrl));
       const license = normalizeLicense(raw);
+      // A licence shipped as a file inside the package has no id to record;
+      // nuget.org serves that file at this address.
+      const licenseFileUrl = metadata
+        .all("license")
+        .some((element) => element.attribute("type") === "file")
+        ? `https://www.nuget.org/packages/${entry.name}/${entry.version}/License`
+        : undefined;
       return nonEmpty({
         license,
         // A licenceUrl that maps to no SPDX id still says where the terms are,
         // but CycloneDX has no licence object carrying only a url — it belongs
         // in externalReferences. NuGet's placeholder for a retired licenceUrl
         // states nothing, so it is dropped.
-        licenseUrl:
-          license || !url || url === DEPRECATED_NUGET_LICENSE_URL
-            ? undefined
-            : usableLicenseUrl(url),
+        licenseUrl: license
+          ? undefined
+          : (licenseFileUrl ??
+            (url && url !== DEPRECATED_NUGET_LICENSE_URL
+              ? usableLicenseUrl(url)
+              : undefined)),
         supplier: metadata.value("authors") || undefined,
         copyright: metadata.value("copyright") || undefined,
       });
     }
 
     if (entry.purl.startsWith("pkg:npm/")) {
+      const version = npmLookupVersion(entry.version);
+      if (!version) return null;
       // A scoped name contains a slash, which would otherwise be read as a
       // path separator and 404.
       const raw = await fetcher(
-        `https://registry.npmjs.org/${encodeURIComponent(entry.name)}/${entry.version}`,
+        `https://registry.npmjs.org/${encodeURIComponent(entry.name)}/${version}`,
       );
       if (!raw) return null;
       const metadata = JSON.parse(raw);
@@ -1825,6 +1902,12 @@ async function lookupComponentMetadata(entry, { fetcher = fetchText } = {}) {
   }
 
   return null;
+}
+
+function withReviewedSupplier(entry) {
+  const group = entry.purl.match(/^pkg:maven\/([^/]+)\//u)?.[1];
+  const supplier = REVIEWED_MAVEN_GROUP_SUPPLIERS.get(group);
+  return supplier && !entry.supplier ? { ...entry, supplier } : entry;
 }
 
 async function attachRegistryMetadata(
@@ -1940,6 +2023,7 @@ export async function generateSbom(
     withLicenses = false,
     runGit = defaultRunGit,
     fetchArtifactText = fetchPublishedText,
+    lookupMetadata = lookupComponentMetadata,
   } = {},
 ) {
   const definition = COMPONENTS[componentId];
@@ -1969,9 +2053,12 @@ export async function generateSbom(
   const merged = resolvedFile
     ? mergeResolved(direct, readResolvedFile(resolvedFile))
     : direct;
-  const dependencies = withLicenses
-    ? await attachRegistryMetadata(merged)
-    : merged;
+  // The registry's own statement comes first; the reviewed groups fill silence.
+  const dependencies = (
+    withLicenses
+      ? await attachRegistryMetadata(merged, { lookup: lookupMetadata })
+      : merged
+  ).map(withReviewedSupplier);
 
   const vulnerabilities = readVexStatements(root, componentId);
 
@@ -2295,4 +2382,5 @@ export const __testing = {
   GRADLE_COORDINATE_PATTERN,
   GRADLE_PROJECT_PATTERN,
   lookupComponentMetadata,
+  withReviewedSupplier,
 };

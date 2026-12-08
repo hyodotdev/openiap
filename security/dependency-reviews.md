@@ -71,16 +71,19 @@ this project's distribution model, not whether the dependency can be replaced.
   agreement's sections 1.2.8 and 2.3 is not settled by its text; Meta publishes
   these artifacts on Maven Central for this use.
 
-## No declared license
+## No declared license identifier
 
-| Dependency                             | Where  | Reviewed |
-| -------------------------------------- | ------ | -------- |
-| `Xamarin.Android.Google.BillingClient` | `maui` | —        |
+| Dependency                            | Where  | Reviewed |
+| ------------------------------------- | ------ | -------- |
+| `Xamarin.GooglePlayServices.Base`     | `maui` | —        |
+| `Xamarin.GooglePlayServices.Basement` | `maui` | —        |
+| `Xamarin.GooglePlayServices.Location` | `maui` | —        |
+| `Xamarin.GooglePlayServices.Tasks`    | `maui` | —        |
 
-Its nuspec carries `<license type="file">LICENSE.md</license>` and NuGet's
-`aka.ms/deprecateLicenseUrl` placeholder, so no license identifier or URL is
-recoverable from the registry. The SBOM records no license rather than guessing
-one, and the copyright line it does state is recorded.
+Each nuspec carries `<license type="file">LICENSE.md</license>` and NuGet's
+`aka.ms/deprecateLicenseUrl` placeholder, so the registry states no license
+identifier. The SBOM references the license file where nuget.org serves it
+rather than guessing an identifier, and records the copyright line.
 
 ## Policy review cadence
 
