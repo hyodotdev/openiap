@@ -68,6 +68,7 @@ contributors look for it.
 | Dependency monitoring   | `bun run audit:dependencies`, OSV-Scanner, Bun dependency submission, and [Dependabot](https://docs.github.com/en/code-security/dependabot)                                                                         |
 | Static analysis         | [CodeQL](https://codeql.github.com/) with `security-extended` queries for JavaScript/TypeScript, C#, Actions, traced JVM Kotlin core/wrapper builds, and traced Swift core/wrapper builds                           |
 | Post-release scanning   | `.github/workflows/security-rescan.yml` — weekly verification and OSV scan of published stable release SBOMs, plus HIGH/CRITICAL vulnerability and EOL scanning of the current Kit source image                     |
+| Known exploited check   | `audit-security.mjs kev` in the weekly rescan, against the [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) catalog; see [Scanning posture](#scanning-posture)                              |
 | Secret prevention       | GitHub secret scanning and push protection                                                                                                                                                                          |
 | Repository posture      | [`ossf/scorecard-action`](https://github.com/ossf/scorecard-action) — [OpenSSF Scorecard](https://scorecard.dev/), results in code scanning                                                                         |
 | Vulnerability reporting | [`../SECURITY.md`](../SECURITY.md) — private reporting, 72-hour acknowledgment                                                                                                                                      |
@@ -331,7 +332,11 @@ signed SBOM is never changed. The same workflow rebuilds the current Kit source
 image and fails on HIGH/CRITICAL vulnerabilities or an end-of-life base, while
 the deploy workflow runs that image gate before production. Older releases without
 an SBOM and dependencies absent from a direct-only SBOM remain outside this
-coverage. See
+coverage. After both scans, the rescan matches every finding, including Kit
+image findings below HIGH, and every accepted exception against the CISA KEV
+catalog; exception GHSA ids resolve to CVEs through the OSV API. A match fails
+the run and starts the response in
+[`SECURITY.md`](../SECURITY.md#actively-exploited-vulnerabilities). See
 [SBOM.md](SBOM.md#verification).
 
 ## Adding a releasable component

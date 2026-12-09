@@ -289,6 +289,9 @@ while IFS=$'\t' read -r component version tag name digest; do
   fi
 done < "$SECURITY_AUDIT_ROOT/published-assets.tsv"
 
+# Matches these reports and every accepted exception against CISA KEV.
+node scripts/audit-security.mjs kev "$SECURITY_AUDIT_ROOT"/reports/*.osv.json
+
 ASSESSED_MAIN_SHA=$(git rev-parse origin/main)
 gh run list --workflow security-rescan.yml --branch main --event schedule --limit 1 \
   --json databaseId,status,conclusion,headSha,createdAt,url \

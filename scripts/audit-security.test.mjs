@@ -22,7 +22,10 @@ import {
   auditWorkflowFiles,
   checkUrl,
   extractExternalUrls,
+  extractReportCves,
+  fetchJson,
   findExpiringExceptions,
+  findKnownExploited,
   LOCKSTEP_EXEMPT,
   findActionFamilyDrift,
   findDependabotActionGaps,
@@ -33,6 +36,7 @@ import {
   isTransportFailure,
   listWorkflowFiles,
   parseBunAuditOutput,
+  parseKevCatalog,
   parseOsvIgnoredVulnerabilities,
   runBunAudit,
   summarizeAdvisories,
@@ -554,6 +558,37 @@ test("a rate-limited URL is retried, a dead link is not", async () => {
       },
     }),
     `ERROR ${url} (getaddrinfo ENOTFOUND example.com)`,
+  );
+});
+
+test("KEV feeds are retried like URLs and fail closed", async () => {
+  const url = "https://example.com/feed.json";
+  const respond = (statuses) => {
+    let calls = 0;
+    return async () => {
+      const status = statuses[Math.min(calls, statuses.length - 1)];
+      calls += 1;
+      return {
+        ok: status === 200,
+        status,
+        headers: new Headers(),
+        json: async () => ({ calls }),
+      };
+    };
+  };
+  const sleep = async () => {};
+
+  assert.deepEqual(
+    await fetchJson(url, { request: respond([503, 200]), sleep }),
+    { calls: 2 },
+  );
+  await assert.rejects(
+    fetchJson(url, { request: respond([404]), sleep }),
+    new RegExp(`^Error: 404 ${url}$`, "u"),
+  );
+  await assert.rejects(
+    fetchJson(url, { request: respond([429]), sleep }),
+    /^Error: 429 /u,
   );
 });
 
@@ -1817,4 +1852,80 @@ test("Dependabot must update every composite action with its workflows", () => {
     findDependabotActionGaps(config(both), [".github/actions/a/b"]).length,
     2,
   );
+});
+
+test("KEV check reads CVEs from OSV-Scanner and Trivy reports", () => {
+  const osv = {
+    results: [
+      {
+        packages: [
+          {
+            package: { name: "tar" },
+            vulnerabilities: [
+              { id: "GHSA-aaaa-bbbb-cccc", aliases: ["CVE-2026-1001"] },
+              { id: "GHSA-dddd-eeee-ffff", aliases: [] },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  assert.deepEqual(extractReportCves(osv, "rn.osv.json"), [
+    ["CVE-2026-1001", "GHSA-aaaa-bbbb-cccc in tar (rn.osv.json)"],
+  ]);
+  // The scan step writes this shape for an SBOM with no components.
+  assert.deepEqual(extractReportCves({ results: [], note: "" }, "x"), []);
+
+  const trivy = {
+    SchemaVersion: 2,
+    Results: [
+      {
+        Vulnerabilities: [
+          { VulnerabilityID: "CVE-2026-2002", PkgName: "libzstd1" },
+          { VulnerabilityID: "GHSA-gggg-hhhh-jjjj", PkgName: "x" },
+        ],
+      },
+      {},
+    ],
+  };
+  assert.deepEqual(extractReportCves(trivy, "kit.json"), [
+    ["CVE-2026-2002", "libzstd1 (kit.json)"],
+  ]);
+
+  // An unrecognised file must not read as a clean report.
+  assert.throws(
+    () => extractReportCves({ runs: [] }, "sarif.json"),
+    /neither/u,
+  );
+});
+
+test("KEV check matches each exploited CVE once with every origin", () => {
+  assert.throws(() => parseKevCatalog({ vulnerabilities: [] }), /empty/u);
+  assert.throws(() => parseKevCatalog({}), /malformed/u);
+
+  const kev = parseKevCatalog({
+    vulnerabilities: [
+      {
+        cveID: "CVE-2026-1001",
+        vendorProject: "isaacs",
+        product: "node-tar",
+        dateAdded: "2026-12-01",
+      },
+    ],
+  });
+  assert.deepEqual(
+    findKnownExploited(
+      [
+        ["CVE-2026-1001", "accepted GHSA-aaaa-bbbb-cccc (osv-scanner.toml)"],
+        ["CVE-2026-1001", "GHSA-aaaa-bbbb-cccc in tar (rn.osv.json)"],
+        ["CVE-2026-1001", "GHSA-aaaa-bbbb-cccc in tar (rn.osv.json)"],
+        ["CVE-2026-9999", "GHSA-zzzz in y (rn.osv.json)"],
+      ],
+      kev,
+    ),
+    [
+      "CVE-2026-1001 isaacs node-tar, in KEV since 2026-12-01: GHSA-aaaa-bbbb-cccc in tar (rn.osv.json), accepted GHSA-aaaa-bbbb-cccc (osv-scanner.toml)",
+    ],
+  );
+  assert.deepEqual(findKnownExploited([["CVE-2026-9999", "x"]], kev), []);
 });

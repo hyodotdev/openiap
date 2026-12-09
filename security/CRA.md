@@ -134,8 +134,9 @@ disclosure are defined in the repository-root
 [`SECURITY.md`](../SECURITY.md). Every committed dependency lock graph is
 checked for unaccepted advisories in CI, the Bun gate is repeated before IAPKit
 deployment, the Bun graphs are submitted to GitHub for Dependabot monitoring,
-published stable release SBOMs and the Kit source image are rescanned weekly,
-and CodeQL complements the dependency checks with source analysis.
+published stable release SBOMs and the Kit source image are rescanned weekly
+with every finding and accepted exception checked against the CISA KEV
+catalog, and CodeQL complements the dependency checks with source analysis.
 
 ### 3. Security updates
 

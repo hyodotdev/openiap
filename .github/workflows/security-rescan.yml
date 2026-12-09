@@ -182,11 +182,61 @@ jobs:
           --format json
           --output "$RUNNER_TEMP/kit-container-trivy.json"
 
+      # The gate above skips accepted and lower-severity findings; the KEV
+      # check needs all of them.
+      - name: List every Kit image vulnerability
+        if: always()
+        run: >-
+          "$RUNNER_TEMP/trivy" image openiap-kit:security-scan
+          --scanners vuln
+          --format json
+          --output "$RUNNER_TEMP/kit-container-trivy-all.json"
+
       - name: Upload container scan report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: kit-container-trivy
-          path: ${{ runner.temp }}/kit-container-trivy.json
+          path: |
+            ${{ runner.temp }}/kit-container-trivy.json
+            ${{ runner.temp }}/kit-container-trivy-all.json
           if-no-files-found: error
           retention-days: 30
+
+  known-exploited:
+    name: Check findings and exceptions against CISA KEV
+    needs: [release-sboms, kit-container]
+    # Runs after a failed scan too: an exploited finding needs the louder signal.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+
+      - name: Install root dependencies
+        run: bun install --frozen-lockfile --filter openiap-monorepo --ignore-scripts
+
+      - name: Download scan reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/scan-reports
+
+      # Named paths, so a missing artifact leaves a literal glob that fails.
+      - name: Check against CISA KEV
+        run: >-
+          node scripts/audit-security.mjs kev
+          "$RUNNER_TEMP"/scan-reports/kit-container-trivy/kit-container-trivy-all.json
+          "$RUNNER_TEMP"/scan-reports/published-release-sbom-reports-{0,1,2,3}/*/*.osv.json

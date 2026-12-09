@@ -67,7 +67,9 @@ one.
 
 If a vulnerability in an OpenIAP component is **being exploited in the wild**,
 say so explicitly in your report — put `[SECURITY][ACTIVE]` in the subject.
-That changes the response path:
+The weekly security rescan also fails when a dependency finding or an accepted
+exception appears in the CISA Known Exploited Vulnerabilities catalog; that
+failure counts as awareness. Either way the response path changes:
 
 This is an **internal service level**, not a restatement of any statutory
 deadline:
