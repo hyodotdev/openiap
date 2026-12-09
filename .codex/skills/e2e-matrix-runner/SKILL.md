@@ -330,7 +330,9 @@ password for any other account.
 
 ## Reporting
 
-One row per cell, in a table, with:
+Open with the run header from the `## Final Report` section of
+`.claude/commands/e2e-tests.md` (commit, protocol and native versions,
+devices), then one row per cell, in a table, with:
 
 - framework, store, device serial
 - `PASS` / `FAIL` / `BLOCKED` / `UNSUPPORTED`

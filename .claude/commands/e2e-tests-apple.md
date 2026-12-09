@@ -50,4 +50,4 @@ Android-only probes (`adb`, `vega`/`kepler`).
 
 ## Final Report
 
-Use the `## Final Report` matrix in `e2e-tests.md`, iOS rows only.
+Use the `## Final Report` header and matrix in `e2e-tests.md`, iOS rows only.

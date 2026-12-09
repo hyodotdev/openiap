@@ -53,4 +53,4 @@ probes (`xcrun`, `xcodebuild`).
 
 ## Final Report
 
-Use the `## Final Report` matrix in `e2e-tests.md`, Android rows only.
+Use the `## Final Report` header and matrix in `e2e-tests.md`, Android rows only.

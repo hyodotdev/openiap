@@ -1083,7 +1083,20 @@ server left running.
 
 ## Final Report
 
-Use this compact matrix:
+Start with a header that names exactly what ran, so a later reader can tell
+which combination a result covers:
+
+```text
+Commit:   {git rev-parse --short HEAD} ({clean | dirty: files}), base {main SHA}
+Versions: clientProtocol {x} · openiap-apple {x} ({source}) · openiap-google {x} ({source})
+Devices:  {serial/UDID} {model} {OS version}[ · {store tester app} {version}], one line per device
+```
+
+Versions come from the root `openiap-versions.json`. `{source}` is
+`checkout`, or `registry {version} for {rows}` when an example resolves the
+published package instead.
+
+Then use this compact matrix:
 
 ```text
 Platform/package      | Target/device | Command/flow | Result | Notes
