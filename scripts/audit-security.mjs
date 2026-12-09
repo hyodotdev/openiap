@@ -579,11 +579,8 @@ const TRIVY_EXCEPTIONS = "packages/kit/.trivyignore.yaml";
 // A dated exception fails every run once it lapses; this is the warning before.
 export const EXCEPTION_NOTICE_DAYS = 14;
 
-// Dated exceptions inside the notice period or already lapsed, soonest first.
-export function findExpiringExceptions(now = new Date(), root = repoRoot) {
-  const limit = new Date(now.getTime() + EXCEPTION_NOTICE_DAYS * 86_400_000)
-    .toISOString()
-    .slice(0, 10);
+// Every advisory a scanner is told to skip, with the file that accepts it.
+export function listAcceptedExceptions(root = repoRoot) {
   const read = (file) =>
     existsSync(resolve(root, file))
       ? readFileSync(resolve(root, file), "utf8")
@@ -593,16 +590,24 @@ export function findExpiringExceptions(now = new Date(), root = repoRoot) {
       join(dirname(lockfile), "osv-scanner.toml"),
     ),
   );
-  const dated = [...osvConfigs].flatMap((file) =>
+  const accepted = [...osvConfigs].flatMap((file) =>
     [...parseOsvIgnoredVulnerabilities(read(file))].map(
       ([id, { ignoreUntil }]) => ({ file, id, expires: ignoreUntil }),
     ),
   );
   for (const { id, expired_at } of parseYaml(read(TRIVY_EXCEPTIONS))
     ?.vulnerabilities ?? []) {
-    dated.push({ file: TRIVY_EXCEPTIONS, id, expires: String(expired_at) });
+    accepted.push({ file: TRIVY_EXCEPTIONS, id, expires: String(expired_at) });
   }
-  return dated
+  return accepted;
+}
+
+// Dated exceptions inside the notice period or already lapsed, soonest first.
+export function findExpiringExceptions(now = new Date(), root = repoRoot) {
+  const limit = new Date(now.getTime() + EXCEPTION_NOTICE_DAYS * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  return listAcceptedExceptions(root)
     .filter(({ expires }) => expires <= limit)
     .sort((left, right) => left.expires.localeCompare(right.expires))
     .map(({ file, id, expires }) => `${expires} ${id} (${file})`);
@@ -842,27 +847,149 @@ export async function auditWorkflowFiles(paths) {
 
 export const URL_ATTEMPTS = 3;
 
-// Returns the failure line for a URL, or undefined when it resolves.
-export async function checkUrl(url, { request = fetch, sleep = delay } = {}) {
+// The last response; 429 and 503 mean "ask again later", every other status
+// is a verdict.
+async function requestWithRetry(
+  url,
+  { timeout, request = fetch, sleep = delay },
+) {
   for (let attempt = 1; ; attempt += 1) {
-    let response;
-    try {
-      response = await request(url, {
-        redirect: "follow",
-        signal: AbortSignal.timeout(20_000),
-      });
-      await response.body?.cancel();
-    } catch (error) {
-      return `ERROR ${url} (${error.message})`;
+    const response = await request(url, {
+      redirect: "follow",
+      signal: AbortSignal.timeout(timeout),
+    });
+    if (
+      response.ok ||
+      ![429, 503].includes(response.status) ||
+      attempt === URL_ATTEMPTS
+    ) {
+      return response;
     }
-    if (response.ok) return undefined;
-    // 429 and 503 mean "ask again later"; every other status is a verdict.
-    if (![429, 503].includes(response.status) || attempt === URL_ATTEMPTS) {
-      return `${response.status} ${url}`;
-    }
+    await response.body?.cancel();
     const retryAfter = Number(response.headers.get("retry-after"));
     await sleep(Math.min(retryAfter > 0 ? retryAfter : 5 * attempt, 30) * 1000);
   }
+}
+
+// Returns the failure line for a URL, or undefined when it resolves.
+export async function checkUrl(url, options = {}) {
+  let response;
+  try {
+    response = await requestWithRetry(url, { timeout: 20_000, ...options });
+    await response.body?.cancel();
+  } catch (error) {
+    return `ERROR ${url} (${error.message})`;
+  }
+  return response.ok ? undefined : `${response.status} ${url}`;
+}
+
+const KEV_FEED =
+  "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json";
+const OSV_VULNERABILITY_API = "https://api.osv.dev/v1/vulns/";
+const CVE_ID = /^CVE-\d{4}-\d{4,}$/u;
+
+// Throws on any failure, so a check built on it cannot pass without data.
+export async function fetchJson(url, options = {}) {
+  const response = await requestWithRetry(url, { timeout: 60_000, ...options });
+  if (response.ok) return response.json();
+  await response.body?.cancel();
+  throw new Error(`${response.status} ${url}`);
+}
+
+// CVE id -> KEV entry. An empty catalog would make every check pass.
+export function parseKevCatalog(catalog) {
+  const entries = catalog?.vulnerabilities;
+  if (!Array.isArray(entries) || entries.length === 0) {
+    throw new Error("The CISA KEV catalog is empty or malformed");
+  }
+  return new Map(entries.map((entry) => [entry.cveID, entry]));
+}
+
+// [cve, origin] pairs from an OSV-Scanner or Trivy JSON report.
+export function extractReportCves(report, name) {
+  if (Array.isArray(report?.results)) {
+    return report.results.flatMap(({ packages = [] }) =>
+      packages.flatMap(({ package: pkg, vulnerabilities = [] }) =>
+        vulnerabilities.flatMap(({ id, aliases = [] }) =>
+          [id, ...aliases]
+            .filter((alias) => CVE_ID.test(alias))
+            .map((cve) => [cve, `${id} in ${pkg?.name} (${name})`]),
+        ),
+      ),
+    );
+  }
+  if (report?.SchemaVersion !== undefined) {
+    return (report.Results ?? []).flatMap(({ Vulnerabilities = [] }) =>
+      Vulnerabilities.filter(({ VulnerabilityID }) =>
+        CVE_ID.test(VulnerabilityID),
+      ).map(({ VulnerabilityID, PkgName }) => [
+        VulnerabilityID,
+        `${PkgName} (${name})`,
+      ]),
+    );
+  }
+  throw new Error(`${name} is neither an OSV-Scanner nor a Trivy report`);
+}
+
+// One line per known exploited CVE, naming everything that carries it.
+export function findKnownExploited(pairs, kev) {
+  const origins = new Map();
+  for (const [cve, origin] of pairs) {
+    if (!kev.has(cve)) continue;
+    origins.set(cve, new Set([...(origins.get(cve) ?? []), origin]));
+  }
+  return [...origins]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([cve, from]) => {
+      const { vendorProject, product, dateAdded } = kev.get(cve);
+      return `${cve} ${vendorProject} ${product}, in KEV since ${dateAdded}: ${[...from].sort().join(", ")}`;
+    });
+}
+
+async function auditKnownExploited(reportPaths, options = {}) {
+  const pairs = reportPaths.flatMap((path) => {
+    let report;
+    try {
+      report = JSON.parse(readFileSync(path, "utf8"));
+    } catch (error) {
+      throw new Error(`${path}: ${error.message}`);
+    }
+    return extractReportCves(report, path);
+  });
+  const exceptions = listAcceptedExceptions();
+  // An exception names a GHSA or CVE id; KEV lists only CVEs.
+  const aliases = new Map(
+    await Promise.all(
+      [...new Set(exceptions.map(({ id }) => id))].map(async (id) => [
+        id,
+        CVE_ID.test(id)
+          ? [id]
+          : ((
+              await fetchJson(`${OSV_VULNERABILITY_API}${id}`, options)
+            ).aliases?.filter((alias) => CVE_ID.test(alias)) ?? []),
+      ]),
+    ),
+  );
+  for (const { id, file } of exceptions) {
+    for (const cve of aliases.get(id)) {
+      pairs.push([cve, `accepted ${id} (${file})`]);
+    }
+  }
+
+  const kev = parseKevCatalog(await fetchJson(KEV_FEED, options));
+  const exploited = findKnownExploited(pairs, kev);
+  // One line: GitHub shows ten annotations a step.
+  if (exploited.length > 0) {
+    console.log(
+      `::error::Known exploited vulnerabilities (CISA KEV) affect OpenIAP; follow SECURITY.md "Actively Exploited Vulnerabilities" now: ${exploited.join("; ")}`,
+    );
+    process.exitCode = 1;
+    return;
+  }
+  const cves = new Set(pairs.map(([cve]) => cve)).size;
+  process.stdout.write(
+    `No known exploited vulnerabilities among ${cves} CVEs from ${reportPaths.length} reports and ${exceptions.length} exceptions (KEV ${kev.size} entries).\n`,
+  );
 }
 
 async function auditUrls(paths) {
@@ -905,8 +1032,16 @@ async function main() {
   }
   if (!command) {
     throw new Error(
-      "Usage: audit-security.mjs dependencies | workflows [files...] | urls <files...>",
+      "Usage: audit-security.mjs dependencies | workflows [files...] | urls <files...> | kev <reports...>",
     );
+  }
+  if (command === "kev") {
+    // Without reports only the exceptions are checked, which reads as a pass.
+    if (paths.length === 0) {
+      throw new Error("The kev audit requires at least one scan report");
+    }
+    await auditKnownExploited(paths);
+    return;
   }
   if (command === "workflows") {
     await auditWorkflowFiles(paths.length > 0 ? paths : listWorkflowFiles());
