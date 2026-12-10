@@ -1018,13 +1018,11 @@ function Releases() {
             a purchase is cancelled
           </AnchorLink>
           <p>
-            On Android, expo-iap 6.7.0 to 6.7.2 settled a failed{' '}
-            <code>requestPurchase</code> promise twice. Release builds on Expo
-            SDK 56 and earlier, and on SDK 57 with expo-modules-core before
-            57.0.10, throw on the second settle, so the app closed when the user
-            dismissed the store&apos;s purchase sheet or another purchase error
-            arrived, such as a billing service disconnect. Debug builds only
-            logged it.
+            On Android, expo-iap 6.7.0 to 6.7.2 rejected a failed{' '}
+            <code>requestPurchase</code> promise twice, which closed release
+            builds on Expo SDK 56 and earlier, or SDK 57 with expo-modules-core
+            before 57.0.10, when the user dismissed the purchase sheet or
+            another purchase error arrived. Debug builds only logged it.
           </p>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Framework libraries</h5>
           <ul>
