@@ -75,6 +75,27 @@ class PromiseUtilsTest {
     }
 
     @Test
+    fun `a purchase added while pending purchases are rejected still settles by its own request`() {
+        val late = RecordingPromise()
+        val pending =
+            object : Promise {
+                override fun resolve(value: Any?) = Unit
+
+                override fun reject(
+                    code: String?,
+                    message: String?,
+                    cause: Throwable?,
+                ) = ExpoIapHelper.addPurchasePromise(late)
+            }
+        ExpoIapHelper.addPurchasePromise(pending)
+
+        ExpoIapHelper.rejectPendingPurchases(mapOf("code" to "user-cancelled", "message" to "Cancelled"))
+        ExpoIapHelper.resolvePurchasePromise(late, emptyList())
+
+        assertEquals(listOf("resolved"), late.outcomes)
+    }
+
+    @Test
     fun `settling an already settled promise never throws`() {
         // Release builds before expo-modules-core 57.0.10 throw this; it extends Exception, not RuntimeException.
         class PromiseAlreadySettled : Exception()
