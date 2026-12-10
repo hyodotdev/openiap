@@ -194,6 +194,10 @@ const REACT_NATIVE_NITRO_CAUSE_RELEASES: readonly ReleaseMetadata[] = [
   },
 ];
 
+const EXPO_PURCHASE_SETTLE_RELEASES: readonly ReleaseMetadata[] = [
+  { name: 'expo-iap', version: '6.7.3', tag: 'expo-iap-6.7.3' },
+];
+
 const FLUTTER_SWIFT_PACKAGE_RELEASES: readonly ReleaseMetadata[] = [
   {
     name: 'flutter_inapp_purchase',
@@ -1001,6 +1005,59 @@ function Releases() {
   }
 
   const allNotes: Note[] = [
+    {
+      id: 'expo-purchase-settle-2026-12-10',
+      date: new Date('2026-12-10'),
+      element: (
+        <div key="expo-purchase-settle-2026-12-10" style={noteCardStyle}>
+          {EXPO_PURCHASE_SETTLE_RELEASES.map((release) => (
+            <span key={release.tag} id={release.tag} aria-hidden="true" />
+          ))}
+          <AnchorLink id="expo-purchase-settle-2026-12-10" level="h4">
+            December 10, 2026 - Expo Android release builds no longer close when
+            a purchase is cancelled
+          </AnchorLink>
+          <p>
+            On Android, expo-iap 6.7.0 to 6.7.2 settled a failed{' '}
+            <code>requestPurchase</code> promise twice. Release builds on Expo
+            SDK 56 and earlier, and on SDK 57 with expo-modules-core before
+            57.0.10, throw on the second settle, so the app closed when the user
+            dismissed the store&apos;s purchase sheet or another purchase error
+            arrived, such as a billing service disconnect. Debug builds only
+            logged it.
+          </p>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Framework libraries</h5>
+          <ul>
+            <li>
+              <strong>expo-iap 6.7.3</strong>: each purchase promise settles
+              once. <code>requestPurchase</code> rejects with the store&apos;s
+              error code, such as <code>user-cancelled</code>, and{' '}
+              <code>purchaseErrorListener</code> still fires.
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Integration notes</h5>
+          <ul>
+            <li>
+              Upgrade and rebuild the Android app; no code changes. Drop any
+              local patch to <code>PromiseUtils.kt</code> that widened its{' '}
+              <code>catch</code>.
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
+          <ul>
+            {EXPO_PURCHASE_SETTLE_RELEASES.map((release) => (
+              <li key={release.tag}>
+                <a
+                  href={`https://github.com/hyodotdev/openiap/releases/tag/${release.tag}`}
+                >
+                  {getReleaseLabel(release)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ),
+    },
     {
       id: 'verify-purchase-revoked-2026-12-01',
       date: new Date('2026-12-01'),

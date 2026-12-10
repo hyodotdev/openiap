@@ -3,7 +3,12 @@ package expo.modules.iap
 import expo.modules.kotlin.Promise
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class PromiseUtilsTest {
     private class RecordingPromise : Promise {
         val outcomes = mutableListOf<String>()
@@ -50,5 +55,41 @@ class PromiseUtilsTest {
 
         ExpoIapHelper.rejectPendingPurchases(mapOf("code" to "user-cancelled", "message" to "Cancelled"))
         assertEquals(listOf("rejected:user-cancelled"), inFlight.outcomes)
+    }
+
+    @Test
+    fun `a failed purchase settles its promise once after the error listener rejected it`() {
+        val cancelled = RecordingPromise()
+        ExpoIapHelper.addPurchasePromise(cancelled)
+        ExpoIapHelper.rejectPendingPurchases(mapOf("code" to "user-cancelled", "message" to "Cancelled"))
+        ExpoIapHelper.rejectPurchasePromise(cancelled, "user-cancelled", "Cancelled")
+
+        val disconnected = RecordingPromise()
+        ExpoIapHelper.addPurchasePromise(disconnected)
+        PromiseUtils.rejectAllPendingPromises()
+        ExpoIapHelper.rejectPurchasePromise(disconnected, "service-disconnected", "Disconnected")
+        ExpoIapHelper.resolvePurchasePromise(disconnected, emptyList())
+
+        assertEquals(listOf("rejected:user-cancelled"), cancelled.outcomes)
+        assertEquals(listOf("rejected:service-disconnected"), disconnected.outcomes)
+    }
+
+    @Test
+    fun `settling an already settled promise never throws`() {
+        // Release builds before expo-modules-core 57.0.10 throw this; it extends Exception, not RuntimeException.
+        class PromiseAlreadySettled : Exception()
+        val settled =
+            object : Promise {
+                override fun resolve(value: Any?): Unit = throw PromiseAlreadySettled()
+
+                override fun reject(
+                    code: String?,
+                    message: String?,
+                    cause: Throwable?,
+                ): Unit = throw PromiseAlreadySettled()
+            }
+
+        settled.safeResolve(null)
+        settled.safeReject("user-cancelled", "Cancelled", null)
     }
 }
