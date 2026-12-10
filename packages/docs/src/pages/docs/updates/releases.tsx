@@ -1028,8 +1028,9 @@ function Releases() {
           <ul>
             <li>
               <strong>expo-iap 6.7.3</strong>: each purchase promise settles
-              once. <code>requestPurchase</code> rejects with the store&apos;s
-              error code, such as <code>user-cancelled</code>, and{' '}
+              once: <code>requestPurchase</code> rejects with the OpenIAP error
+              code of the first failure that reaches it, such as{' '}
+              <code>user-cancelled</code>, and{' '}
               <code>purchaseErrorListener</code> still fires.
             </li>
           </ul>
