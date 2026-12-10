@@ -1,7 +1,7 @@
 # OpenIAP
 
 <p align="center">
-  <img src="packages/docs/public/mascot.webp" alt="OpenIAP mascot, a hamster holding a laptop and a gold coin" width="200" height="200">
+  <img src="packages/docs/public/logo.webp" alt="OpenIAP Logo" width="160" height="160">
 </p>
 
 <p align="center">
