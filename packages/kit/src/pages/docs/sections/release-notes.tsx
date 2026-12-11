@@ -27,8 +27,19 @@ const RELEASES: ReleaseEntry[] = [
     weekStart: "2026-12-07",
     date: "2026-12-07",
     pullRequests: [652],
-    tagline: "A security update for the IAPKit runtime image.",
+    tagline:
+      "Create and update a whole product catalog from one file, from the CLI or a Claude or ChatGPT chat, and a security update for the IAPKit runtime image.",
     items: [
+      {
+        kind: "feature",
+        topic: "Products",
+        text: "A catalog file lists each product once with the stores it sells on. IAPKit checks the whole file at once, reports every problem with its path, and previews what it would create or update before it saves anything. Fields left out keep their stored values, and products missing from the file are never deleted. The CLI's catalog apply also uploads the App Review screenshot and pushes each store; see Products for the AI prompt that writes the file.",
+      },
+      {
+        kind: "feature",
+        topic: "MCP",
+        text: "New iapkit_get_catalog and iapkit_apply_catalog tools read the catalog as one file and plan or apply it from a chat. Applying pushes each store that is set up and has pending changes.",
+      },
       {
         kind: "security",
         topic: "Runtime image",

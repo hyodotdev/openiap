@@ -16,6 +16,13 @@ import {
   simulatePurchaseSteps,
 } from "./guides.mjs";
 import { readLocalFile } from "./files.mjs";
+import { waitForSyncJob } from "./sync.mjs";
+import {
+  applyCatalog,
+  catalogPrompt,
+  renderCatalogApply,
+  renderCatalogErrors,
+} from "./catalog.mjs";
 
 const operations = [
   ...JSON.parse(
@@ -350,8 +357,11 @@ export async function runKit(argv) {
         "Use openiap kit --help to find a command.",
       );
     const { args: flags, options } = parse(argv.slice(words.length), operation);
+    // catalog apply reads its file itself; elsewhere --file is the JSON body.
     let args = {
-      ...(options.file ? await readInput(options.file) : {}),
+      ...(options.file && command !== "catalog apply"
+        ? await readInput(options.file)
+        : {}),
       ...flags,
     };
     if (options.wait && command !== "sync products")
@@ -359,10 +369,11 @@ export async function runKit(argv) {
         "INVALID_INPUT",
         "--wait is supported by sync products.",
       );
-    if ((options.apply || options.dryRun) && command !== "sync products")
+    const previews = operation?.effect === "sync" && operation.kind !== "local";
+    if ((options.apply || options.dryRun) && !previews)
       throw new KitError(
         "INVALID_INPUT",
-        "--apply and --dry-run are supported by sync products.",
+        "--apply and --dry-run are supported by sync products and catalog save.",
       );
     const timeout = Number(options.timeout ?? 120);
     if (!Number.isFinite(timeout) || timeout <= 0)
@@ -406,7 +417,7 @@ export async function runKit(argv) {
           cursor: options.cursor ?? null,
         };
       }
-      if (command === "sync products") {
+      if (previews) {
         args.dryRun = !options.apply;
         if (options.apply && options.dryRun)
           throw new KitError("INVALID_INPUT", "Choose --apply or --dry-run.");
@@ -437,6 +448,8 @@ export async function runKit(argv) {
           );
         data = await client.run(command, args, options.yes === true);
       }
+      if (command === "catalog pull")
+        data = { project: args.projectId, products: data.products };
       if (data?.success === false)
         throw new KitError(
           data.code ?? "OPERATION_FAILED",
@@ -449,21 +462,7 @@ export async function runKit(argv) {
             "INVALID_RESPONSE",
             "The sync response did not contain a job ID.",
           );
-        const deadline = Date.now() + timeout * 1000;
-        do {
-          data = await client.run("sync status", {
-            projectId: args.projectId,
-            jobId: id,
-          });
-          if (["succeeded", "failed", "cancelled"].includes(data.status)) break;
-          await delay(2000);
-        } while (Date.now() < deadline);
-        if (!["succeeded", "failed", "cancelled"].includes(data.status))
-          throw new KitError(
-            "WAIT_TIMEOUT",
-            `Job ${id} is still running. Use sync status.`,
-            { jobId: id },
-          );
+        data = await waitForSyncJob(client, args.projectId, id, timeout);
         const failuresCount = Math.max(
           data.progress?.failuresCount ?? 0,
           data.result?.failures?.length ?? 0,
@@ -500,8 +499,16 @@ export async function runKit(argv) {
         );
       }
     }
+    const text =
+      json || output
+        ? undefined
+        : command === "catalog prompt"
+          ? data.prompt
+          : command === "catalog apply"
+            ? renderCatalogApply(data)
+            : undefined;
     process.stdout.write(
-      `${JSON.stringify(json ? { ok: true, data } : data, null, 2)}\n`,
+      text ?? `${JSON.stringify(json ? { ok: true, data } : data, null, 2)}\n`,
     );
   } catch (error) {
     const code = error.code ?? "CLI_ERROR";
@@ -518,7 +525,12 @@ export async function runKit(argv) {
       },
     };
     if (json) process.stdout.write(`${JSON.stringify(result)}\n`);
-    else process.stderr.write(`${code}: ${message}\n`);
+    else {
+      if (error.summary) process.stdout.write(error.summary);
+      process.stderr.write(`${code}: ${message}\n`);
+      if (Array.isArray(error.details?.errors) && !error.summary)
+        process.stderr.write(`${renderCatalogErrors(error.details.errors)}\n`);
+    }
     process.exitCode = [
       "UNAUTHENTICATED",
       "SESSION_EXPIRED",
@@ -541,6 +553,8 @@ export async function runKit(argv) {
 
 async function runLocal(command, client, origin, args, options) {
   if (command === "health") return client.health();
+  if (command === "catalog prompt") return catalogPrompt();
+  if (command === "catalog apply") return applyCatalog(client, args, options);
   if (command === "setup") {
     if (!SETUP_FRAMEWORKS.includes(args.framework))
       throw new KitError(

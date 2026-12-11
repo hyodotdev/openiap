@@ -40,6 +40,7 @@ const products = new Hono<{
 const MAX_PRODUCT_ID_LENGTH = 256;
 const MAX_SYNC_JOB_ID_LENGTH = 256;
 const MAX_PRODUCT_BODY_BYTES = 64 * 1024;
+const MAX_CATALOG_BODY_BYTES = 512 * 1024;
 // A decoded 16 KiB text payload can expand beyond 64 KiB when JSON escaping
 // control characters. Keep the envelope bounded while allowing every payload
 // accepted by Convex to traverse the REST route.
@@ -187,6 +188,76 @@ async function handleListProducts(c: Context, apiKey: string) {
     );
   }
 }
+
+// Catalog files for MCP and API clients, registered before `/:apiKey`.
+// Applying saves to IAPKit only; POST /v1/products/sync/{platform} pushes.
+products.get(
+  "/catalog",
+  apiKeyMiddleware,
+  secretAdminApiKeyMiddleware,
+  publicApiRateLimit,
+  async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    try {
+      return c.json(
+        await client.query(api.products.query.getCatalog, {
+          apiKey: c.var.apiKey,
+        }),
+      );
+    } catch (error) {
+      return productRouteError(
+        c,
+        error,
+        "PRODUCT_CATALOG_FAILED",
+        "Product catalog read failed",
+      );
+    }
+  },
+);
+
+products.post(
+  "/catalog",
+  apiKeyMiddleware,
+  secretAdminApiKeyMiddleware,
+  publicApiRateLimit,
+  async (c) => {
+    let body: unknown;
+    try {
+      body = await readJsonBodyWithLimit(
+        c.req.raw,
+        MAX_CATALOG_BODY_BYTES,
+        "Product payload is too large",
+      );
+    } catch (error) {
+      if (error instanceof JsonBodyTooLargeError) return payloadTooLarge(c);
+      return invalidInput(c, "Body is not JSON");
+    }
+    if (!isJsonObject(body) || !Array.isArray(body.products))
+      return invalidInput(c, "products must be an array");
+    const dryRun = body.dryRun ?? true;
+    if (typeof dryRun !== "boolean")
+      return invalidInput(c, "dryRun must be true|false");
+    try {
+      return c.json(
+        await client.mutation(api.products.mutation.applyCatalog, {
+          apiKey: c.var.apiKey,
+          products: body.products as never,
+          dryRun,
+        }),
+      );
+    } catch (error) {
+      const path = argumentValidationPath(error);
+      if (path !== null)
+        return invalidInput(c, `Catalog field ${path} has an invalid value`);
+      return productRouteError(
+        c,
+        error,
+        "PRODUCT_CATALOG_FAILED",
+        "Product catalog apply failed",
+      );
+    }
+  },
+);
 
 products.get(
   "/",
@@ -1203,6 +1274,16 @@ function isInvalidPaginationCursor(error: unknown): boolean {
 
 function invalidInput(c: Context, message: string) {
   return c.json({ errors: [{ code: "INVALID_INPUT", message }] }, 400);
+}
+
+// Convex names the failing field of a shape mismatch, e.g. `.products[0].type`.
+function argumentValidationPath(error: unknown): string | null {
+  if (
+    !(error instanceof Error) ||
+    !error.message.includes("ArgumentValidationError")
+  )
+    return null;
+  return /Path: (\S+)/.exec(error.message)?.[1] ?? "products";
 }
 
 function payloadTooLarge(c: Context) {

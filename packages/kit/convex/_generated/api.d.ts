@@ -60,6 +60,7 @@ import type * as organizations_roles from "../organizations/roles.js";
 import type * as plans from "../plans.js";
 import type * as products_asc from "../products/asc.js";
 import type * as products_ascReview from "../products/ascReview.js";
+import type * as products_catalog from "../products/catalog.js";
 import type * as products_clientPayloadHttp from "../products/clientPayloadHttp.js";
 import type * as products_clientPayloads from "../products/clientPayloads.js";
 import type * as products_jobs from "../products/jobs.js";
@@ -213,6 +214,7 @@ declare const fullApi: ApiFromModules<{
   plans: typeof plans;
   "products/asc": typeof products_asc;
   "products/ascReview": typeof products_ascReview;
+  "products/catalog": typeof products_catalog;
   "products/clientPayloadHttp": typeof products_clientPayloadHttp;
   "products/clientPayloads": typeof products_clientPayloads;
   "products/jobs": typeof products_jobs;

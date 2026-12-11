@@ -31,6 +31,7 @@ let deviceLifetime = 5000;
 let verificationUrl;
 let syncConflict = false;
 let syncJob = { status: "succeeded" };
+let catalogPlan;
 const purchase = {
   _id: "purchase-a",
   productId: "premium",
@@ -77,6 +78,14 @@ before(async () => {
     if (request.url === "/health") {
       response.setHeader("Content-Type", "application/json");
       response.end(JSON.stringify({ status: "ok" }));
+      return;
+    }
+    if (request.url === "/upload") {
+      let size = 0;
+      for await (const chunk of request) size += chunk.length;
+      requests.push({ url: request.url, size });
+      response.setHeader("Content-Type", "application/json");
+      response.end(JSON.stringify({ storageId: "storage-a" }));
       return;
     }
     let text = "";
@@ -154,6 +163,17 @@ before(async () => {
     else if (body.command === "projects list")
       data = [{ _id: `${body.args.organizationId}-project` }];
     else if (body.command === "sync products") data = { jobId: "job-a" };
+    else if (body.command === "catalog save")
+      data = { ...catalogPlan, applied: body.args.dryRun === false };
+    else if (body.command === "catalog pull")
+      data = { products: [{ productId: "coins.100", platforms: ["IOS"] }] };
+    else if (body.command === "projects get")
+      data = { organizationId: "org-a" };
+    else if (body.command === "files reserve")
+      data = {
+        uploadUrl: `${origin}/upload`,
+        uploadReservationId: "reservation-a",
+      };
     else if (body.command === "sync status") data = syncJob;
     else if (body.command === "purchases get") data = purchase;
     else if (body.command === "purchases list")
@@ -1118,4 +1138,272 @@ test("an apply conflict exits without polling the unrelated preview", async () =
   } finally {
     syncConflict = false;
   }
+});
+
+const catalogProducts = [
+  {
+    productId: "pro.monthly",
+    platforms: ["IOS", "Android"],
+    type: "Subscription",
+    title: "Pro Monthly",
+    priceAmountMicros: 9990000,
+    currency: "USD",
+    billingPeriod: "P1M",
+    subscriptionGroupName: "Pro",
+  },
+];
+const freshPlan = () => ({
+  changes: ["IOS", "Android"].map((platform) => ({
+    productId: "pro.monthly",
+    platform,
+    action: "create",
+    fields: [],
+    pendingPush: true,
+  })),
+  errors: [],
+  notInCatalog: [{ productId: "legacy", platform: "IOS" }],
+  storeSetupMissing: { IOS: [], Android: [] },
+  appleReviewScreenshot: null,
+});
+
+async function catalogFile(catalog) {
+  const folder = await mkdtemp(path.join(directory, "catalog-"));
+  await writeFile(path.join(folder, "review.png"), Buffer.alloc(64, 1));
+  const file = path.join(folder, "openiap.catalog.json");
+  await writeFile(file, JSON.stringify(catalog));
+  return file;
+}
+
+test("catalog prompt documents every catalog field the server accepts", async () => {
+  const result = await run(["catalog", "prompt"]);
+  assert.equal(result.status, 0);
+  const operations = JSON.parse(
+    await readFile(new URL("../src/kit/operations.json", import.meta.url)),
+  );
+  const fields = Object.keys(
+    operations.find((op) => op.command === "catalog save").args.value.products
+      .fieldType.value.value,
+  );
+  assert.ok(fields.length >= 12);
+  for (const field of fields)
+    assert.ok(result.stdout.includes(`\`${field}\``), `prompt misses ${field}`);
+  // The prompt's example must itself be a valid catalog file.
+  const example = [...result.stdout.matchAll(/```json\n([\s\S]*?)```/g)].at(-1);
+  const parsed = JSON.parse(example[1]);
+  for (const product of parsed.products)
+    assert.deepEqual(
+      Object.keys(product).filter((key) => !fields.includes(key)),
+      [],
+    );
+});
+
+test("catalog apply previews without writing, then applies and pushes with --yes", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = freshPlan();
+  const file = await catalogFile({
+    project: "p",
+    apple: { reviewScreenshot: "./review.png" },
+    products: catalogProducts,
+  });
+
+  let count = requests.length;
+  const preview = await run(["catalog", "apply", "--file", file]);
+  assert.equal(preview.status, 0, preview.stderr);
+  assert.match(
+    preview.stdout,
+    /\+ pro\.monthly +IOS +create +USD 9\.99 \/ P1M/,
+  );
+  assert.match(preview.stdout, /legacy .*not in the file, kept/);
+  assert.match(preview.stdout, /review\.png will be uploaded/);
+  assert.match(preview.stdout, /Run again with --yes/);
+  assert.deepEqual(
+    requests.slice(count).map((r) => [r.body?.command, r.body?.args?.dryRun]),
+    [["catalog save", true]],
+  );
+
+  count = requests.length;
+  const applied = await run([
+    "catalog",
+    "apply",
+    "--file",
+    file,
+    "--yes",
+    "--json",
+  ]);
+  assert.equal(applied.status, 0, applied.stdout);
+  const data = JSON.parse(applied.stdout).data;
+  assert.equal(data.applied, true);
+  assert.deepEqual(
+    data.jobs.map((job) => [job.platform, job.status]),
+    [
+      ["IOS", "succeeded"],
+      ["Android", "succeeded"],
+    ],
+  );
+  const calls = requests.slice(count);
+  // Both stores push in parallel, so only the steps before them are ordered.
+  assert.deepEqual(
+    calls.slice(0, 7).map((r) => r.body?.command ?? r.url),
+    [
+      "catalog save",
+      "projects get",
+      "files reserve",
+      "/upload",
+      "files validate-screenshot",
+      "files save",
+      "catalog save",
+    ],
+  );
+  assert.equal(calls[5].body.args.purpose, "apple_iap_review_screenshot");
+  assert.deepEqual(
+    [calls[6].body.args.dryRun, calls[6].body.confirmed],
+    [false, true],
+  );
+  const pushes = calls.filter((r) => r.body?.command === "sync products");
+  assert.deepEqual(
+    pushes
+      .map((r) => [
+        r.body.args.platform,
+        r.body.args.direction,
+        r.body.args.dryRun,
+        r.body.confirmed,
+      ])
+      .sort(),
+    [
+      ["Android", "push", false, true],
+      ["IOS", "push", false, true],
+    ],
+  );
+  assert.equal(calls.length, 11);
+  assert.equal(
+    calls.filter((r) => r.body?.command === "sync status").length,
+    2,
+  );
+});
+
+test("catalog apply skips an unchanged screenshot and a store that is not set up", async () => {
+  await saveSession(origin, tokens());
+  const { createHash } = await import("node:crypto");
+  catalogPlan = {
+    ...freshPlan(),
+    storeSetupMissing: { IOS: [], Android: ["googleServiceAccount"] },
+    appleReviewScreenshot: {
+      fileName: "review.png",
+      sha256: createHash("sha256").update(Buffer.alloc(64, 1)).digest("base64"),
+    },
+  };
+  const file = await catalogFile({
+    project: "p",
+    apple: { reviewScreenshot: "review.png" },
+    products: catalogProducts,
+  });
+  const count = requests.length;
+  const result = await run(["catalog", "apply", "--file", file, "--yes"]);
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /Apple review screenshot: unchanged/);
+  assert.match(
+    result.stdout,
+    /Google Play: not pushed, the project is missing googleServiceAccount/,
+  );
+  assert.match(result.stdout, /App Store: push succeeded/);
+  assert.match(result.stderr, /^STORE_SETUP_MISSING:/);
+  assert.deepEqual(
+    requests.slice(count).map((r) => r.body?.command ?? r.url),
+    ["catalog save", "catalog save", "sync products", "sync status"],
+  );
+});
+
+test("catalog apply lists every problem and changes nothing", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = {
+    ...freshPlan(),
+    errors: [
+      { path: "products[0].currency", message: "IOS: Use currency USD." },
+      { path: "products[0].title", message: "IOS: title is too long." },
+    ],
+  };
+  const file = await catalogFile({ project: "p", products: catalogProducts });
+  const count = requests.length;
+  const result = await run(["catalog", "apply", "--file", file, "--yes"]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /^INVALID_CATALOG: .* has 2 problems/);
+  assert.match(
+    result.stderr,
+    /products\[0\]\.currency: IOS: Use currency USD\./,
+  );
+  assert.deepEqual(
+    requests.slice(count).map((r) => r.body.args.dryRun),
+    [true],
+  );
+});
+
+test("catalog apply rejects unknown fields and a missing project before any request", async () => {
+  await saveSession(origin, tokens());
+  const count = requests.length;
+  for (const [catalog, message] of [
+    [{ project: "p", product: [] }, /Unknown catalog field: product/],
+    [{ products: [] }, /Set "project"/],
+    [
+      { project: "p", apple: { screenshot: "a.png" }, products: [] },
+      /reviewScreenshot/,
+    ],
+  ]) {
+    const result = await run([
+      "catalog",
+      "apply",
+      "--file",
+      await catalogFile(catalog),
+    ]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, message);
+  }
+  assert.equal(requests.length, count);
+});
+
+test("catalog pull prints a catalog file for the project", async () => {
+  await saveSession(origin, tokens());
+  const result = await run(["catalog", "pull", "--project", "p"]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), {
+    project: "p",
+    products: [{ productId: "coins.100", platforms: ["IOS"] }],
+  });
+});
+
+test("catalog save is a dry run unless --apply --yes", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = freshPlan();
+  const count = requests.length;
+  const input = JSON.stringify({ products: catalogProducts });
+  const file = path.join(directory, "save.json");
+  await writeFile(file, input);
+  await run(["catalog", "save", "--project", "p", "--file", file]);
+  const refused = await run([
+    "catalog",
+    "save",
+    "--project",
+    "p",
+    "--file",
+    file,
+    "--apply",
+  ]);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /CONFIRMATION_REQUIRED/);
+  await run([
+    "catalog",
+    "save",
+    "--project",
+    "p",
+    "--file",
+    file,
+    "--apply",
+    "--yes",
+  ]);
+  assert.deepEqual(
+    requests.slice(count).map((r) => [r.body.args.dryRun, r.body.confirmed]),
+    [
+      [true, false],
+      [false, true],
+    ],
+  );
 });

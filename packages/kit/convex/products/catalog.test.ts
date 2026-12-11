@@ -1,0 +1,392 @@
+import { describe, expect, it } from "vitest";
+
+import type { Doc, Id } from "../_generated/dataModel";
+import { testableFunction } from "../test.setup";
+import { MemoryDb, memoryCtx, seedProject } from "../test.memoryDb";
+import { exportCatalog, planCatalog, type CatalogProduct } from "./catalog";
+import { applyCatalog as registeredApplyCatalog } from "./mutation";
+import { getCatalog as registeredGetCatalog } from "./query";
+
+const applyCatalog = testableFunction(registeredApplyCatalog);
+const getCatalog = testableFunction(registeredGetCatalog);
+const PROJECT = "projects_1" as Id<"projects">;
+
+const monthly: CatalogProduct = {
+  productId: "pro.monthly",
+  platforms: ["IOS", "Android"],
+  type: "Subscription",
+  title: "Pro Monthly",
+  description: "Every feature",
+  localizations: [{ locale: "ko-KR", title: "프로 월간" }],
+  priceAmountMicros: 9_990_000,
+  currency: "USD",
+  billingPeriod: "P1M",
+  subscriptionGroupName: "Pro",
+};
+const coins: CatalogProduct = {
+  productId: "coins.100",
+  platforms: ["IOS", "Android"],
+  type: "Consumable",
+  title: "100 Coins",
+  priceAmountMicros: 990_000,
+  currency: "USD",
+  regions: ["us", "KR"],
+};
+
+function row(fields: Partial<Doc<"products">>): Doc<"products"> {
+  return {
+    _id: "products_x" as Id<"products">,
+    _creationTime: 0,
+    projectId: PROJECT,
+    productId: "pro.monthly",
+    platform: "IOS",
+    type: "Subscription",
+    title: "Pro Monthly",
+    state: "Active",
+    updatedAt: 0,
+    ...fields,
+  };
+}
+
+describe("planCatalog", () => {
+  it("splits each product into one row per store with that store's fields", () => {
+    const { rows, errors } = planCatalog([monthly, coins], []);
+    expect(errors).toEqual([]);
+    const args = Object.fromEntries(
+      rows.map((r) => [`${r.args.platform}:${r.args.productId}`, r.args]),
+    );
+    // ASC takes `ko`; Play keeps `ko-KR`.
+    expect(args["IOS:pro.monthly"].localizations).toEqual([
+      { locale: "ko", title: "프로 월간" },
+    ]);
+    expect(args["Android:pro.monthly"].localizations).toEqual([
+      { locale: "ko-KR", title: "프로 월간" },
+    ]);
+    expect(args["IOS:pro.monthly"].subscriptionGroupName).toBe("Pro");
+    expect(args["Android:pro.monthly"].subscriptionGroupName).toBeUndefined();
+    expect(args["Android:coins.100"].regions).toEqual(["KR", "US"]);
+    expect(args["IOS:coins.100"].regions).toBeUndefined();
+    expect(rows.every((r) => r.change.action === "create")).toBe(true);
+    expect(rows.every((r) => r.change.pendingPush)).toBe(true);
+  });
+
+  it("reports every problem with its path instead of stopping at the first", () => {
+    const { rows, errors } = planCatalog(
+      [
+        { ...monthly, currency: "KRW", subscriptionGroupName: undefined },
+        { ...coins, productId: "Coins-100", priceAmountMicros: 0.5 },
+        { ...coins, platforms: [] },
+      ],
+      [],
+    );
+    // Play converts a KRW price itself, so only the iOS row is refused.
+    expect(rows.map((r) => `${r.args.platform}:${r.args.productId}`)).toEqual([
+      "Android:pro.monthly",
+    ]);
+    expect(errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: "products[0].currency",
+          message: expect.stringContaining("USD price point"),
+        }),
+        expect.objectContaining({ path: "products[0].subscriptionGroupName" }),
+        expect.objectContaining({ path: "products[1].priceAmountMicros" }),
+        expect.objectContaining({
+          path: "products[1].productId",
+          message: expect.stringContaining("Android"),
+        }),
+        expect.objectContaining({ path: "products[2].platforms" }),
+      ]),
+    );
+  });
+
+  it("requires a price and a billing period only when the store row lacks them", () => {
+    const bare: CatalogProduct = {
+      productId: "pro.monthly",
+      platforms: ["IOS"],
+      type: "Subscription",
+      title: "Pro Monthly",
+    };
+    expect(planCatalog([bare], []).errors.map((e) => e.path)).toEqual([
+      "products[0].priceAmountMicros",
+      "products[0].billingPeriod",
+      "products[0].subscriptionGroupName",
+    ]);
+    const existing = row({
+      priceAmountMicros: 9_990_000,
+      currency: "USD",
+      billingPeriod: "P1M",
+      subscriptionGroupName: "Pro",
+    });
+    const { rows, errors } = planCatalog([bare], [existing]);
+    expect(errors).toEqual([]);
+    expect(rows[0].change).toMatchObject({ action: "unchanged", fields: [] });
+  });
+
+  it("diffs against stored rows, including normalized locales and review notes", () => {
+    const stored = row({
+      description: "Every feature",
+      localizations: [{ locale: "ko", title: "프로 월간" }],
+      priceAmountMicros: 9_990_000,
+      currency: "USD",
+      billingPeriod: "P1M",
+      subscriptionGroupName: "Pro",
+      reviewNote: "old",
+      storeRef: "123",
+    });
+    const plan = (product: CatalogProduct, rows = [stored]) =>
+      planCatalog([{ ...product, platforms: ["IOS"] }], rows);
+    // An omitted field keeps the stored value, as upsertProduct does.
+    expect(plan(monthly).rows[0].change.action).toBe("unchanged");
+    expect(
+      plan({ ...monthly, reviewNote: "new" }).rows[0].change,
+    ).toMatchObject({
+      action: "update",
+      fields: ["reviewNote"],
+    });
+    expect(
+      plan({ ...monthly, reviewNote: "old" }).rows[0].change,
+    ).toMatchObject({ action: "unchanged", pendingPush: false });
+    expect(
+      plan({ ...monthly, reviewNote: "old", priceAmountMicros: 4_990_000 })
+        .rows[0].change.fields,
+    ).toEqual(["priceAmountMicros"]);
+    expect(
+      plan({ ...monthly, reviewNote: "old" }, [{ ...stored, state: "Draft" }])
+        .rows[0].change,
+    ).toMatchObject({ action: "unchanged", pendingPush: true });
+    expect(
+      plan({ ...monthly, reviewNote: "old" }, [{ ...stored, state: "Removed" }])
+        .rows[0].change.action,
+    ).toBe("restore");
+    expect(
+      plan({ ...monthly, type: "NonConsumable" }).errors.map((e) => e.path),
+    ).toEqual([
+      "products[0].subscriptionGroupName",
+      "products[0].billingPeriod",
+      "products[0].type",
+    ]);
+  });
+
+  it("clears stored sales regions with an empty list, once", () => {
+    const android = { ...coins, platforms: ["Android" as const] };
+    const stored = row({
+      productId: "coins.100",
+      platform: "Android",
+      type: "Consumable",
+      title: "100 Coins",
+      priceAmountMicros: 990_000,
+      currency: "USD",
+      regions: ["KR", "US"],
+    });
+    const cleared = planCatalog([{ ...android, regions: [] }], [stored])
+      .rows[0];
+    expect(cleared.args.regions).toEqual([]);
+    expect(cleared.change.fields).toEqual(["regions"]);
+    expect(
+      planCatalog([{ ...android, regions: [] }], [{ ...stored, regions: null }])
+        .rows[0].change.action,
+    ).toBe("unchanged");
+    expect(planCatalog([android], [stored]).rows[0].change.action).toBe(
+      "unchanged",
+    );
+  });
+
+  it("refuses a product listed twice for the same store", () => {
+    const { errors } = planCatalog(
+      [coins, { ...coins, platforms: ["Android"] }],
+      [],
+    );
+    expect(errors).toEqual([
+      expect.objectContaining({
+        path: "products[1].productId",
+        message: "coins.100 is listed twice for Android.",
+      }),
+    ]);
+  });
+});
+
+describe("exportCatalog", () => {
+  it("merges a product's store rows and round-trips through planCatalog", () => {
+    const rows = planCatalog([monthly, coins], []).rows.map((planned, index) =>
+      row({
+        ...planned.args,
+        _id: `products_${index}` as Id<"products">,
+        state: "Active",
+      }),
+    );
+    rows.push(row({ productId: "old", state: "Removed" }));
+    const exported = exportCatalog(rows);
+    // ASC stores `ko` and Play `ko-KR`; they still merge, in Play's form.
+    expect(exported.map((p) => [p.productId, p.platforms])).toEqual([
+      ["coins.100", ["Android", "IOS"]],
+      ["pro.monthly", ["Android", "IOS"]],
+    ]);
+    expect(exported[1].localizations).toEqual([
+      { locale: "ko-KR", title: "프로 월간" },
+    ]);
+    expect(exported[0].regions).toEqual(["KR", "US"]);
+    const replanned = planCatalog(exported, rows);
+    expect(replanned.errors).toEqual([]);
+    expect(replanned.rows.map((r) => r.change.action)).toEqual(
+      Array(4).fill("unchanged"),
+    );
+    // A listing that really differs per store stays split.
+    const differing = rows.map((r) =>
+      r.platform === "IOS" && r.productId === "pro.monthly"
+        ? { ...r, localizations: [{ locale: "ja", title: "プロ" }] }
+        : r,
+    );
+    expect(
+      exportCatalog(differing)
+        .filter((p) => p.productId === "pro.monthly")
+        .map((p) => p.platforms),
+    ).toEqual([["Android"], ["IOS"]]);
+  });
+});
+
+describe("applyCatalog", () => {
+  function setup() {
+    const db = new MemoryDb();
+    seedProject(db, "member");
+    db.seed("products", {
+      projectId: PROJECT,
+      productId: "legacy",
+      platform: "IOS",
+      type: "NonConsumable",
+      title: "Legacy",
+      state: "Active",
+      updatedAt: 0,
+    });
+    const storage = new Map<string, { sha256: string }>();
+    const ctx = {
+      ...memoryCtx(db, "users_1"),
+      db: Object.assign(db, {
+        system: { get: async (id: string) => storage.get(id) ?? null },
+      }),
+    };
+    return { db, ctx, storage };
+  }
+
+  it("plans without writing, then applies only the changed rows", async () => {
+    const { db, ctx, storage } = setup();
+    db.seed("files", {
+      projectId: PROJECT,
+      organizationId: "organizations_1",
+      purpose: "apple_iap_review_screenshot",
+      fileName: "review.png",
+      storageId: "_storage_1",
+    });
+    storage.set("_storage_1", { sha256: "abc=" });
+    const args = { projectId: PROJECT, products: [monthly] };
+
+    const plan = await applyCatalog._handler(ctx, args);
+    expect(plan).toMatchObject({
+      applied: false,
+      errors: [],
+      notInCatalog: [{ productId: "legacy", platform: "IOS" }],
+      appleReviewScreenshot: { fileName: "review.png", sha256: "abc=" },
+      storeSetupMissing: {
+        IOS: [
+          "iosAppAppleId",
+          "iosAppStoreIssuerId",
+          "iosAscKeyId",
+          "appStoreConnectApiKey",
+        ],
+        Android: ["androidPackageName", "googleServiceAccount"],
+      },
+    });
+    expect(db.rows("products")).toHaveLength(1);
+
+    const applied = await applyCatalog._handler(ctx, {
+      ...args,
+      dryRun: false,
+    });
+    expect(applied.applied).toBe(true);
+    expect(db.rows("products")).toHaveLength(3);
+    expect(
+      db.rows("products").find((r) => r.platform === "Android")?.state,
+    ).toBe("Draft");
+
+    const again = await applyCatalog._handler(ctx, {
+      ...args,
+      dryRun: false,
+    });
+    expect(again.changes.map((c) => c.action)).toEqual([
+      "unchanged",
+      "unchanged",
+    ]);
+    // Still Draft until a push succeeds, so the CLI pushes again.
+    expect(again.changes.every((c) => c.pendingPush)).toBe(true);
+  });
+
+  it("leaves pushed rows alone when the file has not changed", async () => {
+    const { db, ctx } = setup();
+    const args = { projectId: PROJECT, products: [coins], dryRun: false };
+    await applyCatalog._handler(ctx, args);
+    // A finished store push marks the rows Active.
+    for (const product of db.rows("products")) product.state = "Active";
+    const again = await applyCatalog._handler(ctx, args);
+    expect(again.changes.map((c) => [c.action, c.pendingPush])).toEqual([
+      ["unchanged", false],
+      ["unchanged", false],
+    ]);
+    expect(db.rows("products").map((r) => r.state)).toEqual([
+      "Active",
+      "Active",
+      "Active",
+    ]);
+  });
+
+  it("writes nothing when any product is invalid", async () => {
+    const { db, ctx } = setup();
+    const result = await applyCatalog._handler(ctx, {
+      projectId: PROJECT,
+      products: [coins, { ...monthly, currency: "EUR" }],
+      dryRun: false,
+    });
+    expect(result.applied).toBe(false);
+    expect(result.errors).toHaveLength(1);
+    expect(db.rows("products")).toHaveLength(1);
+  });
+
+  it("refuses viewers", async () => {
+    const db = new MemoryDb();
+    seedProject(db, "viewer");
+    await expect(
+      applyCatalog._handler(memoryCtx(db, "users_1") as never, {
+        projectId: PROJECT,
+        products: [coins],
+      }),
+    ).rejects.toThrow(/Viewers/);
+  });
+
+  it("exports what it applied", async () => {
+    const { ctx } = setup();
+    await applyCatalog._handler(ctx, {
+      projectId: PROJECT,
+      products: [coins],
+      dryRun: false,
+    });
+    const exported = await getCatalog._handler(ctx, {
+      projectId: PROJECT,
+    });
+    expect(exported.products).toEqual([
+      {
+        productId: "coins.100",
+        platforms: ["Android", "IOS"],
+        type: "Consumable",
+        title: "100 Coins",
+        priceAmountMicros: 990_000,
+        currency: "USD",
+        regions: ["KR", "US"],
+      },
+      {
+        productId: "legacy",
+        platforms: ["IOS"],
+        type: "NonConsumable",
+        title: "Legacy",
+      },
+    ]);
+  });
+});

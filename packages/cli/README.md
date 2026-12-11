@@ -54,6 +54,7 @@ invalid enum choices, types and nested fields return `INVALID_INPUT`.
 | `projects`, `keys`                                                       | Project settings and complete API key management                                              |
 | `credentials`, `files`                                                   | Store credentials, review screenshots, uploads, downloads                                     |
 | `products`, `sync`                                                       | Catalog, localizations, pricing, store synchronization and jobs                               |
+| `catalog`                                                                | The whole catalog as one file: AI prompt, pull, preview and apply                             |
 | `payloads`                                                               | Public rules, drafts, publish, history and rollback                                           |
 | `purchases`, `subscriptions`, `users`, `orders`                          | Verification, access, binding, resync, timeline and erasure                                   |
 | `webhooks`, `issues`, `analytics`                                        | Destinations, deliveries, notifications, diagnostics and revenue                              |
@@ -115,6 +116,49 @@ it on stdout. This does not grant access beyond your organization role. The `npx
 a CLI change. Sandbox purchase simulation prints instructions. Synthetic
 Google webhook simulation is restricted to localhost and requires the existing
 development Pub/Sub opt-in; Apple tests require a signed store notification.
+
+### Manage the catalog as one file
+
+```bash
+npx @hyodotdev/openiap kit catalog prompt | pbcopy
+npx @hyodotdev/openiap kit catalog apply
+npx @hyodotdev/openiap kit catalog apply --yes
+```
+
+`openiap.catalog.json` lists each product once with the stores it is on:
+
+```json
+{
+  "project": "PROJECT_ID",
+  "apple": { "reviewScreenshot": "./iap-review.png" },
+  "products": [
+    {
+      "productId": "coins.100",
+      "platforms": ["IOS", "Android"],
+      "type": "Consumable",
+      "title": "100 Coins",
+      "priceAmountMicros": 990000,
+      "currency": "USD"
+    }
+  ]
+}
+```
+
+`catalog prompt` prints a prompt for ChatGPT, Claude or another assistant: paste
+it, describe your products, and save the JSON it returns. `catalog apply` reads
+`openiap.catalog.json` (or `--file`) and changes nothing: it lists what it would
+create or update with prices, every problem with its path, products the file
+omits, and missing store setup. `--yes` uploads the App Review screenshot when
+it changed, saves the products, pushes each store with pending changes, and
+waits up to `--timeout` seconds (default 300). It exits with `INVALID_CATALOG`,
+`JOB_FAILED` or `STORE_SETUP_MISSING` when something is left to fix.
+
+Fields you leave out keep their stored values, and products missing from the
+file are never deleted. Products on iOS use USD, because IAPKit sets App Store
+prices from a USD price point. `catalog pull --project PROJECT_ID` prints the
+current catalog as a file to start from. `catalog save` is the IAPKit-only step
+without a screenshot or store push; like `sync products`, it previews unless
+given `--apply --yes`.
 
 ### Agents and CI
 

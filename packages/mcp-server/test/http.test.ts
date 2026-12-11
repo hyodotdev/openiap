@@ -181,6 +181,8 @@ describe("remote MCP HTTP server", () => {
     }
     expect(toolNames).toContain("iapkit_revenue_analytics");
     expect(toolNames).toContain("iapkit_sync_products");
+    expect(toolNames).toContain("iapkit_get_catalog");
+    expect(toolNames).toContain("iapkit_apply_catalog");
     expect(toolNames).toContain("iapkit_sync_status");
     expect(toolNames).not.toContain("openiap_inspect_state");
     expect(
@@ -1079,6 +1081,97 @@ describe("remote MCP HTTP server", () => {
       const payload = JSON.parse(event.result.content[0].text);
 
       expect(payload).toEqual({ jobId: "job_123", deduped: false });
+    } finally {
+      if (previousBaseUrl === undefined) delete process.env.IAPKIT_BASE_URL;
+      else process.env.IAPKIT_BASE_URL = previousBaseUrl;
+    }
+  });
+
+  it("plans a catalog, then applies it and pushes only set-up stores", async () => {
+    const apiKey = "openiap-kit_sk_catalog";
+    const previousBaseUrl = process.env.IAPKIT_BASE_URL;
+    const requests: Array<{ method?: string; url?: string; body: unknown }> =
+      [];
+    const products = [
+      {
+        productId: "coins.100",
+        platforms: ["IOS", "Android"],
+        type: "Consumable",
+        title: "100 Coins",
+        priceAmountMicros: 990000,
+        currency: "USD",
+      },
+    ];
+    process.env.IAPKIT_BASE_URL = await startKitApi((req, res) => {
+      let raw = "";
+      req.on("data", (chunk) => {
+        raw += chunk;
+      });
+      req.on("end", () => {
+        expect(req.headers.authorization).toBe(`Bearer ${apiKey}`);
+        const body = raw ? JSON.parse(raw) : null;
+        requests.push({ method: req.method, url: req.url, body });
+        res.writeHead(req.url === "/v1/products/catalog" ? 200 : 202, {
+          "content-type": "application/json",
+        });
+        res.end(
+          JSON.stringify(
+            req.url === "/v1/products/catalog"
+              ? {
+                  applied: body.dryRun === false,
+                  changes: ["IOS", "Android"].map((platform) => ({
+                    productId: "coins.100",
+                    platform,
+                    action: "create",
+                    fields: [],
+                    pendingPush: true,
+                  })),
+                  errors: [],
+                  notInCatalog: [],
+                  storeSetupMissing: {
+                    IOS: [],
+                    Android: ["googleServiceAccount"],
+                  },
+                  appleReviewScreenshot: null,
+                }
+              : { jobId: "job_ios", deduped: false },
+          ),
+        );
+      });
+    });
+
+    try {
+      const { baseUrl, sessionId } = await initializeMcpSession(apiKey);
+      const call = async (args: Record<string, unknown>) => {
+        const response = await postMcp(
+          baseUrl,
+          {
+            jsonrpc: "2.0",
+            id: 2,
+            method: "tools/call",
+            params: { name: "iapkit_apply_catalog", arguments: args },
+          },
+          sessionId,
+          { authorization: `Bearer ${apiKey}` },
+        );
+        const event = parseSseJson(await response.text());
+        return JSON.parse(event.result.content[0].text);
+      };
+
+      const plan = await call({ products });
+      expect(plan.applied).toBe(false);
+      expect(plan.pushes).toBeUndefined();
+      const applied = await call({ products, dryRun: false });
+      expect(applied.pushes).toEqual([
+        { platform: "IOS", jobId: "job_ios", deduped: false },
+      ]);
+      expect(
+        requests.map(({ method, url, body }) => [method, url, body]),
+      ).toEqual([
+        ["POST", "/v1/products/catalog", { products, dryRun: true }],
+        ["POST", "/v1/products/catalog", { products, dryRun: false }],
+        ["POST", "/v1/products/sync/ios?direction=push&dryRun=false", null],
+      ]);
     } finally {
       if (previousBaseUrl === undefined) delete process.env.IAPKIT_BASE_URL;
       else process.env.IAPKIT_BASE_URL = previousBaseUrl;

@@ -64,9 +64,11 @@ export function commandSchema(operation) {
       "--base-url",
       "--yes",
       "--output",
-      ...(operation.command === "sync products"
-        ? ["--dry-run", "--apply", "--wait", "--timeout"]
+      ...(operation.effect === "sync" && operation.kind !== "local"
+        ? ["--dry-run", "--apply"]
         : []),
+      ...(operation.command === "sync products" ? ["--wait", "--timeout"] : []),
+      ...(operation.command === "catalog apply" ? ["--timeout"] : []),
       ...(["credentials google", "credentials apple"].includes(
         operation.command,
       )

@@ -357,6 +357,41 @@ export function createIapKitMcpServer(
   return server;
 }
 
+// Product fields that `create_product` and `apply_catalog` share.
+const PRODUCT_FIELDS = {
+  type: z.enum(["Subscription", "NonConsumable", "Consumable"]),
+  title: TITLE_PARAM,
+  description: z.string().optional(),
+  localizations: z
+    .array(
+      z.object({
+        locale: z.string().describe('BCP-47 code, e.g. "ko-KR" or "ja-JP".'),
+        title: z.string(),
+        description: z.string().optional(),
+      }),
+    )
+    .optional()
+    .describe(
+      "Store-listing text in other languages. `title` / `description` are the base listing (en-US for a new product; a product pulled from a store preserves that store's base locale). These add locales on top. Do not repeat the product's base locale. Regional pricing is converted automatically and is not configured here.",
+    ),
+  regions: z
+    .union([z.literal("all"), z.array(z.string())])
+    .optional()
+    .describe(
+      'Android one-time products only — rejected for iOS and for subscriptions. A list of two-letter ISO 3166-1 codes, e.g. ["US","KR","JP"], restricts the product to those markets and keeps it out of regions Play adds later. "all" explicitly expands to every region Play prices and follows Play into new markets. On create, omission uses the safe default: every priced region. On update, omission preserves the stored choice. Send [] to clear a stored choice back to inherit; an existing Play product then keeps its current live footprint, while a product Play has never seen is created everywhere.',
+    ),
+  priceAmountMicros: PRICE_AMOUNT_MICROS_PARAM.optional(),
+  currency: z.string().optional(),
+  billingPeriod: z.enum(["P1W", "P1M", "P2M", "P3M", "P6M", "P1Y"]).optional(),
+  subscriptionGroupName: z
+    .string()
+    .optional()
+    .describe(
+      "Required for iOS Subscription products. Reuse the same group name for related tiers.",
+    ),
+  reviewNote: z.string().optional(),
+};
+
 function registerIapKitTools(
   server: ToolHost,
   { callerBaseUrl, kitBaseUrl, resolveApiKey, withClient }: KitAccess,
@@ -475,41 +510,7 @@ function registerIapKitTools(
     {
       productId: PRODUCT_ID_PARAM,
       platform: z.enum(["IOS", "Android"]),
-      type: z.enum(["Subscription", "NonConsumable", "Consumable"]),
-      title: TITLE_PARAM,
-      description: z.string().optional(),
-      localizations: z
-        .array(
-          z.object({
-            locale: z
-              .string()
-              .describe('BCP-47 code, e.g. "ko-KR" or "ja-JP".'),
-            title: z.string(),
-            description: z.string().optional(),
-          }),
-        )
-        .optional()
-        .describe(
-          "Store-listing text in other languages. `title` / `description` are the base listing (en-US for a new product; a product pulled from a store preserves that store's base locale). These add locales on top. Do not repeat the product's base locale. Regional pricing is converted automatically and is not configured here.",
-        ),
-      regions: z
-        .union([z.literal("all"), z.array(z.string())])
-        .optional()
-        .describe(
-          'Android one-time products only — rejected for iOS and for subscriptions. A list of two-letter ISO 3166-1 codes, e.g. ["US","KR","JP"], restricts the product to those markets and keeps it out of regions Play adds later. "all" explicitly expands to every region Play prices and follows Play into new markets. On create, omission uses the safe default: every priced region. On update, omission preserves the stored choice. Send [] to clear a stored choice back to inherit; an existing Play product then keeps its current live footprint, while a product Play has never seen is created everywhere.',
-        ),
-      priceAmountMicros: PRICE_AMOUNT_MICROS_PARAM.optional(),
-      currency: z.string().optional(),
-      billingPeriod: z
-        .enum(["P1W", "P1M", "P2M", "P3M", "P6M", "P1Y"])
-        .optional(),
-      subscriptionGroupName: z
-        .string()
-        .optional()
-        .describe(
-          "Required for iOS Subscription products. Reuse the same group name for related tiers.",
-        ),
-      reviewNote: z.string().optional(),
+      ...PRODUCT_FIELDS,
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
@@ -1207,6 +1208,78 @@ function registerIapKitTools(
     async (args, extra) => {
       try {
         return ok(await withClient(args, extra).syncJob(args.jobId));
+      } catch (error) {
+        return err(error, resolveApiKey(args, extra));
+      }
+    },
+  );
+
+  // ---------------------------------------------------------------------------
+  // get_catalog / apply_catalog — the whole catalog as one file.
+  // ---------------------------------------------------------------------------
+  registerTool(
+    server,
+    "get_catalog",
+    "Return the project's products as a catalog: one entry per product listing the stores it is on. Edit it and pass it to iapkit_apply_catalog.",
+    { apiKey: OPTIONAL_API_KEY, baseUrl: OPTIONAL_BASE_URL },
+    READ_ONLY_TOOL,
+    async (args, extra) => {
+      try {
+        return ok(await withClient(args, extra).getCatalog());
+      } catch (error) {
+        return err(error, resolveApiKey(args, extra));
+      }
+    },
+  );
+
+  registerTool(
+    server,
+    "apply_catalog",
+    "Create or update many products on both stores in one call. Each product lists its `platforms` and becomes one row per store; omitted fields keep their stored values and products left out are never deleted. dryRun defaults to true and returns the plan: changes, every validation error with its path, products the catalog omits, missing store setup, and the current App Review screenshot. Show the plan, and set dryRun=false only after the user confirms it: that saves the products and pushes each set-up store with pending changes; poll the returned jobs with iapkit_sync_status. App Store products must be priced in USD. Apple reviews no in-app purchase without an App Review screenshot; when none is uploaded, tell the user to add one in the dashboard or with `npx @hyodotdev/openiap kit catalog apply`.",
+    {
+      products: z
+        .array(
+          z.object({
+            productId: PRODUCT_ID_PARAM,
+            platforms: z.array(z.enum(["IOS", "Android"])).min(1),
+            ...PRODUCT_FIELDS,
+          }),
+        )
+        .min(1),
+      dryRun: z
+        .boolean()
+        .optional()
+        .describe("Defaults to true so the plan is reviewed first."),
+      apiKey: OPTIONAL_API_KEY,
+      baseUrl: OPTIONAL_BASE_URL,
+    },
+    WRITE_TOOL,
+    async (args, extra) => {
+      try {
+        const client = withClient(args, extra);
+        const plan = await client.applyCatalog({
+          products: args.products,
+          dryRun: args.dryRun ?? true,
+        });
+        if (!plan.applied) return ok(plan);
+        const platforms = (["IOS", "Android"] as const).filter(
+          (platform) =>
+            plan.storeSetupMissing[platform].length === 0 &&
+            plan.changes.some(
+              (change) => change.platform === platform && change.pendingPush,
+            ),
+        );
+        const pushes = await Promise.all(
+          platforms.map(async (platform) => ({
+            platform,
+            ...(await client.syncProducts({
+              platform,
+              direction: "push",
+              dryRun: false,
+            })),
+          })),
+        );
+        return ok({ ...plan, pushes });
       } catch (error) {
         return err(error, resolveApiKey(args, extra));
       }

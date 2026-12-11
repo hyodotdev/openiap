@@ -296,9 +296,20 @@ changes, and profile setup.
 `GET /v1/products` is a client-safe catalog read and accepts a Bearer key.
 Catalog writes and store sync require `Authorization: Bearer
 openiap-kit_sk_...` on `POST /v1/products`, `POST /v1/products/state`,
-`DELETE /v1/products/{productId}`, and `/v1/products/sync/*`. The same secret is
+`DELETE /v1/products/{productId}`, `/v1/products/catalog`, and
+`/v1/products/sync/*`. The same secret is
 required by `/v1/subscriptions/{list|metrics|revenue}`.
 
+- `GET /v1/products/catalog` — `{ products }`, the catalog as one file: each
+  product once with `platforms: ["IOS", "Android"]`. Removed rows are left out.
+- `POST /v1/products/catalog` — `{ products, dryRun? }` with that shape.
+  `dryRun` defaults to `true` and returns the plan: `changes` (`create`,
+  `update`, `restore` or `unchanged`, with changed `fields` and `pendingPush`),
+  `errors` (`path`, `message`), `notInCatalog`, `storeSetupMissing` per
+  platform and the current `appleReviewScreenshot`. `dryRun: false` saves only
+  when `errors` is empty and returns `applied: true`; push with
+  `/v1/products/sync/*` afterwards. Omitted fields keep their stored values,
+  products missing from the file are never deleted, and iOS rows need `USD`.
 - `POST /v1/products/state` — `{ productId, platform, state }` sets only the
   state (`Draft`, `Ready`, `Active`, `Removed`) and returns `{ id, state }`.
 - `DELETE /v1/products/{productId}?platform=IOS|Android` — marks the row

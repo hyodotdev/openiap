@@ -38,6 +38,8 @@ export const localCommands = [
     },
     "write",
   ),
+  local("catalog prompt", {}),
+  local("catalog apply", { projectId: string(true) }, "sync"),
   local("troubleshoot", { projectId: string() }),
   local("inspect", { projectId: string() }),
   local("simulate purchase", { platform: string(), productId: string() }),
