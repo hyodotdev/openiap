@@ -336,6 +336,11 @@ export async function runKit(argv) {
         : {}),
       ...flags,
     };
+    if (options.pushPending && command !== "catalog apply")
+      throw new KitError(
+        "INVALID_INPUT",
+        "--push-pending is supported by catalog apply.",
+      );
     if (options.wait && command !== "sync products")
       throw new KitError(
         "INVALID_INPUT",

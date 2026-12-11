@@ -155,8 +155,8 @@ waits up to `--timeout` seconds (default 300). It exits with `INVALID_CATALOG`,
 
 Fields you leave out keep their stored values, and the catalog never deletes a
 product. A store push also sends products already waiting in IAPKit: removals
-made in the dashboard, other drafts, and products ready for App Review when the
-screenshot changes. The preview marks them with `!`, and `--yes` leaves that
+made in the dashboard, other drafts, and products ready for App Review that were
+not yet submitted with the current or newly uploaded screenshot. The preview marks them with `!`, and `--yes` leaves that
 store unpushed (`PUSH_HELD`) unless you add `--push-pending`. `catalog pull`
 leaves review notes out, and a product without `reviewNote` keeps its stored
 note. Products on iOS use USD, because IAPKit sets App Store prices from a USD

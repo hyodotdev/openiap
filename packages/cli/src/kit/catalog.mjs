@@ -98,27 +98,7 @@ export async function applyCatalog(client, args, options) {
       "INVALID_INPUT",
       `Nothing was changed. ${screenshot.problem}`,
     );
-  const push = PLATFORMS.filter(
-    (platform) =>
-      plan.changes.some(
-        (change) => change.platform === platform && change.pendingPush,
-      ) ||
-      (platform === "IOS" && screenshot.action === "upload"),
-  ).map((platform) => {
-    // Rows outside the file that this push would send; held unless approved.
-    const others = plan.alsoPushed.filter(
-      (row) =>
-        row.platform === platform &&
-        (!row.withNewScreenshot || screenshot.action === "upload"),
-    );
-    const missing = plan.storeSetupMissing[platform];
-    return {
-      platform,
-      missing,
-      others,
-      held: !missing.length && others.length > 0 && !options.pushPending,
-    };
-  });
+  const push = planPushes(plan, screenshot, options.pushPending);
   const result = { file, projectId, plan, screenshot, push, applied: false };
   if (!options.yes) return result;
 
@@ -149,49 +129,82 @@ export async function applyCatalog(client, args, options) {
       "The catalog changed on the server while it was applied. Run catalog apply again.",
       { details: { errors: saved.errors } },
     );
+  // Decide from the saved plan: a removal made since the preview is held too.
+  const pushes = planPushes(saved, screenshot, options.pushPending);
   const timeout = Number(options.timeout ?? 300);
   const jobs = await Promise.all(
-    push
+    pushes
       .filter(({ missing, held }) => missing.length === 0 && !held)
       .map(({ platform }) =>
-        pushStore(client, projectId, platform, timeout).catch((error) => {
-          if (AUTH_ERRORS.includes(error.code)) throw error;
-          return {
-            platform,
-            ...(error.jobId ? { jobId: error.jobId } : {}),
-            status: error.code === "WAIT_TIMEOUT" ? "running" : "not started",
-            failures: [],
-            manualActions: [],
-            error: error.message,
-          };
-        }),
+        pushStore(client, projectId, platform, timeout).catch((error) => ({
+          platform,
+          ...(error.jobId ? { jobId: error.jobId } : {}),
+          status: error.code === "WAIT_TIMEOUT" ? "running" : "not started",
+          failures: [],
+          manualActions: [],
+          error: error.message,
+          code: error.code,
+        })),
       ),
   );
   const done = {
     ...result,
     plan: withPrices(saved, catalog),
+    push: pushes,
     applied: true,
     jobs,
   };
+  const refused = jobs.find((job) => AUTH_ERRORS.includes(job.code));
+  if (refused)
+    throw new KitError(
+      refused.code,
+      `The catalog was saved, but the ${STORE[refused.platform]} push was refused: ${refused.error}`,
+      { details: done, summary: renderCatalogApply(done) },
+    );
   if (jobs.some((job) => job.status !== "succeeded" || job.failures.length))
     throw new KitError(
       "JOB_FAILED",
       "The catalog was saved, but a store push did not finish cleanly.",
       { details: done, summary: renderCatalogApply(done) },
     );
-  if (push.some(({ held }) => held))
+  if (pushes.some(({ held }) => held))
     throw new KitError(
       "PUSH_HELD",
       "The catalog was saved, but a store was not pushed because other products are waiting there. Review them, then run again with --push-pending.",
       { details: done, summary: renderCatalogApply(done) },
     );
-  if (push.some(({ missing }) => missing.length))
+  if (pushes.some(({ missing }) => missing.length))
     throw new KitError(
       "STORE_SETUP_MISSING",
       "The catalog was saved, but a store is not set up, so it was not pushed.",
       { details: done, summary: renderCatalogApply(done) },
     );
   return done;
+}
+
+// Which stores a push reaches, and which wait for --push-pending because
+// they would also send rows outside the file.
+function planPushes(plan, screenshot, pushPending) {
+  return PLATFORMS.filter(
+    (platform) =>
+      plan.changes.some(
+        (change) => change.platform === platform && change.pendingPush,
+      ) ||
+      (platform === "IOS" && screenshot.action === "upload"),
+  ).map((platform) => {
+    const others = plan.alsoPushed.filter(
+      (row) =>
+        row.platform === platform &&
+        (!row.withNewScreenshot || screenshot.action === "upload"),
+    );
+    const missing = plan.storeSetupMissing[platform];
+    return {
+      platform,
+      missing,
+      others,
+      held: !missing.length && others.length > 0 && !pushPending,
+    };
+  });
 }
 
 async function pushStore(client, projectId, platform, timeout) {

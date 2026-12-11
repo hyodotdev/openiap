@@ -32,6 +32,7 @@ let verificationUrl;
 let syncConflict = false;
 let syncJob = { status: "succeeded" };
 let catalogPlan;
+let catalogPlanOnSave;
 let dedupeNextSync = false;
 let syncScopeError = false;
 const purchase = {
@@ -178,7 +179,10 @@ before(async () => {
       data = { jobId: "job-a", deduped: dedupeNextSync };
       dedupeNextSync = false;
     } else if (body.command === "catalog save")
-      data = { ...catalogPlan, applied: body.args.dryRun === false };
+      data =
+        body.args.dryRun === false
+          ? { ...(catalogPlanOnSave ?? catalogPlan), applied: true }
+          : { ...catalogPlan, applied: false };
     else if (body.command === "catalog pull")
       data = { products: [{ productId: "coins.100", platforms: ["IOS"] }] };
     else if (body.command === "projects get")
@@ -1573,7 +1577,11 @@ test("catalog apply keeps the sign-in exit code when a push is refused", async (
   try {
     const result = await run(["catalog", "apply", "--file", file, "--yes"]);
     assert.equal(result.status, 4);
-    assert.match(result.stderr, /^INSUFFICIENT_SCOPE/);
+    assert.match(
+      result.stderr,
+      /^INSUFFICIENT_SCOPE: The catalog was saved, but the App Store push was refused/,
+    );
+    assert.match(result.stdout, /Saved in IAPKit\./);
   } finally {
     syncScopeError = false;
   }
@@ -1642,4 +1650,41 @@ test("catalog apply pushes again after waiting for a push that was already runni
       "sync status",
     ],
   );
+});
+
+test("catalog apply holds a removal that appeared after the preview", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = freshPlan();
+  catalogPlanOnSave = {
+    ...freshPlan(),
+    alsoPushed: [{ productId: "gone", platform: "IOS", action: "delete" }],
+  };
+  try {
+    const file = await catalogFile({ project: "p", products: catalogProducts });
+    const count = requests.length;
+    const result = await run(["catalog", "apply", "--file", file, "--yes"]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /^PUSH_HELD:/);
+    assert.deepEqual(
+      requests
+        .slice(count)
+        .filter((r) => r.body.command === "sync products")
+        .map((r) => r.body.args.platform),
+      ["Android"],
+    );
+  } finally {
+    catalogPlanOnSave = undefined;
+  }
+});
+
+test("--push-pending is refused outside catalog apply", async () => {
+  const result = await run([
+    "products",
+    "list",
+    "--project",
+    "p",
+    "--push-pending",
+  ]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /--push-pending is supported by catalog apply/);
 });

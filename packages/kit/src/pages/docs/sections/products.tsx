@@ -169,8 +169,9 @@ npx @hyodotdev/openiap kit catalog apply --yes`}
         </li>
         <li>
           A store push sends every product waiting in IAPKit, not only the
-          file&apos;s: removals made in the dashboard, other drafts, and, when
-          the screenshot changes, products ready for App Review. The preview
+          file&apos;s: removals made in the dashboard, other drafts, and
+          products ready for App Review that were not yet submitted with the
+          current screenshot, or with the new one this run uploads. The preview
           marks them with <code>!</code>, and <code>catalog apply</code> leaves
           that store unpushed unless you add <code>--push-pending</code>. A
           deleted App Store product ID can never be used again.
