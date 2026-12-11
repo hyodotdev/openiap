@@ -18,33 +18,29 @@ object PromiseUtils {
         promises.computeIfAbsent(key) { java.util.concurrent.CopyOnWriteArrayList() }.add(promise)
     }
 
-    /** Resolves one promise and drops it, leaving the others for their own requests. */
+    /** Resolves one promise, unless another path already settled it. */
     fun resolvePromiseForKey(
         key: String,
         promise: Promise,
         value: Any?,
     ) {
-        promises[key]?.remove(promise)
-        promise.safeResolve(value)
+        if (promises[key]?.remove(promise) == true) promise.safeResolve(value)
     }
 
     fun rejectAllPendingPromises() {
-        // Snapshot to avoid concurrent modification
-        promises.values.flatMap { it.toList() }.forEach { promise ->
-            promise.safeReject(OpenIapError.ServiceDisconnected.CODE, "Connection has been closed", null)
+        promises.keys.forEach { key ->
+            rejectPromisesForKey(key, OpenIapError.ServiceDisconnected.CODE, "Connection has been closed", null)
         }
-        promises.clear()
     }
 
-    /** Rejects one promise and drops it, leaving the others for their own requests. */
+    /** Rejects one promise, unless another path already settled it. */
     fun rejectPromiseForKey(
         key: String,
         promise: Promise,
         code: String,
         message: String?,
     ) {
-        promises[key]?.remove(promise)
-        promise.safeReject(code, message, null)
+        if (promises[key]?.remove(promise) == true) promise.safeReject(code, message, null)
     }
 
     fun rejectPromisesForKey(
@@ -53,18 +49,19 @@ object PromiseUtils {
         message: String?,
         err: Exception?,
     ) {
-        promises[key]?.forEach { promise ->
-            promise.safeReject(code, message, err)
+        // Keep the list mapped so a promise added meanwhile stays with its own request.
+        val pending = promises[key] ?: return
+        pending.forEach { promise ->
+            if (pending.remove(promise)) promise.safeReject(code, message, err)
         }
-        promises.remove(key)
     }
 }
 
 fun Promise.safeResolve(value: Any?) {
     try {
         this.resolve(value)
-    } catch (e: RuntimeException) {
-        ExpoIapLog.debug("Already consumed ${e.message}")
+    } catch (e: Exception) {
+        ExpoIapLog.warning("Promise not settled: ${e.message}")
     }
 }
 
@@ -87,7 +84,7 @@ fun Promise.safeReject(
 ) {
     try {
         this.reject(code, message, throwable)
-    } catch (e: RuntimeException) {
-        ExpoIapLog.debug("Already consumed ${e.message}")
+    } catch (e: Exception) {
+        ExpoIapLog.warning("Promise not settled: ${e.message}")
     }
 }
