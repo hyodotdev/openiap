@@ -33,6 +33,7 @@ let syncConflict = false;
 let syncJob = { status: "succeeded" };
 let catalogPlan;
 let dedupeNextSync = false;
+let syncScopeError = false;
 const purchase = {
   _id: "purchase-a",
   productId: "premium",
@@ -122,6 +123,16 @@ before(async () => {
                 },
               }),
         );
+      return;
+    }
+    if (body.command === "sync products" && syncScopeError) {
+      response.writeHead(403, { "Content-Type": "application/json" });
+      response.end(
+        JSON.stringify({
+          ok: false,
+          error: { code: "INSUFFICIENT_SCOPE", message: "Admin scope needed." },
+        }),
+      );
       return;
     }
     if (body.command === "sync products" && syncConflict) {
@@ -1460,7 +1471,7 @@ test("catalog apply previews a missing screenshot but will not apply without it"
   );
 });
 
-test("catalog apply shows what a push sends besides the file", async () => {
+test("catalog apply holds a push that would send products outside the file", async () => {
   await saveSession(origin, tokens());
   catalogPlan = {
     ...freshPlan(),
@@ -1468,23 +1479,104 @@ test("catalog apply shows what a push sends besides the file", async () => {
     alsoPushed: [
       { productId: "draft.one", platform: "IOS", action: "create" },
       { productId: "gone", platform: "IOS", action: "delete" },
+      {
+        productId: "ready.one",
+        platform: "IOS",
+        action: "submit",
+        withNewScreenshot: true,
+      },
       { productId: "gone.android", platform: "Android", action: "delete" },
     ],
     storeSetupMissing: { IOS: [], Android: ["googleServiceAccount"] },
   };
   const file = await catalogFile({ project: "p", products: catalogProducts });
-  const result = await run(["catalog", "apply", "--file", file]);
-  assert.equal(result.status, 0, result.stderr);
+  const preview = await run(["catalog", "apply", "--file", file]);
+  assert.equal(preview.status, 0, preview.stderr);
   assert.match(
-    result.stdout,
-    /draft\.one +IOS +not in the file, kept; waiting in IAPKit, so the push sends it too \(create\)/,
+    preview.stdout,
+    /! draft\.one +IOS +not in the file, waiting in IAPKit; a push creates it/,
   );
   assert.match(
-    result.stdout,
-    /! gone +IOS +removed in IAPKit earlier; the push deletes it from App Store/,
+    preview.stdout,
+    /! gone +IOS +not in the file, removed in IAPKit earlier; a push deletes it/,
   );
-  // Google Play is not pushed, so nothing is deleted there.
-  assert.doesNotMatch(result.stdout, /gone\.android/);
+  assert.match(
+    preview.stdout,
+    /App Store: will not be pushed, because 2 products outside the file are waiting there/,
+  );
+  // No new screenshot, so Ready rows stay out; Play is not set up.
+  assert.doesNotMatch(preview.stdout, /ready\.one|gone\.android/);
+
+  let count = requests.length;
+  const held = await run(["catalog", "apply", "--file", file, "--yes"]);
+  assert.equal(held.status, 1);
+  assert.match(held.stderr, /^PUSH_HELD:/);
+  assert.deepEqual(
+    requests.slice(count).map((r) => r.body.command),
+    ["catalog save", "catalog save"],
+  );
+
+  count = requests.length;
+  const approved = await run([
+    "catalog",
+    "apply",
+    "--file",
+    file,
+    "--yes",
+    "--push-pending",
+  ]);
+  assert.match(approved.stdout, /App Store: push succeeded/);
+  assert.deepEqual(
+    requests
+      .slice(count)
+      .filter((r) => r.body.command === "sync products")
+      .map((r) => r.body.args.platform),
+    ["IOS"],
+  );
+});
+
+test("a new screenshot counts Ready products the push would resubmit", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = {
+    ...freshPlan(),
+    alsoPushed: [
+      {
+        productId: "ready.one",
+        platform: "IOS",
+        action: "submit",
+        withNewScreenshot: true,
+      },
+    ],
+  };
+  const file = await catalogFile({
+    project: "p",
+    apple: { reviewScreenshot: "./review.png" },
+    products: catalogProducts,
+  });
+  const preview = await run(["catalog", "apply", "--file", file]);
+  assert.match(
+    preview.stdout,
+    /! ready\.one +IOS +not in the file, ready for review; a push submits it to App Review/,
+  );
+  assert.match(
+    preview.stdout,
+    /App Store: will not be pushed, because 1 product outside the file is waiting there/,
+  );
+});
+
+test("catalog apply keeps the sign-in exit code when a push is refused", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = freshPlan();
+  logoutError = undefined;
+  const file = await catalogFile({ project: "p", products: catalogProducts });
+  syncScopeError = true;
+  try {
+    const result = await run(["catalog", "apply", "--file", file, "--yes"]);
+    assert.equal(result.status, 4);
+    assert.match(result.stderr, /^INSUFFICIENT_SCOPE/);
+  } finally {
+    syncScopeError = false;
+  }
 });
 
 test("catalog apply reports each store push even when one cannot start", async () => {

@@ -366,7 +366,8 @@ export interface KitCatalogPlan {
   alsoPushed: Array<{
     productId: string;
     platform: KitCatalogPlatform;
-    action: "create" | "update" | "delete";
+    action: "create" | "update" | "delete" | "submit";
+    withNewScreenshot?: true;
   }>;
   storeSetupMissing: Record<KitCatalogPlatform, string[]>;
   appleReviewScreenshot: { fileName: string; sha256: string } | null;

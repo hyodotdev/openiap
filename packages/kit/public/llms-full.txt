@@ -307,11 +307,13 @@ required by `/v1/subscriptions/{list|metrics|revenue}`.
   `dryRun` defaults to `true` and returns the plan: `changes` (`create`,
   `update`, `restore` or `unchanged`, with changed `fields` and `pendingPush`),
   `errors` (`path`, `message`), `notInCatalog`, `alsoPushed` (rows outside the
-  file that a push of their store sends, `create`, `update` or `delete`),
-  `storeSetupMissing` per platform and the current `appleReviewScreenshot`.
-  `dryRun: false` saves only when `errors` is empty and returns
-  `applied: true`; push with `/v1/products/sync/*` afterwards. Omitted fields keep their stored values,
-  the catalog never deletes a product, and iOS rows need `USD`.
+  file that a push of their store sends: `create`, `update`, `delete`, or
+  `submit` for Ready iOS rows, with `withNewScreenshot: true` when only a new
+  review screenshot would send them), `storeSetupMissing` per platform and the
+  current `appleReviewScreenshot`. `dryRun: false` saves only when `errors` is
+  empty and returns `applied: true`; push with `/v1/products/sync/*`
+  afterwards. Omitted fields keep their stored values, the catalog never
+  deletes a product, and iOS rows need `USD`.
 - `POST /v1/products/state` — `{ productId, platform, state }` sets only the
   state (`Draft`, `Ready`, `Active`, `Removed`) and returns `{ id, state }`.
 - `DELETE /v1/products/{productId}?platform=IOS|Android` — marks the row

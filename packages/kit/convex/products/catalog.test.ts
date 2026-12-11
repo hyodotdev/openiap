@@ -215,6 +215,64 @@ describe("planCatalog", () => {
     ).toEqual(["products[0].localizations"]);
   });
 
+  it("lists Ready iOS products a push would submit for review", () => {
+    const ready = (lastAppleReviewScreenshotFileId?: string) =>
+      row({
+        productId: "ready",
+        state: "Ready",
+        origin: "kit",
+        storeRef: "r",
+        ...(lastAppleReviewScreenshotFileId
+          ? {
+              lastAppleReviewScreenshotFileId:
+                lastAppleReviewScreenshotFileId as Id<"files">,
+            }
+          : {}),
+      });
+    const plan = (stored: Doc<"products">, current?: string) =>
+      planCatalog([coins], [stored], current as Id<"files"> | undefined)
+        .alsoPushed;
+    // Submitted with an older screenshot: the next push resubmits it.
+    expect(plan(ready("files_old"), "files_new")).toEqual([
+      { productId: "ready", platform: "IOS", action: "submit" },
+    ]);
+    // Already has the current one, or none exists yet: only a new upload does.
+    for (const [stored, current] of [
+      [ready("files_new"), "files_new"],
+      [ready(), undefined],
+    ] as const)
+      expect(plan(stored, current)).toEqual([
+        {
+          productId: "ready",
+          platform: "IOS",
+          action: "submit",
+          withNewScreenshot: true,
+        },
+      ]);
+  });
+
+  it("requires a billing period when a product becomes a subscription", () => {
+    const stored = row({
+      productId: "pro",
+      platform: "Android",
+      type: "NonConsumable",
+      title: "Pro",
+    });
+    expect(
+      planCatalog(
+        [
+          {
+            productId: "pro",
+            platforms: ["Android"],
+            type: "Subscription",
+            title: "Pro",
+          },
+        ],
+        [stored],
+      ).errors.map((e) => e.path),
+    ).toEqual(["products[0].billingPeriod"]);
+  });
+
   it("lists the rows outside the file that a push would also send", () => {
     const outside = (fields: Partial<Doc<"products">>) =>
       row({ productId: "other", platform: "Android", ...fields });

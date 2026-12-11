@@ -1,7 +1,7 @@
 // A catalog file lists a project's products once for both stores. Planning is
 // pure so the CLI, MCP and tests share one validation and diff.
 import { v, type Infer } from "convex/values";
-import type { Doc } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import {
   listingLimitsFor,
   localeForAppStoreConnect,
@@ -9,7 +9,7 @@ import {
   productLocalizationsValidator,
   type ProductLocalization,
 } from "./localizations";
-import { isKitAuthored } from "./sync";
+import { isKitAuthored, resubmitsForReview } from "./sync";
 import {
   normalizeProductRegions,
   productRegionsValidator,
@@ -84,7 +84,10 @@ export const catalogPlanValidator = v.object({
         v.literal("create"),
         v.literal("update"),
         v.literal("delete"),
+        v.literal("submit"),
       ),
+      // Sent only if this push also uploads a new App Review screenshot.
+      withNewScreenshot: v.optional(v.literal(true)),
     }),
   ),
   storeSetupMissing: v.object({
@@ -99,6 +102,7 @@ export const catalogPlanValidator = v.object({
 
 export type CatalogProduct = Infer<typeof catalogProductValidator>;
 export type CatalogPlan = Infer<typeof catalogPlanValidator>;
+type AlsoPushed = CatalogPlan["alsoPushed"][number];
 type Platform = "IOS" | "Android";
 type BillingPeriod = Infer<typeof billingPeriodValidator>;
 
@@ -134,6 +138,7 @@ const PRODUCT_ID_PATTERN: Record<Platform, RegExp> = {
 export function planCatalog(
   products: CatalogProduct[],
   existingRows: Doc<"products">[],
+  screenshotFileId?: Id<"files">,
 ): Pick<CatalogPlan, "errors" | "notInCatalog" | "alsoPushed"> & {
   rows: PlannedRow[];
 } {
@@ -227,17 +232,27 @@ export function planCatalog(
     notInCatalog: others
       .filter((row) => row.state !== "Removed")
       .map(({ productId, platform }) => ({ productId, platform })),
-    alsoPushed: others
-      .filter(
-        (row) =>
-          isKitAuthored(row) &&
-          (row.state === "Draft" || (row.state === "Removed" && row.storeRef)),
-      )
-      .map(({ productId, platform, state, storeRef }) => ({
-        productId,
-        platform,
-        action: state === "Removed" ? "delete" : storeRef ? "update" : "create",
-      })),
+    alsoPushed: others.filter(isKitAuthored).flatMap((row): AlsoPushed[] => {
+      const { productId, platform, state, storeRef } = row;
+      if (state === "Draft")
+        return [
+          { productId, platform, action: storeRef ? "update" : "create" },
+        ];
+      if (state === "Removed" && storeRef)
+        return [{ productId, platform, action: "delete" }];
+      // Push resubmits Ready iOS rows when the review screenshot changes.
+      if (platform !== "IOS" || state !== "Ready") return [];
+      return [
+        {
+          productId,
+          platform,
+          action: "submit",
+          ...(screenshotFileId && resubmitsForReview(row, screenshotFileId)
+            ? {}
+            : { withNewScreenshot: true }),
+        },
+      ];
+    }),
   };
 }
 
@@ -309,7 +324,11 @@ function planRow(
       "IAPKit sets App Store prices from a USD price point. Use currency USD.",
       "currency",
     );
-  if (type === "Subscription" && !existing && !product.billingPeriod)
+  if (
+    type === "Subscription" &&
+    existing?.type !== "Subscription" &&
+    !product.billingPeriod
+  )
     report("billingPeriod is required for subscriptions.", "billingPeriod");
   // `upsertProduct` requires the group on every iOS subscription write.
   const subscriptionGroupName =

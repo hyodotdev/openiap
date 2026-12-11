@@ -10,6 +10,16 @@ import { commandSchema, schemaErrors } from "./schema.mjs";
 export const DEFAULT_CATALOG_FILE = "openiap.catalog.json";
 const PLATFORMS = ["IOS", "Android"];
 const STORE = { IOS: "App Store", Android: "Google Play" };
+// Exit codes 3 and 4 tell scripts to sign in again or ask for access.
+const AUTH_ERRORS = [
+  "UNAUTHENTICATED",
+  "SESSION_EXPIRED",
+  "INVALID_SESSION",
+  "INSUFFICIENT_SCOPE",
+  "INSUFFICIENT_PERMISSIONS",
+  "NOT_ORGANIZATION_MEMBER",
+  "NOT_AUTHORIZED",
+];
 
 export async function catalogPrompt() {
   return {
@@ -94,10 +104,21 @@ export async function applyCatalog(client, args, options) {
         (change) => change.platform === platform && change.pendingPush,
       ) ||
       (platform === "IOS" && screenshot.action === "upload"),
-  ).map((platform) => ({
-    platform,
-    missing: plan.storeSetupMissing[platform],
-  }));
+  ).map((platform) => {
+    // Rows outside the file that this push would send; held unless approved.
+    const others = plan.alsoPushed.filter(
+      (row) =>
+        row.platform === platform &&
+        (!row.withNewScreenshot || screenshot.action === "upload"),
+    );
+    const missing = plan.storeSetupMissing[platform];
+    return {
+      platform,
+      missing,
+      others,
+      held: !missing.length && others.length > 0 && !options.pushPending,
+    };
+  });
   const result = { file, projectId, plan, screenshot, push, applied: false };
   if (!options.yes) return result;
 
@@ -131,16 +152,19 @@ export async function applyCatalog(client, args, options) {
   const timeout = Number(options.timeout ?? 300);
   const jobs = await Promise.all(
     push
-      .filter(({ missing }) => missing.length === 0)
+      .filter(({ missing, held }) => missing.length === 0 && !held)
       .map(({ platform }) =>
-        pushStore(client, projectId, platform, timeout).catch((error) => ({
-          platform,
-          ...(error.jobId ? { jobId: error.jobId } : {}),
-          status: error.code === "WAIT_TIMEOUT" ? "running" : "not started",
-          failures: [],
-          manualActions: [],
-          error: error.message,
-        })),
+        pushStore(client, projectId, platform, timeout).catch((error) => {
+          if (AUTH_ERRORS.includes(error.code)) throw error;
+          return {
+            platform,
+            ...(error.jobId ? { jobId: error.jobId } : {}),
+            status: error.code === "WAIT_TIMEOUT" ? "running" : "not started",
+            failures: [],
+            manualActions: [],
+            error: error.message,
+          };
+        }),
       ),
   );
   const done = {
@@ -153,6 +177,12 @@ export async function applyCatalog(client, args, options) {
     throw new KitError(
       "JOB_FAILED",
       "The catalog was saved, but a store push did not finish cleanly.",
+      { details: done, summary: renderCatalogApply(done) },
+    );
+  if (push.some(({ held }) => held))
+    throw new KitError(
+      "PUSH_HELD",
+      "The catalog was saved, but a store was not pushed because other products are waiting there. Review them, then run again with --push-pending.",
       { details: done, summary: renderCatalogApply(done) },
     );
   if (push.some(({ missing }) => missing.length))
@@ -217,7 +247,9 @@ async function planScreenshot(file, catalog, plan) {
     return unreadable(
       error.code === "INPUT_TOO_LARGE"
         ? `${relative} is larger than 10 MB.`
-        : `${relative} was not found. Save a screenshot of your purchase screen there.`,
+        : error.code === "ENOENT"
+          ? `${relative} was not found. Save a screenshot of your purchase screen there.`
+          : `${relative} could not be read as a file.`,
     );
   }
   const digest = createHash("sha256").update(content);
@@ -270,30 +302,27 @@ export function renderCatalogApply(result) {
     );
   }
   // A push sends every row waiting in IAPKit, not only the file's.
-  const pushed = new Set(
-    result.push
-      .filter(({ missing }) => missing.length === 0)
-      .map(({ platform }) => platform),
+  const others = result.push
+    .filter(({ missing }) => missing.length === 0)
+    .flatMap(({ others }) => others);
+  const what = {
+    create: "waiting in IAPKit; a push creates it in the store",
+    update: "waiting in IAPKit; a push updates it in the store",
+    delete: "removed in IAPKit earlier; a push deletes it from the store",
+    submit: "ready for review; a push submits it to App Review",
+  };
+  const pending = new Set(
+    others.map((row) => `${row.platform}:${row.productId}`),
   );
-  const sent = (row) =>
-    pushed.has(row.platform)
-      ? result.plan.alsoPushed.find(
-          (other) =>
-            other.productId === row.productId &&
-            other.platform === row.platform,
-        )
-      : undefined;
-  for (const row of result.plan.notInCatalog) {
-    const also = sent(row);
-    lines.push(
-      `  · ${row.productId.padEnd(width)}  ${row.platform.padEnd(7)}  not in the file, kept${also ? `; waiting in IAPKit, so the push sends it too (${also.action})` : ""}`,
-    );
-  }
-  for (const row of result.plan.alsoPushed)
-    if (row.action === "delete" && pushed.has(row.platform))
+  for (const row of result.plan.notInCatalog)
+    if (!pending.has(`${row.platform}:${row.productId}`))
       lines.push(
-        `  ! ${row.productId.padEnd(width)}  ${row.platform.padEnd(7)}  removed in IAPKit earlier; the push deletes it from ${STORE[row.platform]}`,
+        `  · ${row.productId.padEnd(width)}  ${row.platform.padEnd(7)}  not in the file, kept`,
       );
+  for (const row of others)
+    lines.push(
+      `  ! ${row.productId.padEnd(width)}  ${row.platform.padEnd(7)}  not in the file, ${what[row.action]}`,
+    );
   lines.push("");
   const screenshot = {
     upload: `Apple review screenshot: ${result.screenshot.source} ${result.applied ? "uploaded" : "will be uploaded"}.`,
@@ -304,13 +333,20 @@ export function renderCatalogApply(result) {
     unreadable: `Apple review screenshot: ${result.screenshot.problem}`,
   }[result.screenshot.action];
   if (screenshot) lines.push(screenshot);
-  for (const { platform, missing } of result.push) {
+  for (const { platform, missing, others, held } of result.push) {
+    const not = result.applied ? "not pushed" : "will not be pushed";
     if (missing.length)
       lines.push(
-        `${STORE[platform]}: ${result.applied ? "not pushed" : "will not be pushed"}, the project is missing ${missing.join(", ")}. Add them, then run catalog apply again.`,
+        `${STORE[platform]}: ${not}, the project is missing ${missing.join(", ")}. Add them, then run catalog apply again.`,
+      );
+    else if (held)
+      lines.push(
+        `${STORE[platform]}: ${not}, because ${others.length} product${others.length === 1 ? " outside the file is" : "s outside the file are"} waiting there (marked !). Review them, then add --push-pending.`,
       );
     else if (!result.applied)
-      lines.push(`${STORE[platform]}: changes will be pushed.`);
+      lines.push(
+        `${STORE[platform]}: changes will be pushed${others.length ? ", with the products marked !" : ""}.`,
+      );
   }
   for (const job of result.jobs ?? []) {
     lines.push(

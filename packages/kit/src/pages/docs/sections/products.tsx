@@ -169,8 +169,11 @@ npx @hyodotdev/openiap kit catalog apply --yes`}
         </li>
         <li>
           A store push sends every product waiting in IAPKit, not only the
-          file&apos;s, including products removed in the dashboard and not yet
-          pushed. The preview lists them before you apply.
+          file&apos;s: removals made in the dashboard, other drafts, and, when
+          the screenshot changes, products ready for App Review. The preview
+          marks them with <code>!</code>, and <code>catalog apply</code> leaves
+          that store unpushed unless you add <code>--push-pending</code>. A
+          deleted App Store product ID can never be used again.
         </li>
         <li>
           Review notes can hold demo-account passwords, so{" "}
@@ -197,7 +200,8 @@ npx @hyodotdev/openiap kit catalog apply --yes`}
         <li>
           In CI, set <code>IAPKIT_TOKEN</code> and run{" "}
           <code>catalog apply --yes --json</code>; it exits non-zero when a
-          store push fails or a store is not set up.
+          store push fails, is held for <code>--push-pending</code>, or a store
+          is not set up.
         </li>
       </ul>
       <p>
@@ -207,8 +211,9 @@ npx @hyodotdev/openiap kit catalog apply --yes`}
         </Link>{" "}
         does the same from a chat: describe the products and the assistant shows
         the plan from <code>iapkit_apply_catalog</code>, then applies it once
-        you agree. A chat cannot upload the screenshot file; upload it in
-        Settings or with the CLI.
+        you agree. It holds a store push that would send other waiting products
+        until you approve those too. A chat cannot upload the screenshot file;
+        upload it in Settings or with the CLI.
       </p>
       <CodeBlock title="Catalog prompt" language="markdown">
         {catalogPrompt}

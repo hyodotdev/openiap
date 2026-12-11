@@ -1049,8 +1049,10 @@ function Releases() {
             </li>
             <li>
               Fields left out of the file keep their stored values, and the
-              catalog never deletes a product. The preview also lists products
-              already waiting in IAPKit that a store push sends.
+              catalog never deletes a product. When a store push would also send
+              other products waiting in IAPKit, such as earlier removals, the
+              preview lists them and the push waits for{' '}
+              <code>--push-pending</code>.
             </li>
           </ul>
           <p>

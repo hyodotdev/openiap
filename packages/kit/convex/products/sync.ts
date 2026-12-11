@@ -83,6 +83,21 @@ export function isKitAuthored(
   return row.origin === "kit" || row.storeRef === undefined;
 }
 
+/**
+ * A Ready iOS row that push submits for review again with `screenshotFileId`,
+ * the project's review screenshot (undefined matches any).
+ */
+export function resubmitsForReview(
+  row: Pick<Doc<"products">, "state" | "lastAppleReviewScreenshotFileId">,
+  screenshotFileId: Id<"files"> | undefined,
+): boolean {
+  return (
+    row.state === "Ready" &&
+    (screenshotFileId === undefined ||
+      row.lastAppleReviewScreenshotFileId !== screenshotFileId)
+  );
+}
+
 export function isSafePriceAmountMicros(value: number | undefined): boolean {
   return value === undefined || (Number.isSafeInteger(value) && value >= 0);
 }
@@ -404,10 +419,7 @@ export const listDraftIosProducts = internalQuery({
         (row) =>
           (row.state === "Draft" ||
             (args.includeReadyForReview === true &&
-              row.state === "Ready" &&
-              (args.reviewScreenshotFileId === undefined ||
-                row.lastAppleReviewScreenshotFileId !==
-                  args.reviewScreenshotFileId))) &&
+              resubmitsForReview(row, args.reviewScreenshotFileId))) &&
           // ASC states like PREPARE_FOR_SUBMISSION map store rows to Draft;
           // they would be re-pushed every sync.
           isKitAuthored(row),

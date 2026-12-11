@@ -655,9 +655,11 @@ export const applyCatalog = mutation({
         `This project has more than ${MAX_CATALOG_PROJECT_ROWS} products; manage them one at a time.`,
       );
 
+    const screenshot = await currentAppleReviewScreenshot(ctx, project._id);
     const { rows, errors, notInCatalog, alsoPushed } = planCatalog(
       args.products,
       existingRows,
+      screenshot?._id,
     );
     const applied = args.dryRun === false && errors.length === 0;
     if (applied) {
@@ -681,9 +683,10 @@ export const applyCatalog = mutation({
           ? await missingPlaySetup(ctx, project)
           : [],
       },
-      appleReviewScreenshot: platforms.has("IOS")
-        ? await currentAppleReviewScreenshot(ctx, project._id)
-        : null,
+      appleReviewScreenshot:
+        platforms.has("IOS") && screenshot
+          ? await screenshotSummary(ctx, screenshot)
+          : null,
     };
   },
 });
@@ -722,19 +725,24 @@ async function missingPlaySetup(
   return missing;
 }
 
-async function currentAppleReviewScreenshot(
+// Push-sync forwards the newest one, so that is the one to compare.
+function currentAppleReviewScreenshot(
   ctx: MutationCtx,
   projectId: Id<"projects">,
-): Promise<CatalogPlan["appleReviewScreenshot"]> {
-  // Push-sync forwards the newest one, so that is the one to compare.
-  const file = await ctx.db
+): Promise<Doc<"files"> | null> {
+  return ctx.db
     .query("files")
     .withIndex("by_project_and_purpose", (q) =>
       q.eq("projectId", projectId).eq("purpose", "apple_iap_review_screenshot"),
     )
     .order("desc")
     .first();
-  if (!file) return null;
+}
+
+async function screenshotSummary(
+  ctx: MutationCtx,
+  file: Doc<"files">,
+): Promise<CatalogPlan["appleReviewScreenshot"]> {
   const stored = await ctx.db.system.get(file.storageId);
   return stored ? { fileName: file.fileName, sha256: stored.sha256 } : null;
 }

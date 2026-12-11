@@ -1235,7 +1235,7 @@ function registerIapKitTools(
   registerTool(
     server,
     "apply_catalog",
-    "Create or update many products on both stores in one call. Each product lists its `platforms` and becomes one row per store; omitted fields keep their stored values and the catalog never deletes a product. dryRun defaults to true and returns the plan: changes, every validation error with its path, products the catalog omits, missing store setup, the current App Review screenshot, and alsoPushed: rows already waiting in IAPKit, including earlier removals, that a push of their store sends too. Show the whole plan, and set dryRun=false only after the user confirms it: that saves the products and pushes each set-up store with pending changes; poll the returned jobs with iapkit_sync_status. A push marked deduped joined one already running; push that store again with iapkit_sync_products once it finishes. App Store products must be priced in USD. Apple reviews no in-app purchase without an App Review screenshot; when none is uploaded, tell the user to add one in the dashboard or with `npx @hyodotdev/openiap kit catalog apply`.",
+    "Create or update many products on both stores in one call. Each product lists its `platforms` and becomes one row per store; omitted fields keep their stored values and the catalog never deletes a product. dryRun defaults to true and returns the plan: changes, every validation error with its path, products the catalog omits, missing store setup, the current App Review screenshot, and alsoPushed: rows already waiting in IAPKit that a push of their store sends too, such as earlier removals (a deleted App Store product id can never be reused). Show the whole plan, and set dryRun=false only after the user confirms it: that saves the products and pushes each set-up store with pending changes, skipping a store with alsoPushed rows unless pushPending is true, which only the user may decide. Poll the returned jobs with iapkit_sync_status. A push marked deduped joined one already running; push that store again with iapkit_sync_products once it finishes. App Store products must be priced in USD. Apple reviews no in-app purchase without an App Review screenshot; when none is uploaded, tell the user to add one in the dashboard or with `npx @hyodotdev/openiap kit catalog apply`.",
     {
       products: z
         .array(
@@ -1250,6 +1250,12 @@ function registerIapKitTools(
         .boolean()
         .optional()
         .describe("Defaults to true so the plan is reviewed first."),
+      pushPending: z
+        .boolean()
+        .optional()
+        .describe(
+          "Also push stores whose plan lists alsoPushed rows. Only when the user approved those rows.",
+        ),
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
@@ -1262,12 +1268,23 @@ function registerIapKitTools(
           dryRun: args.dryRun ?? true,
         });
         if (!plan.applied) return ok(plan);
-        const platforms = (["IOS", "Android"] as const).filter(
+        // This tool never uploads a screenshot, so those rows are not sent.
+        const pending = (platform: "IOS" | "Android") =>
+          plan.alsoPushed.filter(
+            (row) => row.platform === platform && !row.withNewScreenshot,
+          );
+        const candidates = (["IOS", "Android"] as const).filter(
           (platform) =>
             plan.storeSetupMissing[platform].length === 0 &&
             plan.changes.some(
               (change) => change.platform === platform && change.pendingPush,
             ),
+        );
+        const skipped = candidates
+          .filter((platform) => !args.pushPending && pending(platform).length)
+          .map((platform) => ({ platform, pending: pending(platform) }));
+        const platforms = candidates.filter(
+          (platform) => !skipped.some((entry) => entry.platform === platform),
         );
         // One store's refusal must not hide the other's job or the save.
         const pushes = await Promise.all(
@@ -1283,7 +1300,11 @@ function registerIapKitTools(
               ),
           ),
         );
-        return ok({ ...plan, pushes });
+        return ok({
+          ...plan,
+          pushes,
+          ...(skipped.length ? { skippedPushes: skipped } : {}),
+        });
       } catch (error) {
         return err(error, resolveApiKey(args, extra));
       }

@@ -1203,6 +1203,103 @@ describe("remote MCP HTTP server", () => {
     }
   });
 
+  it("holds a catalog push that would send other products unless pushPending", async () => {
+    const apiKey = "openiap-kit_sk_catalog";
+    const previousBaseUrl = process.env.IAPKIT_BASE_URL;
+    const syncs: string[] = [];
+    process.env.IAPKIT_BASE_URL = await startKitApi((req, res) => {
+      req.resume();
+      req.on("end", () => {
+        if (req.url !== "/v1/products/catalog") syncs.push(req.url ?? "");
+        res.writeHead(req.url === "/v1/products/catalog" ? 200 : 202, {
+          "content-type": "application/json",
+        });
+        res.end(
+          JSON.stringify(
+            req.url === "/v1/products/catalog"
+              ? {
+                  applied: true,
+                  changes: [
+                    {
+                      productId: "coins.100",
+                      platform: "IOS",
+                      action: "create",
+                      fields: [],
+                      pendingPush: true,
+                    },
+                  ],
+                  errors: [],
+                  notInCatalog: [],
+                  alsoPushed: [
+                    { productId: "gone", platform: "IOS", action: "delete" },
+                    // A chat never uploads a screenshot, so this is not sent.
+                    {
+                      productId: "ready",
+                      platform: "IOS",
+                      action: "submit",
+                      withNewScreenshot: true,
+                    },
+                  ],
+                  storeSetupMissing: { IOS: [], Android: [] },
+                  appleReviewScreenshot: null,
+                }
+              : { jobId: "job_ios", deduped: false },
+          ),
+        );
+      });
+    });
+
+    try {
+      const { baseUrl, sessionId } = await initializeMcpSession(apiKey);
+      const call = async (args: Record<string, unknown>) => {
+        const response = await postMcp(
+          baseUrl,
+          {
+            jsonrpc: "2.0",
+            id: 2,
+            method: "tools/call",
+            params: { name: "iapkit_apply_catalog", arguments: args },
+          },
+          sessionId,
+          { authorization: `Bearer ${apiKey}` },
+        );
+        const event = parseSseJson(await response.text());
+        return JSON.parse(event.result.content[0].text);
+      };
+      const products = [
+        {
+          productId: "coins.100",
+          platforms: ["IOS"],
+          type: "Consumable",
+          title: "100 Coins",
+        },
+      ];
+      const held = await call({ products, dryRun: false });
+      expect(held.pushes).toEqual([]);
+      expect(held.skippedPushes).toEqual([
+        {
+          platform: "IOS",
+          pending: [{ productId: "gone", platform: "IOS", action: "delete" }],
+        },
+      ]);
+      expect(syncs).toEqual([]);
+      const approved = await call({
+        products,
+        dryRun: false,
+        pushPending: true,
+      });
+      expect(approved.pushes).toEqual([
+        { platform: "IOS", jobId: "job_ios", deduped: false },
+      ]);
+      expect(syncs).toEqual([
+        "/v1/products/sync/ios?direction=push&dryRun=false",
+      ]);
+    } finally {
+      if (previousBaseUrl === undefined) delete process.env.IAPKIT_BASE_URL;
+      else process.env.IAPKIT_BASE_URL = previousBaseUrl;
+    }
+  });
+
   it("sets client payloads through the bearer-authenticated Kit API", async () => {
     const apiKey = "openiap-kit_sk_payload";
     const previousBaseUrl = process.env.IAPKIT_BASE_URL;

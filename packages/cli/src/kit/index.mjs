@@ -50,6 +50,7 @@ const special = new Set([
   "dry-run",
   "wait",
   "no-browser",
+  "push-pending",
   "help",
 ]);
 const values = new Set([
