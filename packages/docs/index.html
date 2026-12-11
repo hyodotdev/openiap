@@ -2,8 +2,20 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/webp" sizes="32x32" href="/favicon-32.webp" />
-    <link rel="icon" type="image/webp" sizes="16x16" href="/favicon-16.webp" />
+    <!-- Icons come from scripts/generate-icons.mjs, which also sets ?v=. -->
+    <link rel="icon" sizes="16x16 32x32 48x48" href="/favicon.ico?v=20e49960" />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="192x192"
+      href="/icon-192.png?v=20e49960"
+    />
+    <link
+      rel="apple-touch-icon"
+      sizes="180x180"
+      href="/apple-touch-icon.png?v=20e49960"
+    />
+    <link rel="manifest" href="/site.webmanifest?v=20e49960" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
     <!-- Applies the theme before first paint; DarkModeToggle saves it. -->
@@ -21,9 +33,6 @@
     </script>
 
     <!-- Route metadata and content are prerendered from the React pages. -->
-
-    <!-- Favicon variations -->
-    <link rel="apple-touch-icon" sizes="180x180" href="/logo.webp" />
 
     <!-- Optional plain-text references for coding assistants. -->
     <link

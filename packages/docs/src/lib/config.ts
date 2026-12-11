@@ -2,11 +2,11 @@
 // Logo Configuration
 // =============================================================================
 // Change the logo here for seasonal themes (e.g., Christmas, Halloween, etc.)
-// Default: '/logo.webp'
+// Default: '/symbol.webp' (logo.webp cropped to the artwork)
 // Christmas: '/openiap-santa.webp'
 // =============================================================================
 
-export const LOGO_PATH = '/logo.webp';
+export const LOGO_PATH = '/symbol.webp';
 
 // Seasonal logos (uncomment when needed)
 // export const LOGO_PATH = '/openiap-santa.webp'; // Christmas
