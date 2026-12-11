@@ -655,7 +655,10 @@ export const applyCatalog = mutation({
         `This project has more than ${MAX_CATALOG_PROJECT_ROWS} products; manage them one at a time.`,
       );
 
-    const { rows, errors } = planCatalog(args.products, existingRows);
+    const { rows, errors, notInCatalog, alsoPushed } = planCatalog(
+      args.products,
+      existingRows,
+    );
     const applied = args.dryRun === false && errors.length === 0;
     if (applied) {
       for (const row of rows) {
@@ -663,23 +666,13 @@ export const applyCatalog = mutation({
           await upsertProductRow(ctx, project, row.args);
       }
     }
-    const listed = new Set(
-      args.products.flatMap((product) =>
-        product.platforms.map((platform) => `${platform}:${product.productId}`),
-      ),
-    );
     const platforms = new Set(args.products.flatMap((p) => p.platforms));
     return {
       applied,
       changes: rows.map((row) => row.change),
       errors,
-      notInCatalog: existingRows
-        .filter(
-          (row) =>
-            row.state !== "Removed" &&
-            !listed.has(`${row.platform}:${row.productId}`),
-        )
-        .map((row) => ({ productId: row.productId, platform: row.platform })),
+      notInCatalog,
+      alsoPushed,
       storeSetupMissing: {
         IOS: platforms.has("IOS")
           ? await missingAppStoreSetup(ctx, project)
@@ -695,15 +688,14 @@ export const applyCatalog = mutation({
   },
 });
 
-// Names match `setup status`, so the CLI can point at the setting to fill.
+// What push sync needs before it calls the store; see resolveAscCredentials.
 async function missingAppStoreSetup(
   ctx: MutationCtx,
   project: Doc<"projects">,
 ): Promise<string[]> {
   const missing: string[] = [];
+  if (!project.iosBundleId) missing.push("iosBundleId");
   if (!project.iosAppAppleId) missing.push("iosAppAppleId");
-  if (!(project.iosAscIssuerId ?? project.iosAppStoreIssuerId))
-    missing.push("iosAppStoreIssuerId");
   if (!(project.iosAscKeyId ?? project.iosAppStoreKeyId))
     missing.push("iosAscKeyId");
   let hasKey = false;

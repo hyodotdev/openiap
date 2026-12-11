@@ -1087,7 +1087,7 @@ describe("remote MCP HTTP server", () => {
     }
   });
 
-  it("plans a catalog, then applies it and pushes only set-up stores", async () => {
+  it("plans a catalog, then applies it and reports each store's push", async () => {
     const apiKey = "openiap-kit_sk_catalog";
     const previousBaseUrl = process.env.IAPKIT_BASE_URL;
     const requests: Array<{ method?: string; url?: string; body: unknown }> =
@@ -1111,9 +1111,11 @@ describe("remote MCP HTTP server", () => {
         expect(req.headers.authorization).toBe(`Bearer ${apiKey}`);
         const body = raw ? JSON.parse(raw) : null;
         requests.push({ method: req.method, url: req.url, body });
-        res.writeHead(req.url === "/v1/products/catalog" ? 200 : 202, {
-          "content-type": "application/json",
-        });
+        const busy = req.url?.startsWith("/v1/products/sync/android");
+        res.writeHead(
+          req.url === "/v1/products/catalog" ? 200 : busy ? 400 : 202,
+          { "content-type": "application/json" },
+        );
         res.end(
           JSON.stringify(
             req.url === "/v1/products/catalog"
@@ -1128,13 +1130,20 @@ describe("remote MCP HTTP server", () => {
                   })),
                   errors: [],
                   notInCatalog: [],
-                  storeSetupMissing: {
-                    IOS: [],
-                    Android: ["googleServiceAccount"],
-                  },
+                  alsoPushed: [],
+                  storeSetupMissing: { IOS: [], Android: [] },
                   appleReviewScreenshot: null,
                 }
-              : { jobId: "job_ios", deduped: false },
+              : busy
+                ? {
+                    errors: [
+                      {
+                        code: "INVALID_INPUT",
+                        message: "A different sync is already running.",
+                      },
+                    ],
+                  }
+                : { jobId: "job_ios", deduped: false },
           ),
         );
       });
@@ -1164,13 +1173,29 @@ describe("remote MCP HTTP server", () => {
       const applied = await call({ products, dryRun: false });
       expect(applied.pushes).toEqual([
         { platform: "IOS", jobId: "job_ios", deduped: false },
+        {
+          platform: "Android",
+          error: expect.stringContaining("returned 400"),
+        },
       ]);
-      expect(
-        requests.map(({ method, url, body }) => [method, url, body]),
-      ).toEqual([
+      const calls = requests.map(({ method, url, body }) => [
+        method,
+        url,
+        body,
+      ]);
+      expect(calls.slice(0, 2)).toEqual([
         ["POST", "/v1/products/catalog", { products, dryRun: true }],
         ["POST", "/v1/products/catalog", { products, dryRun: false }],
-        ["POST", "/v1/products/sync/ios?direction=push&dryRun=false", null],
+      ]);
+      // The two stores push in parallel.
+      expect(
+        calls
+          .slice(2)
+          .map((call) => call[1])
+          .sort(),
+      ).toEqual([
+        "/v1/products/sync/android?direction=push&dryRun=false",
+        "/v1/products/sync/ios?direction=push&dryRun=false",
       ]);
     } finally {
       if (previousBaseUrl === undefined) delete process.env.IAPKIT_BASE_URL;

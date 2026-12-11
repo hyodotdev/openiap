@@ -9,6 +9,7 @@ import {
   productLocalizationsValidator,
   type ProductLocalization,
 } from "./localizations";
+import { isKitAuthored } from "./sync";
 import {
   normalizeProductRegions,
   productRegionsValidator,
@@ -74,6 +75,18 @@ export const catalogPlanValidator = v.object({
   notInCatalog: v.array(
     v.object({ productId: v.string(), platform: productPlatformValidator }),
   ),
+  // Rows outside the file that a push of their store sends too.
+  alsoPushed: v.array(
+    v.object({
+      productId: v.string(),
+      platform: productPlatformValidator,
+      action: v.union(
+        v.literal("create"),
+        v.literal("update"),
+        v.literal("delete"),
+      ),
+    }),
+  ),
   storeSetupMissing: v.object({
     IOS: v.array(v.string()),
     Android: v.array(v.string()),
@@ -121,7 +134,9 @@ const PRODUCT_ID_PATTERN: Record<Platform, RegExp> = {
 export function planCatalog(
   products: CatalogProduct[],
   existingRows: Doc<"products">[],
-): { rows: PlannedRow[]; errors: CatalogPlan["errors"] } {
+): Pick<CatalogPlan, "errors" | "notInCatalog" | "alsoPushed"> & {
+  rows: PlannedRow[];
+} {
   const errors: CatalogPlan["errors"] = [];
   const rows: PlannedRow[] = [];
   if (products.length === 0)
@@ -171,10 +186,10 @@ export function planCatalog(
     if (
       product.priceAmountMicros !== undefined &&
       (!Number.isSafeInteger(product.priceAmountMicros) ||
-        product.priceAmountMicros <= 0)
+        product.priceAmountMicros < 0)
     )
       fail(
-        "priceAmountMicros must be a positive whole number of micros (USD 9.99 is 9990000).",
+        "priceAmountMicros must be a whole number of micros (USD 9.99 is 9990000).",
         "priceAmountMicros",
       );
     if (product.currency !== undefined && !/^[A-Z]{3}$/.test(product.currency))
@@ -197,7 +212,33 @@ export function planCatalog(
       if (planned) rows.push(planned);
     }
   });
-  return { rows, errors };
+
+  const listed = new Set(
+    products.flatMap((product) =>
+      product.platforms.map((platform) => `${platform}:${product.productId}`),
+    ),
+  );
+  const others = existingRows.filter(
+    (row) => !listed.has(`${row.platform}:${row.productId}`),
+  );
+  return {
+    rows,
+    errors,
+    notInCatalog: others
+      .filter((row) => row.state !== "Removed")
+      .map(({ productId, platform }) => ({ productId, platform })),
+    alsoPushed: others
+      .filter(
+        (row) =>
+          isKitAuthored(row) &&
+          (row.state === "Draft" || (row.state === "Removed" && row.storeRef)),
+      )
+      .map(({ productId, platform, state, storeRef }) => ({
+        productId,
+        platform,
+        action: state === "Removed" ? "delete" : storeRef ? "update" : "create",
+      })),
+  };
 }
 
 function planRow(
@@ -236,8 +277,12 @@ function planRow(
 
   let localizations: ProductLocalization[] | undefined;
   try {
+    // A retyped row keeps its stored locales, which must fit the new limits.
     localizations = normalizeProductLocalizations(
-      product.localizations,
+      product.localizations ??
+        (existing && existing.type !== type
+          ? (existing.localizations ?? undefined)
+          : undefined),
       platform,
       type,
       existing?.baseLocale,
@@ -255,31 +300,37 @@ function planRow(
     }
   }
 
-  // Omitted fields keep the stored value, exactly as `upsertProduct` does.
-  const price = product.priceAmountMicros ?? existing?.priceAmountMicros;
-  const currency = product.currency ?? existing?.currency;
-  if (price === undefined || currency === undefined)
+  // Omitted fields keep the stored value, exactly as `upsertProduct` does,
+  // so only a new product must state its price and period.
+  if (!existing && product.priceAmountMicros === undefined)
     report("priceAmountMicros and currency are required.", "priceAmountMicros");
-  else if (platform === "IOS" && currency !== "USD")
+  if (platform === "IOS" && product.currency && product.currency !== "USD")
     report(
       "IAPKit sets App Store prices from a USD price point. Use currency USD.",
       "currency",
     );
-  if (type === "Subscription") {
-    if (!(product.billingPeriod ?? existing?.billingPeriod))
-      report("billingPeriod is required for subscriptions.", "billingPeriod");
-    if (
-      platform === "IOS" &&
-      !(
-        product.subscriptionGroupName ?? existing?.subscriptionGroupName
-      )?.trim()
-    )
-      report(
-        "subscriptionGroupName is required for iOS subscriptions. Reuse one name for tiers a user can switch between.",
-        "subscriptionGroupName",
-      );
-  }
-  if (existing?.storeRef && existing.type !== type)
+  if (type === "Subscription" && !existing && !product.billingPeriod)
+    report("billingPeriod is required for subscriptions.", "billingPeriod");
+  // `upsertProduct` requires the group on every iOS subscription write.
+  const subscriptionGroupName =
+    platform === "IOS" && type === "Subscription"
+      ? (
+          product.subscriptionGroupName ?? existing?.subscriptionGroupName
+        )?.trim()
+      : undefined;
+  if (platform === "IOS" && type === "Subscription" && !subscriptionGroupName)
+    report(
+      "subscriptionGroupName is required for iOS subscriptions. Reuse one name for tiers a user can switch between.",
+      "subscriptionGroupName",
+    );
+  // Play converts between one-time types (its pull imports them all as
+  // NonConsumable); no store turns a subscription into a one-time product.
+  if (
+    existing?.storeRef &&
+    existing.type !== type &&
+    (platform === "IOS" ||
+      (existing.type === "Subscription") !== (type === "Subscription"))
+  )
     report(
       `type cannot change from ${existing.type} after the product exists in the store.`,
       "type",
@@ -306,9 +357,7 @@ function planRow(
     ...(product.billingPeriod !== undefined
       ? { billingPeriod: product.billingPeriod }
       : {}),
-    ...(platform === "IOS" && product.subscriptionGroupName !== undefined
-      ? { subscriptionGroupName: product.subscriptionGroupName.trim() }
-      : {}),
+    ...(subscriptionGroupName ? { subscriptionGroupName } : {}),
     ...(platform === "IOS" && product.reviewNote !== undefined
       ? { reviewNote: product.reviewNote }
       : {}),
@@ -328,7 +377,9 @@ function planRow(
       platform,
       action,
       fields,
-      pendingPush: action !== "unchanged" || existing?.state === "Draft",
+      pendingPush:
+        action !== "unchanged" ||
+        (existing?.state === "Draft" && isKitAuthored(existing)),
     },
   };
 }
@@ -342,9 +393,16 @@ function changedFields(
     if (args[field] !== undefined && !sameValue(args[field], current))
       fields.push(field);
   };
+  // Stored text may carry whitespace the planner trimmed, and a blank
+  // description reads the same as none.
+  const text = (value: string | null | undefined) => value?.trim() ?? "";
+  const textDiffers = (field: "title" | "description", current?: string) => {
+    if (args[field] !== undefined && text(args[field]) !== text(current))
+      fields.push(field);
+  };
   differs("type", existing.type);
-  differs("title", existing.title);
-  differs("description", existing.description);
+  textDiffers("title", existing.title);
+  textDiffers("description", existing.description);
   if (args.localizations !== undefined) {
     let current: ProductLocalization[] = [];
     try {
@@ -371,7 +429,11 @@ function changedFields(
   differs("priceAmountMicros", existing.priceAmountMicros);
   differs("currency", existing.currency);
   differs("billingPeriod", existing.billingPeriod);
-  differs("subscriptionGroupName", existing.subscriptionGroupName ?? undefined);
+  if (
+    args.subscriptionGroupName !== undefined &&
+    args.subscriptionGroupName !== text(existing.subscriptionGroupName)
+  )
+    fields.push("subscriptionGroupName");
   differs("reviewNote", existing.reviewNote);
   return fields;
 }
@@ -390,6 +452,8 @@ function messageOf(error: unknown): string {
  * The catalog entries that recreate a project's rows. iOS and Android rows of
  * one product merge into one entry when everything they share is equal, with
  * Play's locale codes kept: planning maps `ko-KR` back to ASC's `ko`.
+ * Review notes can hold demo-account passwords, so a catalog never reads them
+ * back; an omitted note keeps the stored one.
  */
 export function exportCatalog(rows: Doc<"products">[]): CatalogProduct[] {
   const entries: CatalogProduct[] = [];
@@ -442,13 +506,10 @@ function entryFor(row: Doc<"products">): CatalogProduct {
     row.subscriptionGroupName
       ? { subscriptionGroupName: row.subscriptionGroupName }
       : {}),
-    ...(row.platform === "IOS" && row.reviewNote
-      ? { reviewNote: row.reviewNote }
-      : {}),
   };
 }
 
-const PLATFORM_FIELDS = ["regions", "subscriptionGroupName", "reviewNote"];
+const PLATFORM_FIELDS = ["regions", "subscriptionGroupName"];
 
 function sharedFields(entry: CatalogProduct): Record<string, unknown> {
   const fields: Record<string, unknown> = Object.fromEntries(

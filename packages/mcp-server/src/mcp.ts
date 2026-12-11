@@ -1235,7 +1235,7 @@ function registerIapKitTools(
   registerTool(
     server,
     "apply_catalog",
-    "Create or update many products on both stores in one call. Each product lists its `platforms` and becomes one row per store; omitted fields keep their stored values and products left out are never deleted. dryRun defaults to true and returns the plan: changes, every validation error with its path, products the catalog omits, missing store setup, and the current App Review screenshot. Show the plan, and set dryRun=false only after the user confirms it: that saves the products and pushes each set-up store with pending changes; poll the returned jobs with iapkit_sync_status. App Store products must be priced in USD. Apple reviews no in-app purchase without an App Review screenshot; when none is uploaded, tell the user to add one in the dashboard or with `npx @hyodotdev/openiap kit catalog apply`.",
+    "Create or update many products on both stores in one call. Each product lists its `platforms` and becomes one row per store; omitted fields keep their stored values and the catalog never deletes a product. dryRun defaults to true and returns the plan: changes, every validation error with its path, products the catalog omits, missing store setup, the current App Review screenshot, and alsoPushed: rows already waiting in IAPKit, including earlier removals, that a push of their store sends too. Show the whole plan, and set dryRun=false only after the user confirms it: that saves the products and pushes each set-up store with pending changes; poll the returned jobs with iapkit_sync_status. A push marked deduped joined one already running; push that store again with iapkit_sync_products once it finishes. App Store products must be priced in USD. Apple reviews no in-app purchase without an App Review screenshot; when none is uploaded, tell the user to add one in the dashboard or with `npx @hyodotdev/openiap kit catalog apply`.",
     {
       products: z
         .array(
@@ -1269,15 +1269,19 @@ function registerIapKitTools(
               (change) => change.platform === platform && change.pendingPush,
             ),
         );
+        // One store's refusal must not hide the other's job or the save.
         const pushes = await Promise.all(
-          platforms.map(async (platform) => ({
-            platform,
-            ...(await client.syncProducts({
-              platform,
-              direction: "push",
-              dryRun: false,
-            })),
-          })),
+          platforms.map((platform) =>
+            client
+              .syncProducts({ platform, direction: "push", dryRun: false })
+              .then(
+                (job) => ({ platform, ...job }),
+                (error: unknown) => ({
+                  platform,
+                  error: stringifyError(error, client.apiKey),
+                }),
+              ),
+          ),
         );
         return ok({ ...plan, pushes });
       } catch (error) {

@@ -363,6 +363,11 @@ export interface KitCatalogPlan {
   }>;
   errors: Array<{ path: string; message: string }>;
   notInCatalog: Array<{ productId: string; platform: KitCatalogPlatform }>;
+  alsoPushed: Array<{
+    productId: string;
+    platform: KitCatalogPlatform;
+    action: "create" | "update" | "delete";
+  }>;
   storeSetupMissing: Record<KitCatalogPlatform, string[]>;
   appleReviewScreenshot: { fileName: string; sha256: string } | null;
 }

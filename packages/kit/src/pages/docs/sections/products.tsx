@@ -164,8 +164,18 @@ npx @hyodotdev/openiap kit catalog apply --yes`}
         </li>
         <li>
           A field you leave out keeps its stored value, and a product missing
-          from the file is listed as kept, never deleted. Remove products in the
-          dashboard.
+          from the file is listed as kept; the catalog never deletes one. Remove
+          products in the dashboard.
+        </li>
+        <li>
+          A store push sends every product waiting in IAPKit, not only the
+          file&apos;s, including products removed in the dashboard and not yet
+          pushed. The preview lists them before you apply.
+        </li>
+        <li>
+          Review notes can hold demo-account passwords, so{" "}
+          <code>catalog pull</code> leaves them out; a product without{" "}
+          <code>reviewNote</code> keeps its stored note.
         </li>
         <li>
           IAPKit sets App Store prices from a USD price point, so products on

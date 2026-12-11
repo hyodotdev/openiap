@@ -78,3 +78,57 @@ export function commandSchema(operation) {
     ],
   };
 }
+
+/** Every place `value` breaks `schema` (from `jsonSchema`), with its path. */
+export function schemaErrors(value, schema, path) {
+  const fail = (message) => [{ path, message }];
+  if (Object.hasOwn(schema, "const"))
+    return value === schema.const
+      ? []
+      : fail(`must be ${JSON.stringify(schema.const)}`);
+  if (schema.anyOf) {
+    if (
+      schema.anyOf.some((option) => !schemaErrors(value, option, path).length)
+    )
+      return [];
+    const choices = schema.anyOf.map((option) => JSON.stringify(option.const));
+    return fail(
+      schema.anyOf.every((option) => Object.hasOwn(option, "const"))
+        ? `must be one of ${choices.join(", ")}`
+        : "has an unsupported value",
+    );
+  }
+  if (schema.type === "array")
+    return Array.isArray(value)
+      ? value.flatMap((item, index) =>
+          schemaErrors(item, schema.items, `${path}[${index}]`),
+        )
+      : fail("must be an array");
+  if (schema.type === "object") {
+    if (typeof value !== "object" || value === null || Array.isArray(value))
+      return fail("must be an object");
+    const missing = (schema.required ?? [])
+      .filter((key) => !Object.hasOwn(value, key))
+      .map((key) => ({ path: `${path}.${key}`, message: "is required" }));
+    return missing.concat(
+      Object.entries(value).flatMap(([key, item]) => {
+        const field = Object.hasOwn(schema.properties ?? {}, key)
+          ? schema.properties[key]
+          : schema.additionalProperties;
+        if (field === false)
+          return [{ path: `${path}.${key}`, message: "is not a known field" }];
+        return field === undefined || field === true
+          ? []
+          : schemaErrors(item, field, `${path}.${key}`);
+      }),
+    );
+  }
+  if (schema.type === "null") return value === null ? [] : fail("must be null");
+  if (schema.type === "number")
+    return typeof value === "number" && Number.isFinite(value)
+      ? []
+      : fail("must be a number");
+  return !schema.type || typeof value === schema.type
+    ? []
+    : fail(`must be a ${schema.type}`);
+}

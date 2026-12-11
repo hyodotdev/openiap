@@ -72,6 +72,17 @@ export function playOfferPhaseId(
   return `${basePlanId}/${offerId}#${phaseIndex}`;
 }
 
+/**
+ * Push acts only on kit-authored rows. Store-imported rows are cache state,
+ * not an operator's instruction; legacy rows without `origin` count only
+ * before they have a storeRef.
+ */
+export function isKitAuthored(
+  row: Pick<Doc<"products">, "origin" | "storeRef">,
+): boolean {
+  return row.origin === "kit" || row.storeRef === undefined;
+}
+
 export function isSafePriceAmountMicros(value: number | undefined): boolean {
   return value === undefined || (Number.isSafeInteger(value) && value >= 0);
 }
@@ -397,11 +408,9 @@ export const listDraftIosProducts = internalQuery({
               (args.reviewScreenshotFileId === undefined ||
                 row.lastAppleReviewScreenshotFileId !==
                   args.reviewScreenshotFileId))) &&
-          // Skip store-imported rows: ASC states like PREPARE_FOR_SUBMISSION
-          // map to Draft and would be re-pushed every sync. Legacy rows without
-          // `origin` pass only without a storeRef; partial kit creates keep
-          // `origin: "kit"`.
-          (row.origin === "kit" || row.storeRef === undefined),
+          // ASC states like PREPARE_FOR_SUBMISSION map store rows to Draft;
+          // they would be re-pushed every sync.
+          isKitAuthored(row),
       )
       .sort((left, right) => {
         // Resume legacy Ready rows first, then use productId for deterministic
@@ -471,12 +480,7 @@ export const listDraftAndroidProducts = internalQuery({
     // As for iOS: Draft rows with or without a storeRef; play.ts patches
     // existing ones.
     return all
-      .filter(
-        (row) =>
-          row.state === "Draft" &&
-          // Same store-import filter as the iOS query.
-          (row.origin === "kit" || row.storeRef === undefined),
-      )
+      .filter((row) => row.state === "Draft" && isKitAuthored(row))
       .map((row) => ({
         productId: row.productId,
         platform: row.platform,
@@ -519,14 +523,7 @@ function removedProductsForPush(rows: Doc<"products">[]): Array<{
   storeRef?: string;
 }> {
   return rows
-    .filter(
-      (row) =>
-        row.state === "Removed" &&
-        // Only push deletes that were authored in kit. Store-imported
-        // removed/draft-ish rows are cache state, not an operator's
-        // instruction to delete upstream resources.
-        (row.origin === "kit" || row.storeRef === undefined),
-    )
+    .filter((row) => row.state === "Removed" && isKitAuthored(row))
     .map((row) => ({
       productId: row.productId,
       platform: row.platform,

@@ -219,7 +219,7 @@ describe("productsRoutes", () => {
       errors: [
         {
           code: "INVALID_INPUT",
-          message: "Catalog field .products[0].type has an invalid value",
+          message: "Catalog field products[0].type has an invalid value",
         },
       ],
     });

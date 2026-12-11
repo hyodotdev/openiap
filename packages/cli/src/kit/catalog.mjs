@@ -5,6 +5,7 @@ import { KitError } from "./client.mjs";
 import { readLocalFile } from "./files.mjs";
 import { uploadFile } from "./upload.mjs";
 import { waitForSyncJob } from "./sync.mjs";
+import { commandSchema, schemaErrors } from "./schema.mjs";
 
 export const DEFAULT_CATALOG_FILE = "openiap.catalog.json";
 const PLATFORMS = ["IOS", "Android"];
@@ -39,8 +40,16 @@ async function readCatalog(file) {
       "INVALID_INPUT",
       `Unknown catalog field: ${unknown.join(", ")}. Use project, apple and products.`,
     );
-  if (!Array.isArray(catalog.products))
-    throw new KitError("INVALID_INPUT", `${file} needs a products array.`);
+  // Shape mistakes get paths here; the server reports the rest the same way.
+  const save = JSON.parse(
+    await readFile(new URL("./operations.json", import.meta.url), "utf8"),
+  ).find((operation) => operation.command === "catalog save");
+  const errors = schemaErrors(
+    catalog.products,
+    commandSchema(save).inputSchema.properties.products,
+    "products",
+  );
+  if (errors.length) throw invalidCatalog(file, errors);
   if (
     catalog.apple !== undefined &&
     (typeof catalog.apple !== "object" ||
@@ -71,14 +80,14 @@ export async function applyCatalog(client, args, options) {
     );
 
   const plan = withPrices(await run(false, true), catalog);
-  if (plan.errors.length)
-    throw new KitError(
-      "INVALID_CATALOG",
-      `${file} has ${plan.errors.length} problem${plan.errors.length === 1 ? "" : "s"}. Fix them, or paste them into your AI chat with the file.`,
-      { details: { errors: plan.errors } },
-    );
+  if (plan.errors.length) throw invalidCatalog(file, plan.errors);
 
   const screenshot = await planScreenshot(file, catalog, plan);
+  if (screenshot.action === "unreadable" && options.yes)
+    throw new KitError(
+      "INVALID_INPUT",
+      `Nothing was changed. ${screenshot.problem}`,
+    );
   const push = PLATFORMS.filter(
     (platform) =>
       plan.changes.some(
@@ -119,30 +128,20 @@ export async function applyCatalog(client, args, options) {
       "The catalog changed on the server while it was applied. Run catalog apply again.",
       { details: { errors: saved.errors } },
     );
+  const timeout = Number(options.timeout ?? 300);
   const jobs = await Promise.all(
     push
       .filter(({ missing }) => missing.length === 0)
-      .map(async ({ platform }) => {
-        const { jobId } = await client.run(
-          "sync products",
-          { projectId, platform, direction: "push", dryRun: false },
-          true,
-        );
-        const job = await waitForSyncJob(
-          client,
-          projectId,
-          jobId,
-          Number(options.timeout ?? 300),
-        );
-        return {
+      .map(({ platform }) =>
+        pushStore(client, projectId, platform, timeout).catch((error) => ({
           platform,
-          jobId,
-          status: job.status,
-          failures: job.result?.failures ?? [],
-          manualActions: job.result?.manualActions ?? [],
-          ...(job.error ? { error: job.error } : {}),
-        };
-      }),
+          ...(error.jobId ? { jobId: error.jobId } : {}),
+          status: error.code === "WAIT_TIMEOUT" ? "running" : "not started",
+          failures: [],
+          manualActions: [],
+          error: error.message,
+        })),
+      ),
   );
   const done = {
     ...result,
@@ -165,6 +164,38 @@ export async function applyCatalog(client, args, options) {
   return done;
 }
 
+async function pushStore(client, projectId, platform, timeout) {
+  const enqueue = () =>
+    client.run(
+      "sync products",
+      { projectId, platform, direction: "push", dryRun: false },
+      true,
+    );
+  let { jobId, deduped } = await enqueue();
+  // A push already running may have read its rows before this save.
+  if (deduped) {
+    await waitForSyncJob(client, projectId, jobId, timeout);
+    ({ jobId } = await enqueue());
+  }
+  const job = await waitForSyncJob(client, projectId, jobId, timeout);
+  return {
+    platform,
+    jobId,
+    status: job.status,
+    failures: job.result?.failures ?? [],
+    manualActions: job.result?.manualActions ?? [],
+    ...(job.error ? { error: job.error } : {}),
+  };
+}
+
+function invalidCatalog(file, errors) {
+  return new KitError(
+    "INVALID_CATALOG",
+    `${file} has ${errors.length} problem${errors.length === 1 ? "" : "s"}. Fix them, or paste them into your AI chat with the file.`,
+    { details: { errors } },
+  );
+}
+
 async function planScreenshot(file, catalog, plan) {
   const current = plan.appleReviewScreenshot;
   const onIos = plan.changes.some((change) => change.platform === "IOS");
@@ -172,7 +203,23 @@ async function planScreenshot(file, catalog, plan) {
   if (typeof relative !== "string" || !relative)
     return { action: current ? "keep" : onIos ? "missing" : "none" };
   const resolved = path.resolve(path.dirname(file), relative);
-  const content = await readLocalFile(resolved, 10 * 1024 * 1024);
+  const unreadable = (problem) => ({
+    action: "unreadable",
+    source: relative,
+    problem,
+  });
+  if (!/\.(png|jpe?g)$/i.test(relative))
+    return unreadable(`${relative} must be a PNG or JPEG file.`);
+  let content;
+  try {
+    content = await readLocalFile(resolved, 10 * 1024 * 1024);
+  } catch (error) {
+    return unreadable(
+      error.code === "INPUT_TOO_LARGE"
+        ? `${relative} is larger than 10 MB.`
+        : `${relative} was not found. Save a screenshot of your purchase screen there.`,
+    );
+  }
   const digest = createHash("sha256").update(content);
   const hashes = [digest.copy().digest("base64"), digest.digest("hex")];
   return {
@@ -222,10 +269,31 @@ export function renderCatalogApply(result) {
       `  ${symbol[change.action]} ${change.productId.padEnd(width)}  ${change.platform.padEnd(7)}  ${detail}  ${change.price ?? ""}`.trimEnd(),
     );
   }
-  for (const row of result.plan.notInCatalog)
+  // A push sends every row waiting in IAPKit, not only the file's.
+  const pushed = new Set(
+    result.push
+      .filter(({ missing }) => missing.length === 0)
+      .map(({ platform }) => platform),
+  );
+  const sent = (row) =>
+    pushed.has(row.platform)
+      ? result.plan.alsoPushed.find(
+          (other) =>
+            other.productId === row.productId &&
+            other.platform === row.platform,
+        )
+      : undefined;
+  for (const row of result.plan.notInCatalog) {
+    const also = sent(row);
     lines.push(
-      `  · ${row.productId.padEnd(width)}  ${row.platform.padEnd(7)}  not in the file, kept`,
+      `  · ${row.productId.padEnd(width)}  ${row.platform.padEnd(7)}  not in the file, kept${also ? `; waiting in IAPKit, so the push sends it too (${also.action})` : ""}`,
     );
+  }
+  for (const row of result.plan.alsoPushed)
+    if (row.action === "delete" && pushed.has(row.platform))
+      lines.push(
+        `  ! ${row.productId.padEnd(width)}  ${row.platform.padEnd(7)}  removed in IAPKit earlier; the push deletes it from ${STORE[row.platform]}`,
+      );
   lines.push("");
   const screenshot = {
     upload: `Apple review screenshot: ${result.screenshot.source} ${result.applied ? "uploaded" : "will be uploaded"}.`,
@@ -233,6 +301,7 @@ export function renderCatalogApply(result) {
     keep: "Apple review screenshot: keeping the uploaded one.",
     missing:
       'Apple review screenshot: none. Add "apple": { "reviewScreenshot": "./iap-review.png" }; Apple reviews no in-app purchase without one.',
+    unreadable: `Apple review screenshot: ${result.screenshot.problem}`,
   }[result.screenshot.action];
   if (screenshot) lines.push(screenshot);
   for (const { platform, missing } of result.push) {
@@ -245,7 +314,7 @@ export function renderCatalogApply(result) {
   }
   for (const job of result.jobs ?? []) {
     lines.push(
-      `${STORE[job.platform]}: push ${job.status} (job ${job.jobId}).`,
+      `${STORE[job.platform]}: push ${job.status}${job.jobId ? ` (job ${job.jobId})` : ""}.`,
     );
     for (const failure of job.failures)
       lines.push(`  ✗ ${failure.productId}: ${failure.reason}`);

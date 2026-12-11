@@ -1048,8 +1048,9 @@ function Releases() {
               prices from a USD price point. Google Play converts any currency.
             </li>
             <li>
-              Fields left out of the file keep their stored values, and products
-              missing from it are never deleted.
+              Fields left out of the file keep their stored values, and the
+              catalog never deletes a product. The preview also lists products
+              already waiting in IAPKit that a store push sends.
             </li>
           </ul>
           <p>

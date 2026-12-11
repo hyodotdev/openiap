@@ -7,7 +7,7 @@ import { kitClient, KitError } from "./client.mjs";
 import { normalizeOrigin, saveSession, removeSession } from "./session.mjs";
 import { localCommands } from "./local-commands.mjs";
 import { uploadFile } from "./upload.mjs";
-import { commandSchema } from "./schema.mjs";
+import { commandSchema, schemaErrors } from "./schema.mjs";
 import { requiresConfirmation } from "./effects.mjs";
 import { redactStoreEvidence } from "./output.mjs";
 import {
@@ -260,35 +260,6 @@ async function login(client, origin, args, options) {
   );
 }
 
-function matchesSchema(value, schema) {
-  if (Object.hasOwn(schema, "const")) return value === schema.const;
-  if (schema.anyOf)
-    return schema.anyOf.some((option) => matchesSchema(value, option));
-  if (schema.type === "array")
-    return (
-      Array.isArray(value) &&
-      value.every((item) => matchesSchema(item, schema.items))
-    );
-  if (schema.type === "object") {
-    if (typeof value !== "object" || value === null || Array.isArray(value))
-      return false;
-    if (schema.required?.some((key) => !Object.hasOwn(value, key)))
-      return false;
-    return Object.entries(value).every(([key, item]) => {
-      const field = Object.hasOwn(schema.properties ?? {}, key)
-        ? schema.properties[key]
-        : schema.additionalProperties;
-      return field === undefined || field === true
-        ? true
-        : field !== false && matchesSchema(item, field);
-    });
-  }
-  if (schema.type === "null") return value === null;
-  if (schema.type === "number")
-    return typeof value === "number" && Number.isFinite(value);
-  return !schema.type || typeof value === schema.type;
-}
-
 function validate(operation, args) {
   const schema = commandSchema(operation).inputSchema;
   for (const name of schema.required) {
@@ -306,7 +277,7 @@ function validate(operation, args) {
       : undefined;
     if (!field)
       throw new KitError("INVALID_INPUT", `Unknown input field: ${key}`);
-    if (!matchesSchema(args[key], field)) {
+    if (schemaErrors(args[key], field, key).length) {
       const expected = field.anyOf?.every((option) =>
         Object.hasOwn(option, "const"),
       )

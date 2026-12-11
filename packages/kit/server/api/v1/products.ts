@@ -9,6 +9,7 @@ import {
 } from "../../../convex/products/clientPayloadHttp";
 
 import { Hono, type Context, type Next } from "hono";
+import type { FunctionArgs } from "convex/server";
 import { ConvexError } from "convex/values";
 
 import { api } from "@/convex";
@@ -41,6 +42,10 @@ const MAX_PRODUCT_ID_LENGTH = 256;
 const MAX_SYNC_JOB_ID_LENGTH = 256;
 const MAX_PRODUCT_BODY_BYTES = 64 * 1024;
 const MAX_CATALOG_BODY_BYTES = 512 * 1024;
+// Convex validates the shape; this only names it for the call.
+type CatalogProducts = FunctionArgs<
+  typeof api.products.mutation.applyCatalog
+>["products"];
 // A decoded 16 KiB text payload can expand beyond 64 KiB when JSON escaping
 // control characters. Keep the envelope bounded while allowing every payload
 // accepted by Convex to traverse the REST route.
@@ -241,7 +246,7 @@ products.post(
       return c.json(
         await client.mutation(api.products.mutation.applyCatalog, {
           apiKey: c.var.apiKey,
-          products: body.products as never,
+          products: body.products as CatalogProducts,
           dryRun,
         }),
       );
@@ -1276,14 +1281,15 @@ function invalidInput(c: Context, message: string) {
   return c.json({ errors: [{ code: "INVALID_INPUT", message }] }, 400);
 }
 
-// Convex names the failing field of a shape mismatch, e.g. `.products[0].type`.
+// Convex names the failing field of a shape mismatch, e.g. `.products[0].type`;
+// the path is reported as the plan reports it, `products[0].type`.
 function argumentValidationPath(error: unknown): string | null {
   if (
     !(error instanceof Error) ||
     !error.message.includes("ArgumentValidationError")
   )
     return null;
-  return /Path: (\S+)/.exec(error.message)?.[1] ?? "products";
+  return /Path: \.?(\S+)/.exec(error.message)?.[1] ?? "products";
 }
 
 function payloadTooLarge(c: Context) {

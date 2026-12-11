@@ -24,7 +24,7 @@ Each entry in `products` has these fields:
 - `priceAmountMicros` and `currency`: the price in millionths of the currency unit, so USD 9.99 is `9990000`. A product on IOS must use `USD`: IAPKit sets the App Store price from a USD amount, which must be one of Apple's price points, such as 0.99, 1.99, 4.99 or 9.99. If I gave a price in another currency, tell me which USD price you chose. A product only on Android may use any currency; Google Play converts it for other countries.
 - `billingPeriod` (subscriptions only): `"P1W"`, `"P1M"`, `"P2M"`, `"P3M"`, `"P6M"` or `"P1Y"`.
 - `subscriptionGroupName` (subscriptions on IOS): the same name, such as `"Pro"`, for every subscription a user can switch between.
-- `localizations` (optional): more listing languages, such as `[{ "locale": "ko-KR", "title": "프로 월간", "description": "모든 기능 이용" }]`. `title` and `description` above are the en-US listing, so never add `en-US` here. Each localization follows the same length limits.
+- `localizations` (optional): more listing languages, such as `[{ "locale": "ko-KR", "title": "프로 월간", "description": "모든 기능 이용" }]`. `title` and `description` above are the main listing, in en-US for a new product, so never repeat that language here. Each localization follows the same length limits.
 - `regions` (optional, one-time products on Android only): two-letter country codes such as `["US", "KR"]`, or `"all"`. Leave it out to sell everywhere.
 - `reviewNote` (optional, IOS only): a note telling Apple's reviewer how to reach the purchase.
 
@@ -45,7 +45,11 @@ Example for "Pro monthly at $9.99 and yearly at $99.99 on both stores, plus 100 
       "billingPeriod": "P1M",
       "subscriptionGroupName": "Pro",
       "localizations": [
-        { "locale": "ko-KR", "title": "프로 월간", "description": "모든 기능, 매월 결제" }
+        {
+          "locale": "ko-KR",
+          "title": "프로 월간",
+          "description": "모든 기능, 매월 결제"
+        }
       ]
     },
     {
@@ -59,7 +63,11 @@ Example for "Pro monthly at $9.99 and yearly at $99.99 on both stores, plus 100 
       "billingPeriod": "P1Y",
       "subscriptionGroupName": "Pro",
       "localizations": [
-        { "locale": "ko-KR", "title": "프로 연간", "description": "모든 기능, 매년 결제" }
+        {
+          "locale": "ko-KR",
+          "title": "프로 연간",
+          "description": "모든 기능, 매년 결제"
+        }
       ]
     },
     {

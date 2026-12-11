@@ -32,6 +32,7 @@ let verificationUrl;
 let syncConflict = false;
 let syncJob = { status: "succeeded" };
 let catalogPlan;
+let dedupeNextSync = false;
 const purchase = {
   _id: "purchase-a",
   productId: "premium",
@@ -162,8 +163,10 @@ before(async () => {
       data = [{ _id: "org-a" }, { _id: "org-b" }];
     else if (body.command === "projects list")
       data = [{ _id: `${body.args.organizationId}-project` }];
-    else if (body.command === "sync products") data = { jobId: "job-a" };
-    else if (body.command === "catalog save")
+    else if (body.command === "sync products") {
+      data = { jobId: "job-a", deduped: dedupeNextSync };
+      dedupeNextSync = false;
+    } else if (body.command === "catalog save")
       data = { ...catalogPlan, applied: body.args.dryRun === false };
     else if (body.command === "catalog pull")
       data = { products: [{ productId: "coins.100", platforms: ["IOS"] }] };
@@ -1162,6 +1165,7 @@ const freshPlan = () => ({
   })),
   errors: [],
   notInCatalog: [{ productId: "legacy", platform: "IOS" }],
+  alsoPushed: [],
   storeSetupMissing: { IOS: [], Android: [] },
   appleReviewScreenshot: null,
 });
@@ -1404,6 +1408,146 @@ test("catalog save is a dry run unless --apply --yes", async () => {
     [
       [true, false],
       [false, true],
+    ],
+  );
+});
+
+test("catalog apply reports shape mistakes with paths before any request", async () => {
+  await saveSession(origin, tokens());
+  const count = requests.length;
+  const file = await catalogFile({
+    project: "p",
+    products: [
+      { ...catalogProducts[0], type: "subscription", notes: "x" },
+      { productId: "coins", platforms: ["ios"], priceAmountMicros: "0.99" },
+    ],
+  });
+  const result = await run(["catalog", "apply", "--file", file]);
+  assert.equal(result.status, 1);
+  for (const line of [
+    /products\[0\]\.type: must be one of "Subscription", "NonConsumable", "Consumable"/,
+    /products\[0\]\.notes: is not a known field/,
+    /products\[1\]\.type: is required/,
+    /products\[1\]\.title: is required/,
+    /products\[1\]\.platforms\[0\]: must be one of "IOS", "Android"/,
+    /products\[1\]\.priceAmountMicros: must be a number/,
+  ])
+    assert.match(result.stderr, line);
+  assert.equal(requests.length, count);
+});
+
+test("catalog apply previews a missing screenshot but will not apply without it", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = freshPlan();
+  const file = await catalogFile({
+    project: "p",
+    apple: { reviewScreenshot: "./missing.png" },
+    products: catalogProducts,
+  });
+  const preview = await run(["catalog", "apply", "--file", file]);
+  assert.equal(preview.status, 0, preview.stderr);
+  assert.match(preview.stdout, /\.\/missing\.png was not found/);
+  const count = requests.length;
+  const applied = await run(["catalog", "apply", "--file", file, "--yes"]);
+  assert.equal(applied.status, 1);
+  assert.match(
+    applied.stderr,
+    /Nothing was changed\. \.\/missing\.png was not found/,
+  );
+  assert.deepEqual(
+    requests.slice(count).map((r) => r.body.args.dryRun),
+    [true],
+  );
+});
+
+test("catalog apply shows what a push sends besides the file", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = {
+    ...freshPlan(),
+    notInCatalog: [{ productId: "draft.one", platform: "IOS" }],
+    alsoPushed: [
+      { productId: "draft.one", platform: "IOS", action: "create" },
+      { productId: "gone", platform: "IOS", action: "delete" },
+      { productId: "gone.android", platform: "Android", action: "delete" },
+    ],
+    storeSetupMissing: { IOS: [], Android: ["googleServiceAccount"] },
+  };
+  const file = await catalogFile({ project: "p", products: catalogProducts });
+  const result = await run(["catalog", "apply", "--file", file]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(
+    result.stdout,
+    /draft\.one +IOS +not in the file, kept; waiting in IAPKit, so the push sends it too \(create\)/,
+  );
+  assert.match(
+    result.stdout,
+    /! gone +IOS +removed in IAPKit earlier; the push deletes it from App Store/,
+  );
+  // Google Play is not pushed, so nothing is deleted there.
+  assert.doesNotMatch(result.stdout, /gone\.android/);
+});
+
+test("catalog apply reports each store push even when one cannot start", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = freshPlan();
+  syncConflict = true;
+  try {
+    const file = await catalogFile({ project: "p", products: catalogProducts });
+    const result = await run([
+      "catalog",
+      "apply",
+      "--file",
+      file,
+      "--yes",
+      "--json",
+    ]);
+    assert.equal(result.status, 1);
+    const error = JSON.parse(result.stdout).error;
+    assert.equal(error.code, "JOB_FAILED");
+    assert.equal(error.details.applied, true);
+    assert.deepEqual(
+      error.details.jobs.map((job) => [job.platform, job.status]),
+      [
+        ["IOS", "not started"],
+        ["Android", "not started"],
+      ],
+    );
+    assert.match(
+      error.details.jobs[0].error,
+      /different sync is already running/,
+    );
+  } finally {
+    syncConflict = false;
+  }
+});
+
+test("catalog apply pushes again after waiting for a push that was already running", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = {
+    ...freshPlan(),
+    changes: freshPlan().changes.filter((change) => change.platform === "IOS"),
+  };
+  dedupeNextSync = true;
+  const file = await catalogFile({ project: "p", products: catalogProducts });
+  const count = requests.length;
+  const result = await run([
+    "catalog",
+    "apply",
+    "--file",
+    file,
+    "--yes",
+    "--json",
+  ]);
+  assert.equal(result.status, 0, result.stdout);
+  assert.deepEqual(
+    requests.slice(count).map((r) => r.body.command),
+    [
+      "catalog save",
+      "catalog save",
+      "sync products",
+      "sync status",
+      "sync products",
+      "sync status",
     ],
   );
 });

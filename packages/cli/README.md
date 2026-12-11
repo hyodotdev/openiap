@@ -153,8 +153,10 @@ it changed, saves the products, pushes each store with pending changes, and
 waits up to `--timeout` seconds (default 300). It exits with `INVALID_CATALOG`,
 `JOB_FAILED` or `STORE_SETUP_MISSING` when something is left to fix.
 
-Fields you leave out keep their stored values, and products missing from the
-file are never deleted. Products on iOS use USD, because IAPKit sets App Store
+Fields you leave out keep their stored values, and the catalog never deletes a
+product. A store push also sends products already waiting in IAPKit, including
+removals made in the dashboard; the preview lists them. `catalog pull` leaves
+review notes out, and a product without `reviewNote` keeps its stored note. Products on iOS use USD, because IAPKit sets App Store
 prices from a USD price point. `catalog pull --project PROJECT_ID` prints the
 current catalog as a file to start from. `catalog save` is the IAPKit-only step
 without a screenshot or store push; like `sync products`, it previews unless

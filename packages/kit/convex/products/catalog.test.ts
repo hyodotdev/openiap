@@ -121,6 +121,144 @@ describe("planCatalog", () => {
     const { rows, errors } = planCatalog([bare], [existing]);
     expect(errors).toEqual([]);
     expect(rows[0].change).toMatchObject({ action: "unchanged", fields: [] });
+    // A changed row carries the stored group, which upsertProduct requires.
+    const retitled = planCatalog([{ ...bare, title: "Pro 2" }], [existing]);
+    expect(retitled.rows[0].change.fields).toEqual(["title"]);
+    expect(retitled.rows[0].args.subscriptionGroupName).toBe("Pro");
+    // A pulled row may have no price, or a free one.
+    const android = { ...coins, platforms: ["Android" as const] };
+    const unpriced = row({
+      productId: "coins.100",
+      platform: "Android",
+      type: "Consumable",
+      title: "100 Coins",
+    });
+    const { priceAmountMicros: _p, currency: _c, ...noPrice } = android;
+    expect(planCatalog([noPrice], [unpriced]).errors).toEqual([]);
+    expect(
+      planCatalog([{ ...android, priceAmountMicros: 0 }], [unpriced]).errors,
+    ).toEqual([]);
+  });
+
+  it("ignores whitespace the store kept and treats a blank description as none", () => {
+    const stored = row({
+      productId: "coins.100",
+      platform: "Android",
+      type: "Consumable",
+      title: "100 Coins ",
+      priceAmountMicros: 990_000,
+      currency: "USD",
+    });
+    const android: CatalogProduct = {
+      productId: "coins.100",
+      platforms: ["Android"],
+      type: "Consumable",
+      title: "100 Coins",
+      description: "",
+    };
+    expect(planCatalog([android], [stored]).rows[0].change.action).toBe(
+      "unchanged",
+    );
+  });
+
+  it("allows Play one-time type fixes but no change a store refuses", () => {
+    const stored = row({
+      productId: "coins.100",
+      platform: "Android",
+      type: "NonConsumable",
+      title: "100 Coins",
+      storeRef: "coins.100",
+    });
+    const plan = (type: CatalogProduct["type"], platform: "IOS" | "Android") =>
+      planCatalog(
+        [
+          {
+            productId: "coins.100",
+            platforms: [platform],
+            type,
+            title: "100 Coins",
+            ...(type === "Subscription"
+              ? { billingPeriod: "P1M" as const, subscriptionGroupName: "G" }
+              : {}),
+          },
+        ],
+        [{ ...stored, platform }],
+      ).errors.map((e) => e.path);
+    // Play's pull imports every one-time product as NonConsumable.
+    expect(plan("Consumable", "Android")).toEqual([]);
+    expect(plan("Subscription", "Android")).toEqual(["products[0].type"]);
+    expect(plan("Consumable", "IOS")).toEqual(["products[0].type"]);
+  });
+
+  it("checks stored locales against the limits of a new type", () => {
+    const stored = row({
+      productId: "pro",
+      platform: "Android",
+      type: "Subscription",
+      title: "Pro",
+      localizations: [{ locale: "ko-KR", title: "가".repeat(70) }],
+    });
+    expect(
+      planCatalog(
+        [
+          {
+            productId: "pro",
+            platforms: ["Android"],
+            type: "Consumable",
+            title: "Pro",
+            priceAmountMicros: 990_000,
+            currency: "USD",
+          },
+        ],
+        [stored],
+      ).errors.map((e) => e.path),
+    ).toEqual(["products[0].localizations"]);
+  });
+
+  it("lists the rows outside the file that a push would also send", () => {
+    const outside = (fields: Partial<Doc<"products">>) =>
+      row({ productId: "other", platform: "Android", ...fields });
+    const { alsoPushed, notInCatalog } = planCatalog(
+      [coins],
+      [
+        outside({ productId: "new", state: "Draft", origin: "kit" }),
+        outside({
+          productId: "edit",
+          state: "Draft",
+          origin: "kit",
+          storeRef: "e",
+        }),
+        outside({
+          productId: "gone",
+          state: "Removed",
+          origin: "kit",
+          storeRef: "g",
+        }),
+        outside({
+          productId: "pulled",
+          state: "Draft",
+          origin: "store",
+          storeRef: "p",
+        }),
+        outside({
+          productId: "live",
+          state: "Active",
+          origin: "kit",
+          storeRef: "l",
+        }),
+      ],
+    );
+    expect(alsoPushed).toEqual([
+      { productId: "new", platform: "Android", action: "create" },
+      { productId: "edit", platform: "Android", action: "update" },
+      { productId: "gone", platform: "Android", action: "delete" },
+    ]);
+    expect(notInCatalog.map((r) => r.productId)).toEqual([
+      "new",
+      "edit",
+      "pulled",
+      "live",
+    ]);
   });
 
   it("diffs against stored rows, including normalized locales and review notes", () => {
@@ -152,9 +290,16 @@ describe("planCatalog", () => {
         .rows[0].change.fields,
     ).toEqual(["priceAmountMicros"]);
     expect(
-      plan({ ...monthly, reviewNote: "old" }, [{ ...stored, state: "Draft" }])
-        .rows[0].change,
+      plan({ ...monthly, reviewNote: "old" }, [
+        { ...stored, state: "Draft", origin: "kit" },
+      ]).rows[0].change,
     ).toMatchObject({ action: "unchanged", pendingPush: true });
+    // Push skips a store-imported Draft, so the plan must not promise one.
+    expect(
+      plan({ ...monthly, reviewNote: "old" }, [
+        { ...stored, state: "Draft", origin: "store" },
+      ]).rows[0].change.pendingPush,
+    ).toBe(false);
     expect(
       plan({ ...monthly, reviewNote: "old" }, [{ ...stored, state: "Removed" }])
         .rows[0].change.action,
@@ -288,8 +433,8 @@ describe("applyCatalog", () => {
       appleReviewScreenshot: { fileName: "review.png", sha256: "abc=" },
       storeSetupMissing: {
         IOS: [
+          "iosBundleId",
           "iosAppAppleId",
-          "iosAppStoreIssuerId",
           "iosAscKeyId",
           "appStoreConnectApiKey",
         ],
@@ -336,6 +481,38 @@ describe("applyCatalog", () => {
       "Active",
       "Active",
     ]);
+  });
+
+  it("applies a change to a subscription without restating its group", async () => {
+    const { db, ctx } = setup();
+    const args = {
+      projectId: PROJECT,
+      products: [{ ...monthly, platforms: ["IOS" as const] }],
+      dryRun: false,
+    };
+    await applyCatalog._handler(ctx, args);
+    const { subscriptionGroupName: _g, ...withoutGroup } = args.products[0];
+    const result = await applyCatalog._handler(ctx, {
+      ...args,
+      products: [{ ...withoutGroup, title: "Pro Monthly 2" }],
+    });
+    expect(result.applied).toBe(true);
+    expect(
+      db.rows("products").find((r) => r.productId === "pro.monthly"),
+    ).toMatchObject({ title: "Pro Monthly 2", subscriptionGroupName: "Pro" });
+  });
+
+  it("never reads review notes back", async () => {
+    const { ctx } = setup();
+    await applyCatalog._handler(ctx, {
+      projectId: PROJECT,
+      products: [{ ...monthly, reviewNote: "demo login: secret" }],
+      dryRun: false,
+    });
+    const exported = await getCatalog._handler(ctx, {
+      projectId: PROJECT,
+    });
+    expect(JSON.stringify(exported)).not.toContain("demo login");
   });
 
   it("writes nothing when any product is invalid", async () => {
