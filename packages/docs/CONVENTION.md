@@ -66,3 +66,19 @@ enforces all three.
   elsewhere in those READMEs; the audit rejects hardcoded funding URLs.
 - Do not edit content between `<!-- sponsors:start -->` and
   `<!-- sponsors:end -->`; `bun run audit:sponsors` and CI reject drift.
+
+## Logo and Icons
+
+- `public/logo.webp` is the only logo master: 1024px, transparent background,
+  and nothing outside the dark outline. Replace that one file, never a derived
+  icon.
+- Then run `bun packages/docs/scripts/generate-icons.mjs`. It rebuilds the
+  header symbol, `favicon.ico`, the manifest and Apple touch icons, the root
+  `logo.webp`/`logo.png` the READMEs load, and the `?v=` on the icon links in
+  `index.html`. Run `scripts/generate-og-image.mjs` too, since the share card
+  embeds the logo.
+- `scripts/icons.test.mjs` fails CI when the master has a light fringe or a
+  committed icon no longer matches it.
+- Public images keep stable URLs, so `vercel.json` has browsers recheck them
+  daily, not cache them forever; an immutable rule would leave an old logo in
+  browsers for a year.

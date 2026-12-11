@@ -405,6 +405,10 @@ jobs:
               - 'specs/commerce-protocol/**'
               - 'scripts/audit-docs.ts'
               - 'scripts/audit-docs.test.ts'
+              # scripts/icons.test.mjs checks the root logo copies, drawn by kit's sharp.
+              - 'logo.png'
+              - 'logo.webp'
+              - 'packages/kit/package.json'
               - '.github/workflows/ci.yml'
             web:
               - 'packages/docs/**'
