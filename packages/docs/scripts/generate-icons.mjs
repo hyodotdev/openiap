@@ -84,16 +84,16 @@ export async function buildIcons(master) {
     create: { width: 180, height: 180, channels: 4, background: CREAM },
   })
     .composite([{ input: await icon(156).png().toBuffer(), left: 12, top: 12 }])
-    .png()
+    .webp({ lossless: true })
     .toBuffer();
 
   const manifest = {
     name: 'OpenIAP',
     short_name: 'OpenIAP',
     icons: [192, 512].map((size) => ({
-      src: `/icon-${size}.png?v=${version}`,
+      src: `/icon-${size}.webp?v=${version}`,
       sizes: `${size}x${size}`,
-      type: 'image/png',
+      type: 'image/webp',
     })),
     theme_color: CREAM,
     background_color: CREAM,
@@ -117,9 +117,13 @@ export async function buildIcons(master) {
         }))
       )
     ),
-    'packages/docs/public/icon-192.png': await icon(192).png().toBuffer(),
-    'packages/docs/public/icon-512.png': await icon(512).png().toBuffer(),
-    'packages/docs/public/apple-touch-icon.png': touch,
+    'packages/docs/public/icon-192.webp': await icon(192)
+      .webp({ lossless: true })
+      .toBuffer(),
+    'packages/docs/public/icon-512.webp': await icon(512)
+      .webp({ lossless: true })
+      .toBuffer(),
+    'packages/docs/public/apple-touch-icon.webp': touch,
     'packages/docs/public/site.webmanifest': Buffer.from(
       `${JSON.stringify(manifest, null, 2)}\n`
     ),
@@ -129,8 +133,8 @@ export async function buildIcons(master) {
 // index.html links carry ?v=<version> so a new master busts browser caches.
 export const ICON_LINKS = [
   'favicon.ico',
-  'icon-192.png',
-  'apple-touch-icon.png',
+  'icon-192.webp',
+  'apple-touch-icon.webp',
   'site.webmanifest',
 ];
 const linkPattern = new RegExp(
