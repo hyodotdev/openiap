@@ -26,7 +26,7 @@ const RELEASES: ReleaseEntry[] = [
     id: "week-2026-12-07",
     weekStart: "2026-12-07",
     date: "2026-12-07",
-    pullRequests: [652],
+    pullRequests: [652, 663],
     tagline:
       "Security updates for the IAPKit runtime image and the self-hosted MCP server.",
     items: [
