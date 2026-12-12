@@ -26,9 +26,20 @@ const RELEASES: ReleaseEntry[] = [
     id: "week-2026-12-07",
     weekStart: "2026-12-07",
     date: "2026-12-07",
-    pullRequests: [652],
-    tagline: "A security update for the IAPKit runtime image.",
+    pullRequests: [652, 662],
+    tagline:
+      "Security updates for the IAPKit runtime image and its Convex libraries.",
     items: [
+      {
+        kind: "security",
+        topic: "Dependencies",
+        text: "IAPKit moves to Convex 1.51.2 and convex-helpers 0.1.139, which fix GHSA-qw8j-4xj7-6f28 (DNS rebinding in Convex's anonymous local development mode) and GHSA-wpxp-gqx6-4p5w (a row-level security bypass in convex-helpers). IAPKit used neither feature, so the hosted service was not exposed.",
+      },
+      {
+        kind: "security",
+        topic: "Runtime image",
+        text: "The runtime image moves to glibc 2.41-12+deb13u6, which fixes CVE-2026-136270, a privilege escalation through setuid programs. The IAPKit server runs as a non-root user in a distroless image.",
+      },
       {
         kind: "security",
         topic: "Runtime image",
