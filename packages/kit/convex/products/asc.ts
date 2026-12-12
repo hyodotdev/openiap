@@ -2106,6 +2106,7 @@ async function performIosSync(
             platform: "IOS",
             storeRef,
             reviewScreenshotFileId: screenshotMetadata?.fileId,
+            pushedUpdatedAt: row.updatedAt,
           });
           pushed += 1;
           return null;
@@ -2127,6 +2128,7 @@ async function performIosSync(
             productId: row.productId,
             platform: "IOS",
             storeRef,
+            pushedUpdatedAt: row.updatedAt,
           });
           pushed += 1;
           return null;
@@ -2651,6 +2653,9 @@ async function performIosSync(
             platform: "IOS",
             storeRef: outcome.item.storeRef,
             reviewScreenshotFileId: screenshotMetadata?.fileId,
+            pushedUpdatedAt: drafts.find(
+              (draft) => draft.productId === outcome.item.productId,
+            )?.updatedAt,
           });
           pushed += 1;
         }

@@ -1891,3 +1891,79 @@ test("catalog commands read a catalog from stdin with --file -", async () => {
     catalogProducts,
   );
 });
+
+test("--push-pending sends only waiting rows the preview listed", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = {
+    ...freshPlan(),
+    alsoPushed: [{ productId: "seen", platform: "IOS", action: "delete" }],
+  };
+  // Someone removes another product between the preview and the save.
+  catalogPlanOnSave = {
+    ...catalogPlan,
+    alsoPushed: [
+      ...catalogPlan.alsoPushed,
+      { productId: "late", platform: "IOS", action: "delete" },
+    ],
+  };
+  try {
+    const file = await catalogFile({ project: "p", products: catalogProducts });
+    const count = requests.length;
+    const result = await run([
+      "catalog",
+      "apply",
+      "--file",
+      file,
+      "--yes",
+      "--push-pending",
+    ]);
+    assert.equal(result.status, 0, result.stderr);
+    const ios = requests
+      .slice(count)
+      .find(
+        (r) =>
+          r.body.command === "sync products" && r.body.args.platform === "IOS",
+      );
+    assert.deepEqual(ios.body.args.removeProductIds, ["seen"]);
+    assert.match(
+      result.stdout,
+      /! late +IOS .*not in the preview, so not sent/,
+    );
+  } finally {
+    catalogPlanOnSave = undefined;
+  }
+});
+
+test("a deduped push that outlasts --timeout reports this push as not started", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = {
+    ...freshPlan(),
+    changes: freshPlan().changes.filter((c) => c.platform === "IOS"),
+  };
+  dedupesLeft = 1;
+  syncJob = { status: "running" };
+  try {
+    const file = await catalogFile({ project: "p", products: catalogProducts });
+    const result = await run([
+      "catalog",
+      "apply",
+      "--file",
+      file,
+      "--yes",
+      "--timeout",
+      "1",
+      "--json",
+    ]);
+    assert.equal(result.status, 1);
+    const job = JSON.parse(result.stdout).error.details.jobs[0];
+    assert.equal(job.status, "not started");
+    assert.equal(job.jobId, undefined);
+    assert.match(
+      job.error,
+      /earlier push \(job job-running-1\) was still running at --timeout/,
+    );
+  } finally {
+    syncJob = { status: "succeeded" };
+    dedupesLeft = 0;
+  }
+});

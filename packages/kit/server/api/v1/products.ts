@@ -41,6 +41,8 @@ const products = new Hono<{
 const MAX_PRODUCT_ID_LENGTH = 256;
 const MAX_SYNC_JOB_ID_LENGTH = 256;
 const MAX_PRODUCT_BODY_BYTES = 64 * 1024;
+// A sync scope can name every product a 2,000-row project holds.
+const MAX_SYNC_BODY_BYTES = 1024 * 1024;
 const MAX_CATALOG_BODY_BYTES = 512 * 1024;
 // Convex validates the shape; this only names it for the call.
 type CatalogProducts = FunctionArgs<
@@ -869,7 +871,7 @@ async function handleEnqueueProductSync(c: Context, apiKey: string) {
     try {
       body = await readJsonBodyWithLimit(
         c.req.raw,
-        MAX_PRODUCT_BODY_BYTES,
+        MAX_SYNC_BODY_BYTES,
         "Product payload is too large",
         { emptyAsObject: true },
       );

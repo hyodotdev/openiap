@@ -297,7 +297,13 @@ describe("productsRoutes", () => {
     expect(
       (await push(JSON.stringify({ removeProductIds: ["old"] }))).status,
     ).toBe(202);
-    expect(mocks.mutation).toHaveBeenCalledTimes(4);
+    // A scope naming every product of a full project still fits.
+    const ids = Array.from(
+      { length: 2_000 },
+      (_, i) => `p.${"x".repeat(100)}.${i}`,
+    );
+    expect((await push(JSON.stringify({ productIds: ids }))).status).toBe(202);
+    expect(mocks.mutation).toHaveBeenCalledTimes(5);
     expect(mocks.mutation.mock.calls[3][1]).toMatchObject({
       removeProductIds: ["old"],
     });

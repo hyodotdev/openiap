@@ -465,6 +465,47 @@ describe("listDraftIosProducts review resumption", () => {
   });
 });
 
+describe("markPushed after a concurrent edit", () => {
+  it("keeps an edit made while the push ran as Draft", async () => {
+    const product = {
+      _id: "product_a",
+      projectId: "project_a",
+      platform: "Android",
+      productId: "premium",
+      state: "Draft",
+      type: "Consumable",
+      title: "Premium 2",
+      updatedAt: 200,
+    };
+    const db = new TestDb({
+      organizations: [{ _id: "organization_a" }],
+      projects: [{ _id: "project_a", organizationId: "organization_a" }],
+      products: [product],
+    });
+    const mark = (pushedUpdatedAt: number) =>
+      markPushed._handler(
+        { db },
+        {
+          projectId: "project_a" as never,
+          productId: "premium",
+          platform: "Android",
+          storeRef: "premium",
+          pushedUpdatedAt,
+        },
+      );
+
+    // The push read the row at 100; the catalog saved a newer title at 200.
+    await mark(100);
+    expect(product).toMatchObject({
+      state: "Draft",
+      storeRef: "premium",
+      updatedAt: 200,
+    });
+    await mark(200);
+    expect(product.state).toBe("Ready");
+  });
+});
+
 describe("draft product region worker boundaries", () => {
   const base = {
     projectId: "project_a",

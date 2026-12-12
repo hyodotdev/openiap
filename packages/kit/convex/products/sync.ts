@@ -298,6 +298,8 @@ export const markPushed = internalMutation({
     platform: platformValidator,
     storeRef: v.string(),
     reviewScreenshotFileId: v.optional(v.id("files")),
+    // The row's updatedAt when the push read it; a later edit stays Draft.
+    pushedUpdatedAt: v.optional(v.number()),
   },
   returns: v.union(v.id("products"), v.null()),
   handler: async (ctx, args) => {
@@ -312,6 +314,14 @@ export const markPushed = internalMutation({
       )
       .unique();
     if (!existing) return null;
+    // Edited while this push ran: keep the store link, leave it for the next push.
+    if (
+      args.pushedUpdatedAt !== undefined &&
+      existing.updatedAt !== args.pushedUpdatedAt
+    ) {
+      await ctx.db.patch(existing._id, { storeRef: args.storeRef });
+      return existing._id;
+    }
     await ctx.db.patch(existing._id, {
       storeRef: args.storeRef,
       state: "Ready",
@@ -415,6 +425,7 @@ export const listDraftIosProducts = internalQuery({
       subscriptionGroupId: v.optional(v.string()),
       reviewNote: v.optional(v.string()),
       storeRef: v.optional(v.string()),
+      updatedAt: v.number(),
     }),
   ),
   handler: async (ctx, args) => {
@@ -461,6 +472,7 @@ export const listDraftIosProducts = internalQuery({
         subscriptionGroupId: row.subscriptionGroupId ?? undefined,
         reviewNote: row.reviewNote,
         storeRef: row.storeRef,
+        updatedAt: row.updatedAt,
       }));
   },
 });
@@ -491,6 +503,7 @@ export const listDraftAndroidProducts = internalQuery({
         ),
       ),
       storeRef: v.optional(v.string()),
+      updatedAt: v.number(),
     }),
   ),
   handler: async (ctx, args) => {
@@ -533,6 +546,7 @@ export const listDraftAndroidProducts = internalQuery({
         currency: row.currency,
         billingPeriod: row.billingPeriod,
         storeRef: row.storeRef,
+        updatedAt: row.updatedAt,
       }));
   },
 });

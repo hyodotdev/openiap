@@ -105,7 +105,15 @@ export async function applyCatalog(client, args, options) {
       `Nothing was changed. ${screenshot.problem}`,
     );
   const push = planPushes(plan, screenshot, catalog, options.pushPending);
-  const result = { file, projectId, plan, screenshot, push, applied: false };
+  const result = {
+    file,
+    projectId,
+    plan,
+    screenshot,
+    push,
+    pushPending: Boolean(options.pushPending),
+    applied: false,
+  };
   if (!options.yes) return result;
 
   if (screenshot.action === "upload") {
@@ -142,7 +150,19 @@ export async function applyCatalog(client, args, options) {
       "The catalog changed on the server while it was applied. Run catalog apply again.",
       { details: { errors: saved.errors } },
     );
-  const pushes = planPushes(saved, screenshot, catalog, options.pushPending);
+  // --push-pending approves only the waiting rows the preview listed.
+  const previewed = new Set(
+    push.flatMap(({ others }) =>
+      others.map((row) => `${row.platform}:${row.action}:${row.productId}`),
+    ),
+  );
+  const pushes = planPushes(
+    saved,
+    screenshot,
+    catalog,
+    options.pushPending,
+    previewed,
+  );
   // One budget for every enqueue and wait, whichever store is slower.
   const deadline = Date.now() + Number(options.timeout ?? 300) * 1000;
   const jobs = await Promise.all(
@@ -156,13 +176,12 @@ export async function applyCatalog(client, args, options) {
         ).catch((error) => ({
           platform,
           ...(error.jobId ? { jobId: error.jobId } : {}),
-          // An accepted job keeps running even when polling it fails.
-          status:
-            error.code === "WAIT_TIMEOUT"
+          // Only this push's own accepted job can still be running.
+          status: !error.jobId
+            ? "not started"
+            : error.code === "WAIT_TIMEOUT"
               ? "running"
-              : error.jobId
-                ? "unknown"
-                : "not started",
+              : "unknown",
           failures: [],
           manualActions: [],
           error: error.message,
@@ -202,7 +221,7 @@ export async function applyCatalog(client, args, options) {
 // What each store's push may send. By default the file's products and no
 // deletion; --push-pending adds the waiting rows this plan listed, so a push
 // never sends a row nobody saw. IAPKit enforces the scope when it picks rows.
-function planPushes(plan, screenshot, catalog, pushPending) {
+function planPushes(plan, screenshot, catalog, pushPending, previewed) {
   return PLATFORMS.map((platform) => {
     const inFile = catalog.products
       .filter((product) => product.platforms.includes(platform))
@@ -212,7 +231,13 @@ function planPushes(plan, screenshot, catalog, pushPending) {
         row.platform === platform &&
         (!row.withNewScreenshot || screenshot.action === "upload"),
     );
-    const approved = pushPending ? others : [];
+    const approved = pushPending
+      ? others.filter(
+          (row) =>
+            !previewed ||
+            previewed.has(`${row.platform}:${row.action}:${row.productId}`),
+        )
+      : [];
     const pending =
       plan.changes.some(
         (change) => change.platform === platform && change.pendingPush,
@@ -225,6 +250,7 @@ function planPushes(plan, screenshot, catalog, pushPending) {
       missing: plan.storeSetupMissing[platform],
       others,
       sendsOthers: approved.length > 0,
+      approved: approved.map((row) => `${row.action}:${row.productId}`),
       productIds: [
         ...inFile,
         ...approved
@@ -240,20 +266,36 @@ function planPushes(plan, screenshot, catalog, pushPending) {
 
 async function pushStore(client, scope, deadline) {
   const { projectId, platform } = scope;
-  const enqueue = () =>
-    client.run(
+  const enqueue = () => {
+    const left = deadline - Date.now();
+    if (left <= 0)
+      throw new KitError(
+        "WAIT_TIMEOUT",
+        "This push did not start before --timeout.",
+      );
+    return client.run(
       "sync products",
       { ...scope, direction: "push", dryRun: false },
       true,
+      left,
     );
+  };
   // A deduped job has this scope but may have read its rows before the save,
-  // so wait for it and enqueue again until a job of our own starts.
+  // so wait for it and enqueue again until a job of our own starts. Its ID is
+  // never reported as this push's.
   let { jobId, deduped } = await enqueue();
-  try {
-    while (deduped) {
+  while (deduped) {
+    try {
       await waitForSyncJob(client, projectId, jobId, deadline);
-      ({ jobId, deduped } = await enqueue());
+    } catch (error) {
+      throw new KitError(
+        error.code,
+        `This push did not start: an earlier push (job ${jobId}) ${error.code === "WAIT_TIMEOUT" ? "was still running at --timeout" : `could not be read: ${error.message}`}.`,
+      );
     }
+    ({ jobId, deduped } = await enqueue());
+  }
+  try {
     const job = await waitForSyncJob(client, projectId, jobId, deadline);
     return {
       platform,
@@ -352,17 +394,21 @@ export function renderCatalogApply(result) {
       `  ${symbol[change.action]} ${change.productId.padEnd(width)}  ${change.platform.padEnd(7)}  ${detail}  ${change.price ?? ""}`.trimEnd(),
     );
   }
-  // A push sends every row waiting in IAPKit, not only the file's.
+  // Rows waiting in IAPKit outside the file, and whether this run sends them.
   const others = result.push
     .filter(({ missing }) => missing.length === 0)
-    .flatMap(({ others }) => others);
+    .flatMap(({ others, approved }) =>
+      others.map((row) => ({
+        ...row,
+        approved: approved.includes(`${row.action}:${row.productId}`),
+      })),
+    );
   const what = {
     create: "waiting in IAPKit to be created in the store",
     update: "waiting in IAPKit to be updated in the store",
     delete: "removed in IAPKit earlier, waiting to be deleted from the store",
     submit: "ready for review, waiting to be submitted to App Review",
   };
-  const sends = result.push.some(({ sendsOthers }) => sendsOthers);
   const pending = new Set(
     others.map((row) => `${row.platform}:${row.productId}`),
   );
@@ -373,7 +419,7 @@ export function renderCatalogApply(result) {
       );
   for (const row of others)
     lines.push(
-      `  ! ${row.productId.padEnd(width)}  ${row.platform.padEnd(7)}  not in the file, ${what[row.action]}; ${sends ? "included by --push-pending" : "not sent without --push-pending"}`,
+      `  ! ${row.productId.padEnd(width)}  ${row.platform.padEnd(7)}  not in the file, ${what[row.action]}; ${row.approved ? "included by --push-pending" : result.pushPending ? "not in the preview, so not sent" : "not sent without --push-pending"}`,
     );
   lines.push("");
   const screenshot = {

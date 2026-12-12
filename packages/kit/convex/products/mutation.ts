@@ -671,7 +671,11 @@ export const applyCatalog = mutation({
           await upsertProductRow(ctx, project, row.args);
       }
     }
-    const platforms = new Set(args.products.flatMap((p) => p.platforms));
+    // Stores the file lists, and stores only --push-pending would push.
+    const platforms = new Set([
+      ...args.products.flatMap((p) => p.platforms),
+      ...alsoPushed.map((row) => row.platform),
+    ]);
     return {
       applied,
       changes: rows.map((row) => row.change),

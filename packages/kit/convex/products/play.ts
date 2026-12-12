@@ -700,6 +700,7 @@ async function performAndroidSync(
               productId: row.productId,
               platform: "Android",
               storeRef: row.storeRef,
+              pushedUpdatedAt: row.updatedAt,
             });
             pushed += 1;
           } else if (patchOk && dryRun) {
@@ -866,6 +867,7 @@ async function performAndroidSync(
             productId: row.productId,
             platform: "Android",
             storeRef: row.productId,
+            pushedUpdatedAt: row.updatedAt,
           });
         }
         pushed += 1;

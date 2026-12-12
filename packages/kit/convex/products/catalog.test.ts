@@ -764,6 +764,32 @@ describe("applyCatalog", () => {
     expect(await missing()).toEqual([]);
   });
 
+  it("reports setup for a store only pending rows would push", async () => {
+    const { db, ctx } = setup();
+    db.seed("products", {
+      projectId: PROJECT,
+      productId: "gone",
+      platform: "Android",
+      type: "Consumable",
+      title: "Gone",
+      state: "Removed",
+      origin: "kit",
+      storeRef: "gone",
+      updatedAt: 0,
+    });
+    const plan = await applyCatalog._handler(ctx, {
+      projectId: PROJECT,
+      products: [{ ...monthly, platforms: ["IOS"] }],
+    });
+    expect(plan.alsoPushed).toEqual([
+      { productId: "gone", platform: "Android", action: "delete" },
+    ]);
+    expect(plan.storeSetupMissing.Android).toEqual([
+      "androidPackageName",
+      "googleServiceAccount",
+    ]);
+  });
+
   it("writes nothing when any product is invalid", async () => {
     const { db, ctx } = setup();
     const result = await applyCatalog._handler(ctx, {

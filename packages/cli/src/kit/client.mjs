@@ -10,14 +10,14 @@ export class KitError extends Error {
 
 export function kitClient(origin) {
   let session;
-  async function request(route, body, token, raw = false) {
+  async function request(route, body, token, raw = false, timeoutMs = 30_000) {
     let response;
     let text;
     try {
       response = await fetch(`${origin}${raw ? "" : "/cli/v1"}${route}`, {
         method: raw ? "GET" : "POST",
         redirect: "error",
-        signal: AbortSignal.timeout(30_000),
+        signal: AbortSignal.timeout(Math.max(1, Math.min(timeoutMs, 30_000))),
         headers: {
           "content-type": "application/json",
           ...(token ? { authorization: `Bearer ${token}` } : {}),
@@ -104,7 +104,14 @@ export function kitClient(origin) {
   return {
     request,
     health: () => request("/health", undefined, undefined, true),
-    run: async (command, args = {}, confirmed = false) =>
-      request("/run", { command, args, confirmed }, await accessToken()),
+    // `timeoutMs` shortens the request to fit a caller's deadline.
+    run: async (command, args = {}, confirmed = false, timeoutMs = 30_000) =>
+      request(
+        "/run",
+        { command, args, confirmed },
+        await accessToken(),
+        false,
+        timeoutMs,
+      ),
   };
 }
