@@ -222,7 +222,6 @@
   "overrides": {
     "@hono/node-server": "2.1.6",
     "body-parser": "2.4.0",
-    "convex-helpers": "0.1.139",
     "csstype": "3.2.3",
     "fast-uri": "^3.1.9",
     "gaxios": "7.3.1",
