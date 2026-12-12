@@ -37,6 +37,7 @@ let dedupesLeft = 0;
 let statusFails = false;
 let fileSaveRefused = false;
 let syncScopeError = false;
+let syncResponseLost = false;
 const purchase = {
   _id: "purchase-a",
   productId: "premium",
@@ -150,6 +151,11 @@ before(async () => {
               },
         ),
       );
+      return;
+    }
+    if (body.command === "sync products" && syncResponseLost) {
+      response.writeHead(502, { "Content-Type": "text/html" });
+      response.end("Bad gateway");
       return;
     }
     if (body.command === "sync products" && syncScopeError) {
@@ -1965,5 +1971,30 @@ test("a deduped push that outlasts --timeout reports this push as not started", 
   } finally {
     syncJob = { status: "succeeded" };
     dedupesLeft = 0;
+  }
+});
+
+test("a lost enqueue response reports the push as unknown, not as not started", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = {
+    ...freshPlan(),
+    changes: freshPlan().changes.filter((c) => c.platform === "IOS"),
+  };
+  syncResponseLost = true;
+  try {
+    const file = await catalogFile({ project: "p", products: catalogProducts });
+    const result = await run([
+      "catalog",
+      "apply",
+      "--file",
+      file,
+      "--yes",
+      "--json",
+    ]);
+    assert.equal(result.status, 1);
+    const job = JSON.parse(result.stdout).error.details.jobs[0];
+    assert.deepEqual([job.status, job.jobId], ["unknown", undefined]);
+  } finally {
+    syncResponseLost = false;
   }
 });

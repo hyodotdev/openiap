@@ -176,9 +176,12 @@ export async function applyCatalog(client, args, options) {
         ).catch((error) => ({
           platform,
           ...(error.jobId ? { jobId: error.jobId } : {}),
-          // Only this push's own accepted job can still be running.
+          // Only this push's own job can still be running; a lost enqueue
+          // response may have started one.
           status: !error.jobId
-            ? "not started"
+            ? error.ambiguous
+              ? "unknown"
+              : "not started"
             : error.code === "WAIT_TIMEOUT"
               ? "running"
               : "unknown",
@@ -266,19 +269,27 @@ function planPushes(plan, screenshot, catalog, pushPending, previewed) {
 
 async function pushStore(client, scope, deadline) {
   const { projectId, platform } = scope;
-  const enqueue = () => {
+  const enqueue = async () => {
     const left = deadline - Date.now();
     if (left <= 0)
       throw new KitError(
         "WAIT_TIMEOUT",
         "This push did not start before --timeout.",
       );
-    return client.run(
-      "sync products",
-      { ...scope, direction: "push", dryRun: false },
-      true,
-      left,
-    );
+    try {
+      return await client.run(
+        "sync products",
+        { ...scope, direction: "push", dryRun: false },
+        true,
+        left,
+      );
+    } catch (error) {
+      // A lost response may hide a job IAPKit already started.
+      error.ambiguous =
+        ["NETWORK_ERROR", "INVALID_RESPONSE"].includes(error.code) ||
+        error.status >= 500;
+      throw error;
+    }
   };
   // A deduped job has this scope but may have read its rows before the save,
   // so wait for it and enqueue again until a job of our own starts. Its ID is

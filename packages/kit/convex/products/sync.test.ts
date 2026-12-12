@@ -10,6 +10,7 @@ import {
   listRemovedAndroidProducts as registeredListRemovedAndroidProducts,
   listRemovedIosProducts as registeredListRemovedIosProducts,
   markPushed as registeredMarkPushed,
+  markStoreRef as registeredMarkStoreRef,
   shouldPreserveKitRemovedDuringPull,
   upsertFromStore as registeredUpsertFromStore,
 } from "./sync";
@@ -28,6 +29,7 @@ const listRemovedAndroidProducts = testableFunction(
   registeredListRemovedAndroidProducts,
 );
 const markPushed = testableFunction(registeredMarkPushed);
+const markStoreRef = testableFunction(registeredMarkStoreRef);
 const listRemovedIosProducts = testableFunction(
   registeredListRemovedIosProducts,
 );
@@ -503,6 +505,33 @@ describe("markPushed after a concurrent edit", () => {
     });
     await mark(200);
     expect(product.state).toBe("Ready");
+  });
+
+  it("marks a new product Ready after push links it to the store", async () => {
+    const product = {
+      _id: "product_b",
+      projectId: "project_a",
+      platform: "IOS",
+      productId: "fresh",
+      state: "Draft",
+      type: "Consumable",
+      title: "Fresh",
+      updatedAt: 100,
+    };
+    const db = new TestDb({
+      organizations: [{ _id: "organization_a" }],
+      projects: [{ _id: "project_a", organizationId: "organization_a" }],
+      products: [product],
+    });
+    const target = {
+      projectId: "project_a" as never,
+      productId: "fresh",
+      platform: "IOS" as const,
+      storeRef: "iap_9",
+    };
+    await markStoreRef._handler({ db }, target);
+    await markPushed._handler({ db }, { ...target, pushedUpdatedAt: 100 });
+    expect(product).toMatchObject({ state: "Ready", storeRef: "iap_9" });
   });
 });
 

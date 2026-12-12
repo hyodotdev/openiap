@@ -280,10 +280,10 @@ export const markStoreRef = internalMutation({
       )
       .unique();
     if (!existing) return null;
+    // A store link is not an edit; markPushed reads updatedAt for those.
     await ctx.db.patch(existing._id, {
       storeRef: args.storeRef,
       syncedAt: Date.now(),
-      updatedAt: Date.now(),
     });
     return existing._id;
   },

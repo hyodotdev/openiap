@@ -70,12 +70,16 @@ export function kitClient(origin) {
     }
     return raw ? result : result.data;
   }
-  async function accessToken() {
+  async function accessToken(timeoutMs) {
     if (!session) {
       if (process.env.IAPKIT_TOKEN) {
-        session = await request("/auth/token", {
-          token: process.env.IAPKIT_TOKEN,
-        });
+        session = await request(
+          "/auth/token",
+          { token: process.env.IAPKIT_TOKEN },
+          undefined,
+          false,
+          timeoutMs,
+        );
       } else session = await loadSession(origin);
     }
     if (!session?.token || !session.refreshToken)
@@ -94,9 +98,13 @@ export function kitClient(origin) {
     if (typeof expires !== "number")
       throw new KitError("INVALID_SESSION", "Run openiap kit login again.");
     if (expires * 1000 < Date.now() + 60_000) {
-      session = await request("/auth/refresh", {
-        refreshToken: session.refreshToken,
-      });
+      session = await request(
+        "/auth/refresh",
+        { refreshToken: session.refreshToken },
+        undefined,
+        false,
+        timeoutMs,
+      );
       if (!process.env.IAPKIT_TOKEN) await saveSession(origin, session);
     }
     return session.token;
@@ -104,14 +112,17 @@ export function kitClient(origin) {
   return {
     request,
     health: () => request("/health", undefined, undefined, true),
-    // `timeoutMs` shortens the request to fit a caller's deadline.
-    run: async (command, args = {}, confirmed = false, timeoutMs = 30_000) =>
-      request(
-        "/run",
-        { command, args, confirmed },
-        await accessToken(),
-        false,
-        timeoutMs,
-      ),
+    // `timeoutMs` bounds the whole call, a token refresh included.
+    run: async (command, args = {}, confirmed = false, timeoutMs = 30_000) => {
+      const deadline = Date.now() + timeoutMs;
+      const token = await accessToken(timeoutMs);
+      const left = deadline - Date.now();
+      if (left <= 0)
+        throw new KitError(
+          "WAIT_TIMEOUT",
+          "The request could not start before the deadline.",
+        );
+      return request("/run", { command, args, confirmed }, token, false, left);
+    },
   };
 }

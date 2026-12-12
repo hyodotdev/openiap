@@ -1055,10 +1055,16 @@ function Releases() {
             </li>
             <li>
               Fields left out of the file keep their stored values, and the
-              catalog never removes a product. By default a push sends only the
-              file&apos;s products; <code>--push-pending</code> also sends
-              exactly the waiting rows the preview lists, deleting products
-              already removed in IAPKit from the stores.
+              catalog never removes a product.
+            </li>
+            <li>
+              By default a push sends only the file&apos;s products and deletes
+              nothing.
+            </li>
+            <li>
+              <code>--push-pending</code> also sends the waiting rows the
+              preview lists, deleting products already removed in IAPKit from
+              the stores.
             </li>
           </ul>
           <p>
