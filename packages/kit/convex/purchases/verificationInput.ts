@@ -54,6 +54,26 @@ const HORIZON_SKU_PATTERN = /^[A-Za-z0-9._:-]+$/;
 const EXPECTED_PRODUCT_ID_PATTERN = /^[A-Za-z0-9._-]+$/;
 const AMAZON_USER_ID_PATTERN = /^[A-Za-z0-9._~=-]+$/;
 const AMAZON_RECEIPT_ID_PATTERN = /^[A-Za-z0-9._~:=/+-]+$/;
+// Stripe ids are `cs_test_…`/`cs_live_…`; Paddle's are `txn_` plus 26 chars.
+const STRIPE_CHECKOUT_SESSION_PATTERN = /^cs_(test|live)_[A-Za-z0-9]{10,250}$/;
+const PADDLE_TRANSACTION_PATTERN = /^txn_[a-z0-9]{26}$/;
+// A Microsoft Store ID key is a JWT (~1–2 KB); add-on Store IDs are 12 chars.
+const MICROSOFT_STORE_KEY_PATTERN =
+  /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*$/;
+const MICROSOFT_STORE_KEY_MAX_LENGTH = 8_000;
+const MICROSOFT_STORE_PRODUCT_ID_PATTERN = /^[0-9A-Z]{12}$/;
+
+const microsoftStoreKeySchema = (name: string, description: string) =>
+  v.pipe(
+    v.string(),
+    v.minLength(100, `${name} must be at least 100 characters.`),
+    v.maxLength(
+      MICROSOFT_STORE_KEY_MAX_LENGTH,
+      `${name} must be at most ${MICROSOFT_STORE_KEY_MAX_LENGTH} characters.`,
+    ),
+    v.regex(MICROSOFT_STORE_KEY_PATTERN, `${name} must be a Store ID key.`),
+    v.description(description),
+  );
 
 const expectedProductIdSchema = v.optional(
   v.pipe(
@@ -86,7 +106,7 @@ const includeTransactionDetailsSchema = v.optional(
   v.pipe(
     v.boolean(),
     v.description(
-      "Add transactionId, originalTransactionId, expiresAt, the checkout account id (appAccountToken on Apple, obfuscatedAccountId on Google Play), commerceEnvironment and correlationId to the response, to match a verification with commerce events. A rejection also carries finalVerdict, true when retrying the same evidence will not change it. Fields the store does not supply stay absent.",
+      "Add transactionId, originalTransactionId, expiresAt, the checkout account id (appAccountToken on Apple, Stripe, Paddle and Microsoft; obfuscatedAccountId on Google Play), commerceEnvironment and correlationId to the response, to match a verification with commerce events. A rejection also carries finalVerdict, true when retrying the same evidence will not change it. Fields the store does not supply stay absent.",
     ),
   ),
 );
@@ -248,6 +268,88 @@ export const verifyPurchaseInputSchema = v.variant("store", [
       includeTransactionDetails: includeTransactionDetailsSchema,
     }),
     v.title("Amazon Appstore"),
+  ),
+  v.pipe(
+    v.object({
+      store: v.literal("stripe"),
+      checkoutSessionId: v.pipe(
+        v.string(),
+        v.regex(
+          STRIPE_CHECKOUT_SESSION_PATTERN,
+          "checkoutSessionId must be a Stripe Checkout Session id (cs_test_… or cs_live_…).",
+        ),
+        v.description(
+          "The Stripe Checkout Session the purchase was paid in. IAPKit reads it with the project's Stripe key.",
+        ),
+      ),
+      expectedProductId: expectedProductIdSchema,
+      includeClientPayload: includeClientPayloadSchema,
+      includeTransactionDetails: includeTransactionDetailsSchema,
+    }),
+    v.title("Stripe hosted checkout"),
+  ),
+  v.pipe(
+    v.object({
+      store: v.literal("paddle"),
+      transactionId: v.pipe(
+        v.string(),
+        v.regex(
+          PADDLE_TRANSACTION_PATTERN,
+          "transactionId must be a Paddle transaction id (txn_…).",
+        ),
+        v.description(
+          "The Paddle transaction that paid the purchase. IAPKit reads it with the project's Paddle key.",
+        ),
+      ),
+      expectedProductId: expectedProductIdSchema,
+      includeClientPayload: includeClientPayloadSchema,
+      includeTransactionDetails: includeTransactionDetailsSchema,
+    }),
+    v.title("Paddle hosted checkout"),
+  ),
+  v.pipe(
+    v.object({
+      store: v.literal("microsoft"),
+      productId: v.pipe(
+        v.string(),
+        v.nonEmpty("productId must not be empty."),
+        v.maxLength(
+          EXPECTED_PRODUCT_ID_MAX_LENGTH,
+          `productId must be at most ${EXPECTED_PRODUCT_ID_MAX_LENGTH} characters.`,
+        ),
+        v.regex(
+          EXPECTED_PRODUCT_ID_PATTERN,
+          "productId must contain only letters, digits, '.', '_' or '-'.",
+        ),
+        v.description(
+          "The add-on's product id as set in Partner Center. The verdict is INAUTHENTIC unless the Store's entry for storeProductId has this product id.",
+        ),
+      ),
+      storeProductId: v.pipe(
+        v.string(),
+        v.regex(
+          MICROSOFT_STORE_PRODUCT_ID_PATTERN,
+          "storeProductId must be a 12-character Store ID.",
+        ),
+        v.description(
+          "The add-on's Store ID. IAPKit matches the user's collection and subscriptions on it, since product ids are only unique within one app.",
+        ),
+      ),
+      collectionsKey: microsoftStoreKeySchema(
+        "collectionsKey",
+        "Store ID key from StoreContext.GetCustomerCollectionsIdAsync, made with IAPKit's collections service ticket.",
+      ),
+      // null reads as omitted, for clients that serialize an absent key.
+      purchaseKey: v.nullish(
+        microsoftStoreKeySchema(
+          "purchaseKey",
+          "Store ID key from StoreContext.GetCustomerPurchaseIdAsync, made with IAPKit's purchase service ticket. Needed for a subscription.",
+        ),
+      ),
+      includeClientPayload: includeClientPayloadSchema,
+      includeTransactionDetails: includeTransactionDetailsSchema,
+    }),
+    v.title("Microsoft Store"),
   ),
 ]);
 

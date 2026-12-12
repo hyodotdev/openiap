@@ -101,6 +101,15 @@ export type ReplayPayload =
       receiptId: string;
       sandbox?: boolean;
       expectedProductId?: string;
+    }
+  | { store: "stripe"; checkoutSessionId: string; expectedProductId?: string }
+  | { store: "paddle"; transactionId: string; expectedProductId?: string }
+  | {
+      store: "microsoft";
+      productId: string;
+      storeProductId: string;
+      collectionsKey: string;
+      purchaseKey?: string | null;
     };
 
 /**
@@ -132,6 +141,20 @@ export function hashPayload(body: ReplayPayload): string {
       hasher.update("\0");
       hasher.update(body.sandbox === true ? "sandbox" : "production");
       break;
+    case "stripe":
+      hasher.update(body.checkoutSessionId);
+      break;
+    case "paddle":
+      hasher.update(body.transactionId);
+      break;
+    case "microsoft":
+      // The keys name the user and the Store ID the add-on; productId is the caller's check.
+      hasher.update(body.storeProductId);
+      hasher.update("\0");
+      hasher.update(body.collectionsKey);
+      hasher.update("\0");
+      hasher.update(body.purchaseKey ?? "");
+      break;
   }
   return hasher.digest("hex").slice(0, 16);
 }
@@ -144,10 +167,15 @@ function productKey(productId: string): string {
     .slice(0, 16);
 }
 
-/** The `expectedProductId` a request names, hashed like the evidence. */
+// The product a request checks the store's answer against; Microsoft's productId plays that part.
+function expectedProduct(body: ReplayPayload): string | undefined {
+  if (body.store === "microsoft") return body.productId;
+  return "expectedProductId" in body ? body.expectedProductId : undefined;
+}
+
+/** The product a request expects, hashed like the evidence. */
 export function replayFailureProduct(body: ReplayPayload): string | undefined {
-  const productId =
-    "expectedProductId" in body ? body.expectedProductId : undefined;
+  const productId = expectedProduct(body);
   return productId === undefined ? undefined : productKey(productId);
 }
 
@@ -161,8 +189,7 @@ export function replayFailureScope(
   body: ReplayPayload,
   rejection: VerificationReceipt | undefined,
 ): string | undefined {
-  const expected =
-    "expectedProductId" in body ? body.expectedProductId : undefined;
+  const expected = expectedProduct(body);
   // One Play token can carry several one-time products, consumed separately.
   const consumedItem =
     body.store === "google" && rejection?.state === "CONSUMED"

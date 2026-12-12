@@ -37,6 +37,7 @@ func _run_all_tests() -> void:
 	# PurchaseAndroid tests
 	_test_purchase_android()
 	_test_store_identity()
+	_test_web_windows_types()
 
 	# PurchaseIOS tests
 	_test_purchase_ios()
@@ -1127,6 +1128,62 @@ func _test_store_identity() -> void:
 		_assert_equal(Types.PurchaseAndroid.from_dict(purchase.to_dict()).store_id, expected, "Official identity should round trip")
 	var community = Types.PurchaseAndroid.from_dict({"store": "unknown", "storeId": "community_fixture"})
 	_assert_equal(Types.PurchaseAndroid.from_dict(community.to_dict()).store_id, "community_fixture", "Community identity should round trip")
-	for id in [null, "", "auto", "none", "unknown", "apple", "play", "google", "amazon", "horizon", "Bad id", "store\n", 42]:
+	for id in [null, "", "auto", "none", "unknown", "apple", "play", "google", "amazon", "horizon", "microsoft", "stripe", "paddle", "Bad id", "store\n", 42]:
 		_assert_equal(Types.PurchaseAndroid.from_dict({"store": "unknown", "storeId": id}), null, "Malformed community identity should fail")
 	_assert_equal(Types.PurchaseAndroid.from_dict({"store": "google", "storeId": "other"}), null, "Conflicting official identity should fail")
+
+
+func _test_web_windows_types() -> void:
+	for id in ["microsoft", "stripe", "paddle"]:
+		var store = Types.IAP_STORE_FROM_STRING[id]
+		_assert_equal(Types.IAP_STORE_VALUES[store], id, "%s should have its own IapStore case" % id)
+		var member = Types.PurchaseWindows if id == "microsoft" else Types.PurchaseWeb
+		var decoded = member.from_dict({"store": id, "id": "txn", "productId": "sku"})
+		_assert_equal(decoded.store_id, id, "%s should infer its own store id" % id)
+		_assert_equal(member.from_dict(decoded.to_dict()).store, store, "%s should round trip" % id)
+		_assert_equal(member.from_dict({"store": id, "storeId": "other_store"}), null, "%s should refuse another store id" % id)
+		_assert_equal(member.from_dict({"store": "unknown", "storeId": id}), null, "Unknown should refuse the %s id" % id)
+
+	var web = Types.PurchaseWeb.from_dict({
+		"store": "unknown", "storeId": "my_provider", "id": "txn", "transactionId": "txn", "productId": "sku",
+		"quantity": 1, "purchaseState": "purchased", "transactionDate": 1.0, "isFinishedWeb": true, "currentPlanId": "plan",
+	})
+	_assert_equal(web.store, Types.IapStore.UNKNOWN, "Another payment provider should stay Unknown")
+	_assert_equal(web.to_dict()["storeId"], "my_provider", "Another payment provider should keep its own id")
+	_assert_equal(web.is_finished_web, true, "isFinishedWeb should parse")
+	_assert_equal(web.to_dict()["currentPlanId"], "plan", "currentPlanId should serialize")
+
+	var windows = Types.PurchaseWindows.from_dict({
+		"store": "microsoft", "id": "9NBLGGH4R315", "productId": "sku", "quantity": 1,
+		"purchaseState": "purchased", "transactionDate": 0.0, "isFinishedWindows": true, "expirationDateWindows": 2.0,
+	})
+	_assert_equal(windows.transaction_id, null, "A Windows purchase should have no transaction id")
+	_assert_equal(windows.expiration_date_windows, 2.0, "expirationDateWindows should parse")
+	_assert_equal(windows.to_dict().has("transactionId"), false, "A null transaction id should stay off the wire")
+	_assert_equal(windows.to_dict()["isFinishedWindows"], true, "isFinishedWindows should serialize")
+
+	var product = {"id": "sku", "title": "Title", "description": "Description", "displayPrice": "$1.00", "currency": "USD"}
+	var monthly = {"unit": "month", "value": 1}
+	var web_product = Types.ProductWeb.from_dict(product.merged({"platform": "web", "type": "in-app", "isConsumableWeb": true}))
+	_assert_equal(web_product.platform, Types.IapPlatform.WEB, "ProductWeb platform should be web")
+	_assert_equal(web_product.to_dict()["isConsumableWeb"], true, "isConsumableWeb should round trip")
+	var windows_product = Types.ProductWindows.from_dict(product.merged({"platform": "windows", "type": "in-app", "storeProductIdWindows": "9NBLGGH4R315"}))
+	_assert_equal(windows_product.to_dict()["platform"], "windows", "ProductWindows platform should serialize as windows")
+	_assert_equal(windows_product.store_product_id_windows, "9NBLGGH4R315", "storeProductIdWindows should parse")
+	var web_plan = Types.ProductSubscriptionWeb.from_dict(product.merged({"platform": "web", "type": "subs", "subscriptionPeriodWeb": monthly, "subscriptionTierWeb": 2}))
+	_assert_equal(web_plan.subscription_period_web.unit, Types.SubscriptionPeriodUnit.MONTH, "subscriptionPeriodWeb should parse its unit")
+	_assert_equal(web_plan.to_dict()["subscriptionTierWeb"], 2, "subscriptionTierWeb should round trip")
+	var windows_plan = Types.ProductSubscriptionWindows.from_dict(product.merged({"platform": "windows", "type": "subs", "storeProductIdWindows": "9P7SGH34JT0R", "subscriptionPeriodWindows": monthly}))
+	_assert_equal(windows_plan.to_dict()["subscriptionPeriodWindows"]["unit"], "month", "subscriptionPeriodWindows should round trip")
+
+	var active = Types.ActiveSubscription.from_dict({
+		"productId": "premium", "isActive": true, "transactionId": "txn", "transactionDate": 1.0,
+		"expirationDateWeb": 2.0, "willRenewWeb": false, "pendingProductIdWeb": "premium_year",
+		"environmentWeb": "sandbox", "expirationDateWindows": 3.0,
+	})
+	_assert_equal(active.will_renew_web, false, "willRenewWeb should parse")
+	_assert_equal(active.pending_product_id_web, "premium_year", "pendingProductIdWeb should parse")
+	var active_dict = active.to_dict()
+	_assert_equal(active_dict["expirationDateWeb"], 2.0, "expirationDateWeb should round trip")
+	_assert_equal(active_dict["environmentWeb"], "sandbox", "environmentWeb should round trip")
+	_assert_equal(active_dict["expirationDateWindows"], 3.0, "expirationDateWindows should round trip")

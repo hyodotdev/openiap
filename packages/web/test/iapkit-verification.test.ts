@@ -1,0 +1,231 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { verifyPurchaseWithProvider } from "../src/core/iapkit-verification.ts";
+import { PurchaseError } from "../src/core/types.ts";
+
+function stubFetch(status: number, body: unknown) {
+  return vi.fn<typeof fetch>(() =>
+    Promise.resolve(new Response(JSON.stringify(body), { status })),
+  );
+}
+
+function sent(fetchMock: ReturnType<typeof stubFetch>) {
+  const [url, init] = fetchMock.mock.calls[0];
+  return {
+    url: String(url),
+    headers: init?.headers as Record<string, string>,
+    body: JSON.parse(init?.body as string) as Record<string, unknown>,
+  };
+}
+
+describe("verifyPurchaseWithProvider", () => {
+  it("posts a Stripe checkout to IAPKit and reads the verdict", async () => {
+    const fetchMock = stubFetch(200, {
+      store: "stripe",
+      isValid: true,
+      state: "ENTITLED",
+      productId: "dev.hyo.martie.certified",
+      environment: "Sandbox",
+    });
+
+    const result = await verifyPurchaseWithProvider(
+      {
+        provider: "iapkit",
+        iapkit: {
+          apiKey: " openiap-kit_pk_test ",
+          baseUrl: "http://localhost:3000/",
+          stripe: { checkoutSessionId: "cs_test_1" },
+        },
+      },
+      { fetch: fetchMock },
+    );
+
+    expect(sent(fetchMock)).toEqual({
+      url: "http://localhost:3000/v1/purchase/verify",
+      headers: {
+        "content-type": "application/json",
+        authorization: "Bearer openiap-kit_pk_test",
+      },
+      body: { store: "stripe", checkoutSessionId: "cs_test_1" },
+    });
+    expect(result).toEqual({
+      provider: "iapkit",
+      iapkit: {
+        isValid: true,
+        state: "entitled",
+        store: "stripe",
+        storeId: "stripe",
+        productId: "dev.hyo.martie.certified",
+        environment: "Sandbox",
+      },
+    });
+  });
+
+  it("sends Paddle and Microsoft payloads as IAPKit's REST body", async () => {
+    const paddle = stubFetch(200, {
+      store: "paddle",
+      isValid: false,
+      state: "SOMETHING_NEW",
+    });
+    const result = await verifyPurchaseWithProvider(
+      {
+        provider: "iapkit",
+        iapkit: {
+          paddle: { transactionId: "txn_1", expectedProductId: "pro" },
+        },
+      },
+      { fetch: paddle },
+    );
+    expect(sent(paddle).url).toBe("https://kit.openiap.dev/v1/purchase/verify");
+    expect(sent(paddle).body).toEqual({
+      store: "paddle",
+      transactionId: "txn_1",
+      expectedProductId: "pro",
+    });
+    // An unknown state is never granted.
+    expect(result.iapkit?.state).toBe("unknown");
+
+    const microsoft = stubFetch(200, {
+      store: "microsoft",
+      isValid: true,
+      state: "READY_TO_CONSUME",
+      productId: "dev.hyo.martie.10bulbs",
+    });
+    await verifyPurchaseWithProvider(
+      {
+        provider: "iapkit",
+        iapkit: {
+          microsoft: {
+            productId: "dev.hyo.martie.10bulbs",
+            storeProductId: "9TESTFIXTURE",
+            collectionsKey: "collections-key",
+          },
+        },
+      },
+      { fetch: microsoft },
+    );
+    expect(sent(microsoft).body).toEqual({
+      store: "microsoft",
+      productId: "dev.hyo.martie.10bulbs",
+      storeProductId: "9TESTFIXTURE",
+      collectionsKey: "collections-key",
+    });
+  });
+
+  it.each([
+    [{ stripe: { checkoutSessionId: "cs_1" }, paddle: { transactionId: "t" } }],
+    [{ google: { purchaseToken: "token" } }],
+    [{}],
+  ])("refuses anything but one direct-store payload", async (iapkit) => {
+    const fetchMock = stubFetch(200, {});
+    await expect(
+      verifyPurchaseWithProvider(
+        { provider: "iapkit", iapkit },
+        { fetch: fetchMock },
+      ),
+    ).rejects.toMatchObject({ code: "developer-error" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "ftp://kit.test",
+    "http://kit.test/path",
+    "http://kit.test?x=1",
+    "not a url",
+  ])("refuses the base URL %s", async (baseUrl) => {
+    await expect(
+      verifyPurchaseWithProvider(
+        {
+          provider: "iapkit",
+          iapkit: { baseUrl, stripe: { checkoutSessionId: "cs_1" } },
+        },
+        { fetch: stubFetch(200, {}) },
+      ),
+    ).rejects.toMatchObject({ code: "developer-error" });
+  });
+
+  it("reports IAPKit's error and a mismatched answer as verification failures", async () => {
+    const props = {
+      provider: "iapkit" as const,
+      iapkit: { stripe: { checkoutSessionId: "cs_1" } },
+    };
+    await expect(
+      verifyPurchaseWithProvider(props, {
+        fetch: stubFetch(422, {
+          errors: [
+            { code: "STRIPE_SESSION_NOT_FOUND", message: "no such session" },
+          ],
+        }),
+      }),
+    ).rejects.toEqual(
+      new PurchaseError("purchase-verification-failed", "no such session"),
+    );
+    await expect(
+      verifyPurchaseWithProvider(props, {
+        fetch: stubFetch(200, {
+          store: "paddle",
+          isValid: true,
+          state: "ENTITLED",
+        }),
+      }),
+    ).rejects.toMatchObject({ code: "purchase-verification-failed" });
+  });
+
+  it("refuses a secret key before sending anything", async () => {
+    const fetchMock = stubFetch(200, {});
+    await expect(
+      verifyPurchaseWithProvider(
+        {
+          provider: "iapkit",
+          iapkit: {
+            apiKey: "openiap-kit_sk_live",
+            stripe: { checkoutSessionId: "cs_1" },
+          },
+        },
+        { fetch: fetchMock },
+      ),
+    ).rejects.toMatchObject({ code: "developer-error" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("leaves null and missing fields out of the request body", async () => {
+    const fetchMock = stubFetch(200, {
+      store: "microsoft",
+      isValid: true,
+      state: "ENTITLED",
+      productId: "dev.hyo.martie.premium",
+    });
+    await verifyPurchaseWithProvider(
+      {
+        provider: "iapkit",
+        iapkit: {
+          microsoft: {
+            productId: "dev.hyo.martie.premium",
+            storeProductId: "9TESTFIXTURE",
+            collectionsKey: "collections-key",
+            purchaseKey: null,
+          },
+        },
+      },
+      { fetch: fetchMock },
+    );
+    expect(sent(fetchMock).body).toEqual({
+      store: "microsoft",
+      productId: "dev.hyo.martie.premium",
+      storeProductId: "9TESTFIXTURE",
+      collectionsKey: "collections-key",
+    });
+  });
+
+  it("reports a failed request as a network error", async () => {
+    await expect(
+      verifyPurchaseWithProvider(
+        {
+          provider: "iapkit",
+          iapkit: { stripe: { checkoutSessionId: "cs_1" } },
+        },
+        { fetch: () => Promise.reject(new TypeError("offline")) },
+      ),
+    ).rejects.toMatchObject({ code: "network-error" });
+  });
+});

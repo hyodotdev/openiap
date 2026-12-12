@@ -82,6 +82,25 @@ void main() {
       );
     });
 
+    test('web and Windows read string codes, never numeric iOS codes', () {
+      const platforms = [types.IapPlatform.Web, types.IapPlatform.Windows];
+      for (final platform in platforms) {
+        expect(
+          errors.ErrorCodeUtils.fromPlatformCode(11, platform),
+          types.ErrorCode.Unknown,
+        );
+        expect(
+          errors.ErrorCodeUtils.fromPlatformCode('user-cancelled', platform),
+          types.ErrorCode.UserCancelled,
+        );
+        final error = errors.PurchaseError.fromPlatformError(
+          {'code': 11, 'message': 'x', 'platform': platform.value},
+          platform,
+        );
+        expect(error.code, types.ErrorCode.Unknown);
+      }
+    });
+
     test('toPlatformCode provides platform specific mapping', () {
       final iosValue = errors.ErrorCodeUtils.toPlatformCode(
         types.ErrorCode.NetworkError,

@@ -30,7 +30,10 @@ openiap/
 │   ├── google/        # Android library
 │   ├── apple/         # iOS/macOS library
 │   ├── kit/           # Purchase validation + entitlement infrastructure (Fly.io app)
-│   └── mcp-server/    # IAPKit MCP server (hosted at kit.openiap.dev/mcp)
+│   ├── mcp-server/    # IAPKit MCP server (hosted at kit.openiap.dev/mcp)
+│   ├── web/           # Experimental hosted-checkout client + server for web and desktop (private)
+│   ├── win/           # Experimental Microsoft Store adapter + Windows example app (private)
+│   └── linux/         # Experimental Linux example app (private)
 ├── specs/             # Publishable specifications; never deployed services
 │   ├── client/             # Client GraphQL contract + multiplatform code generation
 │   └── commerce-protocol/  # Vendor-neutral server-side commerce contract
@@ -146,6 +149,8 @@ Claude Code holds PR creation for approval
 - **iOS functions**: Must end with `IOS` suffix (e.g., `syncIOS`, `getReceiptDataIOS`)
 - **Android functions in packages/google**: NO `Android` suffix (it's Android-only)
 - **Cross-platform functions**: NO suffix
+- **Web and Windows fields**: `Web` / `Windows` suffix on shared types, as for
+  iOS and Android ([rules](knowledge/internal/01-naming-conventions.md#web-and-windows-suffixes))
 
 ### Physical iPhone Testing
 

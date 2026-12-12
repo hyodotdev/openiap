@@ -175,6 +175,9 @@
         "vitest": "4.1.12",
       },
     },
+    "packages/linux": {
+      "name": "@hyodotdev/openiap-linux",
+    },
     "packages/mcp-server": {
       "name": "@hyodotdev/openiap-mcp-server",
       "version": "0.1.0",
@@ -194,6 +197,24 @@
         "typescript": "^5.9.2",
         "vitest": "^4.1.12",
       },
+    },
+    "packages/web": {
+      "name": "@hyodotdev/openiap-web",
+      "version": "0.0.0",
+      "dependencies": {
+        "@hyodotdev/openiap-client-protocol": "workspace:*",
+      },
+      "devDependencies": {
+        "@hyodotdev/openiap-commerce-protocol": "workspace:*",
+        "@playwright/test": "^1.59.1",
+        "@types/node": "^24.0.0",
+        "prettier": "^3.6.2",
+        "typescript": "^5.9.2",
+        "vitest": "^4.1.12",
+      },
+    },
+    "packages/win": {
+      "name": "@hyodotdev/openiap-win",
     },
     "specs/client": {
       "name": "@hyodotdev/openiap-client-protocol",
@@ -532,7 +553,13 @@
 
     "@hyodotdev/openiap-kit": ["@hyodotdev/openiap-kit@workspace:packages/kit"],
 
+    "@hyodotdev/openiap-linux": ["@hyodotdev/openiap-linux@workspace:packages/linux"],
+
     "@hyodotdev/openiap-mcp-server": ["@hyodotdev/openiap-mcp-server@workspace:packages/mcp-server"],
+
+    "@hyodotdev/openiap-web": ["@hyodotdev/openiap-web@workspace:packages/web"],
+
+    "@hyodotdev/openiap-win": ["@hyodotdev/openiap-win@workspace:packages/win"],
 
     "@icons-pack/react-simple-icons": ["@icons-pack/react-simple-icons@13.13.0", "", { "peerDependencies": { "react": "^16.13 || ^17 || ^18 || ^19" } }, "sha512-B5HhQMIpcSH4z8IZ8HFhD59CboHceKYMpPC9kAwGyKntvPdyJJv26DLu4Z1wAjcCLyrJhf11tMhiQGom9Rxb9g=="],
 
@@ -2530,6 +2557,8 @@
 
     "@hyodotdev/openiap-mcp-server/@types/node": ["@types/node@24.13.3", "", { "dependencies": { "undici-types": "~7.18.0" } }, "sha512-Dh8vAsV36ig5wa9OX4pXvMc9D3Veibfw2wix0CUwYODLD8nkj9UsLjASr49nPg+2eKzxhBV+v7L8pXvT4e639Q=="],
 
+    "@hyodotdev/openiap-web/@types/node": ["@types/node@24.13.3", "", { "dependencies": { "undici-types": "~7.18.0" } }, "sha512-Dh8vAsV36ig5wa9OX4pXvMc9D3Veibfw2wix0CUwYODLD8nkj9UsLjASr49nPg+2eKzxhBV+v7L8pXvT4e639Q=="],
+
     "@img/sharp-wasm32/@emnapi/runtime": ["@emnapi/runtime@1.11.3", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA=="],
 
     "@rc-component/util/react-is": ["react-is@19.2.8", "", {}, "sha512-s5un28nYxKJw5gvUHyW5PCC28CvBqLu9r3cWgzHT4Vo/5fqqkFcdRYsGcKf50WMPpjjFZS5d76fn3YCo2njKwQ=="],
@@ -2665,6 +2694,8 @@
     "@graphql-tools/url-loader/@whatwg-node/fetch/@whatwg-node/node-fetch": ["@whatwg-node/node-fetch@0.9.1", "", { "dependencies": { "@fastify/busboy": "^3.1.1", "@whatwg-node/disposablestack": "^0.1.0", "@whatwg-node/promise-helpers": "^2.0.0", "tslib": "^2.6.3" } }, "sha512-LX/1X2QEHupCz6YXRjefZRoOsycCGOIJdXtQPVVxhzPQ/CpWpWFaXl53ShqLystvLZSvtUDKLhCA/yLveHA/LA=="],
 
     "@hyodotdev/openiap-mcp-server/@types/node/undici-types": ["undici-types@7.18.2", "", {}, "sha512-AsuCzffGHJybSaRrmr5eHr81mwJU3kjw6M+uprWvCXiNeN9SOGwQ3Jn8jb8m3Z6izVgknn1R0FTCEAP2QrLY/w=="],
+
+    "@hyodotdev/openiap-web/@types/node/undici-types": ["undici-types@7.18.2", "", {}, "sha512-AsuCzffGHJybSaRrmr5eHr81mwJU3kjw6M+uprWvCXiNeN9SOGwQ3Jn8jb8m3Z6izVgknn1R0FTCEAP2QrLY/w=="],
 
     "@types/jsonwebtoken/@types/node/undici-types": ["undici-types@7.18.2", "", {}, "sha512-AsuCzffGHJybSaRrmr5eHr81mwJU3kjw6M+uprWvCXiNeN9SOGwQ3Jn8jb8m3Z6izVgknn1R0FTCEAP2QrLY/w=="],
 

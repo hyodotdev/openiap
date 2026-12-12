@@ -97,6 +97,30 @@ const COMMERCE_CONFORMANCE_RELEASES: readonly ReleaseMetadata[] = [
   },
 ];
 
+const WEB_PLATFORM_TYPES_RELEASES: readonly ReleaseMetadata[] = [
+  {
+    name: '@hyodotdev/openiap-client-protocol',
+    version: '2.0.0',
+    tag: 'openiap-client-protocol-2.0.0',
+  },
+  { name: 'openiap-apple', version: '5.0.0', tag: '5.0.0' },
+  { name: 'openiap-google', version: '5.0.0', tag: 'google-5.0.0' },
+  {
+    name: 'react-native-iap',
+    version: '17.7.0',
+    tag: 'react-native-iap-17.7.0',
+  },
+  { name: 'expo-iap', version: '6.8.0', tag: 'expo-iap-6.8.0' },
+  {
+    name: 'flutter_inapp_purchase',
+    version: '11.8.0',
+    tag: 'flutter-iap-11.8.0',
+  },
+  { name: 'godot-iap', version: '4.7.0', tag: 'godot-iap-4.7.0' },
+  { name: 'kmp-iap', version: '4.6.0', tag: 'kmp-iap-4.6.0' },
+  { name: 'OpenIap.Maui', version: '3.6.0', tag: 'maui-iap-3.6.0' },
+];
+
 const PURCHASE_ENVIRONMENT_RELEASES: readonly ReleaseMetadata[] = [
   {
     name: '@hyodotdev/openiap-client-protocol',
@@ -1054,6 +1078,275 @@ function Releases() {
               </li>
             ))}
           </ul>
+        </div>
+      ),
+    },
+    {
+      id: 'web-platform-types-2026-12-07',
+      date: new Date('2026-12-07'),
+      element: (
+        <div key="web-platform-types-2026-12-07" style={noteCardStyle}>
+          {WEB_PLATFORM_TYPES_RELEASES.map((release) => (
+            <span key={release.tag} id={release.tag} aria-hidden="true" />
+          ))}
+          <AnchorLink id="web-platform-types-2026-12-07" level="h4">
+            December 7, 2026 - Web and Windows join the product and purchase
+            types
+          </AnchorLink>
+          <p>
+            An app that takes payment through its own hosted checkout, on the
+            web, on Linux, or in a desktop app it distributes itself, had no
+            Client Protocol types for what it sells. Neither did a Windows app
+            that sells add-ons through the Microsoft Store. Products, purchases,
+            and subscriptions from both routes now have them. No SDK in this
+            release returns a web or Windows value yet; the types come first so
+            every library can carry them.
+          </p>
+          <ClientProtocolChange
+            version="2.0.0"
+            source={[
+              'type.graphql',
+              'type-web.graphql',
+              'type-windows.graphql',
+            ]}
+            diff={`  enum IapPlatform {
+    IOS
+    Android
++   Web
++   Windows
+  }
+  enum IapStore {
+    Unknown
+    Apple
+    Google
+    Horizon
+    Amazon
++   Microsoft
++   Stripe
++   Paddle
+  }
+- union Product = ProductAndroid | ProductIOS
++ union Product = ProductAndroid | ProductIOS | ProductWeb | ProductWindows
+- union ProductSubscription = ProductSubscriptionAndroid | ProductSubscriptionIOS
++ union ProductSubscription =
++   | ProductSubscriptionAndroid
++   | ProductSubscriptionIOS
++   | ProductSubscriptionWeb
++   | ProductSubscriptionWindows
+- union Purchase = PurchaseAndroid | PurchaseIOS
++ union Purchase = PurchaseAndroid | PurchaseIOS | PurchaseWeb | PurchaseWindows
+  type ActiveSubscription {
+    ...
++   expirationDateWeb: Float
++   willRenewWeb: Boolean
++   pendingProductIdWeb: String
++   environmentWeb: String
++   expirationDateWindows: Float
+  }`}
+          >
+            Additive, but source-breaking in Swift, Kotlin, and Dart: an
+            exhaustive <code>switch</code> or <code>when</code> over a product,
+            a purchase, or <code>IapPlatform</code> with no default needs a web
+            case and a Windows case, and one over <code>IapStore</code> needs
+            the three new stores. That is why openiap-apple and openiap-google
+            go to 5.0.0 while the framework libraries ship minors:
+            OpenIAP&apos;s cross-library SemVer rule makes a new enum case a
+            major for the native packages and a minor for the libraries that pin
+            them. A Flutter or KMP app can therefore need the new cases after a
+            minor upgrade. The{' '}
+            <Link to="/docs/updates/migration#client-protocol-2">
+              migration guide
+            </Link>{' '}
+            shows the cases to add. The web types are{' '}
+            <Link to="/docs/types/product#product-web">
+              <code>ProductWeb</code>
+            </Link>
+            ,{' '}
+            <Link to="/docs/types/subscription-product#subscription-product-web">
+              <code>ProductSubscriptionWeb</code>
+            </Link>
+            , and{' '}
+            <Link to="/docs/types/purchase#purchase-web">
+              <code>PurchaseWeb</code>
+            </Link>
+            ; the Windows types are{' '}
+            <Link to="/docs/types/product#product-windows">
+              <code>ProductWindows</code>
+            </Link>
+            ,{' '}
+            <Link to="/docs/types/subscription-product#subscription-product-windows">
+              <code>ProductSubscriptionWindows</code>
+            </Link>
+            , and{' '}
+            <Link to="/docs/types/purchase#purchase-windows">
+              <code>PurchaseWindows</code>
+            </Link>
+            .
+          </ClientProtocolChange>
+          <p>
+            <code>StoreIds</code> gains <code>Microsoft</code>,{' '}
+            <code>Stripe</code>, and <code>Paddle</code>, registered as
+            experimental entries in the{' '}
+            <Link to="/docs/guides/store-providers#registry">
+              store registry
+            </Link>
+            . <code>IapStore</code> gains the same three: a Microsoft Store
+            purchase carries <code>store: microsoft</code>, and a
+            hosted-checkout purchase carries <code>stripe</code> or{' '}
+            <code>paddle</code>, each with the matching <code>storeId</code>. A
+            purchase with <code>store: unknown</code> can no longer use one of
+            those ids.
+          </p>
+          <p>
+            <code>RequestVerifyPurchaseWithIapkitProps</code> gains{' '}
+            <code>stripe</code> (<code>checkoutSessionId</code>),{' '}
+            <code>paddle</code> (<code>transactionId</code>), and{' '}
+            <code>microsoft</code> (<code>productId</code>, the 12-character{' '}
+            <code>storeProductId</code>, a <code>collectionsKey</code>, and a{' '}
+            <code>purchaseKey</code> for a subscription), the payloads IAPKit
+            verifies these purchases with. A web or Windows app sends them with{' '}
+            <code>verifyPurchaseWithProvider</code> from{' '}
+            <code>@hyodotdev/openiap-web</code>, or its server calls IAPKit; see{' '}
+            <Link to="/docs/guides/web-desktop#verify-with-iapkit">
+              Verify with IAPKit
+            </Link>
+            .
+          </p>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>
+            Protocols and native packages
+          </h5>
+          <ul>
+            <li>
+              <strong>openiap-apple 5.0.0 and openiap-google 5.0.0</strong>:
+              carry the web and Windows types. StoreKit, Google Play, Meta
+              Horizon, and Amazon never return one. The release is a major
+              because an exhaustive <code>switch</code> or <code>when</code>{' '}
+              over these types or <code>IapStore</code> needs the new cases.
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Framework libraries</h5>
+          <ul>
+            <li>
+              <strong>
+                react-native-iap 17.7.0, expo-iap 6.8.0, flutter_inapp_purchase
+                11.8.0, godot-iap 4.7.0, kmp-iap 4.6.0, and OpenIap.Maui 3.6.0
+              </strong>
+              : carry the web and Windows types and the three new{' '}
+              <code>StoreIds</code>. Each ships openiap-apple and openiap-google
+              5.0.0, and no store call returns a web or Windows value.
+            </li>
+            <li>
+              <strong>All six libraries</strong>: <code>confirmWithIapkit</code>{' '}
+              refuses a Stripe, Paddle, or Microsoft Store purchase with{' '}
+              <code>FeatureNotSupported</code>; no store call on iOS or Android
+              returns one. A direct <code>verifyPurchaseWithProvider</code> call
+              with those payloads is not supported on these SDKs and fails with
+              a developer error. A web or Windows app verifies those with{' '}
+              <code>@hyodotdev/openiap-web</code> or from its server.
+            </li>
+            <li>
+              <strong>react-native-iap 17.7.0 and expo-iap 6.8.0</strong>:{' '}
+              <code>ErrorCodeUtils.fromPlatformCode</code> returns{' '}
+              <code>Unknown</code> for a numeric code on <code>web</code> or{' '}
+              <code>windows</code> instead of reading it as an Android billing
+              response.
+            </li>
+            <li>
+              <strong>flutter_inapp_purchase 11.8.0</strong>:{' '}
+              <code>transactionIdFor</code> returns the transaction id of a{' '}
+              <code>PurchaseWeb</code>.
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Integration notes</h5>
+          <ul>
+            <li>
+              Swift, Kotlin, and Dart: an exhaustive <code>switch</code> or{' '}
+              <code>when</code> over <code>Product</code>,{' '}
+              <code>ProductSubscription</code>, <code>Purchase</code>, or{' '}
+              <code>IapPlatform</code> stops compiling until it has a web case
+              and a Windows case, or a default. One over <code>IapStore</code>{' '}
+              needs <code>Microsoft</code>, <code>Stripe</code>, and{' '}
+              <code>Paddle</code>.{' '}
+              <Link to="/docs/updates/migration#client-protocol-2">
+                Add the new cases
+              </Link>{' '}
+              shows each language.
+            </li>
+            <li>
+              Kotlin: <code>RequestVerifyPurchaseWithIapkitProps</code> keeps
+              its earlier constructors. A call that sets <code>stripe</code> or{' '}
+              <code>paddle</code> also passes <code>microsoft = null</code>. A
+              positional <code>ActiveSubscription(...)</code> call needs named
+              arguments, since the constructor gains the new fields.
+            </li>
+            <li>
+              TypeScript: <code>product.platform</code> can be{' '}
+              <code>&apos;web&apos;</code> or <code>&apos;windows&apos;</code>,
+              so code that treats every non-iOS product as Android needs its own
+              branches. <code>purchase.store</code> is{' '}
+              <code>&apos;microsoft&apos;</code> for a Microsoft Store purchase
+              and <code>&apos;stripe&apos;</code> or{' '}
+              <code>&apos;paddle&apos;</code> for a hosted-checkout one. To
+              narrow the type, check for <code>isFinishedWindows</code> or{' '}
+              <code>isFinishedWeb</code>.
+            </li>
+            <li>
+              The five <code>ActiveSubscription</code> fields are optional: four
+              are set only for a{' '}
+              <Link to="/docs/types/active-subscription#active-subscription-web">
+                hosted-checkout subscription
+              </Link>
+              , and <code>expirationDateWindows</code> only for a{' '}
+              <Link to="/docs/types/active-subscription#active-subscription-windows">
+                Microsoft Store subscription
+              </Link>
+              .
+            </li>
+            <li>
+              Nothing deprecated is removed in this major. The four step-by-step
+              iOS external purchase calls,{' '}
+              <code>ErrorCode.DuplicatePurchase</code>, and the low-level
+              purchase confirmation helpers keep working through Client Protocol
+              2.x and are now scheduled for removal in 3.0.0. The legacy Gradle
+              store flags stay through openiap-google 5.x. The{' '}
+              <Link to="/docs/updates/migration">migration guide</Link> lists
+              each one.
+            </li>
+            <li>
+              The{' '}
+              <Link to="/docs/guides/web-desktop">Web and desktop guide</Link>{' '}
+              shows the hosted-checkout client and server that return the web
+              types, and what the Microsoft Store adapter covers.
+            </li>
+            <li>
+              IAPKit can verify a hosted checkout that reports to no store. See
+              the{' '}
+              <a href="https://kit.openiap.dev/docs/release-notes#week-2026-12-07">
+                IAPKit release notes
+              </a>
+              .
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
+          <div
+            style={{
+              border: '1px solid var(--border-color)',
+              borderRadius: '0.5rem',
+              padding: '1rem',
+            }}
+          >
+            <ul style={{ marginBottom: 0, paddingLeft: '1.25rem' }}>
+              {WEB_PLATFORM_TYPES_RELEASES.map((release) => (
+                <li key={release.tag}>
+                  <a
+                    href={`https://github.com/hyodotdev/openiap/releases/tag/${release.tag}`}
+                  >
+                    {getReleaseLabel(release)}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       ),
     },

@@ -252,7 +252,7 @@ public sealed record PurchaseError
               </td>
               <td>
                 Deprecated: no store reports it. Scheduled for removal in client
-                protocol 2.0.0.
+                protocol 3.0.0.
               </td>
               <td>
                 Handle <code>PurchaseInProgress</code> instead
@@ -741,7 +741,7 @@ function isUserCancellation(error: { code?: unknown }) {
   BillingUnavailable = 'billing-unavailable',
   FeatureNotSupported = 'feature-not-supported',
   EmptySkuList = 'empty-sku-list',
-  DuplicatePurchase = 'duplicate-purchase', // Deprecated; removal scheduled for client protocol 2.0.0
+  DuplicatePurchase = 'duplicate-purchase', // Deprecated; removal scheduled for client protocol 3.0.0
   PurchaseInProgress = 'purchase-in-progress',
 }`}</CodeBlock>
             ),
@@ -782,7 +782,7 @@ function isUserCancellation(error: { code?: unknown }) {
     case billingUnavailable
     case featureNotSupported
     case emptySkuList
-    case duplicatePurchase // Deprecated; removal scheduled for client protocol 2.0.0
+    case duplicatePurchase // Deprecated; removal scheduled for client protocol 3.0.0
     case purchaseInProgress
 }`}</CodeBlock>
             ),
@@ -823,7 +823,7 @@ function isUserCancellation(error: { code?: unknown }) {
     BillingUnavailable,
     FeatureNotSupported,
     EmptySkuList,
-    DuplicatePurchase, // Deprecated; removal scheduled for client protocol 2.0.0
+    DuplicatePurchase, // Deprecated; removal scheduled for client protocol 3.0.0
     PurchaseInProgress,
 }`}</CodeBlock>
             ),
@@ -864,7 +864,7 @@ function isUserCancellation(error: { code?: unknown }) {
     BillingUnavailable,
     FeatureNotSupported,
     EmptySkuList,
-    DuplicatePurchase, // Deprecated; removal scheduled for client protocol 2.0.0
+    DuplicatePurchase, // Deprecated; removal scheduled for client protocol 3.0.0
     PurchaseInProgress,
 }`}</CodeBlock>
             ),
@@ -905,7 +905,7 @@ function isUserCancellation(error: { code?: unknown }) {
   BillingUnavailable,
   FeatureNotSupported,
   EmptySkuList,
-  DuplicatePurchase, // Deprecated; removal scheduled for client protocol 2.0.0
+  DuplicatePurchase, // Deprecated; removal scheduled for client protocol 3.0.0
   PurchaseInProgress,
 }`}</CodeBlock>
             ),
@@ -949,7 +949,7 @@ public enum ErrorCode
     BillingUnavailable,
     FeatureNotSupported,
     EmptySkuList,
-    DuplicatePurchase, // Deprecated; removal scheduled for client protocol 2.0.0
+    DuplicatePurchase, // Deprecated; removal scheduled for client protocol 3.0.0
     PurchaseInProgress,
 }`}</CodeBlock>
             ),
@@ -990,7 +990,7 @@ public enum ErrorCode
     BILLING_UNAVAILABLE,
     FEATURE_NOT_SUPPORTED,
     EMPTY_SKU_LIST,
-    DUPLICATE_PURCHASE, # Deprecated; removal scheduled for client protocol 2.0.0
+    DUPLICATE_PURCHASE, # Deprecated; removal scheduled for client protocol 3.0.0
     PURCHASE_IN_PROGRESS,
 }`}</CodeBlock>
             ),

@@ -8,13 +8,16 @@ export const StoreIds = {
   Play: 'play',
   Horizon: 'horizon',
   Amazon: 'amazon',
+  Microsoft: 'microsoft',
+  Stripe: 'stripe',
+  Paddle: 'paddle',
 } as const;
 
 export function resolveStoreId(value: unknown, store: IapStore): string {
-  const officialIds: Partial<Record<IapStore, string>> = {'apple': 'apple', 'google': 'play', 'horizon': 'horizon', 'amazon': 'amazon'};
+  const officialIds: Partial<Record<IapStore, string>> = {'apple': 'apple', 'google': 'play', 'horizon': 'horizon', 'amazon': 'amazon', 'microsoft': 'microsoft', 'stripe': 'stripe', 'paddle': 'paddle'};
   const official = officialIds[store];
   const id = value ?? official;
-  if (typeof id !== 'string' || (official != null ? id !== official : store !== 'unknown' || id.match(/^[a-z][a-z0-9_]*$/)?.[0] !== id || ['auto', 'none', 'unknown', 'apple', 'play', 'google', 'horizon', 'amazon'].includes(id))) {
+  if (typeof id !== 'string' || (official != null ? id !== official : store !== 'unknown' || id.match(/^[a-z][a-z0-9_]*$/)?.[0] !== id || ['auto', 'none', 'unknown', 'apple', 'play', 'google', 'horizon', 'amazon', 'microsoft', 'stripe', 'paddle'].includes(id))) {
     throw new Error('Invalid store identity');
   }
   return id;
@@ -33,8 +36,28 @@ export interface ActiveSubscription {
   currentPlanId?: (string | null);
   daysUntilExpirationIOS?: (number | null);
   environmentIOS?: (string | null);
+  /**
+   * Payment provider environment, such as "sandbox" or "production". Hosted checkout only.
+   * Available in Client Protocol 2.0.0.
+   */
+  environmentWeb?: (string | null);
   expirationDateIOS?: (number | null);
+  /**
+   * End of the paid period, in Unix milliseconds. Hosted checkout only.
+   * Available in Client Protocol 2.0.0.
+   */
+  expirationDateWeb?: (number | null);
+  /**
+   * When the Store license expires, in Unix milliseconds. Microsoft Store only.
+   * Available in Client Protocol 2.0.0.
+   */
+  expirationDateWindows?: (number | null);
   isActive: boolean;
+  /**
+   * Plan that replaces the current one at the next renewal; null when none is scheduled. Hosted checkout only.
+   * Available in Client Protocol 2.0.0.
+   */
+  pendingProductIdWeb?: (string | null);
   productId: string;
   purchaseToken?: (string | null);
   /** Required for subscription upgrade/downgrade on Android */
@@ -46,7 +69,17 @@ export interface ActiveSubscription {
   renewalInfoIOS?: (RenewalInfoIOS | null);
   /** Unix timestamp in milliseconds since January 1, 1970 UTC. */
   transactionDate: number;
+  /**
+   * The transaction id of the purchase behind the subscription. The Microsoft
+   * Store issues no transaction id, so a Windows subscription carries the id of
+   * its `PurchaseWindows`, the license's Store ID.
+   */
   transactionId: string;
+  /**
+   * Whether the subscription renews at expirationDateWeb; false once it is set to cancel. Hosted checkout only.
+   * Available in Client Protocol 2.0.0.
+   */
+  willRenewWeb?: (boolean | null);
 }
 
 /**
@@ -497,7 +530,7 @@ export enum ErrorCode {
   ConnectionClosed = 'connection-closed',
   DeferredPayment = 'deferred-payment',
   DeveloperError = 'developer-error',
-  /** @deprecated No store reports it. Scheduled for removal in client protocol 2.0.0. */
+  /** @deprecated No store reports it. Scheduled for removal in client protocol 3.0.0. */
   DuplicatePurchase = 'duplicate-purchase',
   EmptySkuList = 'empty-sku-list',
   FeatureNotSupported = 'feature-not-supported',
@@ -678,10 +711,21 @@ export interface GetBillingChoiceInfoParamsAndroid {
 
 export type IapEvent = 'purchase-updated' | 'purchase-error' | 'promoted-product-ios' | 'user-choice-billing-android' | 'developer-provided-billing-android' | 'subscription-billing-issue';
 
-export type IapPlatform = 'ios' | 'android';
+/**
+ * The purchase API family that produced a value.
+ * IOS covers every Apple platform and Android every Android store. Web is the
+ * app's own hosted checkout, used where the platform or channel has no store
+ * billing: the web, Linux, and directly distributed desktop apps. Windows is the
+ * Microsoft Store, for a Windows app the Store distributes.
+ * Web and Windows are available in Client Protocol 2.0.0.
+ */
+export type IapPlatform = 'ios' | 'android' | 'web' | 'windows';
 
-/** Frozen legacy store discriminator. Use storeId for extensible store identity. */
-export type IapStore = 'unknown' | 'apple' | 'google' | 'horizon' | 'amazon';
+/**
+ * Store discriminator. A store this repository ships has a case; any other provider is Unknown with its own storeId.
+ * Microsoft, Stripe, and Paddle are available in Client Protocol 2.0.0.
+ */
+export type IapStore = 'unknown' | 'apple' | 'google' | 'horizon' | 'amazon' | 'microsoft' | 'stripe' | 'paddle';
 
 /** Serialization format of a public IAPKit product client payload. */
 export type IapkitClientPayloadFormat = 'toml' | 'json' | 'text';
@@ -920,7 +964,7 @@ export interface Mutation {
   /**
    * Present an external purchase link, StoreKit External (iOS 16+).
    * See: https://openiap.dev/docs/apis/ios/present-external-purchase-link-ios
-   * @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.
+   * @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.
    */
   presentExternalPurchaseLinkIOS: Promise<ExternalPurchaseLinkResultIOS>;
   /**
@@ -928,7 +972,7 @@ export interface Mutation {
    * Uses ExternalPurchase.presentNoticeSheet() which returns a token when the user continues.
    * Reference: https://developer.apple.com/documentation/storekit/externalpurchase/presentnoticesheet()
    * See: https://openiap.dev/docs/apis/ios/present-external-purchase-notice-sheet-ios
-   * @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.
+   * @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.
    */
   presentExternalPurchaseNoticeSheetIOS: Promise<ExternalPurchaseNoticeResultIOS>;
   /**
@@ -1098,7 +1142,7 @@ export interface PricingPhasesAndroid {
   pricingPhaseList: PricingPhaseAndroid[];
 }
 
-export type Product = ProductAndroid | ProductIOS;
+export type Product = ProductAndroid | ProductIOS | ProductWeb | ProductWindows;
 
 export interface ProductAndroid extends ProductCommon {
   currency: string;
@@ -1141,7 +1185,7 @@ export interface ProductCommon {
   displayName?: (string | null);
   displayPrice: string;
   id: string;
-  platform: 'android' | 'ios';
+  platform: 'android' | 'ios' | 'web' | 'windows';
   price?: (number | null);
   title: string;
   type: 'in-app' | 'subs';
@@ -1193,7 +1237,7 @@ export interface ProductRequest {
  */
 export type ProductStatusAndroid = 'ok' | 'not-found' | 'no-offers-available' | 'unknown';
 
-export type ProductSubscription = ProductSubscriptionAndroid | ProductSubscriptionIOS;
+export type ProductSubscription = ProductSubscriptionAndroid | ProductSubscriptionIOS | ProductSubscriptionWeb | ProductSubscriptionWindows;
 
 export interface ProductSubscriptionAndroid extends ProductCommon {
   currency: string;
@@ -1265,9 +1309,101 @@ export interface ProductSubscriptionIOS extends ProductCommon {
   typeIOS: ProductTypeIOS;
 }
 
+/**
+ * Subscription plan sold through hosted checkout.
+ * Available in Client Protocol 2.0.0.
+ */
+export interface ProductSubscriptionWeb extends ProductCommon {
+  currency: string;
+  debugDescription?: (string | null);
+  description: string;
+  displayName?: (string | null);
+  displayPrice: string;
+  id: string;
+  platform: 'web';
+  price?: (number | null);
+  /** Standardized subscription offers, such as a trial; null when the plan has none. */
+  subscriptionOffers?: (SubscriptionOffer[] | null);
+  /** Billing period of the plan. */
+  subscriptionPeriodWeb: SubscriptionPeriod;
+  /** Orders the plans of one subscription: moving to a higher tier is an upgrade. Null when plans are unordered. */
+  subscriptionTierWeb?: (number | null);
+  title: string;
+  type: 'subs';
+}
+
+/**
+ * Subscription add-on sold through the Microsoft Store.
+ * Available in Client Protocol 2.0.0.
+ */
+export interface ProductSubscriptionWindows extends ProductCommon {
+  currency: string;
+  debugDescription?: (string | null);
+  description: string;
+  displayName?: (string | null);
+  displayPrice: string;
+  /** The add-on's product ID in Partner Center. */
+  id: string;
+  platform: 'windows';
+  price?: (number | null);
+  /** Store ID of the add-on, the id the Store's own APIs take. */
+  storeProductIdWindows: string;
+  /** Standardized subscription offers; null when the add-on has none. */
+  subscriptionOffers?: (SubscriptionOffer[] | null);
+  /** Billing period of the subscription. A unit shorter than a day reads as Unknown. */
+  subscriptionPeriodWindows: SubscriptionPeriod;
+  title: string;
+  type: 'subs';
+}
+
 export type ProductType = 'in-app' | 'subs';
 
 export type ProductTypeIOS = 'consumable' | 'non-consumable' | 'auto-renewable-subscription' | 'non-renewing-subscription' | 'subscription-bundle' | 'subscription-suite';
+
+/**
+ * One-time product sold through hosted checkout.
+ * Available in Client Protocol 2.0.0.
+ */
+export interface ProductWeb extends ProductCommon {
+  currency: string;
+  debugDescription?: (string | null);
+  description: string;
+  displayName?: (string | null);
+  displayPrice: string;
+  id: string;
+  /** Whether finishing the purchase consumes it, so the product can be bought again. */
+  isConsumableWeb: boolean;
+  platform: 'web';
+  price?: (number | null);
+  /** Standardized subscription offers; null for a one-time product. */
+  subscriptionOffers?: (SubscriptionOffer[] | null);
+  title: string;
+  type: 'in-app';
+}
+
+/**
+ * One-time add-on sold through the Microsoft Store.
+ * Available in Client Protocol 2.0.0.
+ */
+export interface ProductWindows extends ProductCommon {
+  currency: string;
+  debugDescription?: (string | null);
+  description: string;
+  displayName?: (string | null);
+  displayPrice: string;
+  /** The add-on's product ID in Partner Center. */
+  id: string;
+  /** Whether the add-on is a consumable; finishing its purchase reports it fulfilled, so it can be bought again. */
+  isConsumableWindows: boolean;
+  platform: 'windows';
+  price?: (number | null);
+  /** Store ID of the add-on, the id the Store's own APIs take. */
+  storeProductIdWindows: string;
+  /** Standardized subscription offers; null for a one-time product. */
+  subscriptionOffers?: (SubscriptionOffer[] | null);
+  title: string;
+  type: 'in-app';
+}
 
 /**
  * JWS promotional offer input for iOS 15+ (StoreKit 2, WWDC 2025).
@@ -1286,7 +1422,7 @@ export interface PromotionalOfferJwsInputIOS {
   offerId: string;
 }
 
-export type Purchase = PurchaseAndroid | PurchaseIOS;
+export type Purchase = PurchaseAndroid | PurchaseIOS | PurchaseWeb | PurchaseWindows;
 
 export interface PurchaseAndroid extends PurchaseCommon {
   /** Store-reported automatic-renewal status; null when unavailable. This is not proof of entitlement. */
@@ -1363,7 +1499,7 @@ export interface PurchaseCommon {
   quantity: number;
   /** Store where purchase was made */
   store: IapStore;
-  /** Stable store id: apple, play, horizon, amazon, or a community provider id. */
+  /** Stable store id: apple, play, horizon, amazon, microsoft, a hosted-checkout provider such as stripe or paddle, or a community provider id. */
   storeId: string;
   /** Unix timestamp in milliseconds since January 1, 1970 UTC. */
   transactionDate: number;
@@ -1490,12 +1626,74 @@ export interface PurchaseUpdatedListenerOptions {
 
 export type PurchaseVerificationProvider = 'iapkit';
 
+/**
+ * Purchase the hosted-checkout server confirmed with the payment provider.
+ * The store is Stripe or Paddle with the matching storeId; another payment provider is Unknown with its own storeId.
+ * Available in Client Protocol 2.0.0.
+ */
+export interface PurchaseWeb extends PurchaseCommon {
+  currentPlanId?: (string | null);
+  id: string;
+  ids?: (string[] | null);
+  /** Legacy Boolean renewal hint; true for a subscription purchase. */
+  isAutoRenewing: boolean;
+  /** False until finishTransaction; a finished consumable leaves the available purchases. */
+  isFinishedWeb: boolean;
+  productId: string;
+  purchaseState: PurchaseState;
+  /** The payment provider's checkout reference that IAPKit verifies: a Stripe Checkout Session id or a Paddle transaction id. */
+  purchaseToken?: (string | null);
+  quantity: number;
+  /** Store where purchase was made */
+  store: IapStore;
+  /** Stable id of the payment provider behind the checkout, such as stripe or paddle. */
+  storeId: string;
+  /** Unix timestamp in milliseconds since January 1, 1970 UTC. */
+  transactionDate: number;
+  /** Same value as id, so code reading transactionId from any purchase keeps working. */
+  transactionId: string;
+}
+
+/**
+ * Purchase read from the Microsoft Store on the signed-in Microsoft account.
+ * The store is always Microsoft and storeId is microsoft.
+ * Available in Client Protocol 2.0.0.
+ */
+export interface PurchaseWindows extends PurchaseCommon {
+  currentPlanId?: (string | null);
+  /** When the license expires, in Unix milliseconds; null for a license that never expires. */
+  expirationDateWindows?: (number | null);
+  /**
+   * Identifies the purchase on this device. The Store's client API issues no transaction id:
+   * an owned add-on uses the Store ID of its license, a consumable an id the adapter generates.
+   */
+  id: string;
+  ids?: (string[] | null);
+  /** Legacy Boolean renewal hint; true for a subscription purchase. */
+  isAutoRenewing: boolean;
+  /** False until finishTransaction; true for a license read back from the Store. Finishing a consumable reports it fulfilled. */
+  isFinishedWindows: boolean;
+  productId: string;
+  purchaseState: PurchaseState;
+  /** Always null: the Store's client API returns no receipt. */
+  purchaseToken?: (string | null);
+  quantity: number;
+  /** Store where purchase was made */
+  store: IapStore;
+  /** Always microsoft. */
+  storeId: string;
+  /** When the app saw the purchase complete, in Unix milliseconds; 0 for a license read back from the Store. */
+  transactionDate: number;
+  /** Always null: the Store's client API issues no transaction id. */
+  transactionId?: (string | null);
+}
+
 export interface Query {
   /**
    * Check eligibility for the external purchase notice sheet (iOS 17.4+).
    * Uses ExternalPurchase.canPresent.
    * See: https://openiap.dev/docs/apis/ios/can-present-external-purchase-notice-ios
-   * @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.
+   * @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.
    */
   canPresentExternalPurchaseNoticeIOS: Promise<boolean>;
   /**
@@ -1587,7 +1785,7 @@ export interface Query {
    * Returns true if the app can use custom external purchase links.
    * Reference: https://developer.apple.com/documentation/storekit/externalpurchasecustomlink/iseligible
    * See: https://openiap.dev/docs/apis/ios/is-eligible-for-external-purchase-custom-link-ios
-   * @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.
+   * @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.
    */
   isEligibleForExternalPurchaseCustomLinkIOS: Promise<boolean>;
   /**
@@ -1960,12 +2158,47 @@ export interface RequestVerifyPurchaseWithIapkitHorizonProps {
 }
 
 /**
+ * Available in Client Protocol 2.0.0.
+ * Verifies a Microsoft Store add-on through the Microsoft Store collection and purchase services.
+ * `purchaseKey` is required for a subscription.
+ * The app makes the keys on the device: it gets service tickets from IAPKit's
+ * `POST /v1/microsoft/service-tickets` and turns them into keys with the Windows
+ * example's `store_id_keys`. IAPKit verifies durables, subscriptions, and
+ * developer-managed consumables, which stay `ready-to-consume` until fulfilled;
+ * it does not support Store-managed consumables.
+ */
+export interface RequestVerifyPurchaseWithIapkitMicrosoftProps {
+  /** Microsoft Store ID key from `StoreContext.GetCustomerCollectionsIdAsync`. */
+  collectionsKey: string;
+  /** The add-on's product id as set in Partner Center. */
+  productId: string;
+  /** Microsoft Store ID key from `StoreContext.GetCustomerPurchaseIdAsync`. Required for a subscription. */
+  purchaseKey?: (string | null);
+  /** The add-on's 12-character Store ID, which the Store's collection and subscription services report instead of the product id. */
+  storeProductId: string;
+}
+
+/**
+ * Available in Client Protocol 2.0.0.
+ * Verifies a hosted-checkout purchase paid through Paddle.
+ */
+export interface RequestVerifyPurchaseWithIapkitPaddleProps {
+  /** Optional product id that must match the product the transaction paid for, as for Amazon: `PurchaseWeb.productId`. */
+  expectedProductId?: (string | null);
+  /** The Paddle transaction id (`txn_…`) that paid the purchase: `PurchaseWeb.purchaseToken`. */
+  transactionId: string;
+}
+
+/**
  * Platform-specific verification parameters for IAPKit.
  *
  * - apple: Verifies via App Store (JWS token)
  * - google: Verifies via Play Store (purchase token)
  * - horizon: Verifies via Meta Horizon (app-scoped user ID + SKU)
  * - amazon: Verifies via Amazon Appstore RVS (userId + receiptId)
+ * - stripe: Verifies a Stripe Checkout Session (Client Protocol 2.0.0)
+ * - paddle: Verifies a Paddle transaction (Client Protocol 2.0.0)
+ * - microsoft: Verifies a Microsoft Store add-on (Client Protocol 2.0.0)
  */
 export interface RequestVerifyPurchaseWithIapkitProps {
   /** Amazon Appstore verification parameters. */
@@ -1993,6 +2226,21 @@ export interface RequestVerifyPurchaseWithIapkitProps {
    * false so existing response shapes and bandwidth remain unchanged.
    */
   includeClientPayload?: (boolean | null);
+  /**
+   * Available in Client Protocol 2.0.0.
+   * Microsoft Store verification parameters.
+   */
+  microsoft?: (RequestVerifyPurchaseWithIapkitMicrosoftProps | null);
+  /**
+   * Available in Client Protocol 2.0.0.
+   * Paddle hosted-checkout verification parameters.
+   */
+  paddle?: (RequestVerifyPurchaseWithIapkitPaddleProps | null);
+  /**
+   * Available in Client Protocol 2.0.0.
+   * Stripe hosted-checkout verification parameters.
+   */
+  stripe?: (RequestVerifyPurchaseWithIapkitStripeProps | null);
 }
 
 export interface RequestVerifyPurchaseWithIapkitResult {
@@ -2026,8 +2274,19 @@ export interface RequestVerifyPurchaseWithIapkitResult {
   /** The current state of the purchase. */
   state: IapkitPurchaseState;
   store: IapStore;
-  /** Stable store id: apple, play, horizon, amazon, or a community provider id. */
+  /** Stable store id: apple, play, horizon, amazon, microsoft, stripe, paddle, or a community provider id. */
   storeId: string;
+}
+
+/**
+ * Available in Client Protocol 2.0.0.
+ * Verifies a hosted-checkout purchase paid through Stripe.
+ */
+export interface RequestVerifyPurchaseWithIapkitStripeProps {
+  /** The Stripe Checkout Session id (`cs_…`) the purchase was paid in: `PurchaseWeb.purchaseToken`. */
+  checkoutSessionId: string;
+  /** Optional product id that must match the product the session paid for, as for Amazon: `PurchaseWeb.productId`. */
+  expectedProductId?: (string | null);
 }
 
 /**

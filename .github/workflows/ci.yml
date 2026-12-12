@@ -223,6 +223,9 @@ jobs:
             --lockfile=libraries/react-native-iap/example/Gemfile.lock \
             --lockfile=packages/apple/Gemfile.lock \
             --lockfile=libraries/react-native-iap/yarn.lock \
+            --lockfile=packages/win/Cargo.lock \
+            --lockfile=packages/win/Example/Cargo.lock \
+            --lockfile=packages/linux/Example/Cargo.lock \
             --lockfile=scripts/agent/bun.lock
 
   # Detect which packages have changes. The filters that gated nothing before
@@ -241,6 +244,9 @@ jobs:
       ios: ${{ steps.filter.outputs.ios }}
       docs: ${{ steps.filter.outputs.docs }}
       web: ${{ steps.filter.outputs.web }}
+      web-checkout: ${{ steps.filter.outputs.web-checkout }}
+      win: ${{ steps.filter.outputs.win }}
+      linux: ${{ steps.filter.outputs.linux }}
       cli: ${{ steps.filter.outputs.cli }}
     steps:
       - name: Checkout
@@ -308,10 +314,31 @@ jobs:
               - 'package.json'
               - 'bun.lock'
               - '.github/workflows/ci.yml'
+            web-checkout:
+              - 'packages/web/**'
+              # The client's products, purchases and subscriptions are Client Protocol types, built from source.
+              - 'specs/client/**'
+              # The tests check the entitlements answer against the Commerce Protocol schema.
+              - 'specs/commerce-protocol/**'
+              # The bridge contract and run-script tests read both shells and their run scripts.
+              - 'packages/win/Example/**'
+              - 'packages/linux/Example/**'
+              - 'packages/win/scripts/**'
+              - 'packages/linux/scripts/**'
+              - 'package.json'
+              - 'bun.lock'
+              - '.github/workflows/ci.yml'
+            win:
+              - 'packages/win/**'
+              - '.github/workflows/ci.yml'
+            linux:
+              - 'packages/linux/**'
+              - '.github/workflows/ci.yml'
             deps:
               - '**/package.json'
               - '**/bun.lock'
               - '**/yarn.lock'
+              - '**/Cargo.lock'
               - '**/Gemfile'
               - '**/Gemfile.lock'
               - '**/osv-scanner.toml'
@@ -598,6 +625,121 @@ jobs:
             conformance-report.json
             conformance-coverage.json
           if-no-files-found: error
+
+  test-web-checkout:
+    # Purchase e2e needs Stripe sandbox keys and runs locally, like the iOS and Android device tests.
+    name: Test Web and Desktop Checkout
+    needs: changes
+    if: needs.changes.outputs.web-checkout == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+
+      - name: Setup Node.js
+        # The sample server and desktop client run TypeScript through Node's type stripping.
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: |
+          for i in 1 2 3; do
+            bun install --frozen-lockfile && break
+            [ $i -eq 3 ] && exit 1
+            echo "Attempt $i failed. Retrying..."
+            sleep 5
+          done
+
+      - name: Typecheck
+        working-directory: packages/web
+        run: bun run typecheck
+
+      - name: Check formatting
+        # Windows checkouts get CRLF line endings, which Prettier reports.
+        if: runner.os == 'Linux'
+        working-directory: packages/web
+        run: bun run format:check
+
+      - name: Server rules and desktop-process tests
+        working-directory: packages/web
+        run: bun run test
+
+      - name: Build the published client
+        working-directory: packages/web
+        run: bun run build:package
+
+  test-win:
+    name: Test Microsoft Store Adapter
+    needs: changes
+    if: needs.changes.outputs.win == 'true'
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Mapping tests and sample build
+        working-directory: packages/win
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test --locked
+          cargo build --locked --examples
+
+      - name: Example app tests and release compile check
+        working-directory: packages/win
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The run scripts export the web page here; these checks only need the folder.
+          mkdir -p Example/dist
+          echo '<!doctype html>' > Example/dist/index.html
+          cargo test --locked --manifest-path Example/Cargo.toml
+          cargo check --locked --release --manifest-path Example/Cargo.toml
+
+  test-linux:
+    name: Test Linux Example App
+    needs: changes
+    if: needs.changes.outputs.linux == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install the Tauri build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+            librsvg2-dev libxdo-dev libssl-dev
+
+      - name: Example app tests
+        working-directory: packages/linux/Example
+        run: cargo test --locked
 
   audit-parity:
     name: Audit SDK Parity

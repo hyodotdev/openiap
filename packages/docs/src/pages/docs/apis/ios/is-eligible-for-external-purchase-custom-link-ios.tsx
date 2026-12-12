@@ -31,7 +31,7 @@ function IsEligibleForExternalPurchaseCustomLinkIOS() {
           openExternalPurchaseLink
         </Link>
         , which shows the disclosure and opens the link. This API keeps working
-        until client protocol 2.0.0.
+        until client protocol 3.0.0.
       </Callout>
       <p>
         Check whether the app is eligible to use the{' '}

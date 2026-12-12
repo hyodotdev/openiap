@@ -398,7 +398,10 @@ function VerifyPurchaseWithProviderResult() {
         <AnchorLink id="iapkit-store" level="h3">
           IapStore
         </AnchorLink>
-        <p>Enumeration of stores supported by IAPKit.</p>
+        <p>
+          The store on a purchase or a verification result. IAPKit verifies
+          Apple, Google, Horizon, and Amazon purchases.
+        </p>
         <table className="doc-table">
           <thead>
             <tr>
@@ -433,10 +436,28 @@ function VerifyPurchaseWithProviderResult() {
             </tr>
             <tr>
               <td>
+                <code>'microsoft'</code>
+              </td>
+              <td>Microsoft Store add-ons of a Windows app.</td>
+            </tr>
+            <tr>
+              <td>
+                <code>'stripe'</code>
+              </td>
+              <td>The app&apos;s own hosted checkout, paid through Stripe.</td>
+            </tr>
+            <tr>
+              <td>
+                <code>'paddle'</code>
+              </td>
+              <td>The app&apos;s own hosted checkout, paid through Paddle.</td>
+            </tr>
+            <tr>
+              <td>
                 <code>'unknown'</code>
               </td>
               <td>
-                A community store provider; <code>storeId</code> carries its id.
+                Any other provider; <code>storeId</code> carries its id.
               </td>
             </tr>
           </tbody>

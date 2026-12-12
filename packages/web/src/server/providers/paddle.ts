@@ -1,0 +1,622 @@
+import type { StoreIds } from "@hyodotdev/openiap-client-protocol";
+
+import type { CatalogProduct } from "../model.ts";
+import {
+  WebhookSignatureError,
+  type CheckoutProvider,
+  type CheckoutSession,
+  type CheckoutSessionRequest,
+  type PaymentEvidence,
+  type ProviderEvidence,
+  type Reversal,
+  type SubscriptionEvidence,
+  type WebhookNotice,
+} from "../provider.ts";
+import { hmacSignature } from "../signature.ts";
+import { PADDLE_CHECKOUT_PAGE } from "./paddle-checkout-page.ts";
+
+const API = "https://sandbox-api.paddle.com";
+/** Where the server serves the page that opens Paddle's checkout. */
+export const PADDLE_CHECKOUT_PATH = "/paddle/checkout";
+
+/** Events of a transaction; one from a checkout is the session, one a subscription made only says "re-read it". */
+const TRANSACTION_EVENTS = new Set([
+  "transaction.paid",
+  "transaction.completed",
+  "transaction.payment_failed",
+  "transaction.past_due",
+  "transaction.canceled",
+]);
+/** Events that only say "re-read this subscription". */
+const SUBSCRIPTION_EVENTS = new Set([
+  "subscription.created",
+  "subscription.activated",
+  "subscription.updated",
+  "subscription.canceled",
+  "subscription.past_due",
+  "subscription.paused",
+  "subscription.resumed",
+  "subscription.trialing",
+]);
+/** Events that only say "re-read this payment": a refund or chargeback, created or decided. */
+const PAYMENT_EVENTS = new Set(["adjustment.created", "adjustment.updated"]);
+/** Payment attempts that are neither settled nor waiting for the buyer. */
+const PENDING_PAYMENTS = new Set([
+  "authorized",
+  "authorized_flagged",
+  "pending_no_action_required",
+]);
+/** Billed states; a draft or cancelled transaction bills nothing. */
+const BILLED_STATUSES = "billed,paid,completed,past_due";
+/** Every origin except a payment-method update, which bills nothing. */
+const BILLING_ORIGINS =
+  "api,web,subscription_recurring,subscription_update,subscription_charge";
+
+type CustomData = Record<string, unknown> | null;
+
+interface PaddlePrice {
+  id: string;
+  custom_data: CustomData;
+}
+
+interface PaddleItem {
+  quantity: number;
+  price: PaddlePrice;
+}
+
+interface PaddleTransaction {
+  id: string;
+  status:
+    | "draft"
+    | "ready"
+    | "billed"
+    | "paid"
+    | "completed"
+    | "canceled"
+    | "past_due";
+  subscription_id: string | null;
+  custom_data: CustomData;
+  currency_code: string | null;
+  items: PaddleItem[];
+  details?: { totals?: { total: string; currency_code: string } } | null;
+  /** Newest first. */
+  payments?: Array<{ status: string }>;
+}
+
+interface PaddleSubscription {
+  id: string;
+  status: "active" | "canceled" | "past_due" | "paused" | "trialing";
+  customer_id: string | null;
+  custom_data: CustomData;
+  started_at: string | null;
+  next_billed_at: string | null;
+  canceled_at: string | null;
+  current_billing_period: { starts_at: string; ends_at: string } | null;
+  scheduled_change: {
+    action: "cancel" | "pause" | "resume";
+    effective_at: string;
+  } | null;
+  items: PaddleItem[];
+}
+
+interface PaddleAdjustment {
+  id: string;
+  action: string;
+  type: "full" | "partial" | null;
+  status: "pending_approval" | "approved" | "rejected" | "reversed";
+}
+
+interface PaddleEvent {
+  event_id: string;
+  event_type: string;
+  data: {
+    id: string;
+    /** On a transaction. */
+    origin?: string;
+    subscription_id?: string | null;
+    /** On an adjustment. */
+    transaction_id?: string;
+  };
+}
+
+/** Paddle's `ts=<unix>;h1=<hex hmac of "ts:body">` scheme; its SDKs allow five seconds, this allows five minutes as for Stripe. */
+export const paddleSignature = hmacSignature({
+  time: "ts",
+  digest: "h1",
+  separator: ";",
+  join: ":",
+});
+
+/** Paddle Billing in the sandbox only: Paddle marks no object or event as live, so the sandbox key and the sandbox host are the boundary. */
+export class PaddleCheckoutProvider implements CheckoutProvider {
+  readonly storeId = "paddle" satisfies (typeof StoreIds)["Paddle"];
+  readonly #apiKey: string;
+  readonly #webhookSecret: string;
+  readonly #clientToken: string;
+  readonly #checkoutUrl: string;
+  readonly #fetch: typeof fetch;
+  readonly #catalog: CatalogProduct[];
+
+  constructor(options: {
+    apiKey: string;
+    webhookSecret: string;
+    /** Paddle.js needs a client-side token to open the checkout. */
+    clientToken: string;
+    /** This server's PADDLE_CHECKOUT_PATH page, as the buyer's browser reaches it. */
+    checkoutUrl: string;
+    catalog: CatalogProduct[];
+    fetch?: typeof fetch;
+  }) {
+    // Keys made before May 2025 name no environment, so only the pdl_sdbx_ format is accepted.
+    if (!options.apiKey.startsWith("pdl_sdbx_apikey_")) {
+      throw new Error(
+        "PADDLE_API_KEY must be a sandbox key (pdl_sdbx_apikey_)",
+      );
+    }
+    if (!options.webhookSecret.startsWith("pdl_ntfset_")) {
+      throw new Error(
+        "PADDLE_WEBHOOK_SECRET must be a pdl_ntfset_ endpoint secret key",
+      );
+    }
+    if (!/^test_[A-Za-z0-9]+$/.test(options.clientToken)) {
+      throw new Error(
+        "PADDLE_CLIENT_TOKEN must be a sandbox client-side token (test_)",
+      );
+    }
+    this.#apiKey = options.apiKey;
+    this.#webhookSecret = options.webhookSecret;
+    this.#clientToken = options.clientToken;
+    this.#checkoutUrl = options.checkoutUrl;
+    this.#catalog = options.catalog;
+    this.#fetch = options.fetch ?? globalThis.fetch.bind(globalThis);
+  }
+
+  /** The page behind `checkoutUrl`: it loads Paddle.js in sandbox mode and opens the transaction named in `_ptxn`. */
+  checkoutPage(): { contentType: string; body: string } {
+    return {
+      contentType: "text/html; charset=utf-8",
+      body: PADDLE_CHECKOUT_PAGE.replace(
+        "__PADDLE_CLIENT_TOKEN__",
+        this.#clientToken,
+      ),
+    };
+  }
+
+  async createSession(
+    request: CheckoutSessionRequest,
+  ): Promise<CheckoutSession> {
+    const { product } = request;
+    const transaction = await this.#call<PaddleTransaction>(
+      "POST",
+      "/transactions",
+      {
+        items: [inlineItem(product)],
+        currency_code: product.currency.toUpperCase(),
+        collection_mode: "automatic",
+        // Paddle copies a transaction's custom data to the subscription it creates, so that carries the binding too.
+        custom_data: {
+          attemptId: request.attemptId,
+          accountId: request.accountId,
+          productId: product.id,
+        },
+      },
+    );
+    // Paddle hosts the payment form but not a page for it: the buyer opens this server's page, which runs Paddle.js.
+    const url = new URL(this.#checkoutUrl);
+    url.searchParams.set("_ptxn", transaction.id);
+    url.searchParams.set("success", request.successUrl);
+    url.searchParams.set("cancel", request.cancelUrl);
+    return { sessionId: transaction.id, url: url.href };
+  }
+
+  async retrieveSession(sessionId: string): Promise<ProviderEvidence> {
+    const transaction = await this.#call<PaddleTransaction>(
+      "GET",
+      `/transactions/${encodeURIComponent(sessionId)}`,
+    );
+    const custom = transaction.custom_data ?? {};
+    const item =
+      transaction.items.length === 1 ? transaction.items[0] : undefined;
+    const itemProductId =
+      item?.quantity === 1 ? this.#catalogId(item.price) : null;
+    const subscription = transaction.subscription_id
+      ? await this.retrieveSubscription(transaction.subscription_id)
+      : null;
+    const product = this.#catalog.find((entry) => entry.id === itemProductId);
+    const totals = transaction.details?.totals;
+    return {
+      sessionId: transaction.id,
+      attemptId: text(custom.attemptId),
+      accountId: text(custom.accountId),
+      // A checkout whose items were edited in the browser no longer matches its binding and names no product.
+      productId: itemProductId === custom.productId ? itemProductId : null,
+      // The inline price is tax-inclusive, so the total charged is the catalog price in every country.
+      amountMinor: totals ? Number(totals.total) : null,
+      currency: totals?.currency_code ?? transaction.currency_code,
+      paymentStatus: paymentStatusOf(
+        transaction,
+        product?.type === "subscription" && !subscription,
+      ),
+      subscription,
+    };
+  }
+
+  /** Paddle cancels a draft or ready transaction when `status` is the only field sent, and refuses a paid one. */
+  async cancelSession(sessionId: string): Promise<void> {
+    await this.#call(
+      "PATCH",
+      `/transactions/${encodeURIComponent(sessionId)}`,
+      { status: "canceled" },
+    );
+  }
+
+  async retrieveSubscription(
+    subscriptionId: string,
+  ): Promise<SubscriptionEvidence> {
+    return this.#subscriptionEvidence(await this.#subscription(subscriptionId));
+  }
+
+  async retrievePayment(paymentId: string): Promise<PaymentEvidence> {
+    const id = encodeURIComponent(paymentId);
+    const transaction = await this.#call<PaddleTransaction>(
+      "GET",
+      `/transactions/${id}`,
+    );
+    const adjustments = await this.#call<PaddleAdjustment[]>(
+      "GET",
+      `/adjustments?transaction_id=${id}&per_page=50`,
+    );
+    let reversal: Reversal = adjustments.some(
+      (adjustment) =>
+        adjustment.action === "refund" &&
+        adjustment.type === "full" &&
+        adjustment.status === "approved",
+    )
+      ? "refunded"
+      : "none";
+    // A chargeback warning already returned the money; a chargeback won back is marked reversed or answered by an approved chargeback_reverse.
+    const approved = (action: string): boolean =>
+      adjustments.some(
+        (adjustment) =>
+          adjustment.action === action && adjustment.status === "approved",
+      );
+    if (
+      reversal === "none" &&
+      !approved("chargeback_reverse") &&
+      adjustments.some(
+        (adjustment) =>
+          ["chargeback", "chargeback_warning"].includes(adjustment.action) &&
+          adjustment.status !== "reversed",
+      )
+    ) {
+      reversal = "disputed";
+    }
+    const subscriptionId = transaction.subscription_id;
+    if (!subscriptionId)
+      return { sessionId: transaction.id, subscriptionId: null, reversal };
+    return {
+      sessionId: null,
+      subscriptionId: (await this.#isLatestBilled(
+        transaction.id,
+        subscriptionId,
+      ))
+        ? subscriptionId
+        : null,
+      reversal,
+    };
+  }
+
+  /** Whether this transaction is the newest one the subscription billed; an earlier period's is not. */
+  async #isLatestBilled(
+    transactionId: string,
+    subscriptionId: string,
+  ): Promise<boolean> {
+    const query = new URLSearchParams({
+      subscription_id: subscriptionId,
+      status: BILLED_STATUSES,
+      origin: BILLING_ORIGINS,
+      order_by: "billed_at[DESC]",
+      per_page: "1",
+    });
+    const latest = await this.#call<Array<{ id: string }>>(
+      "GET",
+      `/transactions?${query}`,
+    );
+    return latest[0]?.id === transactionId;
+  }
+
+  async cancelSubscription(subscriptionId: string): Promise<void> {
+    const subscription = await this.#subscription(subscriptionId);
+    // Paddle refuses to cancel twice.
+    if (subscription.status === "canceled") return;
+    await this.#call("POST", `${pathOf(subscriptionId)}/cancel`, {
+      effective_from: "immediately",
+    });
+  }
+
+  async changeSubscription(
+    subscriptionId: string,
+    to: CatalogProduct,
+    when: "now" | "renewal",
+  ): Promise<void> {
+    let subscription = await this.#subscription(subscriptionId);
+    const held = this.#held(subscription);
+    // Choosing the waiting plan again changes nothing.
+    if (held && when === "renewal" && this.#billedPlan(subscription) === to.id)
+      return;
+    // A switch replaces any earlier change that waits for the renewal.
+    if (held)
+      subscription = await this.#replacePlan(subscription, held.product, null);
+    const current = this.#billedPlan(subscription);
+    // Choosing the current plan again only drops the waiting change.
+    if (current === to.id) return;
+    if (when === "renewal") {
+      // Without a catalog plan to keep until the renewal, the swap would take effect now.
+      if (!current)
+        throw new Error(`subscription ${subscriptionId} bills no catalog plan`);
+      await this.#replacePlan(subscription, to, current);
+      return;
+    }
+    await this.#call("PATCH", pathOf(subscriptionId), {
+      items: [inlineItem(to)],
+      proration_billing_mode: "prorated_immediately",
+      custom_data: { ...subscription.custom_data, productId: to.id },
+    });
+  }
+
+  /** Paddle schedules no plan change, so this swaps the plan now, unbilled, and keeps the paid-through date; `heldProductId` is the plan the buyer keeps until then. */
+  async #replacePlan(
+    subscription: PaddleSubscription,
+    to: CatalogProduct,
+    heldProductId: string | null,
+  ): Promise<PaddleSubscription> {
+    // A scheduled cancel or pause hangs on the billing date this moves, so the change is refused rather than risked.
+    if (subscription.scheduled_change) {
+      throw new Error(
+        `subscription ${subscription.id} has a scheduled ${subscription.scheduled_change.action}; Paddle cannot also hold a plan change for the renewal`,
+      );
+    }
+    const paidThrough = subscription.current_billing_period?.ends_at;
+    if (!paidThrough)
+      throw new Error("the subscription has no current period to keep");
+    const keepDate = {
+      next_billed_at: paidThrough,
+      proration_billing_mode: "do_not_bill",
+    };
+    const updated = await this.#call<PaddleSubscription>(
+      "PATCH",
+      pathOf(subscription.id),
+      {
+        ...keepDate,
+        items: [inlineItem(to)],
+        // Explicit nulls clear the markers whether Paddle merges or replaces custom data.
+        custom_data: {
+          ...subscription.custom_data,
+          productId: to.id,
+          heldProductId,
+          heldUntil: heldProductId ? paidThrough : null,
+        },
+      },
+    );
+    if (toMs(updated.next_billed_at) === toMs(paidThrough)) return updated;
+    // A new billing interval restarts the period from now; a second update puts the paid-through date back.
+    return this.#call<PaddleSubscription>(
+      "PATCH",
+      pathOf(subscription.id),
+      keepDate,
+    );
+  }
+
+  async setWillRenew(
+    subscriptionId: string,
+    willRenew: boolean,
+  ): Promise<void> {
+    const subscription = await this.#subscription(subscriptionId);
+    const cancelling = subscription.scheduled_change?.action === "cancel";
+    // Already as asked; Paddle refuses a second scheduled change, and a scheduled pause is not this call's to remove.
+    if (cancelling === !willRenew) return;
+    if (willRenew) {
+      await this.#call("PATCH", pathOf(subscriptionId), {
+        scheduled_change: null,
+      });
+      return;
+    }
+    // Like Stripe, cancelling drops a change waiting for the renewal: the buyer keeps the held plan until the end.
+    const held = this.#held(subscription);
+    if (held) await this.#replacePlan(subscription, held.product, null);
+    await this.#call("POST", `${pathOf(subscriptionId)}/cancel`, {
+      effective_from: "next_billing_period",
+    });
+  }
+
+  /** Paddle's customer portal, signed in as the customer; it has no return URL to send the buyer back to. */
+  async createManagementUrl(
+    customerId: string,
+    _returnUrl: string,
+  ): Promise<string> {
+    const portal = await this.#call<{
+      urls: { general: { overview: string } };
+    }>(
+      "POST",
+      `/customers/${encodeURIComponent(customerId)}/portal-sessions`,
+      {},
+    );
+    return portal.urls.general.overview;
+  }
+
+  parseWebhook(
+    rawBody: string,
+    headers: Record<string, string | undefined>,
+  ): WebhookNotice | null {
+    if (
+      !paddleSignature.isValid(
+        headers["paddle-signature"],
+        rawBody,
+        this.#webhookSecret,
+        Math.floor(Date.now() / 1000),
+      )
+    ) {
+      throw new WebhookSignatureError("invalid Paddle-Signature");
+    }
+    const event = JSON.parse(rawBody) as PaddleEvent;
+    const eventId = event.event_id;
+    const { data } = event;
+    if (SUBSCRIPTION_EVENTS.has(event.event_type))
+      return { eventId, subscriptionId: data.id };
+    if (PAYMENT_EVENTS.has(event.event_type))
+      return data.transaction_id
+        ? { eventId, paymentId: data.transaction_id }
+        : null;
+    if (!TRANSACTION_EVENTS.has(event.event_type)) return null;
+    // A renewal, plan change, or one-time charge belongs to its subscription, not to a checkout.
+    if (data.origin?.startsWith("subscription_"))
+      return data.subscription_id
+        ? { eventId, subscriptionId: data.subscription_id }
+        : null;
+    return { eventId, sessionId: data.id };
+  }
+
+  #subscription(subscriptionId: string): Promise<PaddleSubscription> {
+    return this.#call<PaddleSubscription>("GET", pathOf(subscriptionId));
+  }
+
+  #subscriptionEvidence(
+    subscription: PaddleSubscription,
+  ): SubscriptionEvidence {
+    const billed = this.#billedPlan(subscription);
+    const held = this.#held(subscription);
+    const cancelling = subscription.scheduled_change?.action === "cancel";
+    return {
+      subscriptionId: subscription.id,
+      customerId: subscription.customer_id,
+      accountId: text(subscription.custom_data?.accountId),
+      productId: held ? held.product.id : billed,
+      // Paddle's five states carry the names the server already uses.
+      status: subscription.status,
+      startedAt: toMs(subscription.started_at),
+      // A cancelled subscription has no period left; it ended when it was cancelled.
+      currentPeriodEnd: toMs(
+        subscription.current_billing_period?.ends_at ??
+          subscription.canceled_at,
+      ),
+      cancelAtPeriodEnd: cancelling,
+      // A subscription set to cancel renews on no plan, so a change still held (as after a cancel in Paddle's portal) is not reported.
+      pendingProductId: held && !cancelling ? billed : null,
+      pendingAt: held && !cancelling ? held.until : null,
+    };
+  }
+
+  /** Catalog id of the plan Paddle bills at the next renewal. */
+  #billedPlan(subscription: PaddleSubscription): string | null {
+    const item = subscription.items[0];
+    return item ? this.#catalogId(item.price) : null;
+  }
+
+  /** The plan the buyer keeps until the renewal, while a change made by `#replacePlan` waits for it. */
+  #held(
+    subscription: PaddleSubscription,
+  ): { product: CatalogProduct; until: number } | null {
+    const custom = subscription.custom_data ?? {};
+    const until = toMs(text(custom.heldUntil));
+    const product = this.#catalog.find(
+      (entry) => entry.id === custom.heldProductId,
+    );
+    return product && until !== null && Date.now() < until
+      ? { product, until }
+      : null;
+  }
+
+  #catalogId(price: PaddlePrice): string | null {
+    const id = price.custom_data?.productId;
+    return this.#catalog.find((product) => product.id === id)?.id ?? null;
+  }
+
+  async #call<T>(
+    method: "GET" | "POST" | "PATCH",
+    path: string,
+    body?: unknown,
+  ): Promise<T> {
+    const response = await this.#fetch(`${API}${path}`, {
+      method,
+      headers: {
+        authorization: `Bearer ${this.#apiKey}`,
+        "paddle-version": "1",
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const payload = (await response.json()) as {
+      data?: T;
+      error?: { type?: string; code?: string; detail?: string };
+    };
+    if (!response.ok || payload.data === undefined) {
+      const error = payload.error ?? {};
+      throw new Error(
+        `Paddle ${method} ${path.split("?")[0]} failed: ${response.status} ${error.type ?? ""} ${error.code ?? ""} ${error.detail ?? ""}`.trim(),
+      );
+    }
+    return payload.data;
+  }
+}
+
+/** One inline (non-catalog) item, so the sandbox needs no products or prices; recurring for subscriptions. */
+function inlineItem(product: CatalogProduct): Record<string, unknown> {
+  return {
+    quantity: 1,
+    price: {
+      description: product.id,
+      name: product.title,
+      unit_price: {
+        amount: String(product.priceMinor),
+        currency_code: product.currency.toUpperCase(),
+      },
+      // Tax-inclusive: the buyer pays the catalog price, and Paddle takes the tax out of it.
+      tax_mode: "internal",
+      billing_cycle: product.subscriptionPeriod
+        ? { interval: product.subscriptionPeriod, frequency: 1 }
+        : null,
+      quantity: { minimum: 1, maximum: 1 },
+      // The only link from a Paddle price back to the catalog.
+      custom_data: { productId: product.id },
+      product: {
+        name: product.title,
+        description: product.description,
+        tax_category: "standard",
+      },
+    },
+  };
+}
+
+function pathOf(subscriptionId: string): string {
+  return `/subscriptions/${encodeURIComponent(subscriptionId)}`;
+}
+
+function text(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
+}
+
+function toMs(value: string | null | undefined): number | null {
+  const ms = Date.parse(value ?? "");
+  return Number.isNaN(ms) ? null : ms;
+}
+
+function paymentStatusOf(
+  transaction: PaddleTransaction,
+  awaitsSubscription: boolean,
+): ProviderEvidence["paymentStatus"] {
+  switch (transaction.status) {
+    case "paid":
+    case "completed":
+      // Paddle creates the subscription after the payment; until then there is nothing to grant.
+      return awaitsSubscription ? "processing" : "paid";
+    case "canceled":
+      return "expired";
+    case "past_due":
+      return "failed";
+    default:
+      // A declined card leaves the transaction open: the buyer can pay again in the same checkout.
+      return PENDING_PAYMENTS.has(transaction.payments?.[0]?.status ?? "")
+        ? "processing"
+        : "open";
+  }
+}

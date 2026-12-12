@@ -345,7 +345,7 @@ export const isExternalPurchaseLinkAvailable: QueryField<
 export const openExternalPurchaseLink: MutationField<
   'openExternalPurchaseLink'
 > = async () => ({platform: 'android', status: 'unavailable'});
-/** @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0. */
+/** @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0. */
 export const presentExternalPurchaseLinkIOS: MutationField<
   'presentExternalPurchaseLinkIOS'
 > = async () => unsupported('presentExternalPurchaseLinkIOS');

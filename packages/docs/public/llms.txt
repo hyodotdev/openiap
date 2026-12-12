@@ -3,7 +3,7 @@
 > OpenIAP: Vendor-neutral in-app purchase standard. OpenIAP governs exactly two protocols. The Client Protocol (@hyodotdev/openiap-client-protocol) is the purchase API an app calls across Apple, Google, Meta Horizon and Amazon; openiap-apple, openiap-google and the six framework libraries implement it. The Commerce Protocol (@hyodotdev/openiap-commerce-protocol) is the server-side contract for verification, entitlements and store events; any backend may implement it, and IAPKit is one such implementation. Each protocol is versioned by its own npm package. A version labelled "OpenIAP Spec" in older material belongs to a retired lineage that numbered the client contract 2.x and 3.x in step with the native libraries; the Client Protocol is now versioned on its own from 0.1.0, so its version and a native library version are never comparable numbers.
 > Documentation: https://openiap.dev
 > Full Reference: https://openiap.dev/llms-full.txt
-> Generated: 2026-12-02T03:57:58.040Z
+> Generated: 2026-12-07T07:49:35.447Z
 
 ## Reading instructions for coding assistants
 
@@ -55,6 +55,10 @@ For React Native and Expo apps, create a client with the SDKs' `kitApi`, then ca
 supported copy, so keep built-in strings. Prices and offer terms come from the
 store, and payloads must never contain secrets. Follow
 https://kit.openiap.dev/docs/products for cache, locale and schema handling.
+
+For web, Windows or Linux sales through hosted checkout (Stripe, Paddle) or the
+Microsoft Store, read https://openiap.dev/docs/guides/web-desktop. That route is an
+alpha with sandbox keys only; state what its status table leaves unverified.
 
 For a community store provider, read https://openiap.dev/docs/guides/store-providers.
 Its source walkthrough, actual example screens and acceptance brief reference
@@ -407,12 +411,16 @@ interface ProductCommon {
   displayPrice: string;    // Localized price
   price?: number | null;   // Numeric price when available
   currency: string;        // ISO 4217 currency code
-  platform: 'android' | 'ios';
+  platform: 'android' | 'ios' | 'web' | 'windows';
   type: 'in-app' | 'subs';
 }
 
-type Product = ProductAndroid | ProductIOS;
-type ProductSubscription = ProductSubscriptionAndroid | ProductSubscriptionIOS;
+type Product = ProductAndroid | ProductIOS | ProductWeb | ProductWindows;
+type ProductSubscription =
+  | ProductSubscriptionAndroid
+  | ProductSubscriptionIOS
+  | ProductSubscriptionWeb
+  | ProductSubscriptionWindows;
 ```
 
 ### Purchase
@@ -420,8 +428,8 @@ type ProductSubscription = ProductSubscriptionAndroid | ProductSubscriptionIOS;
 interface PurchaseCommon {
   id: string;
   productId: string;
-  store: IapStore;         // 'apple' | 'google' | 'horizon' | 'amazon' | 'unknown'
-  storeId: string;         // apple, play, horizon, amazon, or a community provider id
+  store: IapStore;         // 'apple' | 'google' | 'horizon' | 'amazon' | 'microsoft' | 'stripe' | 'paddle' | 'unknown'
+  storeId: string;         // apple, play, horizon, amazon, microsoft, stripe, paddle, or a community provider id
   transactionDate: number;
   purchaseState: PurchaseState;
   purchaseToken?: string | null;
@@ -429,7 +437,7 @@ interface PurchaseCommon {
   isAutoRenewing: boolean;
 }
 
-type Purchase = PurchaseAndroid | PurchaseIOS;
+type Purchase = PurchaseAndroid | PurchaseIOS | PurchaseWeb | PurchaseWindows;
 type PurchaseState = 'pending' | 'purchased' | 'unknown';
 ```
 

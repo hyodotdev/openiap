@@ -788,7 +788,11 @@ export function resolveAndroidStoreSelection(
   // malformed id must be respelled, and only a well-formed community id is
   // fixed by adding coordinates.
   if (normalizedStore && !official.includes(normalizedStore)) {
-    if (['apple', 'none', 'unknown'].includes(normalizedStore)) {
+    if (
+      ['apple', 'none', 'unknown', 'microsoft', 'stripe', 'paddle'].includes(
+        normalizedStore,
+      )
+    ) {
       throw new Error(
         `expo-iap: android.store=${normalizedStore} is not an Android store id; use play, horizon, amazon, or auto, or a community id`,
       );

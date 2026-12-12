@@ -197,8 +197,61 @@ function VerifyPurchaseWithProviderProps() {
               </td>
               <td>Meta Horizon (Quest) verification parameters.</td>
             </tr>
+            <tr>
+              <td>
+                <code>stripe</code>
+              </td>
+              <td>
+                <code>RequestVerifyPurchaseWithIapkitStripeProps?</code>
+              </td>
+              <td>
+                Available in Client Protocol 2.0.0. Stripe hosted-checkout
+                verification parameters.
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <code>paddle</code>
+              </td>
+              <td>
+                <code>RequestVerifyPurchaseWithIapkitPaddleProps?</code>
+              </td>
+              <td>
+                Available in Client Protocol 2.0.0. Paddle hosted-checkout
+                verification parameters.
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <code>microsoft</code>
+              </td>
+              <td>
+                <code>RequestVerifyPurchaseWithIapkitMicrosoftProps?</code>
+              </td>
+              <td>
+                Available in Client Protocol 2.0.0. Microsoft Store add-on
+                verification parameters.
+              </td>
+            </tr>
           </tbody>
         </table>
+
+        <Callout kind="note" title="Stripe, Paddle, and Microsoft Store">
+          The mobile and framework SDKs (react-native-iap, expo-iap,
+          flutter_inapp_purchase, godot-iap, kmp-iap, and OpenIap.Maui) never
+          hold a web or Windows purchase. Their <code>confirmWithIapkit</code>{' '}
+          refuses one with <code>FeatureNotSupported</code>, and a direct{' '}
+          <code>verifyPurchaseWithProvider</code> call with these payloads is
+          not supported; it fails with a developer error. Verify those purchases
+          with <code>verifyPurchaseWithProvider</code> from{' '}
+          <code>@hyodotdev/openiap-web</code>, or from your server with
+          IAPKit&apos;s REST API. The{' '}
+          <Link to="/docs/guides/web-desktop#verify-with-iapkit">
+            Web and desktop guide
+          </Link>{' '}
+          shows each payload. The IAPKit deployment needs the store&apos;s
+          credentials.
+        </Callout>
 
         <Callout kind="warning" title="Client-visible data only">
           Product client payloads can be retrieved by apps and must never
@@ -409,6 +462,182 @@ function VerifyPurchaseWithProviderProps() {
                 publishable key can send it, so it is a dashboard label: it
                 never changes <code>isValid</code>, and must not be used for
                 access decisions.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <AnchorLink
+          id="request-verify-purchase-with-iapkit-stripe-props"
+          level="h4"
+        >
+          RequestVerifyPurchaseWithIapkitStripeProps
+        </AnchorLink>
+        <p>
+          Available in Client Protocol 2.0.0. Verifies a hosted-checkout
+          purchase paid through Stripe.
+        </p>
+        <table className="doc-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Type</th>
+              <th>Summary</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <code>checkoutSessionId</code>
+              </td>
+              <td>
+                <code>string</code>
+              </td>
+              <td>
+                The Stripe Checkout Session id (<code>cs_…</code>) the purchase
+                was paid in: the purchase&apos;s{' '}
+                <Link to="/docs/types/purchase#purchase-web">
+                  <code>purchaseToken</code>
+                </Link>
+                .
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <code>expectedProductId</code>
+              </td>
+              <td>
+                <code>string?</code>
+              </td>
+              <td>
+                When set, verification fails unless the session paid for this
+                product id, as for Amazon.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <AnchorLink
+          id="request-verify-purchase-with-iapkit-paddle-props"
+          level="h4"
+        >
+          RequestVerifyPurchaseWithIapkitPaddleProps
+        </AnchorLink>
+        <p>
+          Available in Client Protocol 2.0.0. Verifies a hosted-checkout
+          purchase paid through Paddle.
+        </p>
+        <table className="doc-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Type</th>
+              <th>Summary</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <code>transactionId</code>
+              </td>
+              <td>
+                <code>string</code>
+              </td>
+              <td>
+                The Paddle transaction id (<code>txn_…</code>) that paid the
+                purchase: the purchase&apos;s{' '}
+                <Link to="/docs/types/purchase#purchase-web">
+                  <code>purchaseToken</code>
+                </Link>
+                .
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <code>expectedProductId</code>
+              </td>
+              <td>
+                <code>string?</code>
+              </td>
+              <td>
+                When set, verification fails unless the transaction paid for
+                this product id, as for Amazon.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <AnchorLink
+          id="request-verify-purchase-with-iapkit-microsoft-props"
+          level="h4"
+        >
+          RequestVerifyPurchaseWithIapkitMicrosoftProps
+        </AnchorLink>
+        <p>
+          Available in Client Protocol 2.0.0. Verifies a Microsoft Store add-on
+          through the Store&apos;s collection and purchase services. The Store
+          client API issues no receipt, so the app sends Store ID keys for the
+          signed-in Microsoft account instead: it asks IAPKit for service
+          tickets (<code>POST /v1/microsoft/service-tickets</code>) and turns
+          them into keys on the device (<code>store_id_keys</code> in the{' '}
+          <a href="https://github.com/hyodotdev/openiap/tree/main/packages/win">
+            Windows example
+          </a>
+          ). A Store ID key is valid for 90 days.
+        </p>
+        <table className="doc-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Type</th>
+              <th>Summary</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <code>productId</code>
+              </td>
+              <td>
+                <code>string</code>
+              </td>
+              <td>The add-on&apos;s product id as set in Partner Center.</td>
+            </tr>
+            <tr>
+              <td>
+                <code>storeProductId</code>
+              </td>
+              <td>
+                <code>string</code>
+              </td>
+              <td>
+                The add-on&apos;s 12-character Store ID, which the Store&apos;s
+                services report instead of the product id.
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <code>collectionsKey</code>
+              </td>
+              <td>
+                <code>string</code>
+              </td>
+              <td>
+                Store ID key from{' '}
+                <code>StoreContext.GetCustomerCollectionsIdAsync</code>.
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <code>purchaseKey</code>
+              </td>
+              <td>
+                <code>string?</code>
+              </td>
+              <td>
+                Store ID key from{' '}
+                <code>StoreContext.GetCustomerPurchaseIdAsync</code>. Required
+                for a subscription add-on.
               </td>
             </tr>
           </tbody>

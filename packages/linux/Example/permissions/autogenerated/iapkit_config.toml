@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-iapkit-config"
+description = "Enables the iapkit_config command without any pre-configured scope."
+commands.allow = ["iapkit_config"]
+
+[[permission]]
+identifier = "deny-iapkit-config"
+description = "Denies the iapkit_config command without any pre-configured scope."
+commands.deny = ["iapkit_config"]

@@ -4,6 +4,8 @@ import {
   hashPayload,
   isStableRejection,
   markPayloadFailure,
+  replayFailureProduct,
+  replayFailureScope,
   replayGuardMiddleware,
   tryConsumeReplay,
   type ReplayBucket,
@@ -99,6 +101,103 @@ describe("hashPayload", () => {
     expect(tupleLeft).not.toBe(tupleRight);
     expect(tupleLeft).not.toBe(production);
     expect(tupleLeft).toBe(differentExpectedProduct);
+  });
+
+  test("keys hosted checkouts on their provider id", () => {
+    const stripe = hashPayload({
+      store: "stripe",
+      checkoutSessionId: "cs_test_same",
+    });
+    expect(stripe).toBe(
+      hashPayload({
+        store: "stripe",
+        checkoutSessionId: "cs_test_same",
+        expectedProductId: "other",
+      }),
+    );
+    expect(stripe).not.toBe(
+      hashPayload({ store: "paddle", transactionId: "cs_test_same" }),
+    );
+  });
+
+  test("keys a Microsoft Store check on the Store ID and both keys", () => {
+    const base = {
+      store: "microsoft",
+      productId: "dev.hyo.martie.premium",
+      storeProductId: "9TESTFIXTURE",
+      collectionsKey: "a.b.c",
+    } as const;
+    // The caller picks productId, so varying it must not buy a fresh bucket.
+    expect(hashPayload(base)).toBe(
+      hashPayload({ ...base, productId: "dev.hyo.martie.certified" }),
+    );
+    expect(replayFailureProduct(base)).not.toBe(
+      replayFailureProduct({ ...base, productId: "dev.hyo.martie.certified" }),
+    );
+    expect(hashPayload(base)).not.toBe(
+      hashPayload({ ...base, storeProductId: "9OTHERFIXTUR" }),
+    );
+    expect(hashPayload(base)).not.toBe(
+      hashPayload({ ...base, purchaseKey: "d.e.f" }),
+    );
+    expect(hashPayload({ ...base, purchaseKey: null })).toBe(hashPayload(base));
+  });
+
+  test("scopes a Microsoft product-match refusal to the caller's productId", () => {
+    const body = {
+      store: "microsoft",
+      productId: "dev.hyo.martie.premium",
+      storeProductId: "9TESTFIXTURE",
+      collectionsKey: "a.b.c",
+    } as const;
+    const mismatch = {
+      isValid: false,
+      state: "INAUTHENTIC",
+      productId: "dev.hyo.martie.other",
+    };
+    expect(replayFailureScope(body, mismatch)).toBe(replayFailureProduct(body));
+    // The Store's own verdict on the named add-on holds for the whole check.
+    expect(
+      replayFailureScope(body, {
+        isValid: false,
+        state: "EXPIRED",
+        productId: "dev.hyo.martie.premium",
+      }),
+    ).toBeUndefined();
+
+    const store = new Map<string, ReplayBucket>();
+    const key = `k:${hashPayload(body)}`;
+    markPayloadFailure(
+      store,
+      key,
+      30,
+      1_000,
+      100,
+      mismatch,
+      replayFailureScope(body, mismatch),
+    );
+    const sameProduct = tryConsumeReplay(
+      store,
+      key,
+      30,
+      1,
+      2_000,
+      100,
+      60_000,
+      replayFailureProduct(body),
+    );
+    expect(sameProduct.reason).toBe("repeated_failure");
+    const otherProduct = tryConsumeReplay(
+      store,
+      key,
+      30,
+      1,
+      2_000,
+      100,
+      60_000,
+      replayFailureProduct({ ...body, productId: "dev.hyo.martie.other" }),
+    );
+    expect(otherProduct.allowed).toBe(true);
   });
 });
 

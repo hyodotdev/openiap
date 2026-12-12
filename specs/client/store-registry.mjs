@@ -25,6 +25,8 @@ const discriminators = {
   horizon: "Horizon",
   amazon: "Amazon",
 };
+// Windows and web have no conformance profile yet: an entry names an id and its monorepo package.
+const UNPROFILED_PLATFORMS = ["windows", "web"];
 const sameSet = (a, b) =>
   a.length === new Set(a).size &&
   a.length === b.length &&
@@ -159,12 +161,14 @@ export function maintenanceStatus(
 }
 
 export function storeConstantName(id) {
-  return id
-    .split(/[._-]/)
-    // Repeated and trailing underscores leave empty parts.
-    .filter((part) => part.length > 0)
-    .map((part) => part[0].toUpperCase() + part.slice(1))
-    .join("");
+  return (
+    id
+      .split(/[._-]/)
+      // Repeated and trailing underscores leave empty parts.
+      .filter((part) => part.length > 0)
+      .map((part) => part[0].toUpperCase() + part.slice(1))
+      .join("")
+  );
 }
 
 /** Optional registration adds discovery metadata, never a runtime dependency. */
@@ -255,6 +259,23 @@ export function validateStoreRegistry(registry) {
     );
     let allBindingsPass = true;
     for (const binding of storeBindings(store)) {
+      if (UNPROFILED_PLATFORMS.includes(binding.platform)) {
+        requireThat(
+          store.tier === "experimental" &&
+            !store.bindings &&
+            store.aliases.length === 0 &&
+            Array.isArray(binding.capabilities) &&
+            binding.capabilities.length === 0 &&
+            binding.latestReport === null &&
+            binding.coordinates?.repository === "hyodotdev/openiap" &&
+            /^packages\/[a-z]+$/.test(binding.coordinates.path) &&
+            store.repo ===
+              `https://github.com/hyodotdev/openiap/tree/main/${binding.coordinates.path}`,
+          `Invalid unprofiled entry: ${store.id}`,
+        );
+        allBindingsPass = false;
+        continue;
+      }
       requireThat(
         ["android", "ios"].includes(binding.platform),
         `Invalid platform: ${store.id}`,

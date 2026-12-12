@@ -24,6 +24,9 @@ import { verifyAppStoreReceipt } from "./ios";
 import { verifyGooglePlayReceipt } from "./android";
 import { verifyAmazonReceipt } from "./amazon";
 import { verifyHorizonReceipt } from "./horizon";
+import { verifyMicrosoftReceipt } from "./microsoft";
+import { verifyPaddleReceipt } from "./paddle";
+import { verifyStripeReceipt } from "./stripe";
 import {
   classifyVerificationError,
   verifyRecordingIssues,
@@ -234,8 +237,13 @@ export const run = internalAction({
         {
           apiKey,
           evidence: input,
+          // Microsoft names its product in productId, as the sync route does.
           expectedProductId:
-            "expectedProductId" in input ? input.expectedProductId : undefined,
+            input.store === "microsoft"
+              ? input.productId
+              : "expectedProductId" in input
+                ? input.expectedProductId
+                : undefined,
           correlationId,
         },
         async () => {
@@ -266,6 +274,26 @@ export const run = internalAction({
                 userId: input.userId,
                 sku: input.sku,
                 sandbox: input.sandbox,
+              });
+            case "stripe":
+              return verifyStripeReceipt(ctx, {
+                ...base,
+                checkoutSessionId: input.checkoutSessionId,
+                expectedProductId: input.expectedProductId,
+              });
+            case "paddle":
+              return verifyPaddleReceipt(ctx, {
+                ...base,
+                transactionId: input.transactionId,
+                expectedProductId: input.expectedProductId,
+              });
+            case "microsoft":
+              return verifyMicrosoftReceipt(ctx, {
+                ...base,
+                productId: input.productId,
+                storeProductId: input.storeProductId,
+                collectionsKey: input.collectionsKey,
+                purchaseKey: input.purchaseKey ?? undefined,
               });
           }
         },

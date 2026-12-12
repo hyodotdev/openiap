@@ -8,6 +8,9 @@ export type PurchaseStats = {
   google: number;
   horizon: number;
   amazon: number;
+  microsoft: number;
+  stripe: number;
+  paddle: number;
   // Distinct Play Console orderIds. Pending-acknowledgement and error rows
   // count in `google` but carry no orderId, so the store row shows this.
   googleOrders: number;
@@ -26,7 +29,15 @@ type Props = {
   onValidity: (isValid: boolean) => void;
 };
 
-const STORES: StoreIndicatorKey[] = ["apple", "google", "amazon", "horizon"];
+const STORES: StoreIndicatorKey[] = [
+  "apple",
+  "google",
+  "amazon",
+  "horizon",
+  "microsoft",
+  "stripe",
+  "paddle",
+];
 
 const ROW =
   "group flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
@@ -47,6 +58,9 @@ export function PurchasesSummary({
     google: stats.googleOrders,
     amazon: stats.amazon,
     horizon: stats.horizon,
+    microsoft: stats.microsoft,
+    stripe: stats.stripe,
+    paddle: stats.paddle,
   };
   const largest = Math.max(1, ...Object.values(storeCounts));
   const unfiltered = !filtered;

@@ -1,0 +1,1331 @@
+import { request as httpRequest } from "node:http";
+
+import { operationsSchema } from "@hyodotdev/openiap-commerce-protocol";
+import { describe, expect, it } from "vitest";
+
+import type { HttpResult } from "../src/server/http.ts";
+import {
+  CheckoutServer,
+  devAccountHeader,
+  isAllowedHost,
+  type CheckoutServerOptions,
+} from "../src/server/app.ts";
+import { fileLedgerStore, snapshotOf } from "../src/server/ledger.ts";
+import { SAMPLE_CATALOG } from "../src/server/catalog.ts";
+import {
+  CONSUMABLE,
+  MONTHLY,
+  newDataDir,
+  PRODUCT,
+  startServer,
+  YEARLY,
+} from "./harness.ts";
+import { StubProvider } from "./stub-provider.ts";
+
+const BASE = "http://localhost:8787";
+
+interface ObjectSchema {
+  required: string[];
+  properties: Record<string, unknown>;
+  additionalProperties: boolean;
+}
+
+type Call = (
+  method: string,
+  path: string,
+  options?: { headers?: Record<string, string | undefined>; body?: string },
+) => Promise<HttpResult & { json: Record<string, unknown> }>;
+
+function setup(options: Partial<CheckoutServerOptions> = {}): {
+  server: CheckoutServer;
+  provider: StubProvider;
+  call: Call;
+  buy: () => Promise<{ id: string; sessionId: string }>;
+  /** What the server told the app to take back or hand back, in order, as `revoked <id>` or `restored <id>`. */
+  hooks: string[];
+} {
+  const provider = new StubProvider();
+  const hooks: string[] = [];
+  const server = new CheckoutServer({
+    publicUrl: BASE,
+    store: fileLedgerStore(newDataDir()),
+    authenticate: devAccountHeader,
+    catalog: SAMPLE_CATALOG,
+    provider,
+    onPurchaseRevoked: (purchase) => void hooks.push(`revoked ${purchase.id}`),
+    onPurchaseRestored: (purchase) =>
+      void hooks.push(`restored ${purchase.id}`),
+    ...options,
+  });
+  const call: Call = async (method, path, options = {}) => {
+    const result = await server.handle(
+      method,
+      new URL(path, BASE),
+      {
+        "content-type": "application/json",
+        ...(options.headers ?? ACCOUNT_A),
+      },
+      options.body ?? "",
+    );
+    return {
+      ...result,
+      json:
+        result.headers?.["content-type"] === "application/json"
+          ? (JSON.parse(result.body ?? "{}") as Record<string, unknown>)
+          : {},
+    };
+  };
+  const buy = async (): Promise<{ id: string; sessionId: string }> => {
+    const created = await call("POST", "/v1/purchase-attempts", {
+      body: BUY,
+    });
+    const id = String(created.json.id);
+    return { id, sessionId: server.ledger.attempt(id)?.sessionId ?? "" };
+  };
+  return { server, provider, call, buy, hooks };
+}
+
+const BUY = JSON.stringify({ productId: PRODUCT.id });
+const ACCOUNT_A = { "x-openiap-account": "account-a" };
+const ACCOUNT_B = { "x-openiap-account": "account-b" };
+
+describe("sample server edges", () => {
+  it("requires a well-formed account header on account routes", async () => {
+    const { call } = setup();
+    for (const headers of [
+      {},
+      { "x-openiap-account": "" },
+      { "x-openiap-account": "a b" },
+      { "x-openiap-account": "x".repeat(65) },
+    ]) {
+      expect((await call("GET", "/v1/entitlements", { headers })).status).toBe(
+        401,
+      );
+    }
+    expect((await call("GET", "/v1/products", { headers: {} })).status).toBe(
+      200,
+    );
+  });
+
+  it("acts for the account the app's own authenticate hook names", async () => {
+    const sessions: Record<string, string> = { "Bearer token-a": "account-a" };
+    const server = new CheckoutServer({
+      publicUrl: BASE,
+      store: fileLedgerStore(newDataDir()),
+      authenticate: async (headers) =>
+        sessions[headers.authorization ?? ""] ?? null,
+      catalog: SAMPLE_CATALOG,
+      provider: new StubProvider(),
+    });
+    const entitlements = (headers: Record<string, string>) =>
+      server.handle("GET", new URL("/v1/entitlements", BASE), headers, "");
+
+    const signedIn = await entitlements({ authorization: "Bearer token-a" });
+    expect(signedIn.status).toBe(200);
+    expect(JSON.parse(signedIn.body ?? "{}")).toMatchObject({
+      userId: "account-a",
+    });
+    expect(
+      (await entitlements({ authorization: "Bearer unknown" })).status,
+    ).toBe(401);
+    // The development header means nothing to a server with its own sessions.
+    expect(
+      (await entitlements({ "x-openiap-account": "account-a" })).status,
+    ).toBe(401);
+  });
+
+  it("lists the catalog as Client Protocol web products, without the charge amount", async () => {
+    const { call } = setup();
+    const { json } = await call("GET", "/v1/products", { headers: {} });
+    const products = json.products as Array<Record<string, unknown>>;
+    const find = (id: string) => products.find((entry) => entry.id === id);
+
+    expect(json.storeId).toBe("stub");
+    expect(find(CONSUMABLE.id)).toEqual({
+      __typename: "ProductWeb",
+      id: CONSUMABLE.id,
+      title: CONSUMABLE.title,
+      description: CONSUMABLE.description,
+      displayName: CONSUMABLE.title,
+      displayPrice: "$0.99",
+      currency: "USD",
+      price: 0.99,
+      platform: "web",
+      type: "in-app",
+      isConsumableWeb: true,
+    });
+    expect(find(PRODUCT.id)).toMatchObject({
+      type: "in-app",
+      isConsumableWeb: false,
+    });
+    expect(find(YEARLY.id)).toMatchObject({
+      __typename: "ProductSubscriptionWeb",
+      platform: "web",
+      type: "subs",
+      price: 49.99,
+      subscriptionPeriodWeb: { unit: "year", value: 1 },
+      subscriptionTierWeb: 2,
+    });
+  });
+
+  it("prices a product in the provider's amount unit where it is not ISO 4217's", async () => {
+    const krona = {
+      ...PRODUCT,
+      id: "krona",
+      currency: "ISK",
+      priceMinor: 9900,
+    };
+    const { provider, call } = setup({ catalog: [krona, CONSUMABLE] });
+    const prices = async (): Promise<unknown[]> =>
+      (
+        (await call("GET", "/v1/products")).json.products as Array<{
+          price: number;
+        }>
+      ).map((product) => product.price);
+
+    expect(await prices()).toEqual([9900, 0.99]);
+    provider.minorDigits = (currency) => (currency === "ISK" ? 2 : undefined);
+    expect(await prices()).toEqual([99, 0.99]);
+  });
+
+  it("answers a malformed body with 400 developer-error and an unknown product with 404 item-unavailable", async () => {
+    const { call } = setup();
+    for (const path of [
+      "/v1/purchase-attempts",
+      "/v1/subscriptions/change",
+      "/v1/subscriptions/auto-renew",
+      "/v1/subscriptions/manage",
+    ]) {
+      for (const body of ["", "not json", "[]", "null", '"text"']) {
+        const result = await call("POST", path, { body });
+        expect([path, body, result.status]).toEqual([path, body, 400]);
+        expect(result.json.code).toBe("developer-error");
+      }
+    }
+    for (const [path, body] of [
+      ["/v1/purchase-attempts", "{}"],
+      ["/v1/purchase-attempts", JSON.stringify({ productId: 1 })],
+      ["/v1/subscriptions/change", "{}"],
+      ["/v1/subscriptions/auto-renew", JSON.stringify({ willRenew: "no" })],
+    ]) {
+      const result = await call("POST", path, { body });
+      expect([path, result.status]).toEqual([path, 400]);
+      expect(result.json.code).toBe("developer-error");
+    }
+    for (const path of ["/v1/purchase-attempts", "/v1/subscriptions/change"]) {
+      const unknown = await call("POST", path, {
+        body: JSON.stringify({ productId: "nope" }),
+      });
+      expect(unknown.status).toBe(404);
+      expect(unknown.json.code).toBe("item-unavailable");
+    }
+  });
+
+  it("refuses an account POST that is not JSON, which a cross-site form cannot send, but not a webhook", async () => {
+    const { server, call } = setup();
+    for (const contentType of [
+      undefined,
+      "text/plain",
+      "application/x-www-form-urlencoded",
+    ]) {
+      for (const path of [
+        "/v1/purchase-attempts",
+        "/v1/purchases/pa_1/finish",
+        "/v1/subscriptions/renew-now",
+      ]) {
+        const result = await call("POST", path, {
+          headers: { ...ACCOUNT_A, "content-type": contentType },
+          body: BUY,
+        });
+        expect([path, result.status]).toEqual([path, 415]);
+        expect(result.json.code).toBe("developer-error");
+      }
+    }
+    expect(server.ledger.openAttempts("account-a", PRODUCT)).toEqual([]);
+    expect(
+      (
+        await call("POST", "/v1/purchase-attempts", {
+          headers: {
+            ...ACCOUNT_A,
+            "content-type": "application/json; charset=utf-8",
+          },
+          body: BUY,
+        })
+      ).status,
+    ).toBe(201);
+    expect(
+      (
+        await call("POST", "/v1/webhooks/stub", {
+          headers: { "content-type": "text/plain" },
+          body: "{}",
+        })
+      ).json,
+    ).toEqual({ ignored: true });
+  });
+
+  it("answers an unexpected failure with a fixed 500 and logs the cause", async () => {
+    const lines: string[] = [];
+    const { call } = setup({
+      authenticate: () => {
+        throw new Error("session store password=hunter2 unreachable");
+      },
+      log: (line) => lines.push(line),
+    });
+    const result = await call("GET", "/v1/entitlements");
+    expect(result.status).toBe(500);
+    expect(result.json).toEqual({
+      code: "service-error",
+      message: "internal error",
+    });
+    expect(lines.join("\n")).toContain("hunter2");
+  });
+
+  it("refuses a request body over the size cap", async () => {
+    const running = await startServer();
+    try {
+      const response = await fetch(`${running.url}/v1/purchase-attempts`, {
+        method: "POST",
+        headers: { ...ACCOUNT_A, "content-type": "application/json" },
+        body: JSON.stringify({ productId: "x".repeat(1_000_001) }),
+      });
+      expect(response.status).toBe(413);
+      expect(await response.json()).toMatchObject({ code: "developer-error" });
+    } finally {
+      await running.close();
+    }
+  });
+
+  it("answers only a Host that names it, so a DNS-rebound page cannot use the development header", async () => {
+    const running = await startServer();
+    const port = Number(new URL(running.url).port);
+    const send = (host: string, path = "/v1/entitlements") =>
+      new Promise<{ status: number; body: string }>((resolve, reject) => {
+        const request = httpRequest(
+          {
+            host: "127.0.0.1",
+            port,
+            path,
+            method: path.startsWith("/v1/webhooks/") ? "POST" : "GET",
+            headers: { ...ACCOUNT_A, host },
+          },
+          (response) => {
+            let body = "";
+            response.setEncoding("utf8");
+            response.on("data", (chunk: string) => (body += chunk));
+            response.on("end", () =>
+              resolve({ status: response.statusCode ?? 0, body }),
+            );
+          },
+        );
+        request.on("error", reject);
+        request.end();
+      });
+    try {
+      for (const host of [
+        `127.0.0.1:${port}`,
+        `localhost:${port}`,
+        `LOCALHOST:${port}`,
+        `[::1]:${port}`,
+      ])
+        expect([host, (await send(host)).status]).toEqual([host, 200]);
+      for (const host of [
+        `rebound.example:${port}`,
+        "127.0.0.1",
+        `localhost:${port + 1}`,
+        `127.0.0.1.rebound.example:${port}`,
+      ]) {
+        const refused = await send(host);
+        expect([host, refused.status]).toEqual([host, 421]);
+        expect(JSON.parse(refused.body)).toMatchObject({
+          code: "developer-error",
+        });
+      }
+      // A signed webhook may arrive through a tunnel under another host name.
+      expect((await send("tunnel.example", "/v1/webhooks/stub")).status).toBe(
+        200,
+      );
+    } finally {
+      await running.close();
+    }
+  });
+
+  it("matches the Host against the public URL and the bound port", () => {
+    expect(isAllowedHost("shop.example", "https://shop.example/", 8787)).toBe(
+      true,
+    );
+    expect(isAllowedHost("localhost:8787", "https://shop.example/", 8787)).toBe(
+      true,
+    );
+    expect(
+      isAllowedHost("shop.example:8787", "https://shop.example/", 8787),
+    ).toBe(false);
+    expect(isAllowedHost(undefined, "http://localhost:8787", 8787)).toBe(false);
+  });
+
+  it("accepts a loopback return URL only when the server allows it", async () => {
+    const request = (context: ReturnType<typeof setup>, returnUrl: string) =>
+      context.call("POST", "/v1/purchase-attempts", {
+        body: JSON.stringify({ productId: PRODUCT.id, returnUrl }),
+      });
+    const closed = setup();
+    const open = setup({ allowLoopbackReturn: true });
+    for (const loopback of [
+      "http://127.0.0.1:5123/return",
+      "http://localhost:5123/return",
+      "http://[::1]:5123/return",
+    ]) {
+      expect((await request(closed, loopback)).status).toBe(400);
+      expect((await request(open, loopback)).status).toBeLessThan(300);
+    }
+    for (const context of [closed, open]) {
+      expect((await request(context, `${BASE}/shop`)).status).toBeLessThan(300);
+      for (const refused of [
+        "https://evil.example/",
+        "https://127.0.0.1:5123/return",
+        "http://127.0.0.1.evil.example/return",
+        "javascript:alert(1)",
+      ]) {
+        expect((await request(context, refused)).status).toBe(400);
+      }
+    }
+  });
+
+  it("refuses an idempotency key reused for another product", async () => {
+    const { server, call } = setup();
+    const headers = {
+      "x-openiap-account": "account-a",
+      "idempotency-key": "k1",
+    };
+    expect(
+      (await call("POST", "/v1/purchase-attempts", { headers, body: BUY }))
+        .status,
+    ).toBe(201);
+    server.ledger.addAttempt({
+      ...server.ledger.attemptByIdempotencyKey("account-a", "k1")!,
+      id: "pa_x",
+      productId: "other",
+      idempotencyKey: "k2",
+    });
+    const reused = await call("POST", "/v1/purchase-attempts", {
+      headers: { ...headers, "idempotency-key": "k2" },
+      body: BUY,
+    });
+    expect(reused.status).toBe(409);
+    expect(reused.json.code).toBe("developer-error");
+  });
+
+  it("reports a provider outage on create without recording an attempt", async () => {
+    const { server, provider, call } = setup();
+    provider.createFails = true;
+    const result = await call("POST", "/v1/purchase-attempts", { body: BUY });
+    expect(result.status).toBe(502);
+    expect(result.json.code).toBe("service-error");
+    expect(server.ledger.openAttempts("account-a", PRODUCT)).toEqual([]);
+  });
+
+  it("keeps an attempt pending while the provider cannot be read, then confirms", async () => {
+    const { provider, call, buy } = setup();
+    const { id, sessionId } = await buy();
+    provider.setStatus(sessionId, "paid");
+    provider.readFails = true;
+    expect((await call("GET", `/v1/purchase-attempts/${id}`)).json.status).toBe(
+      "pending",
+    );
+    provider.readFails = false;
+    expect((await call("GET", `/v1/purchase-attempts/${id}`)).json.status).toBe(
+      "succeeded",
+    );
+  });
+
+  it("does not record a webhook it could not confirm, so a redelivery still grants", async () => {
+    const { server, provider, call, buy } = setup();
+    const { sessionId } = await buy();
+    provider.setStatus(sessionId, "paid");
+    provider.notice = { eventId: "evt_1", sessionId };
+    provider.readFails = true;
+    expect(
+      (await call("POST", "/v1/webhooks/stub", { body: "{}" })).status,
+    ).toBe(502);
+    expect(server.ledger.isEventProcessed("stub", "evt_1")).toBe(false);
+
+    provider.readFails = false;
+    expect(
+      (await call("POST", "/v1/webhooks/stub", { body: "{}" })).json,
+    ).toEqual({ received: true });
+    expect(server.ledger.grants("account-a")).toHaveLength(1);
+  });
+
+  it("grants once for a duplicate event and once when a provider read and a webhook overlap", async () => {
+    const { server, provider, call, buy } = setup();
+    const { id, sessionId } = await buy();
+    provider.setStatus(sessionId, "paid");
+    expect((await call("GET", `/v1/purchase-attempts/${id}`)).json.status).toBe(
+      "succeeded",
+    );
+
+    provider.notice = { eventId: "evt_late", sessionId };
+    for (const expected of [{ received: true }, { duplicate: true }]) {
+      expect(
+        (await call("POST", "/v1/webhooks/stub", { body: "{}" })).json,
+      ).toEqual(expected);
+    }
+    expect(server.ledger.grants("account-a")).toHaveLength(1);
+    expect(server.ledger.grant("account-a", PRODUCT.id)?.confirmedBy).toBe(
+      "provider-api",
+    );
+  });
+
+  it("acknowledges ignored events, refuses bad signatures, and 404s another store's path", async () => {
+    const { call, provider } = setup();
+    provider.notice = null;
+    expect(
+      (await call("POST", "/v1/webhooks/stub", { body: "{}" })).json,
+    ).toEqual({ ignored: true });
+    provider.notice = "bad-signature";
+    expect(
+      (await call("POST", "/v1/webhooks/stub", { body: "{}" })).status,
+    ).toBe(400);
+    expect(
+      (await call("POST", "/v1/webhooks/stripe", { body: "{}" })).status,
+    ).toBe(404);
+  });
+
+  it("answers entitlements in the Commerce Protocol EntitlementsResult shape", async () => {
+    const { provider, call, buy } = setup();
+    const { id, sessionId } = await buy();
+    provider.setStatus(sessionId, "paid");
+    await call("GET", `/v1/purchase-attempts/${id}`);
+    const { json } = await call("GET", "/v1/entitlements");
+
+    const defs: unknown = Reflect.get(operationsSchema, "$defs");
+    expect(defs).toBeTypeOf("object");
+    const definition = Reflect.get(
+      defs as object,
+      "EntitlementsResult",
+    ) as ObjectSchema;
+    expect(definition.additionalProperties).toBe(false);
+    expect(Object.keys(json).sort()).toEqual(
+      Object.keys(definition.properties).sort(),
+    );
+    expect(definition.required.every((key) => key in json)).toBe(true);
+    expect(json).toEqual({
+      userId: "account-a",
+      productIds: [PRODUCT.id],
+      subscriptions: [],
+    });
+  });
+
+  it("never lets the return page change state", async () => {
+    const { server, provider, call, buy } = setup();
+    const { id, sessionId } = await buy();
+    provider.setStatus(sessionId, "paid");
+    const page = await call(
+      "GET",
+      `/checkout/return?attempt=${id}&result=success`,
+      { headers: {} },
+    );
+    expect(page.status).toBe(200);
+    expect(server.ledger.attempt(id)?.status).toBe("pending");
+    expect(server.ledger.grants("account-a")).toEqual([]);
+  });
+});
+
+describe("open checkouts", () => {
+  const request = (
+    context: ReturnType<typeof setup>,
+    productId: string,
+    headers = ACCOUNT_A,
+  ) =>
+    context.call("POST", "/v1/purchase-attempts", {
+      headers,
+      body: JSON.stringify({ productId }),
+    });
+  const cancel = (
+    context: ReturnType<typeof setup>,
+    id: string,
+    headers = ACCOUNT_A,
+  ) => context.call("POST", `/v1/purchase-attempts/${id}/cancel`, { headers });
+
+  it("cancels a pending attempt by closing its checkout at the provider", async () => {
+    const context = setup();
+    const { id, sessionId } = await context.buy();
+    const cancelled = await cancel(context, id);
+    expect(cancelled.status).toBe(200);
+    expect(cancelled.json).toMatchObject({ id, status: "cancelled" });
+    expect(
+      (await context.provider.retrieveSession(sessionId)).paymentStatus,
+    ).toBe("expired");
+    // Cancelling again answers with the same settled attempt.
+    expect((await cancel(context, id)).json).toMatchObject({
+      status: "cancelled",
+    });
+    expect((await request(context, PRODUCT.id)).status).toBe(201);
+  });
+
+  it("answers a cancel with the confirmed attempt when the checkout was paid after all", async () => {
+    const context = setup();
+    const { id, sessionId } = await context.buy();
+    context.provider.setStatus(sessionId, "paid");
+    const result = await cancel(context, id);
+    expect(result.status).toBe(200);
+    expect(result.json).toMatchObject({ id, status: "succeeded" });
+    expect(context.server.ledger.grants("account-a")).toHaveLength(1);
+  });
+
+  it("refuses to cancel another account's attempt, a payment being confirmed, and reports a checkout it could not close", async () => {
+    const context = setup();
+    const { id, sessionId } = await context.buy();
+    const foreign = await cancel(context, id, ACCOUNT_B);
+    expect(foreign.status).toBe(404);
+    expect(context.server.ledger.attempt(id)?.status).toBe("pending");
+
+    context.provider.closeFails = true;
+    const open = await cancel(context, id);
+    expect(open.status).toBe(502);
+    expect(open.json.code).toBe("service-error");
+
+    context.provider.setStatus(sessionId, "processing");
+    const confirming = await cancel(context, id);
+    expect(confirming.status).toBe(409);
+    expect(confirming.json.code).toBe("purchase-in-progress");
+
+    // A payment that arrives for a checkout the server could not close is still granted.
+    context.provider.setStatus(sessionId, "paid");
+    context.provider.notice = { eventId: "evt_late", sessionId };
+    await context.call("POST", "/v1/webhooks/stub", { body: "{}" });
+    expect(context.server.ledger.attempt(id)?.status).toBe("succeeded");
+    expect(context.server.ledger.grants("account-a")).toHaveLength(1);
+  });
+
+  it("reuses the open checkout for the same product instead of opening a second one", async () => {
+    const context = setup();
+    const first = await request(context, CONSUMABLE.id);
+    const second = await context.call("POST", "/v1/purchase-attempts", {
+      body: JSON.stringify({
+        productId: CONSUMABLE.id,
+        returnUrl: `${BASE}/again`,
+      }),
+    });
+    expect([first.status, second.status]).toEqual([201, 200]);
+    expect(second.json).toEqual(first.json);
+    expect(
+      context.server.ledger.openAttempts("account-a", CONSUMABLE),
+    ).toHaveLength(1);
+    expect(
+      context.server.ledger.attempt(String(first.json.id))?.returnUrl,
+    ).toBe(`${BASE}/again`);
+
+    // Another account and another one-time product each get their own.
+    expect((await request(context, CONSUMABLE.id, ACCOUNT_B)).status).toBe(201);
+    expect((await request(context, PRODUCT.id)).status).toBe(201);
+  });
+
+  it("opens one checkout for concurrent requests without an idempotency key", async () => {
+    const context = setup();
+    const results = await Promise.all(
+      [1, 2, 3].map(() => request(context, MONTHLY.id)),
+    );
+    expect(new Set(results.map((result) => result.json.id)).size).toBe(1);
+    expect(
+      context.server.ledger.openAttempts("account-a", MONTHLY),
+    ).toHaveLength(1);
+  });
+
+  it("closes a pending subscription checkout before opening one for another plan, or refuses", async () => {
+    const context = setup();
+    const monthly = await request(context, MONTHLY.id);
+    const yearly = await request(context, YEARLY.id);
+    expect(yearly.status).toBe(201);
+    expect(context.server.ledger.attempt(String(monthly.json.id))?.status).toBe(
+      "cancelled",
+    );
+    expect(
+      context.server.ledger
+        .openAttempts("account-a", MONTHLY)
+        .map((attempt) => attempt.id),
+    ).toEqual([yearly.json.id]);
+
+    context.provider.closeFails = true;
+    const refused = await request(context, MONTHLY.id);
+    expect(refused.status).toBe(409);
+    expect(refused.json.code).toBe("purchase-in-progress");
+    expect(
+      context.server.ledger.openAttempts("account-a", MONTHLY),
+    ).toHaveLength(1);
+  });
+
+  it("grants a payment at the price its attempt was created with, and opens a new checkout at the new price", async () => {
+    const catalog = [...SAMPLE_CATALOG];
+    const context = setup({ catalog });
+    const { id } = await context.buy();
+    const index = catalog.findIndex((product) => product.id === PRODUCT.id);
+    catalog[index] = { ...PRODUCT, priceMinor: PRODUCT.priceMinor + 100 };
+
+    const repriced = await request(context, PRODUCT.id);
+    expect(repriced.status).toBe(201);
+    expect(context.server.ledger.attempt(id)?.status).toBe("cancelled");
+
+    const second = String(repriced.json.id);
+    catalog.splice(index, 1);
+    context.provider.setStatus(
+      context.server.ledger.attempt(second)!.sessionId,
+      "paid",
+    );
+    expect(
+      (await context.call("GET", `/v1/purchase-attempts/${second}`)).json
+        .status,
+    ).toBe("succeeded");
+    expect(context.server.ledger.grant("account-a", PRODUCT.id)).toMatchObject({
+      attemptId: second,
+    });
+  });
+
+  it("fails a paid checkout whose charge is not the attempt's price, logs it for a refund, and never serves it again", async () => {
+    const logs: string[] = [];
+    const context = setup({ log: (line) => logs.push(line) });
+    const { id, sessionId } = await context.buy();
+    context.provider.chargedMinor = PRODUCT.priceMinor - 1;
+    context.provider.setStatus(sessionId, "paid");
+
+    expect(
+      (await context.call("GET", `/v1/purchase-attempts/${id}`)).json.status,
+    ).toBe("failed");
+    expect(context.server.ledger.grants("account-a")).toEqual([]);
+    expect(logs.some((line) => line.startsWith("REFUND NEEDED"))).toBe(true);
+    expect(logs.join("\n")).toContain(sessionId);
+
+    context.provider.chargedMinor = null;
+    const again = await request(context, PRODUCT.id);
+    expect(again.status).toBe(201);
+    expect(again.json.id).not.toBe(id);
+  });
+});
+
+describe("consumables and subscriptions", () => {
+  async function paid(
+    context: ReturnType<typeof setup>,
+    productId: string,
+  ): Promise<{ id: string; sessionId: string }> {
+    const created = await context.call("POST", "/v1/purchase-attempts", {
+      body: JSON.stringify({ productId }),
+    });
+    expect(created.status).toBe(201);
+    const id = String(created.json.id);
+    const sessionId = context.server.ledger.attempt(id)?.sessionId ?? "";
+    context.provider.setStatus(sessionId, "paid");
+    expect(
+      (await context.call("GET", `/v1/purchase-attempts/${id}`)).json.status,
+    ).toBe("succeeded");
+    return { id, sessionId };
+  }
+
+  async function list(
+    context: ReturnType<typeof setup>,
+    path: string,
+  ): Promise<Array<Record<string, unknown>>> {
+    const result = await context.server.handle(
+      "GET",
+      new URL(path, BASE),
+      { "x-openiap-account": "account-a" },
+      "",
+    );
+    return JSON.parse(result.body ?? "[]") as Array<Record<string, unknown>>;
+  }
+
+  it("sells a consumable again and drops it from available purchases once finished", async () => {
+    const context = setup();
+    const first = await paid(context, CONSUMABLE.id);
+    await paid(context, CONSUMABLE.id);
+    expect(context.server.ledger.grants("account-a")).toEqual([]);
+    expect(await list(context, "/v1/purchases")).toHaveLength(2);
+
+    const finished = await context.call(
+      "POST",
+      `/v1/purchases/${first.id}/finish`,
+    );
+    expect(finished.json).toEqual({
+      __typename: "PurchaseWeb",
+      id: first.id,
+      transactionId: first.id,
+      productId: CONSUMABLE.id,
+      transactionDate: expect.any(Number),
+      store: "unknown",
+      storeId: "stub",
+      quantity: 1,
+      purchaseState: "purchased",
+      isAutoRenewing: false,
+      isFinishedWeb: true,
+      // The checkout reference a verification service reads the payment from.
+      purchaseToken: context.server.ledger.attempt(first.id)?.sessionId,
+    });
+    expect(finished.json).not.toHaveProperty("accountId");
+    expect(await list(context, "/v1/purchases")).toHaveLength(1);
+    expect(
+      (
+        await context.call("POST", `/v1/purchases/${first.id}/finish`, {
+          headers: ACCOUNT_B,
+        })
+      ).status,
+    ).toBe(404);
+  });
+
+  it("keeps an owned non-consumable in available purchases after it is finished", async () => {
+    const context = setup();
+    const { id } = await paid(context, PRODUCT.id);
+    await context.call("POST", `/v1/purchases/${id}/finish`);
+    expect(await list(context, "/v1/purchases")).toMatchObject([
+      { id, productId: PRODUCT.id, isFinishedWeb: true },
+    ]);
+    const again = await context.call("POST", "/v1/purchase-attempts", {
+      body: BUY,
+    });
+    expect(again.json.code).toBe("already-owned");
+  });
+
+  it("subscribes, reports a Commerce Protocol snapshot, and refuses a second subscription", async () => {
+    const context = setup();
+    const { id, sessionId } = await paid(context, MONTHLY.id);
+    const [active] = await list(context, "/v1/subscriptions");
+    expect(active).toEqual({
+      productId: MONTHLY.id,
+      currentPlanId: MONTHLY.id,
+      // The same checkout reference its PurchaseWeb carries.
+      purchaseToken: sessionId,
+      isActive: true,
+      transactionId: id,
+      transactionDate: expect.any(Number),
+      expirationDateWeb: expect.any(Number),
+      willRenewWeb: true,
+      environmentWeb: "sandbox",
+    });
+
+    const { json } = await context.call("GET", "/v1/entitlements");
+    expect(json.productIds).toEqual([MONTHLY.id]);
+    const defs = Reflect.get(operationsSchema, "$defs") as object;
+    const snapshot = Reflect.get(
+      defs,
+      "SubscriptionStatusSnapshot",
+    ) as ObjectSchema;
+    const [entry] = json.subscriptions as Array<Record<string, unknown>>;
+    expect(Object.keys(entry).every((key) => key in snapshot.properties)).toBe(
+      true,
+    );
+    expect(snapshot.required.every((key) => key in entry)).toBe(true);
+
+    for (const productId of [MONTHLY.id, YEARLY.id]) {
+      const second = await context.call("POST", "/v1/purchase-attempts", {
+        body: JSON.stringify({ productId }),
+      });
+      expect(second.json.code).toBe("already-owned");
+    }
+  });
+
+  it("upgrades now, schedules a downgrade for the renewal, and choosing the current plan drops it", async () => {
+    const context = setup();
+    await paid(context, MONTHLY.id);
+    const change = (productId: string) =>
+      context.call("POST", "/v1/subscriptions/change", {
+        body: JSON.stringify({ productId }),
+      });
+
+    expect((await change(MONTHLY.id)).json.code).toBe("already-owned");
+    expect((await change(YEARLY.id)).json).toMatchObject({
+      productId: YEARLY.id,
+    });
+    const downgraded = (await change(MONTHLY.id)).json;
+    expect(downgraded).toMatchObject({
+      productId: YEARLY.id,
+      pendingProductIdWeb: MONTHLY.id,
+    });
+    expect(context.provider.changes.map((c) => c.when)).toEqual([
+      "now",
+      "renewal",
+    ]);
+  });
+
+  it("cancels at the period end and reactivates, still entitled until it expires", async () => {
+    const context = setup();
+    const { sessionId } = await paid(context, YEARLY.id);
+    const renew = (willRenew: boolean) =>
+      context.call("POST", "/v1/subscriptions/auto-renew", {
+        body: JSON.stringify({ willRenew }),
+      });
+
+    const cancelled = (await renew(false)).json;
+    expect(cancelled).toMatchObject({ isActive: true, willRenewWeb: false });
+    expect((await renew(true)).json).toMatchObject({ willRenewWeb: true });
+
+    // The provider ends it: the next read drops the entitlement.
+    context.provider.updateSubscription(
+      context.provider.subscriptionOf(sessionId),
+      { status: "canceled", currentPeriodEnd: Date.now() - 1 },
+    );
+    expect(await list(context, "/v1/subscriptions")).toEqual([]);
+    expect(
+      (await context.call("GET", "/v1/entitlements")).json.productIds,
+    ).toEqual([]);
+    expect(await list(context, "/v1/purchases")).toEqual([]);
+  });
+
+  it("updates a known subscription from its webhook and ignores one it never sold", async () => {
+    const context = setup();
+    const { sessionId } = await paid(context, MONTHLY.id);
+    const subscriptionId = context.provider.subscriptionOf(sessionId);
+    context.provider.updateSubscription(subscriptionId, {
+      cancelAtPeriodEnd: true,
+    });
+    context.provider.notice = { eventId: "evt_sub_1", subscriptionId };
+    expect(
+      (await context.call("POST", "/v1/webhooks/stub", { body: "{}" })).json,
+    ).toEqual({ received: true });
+    expect(
+      context.server.ledger.subscriptions("account-a")[0]?.cancelAtPeriodEnd,
+    ).toBe(true);
+
+    // A subscription this server never sold is never adopted.
+    const foreign = await context.provider.retrieveSubscription(subscriptionId);
+    expect(
+      context.server.ledger.updateSubscription({
+        ...foreign,
+        subscriptionId: "sub_foreign",
+      }),
+    ).toBe(false);
+    expect(context.server.ledger.subscriptions("account-a")).toHaveLength(1);
+  });
+
+  async function reverse(
+    context: ReturnType<typeof setup>,
+    eventId: string,
+    paymentId: string,
+  ): ReturnType<Call> {
+    context.provider.notice = { eventId, paymentId };
+    return context.call("POST", "/v1/webhooks/stub", { body: "{}" });
+  }
+
+  it("revokes a refunded non-consumable once, then sells it again", async () => {
+    const context = setup();
+    const { id, sessionId } = await paid(context, PRODUCT.id);
+    context.provider.setPayment("pi_1", { sessionId }, "refunded");
+    expect((await reverse(context, "evt_refund_1", "pi_1")).json).toEqual({
+      received: true,
+    });
+    expect(context.server.ledger.grants("account-a")).toEqual([]);
+    expect(await list(context, "/v1/purchases")).toEqual([]);
+    expect(
+      (await context.call("GET", "/v1/entitlements")).json.productIds,
+    ).toEqual([]);
+
+    expect((await reverse(context, "evt_refund_1", "pi_1")).json).toEqual({
+      duplicate: true,
+    });
+    await reverse(context, "evt_refund_2", "pi_1");
+    expect(context.hooks).toEqual([`revoked ${id}`]);
+
+    const again = await context.call("POST", "/v1/purchase-attempts", {
+      body: BUY,
+    });
+    expect(again.status).toBe(201);
+  });
+
+  it("revokes on an open dispute, restores when it is won, and never restores a refund", async () => {
+    const context = setup();
+    const { id, sessionId } = await paid(context, PRODUCT.id);
+    context.provider.setPayment("pi_1", { sessionId }, "disputed");
+    await reverse(context, "evt_dispute_1", "pi_1");
+    expect(context.server.ledger.grants("account-a")).toEqual([]);
+
+    context.provider.setPayment("pi_1", { sessionId }, "none");
+    await reverse(context, "evt_dispute_2", "pi_1");
+    expect(context.server.ledger.grants("account-a")).toHaveLength(1);
+    expect(await list(context, "/v1/purchases")).toMatchObject([{ id }]);
+
+    context.provider.setPayment("pi_1", { sessionId }, "refunded");
+    await reverse(context, "evt_refund_1", "pi_1");
+    context.provider.setPayment("pi_1", { sessionId }, "none");
+    await reverse(context, "evt_refund_2", "pi_1");
+    expect(context.server.ledger.grants("account-a")).toEqual([]);
+    // The app hears of the restore between the two revocations.
+    expect(context.hooks).toEqual([
+      `revoked ${id}`,
+      `restored ${id}`,
+      `revoked ${id}`,
+    ]);
+  });
+
+  it("tells the app once when a disputed purchase is then refunded", async () => {
+    const context = setup();
+    const { id, sessionId } = await paid(context, PRODUCT.id);
+    context.provider.setPayment("pi_1", { sessionId }, "disputed");
+    await reverse(context, "evt_dispute_1", "pi_1");
+    context.provider.setPayment("pi_1", { sessionId }, "refunded");
+    await reverse(context, "evt_refund_1", "pi_1");
+    expect(context.hooks).toEqual([`revoked ${id}`]);
+    expect(context.server.ledger.purchase(id)?.revocation).toBe("refunded");
+  });
+
+  it("tells the app to take back a refunded consumable it already consumed", async () => {
+    const context = setup();
+    const { id, sessionId } = await paid(context, CONSUMABLE.id);
+    await context.call("POST", `/v1/purchases/${id}/finish`);
+    context.provider.setPayment("pi_1", { sessionId }, "refunded");
+    await reverse(context, "evt_refund_1", "pi_1");
+    expect(context.hooks).toEqual([`revoked ${id}`]);
+  });
+
+  it("revokes only after the app's hook succeeded, so the provider retries a failed one", async () => {
+    let appDown = true;
+    const taken: string[] = [];
+    const context = setup({
+      onPurchaseRevoked: async (purchase) => {
+        await Promise.resolve();
+        if (appDown) throw new Error("app database down");
+        taken.push(`${purchase.id} ${purchase.revocation}`);
+      },
+    });
+    const { id, sessionId } = await paid(context, PRODUCT.id);
+    context.provider.setPayment("pi_1", { sessionId }, "refunded");
+
+    const failed = await reverse(context, "evt_refund_1", "pi_1");
+    expect(failed.status).toBe(502);
+    expect(failed.json.code).toBe("service-error");
+    expect(context.server.ledger.isEventProcessed("stub", "evt_refund_1")).toBe(
+      false,
+    );
+    expect(context.server.ledger.grants("account-a")).toHaveLength(1);
+
+    appDown = false;
+    expect((await reverse(context, "evt_refund_1", "pi_1")).json).toEqual({
+      received: true,
+    });
+    expect(taken).toEqual([`${id} refunded`]);
+    expect(context.server.ledger.grants("account-a")).toEqual([]);
+  });
+
+  it("refuses to grant a payment that was refunded before it was confirmed", async () => {
+    const context = setup();
+    const { id, sessionId } = await context.buy();
+    context.provider.setPayment("pi_1", { sessionId }, "refunded");
+    expect((await reverse(context, "evt_refund_1", "pi_1")).json).toEqual({
+      received: true,
+    });
+
+    context.provider.setStatus(sessionId, "paid");
+    context.provider.notice = { eventId: "evt_paid", sessionId };
+    await context.call("POST", "/v1/webhooks/stub", { body: "{}" });
+    expect(
+      (await context.call("GET", `/v1/purchase-attempts/${id}`)).json.status,
+    ).toBe("failed");
+    expect(context.server.ledger.grants("account-a")).toEqual([]);
+    expect(await list(context, "/v1/purchases")).toEqual([]);
+    expect(context.hooks).toEqual([]);
+  });
+
+  it("refuses to start a subscription whose first payment was refunded before it was confirmed", async () => {
+    const context = setup();
+    const created = await context.call("POST", "/v1/purchase-attempts", {
+      body: JSON.stringify({ productId: MONTHLY.id }),
+    });
+    const id = String(created.json.id);
+    const sessionId = context.server.ledger.attempt(id)!.sessionId;
+    context.provider.setPayment(
+      "pi_sub",
+      { subscriptionId: context.provider.subscriptionOf(sessionId) },
+      "refunded",
+    );
+    await reverse(context, "evt_refund_1", "pi_sub");
+
+    context.provider.setStatus(sessionId, "paid");
+    expect(
+      (await context.call("GET", `/v1/purchase-attempts/${id}`)).json.status,
+    ).toBe("failed");
+    expect(await list(context, "/v1/subscriptions")).toEqual([]);
+    expect(
+      (await context.call("GET", "/v1/entitlements")).json.productIds,
+    ).toEqual([]);
+  });
+
+  it("keeps access through a past-due grace period and blocks a second subscription", async () => {
+    const context = setup();
+    const { id, sessionId } = await paid(context, MONTHLY.id);
+    const subscriptionId = context.provider.subscriptionOf(sessionId);
+    context.provider.updateSubscription(subscriptionId, { status: "past_due" });
+
+    expect(await list(context, "/v1/subscriptions")).toMatchObject([
+      { productId: MONTHLY.id, isActive: true, willRenewWeb: true },
+    ]);
+    const { json } = await context.call("GET", "/v1/entitlements");
+    expect(json).toMatchObject({
+      productIds: [MONTHLY.id],
+      subscriptions: [{ state: "InGracePeriod", active: true }],
+    });
+    expect(await list(context, "/v1/purchases")).toMatchObject([{ id }]);
+    for (const productId of [MONTHLY.id, YEARLY.id]) {
+      const second = await context.call("POST", "/v1/purchase-attempts", {
+        body: JSON.stringify({ productId }),
+      });
+      expect(second.status).toBe(409);
+      expect(second.json.code).toBe("already-owned");
+    }
+    expect(
+      (
+        await context.call("POST", "/v1/subscriptions/change", {
+          body: JSON.stringify({ productId: YEARLY.id }),
+        })
+      ).json,
+    ).toMatchObject({ productId: YEARLY.id, isActive: true });
+  });
+
+  it.each([
+    ["unpaid", "InBillingRetry"],
+    ["paused", "Paused"],
+  ] as const)(
+    "drops access to a %s subscription, names its state when it blocks a new one, and still lets the account stop or manage it",
+    async (status, state) => {
+      const context = setup();
+      const { sessionId } = await paid(context, MONTHLY.id);
+      const subscriptionId = context.provider.subscriptionOf(sessionId);
+      context.provider.updateSubscription(subscriptionId, { status });
+
+      expect(await list(context, "/v1/subscriptions")).toEqual([]);
+      expect(
+        (await context.call("GET", "/v1/entitlements")).json,
+      ).toMatchObject({ productIds: [], subscriptions: [] });
+      for (const productId of [MONTHLY.id, YEARLY.id]) {
+        const second = await context.call("POST", "/v1/purchase-attempts", {
+          body: JSON.stringify({ productId }),
+        });
+        expect(second.status).toBe(409);
+        expect(second.json).toMatchObject({
+          code: "already-owned",
+          message: expect.stringContaining(state),
+        });
+      }
+      const change = await context.call("POST", "/v1/subscriptions/change", {
+        body: JSON.stringify({ productId: YEARLY.id }),
+      });
+      expect(change.status).toBe(404);
+      expect(change.json.message).toContain(state);
+      expect(context.provider.changes).toEqual([]);
+
+      const stopped = await context.call(
+        "POST",
+        "/v1/subscriptions/auto-renew",
+        { body: JSON.stringify({ willRenew: false }) },
+      );
+      expect(stopped.status).toBe(200);
+      expect(stopped.json).toMatchObject({ isActive: false });
+      expect(
+        (await context.provider.retrieveSubscription(subscriptionId))
+          .cancelAtPeriodEnd,
+      ).toBe(true);
+      expect(
+        (
+          await context.call("POST", "/v1/subscriptions/manage", {
+            body: "{}",
+          })
+        ).json,
+      ).toEqual({ url: "https://billing.example/cus_account-a" });
+    },
+  );
+
+  it("moves the subscription's purchase to the new plan after an upgrade", async () => {
+    const context = setup();
+    const { id } = await paid(context, MONTHLY.id);
+    await context.call("POST", "/v1/subscriptions/change", {
+      body: JSON.stringify({ productId: YEARLY.id }),
+    });
+    expect(await list(context, "/v1/purchases")).toMatchObject([
+      { id, productId: YEARLY.id },
+    ]);
+  });
+
+  it("never lets another account read, change, stop, manage, or renew a subscription", async () => {
+    const context = setup();
+    const { id } = await paid(context, MONTHLY.id);
+    const asOther = (method: string, path: string, body?: object) =>
+      context.call(method, path, {
+        headers: ACCOUNT_B,
+        body: body && JSON.stringify(body),
+      });
+
+    for (const [path, body] of [
+      ["/v1/subscriptions/change", { productId: YEARLY.id }],
+      ["/v1/subscriptions/auto-renew", { willRenew: false }],
+      ["/v1/subscriptions/manage", {}],
+      ["/v1/subscriptions/renew-now", undefined],
+    ] as const) {
+      const result = await asOther("POST", path, body);
+      expect([path, result.status]).toEqual([path, 404]);
+      expect(result.json.code).toBe("item-not-owned");
+    }
+    expect(
+      (await asOther("GET", `/v1/purchase-attempts/${id}`)).json.code,
+    ).toBe("developer-error");
+    expect((await asOther("GET", "/v1/subscriptions")).body).toBe("[]");
+    expect((await asOther("GET", "/v1/purchases")).body).toBe("[]");
+    expect((await asOther("GET", "/v1/entitlements")).json.productIds).toEqual(
+      [],
+    );
+    expect(context.provider.changes).toEqual([]);
+    expect(await list(context, "/v1/subscriptions")).toMatchObject([
+      { productId: MONTHLY.id, willRenewWeb: true },
+    ]);
+  });
+
+  it("does not rewrite the ledger when a read finds nothing changed", async () => {
+    const inner = fileLedgerStore(newDataDir());
+    let saves = 0;
+    const context = setup({
+      store: {
+        load: () => inner.load(),
+        save: (state) => {
+          saves += 1;
+          inner.save(state);
+        },
+      },
+    });
+    await paid(context, MONTHLY.id);
+    const [before] = context.server.ledger.subscriptions("account-a");
+    const { updatedAt } = before!;
+    const saved = saves;
+
+    for (const path of [
+      "/v1/subscriptions",
+      "/v1/entitlements",
+      "/v1/purchases",
+    ]) {
+      expect((await context.call("GET", path)).status).toBe(200);
+    }
+    expect(saves).toBe(saved);
+    expect(context.server.ledger.subscriptions("account-a")[0]?.updatedAt).toBe(
+      updatedAt,
+    );
+  });
+
+  it("ends a subscription whose latest payment was refunded, and lets the account subscribe again", async () => {
+    const context = setup();
+    const { sessionId } = await paid(context, MONTHLY.id);
+    const subscriptionId = context.provider.subscriptionOf(sessionId);
+    context.provider.setPayment("pi_sub", { subscriptionId }, "refunded");
+
+    context.provider.cancelFails = true;
+    expect((await reverse(context, "evt_refund_1", "pi_sub")).status).toBe(502);
+    expect(await list(context, "/v1/subscriptions")).toHaveLength(1);
+
+    context.provider.cancelFails = false;
+    expect((await reverse(context, "evt_refund_1", "pi_sub")).json).toEqual({
+      received: true,
+    });
+    expect(context.provider.cancelled).toEqual([subscriptionId]);
+    expect(await list(context, "/v1/subscriptions")).toEqual([]);
+    expect(await list(context, "/v1/purchases")).toEqual([]);
+    const [record] = context.server.ledger.subscriptions("account-a");
+    expect(record && snapshotOf(record)).toMatchObject({
+      state: "Refunded",
+      active: false,
+    });
+
+    const again = await context.call("POST", "/v1/purchase-attempts", {
+      body: JSON.stringify({ productId: MONTHLY.id }),
+    });
+    expect(again.status).toBe(201);
+  });
+
+  it("leaves the account's subscription alone when the refunded payment belongs to one this server never sold", async () => {
+    const context = setup();
+    await paid(context, MONTHLY.id);
+    context.provider.setPayment(
+      "pi_old",
+      { subscriptionId: "sub_unknown" },
+      "refunded",
+    );
+    expect((await reverse(context, "evt_refund_1", "pi_old")).json).toEqual({
+      received: true,
+    });
+    expect(context.provider.cancelled).toEqual([]);
+    expect(await list(context, "/v1/subscriptions")).toHaveLength(1);
+  });
+
+  it("does not record a refund notice whose payment could not be read, so it is retried", async () => {
+    const context = setup();
+    const { sessionId } = await paid(context, PRODUCT.id);
+    context.provider.setPayment("pi_1", { sessionId }, "refunded");
+
+    context.provider.readFails = true;
+    expect((await reverse(context, "evt_refund_1", "pi_1")).status).toBe(502);
+    expect(context.server.ledger.isEventProcessed("stub", "evt_refund_1")).toBe(
+      false,
+    );
+    expect(context.server.ledger.grants("account-a")).toHaveLength(1);
+
+    context.provider.readFails = false;
+    expect((await reverse(context, "evt_refund_1", "pi_1")).json).toEqual({
+      received: true,
+    });
+    expect(context.server.ledger.grants("account-a")).toEqual([]);
+  });
+
+  it("renews now in the sandbox: next period, then the scheduled plan, then a cancelled subscription ends", async () => {
+    const context = setup();
+    const renew = () => context.call("POST", "/v1/subscriptions/renew-now");
+    expect((await renew()).json.code).toBe("item-not-owned");
+    await paid(context, YEARLY.id);
+    const [before] = await list(context, "/v1/subscriptions");
+
+    const renewed = (await renew()).json.subscription as Record<
+      string,
+      unknown
+    >;
+    expect(renewed).toMatchObject({ productId: YEARLY.id, isActive: true });
+    expect(Number(renewed.expirationDateWeb)).toBeGreaterThan(
+      Number(before.expirationDateWeb),
+    );
+
+    await context.call("POST", "/v1/subscriptions/change", {
+      body: JSON.stringify({ productId: MONTHLY.id }),
+    });
+    expect((await renew()).json.subscription).toMatchObject({
+      productId: MONTHLY.id,
+    });
+    expect(
+      (await context.call("GET", "/v1/entitlements")).json.productIds,
+    ).toEqual([MONTHLY.id]);
+
+    await context.call("POST", "/v1/subscriptions/auto-renew", {
+      body: JSON.stringify({ willRenew: false }),
+    });
+    expect((await renew()).json).toEqual({ subscription: null });
+    expect(
+      (await context.call("GET", "/v1/entitlements")).json.productIds,
+    ).toEqual([]);
+  });
+
+  it("offers sandbox renewal only when the provider has it", async () => {
+    const context = setup();
+    expect(
+      (await context.call("GET", "/v1/products")).json.sandboxRenewal,
+    ).toBe(true);
+    context.provider.renewNow = undefined;
+    expect(
+      (await context.call("GET", "/v1/products")).json.sandboxRenewal,
+    ).toBe(false);
+    await paid(context, MONTHLY.id);
+    expect(
+      (await context.call("POST", "/v1/subscriptions/renew-now")).status,
+    ).toBe(404);
+  });
+
+  it("opens the provider's management page only for a subscriber and a safe return URL", async () => {
+    const context = setup();
+    const manage = (returnUrl?: string) =>
+      context.call("POST", "/v1/subscriptions/manage", {
+        body: JSON.stringify({ returnUrl }),
+      });
+    expect((await manage()).json.code).toBe("item-not-owned");
+    await paid(context, MONTHLY.id);
+    expect((await manage()).json).toEqual({
+      url: "https://billing.example/cus_account-a",
+    });
+    expect((await manage("https://evil.example/")).status).toBe(400);
+  });
+});

@@ -76,6 +76,25 @@ void main() {
       );
 
       test(
+        'returns transactionId for PurchaseWeb',
+        () {
+          const purchase = PurchaseWeb(
+            id: 'web-id',
+            isAutoRenewing: false,
+            isFinishedWeb: false,
+            productId: 'com.example.product',
+            purchaseState: PurchaseState.Purchased,
+            quantity: 1,
+            store: IapStore.Stripe,
+            storeId: 'stripe',
+            transactionDate: 1000.0,
+            transactionId: 'web-id',
+          );
+          expect(purchase.transactionIdFor, 'web-id');
+        },
+      );
+
+      test(
         'returns null for PurchaseAndroid when transactionId is empty',
         () {
           const purchase = PurchaseAndroid(

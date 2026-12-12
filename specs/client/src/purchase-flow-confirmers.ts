@@ -236,6 +236,16 @@ export function toIapkitVerificationProps<P extends PurchaseFlowPurchase>(
         provider: "iapkit",
         iapkit: { ...base, horizon: { sku: purchase.productId } },
       };
+    // This SDK has no transport for web and Windows store evidence.
+    case "stripe":
+    case "paddle":
+    case "microsoft":
+      throw Object.assign(
+        new Error(
+          `confirmWithIapkit does not verify ${store} purchases; verify them with @hyodotdev/openiap-web or from your server with IAPKit`,
+        ),
+        { code: "feature-not-supported" },
+      );
     default:
       throw new Error(`IAPKit cannot verify store ${purchase.store}`);
   }

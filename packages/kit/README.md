@@ -243,6 +243,24 @@ with `netMinor` and `taxMinor` of `0`. IAPKit grants access until the trial
 ends, reports the free start to the store, and reports the first paid invoice
 as a renewal; Apple's days of paid service leave out the trial.
 
+### Checkouts with no store
+
+A web, Linux, or directly distributed desktop app has no store to report to.
+Leave out `reporting` and send `"integrationId": "stripe-test"`, the ID of the
+project's Stripe integration, instead; a request with both or neither returns
+`400`. IAPKit verifies the payment, grants access, and applies refunds, lost
+disputes, and plan changes the same way, but sends no store report, and
+`reportingStatus` is always `not_required`. The deployment still configures
+the integration as below; the project needs no profile, bundle ID, or package
+name, and `regionCode` can be any two-letter region. A plan change stays
+between checkouts with no store.
+
+Every Stripe integration configured for the project accepts these checkouts,
+and the profile, app ID, and region checks of a reported checkout don't run for
+them. The currency list is the same for every checkout: BRL, CAD, CHF, CZK,
+DKK, EUR, GBP, HUF, IDR, ILS, INR, JPY, KRW, MXN, NOK, PLN, RON, SEK, and USD.
+Any other currency returns `400`.
+
 ### Change a subscription plan
 
 Change the Stripe subscription's plan at once with
@@ -348,7 +366,8 @@ report failures also appear as `reportingStatus: "action_required"` when a
 provider rejects a report permanently or retries expire. Google requires
 reporting within 24 hours.
 Apple programs requiring manual reports still use the App Store Connect
-process.
+process. A checkout with no store stays `not_required` in each of these cases,
+so reconcile its unverified invoices and refunds from Stripe.
 
 ## Operations
 
@@ -615,7 +634,10 @@ it.
 Grant access only when `isValid` and `state` permit it and the store-verified
 `productId` is present and matches the product the app expected. Never fall
 back to a client-supplied product ID when the verified value is missing, and
-never use `clientPayload` contents as entitlement authority.
+never use `clientPayload` contents as entitlement authority. The one exception
+is a Microsoft Store subscription: its verdict carries no `productId` and is
+bound to the `storeProductId` the app sent, so grant the product that Store ID
+belongs to.
 
 Every app-facing catalog read is cursor-paginated so a public request never
 collects an unbounded catalog. `limit` defaults to 25 and accepts 1-50.
@@ -762,6 +784,127 @@ This reconciler updates the unified `purchases` table only; it does not create
 Amazon `subscriptions` rows or claim webhook-style subscription semantics.
 
 See [`convex/purchases/amazon.ts`](convex/purchases/amazon.ts).
+
+### Hosted checkout and Microsoft Store
+
+Web pages and Windows apps verify through the same `POST /v1/purchase/verify`.
+The app or page posts the request to IAPKit itself; the Windows crate only makes
+the Store ID keys, and never calls IAPKit.
+
+| Store       | Request                                                                                                                               | What IAPKit reads                                                                   |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `stripe`    | `{ "store": "stripe", "checkoutSessionId": "cs_test_…" }`                                                                             | The Checkout Session, its PaymentIntent and charge, or its Subscription             |
+| `paddle`    | `{ "store": "paddle", "transactionId": "txn_…" }`                                                                                     | The transaction, its refund and chargeback adjustments, and its subscription        |
+| `microsoft` | `{ "store": "microsoft", "productId": "…", "storeProductId": "9…", "collectionsKey": "…" }` (a subscription also sends `purchaseKey`) | The user's add-on collection, and the subscription's recurrence, with Store ID keys |
+
+The id the app sends is only a pointer: IAPKit reads the purchase with the
+project's own key, so a forged id finds nothing. When Stripe or Paddle gets an
+`expectedProductId`, a purchase of another product, or one that names no
+product, is `INAUTHENTIC`. Stripe reads the product from the `productId` in the
+Checkout Session's metadata; after a plan change the subscription's metadata
+wins. Paddle reads it only from the catalog price's `custom_data.productId`,
+for a transaction of exactly one item with quantity 1, and from the
+subscription's current price after a plan change. A transaction whose own
+`custom_data.productId` (which the buyer can edit in Paddle.js) names another
+product is `INAUTHENTIC`.
+
+The Microsoft Store is matched on `storeProductId`, the add-on's 12-character
+Store ID, because product ids are only unique within one app. For a durable or
+consumable the product id comes from the Store's collection entry for that
+Store ID, so a `productId` that is not it is `INAUTHENTIC`. The Store lists a
+subscription only in its recurrences, which name just the Store ID: that
+verdict is bound to `storeProductId` and carries no `productId`, so map the
+Store ID to your product on your server. A failed
+subscription lookup falls back to the collection. IAPKit reads up to 1,000
+collection entries; a larger collection without the add-on is an error, not a
+missing purchase.
+
+Re-verifying the same purchase answers the same verdict, so grant once per
+purchase: with `includeTransactionDetails: true` the response carries the
+payment as `transactionId` (Stripe's PaymentIntent, or the Checkout Session for
+a subscription; the Paddle transaction; the Microsoft Store transaction, or the
+recurrence for a subscription). Dedupe on it.
+
+A verdict says the purchase is real, not whose it is. A Checkout Session id
+shows up in success URLs and browser history, and a Store ID key works for
+whoever holds it for 90 days, so anyone holding one gets the same verdict. With
+`includeTransactionDetails: true` the response also carries `appAccountToken`,
+the account the app tied to the purchase, when the store has one:
+
+| Store     | `appAccountToken`                                                                                                                                                                |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stripe    | The Checkout Session's `client_reference_id`, else `metadata.accountId`. Set them when your server creates the session; a Payment Link takes `client_reference_id` from its URL. |
+| Paddle    | `custom_data.accountId` on the transaction, else on its subscription. The buyer can edit `custom_data` in Paddle.js, so it only rules a purchase out.                            |
+| Microsoft | The `publisherUserId` the app passed to `GetCustomerCollectionsIdAsync`, read from the collections key the Store just accepted. Absent when a `purchaseKey` names another user.  |
+
+Before granting, compare it with the account the request comes from and refuse
+a purchase that names another one or none, then grant once per
+`transactionId`. Without an account in the purchase, bind it yourself the
+first time you see its `transactionId`.
+
+States follow the provider: a paid one-time checkout is `ENTITLED` until a full
+refund or a lost chargeback (a Stripe dispute that is `lost`, or a Paddle
+`chargeback` adjustment with no later `chargeback_reverse`) makes it
+`CANCELED`; an open dispute leaves it `ENTITLED`. A Paddle chargeback cancels a
+subscription the same way. A subscription is `ENTITLED` while active or
+trialing within its period, `PENDING` while past due, and `EXPIRED` after; a
+Stripe subscription follows its own status, not disputes. A developer-managed
+Microsoft Store consumable (`UnmanagedConsumable` in the collection) is
+`READY_TO_CONSUME` until the app reports it fulfilled to the Store. IAPKit
+does not verify Store-managed consumables (`Consumable`): the collection query
+asks only for `Durable` and `UnmanagedConsumable`, so they are not found. The
+Store has no sandbox, so its `environment` is always `Production`.
+
+A Microsoft Store ID key is made on the device. The app first calls
+`POST /v1/microsoft/service-tickets` with its publishable key (a secret key is
+refused; ticket requests have their own per-project bucket, 120 burst and 2
+per second, apart from verification) and passes
+`collectionsTicket` to `StoreContext.GetCustomerCollectionsIdAsync` and
+`purchaseTicket` to `GetCustomerPurchaseIdAsync`. Keys last 90 days. IAPKit
+never saves them with a purchase; an async verification job keeps them
+encrypted at rest until the job finishes and clears its payload. IAPKit reuses
+each Entra token, tickets included, until five minutes before it expires. The
+Microsoft Entra app behind the tickets must be linked to
+the Store app in Partner Center (**Product collections and purchases**).
+
+Both routes answer browsers (CORS, any origin, no credentials), so a web or
+WebView app can call them straight from the page with a publishable key. A
+secret `openiap-kit_sk_` key on a request with an `Origin` header is refused
+with `403 SECRET_KEY_NOT_ALLOWED`; rotate a key that was ever sent from a page.
+
+These stores send IAPKit no notifications yet, so they get purchase rows,
+stats and purchase issues but no `subscriptions` rows or commerce events. The
+credentials live in the deployment, not in project settings: set
+`IAPKIT_DIRECT_STORES_CONFIG` in the Convex deployment's secret environment.
+
+```json
+{
+  "projects": [
+    {
+      "projectId": "<Convex projects id>",
+      "stripe": { "environment": "sandbox", "apiKey": "rk_test_…" },
+      "paddle": { "environment": "sandbox", "apiKey": "pdl_sdbx_apikey_…" },
+      "microsoft": {
+        "tenantId": "<Entra tenant id>",
+        "clientId": "<Entra application id>",
+        "clientSecret": "<client secret>"
+      }
+    }
+  ]
+}
+```
+
+A store missing for a project answers `STRIPE_NOT_CONFIGURED`,
+`PADDLE_NOT_CONFIGURED` or `MICROSOFT_STORE_NOT_CONFIGURED`. A malformed value
+reads as not configured and is never echoed. A Stripe session whose mode (test
+or live) differs from the key's `environment` answers
+`STRIPE_ENVIRONMENT_MISMATCH`. Each store also takes an optional base URL
+(`apiBase`, or `loginBase` / `collectionsBase` / `purchaseBase`) for a local
+stub.
+
+See [`convex/purchases/stripe.ts`](convex/purchases/stripe.ts),
+[`convex/purchases/paddle.ts`](convex/purchases/paddle.ts) and
+[`convex/purchases/microsoft.ts`](convex/purchases/microsoft.ts).
 
 ### Apple refund detection
 

@@ -63,7 +63,7 @@ object IapkitConfig {
                 result.state == IapkitPurchaseState.PendingAcknowledgment ||
                 (consumable && result.state == IapkitPurchaseState.ReadyToConsume)
             IapStore.Horizon -> result.state == IapkitPurchaseState.Entitled
-            IapStore.Unknown -> false
+            IapStore.Unknown, IapStore.Microsoft, IapStore.Stripe, IapStore.Paddle -> false
         }
     }
 }

@@ -81,10 +81,11 @@ export default function CompatibilityPage() {
       <Callout kind="warning" title="Gate access on the verdict">
         <p>
           Use <code>isValid</code>, then require an exact store-verified{" "}
-          <code>productId</code> match. Treat <code>state</code> as a
-          descriptive label, allow optional metadata to be absent, and do not
-          reject a verified purchase only because an older SDK does not
-          recognize new optional metadata.
+          <code>productId</code> match (a Microsoft Store subscription carries
+          none and is bound to the <code>storeProductId</code> you sent). Treat{" "}
+          <code>state</code> as a descriptive label, allow optional metadata to
+          be absent, and do not reject a verified purchase only because an older
+          SDK does not recognize new optional metadata.
         </p>
       </Callout>
 
@@ -116,7 +117,8 @@ export default function CompatibilityPage() {
       <ul className="my-3 list-disc space-y-1 pl-6">
         <li>
           Gate entitlement on <code>isValid</code>, then require an exact{" "}
-          <code>productId</code> match.
+          <code>productId</code> match, or for a Microsoft Store subscription a
+          match on the <code>storeProductId</code> you sent.
         </li>
         <li>Handle every optional field being absent.</li>
         <li>

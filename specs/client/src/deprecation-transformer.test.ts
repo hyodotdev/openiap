@@ -93,7 +93,7 @@ describe('deprecation documentation transformation', () => {
 
   it('fails closed when ProductCommon platform defaults lose exact schema ownership', () => {
     const productContract = `
-      enum IapPlatform { IOS Android }
+      enum IapPlatform { IOS Android Web Windows }
       enum ProductType { InApp Subs }
       interface ProductCommon {
         platform: IapPlatform!
@@ -112,6 +112,22 @@ describe('deprecation documentation transformation', () => {
         type: ProductType!
       }
       type ProductSubscriptionIOS implements ProductCommon {
+        platform: IapPlatform!
+        type: ProductType!
+      }
+      type ProductWeb implements ProductCommon {
+        platform: IapPlatform!
+        type: ProductType!
+      }
+      type ProductSubscriptionWeb implements ProductCommon {
+        platform: IapPlatform!
+        type: ProductType!
+      }
+      type ProductWindows implements ProductCommon {
+        platform: IapPlatform!
+        type: ProductType!
+      }
+      type ProductSubscriptionWindows implements ProductCommon {
         platform: IapPlatform!
         type: ProductType!
       }

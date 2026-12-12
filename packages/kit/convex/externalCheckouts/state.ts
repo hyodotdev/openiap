@@ -15,6 +15,7 @@ import {
   paymentFact,
   price,
   refundFact,
+  storeOf,
   total,
 } from "./model";
 import { verificationJobCiphertext } from "../purchases/verificationJobModel";
@@ -223,8 +224,8 @@ export const create = internalMutation({
   args: {
     projectId: v.id("projects"),
     integrationId: v.string(),
-    profileId: v.string(),
-    store: v.union(v.literal("apple"), v.literal("google")),
+    profileId: v.optional(v.string()),
+    store: v.optional(v.union(v.literal("apple"), v.literal("google"))),
     orderId: v.string(),
     userId: v.string(),
     productId: v.string(),
@@ -296,13 +297,12 @@ export const create = internalMutation({
     if (changeOf !== undefined) {
       const id = ctx.db.normalizeId("externalCheckouts", changeOf);
       const previous = id && (await ctx.db.get(id));
-      // A plan change continues the user's current subscription in the same
-      // reporting profile.
+      // A plan change keeps the subscription's user, integration, and any profile.
       if (
         !previous ||
         previous.projectId !== args.projectId ||
         previous.userId !== args.userId ||
-        previous.profileId !== args.profileId ||
+        storeOf(previous)?.profileId !== storeOf(args)?.profileId ||
         previous.integrationId !== args.integrationId ||
         !previous.subscriptionId ||
         previous.replacedBy
@@ -328,7 +328,7 @@ export const create = internalMutation({
       previousCheckoutId,
       appleTokenIds: normalized.length ? normalized : undefined,
       paymentStatus: "pending",
-      reportingStatus: "pending",
+      reportingStatus: storeOf(args) ? "pending" : "not_required",
       active: false,
       pendingReports: 0,
       retryingReports: 0,
@@ -473,10 +473,12 @@ export const paymentTarget = internalQuery({
 });
 
 function reportStatus(
+  checkout: Checkout,
   pending: number,
   retrying: number,
   failed: number,
 ): Checkout["reportingStatus"] {
+  if (!storeOf(checkout)) return "not_required";
   if (failed) return "action_required";
   if (retrying) return "retrying";
   return pending ? "queued" : "reported";
@@ -499,6 +501,7 @@ async function markUnverified(
       : listed.filter((item) => item !== reference),
     failedReports,
     reportingStatus: reportStatus(
+      checkout,
       checkout.pendingReports,
       checkout.retryingReports,
       failedReports,
@@ -514,11 +517,13 @@ async function addReport(
   key: string,
   work: Job["task"],
 ) {
+  if (!storeOf(checkout)) return;
   if (!(await enqueue(ctx, checkout.projectId, key, work))) return;
   const pendingReports = checkout.pendingReports + 1;
   await ctx.db.patch(checkout._id, {
     pendingReports,
     reportingStatus: reportStatus(
+      checkout,
       pendingReports,
       checkout.retryingReports,
       checkout.failedReports,
@@ -580,7 +585,8 @@ export const applyPayment = internalMutation({
     }
 
     let appleTokenId: Id<"externalPurchaseTokens"> | undefined;
-    if (checkout.store === "apple") {
+    const target = storeOf(checkout);
+    if (target?.store === "apple") {
       const bound = await Promise.all(
         (checkout.appleTokenIds ?? []).map((id) => ctx.db.get(id)),
       );
@@ -590,7 +596,7 @@ export const applyPayment = internalMutation({
             .withIndex("by_period", (q) =>
               q
                 .eq("projectId", checkout.projectId)
-                .eq("profileId", checkout.profileId)
+                .eq("profileId", target.profileId)
                 .eq("userId", checkout.userId)
                 .lte("createdAt", fact.paidAt + 999),
             )
@@ -896,6 +902,7 @@ export const finish = internalMutation({
         retryingReports,
         failedReports,
         reportingStatus: reportStatus(
+          checkout,
           pendingReports,
           retryingReports,
           failedReports,
@@ -904,8 +911,7 @@ export const finish = internalMutation({
     } else if (!pending) {
       const failed = outcome !== "done";
       if (work.kind === "stripe" && work.charge) {
-        // A refund or dispute of a recorded payment that IAPKit couldn't
-        // verify needs a manual store report until a later event settles it.
+        // An unverified refund or dispute stays listed until it is verified.
         const transaction = await paymentFor(
           ctx,
           work.integrationId,
@@ -945,9 +951,7 @@ export const finish = internalMutation({
         work.reference !== checkout.payment.reference &&
         !(await paymentByReference(ctx, work.integrationId, work.reference))
       )
-        // A paid renewal IAPKit couldn't verify needs a manual store report,
-        // which later payments must not hide. Another event for the same
-        // invoice may already have recorded it.
+        // Later payments must not hide a paid renewal IAPKit couldn't verify.
         await markUnverified(ctx, checkout, work.reference, true);
     }
   },

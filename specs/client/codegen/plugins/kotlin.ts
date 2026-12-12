@@ -4,7 +4,7 @@
  * Generates Kotlin data classes with JSON serialization from GraphQL schema.
  */
 
-import { renderStoreIds, renderStoreIdentityResolver, hasStoreIdentity } from '../core/store-ids.js';
+import { renderStoreIds, renderStoreIdentityResolver, hasStoreIdentity, KOTLIN_ENUM_STORE_ARMS } from '../core/store-ids.js';
 import { CodegenPlugin, type CodegenPluginConfig } from './base-plugin.js';
 import { generatedFileHeader } from '../core/generated-header.js';
 import { ADDITIONAL_OPERATION_FIELDS } from '../core/operation-compatibility.js';
@@ -71,8 +71,8 @@ const COMPATIBLE_INPUT_DATA_CLASS_SHAPES: Record<string, CompatibleDataClassShap
   },
   RequestVerifyPurchaseWithIapkitProps: {
     primaryFields: ['amazon', 'apiKey', 'apple', 'baseUrl', 'google'],
-    extraFields: ['includeClientPayload', 'horizon'],
-    legacyExtraFieldCounts: [1],
+    extraFields: ['includeClientPayload', 'horizon', 'stripe', 'paddle', 'microsoft'],
+    legacyExtraFieldCounts: [1, 2],
   },
 };
 
@@ -435,7 +435,7 @@ export class KotlinPlugin extends CodegenPlugin {
       throw new Error(`${irObject.name} store identity needs a hand-rolled copy`);
     }
     const unknownError = `${irObject.name} with store Unknown requires an explicit valid storeId`;
-    const officialIds = 'IapStore.Apple -> StoreIds.Apple; IapStore.Google -> StoreIds.Play; IapStore.Horizon -> StoreIds.Horizon; IapStore.Amazon -> StoreIds.Amazon';
+    const officialIds = KOTLIN_ENUM_STORE_ARMS;
 
     this.generateDocComment(irObject.description);
     this.generateDeprecationAnnotation(irObject.description);
@@ -801,7 +801,6 @@ export class KotlinPlugin extends CodegenPlugin {
         throw new Error(`${irInput.name} has an invalid compatibility constructor size`);
       }
       const constructorExtraFields = extraFields.slice(0, extraFieldCount);
-      const isCurrentConstructor = extraFieldCount === extraFields.length;
       const hasLegacyConstructor = (shape.legacyExtraFieldCounts?.length ?? 0) > 0;
       this.emit('    constructor(');
       for (const value of primaryFields) {
@@ -810,7 +809,8 @@ export class KotlinPlugin extends CodegenPlugin {
       constructorExtraFields.forEach((value, index) => {
         const isNewestField = index === constructorExtraFields.length - 1;
         let extraDefault = index === 0 ? '' : ' = null';
-        if (isCurrentConstructor && hasLegacyConstructor) {
+        // Each constructor keeps the shape it was published with: its newest field required.
+        if (hasLegacyConstructor) {
           extraDefault = isNewestField ? '' : ' = null';
         }
         this.emit(`        ${value.name}: ${this.getPropertyType(value.type)}${extraDefault},`);

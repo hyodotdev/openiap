@@ -1,0 +1,352 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import {
+  availableMethods,
+  defaultMethod,
+  isMissingCommand,
+  loadIapkitConfig,
+  verifyWithIapkit,
+  type IapkitEvidence,
+} from "../src/clients/web/iapkit.ts";
+import { ShellBridge } from "../src/clients/web/shell-bridge.ts";
+import { PurchaseError } from "../src/core/types.ts";
+
+// The web example's IAPKit settings and grant rules (src/clients/web/iapkit.ts), with a stubbed fetch and a fake Tauri shell.
+
+const PK = "openiap-kit_pk_test";
+const CERTIFIED = "dev.hyo.martie.certified";
+const BULBS = "dev.hyo.martie.10bulbs";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+/** A Tauri shell whose `iapkit_config` command runs `iapkitConfig`; a rejection is what the Rust side or Tauri sent. */
+function fakeShell(iapkitConfig: () => Promise<unknown>): ShellBridge {
+  vi.stubGlobal("__TAURI__", {
+    core: {
+      invoke: (command: string) =>
+        command === "iapkit_config"
+          ? iapkitConfig()
+          : Promise.reject(`unexpected ${command}`),
+    },
+    event: { listen: () => Promise.resolve(() => {}) },
+  });
+  const shell = ShellBridge.detect();
+  if (!shell) throw new Error("the fake shell was not detected");
+  return shell;
+}
+
+/** Serves `/iapkit.json` with `body`; null answers 404. */
+function serveIapkitJson(body: unknown) {
+  const fetchMock = vi.fn<typeof fetch>(() =>
+    Promise.resolve(
+      body === null
+        ? new Response("not found", { status: 404 })
+        : new Response(JSON.stringify(body), { status: 200 }),
+    ),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+/** Answers IAPKit's verify endpoint with `body`. */
+function iapkitAnswers(body: Record<string, unknown>) {
+  const fetchMock = vi.fn<typeof fetch>(() =>
+    Promise.resolve(new Response(JSON.stringify(body), { status: 200 })),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+describe("loadIapkitConfig", () => {
+  it("takes the shell's key over the server's /iapkit.json", async () => {
+    const fetchMock = serveIapkitJson({ apiKey: "openiap-kit_pk_server" });
+    const shell = fakeShell(() =>
+      Promise.resolve({
+        apiKey: ` ${PK} `,
+        baseUrl: " http://localhost:3000 ",
+      }),
+    );
+    expect(await loadIapkitConfig(shell)).toEqual({
+      config: { apiKey: PK, baseUrl: "http://localhost:3000" },
+      problem: null,
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the server quietly when the shell has no iapkit_config command", async () => {
+    serveIapkitJson({ apiKey: "openiap-kit_pk_server", baseUrl: "" });
+    const shell = fakeShell(() =>
+      Promise.reject("Command iapkit_config not found"),
+    );
+    expect(await loadIapkitConfig(shell)).toEqual({
+      config: { apiKey: "openiap-kit_pk_server" },
+      problem: null,
+    });
+  });
+
+  it("falls back to the server when the shell's settings are empty", async () => {
+    const fetchMock = serveIapkitJson({ apiKey: "openiap-kit_pk_server" });
+    const shell = fakeShell(() => Promise.resolve({ apiKey: "", baseUrl: "" }));
+    expect(await loadIapkitConfig(shell)).toEqual({
+      config: { apiKey: "openiap-kit_pk_server" },
+      problem: null,
+    });
+    expect(fetchMock).toHaveBeenCalledWith("/iapkit.json");
+  });
+
+  it("leaves verification off without a problem when nobody has a key", async () => {
+    serveIapkitJson(null);
+    expect(await loadIapkitConfig(null)).toEqual({ config: {}, problem: null });
+    serveIapkitJson({ apiKey: "  ", baseUrl: "http://localhost:3000" });
+    expect(await loadIapkitConfig(null)).toEqual({
+      config: { baseUrl: "http://localhost:3000" },
+      problem: null,
+    });
+  });
+
+  it("refuses a secret key and reports it as the problem", async () => {
+    serveIapkitJson(null);
+    const shell = fakeShell(() =>
+      Promise.resolve({ apiKey: "openiap-kit_sk_secret" }),
+    );
+    const setup = await loadIapkitConfig(shell);
+    expect(setup.config).toEqual({});
+    expect(setup.problem).toMatch(
+      /^the app's IAPKit settings: developer-error: an openiap-kit_sk_ secret key/,
+    );
+
+    serveIapkitJson({ apiKey: "openiap-kit_sk_secret" });
+    expect((await loadIapkitConfig(null)).problem).toMatch(
+      /^the server's \/iapkit\.json: developer-error:/,
+    );
+  });
+
+  it("drops the shell's problem once the server supplies a key", async () => {
+    serveIapkitJson({ apiKey: "openiap-kit_pk_server" });
+    const shell = fakeShell(() =>
+      Promise.resolve({ apiKey: "openiap-kit_sk_secret" }),
+    );
+    expect(await loadIapkitConfig(shell)).toEqual({
+      config: { apiKey: "openiap-kit_pk_server" },
+      problem: null,
+    });
+  });
+
+  it("reports a shell refusal that is not a missing command", async () => {
+    serveIapkitJson(null);
+    const shell = fakeShell(() =>
+      Promise.reject({ code: "developer-error", message: "settings locked" }),
+    );
+    expect((await loadIapkitConfig(shell)).problem).toBe(
+      "the app's IAPKit settings: developer-error: settings locked",
+    );
+  });
+});
+
+describe("isMissingCommand", () => {
+  it("recognizes only Tauri's missing-command refusal as a bridge error", () => {
+    expect(
+      isMissingCommand(
+        new PurchaseError("service-error", "Command iapkit_config not found"),
+      ),
+    ).toBe(true);
+    expect(
+      isMissingCommand(
+        new PurchaseError(
+          "service-error",
+          "iapkit_config not allowed. Command not found",
+        ),
+      ),
+    ).toBe(true);
+    expect(isMissingCommand(new Error("Command iapkit_config not found"))).toBe(
+      false,
+    );
+    expect(
+      isMissingCommand(new PurchaseError("item-unavailable", "not found")),
+    ).toBe(false);
+    expect(isMissingCommand("Command iapkit_config not found")).toBe(false);
+  });
+});
+
+describe("verification methods", () => {
+  it("lists them in the framework examples' order and defaults to the first", () => {
+    const cases = [
+      [{}, ["ignore"]],
+      [{ baseUrl: "http://localhost:3000" }, ["ignore"]],
+      [{ apiKey: PK }, ["iapkit", "ignore"]],
+      [
+        { apiKey: PK, baseUrl: "http://localhost:3000" },
+        ["iapkit-localhost", "iapkit", "ignore"],
+      ],
+    ] as const;
+    for (const [config, methods] of cases) {
+      expect(availableMethods(config)).toEqual(methods);
+      expect(defaultMethod(config)).toBe(methods[0]);
+    }
+  });
+});
+
+describe("verifyWithIapkit", () => {
+  const config = { apiKey: PK, baseUrl: "http://localhost:3000" };
+  const stripe: IapkitEvidence = { stripe: { checkoutSessionId: "cs_test_1" } };
+  const microsoft = (productId: string): IapkitEvidence => ({
+    microsoft: {
+      productId,
+      storeProductId: "9TESTADDON01",
+      collectionsKey: "collections-key",
+      purchaseKey: "purchase-key",
+    },
+  });
+
+  it("grants an entitled Stripe purchase and calls Local (IAPKit) only when picked", async () => {
+    const fetchMock = iapkitAnswers({
+      store: "stripe",
+      isValid: true,
+      state: "ENTITLED",
+      productId: CERTIFIED,
+    });
+    await expect(
+      verifyWithIapkit("iapkit-localhost", config, stripe, {
+        productId: CERTIFIED,
+        isConsumable: false,
+      }),
+    ).resolves.toBe("entitled");
+    await expect(
+      verifyWithIapkit("iapkit", config, stripe, {
+        productId: CERTIFIED,
+        isConsumable: false,
+      }),
+    ).resolves.toBe("entitled");
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+      "http://localhost:3000/v1/purchase/verify",
+      "https://kit.openiap.dev/v1/purchase/verify",
+    ]);
+  });
+
+  it("refuses a verdict for another product", async () => {
+    iapkitAnswers({
+      store: "stripe",
+      isValid: true,
+      state: "ENTITLED",
+      productId: "dev.hyo.martie.premium",
+    });
+    await expect(
+      verifyWithIapkit("iapkit", config, stripe, {
+        productId: CERTIFIED,
+        isConsumable: false,
+      }),
+    ).rejects.toMatchObject({
+      code: "purchase-verification-failed",
+      message: `IAPKit verified product dev.hyo.martie.premium, expected ${CERTIFIED}`,
+    });
+  });
+
+  it("grants a Microsoft subscription IAPKit matched on its Store ID alone, as the real Store lists it only in recurrences", async () => {
+    iapkitAnswers({ store: "microsoft", isValid: true, state: "ENTITLED" });
+    await expect(
+      verifyWithIapkit(
+        "iapkit",
+        config,
+        microsoft("dev.hyo.martie.premium_year"),
+        {
+          productId: "dev.hyo.martie.premium_year",
+          isConsumable: false,
+        },
+      ),
+    ).resolves.toBe("entitled");
+  });
+
+  it("refuses a Stripe verdict that names no product", async () => {
+    iapkitAnswers({ store: "stripe", isValid: true, state: "ENTITLED" });
+    await expect(
+      verifyWithIapkit("iapkit", config, stripe, {
+        productId: CERTIFIED,
+        isConsumable: false,
+      }),
+    ).rejects.toMatchObject({
+      code: "purchase-verification-failed",
+      message: `IAPKit verified product (none), expected ${CERTIFIED}`,
+    });
+  });
+
+  it("requires isValid even when the state would grant", async () => {
+    iapkitAnswers({
+      store: "stripe",
+      isValid: false,
+      state: "ENTITLED",
+      productId: CERTIFIED,
+    });
+    await expect(
+      verifyWithIapkit("iapkit", config, stripe, {
+        productId: CERTIFIED,
+        isConsumable: false,
+      }),
+    ).rejects.toMatchObject({ code: "purchase-verification-failed" });
+  });
+
+  it("grants a developer-managed Microsoft Store consumable only from ready-to-consume", async () => {
+    const expected = { productId: BULBS, isConsumable: true };
+    iapkitAnswers({
+      store: "microsoft",
+      isValid: true,
+      state: "ENTITLED",
+      productId: BULBS,
+    });
+    await expect(
+      verifyWithIapkit("iapkit", config, microsoft(BULBS), expected),
+    ).rejects.toMatchObject({ code: "purchase-verification-failed" });
+    iapkitAnswers({
+      store: "microsoft",
+      isValid: true,
+      state: "READY_TO_CONSUME",
+      productId: BULBS,
+    });
+    await expect(
+      verifyWithIapkit("iapkit", config, microsoft(BULBS), expected),
+    ).resolves.toBe("ready-to-consume");
+  });
+
+  it("grants anything else only from entitled", async () => {
+    iapkitAnswers({
+      store: "microsoft",
+      isValid: true,
+      state: "ENTITLED",
+      productId: CERTIFIED,
+    });
+    await expect(
+      verifyWithIapkit("iapkit", config, microsoft(CERTIFIED), {
+        productId: CERTIFIED,
+        isConsumable: false,
+      }),
+    ).resolves.toBe("entitled");
+    // A hosted-checkout consumable is entitled until the server consumes it.
+    iapkitAnswers({
+      store: "stripe",
+      isValid: true,
+      state: "READY_TO_CONSUME",
+      productId: BULBS,
+    });
+    await expect(
+      verifyWithIapkit("iapkit", config, stripe, {
+        productId: BULBS,
+        isConsumable: true,
+      }),
+    ).rejects.toMatchObject({ code: "purchase-verification-failed" });
+    for (const state of ["PENDING", "CONSUMED", "EXPIRED", "INAUTHENTIC"]) {
+      iapkitAnswers({
+        store: "stripe",
+        isValid: true,
+        state,
+        productId: CERTIFIED,
+      });
+      await expect(
+        verifyWithIapkit("iapkit", config, stripe, {
+          productId: CERTIFIED,
+          isConsumable: false,
+        }),
+      ).rejects.toMatchObject({ code: "purchase-verification-failed" });
+    }
+  });
+});

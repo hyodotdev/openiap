@@ -465,6 +465,8 @@ const iapkitPayloadFor = (purchase: Purchase) => {
       };
     case 'horizon':
       return { horizon: { sku: purchase.productId } };
+    // Stripe, Paddle, and Microsoft Store purchases never reach a mobile app;
+    // verify them with @hyodotdev/openiap-web (see the Web and desktop guide).
     default:
       return { google: { purchaseToken: token } };
   }
@@ -771,8 +773,36 @@ if (
           </li>
           <li>
             It covers the App Store, Google Play, Amazon Appstore (Fire OS and
-            Vega OS, through the <code>iapkit.amazon</code> payload), and Meta
-            Horizon.
+            Vega OS, through the <code>iapkit.amazon</code> payload), Meta
+            Horizon, web purchases paid in a Stripe or Paddle hosted checkout (
+            <code>iapkit.stripe</code>, <code>iapkit.paddle</code>), and the
+            Microsoft Store (<code>iapkit.microsoft</code>: the add-on&apos;s{' '}
+            <code>productId</code> and 12-character <code>storeProductId</code>,
+            a <code>collectionsKey</code>, and a <code>purchaseKey</code> for a
+            subscription). Stripe, Paddle, and Microsoft Store purchases need
+            the store&apos;s credentials in the IAPKit deployment; see the{' '}
+            <a
+              href="https://kit.openiap.dev/docs/api"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              IAPKit API reference
+            </a>
+            .
+          </li>
+          <li>
+            In the six framework SDKs, <code>confirmWithIapkit</code> refuses
+            Stripe, Paddle, and Microsoft Store purchases with{' '}
+            <code>FeatureNotSupported</code>. A direct{' '}
+            <code>verifyPurchaseWithProvider</code> call with those payloads is
+            not supported on mobile and framework SDKs; it fails with a
+            developer error. Verify web and Windows purchases with{' '}
+            <code>verifyPurchaseWithProvider</code> from{' '}
+            <code>@hyodotdev/openiap-web</code> or from your server; the{' '}
+            <Link to="/docs/guides/web-desktop#verify-with-iapkit">
+              Web and desktop guide
+            </Link>{' '}
+            shows each payload and where the Store ID keys come from.
           </li>
           <li>
             The result reports one <code>state</code> (<code>entitled</code>,{' '}

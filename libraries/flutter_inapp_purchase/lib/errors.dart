@@ -151,8 +151,12 @@ ErrorCode _normalizeToErrorCode(dynamic error) {
   final dynamic code =
       error is String ? error : (error is Map ? error['code'] : null);
   final dynamic platformRaw = error is Map ? error['platform'] : null;
-  final IapPlatform platform =
-      platformRaw == 'ios' ? IapPlatform.IOS : IapPlatform.Android;
+  final IapPlatform platform = switch (platformRaw) {
+    'ios' => IapPlatform.IOS,
+    'web' => IapPlatform.Web,
+    'windows' => IapPlatform.Windows,
+    _ => IapPlatform.Android,
+  };
   if (code is String) {
     // First try platform-specific codes (E_* for Android, numeric for iOS)
     final platformResult = ErrorCodeUtils.fromPlatformCode(code, platform);
@@ -333,8 +337,10 @@ class ErrorCodeUtils {
       return ErrorCode.Unknown;
     }
 
-    // Handle legacy/numeric iOS codes
-    if (platformCode is int) {
+    // Handle legacy/numeric iOS codes; web and Windows report only string codes.
+    if (platformCode is int &&
+        platform != IapPlatform.Web &&
+        platform != IapPlatform.Windows) {
       final historical = _historicalIosErrorInputs[platformCode];
       if (historical != null) {
         return historical;

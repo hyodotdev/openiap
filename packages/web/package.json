@@ -1,0 +1,67 @@
+{
+  "name": "@hyodotdev/openiap-web",
+  "version": "0.0.0",
+  "private": true,
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "description": "Experimental hosted-checkout purchase client for web and directly distributed desktop apps",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./server": {
+      "types": "./dist/server/index.d.ts",
+      "import": "./dist/server/index.js",
+      "default": "./dist/server/index.js"
+    }
+  },
+  "files": [
+    "dist/"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "protocol": "bun run --cwd ../../specs/client build:package",
+    "build:package": "bun run protocol && rm -rf dist && tsc -p tsconfig.build.json",
+    "prepack": "bun run build:package",
+    "test": "vitest run",
+    "typecheck": "bun run protocol && tsc --noEmit",
+    "format:check": "prettier --check \"src/**/*.{ts,html}\" \"test/**/*.ts\" \"e2e/**/*.ts\" \"*.{json,ts}\"",
+    "server": "node --env-file-if-exists=.env.local src/server/main.ts",
+    "desktop": "node src/clients/desktop/main.ts",
+    "e2e": "playwright test",
+    "e2e:no-webhooks": "STRIPE_E2E_WEBHOOKS=off playwright test"
+  },
+  "keywords": [
+    "openiap",
+    "iap",
+    "checkout",
+    "web",
+    "desktop"
+  ],
+  "author": "hyodotdev",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hyodotdev/openiap.git",
+    "directory": "packages/web"
+  },
+  "homepage": "https://openiap.dev",
+  "dependencies": {
+    "@hyodotdev/openiap-client-protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@hyodotdev/openiap-commerce-protocol": "workspace:*",
+    "@playwright/test": "^1.59.1",
+    "@types/node": "^24.0.0",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.2",
+    "vitest": "^4.1.12"
+  },
+  "packageManager": "bun@1.3.13"
+}

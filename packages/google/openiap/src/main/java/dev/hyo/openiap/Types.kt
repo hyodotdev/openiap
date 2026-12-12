@@ -12,6 +12,9 @@ public object StoreIds {
     const val Play = "play"
     const val Horizon = "horizon"
     const val Amazon = "amazon"
+    const val Microsoft = "microsoft"
+    const val Stripe = "stripe"
+    const val Paddle = "paddle"
 }
 
 private fun resolveStoreId(store: IapStore, value: Any?): String {
@@ -20,11 +23,14 @@ private fun resolveStoreId(store: IapStore, value: Any?): String {
         IapStore.Google -> "play"
         IapStore.Horizon -> "horizon"
         IapStore.Amazon -> "amazon"
+        IapStore.Microsoft -> "microsoft"
+        IapStore.Stripe -> "stripe"
+        IapStore.Paddle -> "paddle"
         IapStore.Unknown -> null
     }
     require(value == null || value is String) { "storeId must be a string" }
     val id = value as String? ?: official
-    require(id != null && if (official != null) id == official else id.matches(Regex("[a-z][a-z0-9_]*")) && id !in setOf("auto", "none", "unknown", "apple", "play", "google", "horizon", "amazon")) { "Invalid store identity" }
+    require(id != null && if (official != null) id == official else id.matches(Regex("[a-z][a-z0-9_]*")) && id !in setOf("auto", "none", "unknown", "apple", "play", "google", "horizon", "amazon", "microsoft", "stripe", "paddle")) { "Invalid store identity" }
     return id
 }
 
@@ -431,9 +437,9 @@ public enum class ErrorCode(val rawValue: String) {
     FeatureNotSupported("feature-not-supported"),
     EmptySkuList("empty-sku-list"),
     /**
-     * @deprecated No store reports it. Scheduled for removal in client protocol 2.0.0.
+     * @deprecated No store reports it. Scheduled for removal in client protocol 3.0.0.
      */
-    @Deprecated("No store reports it. Scheduled for removal in client protocol 2.0.0.")
+    @Deprecated("No store reports it. Scheduled for removal in client protocol 3.0.0.")
     DuplicatePurchase("duplicate-purchase"),
     /**
      * A second purchase request while one is still running. The first purchase
@@ -972,9 +978,19 @@ public enum class IapkitPurchaseState(val rawValue: String) {
     fun toJson(): String = rawValue
 }
 
+/**
+ * The purchase API family that produced a value.
+ * IOS covers every Apple platform and Android every Android store. Web is the
+ * app's own hosted checkout, used where the platform or channel has no store
+ * billing: the web, Linux, and directly distributed desktop apps. Windows is the
+ * Microsoft Store, for a Windows app the Store distributes.
+ * Web and Windows are available in Client Protocol 2.0.0.
+ */
 public enum class IapPlatform(val rawValue: String) {
     Ios("ios"),
-    Android("android");
+    Android("android"),
+    Web("web"),
+    Windows("windows");
 
     companion object {
         private fun fromKnownJson(value: String): IapPlatform? = when (value) {
@@ -984,6 +1000,12 @@ public enum class IapPlatform(val rawValue: String) {
             "android" -> IapPlatform.Android
             "ANDROID" -> IapPlatform.Android
             "Android" -> IapPlatform.Android
+            "web" -> IapPlatform.Web
+            "WEB" -> IapPlatform.Web
+            "Web" -> IapPlatform.Web
+            "windows" -> IapPlatform.Windows
+            "WINDOWS" -> IapPlatform.Windows
+            "Windows" -> IapPlatform.Windows
             else -> null
         }
 
@@ -997,14 +1019,18 @@ public enum class IapPlatform(val rawValue: String) {
 }
 
 /**
- * Frozen legacy store discriminator. Use storeId for extensible store identity.
+ * Store discriminator. A store this repository ships has a case; any other provider is Unknown with its own storeId.
+ * Microsoft, Stripe, and Paddle are available in Client Protocol 2.0.0.
  */
 public enum class IapStore(val rawValue: String) {
     Unknown("unknown"),
     Apple("apple"),
     Google("google"),
     Horizon("horizon"),
-    Amazon("amazon");
+    Amazon("amazon"),
+    Microsoft("microsoft"),
+    Stripe("stripe"),
+    Paddle("paddle");
 
     companion object {
         private fun fromKnownJson(value: String): IapStore? = when (value) {
@@ -1023,6 +1049,15 @@ public enum class IapStore(val rawValue: String) {
             "amazon" -> IapStore.Amazon
             "AMAZON" -> IapStore.Amazon
             "Amazon" -> IapStore.Amazon
+            "microsoft" -> IapStore.Microsoft
+            "MICROSOFT" -> IapStore.Microsoft
+            "Microsoft" -> IapStore.Microsoft
+            "stripe" -> IapStore.Stripe
+            "STRIPE" -> IapStore.Stripe
+            "Stripe" -> IapStore.Stripe
+            "paddle" -> IapStore.Paddle
+            "PADDLE" -> IapStore.Paddle
+            "Paddle" -> IapStore.Paddle
             else -> null
         }
 
@@ -1677,7 +1712,7 @@ public interface PurchaseCommon {
      */
     val store: IapStore
     /**
-     * Stable store id: apple, play, horizon, amazon, or a community provider id.
+     * Stable store id: apple, play, horizon, amazon, microsoft, a hosted-checkout provider such as stripe or paddle, or a community provider id.
      */
     val storeId: String
     /**
@@ -1713,8 +1748,28 @@ public data class ActiveSubscription(
     val currentPlanId: String? = null,
     val daysUntilExpirationIOS: Double? = null,
     val environmentIOS: String? = null,
+    /**
+     * Payment provider environment, such as "sandbox" or "production". Hosted checkout only.
+     * Available in Client Protocol 2.0.0.
+     */
+    val environmentWeb: String? = null,
     val expirationDateIOS: Double? = null,
+    /**
+     * End of the paid period, in Unix milliseconds. Hosted checkout only.
+     * Available in Client Protocol 2.0.0.
+     */
+    val expirationDateWeb: Double? = null,
+    /**
+     * When the Store license expires, in Unix milliseconds. Microsoft Store only.
+     * Available in Client Protocol 2.0.0.
+     */
+    val expirationDateWindows: Double? = null,
     val isActive: Boolean,
+    /**
+     * Plan that replaces the current one at the next renewal; null when none is scheduled. Hosted checkout only.
+     * Available in Client Protocol 2.0.0.
+     */
+    val pendingProductIdWeb: String? = null,
     val productId: String,
     val purchaseToken: String? = null,
     /**
@@ -1730,7 +1785,17 @@ public data class ActiveSubscription(
      * Unix timestamp in milliseconds since January 1, 1970 UTC.
      */
     val transactionDate: Double,
-    val transactionId: String
+    /**
+     * The transaction id of the purchase behind the subscription. The Microsoft
+     * Store issues no transaction id, so a Windows subscription carries the id of
+     * its `PurchaseWindows`, the license's Store ID.
+     */
+    val transactionId: String,
+    /**
+     * Whether the subscription renews at expirationDateWeb; false once it is set to cancel. Hosted checkout only.
+     * Available in Client Protocol 2.0.0.
+     */
+    val willRenewWeb: Boolean? = null
 ) {
 
     companion object {
@@ -1741,14 +1806,19 @@ public data class ActiveSubscription(
                 currentPlanId = json["currentPlanId"] as? String,
                 daysUntilExpirationIOS = (json["daysUntilExpirationIOS"] as? Number)?.toDouble(),
                 environmentIOS = json["environmentIOS"] as? String,
+                environmentWeb = json["environmentWeb"] as? String,
                 expirationDateIOS = (json["expirationDateIOS"] as? Number)?.toDouble(),
+                expirationDateWeb = (json["expirationDateWeb"] as? Number)?.toDouble(),
+                expirationDateWindows = (json["expirationDateWindows"] as? Number)?.toDouble(),
                 isActive = json["isActive"] as? Boolean ?: false,
+                pendingProductIdWeb = json["pendingProductIdWeb"] as? String,
                 productId = json["productId"] as? String ?: "",
                 purchaseToken = json["purchaseToken"] as? String,
                 purchaseTokenAndroid = json["purchaseTokenAndroid"] as? String,
                 renewalInfoIOS = (json["renewalInfoIOS"] as? Map<String, Any?>)?.let { RenewalInfoIOS.fromJson(it) },
                 transactionDate = (json["transactionDate"] as? Number)?.toDouble() ?: 0.0,
                 transactionId = json["transactionId"] as? String ?: "",
+                willRenewWeb = json["willRenewWeb"] as? Boolean,
             )
         }
     }
@@ -1760,14 +1830,19 @@ public data class ActiveSubscription(
         "currentPlanId" to currentPlanId,
         "daysUntilExpirationIOS" to daysUntilExpirationIOS,
         "environmentIOS" to environmentIOS,
+        "environmentWeb" to environmentWeb,
         "expirationDateIOS" to expirationDateIOS,
+        "expirationDateWeb" to expirationDateWeb,
+        "expirationDateWindows" to expirationDateWindows,
         "isActive" to isActive,
+        "pendingProductIdWeb" to pendingProductIdWeb,
         "productId" to productId,
         "purchaseToken" to purchaseToken,
         "purchaseTokenAndroid" to purchaseTokenAndroid,
         "renewalInfoIOS" to renewalInfoIOS?.toJson(),
         "transactionDate" to transactionDate,
         "transactionId" to transactionId,
+        "willRenewWeb" to willRenewWeb,
     )
 }
 
@@ -3290,6 +3365,274 @@ public data class ProductSubscriptionIOS(
     )
 }
 
+/**
+ * Subscription plan sold through hosted checkout.
+ * Available in Client Protocol 2.0.0.
+ */
+public data class ProductSubscriptionWeb(
+    override val currency: String,
+    override val debugDescription: String? = null,
+    override val description: String,
+    override val displayName: String? = null,
+    override val displayPrice: String,
+    override val id: String,
+    override val platform: IapPlatform = IapPlatform.Web,
+    override val price: Double? = null,
+    /**
+     * Standardized subscription offers, such as a trial; null when the plan has none.
+     */
+    val subscriptionOffers: List<SubscriptionOffer>? = null,
+    /**
+     * Billing period of the plan.
+     */
+    val subscriptionPeriodWeb: SubscriptionPeriod,
+    /**
+     * Orders the plans of one subscription: moving to a higher tier is an upgrade. Null when plans are unordered.
+     */
+    val subscriptionTierWeb: Int? = null,
+    override val title: String,
+    override val type: ProductType = ProductType.Subs
+) : ProductCommon, ProductSubscription {
+
+    companion object {
+        fun fromJson(json: Map<String, Any?>): ProductSubscriptionWeb {
+            return ProductSubscriptionWeb(
+                currency = json["currency"] as? String ?: "",
+                debugDescription = json["debugDescription"] as? String,
+                description = json["description"] as? String ?: "",
+                displayName = json["displayName"] as? String,
+                displayPrice = json["displayPrice"] as? String ?: "",
+                id = json["id"] as? String ?: "",
+                platform = (json["platform"] as? String)?.let { IapPlatform.fromJson(it) } ?: IapPlatform.Web,
+                price = (json["price"] as? Number)?.toDouble(),
+                subscriptionOffers = (json["subscriptionOffers"] as? List<*>)?.mapNotNull { (it as? Map<String, Any?>)?.let { SubscriptionOffer.fromJson(it) } ?: throw IllegalArgumentException("Missing required object for SubscriptionOffer") },
+                subscriptionPeriodWeb = (json["subscriptionPeriodWeb"] as? Map<String, Any?>)?.let { SubscriptionPeriod.fromJson(it) } ?: throw IllegalArgumentException("Missing required object for SubscriptionPeriod"),
+                subscriptionTierWeb = (json["subscriptionTierWeb"] as? Number)?.toInt(),
+                title = json["title"] as? String ?: "",
+                type = (json["type"] as? String)?.let { ProductType.fromJson(it) } ?: ProductType.Subs,
+            )
+        }
+    }
+
+    override fun toJson(): Map<String, Any?> = mapOf(
+        "__typename" to "ProductSubscriptionWeb",
+        "currency" to currency,
+        "debugDescription" to debugDescription,
+        "description" to description,
+        "displayName" to displayName,
+        "displayPrice" to displayPrice,
+        "id" to id,
+        "platform" to platform.toJson(),
+        "price" to price,
+        "subscriptionOffers" to subscriptionOffers?.map { it.toJson() },
+        "subscriptionPeriodWeb" to subscriptionPeriodWeb.toJson(),
+        "subscriptionTierWeb" to subscriptionTierWeb,
+        "title" to title,
+        "type" to type.toJson(),
+    )
+}
+
+/**
+ * Subscription add-on sold through the Microsoft Store.
+ * Available in Client Protocol 2.0.0.
+ */
+public data class ProductSubscriptionWindows(
+    override val currency: String,
+    override val debugDescription: String? = null,
+    override val description: String,
+    override val displayName: String? = null,
+    override val displayPrice: String,
+    /**
+     * The add-on's product ID in Partner Center.
+     */
+    override val id: String,
+    override val platform: IapPlatform = IapPlatform.Windows,
+    override val price: Double? = null,
+    /**
+     * Store ID of the add-on, the id the Store's own APIs take.
+     */
+    val storeProductIdWindows: String,
+    /**
+     * Standardized subscription offers; null when the add-on has none.
+     */
+    val subscriptionOffers: List<SubscriptionOffer>? = null,
+    /**
+     * Billing period of the subscription. A unit shorter than a day reads as Unknown.
+     */
+    val subscriptionPeriodWindows: SubscriptionPeriod,
+    override val title: String,
+    override val type: ProductType = ProductType.Subs
+) : ProductCommon, ProductSubscription {
+
+    companion object {
+        fun fromJson(json: Map<String, Any?>): ProductSubscriptionWindows {
+            return ProductSubscriptionWindows(
+                currency = json["currency"] as? String ?: "",
+                debugDescription = json["debugDescription"] as? String,
+                description = json["description"] as? String ?: "",
+                displayName = json["displayName"] as? String,
+                displayPrice = json["displayPrice"] as? String ?: "",
+                id = json["id"] as? String ?: "",
+                platform = (json["platform"] as? String)?.let { IapPlatform.fromJson(it) } ?: IapPlatform.Windows,
+                price = (json["price"] as? Number)?.toDouble(),
+                storeProductIdWindows = json["storeProductIdWindows"] as? String ?: "",
+                subscriptionOffers = (json["subscriptionOffers"] as? List<*>)?.mapNotNull { (it as? Map<String, Any?>)?.let { SubscriptionOffer.fromJson(it) } ?: throw IllegalArgumentException("Missing required object for SubscriptionOffer") },
+                subscriptionPeriodWindows = (json["subscriptionPeriodWindows"] as? Map<String, Any?>)?.let { SubscriptionPeriod.fromJson(it) } ?: throw IllegalArgumentException("Missing required object for SubscriptionPeriod"),
+                title = json["title"] as? String ?: "",
+                type = (json["type"] as? String)?.let { ProductType.fromJson(it) } ?: ProductType.Subs,
+            )
+        }
+    }
+
+    override fun toJson(): Map<String, Any?> = mapOf(
+        "__typename" to "ProductSubscriptionWindows",
+        "currency" to currency,
+        "debugDescription" to debugDescription,
+        "description" to description,
+        "displayName" to displayName,
+        "displayPrice" to displayPrice,
+        "id" to id,
+        "platform" to platform.toJson(),
+        "price" to price,
+        "storeProductIdWindows" to storeProductIdWindows,
+        "subscriptionOffers" to subscriptionOffers?.map { it.toJson() },
+        "subscriptionPeriodWindows" to subscriptionPeriodWindows.toJson(),
+        "title" to title,
+        "type" to type.toJson(),
+    )
+}
+
+/**
+ * One-time product sold through hosted checkout.
+ * Available in Client Protocol 2.0.0.
+ */
+public data class ProductWeb(
+    override val currency: String,
+    override val debugDescription: String? = null,
+    override val description: String,
+    override val displayName: String? = null,
+    override val displayPrice: String,
+    override val id: String,
+    /**
+     * Whether finishing the purchase consumes it, so the product can be bought again.
+     */
+    val isConsumableWeb: Boolean,
+    override val platform: IapPlatform = IapPlatform.Web,
+    override val price: Double? = null,
+    /**
+     * Standardized subscription offers; null for a one-time product.
+     */
+    val subscriptionOffers: List<SubscriptionOffer>? = null,
+    override val title: String,
+    override val type: ProductType = ProductType.InApp
+) : ProductCommon, Product {
+
+    companion object {
+        fun fromJson(json: Map<String, Any?>): ProductWeb {
+            return ProductWeb(
+                currency = json["currency"] as? String ?: "",
+                debugDescription = json["debugDescription"] as? String,
+                description = json["description"] as? String ?: "",
+                displayName = json["displayName"] as? String,
+                displayPrice = json["displayPrice"] as? String ?: "",
+                id = json["id"] as? String ?: "",
+                isConsumableWeb = json["isConsumableWeb"] as? Boolean ?: false,
+                platform = (json["platform"] as? String)?.let { IapPlatform.fromJson(it) } ?: IapPlatform.Web,
+                price = (json["price"] as? Number)?.toDouble(),
+                subscriptionOffers = (json["subscriptionOffers"] as? List<*>)?.mapNotNull { (it as? Map<String, Any?>)?.let { SubscriptionOffer.fromJson(it) } ?: throw IllegalArgumentException("Missing required object for SubscriptionOffer") },
+                title = json["title"] as? String ?: "",
+                type = (json["type"] as? String)?.let { ProductType.fromJson(it) } ?: ProductType.InApp,
+            )
+        }
+    }
+
+    override fun toJson(): Map<String, Any?> = mapOf(
+        "__typename" to "ProductWeb",
+        "currency" to currency,
+        "debugDescription" to debugDescription,
+        "description" to description,
+        "displayName" to displayName,
+        "displayPrice" to displayPrice,
+        "id" to id,
+        "isConsumableWeb" to isConsumableWeb,
+        "platform" to platform.toJson(),
+        "price" to price,
+        "subscriptionOffers" to subscriptionOffers?.map { it.toJson() },
+        "title" to title,
+        "type" to type.toJson(),
+    )
+}
+
+/**
+ * One-time add-on sold through the Microsoft Store.
+ * Available in Client Protocol 2.0.0.
+ */
+public data class ProductWindows(
+    override val currency: String,
+    override val debugDescription: String? = null,
+    override val description: String,
+    override val displayName: String? = null,
+    override val displayPrice: String,
+    /**
+     * The add-on's product ID in Partner Center.
+     */
+    override val id: String,
+    /**
+     * Whether the add-on is a consumable; finishing its purchase reports it fulfilled, so it can be bought again.
+     */
+    val isConsumableWindows: Boolean,
+    override val platform: IapPlatform = IapPlatform.Windows,
+    override val price: Double? = null,
+    /**
+     * Store ID of the add-on, the id the Store's own APIs take.
+     */
+    val storeProductIdWindows: String,
+    /**
+     * Standardized subscription offers; null for a one-time product.
+     */
+    val subscriptionOffers: List<SubscriptionOffer>? = null,
+    override val title: String,
+    override val type: ProductType = ProductType.InApp
+) : ProductCommon, Product {
+
+    companion object {
+        fun fromJson(json: Map<String, Any?>): ProductWindows {
+            return ProductWindows(
+                currency = json["currency"] as? String ?: "",
+                debugDescription = json["debugDescription"] as? String,
+                description = json["description"] as? String ?: "",
+                displayName = json["displayName"] as? String,
+                displayPrice = json["displayPrice"] as? String ?: "",
+                id = json["id"] as? String ?: "",
+                isConsumableWindows = json["isConsumableWindows"] as? Boolean ?: false,
+                platform = (json["platform"] as? String)?.let { IapPlatform.fromJson(it) } ?: IapPlatform.Windows,
+                price = (json["price"] as? Number)?.toDouble(),
+                storeProductIdWindows = json["storeProductIdWindows"] as? String ?: "",
+                subscriptionOffers = (json["subscriptionOffers"] as? List<*>)?.mapNotNull { (it as? Map<String, Any?>)?.let { SubscriptionOffer.fromJson(it) } ?: throw IllegalArgumentException("Missing required object for SubscriptionOffer") },
+                title = json["title"] as? String ?: "",
+                type = (json["type"] as? String)?.let { ProductType.fromJson(it) } ?: ProductType.InApp,
+            )
+        }
+    }
+
+    override fun toJson(): Map<String, Any?> = mapOf(
+        "__typename" to "ProductWindows",
+        "currency" to currency,
+        "debugDescription" to debugDescription,
+        "description" to description,
+        "displayName" to displayName,
+        "displayPrice" to displayPrice,
+        "id" to id,
+        "isConsumableWindows" to isConsumableWindows,
+        "platform" to platform.toJson(),
+        "price" to price,
+        "storeProductIdWindows" to storeProductIdWindows,
+        "subscriptionOffers" to subscriptionOffers?.map { it.toJson() },
+        "title" to title,
+        "type" to type.toJson(),
+    )
+}
+
 public data class PurchaseAndroid(
     /**
      * Store-reported automatic-renewal status; null when unavailable. This is not proof of entitlement.
@@ -3703,6 +4046,178 @@ public data class PurchaseOfferIOS(
     )
 }
 
+/**
+ * Purchase the hosted-checkout server confirmed with the payment provider.
+ * The store is Stripe or Paddle with the matching storeId; another payment provider is Unknown with its own storeId.
+ * Available in Client Protocol 2.0.0.
+ */
+public data class PurchaseWeb(
+    override val currentPlanId: String? = null,
+    override val id: String,
+    override val ids: List<String>? = null,
+    /**
+     * Legacy Boolean renewal hint; true for a subscription purchase.
+     */
+    override val isAutoRenewing: Boolean,
+    /**
+     * False until finishTransaction; a finished consumable leaves the available purchases.
+     */
+    val isFinishedWeb: Boolean,
+    override val productId: String,
+    override val purchaseState: PurchaseState,
+    /**
+     * The payment provider's checkout reference that IAPKit verifies: a Stripe Checkout Session id or a Paddle transaction id.
+     */
+    override val purchaseToken: String? = null,
+    override val quantity: Int,
+    /**
+     * Store where purchase was made
+     */
+    override val store: IapStore,
+    /**
+     * Stable id of the payment provider behind the checkout, such as stripe or paddle.
+     */
+    override val storeId: String,
+    /**
+     * Unix timestamp in milliseconds since January 1, 1970 UTC.
+     */
+    override val transactionDate: Double,
+    /**
+     * Same value as id, so code reading transactionId from any purchase keeps working.
+     */
+    val transactionId: String
+) : PurchaseCommon, Purchase {
+
+    companion object {
+        fun fromJson(json: Map<String, Any?>): PurchaseWeb {
+            val store = IapStore.fromJson(json["store"] as? String ?: "")
+            return PurchaseWeb(
+                currentPlanId = json["currentPlanId"] as? String,
+                id = json["id"] as? String ?: "",
+                ids = (json["ids"] as? List<*>)?.mapNotNull { it as? String },
+                isAutoRenewing = json["isAutoRenewing"] as? Boolean ?: false,
+                isFinishedWeb = json["isFinishedWeb"] as? Boolean ?: false,
+                productId = json["productId"] as? String ?: "",
+                purchaseState = (json["purchaseState"] as? String)?.let { PurchaseState.fromJson(it) } ?: PurchaseState.Unknown,
+                purchaseToken = json["purchaseToken"] as? String,
+                quantity = (json["quantity"] as? Number)?.toInt() ?: 0,
+                store = store,
+                storeId = resolveStoreId(store, json["storeId"]),
+                transactionDate = (json["transactionDate"] as? Number)?.toDouble() ?: 0.0,
+                transactionId = json["transactionId"] as? String ?: "",
+            )
+        }
+    }
+
+    override fun toJson(): Map<String, Any?> = mapOf(
+        "__typename" to "PurchaseWeb",
+        "currentPlanId" to currentPlanId,
+        "id" to id,
+        "ids" to ids,
+        "isAutoRenewing" to isAutoRenewing,
+        "isFinishedWeb" to isFinishedWeb,
+        "productId" to productId,
+        "purchaseState" to purchaseState.toJson(),
+        "purchaseToken" to purchaseToken,
+        "quantity" to quantity,
+        "store" to store.toJson(),
+        "storeId" to storeId,
+        "transactionDate" to transactionDate,
+        "transactionId" to transactionId,
+    )
+}
+
+/**
+ * Purchase read from the Microsoft Store on the signed-in Microsoft account.
+ * The store is always Microsoft and storeId is microsoft.
+ * Available in Client Protocol 2.0.0.
+ */
+public data class PurchaseWindows(
+    override val currentPlanId: String? = null,
+    /**
+     * When the license expires, in Unix milliseconds; null for a license that never expires.
+     */
+    val expirationDateWindows: Double? = null,
+    /**
+     * Identifies the purchase on this device. The Store's client API issues no transaction id:
+     * an owned add-on uses the Store ID of its license, a consumable an id the adapter generates.
+     */
+    override val id: String,
+    override val ids: List<String>? = null,
+    /**
+     * Legacy Boolean renewal hint; true for a subscription purchase.
+     */
+    override val isAutoRenewing: Boolean,
+    /**
+     * False until finishTransaction; true for a license read back from the Store. Finishing a consumable reports it fulfilled.
+     */
+    val isFinishedWindows: Boolean,
+    override val productId: String,
+    override val purchaseState: PurchaseState,
+    /**
+     * Always null: the Store's client API returns no receipt.
+     */
+    override val purchaseToken: String? = null,
+    override val quantity: Int,
+    /**
+     * Store where purchase was made
+     */
+    override val store: IapStore,
+    /**
+     * Always microsoft.
+     */
+    override val storeId: String,
+    /**
+     * When the app saw the purchase complete, in Unix milliseconds; 0 for a license read back from the Store.
+     */
+    override val transactionDate: Double,
+    /**
+     * Always null: the Store's client API issues no transaction id.
+     */
+    val transactionId: String? = null
+) : PurchaseCommon, Purchase {
+
+    companion object {
+        fun fromJson(json: Map<String, Any?>): PurchaseWindows {
+            val store = IapStore.fromJson(json["store"] as? String ?: "")
+            return PurchaseWindows(
+                currentPlanId = json["currentPlanId"] as? String,
+                expirationDateWindows = (json["expirationDateWindows"] as? Number)?.toDouble(),
+                id = json["id"] as? String ?: "",
+                ids = (json["ids"] as? List<*>)?.mapNotNull { it as? String },
+                isAutoRenewing = json["isAutoRenewing"] as? Boolean ?: false,
+                isFinishedWindows = json["isFinishedWindows"] as? Boolean ?: false,
+                productId = json["productId"] as? String ?: "",
+                purchaseState = (json["purchaseState"] as? String)?.let { PurchaseState.fromJson(it) } ?: PurchaseState.Unknown,
+                purchaseToken = json["purchaseToken"] as? String,
+                quantity = (json["quantity"] as? Number)?.toInt() ?: 0,
+                store = store,
+                storeId = resolveStoreId(store, json["storeId"]),
+                transactionDate = (json["transactionDate"] as? Number)?.toDouble() ?: 0.0,
+                transactionId = json["transactionId"] as? String,
+            )
+        }
+    }
+
+    override fun toJson(): Map<String, Any?> = mapOf(
+        "__typename" to "PurchaseWindows",
+        "currentPlanId" to currentPlanId,
+        "expirationDateWindows" to expirationDateWindows,
+        "id" to id,
+        "ids" to ids,
+        "isAutoRenewing" to isAutoRenewing,
+        "isFinishedWindows" to isFinishedWindows,
+        "productId" to productId,
+        "purchaseState" to purchaseState.toJson(),
+        "purchaseToken" to purchaseToken,
+        "quantity" to quantity,
+        "store" to store.toJson(),
+        "storeId" to storeId,
+        "transactionDate" to transactionDate,
+        "transactionId" to transactionId,
+    )
+}
+
 public data class RefundResultIOS(
     val message: String? = null,
     val status: String
@@ -3955,9 +4470,9 @@ public class RequestVerifyPurchaseWithIapkitResult private constructor(
         private set
 
     /**
-     * Stable store id: apple, play, horizon, amazon, or a community provider id.
+     * Stable store id: apple, play, horizon, amazon, microsoft, stripe, paddle, or a community provider id.
      */
-    var storeId: String = explicitStoreId?.let { resolveStoreId(store, it) } ?: when (store) { IapStore.Apple -> StoreIds.Apple; IapStore.Google -> StoreIds.Play; IapStore.Horizon -> StoreIds.Horizon; IapStore.Amazon -> StoreIds.Amazon; IapStore.Unknown -> throw IllegalArgumentException("RequestVerifyPurchaseWithIapkitResult with store Unknown requires an explicit valid storeId") }
+    var storeId: String = explicitStoreId?.let { resolveStoreId(store, it) } ?: when (store) { IapStore.Apple -> StoreIds.Apple; IapStore.Google -> StoreIds.Play; IapStore.Horizon -> StoreIds.Horizon; IapStore.Amazon -> StoreIds.Amazon; IapStore.Microsoft -> StoreIds.Microsoft; IapStore.Stripe -> StoreIds.Stripe; IapStore.Paddle -> StoreIds.Paddle; IapStore.Unknown -> throw IllegalArgumentException("RequestVerifyPurchaseWithIapkitResult with store Unknown requires an explicit valid storeId") }
         private set
 
     constructor(
@@ -4035,7 +4550,7 @@ public class RequestVerifyPurchaseWithIapkitResult private constructor(
         store: IapStore = this.store,
         storeId: String? = null,
     ): RequestVerifyPurchaseWithIapkitResult {
-        val resolvedStoreId = storeId?.let { resolveStoreId(store, it) } ?: if (store == this.store) this.storeId else when (store) { IapStore.Apple -> StoreIds.Apple; IapStore.Google -> StoreIds.Play; IapStore.Horizon -> StoreIds.Horizon; IapStore.Amazon -> StoreIds.Amazon; IapStore.Unknown -> throw IllegalArgumentException("RequestVerifyPurchaseWithIapkitResult with store Unknown requires an explicit valid storeId") }
+        val resolvedStoreId = storeId?.let { resolveStoreId(store, it) } ?: if (store == this.store) this.storeId else when (store) { IapStore.Apple -> StoreIds.Apple; IapStore.Google -> StoreIds.Play; IapStore.Horizon -> StoreIds.Horizon; IapStore.Amazon -> StoreIds.Amazon; IapStore.Microsoft -> StoreIds.Microsoft; IapStore.Stripe -> StoreIds.Stripe; IapStore.Paddle -> StoreIds.Paddle; IapStore.Unknown -> throw IllegalArgumentException("RequestVerifyPurchaseWithIapkitResult with store Unknown requires an explicit valid storeId") }
         return RequestVerifyPurchaseWithIapkitResult(
             isValid = isValid,
             state = state,
@@ -5872,12 +6387,99 @@ public class RequestVerifyPurchaseWithIapkitHorizonProps(
 }
 
 /**
+ * Available in Client Protocol 2.0.0.
+ * Verifies a Microsoft Store add-on through the Microsoft Store collection and purchase services.
+ * `purchaseKey` is required for a subscription.
+ * The app makes the keys on the device: it gets service tickets from IAPKit's
+ * `POST /v1/microsoft/service-tickets` and turns them into keys with the Windows
+ * example's `store_id_keys`. IAPKit verifies durables, subscriptions, and
+ * developer-managed consumables, which stay `ready-to-consume` until fulfilled;
+ * it does not support Store-managed consumables.
+ */
+public data class RequestVerifyPurchaseWithIapkitMicrosoftProps(
+    /**
+     * Microsoft Store ID key from `StoreContext.GetCustomerCollectionsIdAsync`.
+     */
+    val collectionsKey: String,
+    /**
+     * The add-on's product id as set in Partner Center.
+     */
+    val productId: String,
+    /**
+     * Microsoft Store ID key from `StoreContext.GetCustomerPurchaseIdAsync`. Required for a subscription.
+     */
+    val purchaseKey: String? = null,
+    /**
+     * The add-on's 12-character Store ID, which the Store's collection and subscription services report instead of the product id.
+     */
+    val storeProductId: String
+) {
+    companion object {
+        fun fromJson(json: Map<String, Any?>): RequestVerifyPurchaseWithIapkitMicrosoftProps? {
+            val collectionsKey = json["collectionsKey"] as? String
+            val productId = json["productId"] as? String
+            val purchaseKey = json["purchaseKey"]?.let { raw -> (raw as? String) ?: throw IllegalArgumentException("Invalid String input value") }
+            val storeProductId = json["storeProductId"] as? String
+            if (collectionsKey == null || productId == null || storeProductId == null) return null
+            return RequestVerifyPurchaseWithIapkitMicrosoftProps(
+                collectionsKey = collectionsKey,
+                productId = productId,
+                purchaseKey = purchaseKey,
+                storeProductId = storeProductId,
+            )
+        }
+    }
+
+    fun toJson(): Map<String, Any?> = mapOf(
+        "collectionsKey" to collectionsKey,
+        "productId" to productId,
+        "purchaseKey" to purchaseKey,
+        "storeProductId" to storeProductId,
+    )
+}
+
+/**
+ * Available in Client Protocol 2.0.0.
+ * Verifies a hosted-checkout purchase paid through Paddle.
+ */
+public data class RequestVerifyPurchaseWithIapkitPaddleProps(
+    /**
+     * Optional product id that must match the product the transaction paid for, as for Amazon: `PurchaseWeb.productId`.
+     */
+    val expectedProductId: String? = null,
+    /**
+     * The Paddle transaction id (`txn_…`) that paid the purchase: `PurchaseWeb.purchaseToken`.
+     */
+    val transactionId: String
+) {
+    companion object {
+        fun fromJson(json: Map<String, Any?>): RequestVerifyPurchaseWithIapkitPaddleProps? {
+            val expectedProductId = json["expectedProductId"]?.let { raw -> (raw as? String) ?: throw IllegalArgumentException("Invalid String input value") }
+            val transactionId = json["transactionId"] as? String
+            if (transactionId == null) return null
+            return RequestVerifyPurchaseWithIapkitPaddleProps(
+                expectedProductId = expectedProductId,
+                transactionId = transactionId,
+            )
+        }
+    }
+
+    fun toJson(): Map<String, Any?> = mapOf(
+        "expectedProductId" to expectedProductId,
+        "transactionId" to transactionId,
+    )
+}
+
+/**
  * Platform-specific verification parameters for IAPKit.
  *
  * - apple: Verifies via App Store (JWS token)
  * - google: Verifies via Play Store (purchase token)
  * - horizon: Verifies via Meta Horizon (app-scoped user ID + SKU)
  * - amazon: Verifies via Amazon Appstore RVS (userId + receiptId)
+ * - stripe: Verifies a Stripe Checkout Session (Client Protocol 2.0.0)
+ * - paddle: Verifies a Paddle transaction (Client Protocol 2.0.0)
+ * - microsoft: Verifies a Microsoft Store add-on (Client Protocol 2.0.0)
  */
 public data class RequestVerifyPurchaseWithIapkitProps(
     /**
@@ -5921,6 +6523,27 @@ public data class RequestVerifyPurchaseWithIapkitProps(
     var horizon: RequestVerifyPurchaseWithIapkitHorizonProps? = null
         private set
 
+    /**
+     * Available in Client Protocol 2.0.0.
+     * Stripe hosted-checkout verification parameters.
+     */
+    var stripe: RequestVerifyPurchaseWithIapkitStripeProps? = null
+        private set
+
+    /**
+     * Available in Client Protocol 2.0.0.
+     * Paddle hosted-checkout verification parameters.
+     */
+    var paddle: RequestVerifyPurchaseWithIapkitPaddleProps? = null
+        private set
+
+    /**
+     * Available in Client Protocol 2.0.0.
+     * Microsoft Store verification parameters.
+     */
+    var microsoft: RequestVerifyPurchaseWithIapkitMicrosoftProps? = null
+        private set
+
     constructor(
         amazon: RequestVerifyPurchaseWithIapkitAmazonProps? = null,
         apiKey: String? = null,
@@ -5957,6 +6580,31 @@ public data class RequestVerifyPurchaseWithIapkitProps(
         this.horizon = horizon
     }
 
+    constructor(
+        amazon: RequestVerifyPurchaseWithIapkitAmazonProps? = null,
+        apiKey: String? = null,
+        apple: RequestVerifyPurchaseWithIapkitAppleProps? = null,
+        baseUrl: String? = null,
+        google: RequestVerifyPurchaseWithIapkitGoogleProps? = null,
+        includeClientPayload: Boolean? = null,
+        horizon: RequestVerifyPurchaseWithIapkitHorizonProps? = null,
+        stripe: RequestVerifyPurchaseWithIapkitStripeProps? = null,
+        paddle: RequestVerifyPurchaseWithIapkitPaddleProps? = null,
+        microsoft: RequestVerifyPurchaseWithIapkitMicrosoftProps?,
+    ) : this(
+        amazon = amazon,
+        apiKey = apiKey,
+        apple = apple,
+        baseUrl = baseUrl,
+        google = google,
+    ) {
+        this.includeClientPayload = includeClientPayload
+        this.horizon = horizon
+        this.stripe = stripe
+        this.paddle = paddle
+        this.microsoft = microsoft
+    }
+
     companion object {
         fun fromJson(json: Map<String, Any?>): RequestVerifyPurchaseWithIapkitProps {
             return RequestVerifyPurchaseWithIapkitProps(
@@ -5967,6 +6615,9 @@ public data class RequestVerifyPurchaseWithIapkitProps(
                 google = json["google"]?.let { value -> (value as? Map<String, Any?>)?.let { RequestVerifyPurchaseWithIapkitGoogleProps.fromJson(it) } ?: throw IllegalArgumentException("Invalid input object for RequestVerifyPurchaseWithIapkitGoogleProps") },
                 includeClientPayload = json["includeClientPayload"]?.let { raw -> (raw as? Boolean) ?: throw IllegalArgumentException("Invalid Boolean input value") },
                 horizon = json["horizon"]?.let { value -> (value as? Map<String, Any?>)?.let { RequestVerifyPurchaseWithIapkitHorizonProps.fromJson(it) } ?: throw IllegalArgumentException("Invalid input object for RequestVerifyPurchaseWithIapkitHorizonProps") },
+                stripe = json["stripe"]?.let { value -> (value as? Map<String, Any?>)?.let { RequestVerifyPurchaseWithIapkitStripeProps.fromJson(it) } ?: throw IllegalArgumentException("Invalid input object for RequestVerifyPurchaseWithIapkitStripeProps") },
+                paddle = json["paddle"]?.let { value -> (value as? Map<String, Any?>)?.let { RequestVerifyPurchaseWithIapkitPaddleProps.fromJson(it) } ?: throw IllegalArgumentException("Invalid input object for RequestVerifyPurchaseWithIapkitPaddleProps") },
+                microsoft = json["microsoft"]?.let { value -> (value as? Map<String, Any?>)?.let { RequestVerifyPurchaseWithIapkitMicrosoftProps.fromJson(it) } ?: throw IllegalArgumentException("Invalid input object for RequestVerifyPurchaseWithIapkitMicrosoftProps") },
             )
         }
     }
@@ -5979,6 +6630,41 @@ public data class RequestVerifyPurchaseWithIapkitProps(
         "google" to google?.toJson(),
         "horizon" to horizon?.toJson(),
         "amazon" to amazon?.toJson(),
+        "stripe" to stripe?.toJson(),
+        "paddle" to paddle?.toJson(),
+        "microsoft" to microsoft?.toJson(),
+    )
+}
+
+/**
+ * Available in Client Protocol 2.0.0.
+ * Verifies a hosted-checkout purchase paid through Stripe.
+ */
+public data class RequestVerifyPurchaseWithIapkitStripeProps(
+    /**
+     * The Stripe Checkout Session id (`cs_…`) the purchase was paid in: `PurchaseWeb.purchaseToken`.
+     */
+    val checkoutSessionId: String,
+    /**
+     * Optional product id that must match the product the session paid for, as for Amazon: `PurchaseWeb.productId`.
+     */
+    val expectedProductId: String? = null
+) {
+    companion object {
+        fun fromJson(json: Map<String, Any?>): RequestVerifyPurchaseWithIapkitStripeProps? {
+            val checkoutSessionId = json["checkoutSessionId"] as? String
+            val expectedProductId = json["expectedProductId"]?.let { raw -> (raw as? String) ?: throw IllegalArgumentException("Invalid String input value") }
+            if (checkoutSessionId == null) return null
+            return RequestVerifyPurchaseWithIapkitStripeProps(
+                checkoutSessionId = checkoutSessionId,
+                expectedProductId = expectedProductId,
+            )
+        }
+    }
+
+    fun toJson(): Map<String, Any?> = mapOf(
+        "checkoutSessionId" to checkoutSessionId,
+        "expectedProductId" to expectedProductId,
     )
 }
 
@@ -6308,6 +6994,8 @@ public sealed interface Product : ProductCommon {
             return when (json["__typename"] as String?) {
                 "ProductAndroid" -> ProductAndroid.fromJson(json)
                 "ProductIOS" -> ProductIOS.fromJson(json)
+                "ProductWeb" -> ProductWeb.fromJson(json)
+                "ProductWindows" -> ProductWindows.fromJson(json)
                 else -> throw IllegalArgumentException("Unknown __typename for Product: ${json["__typename"]}")
             }
         }
@@ -6324,6 +7012,10 @@ public sealed interface ProductOrSubscription {
                 "ProductIOS" -> ProductItem(Product.fromJson(json))
                 "ProductSubscriptionAndroid" -> ProductSubscriptionItem(ProductSubscription.fromJson(json))
                 "ProductSubscriptionIOS" -> ProductSubscriptionItem(ProductSubscription.fromJson(json))
+                "ProductSubscriptionWeb" -> ProductSubscriptionItem(ProductSubscription.fromJson(json))
+                "ProductSubscriptionWindows" -> ProductSubscriptionItem(ProductSubscription.fromJson(json))
+                "ProductWeb" -> ProductItem(Product.fromJson(json))
+                "ProductWindows" -> ProductItem(Product.fromJson(json))
                 else -> throw IllegalArgumentException("Unknown __typename for ProductOrSubscription: ${json["__typename"]}")
             }
         }
@@ -6346,6 +7038,8 @@ public sealed interface ProductSubscription : ProductCommon {
             return when (json["__typename"] as String?) {
                 "ProductSubscriptionAndroid" -> ProductSubscriptionAndroid.fromJson(json)
                 "ProductSubscriptionIOS" -> ProductSubscriptionIOS.fromJson(json)
+                "ProductSubscriptionWeb" -> ProductSubscriptionWeb.fromJson(json)
+                "ProductSubscriptionWindows" -> ProductSubscriptionWindows.fromJson(json)
                 else -> throw IllegalArgumentException("Unknown __typename for ProductSubscription: ${json["__typename"]}")
             }
         }
@@ -6360,6 +7054,8 @@ public sealed interface Purchase : PurchaseCommon {
             return when (json["__typename"] as String?) {
                 "PurchaseAndroid" -> PurchaseAndroid.fromJson(json)
                 "PurchaseIOS" -> PurchaseIOS.fromJson(json)
+                "PurchaseWeb" -> PurchaseWeb.fromJson(json)
+                "PurchaseWindows" -> PurchaseWindows.fromJson(json)
                 else -> throw IllegalArgumentException("Unknown __typename for Purchase: ${json["__typename"]}")
             }
         }
@@ -6489,18 +7185,18 @@ public interface MutationResolver {
     /**
      * Present an external purchase link, StoreKit External (iOS 16+).
      * See: https://openiap.dev/docs/apis/ios/present-external-purchase-link-ios
-     * @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.
+     * @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.
      */
-    @Deprecated("Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.")
+    @Deprecated("Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.")
     suspend fun presentExternalPurchaseLinkIOS(url: String): ExternalPurchaseLinkResultIOS
     /**
      * Present the external purchase notice sheet (iOS 17.4+).
      * Uses ExternalPurchase.presentNoticeSheet() which returns a token when the user continues.
      * Reference: https://developer.apple.com/documentation/storekit/externalpurchase/presentnoticesheet()
      * See: https://openiap.dev/docs/apis/ios/present-external-purchase-notice-sheet-ios
-     * @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.
+     * @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.
      */
-    @Deprecated("Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.")
+    @Deprecated("Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.")
     suspend fun presentExternalPurchaseNoticeSheetIOS(): ExternalPurchaseNoticeResultIOS
     /**
      * Initiate a purchase or subscription flow; rely on events for final state.
@@ -6581,9 +7277,9 @@ public interface QueryResolver {
      * Check eligibility for the external purchase notice sheet (iOS 17.4+).
      * Uses ExternalPurchase.canPresent.
      * See: https://openiap.dev/docs/apis/ios/can-present-external-purchase-notice-ios
-     * @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.
+     * @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.
      */
-    @Deprecated("Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.")
+    @Deprecated("Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.")
     suspend fun canPresentExternalPurchaseNoticeIOS(): Boolean
     /**
      * Get the user's current entitlement for a product, using StoreKit 2 (iOS 15+).
@@ -6675,9 +7371,9 @@ public interface QueryResolver {
      * Returns true if the app can use custom external purchase links.
      * Reference: https://developer.apple.com/documentation/storekit/externalpurchasecustomlink/iseligible
      * See: https://openiap.dev/docs/apis/ios/is-eligible-for-external-purchase-custom-link-ios
-     * @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.
+     * @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.
      */
-    @Deprecated("Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.")
+    @Deprecated("Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.")
     suspend fun isEligibleForExternalPurchaseCustomLinkIOS(): Boolean
     /**
      * Check intro-offer eligibility for a subscription group.
@@ -6904,18 +7600,18 @@ public class MutationHandlers(
     /**
      * Present an external purchase link, StoreKit External (iOS 16+).
      * See: https://openiap.dev/docs/apis/ios/present-external-purchase-link-ios
-     * @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.
+     * @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.
      */
-    @Deprecated("Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.")
+    @Deprecated("Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.")
     val presentExternalPurchaseLinkIOS: MutationPresentExternalPurchaseLinkIOSHandler? = null,
     /**
      * Present the external purchase notice sheet (iOS 17.4+).
      * Uses ExternalPurchase.presentNoticeSheet() which returns a token when the user continues.
      * Reference: https://developer.apple.com/documentation/storekit/externalpurchase/presentnoticesheet()
      * See: https://openiap.dev/docs/apis/ios/present-external-purchase-notice-sheet-ios
-     * @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.
+     * @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.
      */
-    @Deprecated("Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.")
+    @Deprecated("Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.")
     val presentExternalPurchaseNoticeSheetIOS: MutationPresentExternalPurchaseNoticeSheetIOSHandler? = null,
     /**
      * Initiate a purchase or subscription flow; rely on events for final state.
@@ -7161,9 +7857,9 @@ public class QueryHandlers(
      * Check eligibility for the external purchase notice sheet (iOS 17.4+).
      * Uses ExternalPurchase.canPresent.
      * See: https://openiap.dev/docs/apis/ios/can-present-external-purchase-notice-ios
-     * @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.
+     * @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.
      */
-    @Deprecated("Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.")
+    @Deprecated("Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.")
     val canPresentExternalPurchaseNoticeIOS: QueryCanPresentExternalPurchaseNoticeIOSHandler? = null,
     /**
      * Get the user's current entitlement for a product, using StoreKit 2 (iOS 15+).
@@ -7255,9 +7951,9 @@ public class QueryHandlers(
      * Returns true if the app can use custom external purchase links.
      * Reference: https://developer.apple.com/documentation/storekit/externalpurchasecustomlink/iseligible
      * See: https://openiap.dev/docs/apis/ios/is-eligible-for-external-purchase-custom-link-ios
-     * @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.
+     * @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.
      */
-    @Deprecated("Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.")
+    @Deprecated("Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.")
     val isEligibleForExternalPurchaseCustomLinkIOS: QueryIsEligibleForExternalPurchaseCustomLinkIOSHandler? = null,
     /**
      * Check intro-offer eligibility for a subscription group.
