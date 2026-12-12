@@ -8,6 +8,17 @@ export class KitError extends Error {
   }
 }
 
+// Time left before `deadline`; refuses to start a request once it has passed.
+function timeLeft(deadline) {
+  const left = deadline - Date.now();
+  if (left <= 0)
+    throw new KitError(
+      "WAIT_TIMEOUT",
+      "The request could not start before the deadline.",
+    );
+  return left;
+}
+
 export function kitClient(origin) {
   let session;
   async function request(route, body, token, raw = false, timeoutMs = 30_000) {
@@ -70,7 +81,8 @@ export function kitClient(origin) {
     }
     return raw ? result : result.data;
   }
-  async function accessToken(timeoutMs) {
+  // Network steps share the caller's deadline; local session I/O is not bounded.
+  async function accessToken(deadline) {
     if (!session) {
       if (process.env.IAPKIT_TOKEN) {
         session = await request(
@@ -78,7 +90,7 @@ export function kitClient(origin) {
           { token: process.env.IAPKIT_TOKEN },
           undefined,
           false,
-          timeoutMs,
+          timeLeft(deadline),
         );
       } else session = await loadSession(origin);
     }
@@ -103,7 +115,7 @@ export function kitClient(origin) {
         { refreshToken: session.refreshToken },
         undefined,
         false,
-        timeoutMs,
+        timeLeft(deadline),
       );
       if (!process.env.IAPKIT_TOKEN) await saveSession(origin, session);
     }
@@ -115,14 +127,14 @@ export function kitClient(origin) {
     // `timeoutMs` bounds the whole call, a token refresh included.
     run: async (command, args = {}, confirmed = false, timeoutMs = 30_000) => {
       const deadline = Date.now() + timeoutMs;
-      const token = await accessToken(timeoutMs);
-      const left = deadline - Date.now();
-      if (left <= 0)
-        throw new KitError(
-          "WAIT_TIMEOUT",
-          "The request could not start before the deadline.",
-        );
-      return request("/run", { command, args, confirmed }, token, false, left);
+      const token = await accessToken(deadline);
+      return request(
+        "/run",
+        { command, args, confirmed },
+        token,
+        false,
+        timeLeft(deadline),
+      );
     },
   };
 }

@@ -1998,3 +1998,12 @@ test("a lost enqueue response reports the push as unknown, not as not started", 
     syncResponseLost = false;
   }
 });
+
+test("a kit request past its deadline is not sent", async () => {
+  await saveSession(origin, tokens());
+  const count = requests.length;
+  await assert.rejects(kitClient(origin).run("whoami", {}, false, 0), {
+    code: "WAIT_TIMEOUT",
+  });
+  assert.equal(requests.length, count);
+});
