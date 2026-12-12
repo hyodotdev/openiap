@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Callout } from "../components/Callout";
 import { CodeBlock } from "../components/CodeBlock";
 import { DocsPage } from "../components/DocsPage";
+import catalogPrompt from "../../../../../cli/src/kit/catalog-prompt.md?raw";
 
 export default function ProductsPage() {
   return (
@@ -94,6 +95,144 @@ export default function ProductsPage() {
           finish the combined submission in App Store Connect.
         </p>
       </Callout>
+
+      <h2
+        id="manage-the-catalog-as-one-file"
+        className="mt-10 text-2xl font-semibold"
+      >
+        Manage the catalog as one file
+      </h2>
+      <p>
+        List every product once, for both stores, in{" "}
+        <code>openiap.catalog.json</code>. Any AI chat can write the file from a
+        plain description, and one command previews the change, saves it in
+        IAPKit, uploads the App Review screenshot, and pushes it to App Store
+        Connect and Google Play.
+      </p>
+      <ol className="my-3 list-decimal space-y-2 pl-6">
+        <li>
+          Sign in once with <code>npx @hyodotdev/openiap kit login</code>, and
+          find your project ID with{" "}
+          <code>npx @hyodotdev/openiap kit projects list --json</code>. Put it
+          in the file as <code>project</code>, or pass{" "}
+          <code>--project PROJECT_ID</code> to <code>catalog apply</code>.
+        </li>
+        <li>
+          Copy the prompt below, or print it with{" "}
+          <code>npx @hyodotdev/openiap kit catalog prompt</code>, and paste it
+          into ChatGPT, Claude or another assistant. Describe your products,
+          answer its questions, and save the JSON it returns as{" "}
+          <code>openiap.catalog.json</code> next to your purchase screenshot.
+        </li>
+        <li>
+          Run <code>npx @hyodotdev/openiap kit catalog apply</code>. It changes
+          nothing and lists what it would create or update, with prices, every
+          problem in the file, and any store setup the project still lacks.
+          Paste problems back into the chat to get a corrected file.
+        </li>
+        <li>
+          Run it again with <code>--yes</code> to save the products, upload the
+          screenshot if it changed, push each store, and wait for the result.
+        </li>
+      </ol>
+      <CodeBlock title="Preview, then apply" language="bash">
+        {`npx @hyodotdev/openiap kit catalog prompt | pbcopy
+npx @hyodotdev/openiap kit catalog apply
+npx @hyodotdev/openiap kit catalog apply --yes`}
+      </CodeBlock>
+      <CodeBlock title="openiap.catalog.json" language="json">
+        {`{
+  "project": "PROJECT_ID",
+  "apple": { "reviewScreenshot": "./iap-review.png" },
+  "products": [
+    {
+      "productId": "pro.monthly",
+      "platforms": ["IOS", "Android"],
+      "type": "Subscription",
+      "title": "Pro Monthly",
+      "priceAmountMicros": 9990000,
+      "currency": "USD",
+      "billingPeriod": "P1M",
+      "subscriptionGroupName": "Pro",
+      "localizations": [{ "locale": "ko-KR", "title": "프로 월간" }]
+    }
+  ]
+}`}
+      </CodeBlock>
+      <ul className="my-3 list-disc space-y-1 pl-6">
+        <li>
+          Each product becomes one row per store in <code>platforms</code>.
+          Store-specific fields go only where they apply:{" "}
+          <code>subscriptionGroupName</code> and <code>reviewNote</code> to iOS,{" "}
+          <code>regions</code> to Android one-time products.
+        </li>
+        <li>
+          A field you leave out keeps its stored value, and a product missing
+          from the file is listed as kept; the catalog never removes one. Remove
+          products in the dashboard.
+        </li>
+        <li>
+          By default <code>catalog apply</code> pushes only the file&apos;s
+          products and deletes nothing; IAPKit enforces that when the push
+          selects its rows. Other products waiting in IAPKit, such as removals
+          made in the dashboard, are marked with <code>!</code> in the preview
+          together with the entry that sends them, such as{" "}
+          <code>delete:IOS:pro.yearly</code>. <code>--push-pending</code> takes
+          those entries, comma-separated, and sends only the rows it names that
+          are still waiting, so a deletion always has to be named. A deleted App
+          Store product ID can never be used again.
+        </li>
+        <li>
+          <code>catalog pull</code> prints each product&apos;s store status on
+          stderr, and <code>iapkit_get_catalog</code> returns it as{" "}
+          <code>status</code>: the IAPKit state and, for App Store products, App
+          Store Connect&apos;s own state from the last sync, such as{" "}
+          <code>WAITING_FOR_REVIEW</code>, <code>IN_REVIEW</code> or{" "}
+          <code>REJECTED</code>. The dashboard shows it under each
+          product&apos;s state. Google Play publishes products without review.
+        </li>
+        <li>
+          Review notes can hold demo-account passwords, so{" "}
+          <code>catalog pull</code> leaves them out; a product without{" "}
+          <code>reviewNote</code> keeps its stored note.
+        </li>
+        <li>
+          IAPKit sets App Store prices from a USD price point, so products on
+          iOS use <code>USD</code>. Google Play converts any currency.
+        </li>
+        <li>
+          Applying the same file again changes nothing. Rows still waiting for a
+          store push are pushed again, so a failed push is retried by running
+          the command again.
+        </li>
+        <li>
+          Start from the current catalog with{" "}
+          <code>
+            npx @hyodotdev/openiap kit catalog pull --project PROJECT_ID &gt;
+            openiap.catalog.json
+          </code>
+          , then ask the assistant to change it.
+        </li>
+        <li>
+          In CI, set <code>IAPKIT_TOKEN</code> and run{" "}
+          <code>catalog apply --yes --json</code>; it exits non-zero when a
+          store push fails or a store is not set up.
+        </li>
+      </ul>
+      <p>
+        A Claude or ChatGPT{" "}
+        <Link to="/docs/ai-assistants" className="text-primary underline">
+          connection
+        </Link>{" "}
+        does the same from a chat: describe the products and the assistant shows
+        the plan from <code>iapkit_apply_catalog</code>, then applies it once
+        you agree, pushing only the products you described unless you also
+        approve the ones already waiting. A chat cannot upload the screenshot
+        file; upload it in Settings or with the CLI.
+      </p>
+      <CodeBlock title="Catalog prompt" language="markdown">
+        {catalogPrompt}
+      </CodeBlock>
 
       <h2 className="mt-10 text-2xl font-semibold">
         Two ways to request client payloads

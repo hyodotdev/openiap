@@ -328,6 +328,59 @@ export interface KitUserTimelineResponse {
   truncated: boolean;
 }
 
+// Catalog files (`/v1/products/catalog`). App SDKs never read them, so the
+// shapes live here; kit's mcp-contract test holds them to the Convex validator.
+export type KitCatalogPlatform = "IOS" | "Android";
+export interface KitCatalogProduct {
+  productId: string;
+  platforms: KitCatalogPlatform[];
+  type: "Subscription" | "NonConsumable" | "Consumable";
+  title: string;
+  description?: string;
+  localizations?: Array<{
+    locale: string;
+    title: string;
+    description?: string;
+  }>;
+  regions?: "all" | string[];
+  priceAmountMicros?: number;
+  currency?: string;
+  billingPeriod?: "P1W" | "P1M" | "P2M" | "P3M" | "P6M" | "P1Y";
+  subscriptionGroupName?: string;
+  reviewNote?: string;
+}
+export interface KitCatalogResponse {
+  products: KitCatalogProduct[];
+  // Not part of the file: where each store row stands.
+  status: Array<{
+    productId: string;
+    platform: "IOS" | "Android";
+    state: "Draft" | "Ready" | "Active" | "Removed";
+    // App Store Connect's own state, such as WAITING_FOR_REVIEW.
+    storeStatus?: string;
+  }>;
+}
+export interface KitCatalogPlan {
+  applied: boolean;
+  changes: Array<{
+    productId: string;
+    platform: KitCatalogPlatform;
+    action: "create" | "update" | "restore" | "unchanged";
+    fields: string[];
+    pendingPush: boolean;
+  }>;
+  errors: Array<{ path: string; message: string }>;
+  notInCatalog: Array<{ productId: string; platform: KitCatalogPlatform }>;
+  alsoPushed: Array<{
+    productId: string;
+    platform: KitCatalogPlatform;
+    action: "create" | "update" | "delete" | "submit";
+    withNewScreenshot?: true;
+  }>;
+  storeSetupMissing: Record<KitCatalogPlatform, string[]>;
+  appleReviewScreenshot: { fileName: string; sha256: string } | null;
+}
+
 export interface KitHealthResponse {
   ok: true;
   status: "healthy";
@@ -569,6 +622,15 @@ export function kitClient({ baseUrl, apiKey }: KitClientOptions) {
         method: "POST",
         body: JSON.stringify(product),
       }),
+    getCatalog: () => adminCall<KitCatalogResponse>("/v1/products/catalog"),
+    applyCatalog: (params: {
+      products: KitCatalogProduct[];
+      dryRun: boolean;
+    }) =>
+      adminCall<KitCatalogPlan>("/v1/products/catalog", {
+        method: "POST",
+        body: JSON.stringify(params),
+      }),
     setProductState: (params: {
       productId: string;
       platform: "IOS" | "Android";
@@ -700,6 +762,9 @@ export function kitClient({ baseUrl, apiKey }: KitClientOptions) {
       platform: "IOS" | "Android";
       direction: "pull" | "push" | "both" | "purge-local";
       dryRun: boolean;
+      // Either one scopes a push: products it may send, and ones it may delete.
+      productIds?: string[];
+      removeProductIds?: string[];
     }) => {
       const platformPath = params.platform === "IOS" ? "ios" : "android";
       const usp = new URLSearchParams({
@@ -708,7 +773,17 @@ export function kitClient({ baseUrl, apiKey }: KitClientOptions) {
       });
       return adminCall<KitProductSyncResponse>(
         `/v1/products/sync/${platformPath}?${usp.toString()}`,
-        { method: "POST" },
+        {
+          method: "POST",
+          ...(params.productIds || params.removeProductIds
+            ? {
+                body: JSON.stringify({
+                  productIds: params.productIds,
+                  removeProductIds: params.removeProductIds,
+                }),
+              }
+            : {}),
+        },
       );
     },
     syncJob: (jobId: string) =>

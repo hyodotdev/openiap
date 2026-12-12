@@ -25,6 +25,21 @@ import {
 } from "./localizations";
 import { normalizeProductRegions, productRegionsValidator } from "./regions";
 import {
+  billingPeriodValidator,
+  catalogPlanValidator,
+  catalogProductValidator,
+  MAX_CATALOG_PROJECT_ROWS,
+  planCatalog,
+  productPlatformValidator as platformValidator,
+  productTypeValidator as typeValidator,
+  type CatalogPlan,
+  type CatalogRowArgs,
+} from "./catalog";
+import {
+  findAppleP8KeyFile,
+  getGooglePlayFileByProjectFromDb,
+} from "../files/internal";
+import {
   callerError,
   projectNotFoundError,
   calledWithApiKey,
@@ -33,12 +48,6 @@ import {
 } from "../projects/helpers";
 import { canEditProjects } from "../organizations/roles";
 
-const platformValidator = v.union(v.literal("IOS"), v.literal("Android"));
-const typeValidator = v.union(
-  v.literal("Subscription"),
-  v.literal("NonConsumable"),
-  v.literal("Consumable"),
-);
 const stateValidator = v.union(
   v.literal("Draft"),
   v.literal("Ready"),
@@ -370,16 +379,7 @@ export const upsertProduct = mutation({
     regions: v.optional(productRegionsValidator),
     priceAmountMicros: v.optional(v.number()),
     currency: v.optional(v.string()),
-    billingPeriod: v.optional(
-      v.union(
-        v.literal("P1W"),
-        v.literal("P1M"),
-        v.literal("P2M"),
-        v.literal("P3M"),
-        v.literal("P6M"),
-        v.literal("P1Y"),
-      ),
-    ),
+    billingPeriod: v.optional(billingPeriodValidator),
     subscriptionGroupName: v.optional(v.string()),
     reviewNote: v.optional(v.string()),
     state: v.optional(stateValidator),
@@ -396,144 +396,157 @@ export const upsertProduct = mutation({
     const project = await resolveProjectForMutationArgs(ctx, args);
     if (!project) throw projectNotFoundError(args);
 
-    // Push-sync carries prices as JS numbers, so a value past the safe-integer
-    // range could be rounded before it reaches the store.
-    if (
-      args.priceAmountMicros !== undefined &&
-      (!Number.isSafeInteger(args.priceAmountMicros) ||
-        args.priceAmountMicros < 0)
-    ) {
-      throw createError(
-        ErrorCode.INVALID_INPUT,
-        "priceAmountMicros must be a non-negative safe integer",
-      );
-    }
-
-    const existing: Doc<"products"> | null = await ctx.db
-      .query("products")
-      .withIndex("by_project_and_platform_and_product", (q) =>
-        q
-          .eq("projectId", project._id)
-          .eq("platform", args.platform)
-          .eq("productId", args.productId),
-      )
-      .unique();
-
-    // Validate now instead of failing with an opaque store 400 on the next
-    // push. Reserve the row's actual base locale, which may not be en-US.
-    const localizationsForValidation =
-      args.localizations === undefined &&
-      existing !== null &&
-      existing.type !== args.type
-        ? (existing.localizations ?? undefined)
-        : args.localizations;
-    const localizations = normalizeProductLocalizations(
-      localizationsForValidation,
-      args.platform,
-      args.type,
-      existing?.baseLocale,
-    );
-    const regions = normalizeProductRegions(args.regions);
-
-    // Related iOS subscription tiers must share a group for StoreKit 2
-    // upgrade/downgrade. Without a name, asc.ts falls back to the productId,
-    // giving each subscription its own group, so reject the upsert instead.
-    if (
-      args.platform === "IOS" &&
-      args.type === "Subscription" &&
-      (!args.subscriptionGroupName || !args.subscriptionGroupName.trim())
-    ) {
-      throw createError(
-        ErrorCode.INVALID_INPUT,
-        "subscriptionGroupName is required for iOS Subscription products. Reuse the same group name for related subscription tiers so StoreKit 2 can upgrade or downgrade between them.",
-      );
-    }
-
-    // Only the Android one-time push applies regions. ASC territories use a
-    // resource this workflow does not touch, and Play's subscription update
-    // masks `listings` only, so regions stored there would never apply.
-    const supportsRegions =
-      args.platform === "Android" && args.type !== "Subscription";
-    // "all" is a declared footprint too, so it is refused on the same surfaces.
-    const declaresFootprint =
-      regions === "all" || Boolean(Array.isArray(regions) && regions.length);
-    if (declaresFootprint && !supportsRegions) {
-      throw clientPayloadError(
-        "CLIENT_PAYLOAD_INVALID",
-        args.platform === "IOS"
-          ? "Sales regions are currently Android-only. Set App Store availability in App Store Connect."
-          : "Sales regions cannot be set on a subscription. Play fixes a base plan's regional configs when it is created; change them in Play Console.",
-      );
-    }
-
-    const now = Date.now();
-    if (existing) {
-      // Every supplied field is authoritative (a blank title is not "keep");
-      // state-only changes use `setProductState`.
-      await ctx.db.patch(existing._id, {
-        type: args.type,
-        title: args.title,
-        description: args.description ?? existing.description,
-        // An explicit `[]` clears them. Convex needs `null` for that: an
-        // `undefined` patch is a no-op and the old locales would republish.
-        localizations:
-          args.localizations === undefined
-            ? existing.localizations
-            : (localizations ?? null),
-        // Clear regions where they cannot apply (a product retyped as a
-        // subscription, an old iOS row); an omitted field keeps them elsewhere.
-        regions: !supportsRegions
-          ? null
-          : args.regions === undefined
-            ? existing.regions
-            : (regions ?? null),
-        priceAmountMicros: args.priceAmountMicros ?? existing.priceAmountMicros,
-        currency: args.currency ?? existing.currency,
-        billingPeriod: args.billingPeriod ?? existing.billingPeriod,
-        subscriptionGroupName:
-          args.subscriptionGroupName ?? existing.subscriptionGroupName,
-        reviewNote: args.reviewNote ?? existing.reviewNote,
-        // An edit needs another push even if the row was Ready or Active, so
-        // it returns to Draft (the `listDraft*Products` queue) unless the
-        // caller set a state.
-        state: nextStateForKitProductUpsert(args.state),
-        updatedAt: now,
-        // An edit claims the row for kit so push-sync picks it up; a row left
-        // `origin: "store"` is skipped by `listDraft*Products`. Pull-sync
-        // (`upsertFromStore`) only sets `origin` when it is undefined.
-        origin: "kit" as const,
-      });
-      if (
-        args.billingPeriod !== undefined &&
-        args.billingPeriod !== existing.billingPeriod
-      )
-        await invalidateSubscriptionStats(ctx, project._id);
-      return { id: existing._id, created: false };
-    }
-
-    const id = await ctx.db.insert("products", {
-      projectId: project._id,
-      productId: args.productId,
-      platform: args.platform,
-      type: args.type,
-      title: args.title,
-      description: args.description,
-      localizations,
-      regions: supportsRegions ? regions : undefined,
-      priceAmountMicros: args.priceAmountMicros,
-      currency: args.currency,
-      billingPeriod: args.billingPeriod,
-      subscriptionGroupName: args.subscriptionGroupName,
-      reviewNote: args.reviewNote,
-      state: args.state ?? "Draft",
-      updatedAt: now,
-      origin: "kit",
-    });
-    if (args.billingPeriod !== undefined)
-      await invalidateSubscriptionStats(ctx, project._id);
-    return { id, created: true };
+    return upsertProductRow(ctx, project, args);
   },
 });
+
+type UpsertProductRowArgs = CatalogRowArgs & {
+  state?: ProductState;
+};
+
+/** The one write path for a product row, shared by upserts and catalogs. */
+async function upsertProductRow(
+  ctx: MutationCtx,
+  project: Doc<"projects">,
+  args: UpsertProductRowArgs,
+): Promise<{ id: Id<"products">; created: boolean }> {
+  // Push-sync carries prices as JS numbers, so a value past the safe-integer
+  // range could be rounded before it reaches the store.
+  if (
+    args.priceAmountMicros !== undefined &&
+    (!Number.isSafeInteger(args.priceAmountMicros) ||
+      args.priceAmountMicros < 0)
+  ) {
+    throw createError(
+      ErrorCode.INVALID_INPUT,
+      "priceAmountMicros must be a non-negative safe integer",
+    );
+  }
+
+  const existing: Doc<"products"> | null = await ctx.db
+    .query("products")
+    .withIndex("by_project_and_platform_and_product", (q) =>
+      q
+        .eq("projectId", project._id)
+        .eq("platform", args.platform)
+        .eq("productId", args.productId),
+    )
+    .unique();
+
+  // Validate now instead of failing with an opaque store 400 on the next
+  // push. Reserve the row's actual base locale, which may not be en-US.
+  const localizationsForValidation =
+    args.localizations === undefined &&
+    existing !== null &&
+    existing.type !== args.type
+      ? (existing.localizations ?? undefined)
+      : args.localizations;
+  const localizations = normalizeProductLocalizations(
+    localizationsForValidation,
+    args.platform,
+    args.type,
+    existing?.baseLocale,
+  );
+  const regions = normalizeProductRegions(args.regions);
+
+  // Related iOS subscription tiers must share a group for StoreKit 2
+  // upgrade/downgrade. Without a name, asc.ts falls back to the productId,
+  // giving each subscription its own group, so reject the upsert instead.
+  if (
+    args.platform === "IOS" &&
+    args.type === "Subscription" &&
+    (!args.subscriptionGroupName || !args.subscriptionGroupName.trim())
+  ) {
+    throw createError(
+      ErrorCode.INVALID_INPUT,
+      "subscriptionGroupName is required for iOS Subscription products. Reuse the same group name for related subscription tiers so StoreKit 2 can upgrade or downgrade between them.",
+    );
+  }
+
+  // Only the Android one-time push applies regions. ASC territories use a
+  // resource this workflow does not touch, and Play's subscription update
+  // masks `listings` only, so regions stored there would never apply.
+  const supportsRegions =
+    args.platform === "Android" && args.type !== "Subscription";
+  // "all" is a declared footprint too, so it is refused on the same surfaces.
+  const declaresFootprint =
+    regions === "all" || Boolean(Array.isArray(regions) && regions.length);
+  if (declaresFootprint && !supportsRegions) {
+    throw clientPayloadError(
+      "CLIENT_PAYLOAD_INVALID",
+      args.platform === "IOS"
+        ? "Sales regions are currently Android-only. Set App Store availability in App Store Connect."
+        : "Sales regions cannot be set on a subscription. Play fixes a base plan's regional configs when it is created; change them in Play Console.",
+    );
+  }
+
+  const now = Date.now();
+  if (existing) {
+    // Every supplied field is authoritative (a blank title is not "keep");
+    // state-only changes use `setProductState`.
+    await ctx.db.patch(existing._id, {
+      type: args.type,
+      title: args.title,
+      description: args.description ?? existing.description,
+      // An explicit `[]` clears them. Convex needs `null` for that: an
+      // `undefined` patch is a no-op and the old locales would republish.
+      localizations:
+        args.localizations === undefined
+          ? existing.localizations
+          : (localizations ?? null),
+      // Clear regions where they cannot apply (a product retyped as a
+      // subscription, an old iOS row); an omitted field keeps them elsewhere.
+      regions: !supportsRegions
+        ? null
+        : args.regions === undefined
+          ? existing.regions
+          : (regions ?? null),
+      priceAmountMicros: args.priceAmountMicros ?? existing.priceAmountMicros,
+      currency: args.currency ?? existing.currency,
+      billingPeriod: args.billingPeriod ?? existing.billingPeriod,
+      subscriptionGroupName:
+        args.subscriptionGroupName ?? existing.subscriptionGroupName,
+      reviewNote: args.reviewNote ?? existing.reviewNote,
+      // An edit needs another push even if the row was Ready or Active, so
+      // it returns to Draft (the `listDraft*Products` queue) unless the
+      // caller set a state.
+      state: nextStateForKitProductUpsert(args.state),
+      updatedAt: now,
+      // An edit claims the row for kit so push-sync picks it up; a row left
+      // `origin: "store"` is skipped by `listDraft*Products`. Pull-sync
+      // (`upsertFromStore`) only sets `origin` when it is undefined.
+      origin: "kit" as const,
+    });
+    if (
+      args.billingPeriod !== undefined &&
+      args.billingPeriod !== existing.billingPeriod
+    )
+      await invalidateSubscriptionStats(ctx, project._id);
+    return { id: existing._id, created: false };
+  }
+
+  const id = await ctx.db.insert("products", {
+    projectId: project._id,
+    productId: args.productId,
+    platform: args.platform,
+    type: args.type,
+    title: args.title,
+    description: args.description,
+    localizations,
+    regions: supportsRegions ? regions : undefined,
+    priceAmountMicros: args.priceAmountMicros,
+    currency: args.currency,
+    billingPeriod: args.billingPeriod,
+    subscriptionGroupName: args.subscriptionGroupName,
+    reviewNote: args.reviewNote,
+    state: args.state ?? "Draft",
+    updatedAt: now,
+    origin: "kit",
+  });
+  if (args.billingPeriod !== undefined)
+    await invalidateSubscriptionStats(ctx, project._id);
+  return { id, created: true };
+}
 
 // State-only change for `manage_product` (MCP) and the dashboard's
 // enable/disable. Separate from `upsertProduct`, which would also overwrite
@@ -616,3 +629,128 @@ export const removeProduct = mutation({
     return { ok: true };
   },
 });
+
+// Saves a catalog file into IAPKit. A dry run (the default) only returns the
+// plan; pushing to the stores stays a separate sync job.
+export const applyCatalog = mutation({
+  args: {
+    apiKey: v.optional(v.string()),
+    projectId: v.optional(v.id("projects")),
+    products: v.array(catalogProductValidator),
+    dryRun: v.optional(v.boolean()),
+  },
+  returns: catalogPlanValidator,
+  handler: async (ctx, args): Promise<CatalogPlan> => {
+    await assertCliScope(ctx, "write");
+    const project = await resolveProjectForMutationArgs(ctx, args);
+    if (!project) throw projectNotFoundError(args);
+
+    const existingRows = await ctx.db
+      .query("products")
+      .withIndex("by_project_and_platform_and_product", (q) =>
+        q.eq("projectId", project._id),
+      )
+      .take(MAX_CATALOG_PROJECT_ROWS + 1);
+    if (existingRows.length > MAX_CATALOG_PROJECT_ROWS)
+      throw callerError(
+        calledWithApiKey(args),
+        ErrorCode.INVALID_INPUT,
+        `This project has more than ${MAX_CATALOG_PROJECT_ROWS} products; manage them one at a time.`,
+      );
+
+    const screenshot = await currentAppleReviewScreenshot(ctx, project._id);
+    const { rows, errors, notInCatalog, alsoPushed } = planCatalog(
+      args.products,
+      existingRows,
+      screenshot?._id,
+    );
+    const applied = args.dryRun === false && errors.length === 0;
+    if (applied) {
+      for (const row of rows) {
+        if (row.change.action !== "unchanged")
+          await upsertProductRow(ctx, project, row.args);
+      }
+    }
+    // Stores the file lists, and stores only --push-pending would push.
+    const platforms = new Set([
+      ...args.products.flatMap((p) => p.platforms),
+      ...alsoPushed.map((row) => row.platform),
+    ]);
+    return {
+      applied,
+      changes: rows.map((row) => row.change),
+      errors,
+      notInCatalog,
+      alsoPushed,
+      storeSetupMissing: {
+        IOS: platforms.has("IOS")
+          ? await missingAppStoreSetup(ctx, project)
+          : [],
+        Android: platforms.has("Android")
+          ? await missingPlaySetup(ctx, project)
+          : [],
+      },
+      appleReviewScreenshot:
+        platforms.has("IOS") && screenshot
+          ? await screenshotSummary(ctx, screenshot)
+          : null,
+    };
+  },
+});
+
+// What push sync needs before it calls the store; see resolveAscCredentials.
+async function missingAppStoreSetup(
+  ctx: MutationCtx,
+  project: Doc<"projects">,
+): Promise<string[]> {
+  const missing: string[] = [];
+  if (!project.iosBundleId) missing.push("iosBundleId");
+  if (!project.iosAppAppleId) missing.push("iosAppAppleId");
+  // Same key choice as resolveAscCredentials, and the same file lookup.
+  const keyId = project.iosAscKeyId ?? project.iosAppStoreKeyId;
+  if (!keyId) missing.push("iosAscKeyId");
+  else if (
+    !(await findAppleP8KeyFile(
+      ctx,
+      project._id,
+      "apple_p8_asc_api_key",
+      keyId,
+    )) &&
+    !(await findAppleP8KeyFile(ctx, project._id, "apple_p8_key", keyId))
+  )
+    missing.push("appStoreConnectApiKey");
+  return missing;
+}
+
+async function missingPlaySetup(
+  ctx: MutationCtx,
+  project: Doc<"projects">,
+): Promise<string[]> {
+  const missing: string[] = [];
+  if (!project.androidPackageName) missing.push("androidPackageName");
+  if (!(await getGooglePlayFileByProjectFromDb(ctx, project)))
+    missing.push("googleServiceAccount");
+  return missing;
+}
+
+// Push-sync forwards the newest one, so that is the one to compare.
+function currentAppleReviewScreenshot(
+  ctx: MutationCtx,
+  projectId: Id<"projects">,
+): Promise<Doc<"files"> | null> {
+  return ctx.db
+    .query("files")
+    .withIndex("by_project_and_purpose", (q) =>
+      q.eq("projectId", projectId).eq("purpose", "apple_iap_review_screenshot"),
+    )
+    .order("desc")
+    .first();
+}
+
+async function screenshotSummary(
+  ctx: MutationCtx,
+  file: Doc<"files">,
+): Promise<CatalogPlan["appleReviewScreenshot"]> {
+  const stored = await ctx.db.system.get(file.storageId);
+  return stored ? { fileName: file.fileName, sha256: stored.sha256 } : null;
+}

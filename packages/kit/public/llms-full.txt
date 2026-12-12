@@ -296,9 +296,27 @@ changes, and profile setup.
 `GET /v1/products` is a client-safe catalog read and accepts a Bearer key.
 Catalog writes and store sync require `Authorization: Bearer
 openiap-kit_sk_...` on `POST /v1/products`, `POST /v1/products/state`,
-`DELETE /v1/products/{productId}`, and `/v1/products/sync/*`. The same secret is
+`DELETE /v1/products/{productId}`, `/v1/products/catalog`, and
+`/v1/products/sync/*`. The same secret is
 required by `/v1/subscriptions/{list|metrics|revenue}`.
 
+- `GET /v1/products/catalog` — `{ products, status }`. `products` is the
+  catalog as one file: each product once with `platforms: ["IOS", "Android"]`.
+  Removed rows and review notes are left out. `status` is not part of the file:
+  one `{ productId, platform, state, storeStatus? }` per store row, where
+  `storeStatus` is App Store Connect's own state from the last sync, such as
+  `WAITING_FOR_REVIEW`, `IN_REVIEW` or `REJECTED`.
+- `POST /v1/products/catalog` — `{ products, dryRun? }` with that shape.
+  `dryRun` defaults to `true` and returns the plan: `changes` (`create`,
+  `update`, `restore` or `unchanged`, with changed `fields` and `pendingPush`),
+  `errors` (`path`, `message`), `notInCatalog`, `alsoPushed` (rows outside the
+  file that a push of their store sends: `create`, `update`, `delete`, or
+  `submit` for Ready iOS rows, with `withNewScreenshot: true` when only a new
+  review screenshot would send them), `storeSetupMissing` per platform and the
+  current `appleReviewScreenshot`. `dryRun: false` saves only when `errors` is
+  empty and returns `applied: true`; push with `/v1/products/sync/*`
+  afterwards. Omitted fields keep their stored values, the catalog never
+  deletes a product, and iOS rows need `USD`.
 - `POST /v1/products/state` — `{ productId, platform, state }` sets only the
   state (`Draft`, `Ready`, `Active`, `Removed`) and returns `{ id, state }`.
 - `DELETE /v1/products/{productId}?platform=IOS|Android` — marks the row
@@ -306,8 +324,11 @@ required by `/v1/subscriptions/{list|metrics|revenue}`.
   where the store allows it.
 - `POST /v1/products/sync/{ios|android}?direction=pull|push|both|purge-local&dryRun=true|false`
   — 202 `{ jobId, deduped }`; `direction` defaults to `both`, `dryRun` to
-  `false`. Poll `GET /v1/products/sync/jobs/{jobId}`. A different `direction`
-  or `dryRun` while a job is active returns 400 `INVALID_INPUT`.
+  `false`. An optional body `{ productIds?, removeProductIds? }` limits a push:
+  it creates, updates or submits only `productIds` and deletes only
+  `removeProductIds`; with neither it sends every waiting row. Poll
+  `GET /v1/products/sync/jobs/{jobId}`. A different `direction`, `dryRun` or
+  product scope while a job is active returns 400 `INVALID_INPUT`.
 - `POST /v1/products/sync/jobs/{jobId}/cancel` — `{ ok: true }`; a queued job
   ends at once and a running job stops at its next step. A finished job
   returns `{ ok: false, reason: "not active" }`. Reading or cancelling a job

@@ -172,6 +172,72 @@ describe("queued jobs never hold the platform slot forever", () => {
     expect(inserted[0]?.expectedDeadline).toBeGreaterThan(Date.now());
   });
 
+  it("stores a push scope, dedupes only the same scope, and refuses it elsewhere", async () => {
+    authMocks.getAuthUserId.mockResolvedValue("user_a");
+    const { ctx, rows } = makeCtx({ status: "succeeded" });
+    const runAfter = vi.fn();
+    const queueCtx = {
+      ...ctx,
+      db: {
+        ...ctx.db,
+        insert: vi.fn(
+          async (_table: string, value: Record<string, unknown>) => {
+            rows.set("job_new", { _id: "job_new", ...value });
+            return "job_new";
+          },
+        ),
+      },
+      scheduler: { runAfter },
+    };
+    const push = (extra: Record<string, unknown>) =>
+      enqueueProductSync._handler(queueCtx, {
+        projectId: "project_a" as Id<"projects">,
+        platform: "IOS",
+        direction: "push",
+        ...extra,
+      });
+    await expect(push({ productIds: ["b", "a", "a"] })).resolves.toEqual({
+      jobId: "job_new",
+      deduped: false,
+    });
+    expect(rows.get("job_new")?.scope).toEqual({
+      productIds: ["a", "b"],
+      removeProductIds: [],
+    });
+    expect(runAfter).toHaveBeenCalledWith(0, expect.anything(), {
+      jobId: "job_new",
+    });
+    // The same scope joins the running job; another one waits for it.
+    await expect(push({ productIds: ["a", "b"] })).resolves.toEqual({
+      jobId: "job_new",
+      deduped: true,
+    });
+    await expect(push({})).rejects.toThrow(/different sync is already running/);
+    await expect(
+      push({ productIds: ["a", "b"], removeProductIds: ["c"] }),
+    ).rejects.toThrow(/different sync is already running/);
+    await expect(
+      enqueueProductSync._handler(queueCtx, {
+        projectId: "project_a" as Id<"projects">,
+        platform: "Android",
+        direction: "both",
+        productIds: ["a"],
+      }),
+    ).rejects.toThrow(/use direction push/);
+    // A scope is stored on the job, so it is capped at a catalog's size.
+    for (const scope of [
+      { productIds: Array.from({ length: 2001 }, (_, i) => `p${i}`) },
+      { removeProductIds: ["x".repeat(257)] },
+      // Within both per-list limits, past the total.
+      {
+        productIds: Array.from({ length: 2000 }, (_, i) =>
+          `${i}`.padEnd(200, "x"),
+        ),
+      },
+    ])
+      await expect(push(scope)).rejects.toThrow(/at most 2000 ids/);
+  });
+
   it("releases the slot when an operator cancels a queued job", async () => {
     authMocks.getAuthUserId.mockResolvedValue("user_a");
     const { ctx, rows } = makeCtx({ status: "queued" });

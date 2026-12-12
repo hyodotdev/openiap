@@ -13,7 +13,7 @@ import {
   type ProductLocalization,
 } from "./localizations";
 import type { ProductRegions } from "./regions";
-import { coerceBillingPeriod, playOfferPhaseId } from "./sync";
+import { coerceBillingPeriod, playOfferPhaseId, type PushScope } from "./sync";
 
 type GoogleAuthClient = InstanceType<typeof google.auth.GoogleAuth>;
 
@@ -88,6 +88,7 @@ export const runProductSyncAndroid = internalAction({
     try {
       const result = await performAndroidSync(ctx, {
         projectId: job.projectId,
+        scope: job.scope,
         direction: job.direction,
         dryRun: job.dryRun,
         checkCancelled,
@@ -127,6 +128,7 @@ interface AndroidSyncProgressUpdate {
 }
 interface AndroidSyncOptions {
   projectId: import("../_generated/dataModel").Id<"projects">;
+  scope?: PushScope;
   direction: "pull" | "push" | "both";
   dryRun: boolean;
   checkCancelled: () => Promise<void>;
@@ -532,7 +534,7 @@ async function performAndroidSync(
     });
     const removals = await ctx.runQuery(
       internal.products.sync.listRemovedAndroidProducts,
-      { projectId: project._id },
+      { projectId: project._id, scope: options.scope },
     );
     for (const row of removals) {
       await checkCancelled();
@@ -596,7 +598,7 @@ async function performAndroidSync(
     });
     const drafts = await ctx.runQuery(
       internal.products.sync.listDraftAndroidProducts,
-      { projectId: project._id },
+      { projectId: project._id, scope: options.scope },
     );
     for (const row of drafts) {
       try {
@@ -698,6 +700,7 @@ async function performAndroidSync(
               productId: row.productId,
               platform: "Android",
               storeRef: row.storeRef,
+              pushedUpdatedAt: row.updatedAt,
             });
             pushed += 1;
           } else if (patchOk && dryRun) {
@@ -864,6 +867,7 @@ async function performAndroidSync(
             productId: row.productId,
             platform: "Android",
             storeRef: row.productId,
+            pushedUpdatedAt: row.updatedAt,
           });
         }
         pushed += 1;

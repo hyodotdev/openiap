@@ -811,6 +811,12 @@ export default function ProjectProducts() {
   );
 }
 
+// WAITING_FOR_REVIEW -> "Waiting for review"
+function formatStoreStatus(status: string): string {
+  const words = status.toLowerCase().replace(/_/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 type ProductRow = {
   clientPayload?: ProductClientPayloadSummary;
   productId: string;
@@ -818,6 +824,7 @@ type ProductRow = {
   title: string;
   state: string;
   storeRef?: string;
+  storeStatus?: string;
   priceAmountMicros?: number;
   currency?: string;
   billingPeriod?: "P1W" | "P1M" | "P2M" | "P3M" | "P6M" | "P1Y";
@@ -1482,6 +1489,11 @@ function ProductGroup({
                     >
                       {entry.row.state}
                     </Badge>
+                    {entry.row.storeStatus && (
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        {formatStoreStatus(entry.row.storeStatus)}
+                      </div>
+                    )}
                   </td>
                   <td className="px-4 py-2 text-muted-foreground font-mono text-xs">
                     {entry.row.storeRef ?? "—"}

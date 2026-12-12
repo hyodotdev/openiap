@@ -37,3 +37,20 @@ export async function readLocalFile(file, maxBytes) {
     await handle.close();
   }
 }
+
+/** Reads stdin as text, refusing more than `maxBytes`. */
+export async function readStdin(maxBytes) {
+  process.stdin.setEncoding("utf8");
+  let text = "";
+  for await (const chunk of process.stdin) {
+    text += chunk;
+    if (Buffer.byteLength(text) > maxBytes)
+      throw Object.assign(
+        new Error(`Input must be at most ${maxBytes / 1024} KiB.`),
+        {
+          code: "INPUT_TOO_LARGE",
+        },
+      );
+  }
+  return text;
+}

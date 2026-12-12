@@ -8,16 +8,27 @@ export class KitError extends Error {
   }
 }
 
+// Time left before `deadline`; refuses to start a request once it has passed.
+function timeLeft(deadline) {
+  const left = deadline - Date.now();
+  if (left <= 0)
+    throw new KitError(
+      "WAIT_TIMEOUT",
+      "The request could not start before the deadline.",
+    );
+  return left;
+}
+
 export function kitClient(origin) {
   let session;
-  async function request(route, body, token, raw = false) {
+  async function request(route, body, token, raw = false, timeoutMs = 30_000) {
     let response;
     let text;
     try {
       response = await fetch(`${origin}${raw ? "" : "/cli/v1"}${route}`, {
         method: raw ? "GET" : "POST",
         redirect: "error",
-        signal: AbortSignal.timeout(30_000),
+        signal: AbortSignal.timeout(Math.max(1, Math.min(timeoutMs, 30_000))),
         headers: {
           "content-type": "application/json",
           ...(token ? { authorization: `Bearer ${token}` } : {}),
@@ -70,12 +81,17 @@ export function kitClient(origin) {
     }
     return raw ? result : result.data;
   }
-  async function accessToken() {
+  // Network steps share the caller's deadline; local session I/O is not bounded.
+  async function accessToken(deadline) {
     if (!session) {
       if (process.env.IAPKIT_TOKEN) {
-        session = await request("/auth/token", {
-          token: process.env.IAPKIT_TOKEN,
-        });
+        session = await request(
+          "/auth/token",
+          { token: process.env.IAPKIT_TOKEN },
+          undefined,
+          false,
+          timeLeft(deadline),
+        );
       } else session = await loadSession(origin);
     }
     if (!session?.token || !session.refreshToken)
@@ -94,9 +110,13 @@ export function kitClient(origin) {
     if (typeof expires !== "number")
       throw new KitError("INVALID_SESSION", "Run openiap kit login again.");
     if (expires * 1000 < Date.now() + 60_000) {
-      session = await request("/auth/refresh", {
-        refreshToken: session.refreshToken,
-      });
+      session = await request(
+        "/auth/refresh",
+        { refreshToken: session.refreshToken },
+        undefined,
+        false,
+        timeLeft(deadline),
+      );
       if (!process.env.IAPKIT_TOKEN) await saveSession(origin, session);
     }
     return session.token;
@@ -104,7 +124,17 @@ export function kitClient(origin) {
   return {
     request,
     health: () => request("/health", undefined, undefined, true),
-    run: async (command, args = {}, confirmed = false) =>
-      request("/run", { command, args, confirmed }, await accessToken()),
+    // `timeoutMs` bounds the call's network requests, a token refresh included.
+    run: async (command, args = {}, confirmed = false, timeoutMs = 30_000) => {
+      const deadline = Date.now() + timeoutMs;
+      const token = await accessToken(deadline);
+      return request(
+        "/run",
+        { command, args, confirmed },
+        token,
+        false,
+        timeLeft(deadline),
+      );
+    },
   };
 }

@@ -1746,6 +1746,231 @@
     }
   },
   {
+    "command": "catalog pull",
+    "target": "products/query:getCatalog",
+    "kind": "query",
+    "effect": "read",
+    "args": {
+      "type": "object",
+      "value": {
+        "apiKey": {
+          "fieldType": {
+            "type": "string"
+          },
+          "optional": true
+        },
+        "projectId": {
+          "fieldType": {
+            "type": "id",
+            "tableName": "projects"
+          },
+          "optional": true
+        }
+      }
+    }
+  },
+  {
+    "command": "catalog save",
+    "target": "products/mutation:applyCatalog",
+    "kind": "mutation",
+    "effect": "sync",
+    "args": {
+      "type": "object",
+      "value": {
+        "apiKey": {
+          "fieldType": {
+            "type": "string"
+          },
+          "optional": true
+        },
+        "projectId": {
+          "fieldType": {
+            "type": "id",
+            "tableName": "projects"
+          },
+          "optional": true
+        },
+        "products": {
+          "fieldType": {
+            "type": "array",
+            "value": {
+              "type": "object",
+              "value": {
+                "productId": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                "platforms": {
+                  "fieldType": {
+                    "type": "array",
+                    "value": {
+                      "type": "union",
+                      "value": [
+                        {
+                          "type": "literal",
+                          "value": "IOS"
+                        },
+                        {
+                          "type": "literal",
+                          "value": "Android"
+                        }
+                      ]
+                    }
+                  },
+                  "optional": false
+                },
+                "type": {
+                  "fieldType": {
+                    "type": "union",
+                    "value": [
+                      {
+                        "type": "literal",
+                        "value": "Subscription"
+                      },
+                      {
+                        "type": "literal",
+                        "value": "NonConsumable"
+                      },
+                      {
+                        "type": "literal",
+                        "value": "Consumable"
+                      }
+                    ]
+                  },
+                  "optional": false
+                },
+                "title": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                "description": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": true
+                },
+                "localizations": {
+                  "fieldType": {
+                    "type": "array",
+                    "value": {
+                      "type": "object",
+                      "value": {
+                        "locale": {
+                          "fieldType": {
+                            "type": "string"
+                          },
+                          "optional": false
+                        },
+                        "title": {
+                          "fieldType": {
+                            "type": "string"
+                          },
+                          "optional": false
+                        },
+                        "description": {
+                          "fieldType": {
+                            "type": "string"
+                          },
+                          "optional": true
+                        }
+                      }
+                    }
+                  },
+                  "optional": true
+                },
+                "regions": {
+                  "fieldType": {
+                    "type": "union",
+                    "value": [
+                      {
+                        "type": "literal",
+                        "value": "all"
+                      },
+                      {
+                        "type": "array",
+                        "value": {
+                          "type": "string"
+                        }
+                      }
+                    ]
+                  },
+                  "optional": true
+                },
+                "priceAmountMicros": {
+                  "fieldType": {
+                    "type": "number"
+                  },
+                  "optional": true
+                },
+                "currency": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": true
+                },
+                "billingPeriod": {
+                  "fieldType": {
+                    "type": "union",
+                    "value": [
+                      {
+                        "type": "literal",
+                        "value": "P1W"
+                      },
+                      {
+                        "type": "literal",
+                        "value": "P1M"
+                      },
+                      {
+                        "type": "literal",
+                        "value": "P2M"
+                      },
+                      {
+                        "type": "literal",
+                        "value": "P3M"
+                      },
+                      {
+                        "type": "literal",
+                        "value": "P6M"
+                      },
+                      {
+                        "type": "literal",
+                        "value": "P1Y"
+                      }
+                    ]
+                  },
+                  "optional": true
+                },
+                "subscriptionGroupName": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": true
+                },
+                "reviewNote": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": true
+                }
+              }
+            }
+          },
+          "optional": false
+        },
+        "dryRun": {
+          "fieldType": {
+            "type": "boolean"
+          },
+          "optional": true
+        }
+      }
+    }
+  },
+  {
     "command": "payloads get",
     "target": "products/query:getProductClientPayloadEditorState",
     "kind": "query",
@@ -2373,6 +2598,24 @@
         "dryRun": {
           "fieldType": {
             "type": "boolean"
+          },
+          "optional": true
+        },
+        "productIds": {
+          "fieldType": {
+            "type": "array",
+            "value": {
+              "type": "string"
+            }
+          },
+          "optional": true
+        },
+        "removeProductIds": {
+          "fieldType": {
+            "type": "array",
+            "value": {
+              "type": "string"
+            }
           },
           "optional": true
         }

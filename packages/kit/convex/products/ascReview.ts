@@ -671,6 +671,8 @@ export async function uploadAscReviewScreenshot(args: {
 export type AscReviewVersionInspection = {
   versionId: string;
   state: "editable" | "attached" | "submitted" | "approved";
+  // ASC's own value, such as WAITING_FOR_REVIEW.
+  storeState: string;
 };
 
 export type AscReviewVersionPlan = {
@@ -728,29 +730,44 @@ export async function inspectAscReviewVersion(args: {
   const versions = await args.request<AscVersionsResponse>(
     config.listPath(args.parentId),
   );
-  const draft = versions.data.find(
-    (version) =>
-      version.attributes?.state?.toUpperCase() === "PREPARE_FOR_SUBMISSION",
+  const find = (
+    state: AscReviewVersionInspection["state"],
+    matches: (storeState: string) => boolean,
+  ): AscReviewVersionInspection | null => {
+    for (const version of versions.data) {
+      const storeState = version.attributes?.state?.toUpperCase() ?? "";
+      if (matches(storeState))
+        return { versionId: version.id, state, storeState };
+    }
+    return null;
+  };
+  return (
+    find("editable", (state) => state === "PREPARE_FOR_SUBMISSION") ??
+    find("attached", (state) => state === "READY_FOR_REVIEW") ??
+    find(
+      "submitted",
+      (state) => state === "WAITING_FOR_REVIEW" || state === "IN_REVIEW",
+    ) ??
+    find("approved", isAscApprovedReviewHistoryState)
   );
-  if (draft) return { versionId: draft.id, state: "editable" };
-  const attached = versions.data.find(
-    (version) =>
-      version.attributes?.state?.toUpperCase() === "READY_FOR_REVIEW",
-  );
-  if (attached) return { versionId: attached.id, state: "attached" };
-  const submitted = versions.data.find((version) => {
-    const state = version.attributes?.state?.toUpperCase();
-    return state === "WAITING_FOR_REVIEW" || state === "IN_REVIEW";
-  });
-  if (submitted) return { versionId: submitted.id, state: "submitted" };
-  const approved = versions.data.find((version) =>
-    isAscApprovedReviewHistoryState(version.attributes?.state),
-  );
-  return approved ? { versionId: approved.id, state: "approved" } : null;
 }
 
 /**
- * Reads the localized metadata attached to the current ASC review version.
+ * The state to show for a product: an update in progress lives on a review
+ * version while the parent product can still read APPROVED.
+ */
+export function ascStoreStatus(
+  parentState: string | undefined,
+  version: AscReviewVersionInspection | null,
+): string | undefined {
+  return version && version.state !== "approved"
+    ? version.storeState
+    : parentState;
+}
+
+/**
+ * Reads the localized metadata attached to the current ASC review version,
+ * and returns that version for its state.
  *
  * Product names on the parent resource are internal reference names, not the
  * customer-facing store listing. Pull-sync must read the version subresource
@@ -762,7 +779,10 @@ export async function readAscReviewListings(args: {
   kind: AscReviewKind;
   parentId: string;
   checkCancelled?: () => Promise<void>;
-}): Promise<Array<{ locale: string; title: string; description?: string }>> {
+}): Promise<{
+  listings: Array<{ locale: string; title: string; description?: string }>;
+  version: AscReviewVersionInspection | null;
+}> {
   const checkCancelled = args.checkCancelled ?? (async () => undefined);
   const current = await inspectAscReviewVersion({
     request: args.request,
@@ -770,7 +790,7 @@ export async function readAscReviewListings(args: {
     parentId: args.parentId,
     checkCancelled,
   });
-  if (!current) return [];
+  if (!current) return { listings: [], version: null };
 
   const resources = await readAllAscLocalizations({
     request: args.request,
@@ -779,7 +799,7 @@ export async function readAscReviewListings(args: {
     ),
     checkCancelled,
   });
-  return resources.flatMap((resource) => {
+  const listings = resources.flatMap((resource) => {
     const locale = resource.attributes?.locale;
     const title = resource.attributes?.name;
     if (!locale || !title) return [];
@@ -792,6 +812,7 @@ export async function readAscReviewListings(args: {
       },
     ];
   });
+  return { listings, version: current };
 }
 
 export async function ensureAscReviewVersion(args: {

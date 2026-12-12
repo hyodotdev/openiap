@@ -9,6 +9,7 @@ import {
 } from "../../../convex/products/clientPayloadHttp";
 
 import { Hono, type Context, type Next } from "hono";
+import type { FunctionArgs } from "convex/server";
 import { ConvexError } from "convex/values";
 
 import { api } from "@/convex";
@@ -40,6 +41,13 @@ const products = new Hono<{
 const MAX_PRODUCT_ID_LENGTH = 256;
 const MAX_SYNC_JOB_ID_LENGTH = 256;
 const MAX_PRODUCT_BODY_BYTES = 64 * 1024;
+// A sync scope can name every product a 2,000-row project holds.
+const MAX_SYNC_BODY_BYTES = 1024 * 1024;
+const MAX_CATALOG_BODY_BYTES = 512 * 1024;
+// Convex validates the shape; this only names it for the call.
+type CatalogProducts = FunctionArgs<
+  typeof api.products.mutation.applyCatalog
+>["products"];
 // A decoded 16 KiB text payload can expand beyond 64 KiB when JSON escaping
 // control characters. Keep the envelope bounded while allowing every payload
 // accepted by Convex to traverse the REST route.
@@ -187,6 +195,76 @@ async function handleListProducts(c: Context, apiKey: string) {
     );
   }
 }
+
+// Catalog files for MCP and API clients, registered before `/:apiKey`.
+// Applying saves to IAPKit only; POST /v1/products/sync/{platform} pushes.
+products.get(
+  "/catalog",
+  apiKeyMiddleware,
+  secretAdminApiKeyMiddleware,
+  publicApiRateLimit,
+  async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    try {
+      return c.json(
+        await client.query(api.products.query.getCatalog, {
+          apiKey: c.var.apiKey,
+        }),
+      );
+    } catch (error) {
+      return productRouteError(
+        c,
+        error,
+        "PRODUCT_CATALOG_FAILED",
+        "Product catalog read failed",
+      );
+    }
+  },
+);
+
+products.post(
+  "/catalog",
+  apiKeyMiddleware,
+  secretAdminApiKeyMiddleware,
+  publicApiRateLimit,
+  async (c) => {
+    let body: unknown;
+    try {
+      body = await readJsonBodyWithLimit(
+        c.req.raw,
+        MAX_CATALOG_BODY_BYTES,
+        "Product payload is too large",
+      );
+    } catch (error) {
+      if (error instanceof JsonBodyTooLargeError) return payloadTooLarge(c);
+      return invalidInput(c, "Body is not JSON");
+    }
+    if (!isJsonObject(body) || !Array.isArray(body.products))
+      return invalidInput(c, "products must be an array");
+    const dryRun = body.dryRun === undefined ? true : body.dryRun;
+    if (typeof dryRun !== "boolean")
+      return invalidInput(c, "dryRun must be true|false");
+    try {
+      return c.json(
+        await client.mutation(api.products.mutation.applyCatalog, {
+          apiKey: c.var.apiKey,
+          products: body.products as CatalogProducts,
+          dryRun,
+        }),
+      );
+    } catch (error) {
+      const path = argumentValidationPath(error);
+      if (path !== null)
+        return invalidInput(c, `Catalog field ${path} has an invalid value`);
+      return productRouteError(
+        c,
+        error,
+        "PRODUCT_CATALOG_FAILED",
+        "Product catalog apply failed",
+      );
+    }
+  },
+);
 
 products.get(
   "/",
@@ -766,7 +844,11 @@ products.post(
 // endpoint held the HTTP connection open for the entire sync, which
 // iOS Safari aborted on cellular / backgrounded tabs as
 // `TypeError: Load failed`.
-async function handleEnqueueProductSync(c: Context, apiKey: string) {
+async function handleEnqueueProductSync(
+  c: Context,
+  apiKey: string,
+  maxBodyBytes: number,
+) {
   const platformParam = c.req.param("platform");
   const direction = c.req.query("direction") ?? "both";
   const dryRunParam = c.req.query("dryRun");
@@ -786,12 +868,41 @@ async function handleEnqueueProductSync(c: Context, apiKey: string) {
   const dryRun = dryRunParam === "true";
   const platform: "IOS" | "Android" =
     platformParam === "ios" ? "IOS" : "Android";
+  // An optional `{ productIds, removeProductIds }` body limits a push to
+  // those products; without either it pushes every eligible row.
+  let body: unknown = {};
+  if (c.req.raw.body) {
+    try {
+      body = await readJsonBodyWithLimit(
+        c.req.raw,
+        maxBodyBytes,
+        "Product payload is too large",
+        { emptyAsObject: true },
+      );
+    } catch (error) {
+      if (error instanceof JsonBodyTooLargeError) return payloadTooLarge(c);
+      return invalidInput(c, "Body is not JSON");
+    }
+  }
+  if (!isJsonObject(body)) return invalidInput(c, "Body must be a JSON object");
+  const isIdList = (ids: unknown): ids is string[] | undefined =>
+    ids === undefined ||
+    (Array.isArray(ids) &&
+      ids.every((id) => isNonBlankString(id) && isValidProductIdLength(id)));
+  const { productIds, removeProductIds } = body;
+  if (!isIdList(productIds) || !isIdList(removeProductIds))
+    return invalidInput(
+      c,
+      "productIds and removeProductIds must be arrays of product ids",
+    );
   try {
     const result = await client.mutation(api.products.jobs.enqueueProductSync, {
       apiKey,
       platform,
       direction,
       dryRun,
+      ...(productIds ? { productIds } : {}),
+      ...(removeProductIds ? { removeProductIds } : {}),
     });
     return c.json(result, 202);
   } catch (error) {
@@ -809,10 +920,12 @@ products.post(
   apiKeyMiddleware,
   secretAdminApiKeyMiddleware,
   publicApiRateLimit,
-  (c) => handleEnqueueProductSync(c, c.var.apiKey),
+  (c) => handleEnqueueProductSync(c, c.var.apiKey, MAX_SYNC_BODY_BYTES),
 );
+// The legacy key-in-path route keeps the 64 KiB limit its guard checks, which
+// a chunked body would otherwise pass.
 products.post("/:apiKey/sync/:platform", pathApiKeyGuard, (c) =>
-  handleEnqueueProductSync(c, guardedPathApiKey(c)),
+  handleEnqueueProductSync(c, guardedPathApiKey(c), MAX_PRODUCT_BODY_BYTES),
 );
 
 // Poll the job state with bounded backoff (for example, 3s). The typical sync
@@ -1203,6 +1316,17 @@ function isInvalidPaginationCursor(error: unknown): boolean {
 
 function invalidInput(c: Context, message: string) {
   return c.json({ errors: [{ code: "INVALID_INPUT", message }] }, 400);
+}
+
+// Convex names the failing field of a shape mismatch, e.g. `.products[0].type`;
+// the path is reported as the plan reports it, `products[0].type`.
+function argumentValidationPath(error: unknown): string | null {
+  if (
+    !(error instanceof Error) ||
+    !error.message.includes("ArgumentValidationError")
+  )
+    return null;
+  return /Path: \.?(\S+)/.exec(error.message)?.[1] ?? "products";
 }
 
 function payloadTooLarge(c: Context) {

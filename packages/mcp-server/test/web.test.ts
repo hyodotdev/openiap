@@ -681,7 +681,7 @@ describe("OAuth connectors on the hosted MCP", () => {
       user_timeline: { userId: "u1" },
     };
     const names = await toolNames(handler, sessionId, READER);
-    expect(names).toHaveLength(16);
+    expect(names).toHaveLength(17);
     for (const name of names) {
       const response = await handler(
         mcpRequest(

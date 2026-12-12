@@ -14,6 +14,7 @@ vi.mock("@/convex", () => ({
       query: {
         listProducts: "listProducts",
         listProductsPage: "listProductsPage",
+        getCatalog: "getCatalog",
         listProductsWithClientPayloads: "listProductsWithClientPayloads",
         getProductClientPayload: "getProductClientPayload",
         getProductClientPayloadIfChanged: "getProductClientPayloadIfChanged",
@@ -28,6 +29,7 @@ vi.mock("@/convex", () => ({
       },
       mutation: {
         upsertProduct: "upsertProduct",
+        applyCatalog: "applyCatalog",
         setProductState: "setProductState",
         upsertProductClientPayloadWithApiKey:
           "upsertProductClientPayloadWithApiKey",
@@ -154,6 +156,202 @@ describe("productsRoutes", () => {
     for (const [, args] of mocks.mutation.mock.calls) {
       expect(args).toMatchObject({ apiKey: "openiap-kit_sk_admin" });
     }
+  });
+
+  it("reads and plans catalog files with a secret key only", async () => {
+    const app = buildApp();
+    const headers = {
+      authorization: "Bearer openiap-kit_sk_admin",
+      "content-type": "application/json",
+    };
+    const products = [{ productId: "coins_100", platforms: ["IOS"] }];
+    mocks.query.mockResolvedValueOnce({ products });
+    mocks.mutation.mockResolvedValue({ applied: false });
+
+    const read = await app.request("/products/catalog", { headers });
+    expect(read.status).toBe(200);
+    expect(await read.json()).toEqual({ products });
+    expect(mocks.query).toHaveBeenCalledWith("getCatalog", {
+      apiKey: "openiap-kit_sk_admin",
+    });
+
+    // A plan is the default; applying is explicit.
+    for (const body of [{ products }, { products, dryRun: false }]) {
+      const response = await app.request("/products/catalog", {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+      });
+      expect(response.status).toBe(200);
+    }
+    expect(mocks.mutation.mock.calls).toEqual([
+      [
+        "applyCatalog",
+        { apiKey: "openiap-kit_sk_admin", products, dryRun: true },
+      ],
+      [
+        "applyCatalog",
+        { apiKey: "openiap-kit_sk_admin", products, dryRun: false },
+      ],
+    ]);
+
+    for (const body of [
+      {},
+      { products, dryRun: "no" },
+      { products, dryRun: null },
+    ]) {
+      const invalid = await app.request("/products/catalog", {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+      });
+      expect(invalid.status).toBe(400);
+    }
+
+    mocks.mutation.mockRejectedValueOnce(
+      new Error(
+        'ArgumentValidationError: Value does not match validator.\nPath: .products[0].type\nValue: "Gem"',
+      ),
+    );
+    const mismatch = await app.request("/products/catalog", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ products }),
+    });
+    expect(mismatch.status).toBe(400);
+    expect(await mismatch.json()).toEqual({
+      errors: [
+        {
+          code: "INVALID_INPUT",
+          message: "Catalog field products[0].type has an invalid value",
+        },
+      ],
+    });
+
+    const publishable = await Promise.all([
+      app.request("/products/catalog", {
+        headers: { authorization: "Bearer openiap-kit_pk_mobile" },
+      }),
+      app.request("/products/catalog", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer openiap-kit_pk_mobile",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ products }),
+      }),
+    ]);
+    expect(publishable.map((response) => response.status)).toEqual([403, 403]);
+    expect(mocks.mutation).toHaveBeenCalledTimes(3);
+  });
+
+  it("limits a store push to the products in its body", async () => {
+    const app = buildApp();
+    const headers = {
+      authorization: "Bearer openiap-kit_sk_admin",
+      "content-type": "application/json",
+    };
+    mocks.mutation.mockResolvedValue({ jobId: "job_1", deduped: false });
+    const push = (body?: string) =>
+      app.request("/products/sync/ios?direction=push&dryRun=false", {
+        method: "POST",
+        headers,
+        ...(body === undefined ? {} : { body }),
+      });
+
+    expect(
+      (await push(JSON.stringify({ productIds: ["coins_100"] }))).status,
+    ).toBe(202);
+    expect((await push()).status).toBe(202);
+    // Older clients may send an empty body; it still means every product.
+    expect((await push("")).status).toBe(202);
+    expect(mocks.mutation.mock.calls.map(([, args]) => args)).toEqual([
+      {
+        apiKey: "openiap-kit_sk_admin",
+        platform: "IOS",
+        direction: "push",
+        dryRun: false,
+        productIds: ["coins_100"],
+      },
+      {
+        apiKey: "openiap-kit_sk_admin",
+        platform: "IOS",
+        direction: "push",
+        dryRun: false,
+      },
+      {
+        apiKey: "openiap-kit_sk_admin",
+        platform: "IOS",
+        direction: "push",
+        dryRun: false,
+      },
+    ]);
+    for (const body of [
+      "{",
+      "null",
+      JSON.stringify(["coins_100"]),
+      JSON.stringify({ productIds: [""] }),
+      JSON.stringify({ removeProductIds: "coins_100" }),
+    ])
+      expect((await push(body)).status).toBe(400);
+    expect(
+      (await push(JSON.stringify({ removeProductIds: ["old"] }))).status,
+    ).toBe(202);
+    // A scope naming every product of a full project still fits.
+    const ids = Array.from(
+      { length: 2_000 },
+      (_, i) => `p.${"x".repeat(100)}.${i}`,
+    );
+    expect((await push(JSON.stringify({ productIds: ids }))).status).toBe(202);
+    expect(mocks.mutation).toHaveBeenCalledTimes(5);
+    expect(mocks.mutation.mock.calls[3][1]).toMatchObject({
+      removeProductIds: ["old"],
+    });
+  });
+
+  it("answers catalog body and server failures without leaking details", async () => {
+    const app = buildApp();
+    const headers = {
+      authorization: "Bearer openiap-kit_sk_admin",
+      "content-type": "application/json",
+    };
+    const post = (body: string) =>
+      app.request("/products/catalog", { method: "POST", headers, body });
+
+    const notJson = await post("{");
+    expect(notJson.status).toBe(400);
+    expect(await notJson.json()).toEqual({
+      errors: [{ code: "INVALID_INPUT", message: "Body is not JSON" }],
+    });
+    const tooLarge = await post(
+      JSON.stringify({ products: [], pad: "x".repeat(600 * 1024) }),
+    );
+    expect(tooLarge.status).toBe(413);
+    expect(mocks.mutation).not.toHaveBeenCalled();
+
+    // Anything but a shape mismatch is a generic 500.
+    mocks.mutation.mockRejectedValueOnce(new Error("database unavailable"));
+    const failed = await post(JSON.stringify({ products: [] }));
+    expect(failed.status).toBe(500);
+    expect(await failed.json()).toEqual({
+      errors: [
+        {
+          code: "PRODUCT_CATALOG_FAILED",
+          message: "Product catalog apply failed",
+        },
+      ],
+    });
+    mocks.query.mockRejectedValueOnce(new Error("database unavailable"));
+    const read = await app.request("/products/catalog", { headers });
+    expect(read.status).toBe(500);
+    expect(await read.json()).toEqual({
+      errors: [
+        {
+          code: "PRODUCT_CATALOG_FAILED",
+          message: "Product catalog read failed",
+        },
+      ],
+    });
   });
 
   it("returns 403 before any catalog admin access with a publishable key", async () => {
@@ -709,6 +907,28 @@ describe("productsRoutes", () => {
     expect(mocks.mutation).not.toHaveBeenCalled();
   });
 
+  it("keeps the legacy sync route at 64 KiB for a chunked body", async () => {
+    const app = buildApp();
+    const chunk = new TextEncoder().encode(
+      JSON.stringify({ productIds: ["x".repeat(70 * 1024)] }),
+    );
+    const response = await app.request(
+      "/products/key/sync/ios?direction=push",
+      {
+        method: "POST",
+        body: new ReadableStream({
+          start(controller) {
+            controller.enqueue(chunk);
+            controller.close();
+          },
+        }),
+        duplex: "half",
+      } as RequestInit,
+    );
+    expect(response.status).toBe(413);
+    expect(mocks.mutation).not.toHaveBeenCalled();
+  });
+
   it("rejects invalid sync query params before calling Convex", async () => {
     const app = buildApp();
     const cases = [
@@ -1101,6 +1321,8 @@ describe("productsRoutes", () => {
     mocks.mutation.mockResolvedValue({ ok: true });
     const routes: Array<[string, string]> = [
       ["POST", "/products"],
+      ["GET", "/products/catalog"],
+      ["POST", "/products/catalog"],
       ["POST", "/products/state"],
       ["POST", "/products/sync/ios"],
       ["GET", "/products/sync/jobs/job_1"],

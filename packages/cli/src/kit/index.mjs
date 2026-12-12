@@ -7,7 +7,7 @@ import { kitClient, KitError } from "./client.mjs";
 import { normalizeOrigin, saveSession, removeSession } from "./session.mjs";
 import { localCommands } from "./local-commands.mjs";
 import { uploadFile } from "./upload.mjs";
-import { commandSchema } from "./schema.mjs";
+import { commandSchema, schemaErrors } from "./schema.mjs";
 import { requiresConfirmation } from "./effects.mjs";
 import { redactStoreEvidence } from "./output.mjs";
 import {
@@ -15,7 +15,16 @@ import {
   renderSetupGuide,
   simulatePurchaseSteps,
 } from "./guides.mjs";
-import { readLocalFile } from "./files.mjs";
+import { readLocalFile, readStdin } from "./files.mjs";
+import { waitForSyncJob } from "./sync.mjs";
+import {
+  applyCatalog,
+  catalogPrompt,
+  readCatalog,
+  renderCatalogApply,
+  renderCatalogErrors,
+  renderCatalogStatus,
+} from "./catalog.mjs";
 
 const operations = [
   ...JSON.parse(
@@ -54,6 +63,7 @@ const values = new Set([
   "credential-file",
   "path",
   "output",
+  "push-pending",
 ]);
 const kebab = (name) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 const camel = (name) => name.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
@@ -166,7 +176,7 @@ export function kitHelp(operation) {
 async function readInput(file) {
   const text =
     file === "-"
-      ? await readStdin()
+      ? await readStdin(512 * 1024)
       : (await readLocalFile(file, 512 * 1024)).toString("utf8");
   if (Buffer.byteLength(text) > 512 * 1024)
     throw new KitError(
@@ -184,15 +194,11 @@ async function readInput(file) {
   return input;
 }
 
-async function readStdin() {
-  process.stdin.setEncoding("utf8");
-  let text = "";
-  for await (const chunk of process.stdin) {
-    text += chunk;
-    if (Buffer.byteLength(text) > 512 * 1024)
-      throw new KitError("INPUT_TOO_LARGE", "Input must be at most 512 KiB.");
-  }
-  return text;
+// `catalog save` takes the file `catalog pull` writes; the screenshot and store
+// pushes belong to `catalog apply`.
+async function catalogBody(file) {
+  const { project, products } = await readCatalog(file);
+  return { ...(project ? { projectId: project } : {}), products };
 }
 
 function openBrowser(url) {
@@ -253,35 +259,6 @@ async function login(client, origin, args, options) {
   );
 }
 
-function matchesSchema(value, schema) {
-  if (Object.hasOwn(schema, "const")) return value === schema.const;
-  if (schema.anyOf)
-    return schema.anyOf.some((option) => matchesSchema(value, option));
-  if (schema.type === "array")
-    return (
-      Array.isArray(value) &&
-      value.every((item) => matchesSchema(item, schema.items))
-    );
-  if (schema.type === "object") {
-    if (typeof value !== "object" || value === null || Array.isArray(value))
-      return false;
-    if (schema.required?.some((key) => !Object.hasOwn(value, key)))
-      return false;
-    return Object.entries(value).every(([key, item]) => {
-      const field = Object.hasOwn(schema.properties ?? {}, key)
-        ? schema.properties[key]
-        : schema.additionalProperties;
-      return field === undefined || field === true
-        ? true
-        : field !== false && matchesSchema(item, field);
-    });
-  }
-  if (schema.type === "null") return value === null;
-  if (schema.type === "number")
-    return typeof value === "number" && Number.isFinite(value);
-  return !schema.type || typeof value === schema.type;
-}
-
 function validate(operation, args) {
   const schema = commandSchema(operation).inputSchema;
   for (const name of schema.required) {
@@ -299,7 +276,7 @@ function validate(operation, args) {
       : undefined;
     if (!field)
       throw new KitError("INVALID_INPUT", `Unknown input field: ${key}`);
-    if (!matchesSchema(args[key], field)) {
+    if (schemaErrors(args[key], field, key).length) {
       const expected = field.anyOf?.every((option) =>
         Object.hasOwn(option, "const"),
       )
@@ -350,19 +327,30 @@ export async function runKit(argv) {
         "Use openiap kit --help to find a command.",
       );
     const { args: flags, options } = parse(argv.slice(words.length), operation);
+    // Catalog commands read a catalog file; elsewhere --file is the JSON body.
     let args = {
-      ...(options.file ? await readInput(options.file) : {}),
+      ...(options.file && command === "catalog save"
+        ? await catalogBody(options.file)
+        : options.file && command !== "catalog apply"
+          ? await readInput(options.file)
+          : {}),
       ...flags,
     };
+    if (options.pushPending && command !== "catalog apply")
+      throw new KitError(
+        "INVALID_INPUT",
+        "--push-pending is supported by catalog apply.",
+      );
     if (options.wait && command !== "sync products")
       throw new KitError(
         "INVALID_INPUT",
         "--wait is supported by sync products.",
       );
-    if ((options.apply || options.dryRun) && command !== "sync products")
+    const previews = operation?.effect === "sync" && operation.kind !== "local";
+    if ((options.apply || options.dryRun) && !previews)
       throw new KitError(
         "INVALID_INPUT",
-        "--apply and --dry-run are supported by sync products.",
+        "--apply and --dry-run are supported by sync products and catalog save.",
       );
     const timeout = Number(options.timeout ?? 120);
     if (!Number.isFinite(timeout) || timeout <= 0)
@@ -406,7 +394,7 @@ export async function runKit(argv) {
           cursor: options.cursor ?? null,
         };
       }
-      if (command === "sync products") {
+      if (previews) {
         args.dryRun = !options.apply;
         if (options.apply && options.dryRun)
           throw new KitError("INVALID_INPUT", "Choose --apply or --dry-run.");
@@ -437,6 +425,18 @@ export async function runKit(argv) {
           );
         data = await client.run(command, args, options.yes === true);
       }
+      if (command === "catalog save" && data.errors.length)
+        throw new KitError(
+          "INVALID_CATALOG",
+          `The catalog has ${data.errors.length} problem${data.errors.length === 1 ? "" : "s"}; nothing was saved.`,
+          { details: { errors: data.errors } },
+        );
+      if (command === "catalog save" && args.dryRun === false && !data.applied)
+        throw new KitError("NOT_APPLIED", "The catalog was not saved.");
+      if (command === "catalog pull") {
+        process.stderr.write(renderCatalogStatus(data.status));
+        data = { project: args.projectId, products: data.products };
+      }
       if (data?.success === false)
         throw new KitError(
           data.code ?? "OPERATION_FAILED",
@@ -449,21 +449,12 @@ export async function runKit(argv) {
             "INVALID_RESPONSE",
             "The sync response did not contain a job ID.",
           );
-        const deadline = Date.now() + timeout * 1000;
-        do {
-          data = await client.run("sync status", {
-            projectId: args.projectId,
-            jobId: id,
-          });
-          if (["succeeded", "failed", "cancelled"].includes(data.status)) break;
-          await delay(2000);
-        } while (Date.now() < deadline);
-        if (!["succeeded", "failed", "cancelled"].includes(data.status))
-          throw new KitError(
-            "WAIT_TIMEOUT",
-            `Job ${id} is still running. Use sync status.`,
-            { jobId: id },
-          );
+        data = await waitForSyncJob(
+          client,
+          args.projectId,
+          id,
+          Date.now() + timeout * 1000,
+        );
         const failuresCount = Math.max(
           data.progress?.failuresCount ?? 0,
           data.result?.failures?.length ?? 0,
@@ -500,8 +491,16 @@ export async function runKit(argv) {
         );
       }
     }
+    const text =
+      json || output
+        ? undefined
+        : command === "catalog prompt"
+          ? data.prompt
+          : command === "catalog apply"
+            ? renderCatalogApply(data)
+            : undefined;
     process.stdout.write(
-      `${JSON.stringify(json ? { ok: true, data } : data, null, 2)}\n`,
+      text ?? `${JSON.stringify(json ? { ok: true, data } : data, null, 2)}\n`,
     );
   } catch (error) {
     const code = error.code ?? "CLI_ERROR";
@@ -518,7 +517,12 @@ export async function runKit(argv) {
       },
     };
     if (json) process.stdout.write(`${JSON.stringify(result)}\n`);
-    else process.stderr.write(`${code}: ${message}\n`);
+    else {
+      if (error.summary) process.stdout.write(error.summary);
+      process.stderr.write(`${code}: ${message}\n`);
+      if (Array.isArray(error.details?.errors) && !error.summary)
+        process.stderr.write(`${renderCatalogErrors(error.details.errors)}\n`);
+    }
     process.exitCode = [
       "UNAUTHENTICATED",
       "SESSION_EXPIRED",
@@ -541,6 +545,8 @@ export async function runKit(argv) {
 
 async function runLocal(command, client, origin, args, options) {
   if (command === "health") return client.health();
+  if (command === "catalog prompt") return catalogPrompt();
+  if (command === "catalog apply") return applyCatalog(client, args, options);
   if (command === "setup") {
     if (!SETUP_FRAMEWORKS.includes(args.framework))
       throw new KitError(
