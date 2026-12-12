@@ -3,12 +3,12 @@
   "short_name": "OpenIAP",
   "icons": [
     {
-      "src": "/icon-192.webp?v=6c551ade",
+      "src": "/icon-192.webp?v=77eaade3",
       "sizes": "192x192",
       "type": "image/webp"
     },
     {
-      "src": "/icon-512.webp?v=6c551ade",
+      "src": "/icon-512.webp?v=77eaade3",
       "sizes": "512x512",
       "type": "image/webp"
     }
