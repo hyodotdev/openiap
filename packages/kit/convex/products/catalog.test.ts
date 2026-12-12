@@ -9,11 +9,13 @@ import {
   planCatalog,
   type CatalogProduct,
 } from "./catalog";
+import { getActiveSyncJob as registeredGetActiveSyncJob } from "./jobs";
 import { applyCatalog as registeredApplyCatalog } from "./mutation";
 import { getCatalog as registeredGetCatalog } from "./query";
 
 const applyCatalog = testableFunction(registeredApplyCatalog);
 const getCatalog = testableFunction(registeredGetCatalog);
+const getActiveSyncJob = testableFunction(registeredGetActiveSyncJob);
 const PROJECT = "projects_1" as Id<"projects">;
 
 const monthly: CatalogProduct = {
@@ -428,6 +430,26 @@ describe("planCatalog", () => {
     ]);
   });
 
+  it("keeps a product split when a store locale has no ASC shortcode", () => {
+    const rows = ["Android", "IOS"].map((platform) =>
+      row({
+        _id: `products_${platform}` as Id<"products">,
+        productId: "coins",
+        platform: platform as "IOS" | "Android",
+        type: "Consumable",
+        title: "Coins",
+        localizations: [
+          { locale: "es-419", title: "Monedas" },
+          { locale: "de-DE", title: "Münzen" },
+        ],
+      }),
+    );
+    // Same listings, compared with their locales sorted, so they merge.
+    expect(exportCatalog(rows).map((p) => p.platforms)).toEqual([
+      ["Android", "IOS"],
+    ]);
+  });
+
   it("exports only complete price pairs", () => {
     const priced = (fields: Partial<Doc<"products">>) =>
       exportCatalog([
@@ -577,6 +599,89 @@ describe("planCatalog", () => {
         message: "coins.100 is listed twice for Android.",
       }),
     ]);
+  });
+});
+
+describe("planCatalog input checks", () => {
+  const consumable: CatalogProduct = {
+    productId: "coins",
+    platforms: ["Android"],
+    type: "Consumable",
+    title: "Coins",
+    priceAmountMicros: 990_000,
+    currency: "USD",
+  };
+  const paths = (products: CatalogProduct[], rows: Doc<"products">[] = []) =>
+    planCatalog(products, rows).errors.map((e) => e.path);
+
+  it("rejects an empty or oversized catalog", () => {
+    expect(paths([])).toEqual(["products"]);
+    const many = Array.from({ length: 2_001 }, (_, i) => ({
+      ...consumable,
+      productId: `coins.${i}`,
+    }));
+    expect(paths(many)).toContain("products");
+  });
+
+  it("names each malformed field", () => {
+    expect(
+      paths([
+        { ...consumable, platforms: ["Android", "Android"] },
+        {
+          ...consumable,
+          productId: "a",
+          type: "Subscription",
+          billingPeriod: "P1M",
+          regions: ["US"],
+        },
+        { ...consumable, productId: "b", currency: undefined },
+        { ...consumable, productId: "c", currency: "usd" },
+        { ...consumable, productId: "d", title: "   " },
+        {
+          ...consumable,
+          productId: "e",
+          platforms: ["IOS"],
+          title: "x".repeat(31),
+        },
+        { ...consumable, productId: "f", description: "x".repeat(201) },
+        { ...consumable, productId: "g", regions: ["ZZ"] },
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        "products[0].platforms",
+        "products[1].regions",
+        "products[2].currency",
+        "products[3].currency",
+        "products[4].title",
+        "products[5].title",
+        "products[6].description",
+        "products[7].regions",
+      ]),
+    );
+  });
+
+  it("compares against stored locales a store wrote that do not normalize", () => {
+    // Play accepts "es-419", which no ASC shortcode matches.
+    const stored = row({
+      productId: "coins",
+      platform: "IOS",
+      type: "Consumable",
+      title: "Coins",
+      priceAmountMicros: 990_000,
+      currency: "USD",
+      localizations: [{ locale: "es-419", title: "Monedas" }],
+    });
+    const plan = planCatalog(
+      [
+        {
+          ...consumable,
+          platforms: ["IOS"],
+          localizations: [{ locale: "ja", title: "コイン" }],
+        },
+      ],
+      [stored],
+    );
+    expect(plan.rows[0].change.fields).toEqual(["localizations"]);
   });
 });
 
@@ -802,6 +907,29 @@ describe("applyCatalog", () => {
     expect(db.rows("products")).toHaveLength(1);
   });
 
+  it("refuses a project past the row limit, for plans and pulls", async () => {
+    const { db, ctx } = setup();
+    for (let i = 0; i < MAX_CATALOG_PROJECT_ROWS; i++)
+      db.seed("products", {
+        projectId: PROJECT,
+        productId: `p${i}`,
+        platform: "Android",
+        type: "Consumable",
+        title: "P",
+        state: "Active",
+        updatedAt: 0,
+      });
+    await expect(
+      applyCatalog._handler(ctx as never, {
+        projectId: PROJECT,
+        products: [coins],
+      }),
+    ).rejects.toThrow(/more than 2000 products/);
+    await expect(
+      getCatalog._handler(ctx as never, { projectId: PROJECT }),
+    ).rejects.toThrow(/more than 2000 products/);
+  });
+
   it("refuses viewers", async () => {
     const db = new MemoryDb();
     seedProject(db, "viewer");
@@ -840,5 +968,28 @@ describe("applyCatalog", () => {
         title: "Legacy",
       },
     ]);
+  });
+});
+
+describe("sync job reads", () => {
+  it("keep a push scope out of the published job shape", async () => {
+    const db = new MemoryDb();
+    seedProject(db, "member");
+    db.seed("productSyncJobs", {
+      projectId: PROJECT,
+      platform: "IOS",
+      direction: "push",
+      dryRun: false,
+      scope: { productIds: ["a"], removeProductIds: [] },
+      status: "queued",
+      progress: { phase: "queued" },
+      createdAt: 1,
+    });
+    const job = await getActiveSyncJob._handler(memoryCtx(db, "users_1"), {
+      projectId: PROJECT,
+      platform: "IOS",
+    });
+    expect(job).toMatchObject({ status: "queued", direction: "push" });
+    expect(job).not.toHaveProperty("scope");
   });
 });
