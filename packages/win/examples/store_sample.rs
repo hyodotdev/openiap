@@ -16,7 +16,7 @@ mod sample {
     use std::thread;
 
     use openiap_microsoft_store::store::MicrosoftStore;
-    use openiap_microsoft_store::CommerceError;
+    use openiap_microsoft_store::PurchaseError;
     use windows::core::{w, Result, HSTRING, PCWSTR};
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
     use windows::Win32::Graphics::Gdi::{GetStockObject, DEFAULT_GUI_FONT};
@@ -65,7 +65,7 @@ mod sample {
         }
     }
 
-    fn describe(error: &CommerceError) -> String {
+    fn describe(error: &PurchaseError) -> String {
         format!("  error {error}")
     }
 

@@ -6,7 +6,7 @@ import type {
   VerifyPurchaseWithProviderResult,
 } from "@hyodotdev/openiap-client-protocol";
 
-import { CommerceError } from "./types.ts";
+import { PurchaseError } from "./types.ts";
 
 const DEFAULT_IAPKIT_ORIGIN = "https://kit.openiap.dev";
 const STATES = new Set<IapkitPurchaseState>([
@@ -34,7 +34,7 @@ export async function verifyPurchaseWithProvider(
 ): Promise<VerifyPurchaseWithProviderResult> {
   const iapkit = props.iapkit;
   if (props.provider !== "iapkit" || !iapkit) {
-    throw new CommerceError("developer-error", "iapkit options are required");
+    throw new PurchaseError("developer-error", "iapkit options are required");
   }
   const [store, body] = requestBody(iapkit);
   const endpoint = verifyEndpoint(iapkit.baseUrl);
@@ -53,11 +53,11 @@ export async function verifyPurchaseWithProvider(
       },
     );
   } catch (error) {
-    throw new CommerceError("network-error", String(error));
+    throw new PurchaseError("network-error", String(error));
   }
   const parsed: unknown = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new CommerceError(
+    throw new PurchaseError(
       "purchase-verification-failed",
       iapkitError(parsed).message ?? `HTTP ${response.status}`,
     );
@@ -71,7 +71,7 @@ export function publishableKey(
 ): string | undefined {
   const key = apiKey?.trim();
   if (key?.startsWith("openiap-kit_sk_")) {
-    throw new CommerceError(
+    throw new PurchaseError(
       "developer-error",
       "an openiap-kit_sk_ secret key must not reach the app; use an openiap-kit_pk_ publishable key",
     );
@@ -92,7 +92,7 @@ function requestBody(
     iapkit.amazon ||
     iapkit.horizon
   ) {
-    throw new CommerceError(
+    throw new PurchaseError(
       "developer-error",
       "IAPKit verification here needs exactly one stripe, paddle, or microsoft payload",
     );
@@ -103,9 +103,15 @@ function requestBody(
     : {};
   const fields =
     store === "stripe"
-      ? { checkoutSessionId: iapkit.stripe?.checkoutSessionId }
+      ? {
+          checkoutSessionId: iapkit.stripe?.checkoutSessionId,
+          expectedProductId: iapkit.stripe?.expectedProductId,
+        }
       : store === "paddle"
-        ? { transactionId: iapkit.paddle?.transactionId }
+        ? {
+            transactionId: iapkit.paddle?.transactionId,
+            expectedProductId: iapkit.paddle?.expectedProductId,
+          }
         : iapkit.microsoft;
   // IAPKit's REST body leaves out a field rather than sending null.
   const present = Object.entries({ ...fields }).filter(
@@ -132,7 +138,7 @@ function verifyEndpoint(baseUrl: string | null | undefined): string {
     url.pathname !== "/" ||
     url.href.replace(/\/$/, "") !== origin
   ) {
-    throw new CommerceError(
+    throw new PurchaseError(
       "developer-error",
       "IAPKit baseUrl must be a valid HTTP(S) origin",
     );
@@ -146,7 +152,7 @@ function readResult(
 ): RequestVerifyPurchaseWithIapkitResult {
   const body = (parsed ?? {}) as Record<string, unknown>;
   if (Array.isArray(body.errors) && body.errors.length > 0) {
-    throw new CommerceError(
+    throw new PurchaseError(
       "purchase-verification-failed",
       iapkitError(body).message ?? "IAPKit verification failed",
     );
@@ -157,7 +163,7 @@ function readResult(
     body.store !== store ||
     (body.productId != null && typeof body.productId !== "string")
   ) {
-    throw new CommerceError(
+    throw new PurchaseError(
       "purchase-verification-failed",
       "IAPKit returned a malformed verification response",
     );

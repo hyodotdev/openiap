@@ -1156,7 +1156,7 @@ describe("consumables and subscriptions", () => {
     ] as const) {
       const result = await asOther("POST", path, body);
       expect([path, result.status]).toEqual([path, 404]);
-      expect(result.json.code).toBe("item-unavailable");
+      expect(result.json.code).toBe("item-not-owned");
     }
     expect(
       (await asOther("GET", `/v1/purchase-attempts/${id}`)).json.code,
@@ -1268,7 +1268,7 @@ describe("consumables and subscriptions", () => {
   it("renews now in the sandbox: next period, then the scheduled plan, then a cancelled subscription ends", async () => {
     const context = setup();
     const renew = () => context.call("POST", "/v1/subscriptions/renew-now");
-    expect((await renew()).json.code).toBe("item-unavailable");
+    expect((await renew()).json.code).toBe("item-not-owned");
     await paid(context, YEARLY.id);
     const [before] = await list(context, "/v1/subscriptions");
 
@@ -1321,7 +1321,7 @@ describe("consumables and subscriptions", () => {
       context.call("POST", "/v1/subscriptions/manage", {
         body: JSON.stringify({ returnUrl }),
       });
-    expect((await manage()).json.code).toBe("item-unavailable");
+    expect((await manage()).json.code).toBe("item-not-owned");
     await paid(context, MONTHLY.id);
     expect((await manage()).json).toEqual({
       url: "https://billing.example/cus_account-a",

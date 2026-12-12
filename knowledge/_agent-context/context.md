@@ -1,7 +1,7 @@
 # OpenIAP Project Context
 
 > **Auto-generated shared context for AI assistants**
-> Last updated: 2026-12-07T07:49:35.421Z
+> Last updated: 2026-12-12T07:43:40.649Z
 >
 > Canonical file: `knowledge/_agent-context/context.md`
 
@@ -140,6 +140,28 @@ provides (Google Play, Amazon Appstore, Horizon). Rules:
   (`RequestVerifyPurchaseWithIapkitAmazonProps.userId`).
 - Where react-native-iap defined a legacy name for the same datum, keep that
   exact name (`userIdAmazon`) so migration stays mechanical.
+
+### Web and Windows Suffixes
+
+Client Protocol 2.0.0 adds two platforms with the same rules: `Web` for the
+hosted checkout (`ProductWeb`, `PurchaseWeb`, `isFinishedWeb`,
+`ActiveSubscription.expirationDateWeb`) and `Windows` for the Microsoft Store
+(`ProductWindows`, `PurchaseWindows`, `storeProductIdWindows`,
+`ActiveSubscription.expirationDateWindows`).
+
+- A field of a cross-platform type that only the web or Windows fills takes
+  the suffix, as `…IOS` and `…Android` do.
+- A field of a `Web` or `Windows` type takes the suffix too when the type
+  extends a shared interface (`PurchaseCommon`, `ProductCommon`), so the field
+  stays apart from the other platforms' fields in generated code.
+- Store-scoped verification inputs are named for the store, not the platform:
+  `RequestVerifyPurchaseWithIapkitStripeProps`, `…PaddleProps`,
+  `…MicrosoftProps`, with plain fields inside.
+- The web and Windows packages (`packages/web`, `packages/win`) are not
+  single-platform SDKs for those names: their client methods keep the
+  generated operation names (`fetchProducts`, `finishTransaction`), and
+  methods that exist only there (`changeSubscription`, `setAutoRenew`) need
+  no suffix because no other package has them.
 
 ### Type vs Field Suffix
 

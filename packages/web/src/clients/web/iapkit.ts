@@ -5,7 +5,7 @@ import {
   publishableKey,
   verifyPurchaseWithProvider,
 } from "../../core/iapkit-verification.ts";
-import { CommerceError } from "../../core/types.ts";
+import { PurchaseError } from "../../core/types.ts";
 import type { ShellBridge } from "./shell-bridge.ts";
 
 // Purchase verification with IAPKit from the app, as the framework examples' "Receipt verification" setting does.
@@ -41,13 +41,13 @@ export type IapkitEvidence = Pick<
 /** Tauri's debug-build answer for a command a shell does not declare; both example shells declare iapkit_config. */
 export function isMissingCommand(error: unknown): boolean {
   return (
-    error instanceof CommerceError &&
+    error instanceof PurchaseError &&
     /\bcommand\b.*\bnot found\b/i.test(error.message)
   );
 }
 
 function describe(error: unknown): string {
-  return error instanceof CommerceError
+  return error instanceof PurchaseError
     ? `${error.code}: ${error.message}`
     : String(error);
 }
@@ -124,7 +124,7 @@ export async function microsoftServiceTickets(
 ): Promise<{ collectionsTicket: string; purchaseTicket: string }> {
   const apiKey = publishableKey(config.apiKey);
   if (!apiKey)
-    throw new CommerceError("developer-error", "no IAPKit API key is set");
+    throw new PurchaseError("developer-error", "no IAPKit API key is set");
   const response = await fetch(
     `${originOf(method, config)}/v1/microsoft/service-tickets`,
     {
@@ -132,12 +132,12 @@ export async function microsoftServiceTickets(
       headers: { authorization: `Bearer ${apiKey}` },
     },
   ).catch((error: unknown) => {
-    throw new CommerceError("network-error", String(error));
+    throw new PurchaseError("network-error", String(error));
   });
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const { code, message = `HTTP ${response.status}` } = iapkitError(body);
-    throw new CommerceError(
+    throw new PurchaseError(
       "purchase-verification-failed",
       `IAPKit issued no Microsoft Store service tickets: ${code ? `${code}: ${message}` : message}`,
     );
@@ -155,7 +155,7 @@ export async function microsoftServiceTickets(
       ? tickets.purchaseTicket.trim()
       : "";
   if (!collectionsTicket || !purchaseTicket) {
-    throw new CommerceError(
+    throw new PurchaseError(
       "purchase-verification-failed",
       "IAPKit answered without both Microsoft Store service tickets",
     );
@@ -188,7 +188,7 @@ export async function verifyWithIapkit(
     },
   });
   if (!iapkit) {
-    throw new CommerceError(
+    throw new PurchaseError(
       "purchase-verification-failed",
       "IAPKit returned no verification result",
     );
@@ -196,7 +196,7 @@ export async function verifyWithIapkit(
   // A Microsoft subscription is listed only in recurrences, so IAPKit matches it on the Store ID sent here and names no product.
   const matchedOnStoreId = store === "microsoft" && iapkit.productId == null;
   if (!matchedOnStoreId && iapkit.productId !== expected.productId) {
-    throw new CommerceError(
+    throw new PurchaseError(
       "purchase-verification-failed",
       `IAPKit verified product ${iapkit.productId ?? "(none)"}, expected ${expected.productId}`,
     );
@@ -207,7 +207,7 @@ export async function verifyWithIapkit(
       ? "ready-to-consume"
       : "entitled";
   if (!iapkit.isValid || iapkit.state !== grantState) {
-    throw new CommerceError(
+    throw new PurchaseError(
       "purchase-verification-failed",
       `IAPKit state ${iapkit.state} cannot grant this ${store} purchase`,
     );

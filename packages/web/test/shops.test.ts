@@ -168,7 +168,7 @@ describe("Microsoft Store shop", () => {
     ).toEqual([consumable.id]);
   });
 
-  it("treats item-unavailable from the Store as fulfilled only when the tracking id was sent before", async () => {
+  it("treats item-not-owned from the Store as fulfilled only when the tracking id was sent before", async () => {
     const refusals: unknown[] = [];
     const shell = fakeShell(
       store([], [], () => {
@@ -178,7 +178,7 @@ describe("Microsoft Store shop", () => {
     );
     const shop = await openShop("unused");
     const alreadyFulfilled = {
-      code: "item-unavailable",
+      code: "item-not-owned",
       message: "the Store already fulfilled this tracking id",
     };
 
@@ -186,7 +186,7 @@ describe("Microsoft Store shop", () => {
     const first = await bought(shop, BULBS);
     refusals.push(alreadyFulfilled);
     await expect(shop.finish(first)).rejects.toMatchObject({
-      code: "item-unavailable",
+      code: "item-not-owned",
     });
 
     // A retry that the Store refuses as already fulfilled means an earlier try got through.

@@ -1,4 +1,4 @@
-import { CommerceError, isCommerceErrorCode } from "../../core/types.ts";
+import { PurchaseError, isPurchaseErrorCode } from "../../core/types.ts";
 
 // Bridge to the Tauri example apps (packages/win/Example, packages/linux/Example); absent in a plain browser.
 
@@ -32,19 +32,19 @@ function hresultHex(hresult: unknown): string | null {
 }
 
 /** Turns a Rust `BridgeError { code, message, hresult? }` into the page's error type; Tauri's own refusals are strings. */
-export function toCommerceError(error: unknown): CommerceError {
+export function toPurchaseError(error: unknown): PurchaseError {
   if (typeof error === "object" && error !== null) {
     const code: unknown = Reflect.get(error, "code");
     const message: unknown = Reflect.get(error, "message");
     const hresult = hresultHex(Reflect.get(error, "hresult"));
     if (typeof message === "string") {
       const text = hresult ? `${message} (HRESULT ${hresult})` : message;
-      if (isCommerceErrorCode(code)) return new CommerceError(code, text);
+      if (isPurchaseErrorCode(code)) return new PurchaseError(code, text);
       if (typeof code === "string")
-        return new CommerceError("service-error", `${code}: ${text}`);
+        return new PurchaseError("service-error", `${code}: ${text}`);
     }
   }
-  return new CommerceError("service-error", String(error));
+  return new PurchaseError("service-error", String(error));
 }
 
 export class ShellBridge {
@@ -64,7 +64,7 @@ export class ShellBridge {
     try {
       return await this.#tauri.core.invoke<T>(command, args);
     } catch (error) {
-      throw toCommerceError(error);
+      throw toPurchaseError(error);
     }
   }
 

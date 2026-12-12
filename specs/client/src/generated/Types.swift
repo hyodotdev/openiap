@@ -1248,6 +1248,9 @@ public struct ActiveSubscription: Codable {
     public var renewalInfoIOS: RenewalInfoIOS? = nil
     /// Unix timestamp in milliseconds since January 1, 1970 UTC.
     public var transactionDate: Double
+    /// The transaction id of the purchase behind the subscription. The Microsoft
+    /// Store issues no transaction id, so a Windows subscription carries the id of
+    /// its `PurchaseWindows`, the license's Store ID.
     public var transactionId: String
     /// Whether the subscription renews at expirationDateWeb; false once it is set to cancel. Hosted checkout only.
     /// Available in Client Protocol 2.0.0.
@@ -4478,27 +4481,27 @@ public struct RequestVerifyPurchaseWithIapkitHorizonProps: Codable {
 
 /// Available in Client Protocol 2.0.0.
 /// Verifies a Microsoft Store add-on through the Microsoft Store collection and purchase services.
-/// IAPKit requires `storeProductId` and `collectionsKey`, and `purchaseKey` for a subscription.
+/// `purchaseKey` is required for a subscription.
 /// The app makes the keys on the device: it gets service tickets from IAPKit's
 /// `POST /v1/microsoft/service-tickets` and turns them into keys with the Windows
 /// example's `store_id_keys`. IAPKit verifies durables, subscriptions, and
 /// developer-managed consumables, which stay `ready-to-consume` until fulfilled;
 /// it does not support Store-managed consumables.
 public struct RequestVerifyPurchaseWithIapkitMicrosoftProps: Codable {
-    /// Microsoft Store ID key from `StoreContext.GetCustomerCollectionsIdAsync`. Required by IAPKit.
-    public var collectionsKey: String?
+    /// Microsoft Store ID key from `StoreContext.GetCustomerCollectionsIdAsync`.
+    public var collectionsKey: String
     /// The add-on's product id as set in Partner Center.
     public var productId: String
-    /// Microsoft Store ID key from `StoreContext.GetCustomerPurchaseIdAsync`. Required by IAPKit for a subscription.
+    /// Microsoft Store ID key from `StoreContext.GetCustomerPurchaseIdAsync`. Required for a subscription.
     public var purchaseKey: String?
-    /// The add-on's 12-character Store ID, which the Store's collection and subscription services report instead of the product id. Required by IAPKit.
-    public var storeProductId: String?
+    /// The add-on's 12-character Store ID, which the Store's collection and subscription services report instead of the product id.
+    public var storeProductId: String
 
     public init(
-        collectionsKey: String? = nil,
+        collectionsKey: String,
         productId: String,
         purchaseKey: String? = nil,
-        storeProductId: String? = nil
+        storeProductId: String
     ) {
         self.collectionsKey = collectionsKey
         self.productId = productId
@@ -4510,12 +4513,16 @@ public struct RequestVerifyPurchaseWithIapkitMicrosoftProps: Codable {
 /// Available in Client Protocol 2.0.0.
 /// Verifies a hosted-checkout purchase paid through Paddle.
 public struct RequestVerifyPurchaseWithIapkitPaddleProps: Codable {
+    /// Optional product id that must match the product the transaction paid for, as for Amazon: `PurchaseWeb.productId`.
+    public var expectedProductId: String?
     /// The Paddle transaction id (`txn_…`) that paid the purchase: `PurchaseWeb.purchaseToken`.
     public var transactionId: String
 
     public init(
+        expectedProductId: String? = nil,
         transactionId: String
     ) {
+        self.expectedProductId = expectedProductId
         self.transactionId = transactionId
     }
 }
@@ -4591,11 +4598,15 @@ public struct RequestVerifyPurchaseWithIapkitProps: Codable {
 public struct RequestVerifyPurchaseWithIapkitStripeProps: Codable {
     /// The Stripe Checkout Session id (`cs_…`) the purchase was paid in: `PurchaseWeb.purchaseToken`.
     public var checkoutSessionId: String
+    /// Optional product id that must match the product the session paid for, as for Amazon: `PurchaseWeb.productId`.
+    public var expectedProductId: String?
 
     public init(
-        checkoutSessionId: String
+        checkoutSessionId: String,
+        expectedProductId: String? = nil
     ) {
         self.checkoutSessionId = checkoutSessionId
+        self.expectedProductId = expectedProductId
     }
 }
 

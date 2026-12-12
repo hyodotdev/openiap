@@ -1,5 +1,5 @@
 import type { ProductKind } from "../../core/example-flows.ts";
-import { CommerceError } from "../../core/types.ts";
+import { PurchaseError } from "../../core/types.ts";
 import {
   METHOD_LABEL,
   microsoftServiceTickets,
@@ -35,16 +35,16 @@ export type Settled =
   | { finished: false; message: string };
 
 export function errorText(error: unknown): string {
-  return error instanceof CommerceError
+  return error instanceof PurchaseError
     ? `${error.code}: ${error.message}`
     : String(error);
 }
 
 export function isCode(
   error: unknown,
-  code: CommerceError["code"],
-): error is CommerceError {
-  return error instanceof CommerceError && error.code === code;
+  code: PurchaseError["code"],
+): error is PurchaseError {
+  return error instanceof PurchaseError && error.code === code;
 }
 
 export interface PurchaseFlowOptions {
@@ -73,7 +73,7 @@ export class PurchaseFlow {
   /** One purchase or recovery at a time across every screen; another one is refused as purchase-in-progress. */
   async exclusive<T>(work: () => Promise<T>): Promise<T> {
     if (this.#running) {
-      throw new CommerceError(
+      throw new PurchaseError(
         "purchase-in-progress",
         "another purchase is still being processed; try again when it finishes",
       );

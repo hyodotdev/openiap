@@ -8,7 +8,7 @@ import {
   type StepState,
 } from "../src/clients/web/purchase-flow.ts";
 import type { Shop, ShopPurchase } from "../src/clients/web/shops.ts";
-import { CommerceError } from "../src/core/types.ts";
+import { PurchaseError } from "../src/core/types.ts";
 
 // Verify, finish, recovery, and the purchase lock behind the example screens, against a fake Shop.
 
@@ -108,7 +108,7 @@ describe("verifyAndFinish", () => {
     const shop = fakeShop({
       iapkitEvidence: () =>
         Promise.reject(
-          new CommerceError(
+          new PurchaseError(
             "feature-not-supported",
             "IAPKit verifies Stripe and Paddle checkouts, not stub",
           ),
@@ -174,7 +174,7 @@ describe("verifyAndFinish", () => {
   it("leaves the purchase unfinished when the evidence cannot be read", async () => {
     const shop = fakeShop({
       iapkitEvidence: () =>
-        Promise.reject(new CommerceError("service-error", "no Store ID keys")),
+        Promise.reject(new PurchaseError("service-error", "no Store ID keys")),
     });
     expect(
       await flowFor(shop, "iapkit").verifyAndFinish(BULBS, false, UNOBSERVED),
@@ -188,7 +188,7 @@ describe("verifyAndFinish", () => {
   it("leaves the purchase unfinished when finishing fails", async () => {
     const shop = fakeShop({
       finish: () =>
-        Promise.reject(new CommerceError("network-error", "offline")),
+        Promise.reject(new PurchaseError("network-error", "offline")),
     });
     const steps = recorder();
     expect(await flowFor(shop).verifyAndFinish(BULBS, true, steps)).toEqual({
@@ -219,7 +219,7 @@ describe("the purchase lock", () => {
     await expect(
       flow.exclusive(() => Promise.resolve("second")),
     ).rejects.toEqual(
-      new CommerceError(
+      new PurchaseError(
         "purchase-in-progress",
         "another purchase is still being processed; try again when it finishes",
       ),
@@ -274,7 +274,7 @@ describe("recovery", () => {
     const shop = fakeShop({
       unfinishedPurchases: () => Promise.resolve([BULBS]),
       finish: () =>
-        Promise.reject(new CommerceError("network-error", "offline")),
+        Promise.reject(new PurchaseError("network-error", "offline")),
     });
     await flowFor(shop).recoverUnfinished(report);
     expect(report).toHaveBeenCalledWith(
@@ -288,11 +288,11 @@ describe("recovery", () => {
       unfinishedPurchases: () => Promise.resolve([BULBS]),
     });
     const flow = flowFor(shop);
-    const owned = new CommerceError("already-owned", "already owned");
+    const owned = new PurchaseError("already-owned", "already owned");
     expect(await flow.recoverAlreadyOwned(owned, "non-consumable")).toBeNull();
     expect(
       await flow.recoverAlreadyOwned(
-        new CommerceError("purchase-error", "declined"),
+        new PurchaseError("purchase-error", "declined"),
         "consumable",
       ),
     ).toBeNull();
@@ -309,12 +309,12 @@ describe("recovery", () => {
     const flow = flowFor(
       fakeShop({
         unfinishedPurchases: () =>
-          Promise.reject(new CommerceError("network-error", "offline")),
+          Promise.reject(new PurchaseError("network-error", "offline")),
       }),
     );
     expect(
       await flow.recoverAlreadyOwned(
-        new CommerceError("already-owned", "already owned"),
+        new PurchaseError("already-owned", "already owned"),
         "consumable",
       ),
     ).toEqual({

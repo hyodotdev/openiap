@@ -10,7 +10,7 @@ import type { AddressInfo } from "node:net";
 import {
   TERMINAL_STATUSES,
   type ActiveSubscription,
-  type CommerceErrorCode,
+  type PurchaseErrorCode,
   type EntitlementsResult,
   type PurchaseAttempt,
   type PurchaseWeb,
@@ -371,12 +371,12 @@ export class CheckoutServer {
       return failure(404, "item-unavailable", "unknown subscription product");
     const current = await this.#currentSubscription(accountId);
     if (!current)
-      return failure(404, "item-unavailable", "no subscription to change");
+      return failure(404, "item-not-owned", "no subscription to change");
     const { record, snapshot } = current;
     if (!snapshot.active) {
       return failure(
         404,
-        "item-unavailable",
+        "item-not-owned",
         `the subscription to ${record.productId} is ${snapshot.state}; settle it on the management page before changing the plan`,
       );
     }
@@ -405,7 +405,7 @@ export class CheckoutServer {
     if (typeof willRenew !== "boolean")
       return failure(400, "developer-error", "willRenew must be a boolean");
     const record = (await this.#currentSubscription(accountId))?.record;
-    if (!record) return failure(404, "item-unavailable", "no subscription");
+    if (!record) return failure(404, "item-not-owned", "no subscription");
     return this.#atProvider(record, "the provider did not update renewal", () =>
       this.#options.provider.setWillRenew(record.id, willRenew),
     );
@@ -418,7 +418,7 @@ export class CheckoutServer {
     if (!renew)
       return failure(404, "developer-error", "sandbox renewal is off");
     const record = (await this.#currentSubscription(accountId))?.record;
-    if (!record) return failure(404, "item-unavailable", "no subscription");
+    if (!record) return failure(404, "item-not-owned", "no subscription");
     return this.#atProvider(
       record,
       "the provider did not renew",
@@ -452,7 +452,7 @@ export class CheckoutServer {
         .sort((a, b) => b.updatedAt - a.updatedAt),
     ].find((record) => record.customerId)?.customerId;
     if (!customerId)
-      return failure(404, "item-unavailable", "no subscription to manage");
+      return failure(404, "item-not-owned", "no subscription to manage");
     try {
       return json(200, {
         url: await this.#options.provider.createManagementUrl(
@@ -899,7 +899,7 @@ function publicAttempt(attempt: AttemptRecord): PurchaseAttempt {
 
 function failure(
   status: number,
-  code: CommerceErrorCode,
+  code: PurchaseErrorCode,
   message: string,
 ): HttpResult {
   return json(status, { code, message });

@@ -9,7 +9,7 @@ import {
   type IapkitEvidence,
 } from "../src/clients/web/iapkit.ts";
 import { ShellBridge } from "../src/clients/web/shell-bridge.ts";
-import { CommerceError } from "../src/core/types.ts";
+import { PurchaseError } from "../src/core/types.ts";
 
 // The web example's IAPKit settings and grant rules (src/clients/web/iapkit.ts), with a stubbed fetch and a fake Tauri shell.
 
@@ -149,12 +149,12 @@ describe("isMissingCommand", () => {
   it("recognizes only Tauri's missing-command refusal as a bridge error", () => {
     expect(
       isMissingCommand(
-        new CommerceError("service-error", "Command iapkit_config not found"),
+        new PurchaseError("service-error", "Command iapkit_config not found"),
       ),
     ).toBe(true);
     expect(
       isMissingCommand(
-        new CommerceError(
+        new PurchaseError(
           "service-error",
           "iapkit_config not allowed. Command not found",
         ),
@@ -164,7 +164,7 @@ describe("isMissingCommand", () => {
       false,
     );
     expect(
-      isMissingCommand(new CommerceError("item-unavailable", "not found")),
+      isMissingCommand(new PurchaseError("item-unavailable", "not found")),
     ).toBe(false);
     expect(isMissingCommand("Command iapkit_config not found")).toBe(false);
   });

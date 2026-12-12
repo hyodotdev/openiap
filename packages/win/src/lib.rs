@@ -6,7 +6,7 @@ pub mod mapping;
 pub mod store;
 
 pub use mapping::{
-    map_hresult, map_purchase, missing_store_ids, parse_store_ids, BillingPeriod, CommerceError,
-    ConsumableManager, ErrorCode, PeriodUnit, Product, ProductKind, PurchaseResult, PurchaseStatus,
-    StoreOwnership, UnfulfilledConsumable, E_STORE_NOT_ASSOCIATED, STORE_ID,
+    map_hresult, map_purchase, missing_store_ids, parse_store_ids, BillingPeriod,
+    ConsumableManager, ErrorCode, PeriodUnit, Product, ProductKind, PurchaseError, PurchaseResult,
+    PurchaseStatus, StoreOwnership, UnfulfilledConsumable, E_STORE_NOT_ASSOCIATED, STORE_ID,
 };

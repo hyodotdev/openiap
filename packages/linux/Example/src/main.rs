@@ -25,7 +25,7 @@ struct Launch {
     checkout_origins: Vec<Url>,
 }
 
-/// The `{ code, message }` shape the page turns into a `CommerceError`.
+/// The `{ code, message }` shape the page turns into a `PurchaseError`.
 #[derive(Debug, Serialize)]
 pub struct BridgeError {
     code: String,

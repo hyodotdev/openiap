@@ -10,7 +10,7 @@ import {
   type HostedCheckoutClientOptions,
 } from "../../core/hosted-checkout-client.ts";
 import {
-  CommerceError,
+  PurchaseError,
   type ActiveSubscription,
   type AdapterDescriptor,
   type CheckoutProduct,
@@ -20,7 +20,7 @@ import {
   type SubscriptionState,
 } from "../../core/types.ts";
 import type { IapkitEvidence } from "./iapkit.ts";
-import { ShellBridge, toCommerceError } from "./shell-bridge.ts";
+import { ShellBridge, toPurchaseError } from "./shell-bridge.ts";
 import {
   FulfillmentLog,
   STORE_ID,
@@ -252,7 +252,7 @@ async function outcomeOf(
         (entry) => entry.id === attempt.id,
       );
       if (!purchase) {
-        throw new CommerceError(
+        throw new PurchaseError(
           "service-error",
           "the server confirmed the payment but lists no purchase for it",
         );
@@ -266,7 +266,7 @@ async function outcomeOf(
     case "cancelled":
       return { kind: "cancelled" };
     case "failed":
-      throw new CommerceError("purchase-error", "the payment failed");
+      throw new PurchaseError("purchase-error", "the payment failed");
     default:
       return { kind: "pending" };
   }
@@ -283,7 +283,7 @@ async function cancelOutcome(
       await connected.client.cancelAttempt(attemptId),
     );
   } catch (error) {
-    if (error instanceof CommerceError && error.code === "purchase-in-progress")
+    if (error instanceof PurchaseError && error.code === "purchase-in-progress")
       return { kind: "pending" };
     throw error;
   }
@@ -364,7 +364,7 @@ function hostedShop(
         }
       : {}),
     finish: async (purchase) => {
-      await (await connect()).client.finishTransaction(purchase);
+      await (await connect()).client.finishTransaction({ purchase });
     },
     iapkitEvidence: (purchase) => {
       const token = purchase.purchaseToken;
@@ -373,7 +373,7 @@ function hostedShop(
         (purchase.store !== "stripe" && purchase.store !== "paddle")
       )
         return Promise.reject(
-          new CommerceError(
+          new PurchaseError(
             "feature-not-supported",
             `IAPKit verifies Stripe and Paddle checkouts, not ${purchase.store}; the server's confirmation stands`,
           ),
@@ -450,7 +450,7 @@ function webShop(accountId: string): Shop {
               }),
             ),
       manageSubscriptions: ({ client }) =>
-        client.deepLinkToSubscriptions(returnUrl()),
+        client.deepLinkToSubscriptions({ returnUrl: returnUrl() }),
     },
   );
 }
@@ -537,7 +537,7 @@ function storeShop(shell: ShellBridge): Shop {
       (entry) => entry.id === productId,
     );
     if (!product)
-      throw new CommerceError("item-unavailable", `${productId} is not listed`);
+      throw new PurchaseError("item-unavailable", `${productId} is not listed`);
     return product;
   };
   const isConsumable = (product: StoreProduct): boolean =>
@@ -624,7 +624,7 @@ function storeShop(shell: ShellBridge): Shop {
         storeId: product.storeProductIdWindows,
       });
       onStatus(result.status);
-      if (result.status === "failed") throw toCommerceError(result.error);
+      if (result.status === "failed") throw toPurchaseError(result.error);
       if (result.status === "cancelled") return { kind: "cancelled" };
       // A consumable is identified by its tracking id, anything else by the add-on's Store ID, as licensePurchase reads it back after a restart.
       const id = isConsumable(product)
@@ -652,12 +652,12 @@ function storeShop(shell: ShellBridge): Shop {
           trackingId,
         });
       } catch (error) {
-        // The Store refuses a tracking id it already fulfilled: an earlier try got through.
+        // The Store has nothing left to fulfil for a tracking id it already fulfilled: an earlier try got through.
         if (
           !(
             retry &&
-            error instanceof CommerceError &&
-            error.code === "item-unavailable"
+            error instanceof PurchaseError &&
+            error.code === "item-not-owned"
           )
         )
           throw error;
@@ -682,7 +682,7 @@ function storeShop(shell: ShellBridge): Shop {
         isConsumable(product) &&
         (await catalog()).managedBy.get(product.id) === "store"
       ) {
-        throw new CommerceError(
+        throw new PurchaseError(
           "feature-not-supported",
           "IAPKit reports ready-to-consume only for developer-managed consumables, and this add-on is Store-managed",
         );

@@ -1,7 +1,9 @@
+import type { ProductRequest } from "@hyodotdev/openiap-client-protocol";
+
 import {
-  CommerceError,
+  PurchaseError,
   TERMINAL_STATUSES,
-  isCommerceErrorCode,
+  isPurchaseErrorCode,
   type ActiveSubscription,
   type AdapterDescriptor,
   type CheckoutProduct,
@@ -84,7 +86,7 @@ export function isOpenableUrl(candidate: string): boolean {
 /** Throws unless `url` is openable, so a server cannot make the app open a file, a script, or a plain-http page. */
 export function requireOpenableUrl(url: unknown): string {
   if (typeof url === "string" && isOpenableUrl(url)) return url;
-  throw new CommerceError(
+  throw new PurchaseError(
     "service-error",
     "the server sent a page URL that is not https (or http on a loopback host); it was not opened",
   );
@@ -141,8 +143,18 @@ export class HostedCheckoutClient {
     };
   }
 
-  async fetchProducts(): Promise<CheckoutProduct[]> {
-    return (await this.#catalog()).products;
+  /** The server's catalog, narrowed to `request.skus` and `request.type` when given. */
+  async fetchProducts(
+    request?: ProductRequest | null,
+  ): Promise<CheckoutProduct[]> {
+    const { products } = await this.#catalog();
+    const skus = request?.skus?.length ? new Set(request.skus) : null;
+    const type = request?.type;
+    return products.filter(
+      (product) =>
+        (!skus || skus.has(product.id)) &&
+        (!type || type === "all" || product.type === type),
+    );
   }
 
   #catalog(): Promise<{
@@ -203,16 +215,42 @@ export class HostedCheckoutClient {
     return this.#request<PurchaseWeb[]>("/v1/purchases");
   }
 
-  /** Consumes a consumable or acknowledges anything else; the server records it. */
-  finishTransaction(purchase: Pick<PurchaseWeb, "id">): Promise<PurchaseWeb> {
+  /** Server-requery restore: re-reads the account's purchases from the server, which holds them all. */
+  async restorePurchases(): Promise<void> {
+    await this.getAvailablePurchases();
+  }
+
+  /**
+   * Consumes a consumable or acknowledges anything else; the server records it.
+   * The server knows each product's type, so `isConsumable` is not needed.
+   */
+  finishTransaction({
+    purchase,
+  }: {
+    purchase: Pick<PurchaseWeb, "id">;
+    isConsumable?: boolean | null;
+  }): Promise<PurchaseWeb> {
     return this.#request<PurchaseWeb>(
       `/v1/purchases/${encodeURIComponent(purchase.id)}/finish`,
       { method: "POST" },
     );
   }
 
-  getActiveSubscriptions(): Promise<ActiveSubscription[]> {
-    return this.#request<ActiveSubscription[]>("/v1/subscriptions");
+  /** The account's subscriptions, narrowed to `subscriptionIds` when given. */
+  async getActiveSubscriptions(
+    subscriptionIds?: string[] | null,
+  ): Promise<ActiveSubscription[]> {
+    const all = await this.#request<ActiveSubscription[]>("/v1/subscriptions");
+    const ids = subscriptionIds?.length ? new Set(subscriptionIds) : null;
+    return ids ? all.filter((sub) => ids.has(sub.productId)) : all;
+  }
+
+  async hasActiveSubscriptions(
+    subscriptionIds?: string[] | null,
+  ): Promise<boolean> {
+    return (await this.getActiveSubscriptions(subscriptionIds)).some(
+      (sub) => sub.isActive,
+    );
   }
 
   /** Upgrades switch now with a prorated charge; downgrades are scheduled for the renewal date. */
@@ -238,8 +276,11 @@ export class HostedCheckoutClient {
     });
   }
 
-  /** deepLinkToSubscriptions: opens the provider's management page. */
-  async deepLinkToSubscriptions(returnUrl?: string): Promise<void> {
+  /** Opens the provider's management page; `returnUrl` is where it sends the buyer back. */
+  async deepLinkToSubscriptions(
+    options?: { returnUrl?: string | null } | null,
+  ): Promise<void> {
+    const returnUrl = options?.returnUrl ?? undefined;
     const { url } = await this.#request<{ url: string }>(
       "/v1/subscriptions/manage",
       { method: "POST", body: JSON.stringify({ returnUrl }) },
@@ -266,7 +307,7 @@ export class HostedCheckoutClient {
       } catch (error) {
         // Network and server hiccups are retried; anything else (e.g. a foreign attempt) is final.
         const transient =
-          error instanceof CommerceError &&
+          error instanceof PurchaseError &&
           (error.code === "network-error" || error.code === "service-error");
         const stopping = options.signal?.aborted || Date.now() >= deadline;
         if (!transient || (stopping && !last)) throw error;
@@ -294,7 +335,7 @@ export class HostedCheckoutClient {
         },
       });
     } catch (error) {
-      throw new CommerceError("network-error", String(error));
+      throw new PurchaseError("network-error", String(error));
     }
     const body: unknown = await response.json().catch(() => null);
     if (response.ok) return body as T;
@@ -304,9 +345,9 @@ export class HostedCheckoutClient {
         ? failure.message
         : `HTTP ${response.status}`;
     // A code this client does not know is reported as a service error, keeping the server's code in the message.
-    throw isCommerceErrorCode(failure.code)
-      ? new CommerceError(failure.code, message)
-      : new CommerceError(
+    throw isPurchaseErrorCode(failure.code)
+      ? new PurchaseError(failure.code, message)
+      : new PurchaseError(
           "service-error",
           typeof failure.code === "string"
             ? `${failure.code}: ${message}`

@@ -3922,11 +3922,14 @@ public final class dev/hyo/openiap/RequestVerifyPurchaseWithIapkitMicrosoftProps
 public final class dev/hyo/openiap/RequestVerifyPurchaseWithIapkitPaddleProps {
 	public static final field $stable I
 	public static final field Companion Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitPaddleProps$Companion;
-	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;)Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitPaddleProps;
-	public static synthetic fun copy$default (Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitPaddleProps;Ljava/lang/String;ILjava/lang/Object;)Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitPaddleProps;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitPaddleProps;
+	public static synthetic fun copy$default (Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitPaddleProps;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitPaddleProps;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getExpectedProductId ()Ljava/lang/String;
 	public final fun getTransactionId ()Ljava/lang/String;
 	public fun hashCode ()I
 	public final fun toJson ()Ljava/util/Map;
@@ -4010,12 +4013,15 @@ public final class dev/hyo/openiap/RequestVerifyPurchaseWithIapkitResult$Compani
 public final class dev/hyo/openiap/RequestVerifyPurchaseWithIapkitStripeProps {
 	public static final field $stable I
 	public static final field Companion Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitStripeProps$Companion;
-	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;)Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitStripeProps;
-	public static synthetic fun copy$default (Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitStripeProps;Ljava/lang/String;ILjava/lang/Object;)Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitStripeProps;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitStripeProps;
+	public static synthetic fun copy$default (Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitStripeProps;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitStripeProps;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCheckoutSessionId ()Ljava/lang/String;
+	public final fun getExpectedProductId ()Ljava/lang/String;
 	public fun hashCode ()I
 	public final fun toJson ()Ljava/util/Map;
 	public fun toString ()Ljava/lang/String;

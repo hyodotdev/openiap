@@ -1785,6 +1785,11 @@ public data class ActiveSubscription(
      * Unix timestamp in milliseconds since January 1, 1970 UTC.
      */
     val transactionDate: Double,
+    /**
+     * The transaction id of the purchase behind the subscription. The Microsoft
+     * Store issues no transaction id, so a Windows subscription carries the id of
+     * its `PurchaseWindows`, the license's Store ID.
+     */
     val transactionId: String,
     /**
      * Whether the subscription renews at expirationDateWeb; false once it is set to cancel. Hosted checkout only.
@@ -6384,7 +6389,7 @@ public class RequestVerifyPurchaseWithIapkitHorizonProps(
 /**
  * Available in Client Protocol 2.0.0.
  * Verifies a Microsoft Store add-on through the Microsoft Store collection and purchase services.
- * IAPKit requires `storeProductId` and `collectionsKey`, and `purchaseKey` for a subscription.
+ * `purchaseKey` is required for a subscription.
  * The app makes the keys on the device: it gets service tickets from IAPKit's
  * `POST /v1/microsoft/service-tickets` and turns them into keys with the Windows
  * example's `store_id_keys`. IAPKit verifies durables, subscriptions, and
@@ -6393,29 +6398,29 @@ public class RequestVerifyPurchaseWithIapkitHorizonProps(
  */
 public data class RequestVerifyPurchaseWithIapkitMicrosoftProps(
     /**
-     * Microsoft Store ID key from `StoreContext.GetCustomerCollectionsIdAsync`. Required by IAPKit.
+     * Microsoft Store ID key from `StoreContext.GetCustomerCollectionsIdAsync`.
      */
-    val collectionsKey: String? = null,
+    val collectionsKey: String,
     /**
      * The add-on's product id as set in Partner Center.
      */
     val productId: String,
     /**
-     * Microsoft Store ID key from `StoreContext.GetCustomerPurchaseIdAsync`. Required by IAPKit for a subscription.
+     * Microsoft Store ID key from `StoreContext.GetCustomerPurchaseIdAsync`. Required for a subscription.
      */
     val purchaseKey: String? = null,
     /**
-     * The add-on's 12-character Store ID, which the Store's collection and subscription services report instead of the product id. Required by IAPKit.
+     * The add-on's 12-character Store ID, which the Store's collection and subscription services report instead of the product id.
      */
-    val storeProductId: String? = null
+    val storeProductId: String
 ) {
     companion object {
         fun fromJson(json: Map<String, Any?>): RequestVerifyPurchaseWithIapkitMicrosoftProps? {
-            val collectionsKey = json["collectionsKey"]?.let { raw -> (raw as? String) ?: throw IllegalArgumentException("Invalid String input value") }
+            val collectionsKey = json["collectionsKey"] as? String
             val productId = json["productId"] as? String
             val purchaseKey = json["purchaseKey"]?.let { raw -> (raw as? String) ?: throw IllegalArgumentException("Invalid String input value") }
-            val storeProductId = json["storeProductId"]?.let { raw -> (raw as? String) ?: throw IllegalArgumentException("Invalid String input value") }
-            if (productId == null) return null
+            val storeProductId = json["storeProductId"] as? String
+            if (collectionsKey == null || productId == null || storeProductId == null) return null
             return RequestVerifyPurchaseWithIapkitMicrosoftProps(
                 collectionsKey = collectionsKey,
                 productId = productId,
@@ -6439,21 +6444,28 @@ public data class RequestVerifyPurchaseWithIapkitMicrosoftProps(
  */
 public data class RequestVerifyPurchaseWithIapkitPaddleProps(
     /**
+     * Optional product id that must match the product the transaction paid for, as for Amazon: `PurchaseWeb.productId`.
+     */
+    val expectedProductId: String? = null,
+    /**
      * The Paddle transaction id (`txn_…`) that paid the purchase: `PurchaseWeb.purchaseToken`.
      */
     val transactionId: String
 ) {
     companion object {
         fun fromJson(json: Map<String, Any?>): RequestVerifyPurchaseWithIapkitPaddleProps? {
+            val expectedProductId = json["expectedProductId"]?.let { raw -> (raw as? String) ?: throw IllegalArgumentException("Invalid String input value") }
             val transactionId = json["transactionId"] as? String
             if (transactionId == null) return null
             return RequestVerifyPurchaseWithIapkitPaddleProps(
+                expectedProductId = expectedProductId,
                 transactionId = transactionId,
             )
         }
     }
 
     fun toJson(): Map<String, Any?> = mapOf(
+        "expectedProductId" to expectedProductId,
         "transactionId" to transactionId,
     )
 }
@@ -6632,20 +6644,27 @@ public data class RequestVerifyPurchaseWithIapkitStripeProps(
     /**
      * The Stripe Checkout Session id (`cs_…`) the purchase was paid in: `PurchaseWeb.purchaseToken`.
      */
-    val checkoutSessionId: String
+    val checkoutSessionId: String,
+    /**
+     * Optional product id that must match the product the session paid for, as for Amazon: `PurchaseWeb.productId`.
+     */
+    val expectedProductId: String? = null
 ) {
     companion object {
         fun fromJson(json: Map<String, Any?>): RequestVerifyPurchaseWithIapkitStripeProps? {
             val checkoutSessionId = json["checkoutSessionId"] as? String
+            val expectedProductId = json["expectedProductId"]?.let { raw -> (raw as? String) ?: throw IllegalArgumentException("Invalid String input value") }
             if (checkoutSessionId == null) return null
             return RequestVerifyPurchaseWithIapkitStripeProps(
                 checkoutSessionId = checkoutSessionId,
+                expectedProductId = expectedProductId,
             )
         }
     }
 
     fun toJson(): Map<String, Any?> = mapOf(
         "checkoutSessionId" to checkoutSessionId,
+        "expectedProductId" to expectedProductId,
     )
 }
 

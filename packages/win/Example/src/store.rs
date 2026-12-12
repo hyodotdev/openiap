@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use openiap_microsoft_store::store::{tracking_id, MicrosoftStore};
 use openiap_microsoft_store::{
-    missing_store_ids, parse_store_ids, CommerceError, ErrorCode, PurchaseStatus,
+    missing_store_ids, parse_store_ids, ErrorCode, PurchaseError, PurchaseStatus,
 };
 use tauri::WebviewWindow;
 use windows::Win32::Foundation::HWND;
@@ -14,8 +14,8 @@ use crate::{
     UnfulfilledDto,
 };
 
-impl From<CommerceError> for BridgeError {
-    fn from(error: CommerceError) -> Self {
+impl From<PurchaseError> for BridgeError {
+    fn from(error: PurchaseError) -> Self {
         BridgeError {
             code: error.code.as_str().to_owned(),
             message: error.message,
@@ -201,7 +201,7 @@ mod tests {
                 "hresult": 0x8007_2EE7_u32 as i32
             })
         );
-        let error = BridgeError::from(CommerceError::developer("quantity must be at least 1"));
+        let error = BridgeError::from(PurchaseError::developer("quantity must be at least 1"));
         assert_eq!(
             serde_json::to_value(&error).unwrap(),
             serde_json::json!({ "code": "developer-error", "message": "quantity must be at least 1" })
