@@ -27,12 +27,18 @@ const RELEASES: ReleaseEntry[] = [
     weekStart: "2026-12-07",
     date: "2026-12-07",
     pullRequests: [652],
-    tagline: "A security update for the IAPKit runtime image.",
+    tagline:
+      "Security updates for the IAPKit runtime image and the self-hosted MCP server.",
     items: [
       {
         kind: "security",
         topic: "Runtime image",
         text: "The IAPKit image now builds on a distroless base with OpenSSL 3.5.10, which fixes CVE-2026-107494 and CVE-2026-124709 in OpenSSL's QUIC stack. IAPKit never used that library, so the hosted service was not exposed. Self-hosted deployments get the fix on their next rebuild.",
+      },
+      {
+        kind: "security",
+        topic: "MCP server",
+        text: "A local MCP server over HTTP sends the client's bearer key only to IAPKIT_BASE_URL, as it already did for the IAPKIT_API_KEY fallback. A tool call that names another baseUrl must pass its own apiKey. The hosted endpoint is unchanged.",
       },
     ],
   },
