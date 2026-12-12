@@ -1,0 +1,11 @@
+{
+  "productName": "OpenIAP Linux Example",
+  "version": "0.0.0",
+  "identifier": "dev.hyo.martie",
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": { "csp": null }
+  },
+  "bundle": { "active": false }
+}

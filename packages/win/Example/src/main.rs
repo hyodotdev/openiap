@@ -1,0 +1,659 @@
+//! Windows example app: the web sample in a Tauri window, with purchases bridged to native code.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::time::{Duration, Instant};
+
+use serde::Serialize;
+use tauri::ipc::CapabilityBuilder;
+use tauri::{
+    AppHandle, Emitter, Manager, State, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+};
+
+mod store;
+
+/// What the bridge grants: capabilities/default.json lists the same for the bundled page, `server_capability` for the server's origin.
+const BRIDGE_PERMISSIONS: &[&str] = &[
+    "core:event:default",
+    "allow-channel",
+    "allow-checkout-return-url",
+    "allow-open-external",
+    "allow-store-products",
+    "allow-store-purchase",
+    "allow-store-fulfill",
+    "allow-store-unfulfilled",
+    "allow-store-ownership",
+    "allow-store-app-license",
+    "allow-store-id-keys",
+    "allow-iapkit-config",
+];
+
+/// What the commands know about this launch.
+struct Launch {
+    /// The secret path segment of the loopback return, so no other local page can fake a checkout return.
+    return_token: String,
+    /// Origins besides `EXTERNAL_HOSTS` that `open_external` opens: SERVER_URL's and PUBLIC_URL's, which serve the Paddle checkout page.
+    checkout_origins: Vec<Url>,
+}
+
+/// The `{ code, message, hresult? }` shape the page turns into a `CommerceError`; `message` carries neither of the others.
+#[derive(Debug, Serialize)]
+pub struct BridgeError {
+    code: String,
+    message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    hresult: Option<i32>,
+}
+
+impl BridgeError {
+    pub fn new(code: &str, message: impl Into<String>) -> Self {
+        Self {
+            code: code.to_owned(),
+            message: message.into(),
+            hresult: None,
+        }
+    }
+}
+
+impl From<std::io::Error> for BridgeError {
+    fn from(error: std::io::Error) -> Self {
+        Self::new("service-error", error.to_string())
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoreProductDto {
+    id: String,
+    store_id: String,
+    title: String,
+    description: String,
+    display_price: String,
+    currency: String,
+    /// "consumable", "non-consumable" or "subscription".
+    #[serde(rename = "type")]
+    kind: &'static str,
+    /// Consumables only: "store" (Store-managed) or "developer" (UnmanagedConsumable).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    consumable_managed_by: Option<&'static str>,
+    subscription_period: Option<PeriodDto>,
+}
+
+/// A consumable the Store account owns but the app has not fulfilled.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UnfulfilledDto {
+    product_id: String,
+    store_id: String,
+    quantity: u32,
+}
+
+/// The Client Protocol `SubscriptionPeriod`.
+#[derive(Serialize)]
+pub struct PeriodDto {
+    unit: &'static str,
+    value: u32,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoreOwnershipDto {
+    product_id: String,
+    store_id: String,
+    is_active: bool,
+    expires_at: Option<i64>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoreIdKeysDto {
+    collections_key: String,
+    purchase_key: String,
+}
+
+/// IAPKit settings for purchase verification; the key is a publishable one, safe in an app.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IapkitConfigDto {
+    api_key: Option<String>,
+    base_url: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct StorePurchaseDto {
+    status: &'static str,
+    error: Option<BridgeError>,
+}
+
+/// A packaged (MSIX) process buys through the Store; any other build sells through hosted checkout.
+#[tauri::command]
+fn channel() -> &'static str {
+    if openiap_microsoft_store::store::has_package_identity() {
+        "microsoft-store"
+    } else {
+        "desktop-direct"
+    }
+}
+
+const RETURN_WAIT: Duration = Duration::from_secs(30 * 60);
+const RETURN_PAGE: &str =
+    "<!doctype html><title>Return to the app</title><p>Return to the app. You can close this tab.</p>";
+
+/// One-shot loopback for the checkout return, at `/return/<token>`; the hit tells the page how checkout ended so it re-queries the server.
+#[tauri::command]
+fn checkout_return_url(app: AppHandle, launch: State<'_, Launch>) -> Result<String, BridgeError> {
+    let path = format!("/return/{}", launch.return_token);
+    let listener = TcpListener::bind("127.0.0.1:0")?;
+    listener.set_nonblocking(true)?;
+    let port = listener.local_addr()?.port();
+    let url = format!("http://127.0.0.1:{port}{path}");
+    std::thread::spawn(move || {
+        let deadline = Instant::now() + RETURN_WAIT;
+        while Instant::now() < deadline {
+            match listener.accept() {
+                Ok((stream, _)) => {
+                    if let Some(result) = answer(stream, &path) {
+                        let _ = app.emit("checkout-return", result);
+                        return;
+                    }
+                }
+                Err(_) => std::thread::sleep(Duration::from_millis(200)),
+            }
+        }
+    });
+    Ok(url)
+}
+
+/// Answers one request; the checkout result only for the return path (browsers also ask for /favicon.ico).
+fn answer(mut stream: TcpStream, path: &str) -> Option<&'static str> {
+    let _ = stream.set_nonblocking(false);
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+    let mut head = [0u8; 2048];
+    let read = stream.read(&mut head).unwrap_or(0);
+    // A browser's idle preconnect sends nothing; answering it would make the browser's later reuse fail.
+    if read == 0 {
+        return None;
+    }
+    let result = checkout_result(&head[..read], path);
+    let (status, body) = match result {
+        Some(_) => ("200 OK", RETURN_PAGE),
+        None => ("404 Not Found", ""),
+    };
+    let _ = write!(
+        stream,
+        "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    result
+}
+
+/// How checkout ended, from a `GET` of exactly `path`; any other request is None.
+fn checkout_result(head: &[u8], path: &str) -> Option<&'static str> {
+    let line = head.split(|byte| *byte == b'\r' || *byte == b'\n').next()?;
+    let mut parts = std::str::from_utf8(line).ok()?.split(' ');
+    let (Some("GET"), Some(target)) = (parts.next(), parts.next()) else {
+        return None;
+    };
+    let (target_path, query) = target.split_once('?').unwrap_or((target, ""));
+    if target_path != path {
+        return None;
+    }
+    let cancelled = query.split('&').any(|pair| pair == "result=cancel");
+    Some(if cancelled { "cancel" } else { "success" })
+}
+
+/// 128 random bits as hex, for the return path.
+fn random_token() -> String {
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes)
+        .unwrap_or_else(|error| fatal(&format!("No random source. ({error})")));
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+/// Hosts `open_external` opens over https: Stripe checkout and billing portal, Paddle's customer portal, and the Microsoft account and redeem pages.
+const EXTERNAL_HOSTS: &[&str] = &[
+    "checkout.stripe.com",
+    "billing.stripe.com",
+    "customer-portal.paddle.com",
+    "sandbox-customer-portal.paddle.com",
+    "account.microsoft.com",
+    "www.microsoft.com",
+];
+
+/// The URL to open: https on an `EXTERNAL_HOSTS` host, or a page of a checkout origin; anything else is refused.
+fn external_url(value: &str, checkout_origins: &[Url]) -> Result<Url, BridgeError> {
+    let refuse = || {
+        BridgeError::new(
+            "developer-error",
+            format!("open_external opens only checkout and account pages, not {value}"),
+        )
+    };
+    let url: Url = value.parse().map_err(|_| refuse())?;
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err(refuse());
+    }
+    let known_host = url.scheme() == "https"
+        && url.port().is_none()
+        && url
+            .host_str()
+            .is_some_and(|host| EXTERNAL_HOSTS.contains(&host));
+    let checkout_page = checkout_origins
+        .iter()
+        .any(|origin| origin.origin() == url.origin());
+    if known_host || checkout_page {
+        Ok(url)
+    } else {
+        Err(refuse())
+    }
+}
+
+/// Opens hosted checkout or an account page in the system browser; OPENIAP_OPEN=print logs the URL instead, for automated runs.
+#[tauri::command]
+fn open_external(url: String, launch: State<'_, Launch>) -> Result<(), BridgeError> {
+    let url = external_url(&url, &launch.checkout_origins)?;
+    if std::env::var("OPENIAP_OPEN").as_deref() == Ok("print") {
+        println!("OPEN_URL {url}");
+        return Ok(());
+    }
+    // rundll32 passes the URL through untouched; `cmd /c start` would split it at `&`.
+    std::process::Command::new("rundll32.exe")
+        .args(["url.dll,FileProtocolHandler", url.as_str()])
+        .spawn()?;
+    Ok(())
+}
+
+#[tauri::command]
+async fn store_products(window: WebviewWindow) -> Result<Vec<StoreProductDto>, BridgeError> {
+    store::products(window).await
+}
+
+#[tauri::command]
+async fn store_purchase(
+    window: WebviewWindow,
+    store_id: String,
+) -> Result<StorePurchaseDto, BridgeError> {
+    store::purchase(window, store_id).await
+}
+
+/// finishTransaction for a consumable; `tracking_id` is a GUID the page keeps and reuses on retry.
+#[tauri::command]
+async fn store_fulfill(
+    window: WebviewWindow,
+    store_id: String,
+    quantity: u32,
+    tracking_id: String,
+) -> Result<(), BridgeError> {
+    store::fulfill(window, store_id, quantity, tracking_id).await
+}
+
+/// Consumables the Store account owns but the app has not fulfilled, to finish after a crash or on another device.
+#[tauri::command]
+async fn store_unfulfilled(window: WebviewWindow) -> Result<Vec<UnfulfilledDto>, BridgeError> {
+    store::unfulfilled(window).await
+}
+
+#[tauri::command]
+async fn store_ownership(window: WebviewWindow) -> Result<Vec<StoreOwnershipDto>, BridgeError> {
+    store::ownership(window).await
+}
+
+#[tauri::command]
+async fn store_app_license(window: WebviewWindow) -> Result<String, BridgeError> {
+    store::app_license(window).await
+}
+
+/// Keys for the signed-in Store account from IAPKit's service tickets, so IAPKit can read its purchases.
+#[tauri::command]
+async fn store_id_keys(
+    window: WebviewWindow,
+    collections_ticket: String,
+    purchase_ticket: String,
+) -> Result<StoreIdKeysDto, BridgeError> {
+    store::id_keys(window, collections_ticket, purchase_ticket).await
+}
+
+/// OPENIAP_IAPKIT_API_KEY and OPENIAP_IAPKIT_BASE_URL (a local IAPKit origin); unset leaves verification off.
+#[tauri::command]
+fn iapkit_config() -> IapkitConfigDto {
+    let read = |name: &str| {
+        std::env::var(name)
+            .ok()
+            .map(|value| value.trim().to_owned())
+            .filter(|value| !value.is_empty())
+    };
+    IapkitConfigDto {
+        // The page refuses a secret admin key and reports it, rather than silently turning verification off.
+        api_key: read("OPENIAP_IAPKIT_API_KEY"),
+        base_url: read("OPENIAP_IAPKIT_BASE_URL"),
+    }
+}
+
+const DEFAULT_SERVER: &str = "http://localhost:8787";
+
+/// Only a loopback http origin may load in the window.
+fn server_url(value: &str) -> Result<Url, String> {
+    let refuse = || {
+        format!(
+            "SERVER_URL must be http://localhost:<port> or http://127.0.0.1:<port>, not {value}"
+        )
+    };
+    let url: Url = value.trim().parse().map_err(|_| refuse())?;
+    let loopback = matches!(url.host_str(), Some("localhost" | "127.0.0.1"));
+    if url.scheme() != "http" || !loopback || !url.username().is_empty() || url.password().is_some()
+    {
+        return Err(refuse());
+    }
+    Ok(url)
+}
+
+/// The sample server's PUBLIC_URL when the app gets it too (https, or loopback http), since its Paddle checkout page is served there.
+fn public_url() -> Option<Url> {
+    let url: Url = std::env::var("PUBLIC_URL").ok()?.trim().parse().ok()?;
+    (url.scheme() == "https" && url.username().is_empty() && url.password().is_none()
+        || server_url(url.as_str()).is_ok())
+    .then_some(url)
+}
+
+/// SERVER_URL's origin in both loopback spellings (the server names its Paddle page with `localhost`), plus PUBLIC_URL's.
+fn checkout_origins(server: Option<&Url>, public: Option<Url>) -> Vec<Url> {
+    let mut origins: Vec<Url> = server.into_iter().cloned().collect();
+    if let Some(server) = server {
+        let twin = match server.host_str() {
+            Some("localhost") => Some("127.0.0.1"),
+            Some("127.0.0.1") => Some("localhost"),
+            _ => None,
+        };
+        let mut other = server.clone();
+        if let Some(host) = twin {
+            if other.set_host(Some(host)).is_ok() {
+                origins.push(other);
+            }
+        }
+    }
+    origins.extend(public);
+    origins
+}
+
+/// Grants the bridge to the exact sample server origin, not to any other localhost page.
+fn server_capability(server: &Url) -> CapabilityBuilder {
+    let capability = CapabilityBuilder::new("sample-server")
+        .local(false)
+        .remote(server.origin().ascii_serialization())
+        .window("main");
+    BRIDGE_PERMISSIONS
+        .iter()
+        .fold(capability, |capability, permission| {
+            capability.permission(*permission)
+        })
+}
+
+/// The window stays on the page it loaded: the sample server's origin, or the bundled page (`http://tauri.localhost` on Windows).
+fn stays_in_app(url: &Url, server: Option<&Url>) -> bool {
+    match server {
+        Some(server) => url.origin() == server.origin(),
+        None => {
+            url.scheme() == "http"
+                && url.host_str() == Some("tauri.localhost")
+                && url.port().is_none()
+        }
+    }
+}
+
+/// Reports a startup failure and exits; a release build has no console, so it also shows a message box.
+fn fatal(message: &str) -> ! {
+    eprintln!("{message}");
+    #[cfg(not(debug_assertions))]
+    unsafe {
+        use windows::core::{w, HSTRING};
+        use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
+        MessageBoxW(
+            None,
+            &HSTRING::from(message),
+            w!("OpenIAP Windows Example"),
+            MB_OK | MB_ICONERROR,
+        );
+    }
+    std::process::exit(1)
+}
+
+fn main() {
+    // A Store install has no sample server: it loads the bundled page and buys through the Store.
+    let server = match std::env::var("SERVER_URL") {
+        Ok(value) if !value.trim().is_empty() => Some(value),
+        _ => (!openiap_microsoft_store::store::has_package_identity())
+            .then(|| DEFAULT_SERVER.to_owned()),
+    }
+    .map(|value| server_url(&value).unwrap_or_else(|error| fatal(&error)));
+    let launch = Launch {
+        return_token: random_token(),
+        checkout_origins: checkout_origins(server.as_ref(), public_url()),
+    };
+    let result = tauri::Builder::default()
+        .manage(launch)
+        .invoke_handler(tauri::generate_handler![
+            channel,
+            checkout_return_url,
+            open_external,
+            store_products,
+            store_purchase,
+            store_fulfill,
+            store_unfulfilled,
+            store_ownership,
+            store_app_license,
+            store_id_keys,
+            iapkit_config
+        ])
+        .setup(move |app| {
+            if let Some(server) = &server {
+                app.add_capability(server_capability(server))?;
+            }
+            let origin = server.clone();
+            let page = match server {
+                Some(mut url) => {
+                    let account =
+                        std::env::var("APP_ACCOUNT").unwrap_or_else(|_| "dev-account".into());
+                    url.query_pairs_mut().append_pair("account", &account);
+                    WebviewUrl::External(url)
+                }
+                None => WebviewUrl::App("index.html".into()),
+            };
+            // A missing WebView2 runtime fails here; without the message a release build would exit silently.
+            if let Err(error) = WebviewWindowBuilder::new(app, "main", page)
+                .title("OpenIAP Windows Example")
+                .inner_size(480.0, 820.0)
+                // Other pages, checkout included, open in the system browser through open_external.
+                .on_navigation(move |url| {
+                    let stays = stays_in_app(url, origin.as_ref());
+                    if !stays {
+                        eprintln!("blocked navigation away from the app page: {url}");
+                    }
+                    stays
+                })
+                .build()
+            {
+                fatal(&format!(
+                    "The window could not open; install the Microsoft Edge WebView2 Runtime. ({error})"
+                ));
+            }
+            Ok(())
+        })
+        .run(tauri::generate_context!());
+    if let Err(error) = result {
+        fatal(&format!("The app could not start. ({error})"));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_loopback_http_servers_load() {
+        for good in [
+            "http://localhost:8787",
+            "http://127.0.0.1:3000/",
+            " http://LOCALHOST:8787/path ",
+        ] {
+            assert!(server_url(good).is_ok(), "{good}");
+        }
+        for bad in [
+            "https://localhost:8787",
+            "http://example.com",
+            "http://localhost.example.com:8787",
+            "http://[::1]:8787",
+            "http://user@localhost:8787",
+            "file:///C:/index.html",
+            "localhost:8787",
+            "",
+        ] {
+            assert!(server_url(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn only_the_tokened_return_path_answers() {
+        let path = "/return/00112233445566778899aabbccddeeff";
+        let get = |target: &str| {
+            checkout_result(
+                format!("GET {target} HTTP/1.1\r\nHost: x\r\n\r\n").as_bytes(),
+                path,
+            )
+        };
+        assert_eq!(get(path), Some("success"));
+        assert_eq!(
+            get(&format!("{path}?attempt=a&result=success")),
+            Some("success")
+        );
+        assert_eq!(
+            get(&format!("{path}?attempt=a&result=cancel")),
+            Some("cancel")
+        );
+        assert_eq!(
+            get(&format!("{path}?attempt=a&xresult=cancel")),
+            Some("success")
+        );
+        for other in [
+            "/return",
+            "/return/",
+            "/return?result=cancel",
+            "/return/ffffffffffffffffffffffffffffffff",
+            "/return/00112233445566778899aabbccddeeff/x",
+            "/favicon.ico",
+        ] {
+            assert_eq!(get(other), None, "{other}");
+        }
+        assert_eq!(
+            checkout_result(format!("POST {path} HTTP/1.1\r\n").as_bytes(), path),
+            None
+        );
+        assert_eq!(checkout_result(b"", path), None);
+    }
+
+    #[test]
+    fn return_tokens_are_128_random_bits() {
+        let token = random_token();
+        assert_eq!(token.len(), 32);
+        assert!(token.bytes().all(|byte| byte.is_ascii_hexdigit()));
+        assert_ne!(token, random_token());
+    }
+
+    #[test]
+    fn checkout_origins_cover_both_loopback_spellings_of_the_server() {
+        let server: Url = "http://127.0.0.1:8787".parse().unwrap();
+        let origins = checkout_origins(Some(&server), None);
+        assert!(external_url("http://localhost:8787/paddle/checkout", &origins).is_ok());
+        assert!(external_url("http://127.0.0.1:8787/paddle/checkout", &origins).is_ok());
+        assert!(external_url("http://localhost:8788/paddle/checkout", &origins).is_err());
+        assert!(checkout_origins(None, None).is_empty());
+    }
+
+    #[test]
+    fn open_external_allows_only_checkout_and_account_pages() {
+        let server: Url = "http://localhost:8787".parse().unwrap();
+        let origins = [server];
+        for good in [
+            "https://checkout.stripe.com/c/pay/cs_test_a1#fid",
+            "https://billing.stripe.com/p/session/test_1",
+            "https://sandbox-customer-portal.paddle.com/cpl_1",
+            "https://customer-portal.paddle.com/cpl_1",
+            "https://account.microsoft.com/services",
+            "https://www.microsoft.com/redeem",
+            "http://localhost:8787/paddle/checkout?_ptxn=txn_1&success=x",
+        ] {
+            assert!(external_url(good, &origins).is_ok(), "{good}");
+        }
+        for bad in [
+            "http://checkout.stripe.com/c/pay/cs_test_a1",
+            "https://checkout.stripe.com:8443/c/pay",
+            "https://evil.example/checkout.stripe.com",
+            "https://checkout.stripe.com.evil.example/",
+            "https://user@checkout.stripe.com/",
+            "https://microsoft.com/redeem",
+            "http://localhost:9999/paddle/checkout",
+            "http://127.0.0.1:8787/paddle/checkout",
+            "file:///C:/Windows/System32/calc.exe",
+            "ms-settings:privacy",
+            "not a url",
+        ] {
+            assert!(external_url(bad, &origins).is_err(), "{bad}");
+        }
+        assert!(external_url("http://localhost:8787/paddle/checkout", &[]).is_err());
+    }
+
+    #[test]
+    fn the_window_stays_on_its_page() {
+        let server: Url = "http://localhost:8787/?account=a".parse().unwrap();
+        let on_server = |url: &str| stays_in_app(&url.parse().unwrap(), Some(&server));
+        assert!(on_server("http://localhost:8787/?account=b#/purchase"));
+        assert!(!on_server("http://localhost:8788/"));
+        assert!(!on_server("http://127.0.0.1:8787/"));
+        assert!(!on_server("https://checkout.stripe.com/c/pay"));
+        let bundled = |url: &str| stays_in_app(&url.parse().unwrap(), None);
+        assert!(bundled("http://tauri.localhost/index.html"));
+        assert!(!bundled("https://tauri.localhost/"));
+        assert!(!bundled("http://localhost:8787/"));
+        assert!(!bundled("https://checkout.stripe.com/c/pay"));
+    }
+
+    #[test]
+    fn the_bridge_is_granted_only_to_the_server_origin() {
+        use tauri::ipc::RuntimeCapability;
+        use tauri::utils::{acl::capability::CapabilityFile, url::UrlPattern};
+        let server: Url = "http://LOCALHOST:8787/path?account=a".parse().unwrap();
+        let CapabilityFile::Capability(remote) = server_capability(&server).build() else {
+            panic!("one capability");
+        };
+        assert!(!remote.local);
+        assert_eq!(remote.windows, ["main"]);
+        assert_eq!(remote.permissions.len(), BRIDGE_PERMISSIONS.len());
+        let urls = remote.remote.expect("a remote origin").urls;
+        assert_eq!(urls, ["http://localhost:8787"]);
+        let pattern: UrlPattern = urls[0].parse().unwrap();
+        for url in [
+            "http://localhost:8787/",
+            "http://localhost:8787/?account=b#/purchase",
+        ] {
+            assert!(pattern.test(&url.parse().unwrap()), "{url}");
+        }
+        for url in [
+            "http://localhost:8788/",
+            "http://localhost/",
+            "http://127.0.0.1:8787/",
+            "https://localhost:8787/",
+            "http://tauri.localhost/",
+        ] {
+            assert!(!pattern.test(&url.parse().unwrap()), "{url}");
+        }
+        let bundled: serde_json::Value =
+            serde_json::from_str(include_str!("../capabilities/default.json")).unwrap();
+        assert!(
+            bundled.get("remote").is_none(),
+            "the static capability is the bundled page's"
+        );
+        assert_eq!(
+            bundled["permissions"],
+            serde_json::json!(BRIDGE_PERMISSIONS)
+        );
+    }
+}

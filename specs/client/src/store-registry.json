@@ -51,6 +51,42 @@
       "coordinates": {"module": "io.github.hyochan.openiap:openiap-google-amazon", "versionKey": "google"},
       "capabilities": ["pendingPurchases"],
       "latestReport": null
+    },
+    {
+      "id": "microsoft",
+      "platform": "windows",
+      "displayName": "Microsoft Store",
+      "tier": "experimental",
+      "aliases": [],
+      "maintainers": ["hyodotdev"],
+      "repo": "https://github.com/hyodotdev/openiap/tree/main/packages/win",
+      "coordinates": {"repository": "hyodotdev/openiap", "path": "packages/win"},
+      "capabilities": [],
+      "latestReport": null
+    },
+    {
+      "id": "stripe",
+      "platform": "web",
+      "displayName": "Stripe",
+      "tier": "experimental",
+      "aliases": [],
+      "maintainers": ["hyodotdev"],
+      "repo": "https://github.com/hyodotdev/openiap/tree/main/packages/web",
+      "coordinates": {"repository": "hyodotdev/openiap", "path": "packages/web"},
+      "capabilities": [],
+      "latestReport": null
+    },
+    {
+      "id": "paddle",
+      "platform": "web",
+      "displayName": "Paddle",
+      "tier": "experimental",
+      "aliases": [],
+      "maintainers": ["hyodotdev"],
+      "repo": "https://github.com/hyodotdev/openiap/tree/main/packages/web",
+      "coordinates": {"repository": "hyodotdev/openiap", "path": "packages/web"},
+      "capabilities": [],
+      "latestReport": null
     }
   ]
 }

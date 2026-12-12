@@ -1196,7 +1196,7 @@ func test_android_available_purchases_envelope() -> void:
 	fake.responses["getAvailablePurchasesResult"] = JSON.stringify({"success": true, "purchases": [community_purchase]})
 	var community_restored = await GodotIapPlugin.restore_purchases()
 	_assert_equal(community_restored.success, true, "Community restore should succeed")
-	for invalid_id in [null, "", "play", "apple", "google", "horizon", "amazon", "auto", "none", "unknown", "bad id"]:
+	for invalid_id in [null, "", "play", "apple", "google", "horizon", "amazon", "microsoft", "stripe", "paddle", "auto", "none", "unknown", "bad id"]:
 		community_purchase["storeId"] = invalid_id
 		fake.responses["getAvailablePurchasesResult"] = JSON.stringify({"success": true, "purchases": [community_purchase]})
 		var invalid_community = await GodotIapPlugin.get_available_purchases_result()

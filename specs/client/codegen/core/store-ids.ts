@@ -4,12 +4,21 @@ import { SWIFT_KEYWORDS } from "./utils.js";
 
 import type { IRField } from "./types.js";
 
-export const LEGACY_STORE_IDS = {
+/** The storeId each IapStore case other than Unknown always carries. */
+export const ENUM_STORE_IDS = {
   Apple: "apple",
   Google: "play",
   Horizon: "horizon",
   Amazon: "amazon",
+  Microsoft: "microsoft",
+  Stripe: "stripe",
+  Paddle: "paddle",
 } as const;
+
+/** Kotlin `when` arms giving each IapStore case its StoreIds constant. */
+export const KOTLIN_ENUM_STORE_ARMS = Object.entries(ENUM_STORE_IDS)
+  .map(([name, id]) => `IapStore.${name} -> StoreIds.${storeConstantName(id)}`)
+  .join("; ");
 
 export function hasStoreIdentity(fields: IRField[]): boolean {
   return (
@@ -31,7 +40,7 @@ type StoreIdLanguage =
   | "dart"
   | "gdscript"
   | "csharp";
-/** Registry ids are additive constants; they never extend IapStore. */
+/** Registry ids are additive constants; only a store this repository ships also has an IapStore case. */
 export function renderStoreIds(
   language: StoreIdLanguage,
   stores: readonly { id: string }[] = registry.stores,
@@ -73,7 +82,8 @@ export function renderStoreIds(
 
 /** Decode official purchases persisted before storeId became required. */
 export function renderStoreIdentityResolver(language: StoreIdLanguage): string {
-  const entries = Object.entries(LEGACY_STORE_IDS);
+  const entries = Object.entries(ENUM_STORE_IDS);
+  // An Unknown store cannot claim an id that an IapStore case owns.
   const reserved = [
     "auto",
     "none",
@@ -83,6 +93,9 @@ export function renderStoreIdentityResolver(language: StoreIdLanguage): string {
     "google",
     "horizon",
     "amazon",
+    "microsoft",
+    "stripe",
+    "paddle",
   ];
   // Same grammar as the Commerce Protocol store key.
   const pattern = "[a-z][a-z0-9_]*";

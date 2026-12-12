@@ -113,6 +113,10 @@ internal static class IapkitConfirmationImplementation
                 },
             },
             IapStore.Horizon => iapkit with { Horizon = new() { Sku = purchase.ProductId } },
+            // This SDK has no transport for web and Windows store evidence.
+            IapStore.Stripe or IapStore.Paddle or IapStore.Microsoft => throw OpenIapErrorMapper.Wrap(
+                ErrorCode.FeatureNotSupported,
+                $"ConfirmWithIapkit does not verify {store.ToJson()} purchases; verify them with @hyodotdev/openiap-web or from your server with IAPKit"),
             _ => throw new InvalidOperationException($"IAPKit cannot verify store {purchase.Store.ToJson()}"),
         };
         return new VerifyPurchaseWithProviderProps { Provider = PurchaseVerificationProvider.Iapkit, Iapkit = iapkit };

@@ -210,7 +210,7 @@ export interface MutationRequestPurchaseArgs {
 
   it('fails closed when product discriminants drift', () => {
     const valid = `export interface ProductCommon {
-  platform: 'android' | 'ios';
+  platform: 'android' | 'ios' | 'web' | 'windows';
   type: 'in-app' | 'subs';
 }
 export interface ProductAndroid {
@@ -227,6 +227,22 @@ export interface ProductSubscriptionAndroid {
 }
 export interface ProductSubscriptionIOS {
   platform: 'ios';
+  type: 'subs';
+}
+export interface ProductWeb {
+  platform: 'web';
+  type: 'in-app';
+}
+export interface ProductSubscriptionWeb {
+  platform: 'web';
+  type: 'subs';
+}
+export interface ProductWindows {
+  platform: 'windows';
+  type: 'in-app';
+}
+export interface ProductSubscriptionWindows {
+  platform: 'windows';
   type: 'subs';
 }`;
 

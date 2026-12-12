@@ -119,6 +119,7 @@ import Versions from './updates/versions';
 import AIAssistants from './guides/ai-assistants';
 import Testing from './guides/testing';
 import StoreProviders from './guides/store-providers';
+import WebDesktop from './guides/web-desktop';
 import SecurityOverview from './security/overview';
 import SecuritySbom from './security/sbom';
 import SecurityCompliance from './security/compliance';
@@ -591,6 +592,15 @@ function Docs() {
                 onClick={closeSidebar}
               >
                 Testing & Sandbox
+              </NavLink>
+            </li>
+            <li>
+              <NavLink
+                to="/docs/guides/web-desktop"
+                className={({ isActive }) => (isActive ? 'active' : '')}
+                onClick={closeSidebar}
+              >
+                Web & Desktop
               </NavLink>
             </li>
             <li>
@@ -1168,6 +1178,7 @@ function Docs() {
         />
         <Route path="guides/testing" element={<Testing />} />
         <Route path="guides/store-providers" element={<StoreProviders />} />
+        <Route path="guides/web-desktop" element={<WebDesktop />} />
         <Route path="security/overview" element={<SecurityOverview />} />
         <Route path="security/sbom" element={<SecuritySbom />} />
         <Route path="security/compliance" element={<SecurityCompliance />} />

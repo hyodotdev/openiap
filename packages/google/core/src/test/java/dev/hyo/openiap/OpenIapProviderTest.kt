@@ -60,6 +60,9 @@ class OpenIapProviderTest {
         for ((id, built, runtime) in listOf(
             Triple("auto", "3.6.2", "3.6.2"),
             Triple("google", "3.6.2", "3.6.2"),
+            Triple("microsoft", "3.6.2", "3.6.2"),
+            Triple("stripe", "3.6.2", "3.6.2"),
+            Triple("paddle", "3.6.2", "3.6.2"),
             Triple("Bad Store", "3.6.2", "3.6.2"),
             Triple("fake", "4.0.0", "3.6.2"),
             Triple("fake", "3.7.0", "3.6.2"),

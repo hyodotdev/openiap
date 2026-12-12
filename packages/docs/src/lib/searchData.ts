@@ -686,6 +686,14 @@ export const apiData: ApiItem[] = [
     path: '/docs/guides/store-providers',
   },
   {
+    id: 'web-desktop-page',
+    title: 'Web and Desktop',
+    category: 'Guides',
+    description:
+      'Sell on the web and in Windows and Linux apps with hosted checkout (Stripe, Paddle) or the Microsoft Store',
+    path: '/docs/guides/web-desktop',
+  },
+  {
     id: 'ecosystem-page',
     title: 'Ecosystem',
     category: 'Documentation',

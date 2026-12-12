@@ -93,6 +93,40 @@ export const apiKeyMiddleware = createMiddleware<{
   await next();
 });
 
+function refuseSecretApiKey(when: "always" | "browser") {
+  return createMiddleware<{ Variables: { apiKey: string } }>(
+    async (c, next) => {
+      // A browser always sends Origin on a cross-origin POST; a page can only ever hold a publishable key.
+      if (
+        isSecretApiKey(c.var.apiKey) &&
+        (when === "always" || c.req.header("Origin") !== undefined)
+      ) {
+        return c.json(
+          {
+            errors: [
+              {
+                code: "SECRET_KEY_NOT_ALLOWED",
+                message:
+                  when === "always"
+                    ? "This route takes a publishable openiap-kit_pk_ key. Never ship a secret key in an app."
+                    : "A secret key was sent from a browser. Use a publishable openiap-kit_pk_ key in pages, and rotate this secret key.",
+              },
+            ],
+          },
+          403,
+        );
+      }
+      await next();
+    },
+  );
+}
+
+/** Refuses a secret key on a request a browser sent. */
+export const browserSafeApiKeyMiddleware = refuseSecretApiKey("browser");
+
+/** Refuses a secret key outright, for routes only an app calls. */
+export const publishableApiKeyMiddleware = refuseSecretApiKey("always");
+
 /**
  * Rejects an explicitly publishable credential before an administrative
  * handler can read or mutate project data.

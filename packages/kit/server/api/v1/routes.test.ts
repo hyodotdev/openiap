@@ -427,6 +427,234 @@ describe("apiRoutes", () => {
     },
   );
 
+  it.each([
+    {
+      body: {
+        store: "stripe" as const,
+        checkoutSessionId: "cs_test_a1B2c3D4e5F6",
+        expectedProductId: "dev.hyo.martie.10bulbs",
+      },
+      functionName: "purchases/stripe:verifyStripeReceiptInternalV1",
+      expectedArgs: {
+        checkoutSessionId: "cs_test_a1B2c3D4e5F6",
+        expectedProductId: "dev.hyo.martie.10bulbs",
+      },
+    },
+    {
+      body: {
+        store: "paddle" as const,
+        transactionId: `txn_${"a1".repeat(13)}`,
+      },
+      functionName: "purchases/paddle:verifyPaddleReceiptInternalV1",
+      expectedArgs: {
+        transactionId: `txn_${"a1".repeat(13)}`,
+        expectedProductId: undefined,
+      },
+    },
+    {
+      body: {
+        store: "microsoft" as const,
+        productId: "dev.hyo.martie.premium",
+        storeProductId: "9TESTFIXTURE",
+        collectionsKey: `${"a".repeat(40)}.${"b".repeat(80)}.${"c".repeat(40)}`,
+        purchaseKey: null,
+      },
+      functionName: "purchases/microsoft:verifyMicrosoftReceiptInternalV1",
+      expectedArgs: {
+        productId: "dev.hyo.martie.premium",
+        storeProductId: "9TESTFIXTURE",
+        collectionsKey: `${"a".repeat(40)}.${"b".repeat(80)}.${"c".repeat(40)}`,
+        purchaseKey: undefined,
+      },
+    },
+  ])(
+    "forwards $body.store verification with a source proof",
+    async ({ body, functionName, expectedArgs }) => {
+      convexClientMock.action.mockResolvedValueOnce({
+        isValid: true,
+        state: "ENTITLED",
+        productId: "dev.hyo.martie.10bulbs",
+        environment: "Sandbox",
+      });
+      const apiKey = `route-test-${body.store}-forwarding`;
+
+      const response = await apiRoutes.request("/purchase/verify", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        store: body.store,
+        isValid: true,
+      });
+      const [functionReference, args] = convexClientMock.action.mock.calls[0];
+      expect(getFunctionName(functionReference)).toBe(functionName);
+      expect(args).toEqual({
+        apiKey,
+        ...expectedArgs,
+        requestIp: undefined,
+        correlationId: response.headers.get("X-Correlation-Id"),
+        sourceAuth: {
+          issuedAt: expect.any(Number),
+          mac: expect.stringMatching(/^[a-f0-9]{64}$/),
+        },
+      });
+      const { sourceAuth, ...authenticated } = args;
+      expect(() =>
+        assertVerificationSource(body.store, authenticated, sourceAuth),
+      ).not.toThrow();
+    },
+  );
+
+  it.each(["/purchase/verify", "/microsoft/service-tickets"])(
+    "lets a web page call %s with a bearer key",
+    async (path) => {
+      const response = await apiRoutes.request(path, {
+        method: "OPTIONS",
+        headers: {
+          Origin: "https://app.example",
+          "Access-Control-Request-Method": "POST",
+          "Access-Control-Request-Headers": "authorization,content-type",
+        },
+      });
+
+      expect(response.status).toBe(204);
+      expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
+      expect(response.headers.get("Access-Control-Allow-Headers")).toBe(
+        "Authorization,Content-Type",
+      );
+      expect(
+        response.headers.get("Access-Control-Allow-Credentials"),
+      ).toBeNull();
+      expect(convexClientMock.action).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["/purchase/verify", "/verify-purchase"])(
+    "%s refuses a secret key a browser sent, before any Convex call",
+    async (path) => {
+      const request = (headers: Record<string, string>) =>
+        apiRoutes.request(path, {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer openiap-kit_sk_route-test-browser",
+            "content-type": "application/json",
+            ...headers,
+          },
+          body: JSON.stringify({
+            store: "stripe",
+            checkoutSessionId: "cs_test_browser001",
+          }),
+        });
+
+      const browser = await request({ Origin: "https://app.example" });
+      expect(browser.status).toBe(403);
+      expect(await browser.json()).toMatchObject({
+        errors: [{ code: "SECRET_KEY_NOT_ALLOWED" }],
+      });
+      expect(convexClientMock.action).not.toHaveBeenCalled();
+
+      // A backend sends no Origin and keeps its secret key.
+      convexClientMock.action.mockResolvedValueOnce({
+        isValid: true,
+        state: "ENTITLED",
+      });
+      expect((await request({})).status).toBe(200);
+    },
+  );
+
+  it("lets a page verify with a publishable key", async () => {
+    convexClientMock.action.mockResolvedValueOnce({
+      isValid: true,
+      state: "ENTITLED",
+    });
+    const response = await apiRoutes.request("/purchase/verify", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer openiap-kit_pk_route-test-browser",
+        "content-type": "application/json",
+        Origin: "https://app.example",
+      },
+      body: JSON.stringify({
+        store: "stripe",
+        checkoutSessionId: "cs_test_browserpk01",
+      }),
+    });
+    expect(response.status).toBe(200);
+  });
+
+  it.each<Record<string, string>>([{}, { Origin: "https://app.example" }])(
+    "refuses a secret key for Microsoft Store service tickets (%o)",
+    async (headers) => {
+      const response = await apiRoutes.request("/microsoft/service-tickets", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer openiap-kit_sk_route-test-tickets",
+          ...headers,
+        },
+      });
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({
+        errors: [{ code: "SECRET_KEY_NOT_ALLOWED" }],
+      });
+      expect(convexClientMock.action).not.toHaveBeenCalled();
+    },
+  );
+
+  it("issues Microsoft Store service tickets without caching them", async () => {
+    convexClientMock.action.mockResolvedValueOnce({
+      collectionsTicket: "collections-ticket",
+      purchaseTicket: "purchase-ticket",
+      expiresAt: 1_900_000_000_000,
+    });
+
+    const response = await apiRoutes.request("/microsoft/service-tickets", {
+      method: "POST",
+      headers: { Authorization: "Bearer route-test-microsoft-tickets" },
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(await response.json()).toEqual({
+      collectionsTicket: "collections-ticket",
+      purchaseTicket: "purchase-ticket",
+      expiresAt: 1_900_000_000_000,
+    });
+    const [functionReference, args] = convexClientMock.action.mock.calls[0];
+    expect(getFunctionName(functionReference)).toBe(
+      "purchases/microsoft:issueMicrosoftServiceTicketsInternalV1",
+    );
+    const { sourceAuth, ...authenticated } = args;
+    expect(authenticated).toEqual({ apiKey: "route-test-microsoft-tickets" });
+    expect(() =>
+      assertVerificationSource("microsoft", authenticated, sourceAuth),
+    ).not.toThrow();
+    expect(response.headers.get("X-Concurrency-Scope")).not.toBeNull();
+    expect(response.headers.get("X-Correlation-Id")).not.toBeNull();
+  });
+
+  it("answers a rate-limited ticket request with 429 and Retry-After", async () => {
+    convexClientMock.action.mockRejectedValueOnce(new Error("limited"));
+    convexClientMock.handleConvexError.mockReturnValueOnce({
+      code: "RATE_LIMITED",
+      message: "Too many verification requests",
+      retryAfterSec: 3,
+    });
+
+    const response = await apiRoutes.request("/microsoft/service-tickets", {
+      method: "POST",
+      headers: { Authorization: "Bearer route-test-microsoft-tickets-limited" },
+    });
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("3");
+  });
+
   it.each(["/purchase/verify", "/verify-purchase"])(
     "%s refunds source-unavailable attempts and never calls Convex without a proof",
     async (path) => {

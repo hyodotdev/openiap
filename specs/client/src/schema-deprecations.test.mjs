@@ -111,7 +111,7 @@ type Query {
     expect(OPENIAP_REMOVAL_NOTICE_PATTERN.test(deprecations.entries[0].reason)).toBe(true);
   });
 
-  it('contains only the deprecations scheduled for client protocol 2.0.0', () => {
+  it('contains only the deprecations scheduled for client protocol 3.0.0', () => {
     const deprecations = extractSchemaDeprecations(repositorySchemaSources());
 
     expect(deprecations.issues).toEqual([]);
@@ -122,7 +122,7 @@ type Query {
       'Mutation.presentExternalPurchaseLinkIOS',
       'ErrorCode.DuplicatePurchase',
     ]);
-    expect(deprecations.entries.every((entry) => entry.reason.endsWith('client protocol 2.0.0.'))).toBe(true);
+    expect(deprecations.entries.every((entry) => entry.reason.endsWith('client protocol 3.0.0.'))).toBe(true);
     expect(deprecations.typeReasons).toEqual(new Map());
     expect(deprecations.operationArguments).toEqual([]);
   });

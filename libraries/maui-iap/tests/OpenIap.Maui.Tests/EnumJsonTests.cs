@@ -66,6 +66,8 @@ public class EnumJsonTests
     [Theory]
     [InlineData(IapPlatform.IOS, "ios")]
     [InlineData(IapPlatform.Android, "android")]
+    [InlineData(IapPlatform.Web, "web")]
+    [InlineData(IapPlatform.Windows, "windows")]
     public void IapPlatform_SerializesToLowercase(IapPlatform value, string expected)
     {
         Assert.Equal(expected, value.ToJson());
@@ -84,7 +86,7 @@ public class EnumJsonTests
     [Fact]
     public void IapPlatform_RejectsUnknownRawValue()
     {
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<IapPlatform>("\"windows\""));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<IapPlatform>("\"tizen\""));
         // Mixed-case "Ios" is deliberately not in the generated table.
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<IapPlatform>("\"Ios\""));
     }

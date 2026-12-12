@@ -130,7 +130,7 @@ function AllProducts() {
         // ✅ Narrowed to: ProductIOS
         console.log('- iOS Product');
         console.log('- Family Shareable:', product.isFamilyShareableIOS);
-      } else {
+      } else if (product.platform === 'android') {
         // ✅ Narrowed to: ProductAndroid
         console.log('- Android Product');
         console.log('- Name:', product.nameAndroid);

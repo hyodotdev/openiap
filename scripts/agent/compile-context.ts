@@ -256,6 +256,10 @@ supported copy, so keep built-in strings. Prices and offer terms come from the
 store, and payloads must never contain secrets. Follow
 https://kit.openiap.dev/docs/products for cache, locale and schema handling.
 
+For web, Windows or Linux sales through hosted checkout (Stripe, Paddle) or the
+Microsoft Store, read https://openiap.dev/docs/guides/web-desktop. That route is an
+alpha with sandbox keys only; state what its status table leaves unverified.
+
 For a community store provider, read https://openiap.dev/docs/guides/store-providers.
 Its source walkthrough, actual example screens and acceptance brief reference
 https://github.com/hyodotdev/openiap-google-amazon-community. Read that repository's
@@ -1094,12 +1098,16 @@ interface ProductCommon {
   displayPrice: string;    // Localized price
   price?: number | null;   // Numeric price when available
   currency: string;        // ISO 4217 currency code
-  platform: 'android' | 'ios';
+  platform: 'android' | 'ios' | 'web' | 'windows';
   type: 'in-app' | 'subs';
 }
 
-type Product = ProductAndroid | ProductIOS;
-type ProductSubscription = ProductSubscriptionAndroid | ProductSubscriptionIOS;
+type Product = ProductAndroid | ProductIOS | ProductWeb | ProductWindows;
+type ProductSubscription =
+  | ProductSubscriptionAndroid
+  | ProductSubscriptionIOS
+  | ProductSubscriptionWeb
+  | ProductSubscriptionWindows;
 \`\`\`
 
 ### Purchase
@@ -1107,8 +1115,8 @@ type ProductSubscription = ProductSubscriptionAndroid | ProductSubscriptionIOS;
 interface PurchaseCommon {
   id: string;
   productId: string;
-  store: IapStore;         // 'apple' | 'google' | 'horizon' | 'amazon' | 'unknown'
-  storeId: string;         // apple, play, horizon, amazon, or a community provider id
+  store: IapStore;         // 'apple' | 'google' | 'horizon' | 'amazon' | 'microsoft' | 'stripe' | 'paddle' | 'unknown'
+  storeId: string;         // apple, play, horizon, amazon, microsoft, stripe, paddle, or a community provider id
   transactionDate: number;
   purchaseState: PurchaseState;
   purchaseToken?: string | null;
@@ -1116,7 +1124,7 @@ interface PurchaseCommon {
   isAutoRenewing: boolean;
 }
 
-type Purchase = PurchaseAndroid | PurchaseIOS;
+type Purchase = PurchaseAndroid | PurchaseIOS | PurchaseWeb | PurchaseWindows;
 type PurchaseState = 'pending' | 'purchased' | 'unknown';
 \`\`\`
 

@@ -87,7 +87,7 @@ public enum OpenIapProvider {
     ) throws {
         guard storeId.range(of: "^[a-z][a-z0-9_]*$", options: .regularExpression)
                 == storeId.startIndex..<storeId.endIndex,
-              !["auto", "none", "unknown", "play", "google", "horizon", "amazon"].contains(storeId) else {
+              !["auto", "none", "unknown", "play", "google", "horizon", "amazon", "microsoft", "stripe", "paddle"].contains(storeId) else {
             throw configurationError("Invalid Apple provider storeId '\(storeId)'. Use a lowercase stable store id.")
         }
         let pattern = "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-([0-9A-Za-z.-]+))?(?:\\+[0-9A-Za-z.-]+)?$"

@@ -1,0 +1,405 @@
+//! Linux example app: the web sample in a Tauri window, with hosted checkout bridged to the system browser.
+
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::time::{Duration, Instant};
+
+use serde::Serialize;
+use tauri::ipc::CapabilityBuilder;
+use tauri::{AppHandle, Emitter, Manager, State, Url, WebviewUrl, WebviewWindowBuilder};
+
+/// What the bridge grants, to the exact SERVER_URL origin only; capabilities/default.json lists the same for the contract test.
+const BRIDGE_PERMISSIONS: &[&str] = &[
+    "core:event:default",
+    "allow-channel",
+    "allow-checkout-return-url",
+    "allow-open-external",
+    "allow-iapkit-config",
+];
+
+/// What the commands know about this launch.
+struct Launch {
+    /// The secret path segment of the loopback return, so no other local page can fake a checkout return.
+    return_token: String,
+    /// Origins besides `EXTERNAL_HOSTS` that `open_external` opens: SERVER_URL's and PUBLIC_URL's, which serve the Paddle checkout page.
+    checkout_origins: Vec<Url>,
+}
+
+/// The `{ code, message }` shape the page turns into a `CommerceError`.
+#[derive(Debug, Serialize)]
+pub struct BridgeError {
+    code: String,
+    message: String,
+}
+
+impl BridgeError {
+    pub fn new(code: &str, message: impl Into<String>) -> Self {
+        Self {
+            code: code.to_owned(),
+            message: message.into(),
+        }
+    }
+}
+
+impl From<std::io::Error> for BridgeError {
+    fn from(error: std::io::Error) -> Self {
+        Self::new("service-error", error.to_string())
+    }
+}
+
+/// Linux has no app store here, so every build sells through hosted checkout.
+#[tauri::command]
+fn channel() -> &'static str {
+    "desktop-direct"
+}
+
+/// The `{ apiKey, baseUrl }` shape the page reads.
+#[derive(Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct IapkitConfigDto {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    api_key: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    base_url: Option<String>,
+}
+
+/// OPENIAP_IAPKIT_API_KEY and OPENIAP_IAPKIT_BASE_URL, as on Windows; unset lets the page ask the server's /iapkit.json.
+#[tauri::command]
+fn iapkit_config() -> IapkitConfigDto {
+    let read = |name: &str| {
+        std::env::var(name)
+            .ok()
+            .map(|value| value.trim().to_owned())
+            .filter(|value| !value.is_empty())
+    };
+    IapkitConfigDto {
+        // The page refuses a secret admin key and reports it.
+        api_key: read("OPENIAP_IAPKIT_API_KEY"),
+        base_url: read("OPENIAP_IAPKIT_BASE_URL"),
+    }
+}
+
+const RETURN_WAIT: Duration = Duration::from_secs(30 * 60);
+const RETURN_PAGE: &str =
+    "<!doctype html><title>Return to the app</title><p>Return to the app. You can close this tab.</p>";
+
+/// One-shot loopback for the checkout return, at `/return/<token>`; the hit tells the page how checkout ended so it re-queries the server.
+#[tauri::command]
+fn checkout_return_url(app: AppHandle, launch: State<'_, Launch>) -> Result<String, BridgeError> {
+    let path = format!("/return/{}", launch.return_token);
+    let listener = TcpListener::bind("127.0.0.1:0")?;
+    listener.set_nonblocking(true)?;
+    let port = listener.local_addr()?.port();
+    let url = format!("http://127.0.0.1:{port}{path}");
+    std::thread::spawn(move || {
+        let deadline = Instant::now() + RETURN_WAIT;
+        while Instant::now() < deadline {
+            match listener.accept() {
+                Ok((stream, _)) => {
+                    if let Some(result) = answer(stream, &path) {
+                        let _ = app.emit("checkout-return", result);
+                        return;
+                    }
+                }
+                Err(_) => std::thread::sleep(Duration::from_millis(200)),
+            }
+        }
+    });
+    Ok(url)
+}
+
+/// Answers one request; the checkout result only for the return path (browsers also ask for /favicon.ico).
+fn answer(mut stream: TcpStream, path: &str) -> Option<&'static str> {
+    let _ = stream.set_nonblocking(false);
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+    let mut head = [0u8; 2048];
+    let read = stream.read(&mut head).unwrap_or(0);
+    // A browser's idle preconnect sends nothing; answering it would make the browser's later reuse fail.
+    if read == 0 {
+        return None;
+    }
+    let result = checkout_result(&head[..read], path);
+    let (status, body) = match result {
+        Some(_) => ("200 OK", RETURN_PAGE),
+        None => ("404 Not Found", ""),
+    };
+    let _ = write!(
+        stream,
+        "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    result
+}
+
+/// How checkout ended, from a `GET` of exactly `path`; any other request is None.
+fn checkout_result(head: &[u8], path: &str) -> Option<&'static str> {
+    let line = head.split(|byte| *byte == b'\r' || *byte == b'\n').next()?;
+    let mut parts = std::str::from_utf8(line).ok()?.split(' ');
+    let (Some("GET"), Some(target)) = (parts.next(), parts.next()) else {
+        return None;
+    };
+    let (target_path, query) = target.split_once('?').unwrap_or((target, ""));
+    if target_path != path {
+        return None;
+    }
+    let cancelled = query.split('&').any(|pair| pair == "result=cancel");
+    Some(if cancelled { "cancel" } else { "success" })
+}
+
+/// 128 random bits as hex, for the return path.
+fn random_token() -> String {
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes).expect("the system random source");
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+/// Hosts `open_external` opens over https: Stripe checkout and billing portal, and Paddle's customer portal.
+const EXTERNAL_HOSTS: &[&str] = &[
+    "checkout.stripe.com",
+    "billing.stripe.com",
+    "customer-portal.paddle.com",
+    "sandbox-customer-portal.paddle.com",
+];
+
+/// The URL to open: https on an `EXTERNAL_HOSTS` host, or a page of a checkout origin; anything else is refused.
+fn external_url(value: &str, checkout_origins: &[Url]) -> Result<Url, BridgeError> {
+    let refuse = || {
+        BridgeError::new(
+            "developer-error",
+            format!("open_external opens only checkout and account pages, not {value}"),
+        )
+    };
+    let url: Url = value.parse().map_err(|_| refuse())?;
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err(refuse());
+    }
+    let known_host = url.scheme() == "https"
+        && url.port().is_none()
+        && url
+            .host_str()
+            .is_some_and(|host| EXTERNAL_HOSTS.contains(&host));
+    let checkout_page = checkout_origins
+        .iter()
+        .any(|origin| origin.origin() == url.origin());
+    if known_host || checkout_page {
+        Ok(url)
+    } else {
+        Err(refuse())
+    }
+}
+
+/// Opens hosted checkout or an account page in the default browser with xdg-open; OPENIAP_OPEN=print logs the URL instead, for automated runs.
+#[tauri::command]
+fn open_external(url: String, launch: State<'_, Launch>) -> Result<(), BridgeError> {
+    let url = external_url(&url, &launch.checkout_origins)?;
+    if std::env::var("OPENIAP_OPEN").as_deref() == Ok("print") {
+        println!("OPEN_URL {url}");
+        return Ok(());
+    }
+    std::process::Command::new("xdg-open")
+        .arg(url.as_str())
+        .spawn()?;
+    Ok(())
+}
+
+const DEFAULT_SERVER: &str = "http://localhost:8787";
+
+/// Only a loopback http origin may load in the window.
+fn server_url(value: &str) -> Result<Url, String> {
+    let refuse = || {
+        format!(
+            "SERVER_URL must be http://localhost:<port> or http://127.0.0.1:<port>, not {value}"
+        )
+    };
+    let url: Url = value.trim().parse().map_err(|_| refuse())?;
+    let loopback = matches!(url.host_str(), Some("localhost" | "127.0.0.1"));
+    if url.scheme() != "http" || !loopback || !url.username().is_empty() || url.password().is_some()
+    {
+        return Err(refuse());
+    }
+    Ok(url)
+}
+
+/// The sample server's PUBLIC_URL when the app gets it too (https, or loopback http), since its Paddle checkout page is served there.
+fn public_url() -> Option<Url> {
+    let url: Url = std::env::var("PUBLIC_URL").ok()?.trim().parse().ok()?;
+    (url.scheme() == "https" && url.username().is_empty() && url.password().is_none()
+        || server_url(url.as_str()).is_ok())
+    .then_some(url)
+}
+
+/// SERVER_URL's origin in both loopback spellings (the server names its Paddle page with `localhost`), plus PUBLIC_URL's.
+fn checkout_origins(server: &Url, public: Option<Url>) -> Vec<Url> {
+    let mut origins = vec![server.clone()];
+    let twin = match server.host_str() {
+        Some("localhost") => Some("127.0.0.1"),
+        Some("127.0.0.1") => Some("localhost"),
+        _ => None,
+    };
+    let mut other = server.clone();
+    if let Some(host) = twin {
+        if other.set_host(Some(host)).is_ok() {
+            origins.push(other);
+        }
+    }
+    origins.extend(public);
+    origins
+}
+
+/// Grants the bridge to the exact sample server origin, not to any other localhost page.
+fn server_capability(server: &Url) -> CapabilityBuilder {
+    let capability = CapabilityBuilder::new("sample-server")
+        .local(false)
+        .remote(server.origin().ascii_serialization())
+        .window("main");
+    BRIDGE_PERMISSIONS
+        .iter()
+        .fold(capability, |capability, permission| {
+            capability.permission(*permission)
+        })
+}
+
+fn main() {
+    let server = match std::env::var("SERVER_URL") {
+        Ok(value) if !value.trim().is_empty() => value,
+        _ => DEFAULT_SERVER.to_owned(),
+    };
+    let mut url = server_url(&server).unwrap_or_else(|error| {
+        eprintln!("{error}");
+        std::process::exit(1)
+    });
+    let launch = Launch {
+        return_token: random_token(),
+        checkout_origins: checkout_origins(&url, public_url()),
+    };
+    tauri::Builder::default()
+        .manage(launch)
+        .invoke_handler(tauri::generate_handler![
+            channel,
+            checkout_return_url,
+            open_external,
+            iapkit_config
+        ])
+        .setup(move |app| {
+            app.add_capability(server_capability(&url))?;
+            let origin = url.clone();
+            let account = std::env::var("APP_ACCOUNT").unwrap_or_else(|_| "dev-account".into());
+            url.query_pairs_mut().append_pair("account", &account);
+            WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
+                .title("OpenIAP Linux Example")
+                .inner_size(480.0, 820.0)
+                // Other pages, checkout included, open in the default browser through open_external.
+                .on_navigation(move |url| {
+                    // WebKitGTK may load about:blank before the server page.
+                    let stays = url.origin() == origin.origin() || url.as_str() == "about:blank";
+                    if !stays {
+                        eprintln!("blocked navigation away from the app page: {url}");
+                    }
+                    stays
+                })
+                .build()?;
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("the Tauri runtime failed");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_loopback_http_servers_load() {
+        for good in ["http://localhost:8787", "http://127.0.0.1:3000/"] {
+            assert!(server_url(good).is_ok(), "{good}");
+        }
+        for bad in [
+            "https://localhost:8787",
+            "http://example.com",
+            "http://localhost.example.com:8787",
+            "http://user@localhost:8787",
+            "",
+        ] {
+            assert!(server_url(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn only_the_tokened_return_path_answers() {
+        let path = "/return/00112233445566778899aabbccddeeff";
+        let get = |target: &str| {
+            checkout_result(
+                format!("GET {target} HTTP/1.1\r\nHost: x\r\n\r\n").as_bytes(),
+                path,
+            )
+        };
+        assert_eq!(get(path), Some("success"));
+        assert_eq!(
+            get(&format!("{path}?attempt=a&result=cancel")),
+            Some("cancel")
+        );
+        for other in [
+            "/return",
+            "/return?result=cancel",
+            "/return/ffffffffffffffffffffffffffffffff",
+            "/favicon.ico",
+        ] {
+            assert_eq!(get(other), None, "{other}");
+        }
+        assert_eq!(random_token().len(), 32);
+        assert_ne!(random_token(), random_token());
+    }
+
+    #[test]
+    fn checkout_origins_cover_both_loopback_spellings_of_the_server() {
+        let server: Url = "http://127.0.0.1:8787".parse().unwrap();
+        let origins = checkout_origins(&server, None);
+        assert!(external_url("http://localhost:8787/paddle/checkout", &origins).is_ok());
+        assert!(external_url("http://127.0.0.1:8787/paddle/checkout", &origins).is_ok());
+        assert!(external_url("http://localhost:8788/paddle/checkout", &origins).is_err());
+    }
+
+    #[test]
+    fn open_external_allows_only_checkout_pages() {
+        let origins = ["http://localhost:8787".parse().unwrap()];
+        for good in [
+            "https://checkout.stripe.com/c/pay/cs_test_a1#fid",
+            "https://billing.stripe.com/p/session/test_1",
+            "https://sandbox-customer-portal.paddle.com/cpl_1",
+            "http://localhost:8787/paddle/checkout?_ptxn=txn_1",
+        ] {
+            assert!(external_url(good, &origins).is_ok(), "{good}");
+        }
+        for bad in [
+            "http://checkout.stripe.com/c/pay",
+            "https://checkout.stripe.com.evil.example/",
+            "https://user@checkout.stripe.com/",
+            "https://account.microsoft.com/services",
+            "http://localhost:9999/paddle/checkout",
+            "file:///etc/passwd",
+            "not a url",
+        ] {
+            assert!(external_url(bad, &origins).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_bridge_is_granted_only_to_the_server_origin() {
+        use tauri::ipc::RuntimeCapability;
+        use tauri::utils::{acl::capability::CapabilityFile, url::UrlPattern};
+        let server: Url = "http://127.0.0.1:8787/".parse().unwrap();
+        let CapabilityFile::Capability(remote) = server_capability(&server).build() else {
+            panic!("one capability");
+        };
+        assert!(!remote.local);
+        let urls = remote.remote.expect("a remote origin").urls;
+        assert_eq!(urls, ["http://127.0.0.1:8787"]);
+        let pattern: UrlPattern = urls[0].parse().unwrap();
+        assert!(pattern.test(&"http://127.0.0.1:8787/?account=a#/x".parse().unwrap()));
+        assert!(!pattern.test(&"http://127.0.0.1:8788/".parse().unwrap()));
+        assert!(!pattern.test(&"http://localhost:8787/".parse().unwrap()));
+        let listed: serde_json::Value =
+            serde_json::from_str(include_str!("../capabilities/default.json")).unwrap();
+        assert_eq!(listed["permissions"], serde_json::json!(BRIDGE_PERMISSIONS));
+    }
+}

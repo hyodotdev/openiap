@@ -204,6 +204,17 @@ VerifyPurchaseWithProviderProps toIapkitVerificationProps(
       message: 'IAPKit cannot verify store ${purchase.store.value}',
     );
   }
+  // This SDK has no transport for web and Windows store evidence.
+  if (store == IapStore.Stripe ||
+      store == IapStore.Paddle ||
+      store == IapStore.Microsoft) {
+    throw PurchaseError(
+      code: ErrorCode.FeatureNotSupported,
+      message: 'confirmWithIapkit does not verify ${store.value} purchases; '
+          'verify them with @hyodotdev/openiap-web or from your server with '
+          'IAPKit',
+    );
+  }
   return VerifyPurchaseWithProviderProps(
     provider: PurchaseVerificationProvider.Iapkit,
     iapkit: RequestVerifyPurchaseWithIapkitProps(
@@ -378,5 +389,9 @@ bool _grantsAccess(
           state == IapkitPurchaseState.PendingAcknowledgment ||
           (isConsumable && state == IapkitPurchaseState.ReadyToConsume),
       IapStore.Horizon => state == IapkitPurchaseState.Entitled,
-      IapStore.Unknown => false,
+      IapStore.Stripe ||
+      IapStore.Paddle ||
+      IapStore.Microsoft ||
+      IapStore.Unknown =>
+        false,
     };

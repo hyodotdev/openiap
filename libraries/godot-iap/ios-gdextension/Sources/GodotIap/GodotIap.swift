@@ -1819,6 +1819,20 @@ public class GodotIap: RefCounted, @unchecked Sendable {
             quantity = p.quantity
             isAutoRenewing = p.isAutoRenewing
             store = p.store.rawValue
+        case .purchaseWeb(let p):
+            transactionId = p.transactionId
+            purchaseId = p.id
+            transactionDate = p.transactionDate
+            quantity = p.quantity
+            isAutoRenewing = p.isAutoRenewing
+            store = p.store.rawValue
+        case .purchaseWindows(let p):
+            transactionId = p.transactionId ?? ""
+            purchaseId = p.id
+            transactionDate = p.transactionDate
+            quantity = p.quantity
+            isAutoRenewing = p.isAutoRenewing
+            store = p.store.rawValue
         }
 
         let dict = VariantDictionary()
@@ -1852,6 +1866,16 @@ public class GodotIap: RefCounted, @unchecked Sendable {
             dict["transactionDate"] = Variant(p.transactionDate)
             dict["store"] = Variant(p.store.rawValue)
         case .purchaseAndroid(let p):
+            dict["id"] = Variant(p.id)
+            dict["transactionId"] = Variant(p.transactionId ?? "")
+            dict["transactionDate"] = Variant(p.transactionDate)
+            dict["store"] = Variant(p.store.rawValue)
+        case .purchaseWeb(let p):
+            dict["id"] = Variant(p.id)
+            dict["transactionId"] = Variant(p.transactionId)
+            dict["transactionDate"] = Variant(p.transactionDate)
+            dict["store"] = Variant(p.store.rawValue)
+        case .purchaseWindows(let p):
             dict["id"] = Variant(p.id)
             dict["transactionId"] = Variant(p.transactionId ?? "")
             dict["transactionDate"] = Variant(p.transactionDate)
@@ -1950,6 +1974,10 @@ public class GodotIap: RefCounted, @unchecked Sendable {
             return OpenIapSerialization.encode(ios)
         case .productAndroid(let android):
             return OpenIapSerialization.encode(android)
+        case .productWeb(let web):
+            return OpenIapSerialization.encode(web)
+        case .productWindows(let windows):
+            return OpenIapSerialization.encode(windows)
         }
     }
 
@@ -1963,6 +1991,10 @@ public class GodotIap: RefCounted, @unchecked Sendable {
             return OpenIapSerialization.encode(ios)
         case .productSubscriptionAndroid(let android):
             return OpenIapSerialization.encode(android)
+        case .productSubscriptionWeb(let web):
+            return OpenIapSerialization.encode(web)
+        case .productSubscriptionWindows(let windows):
+            return OpenIapSerialization.encode(windows)
         }
     }
 
@@ -1976,6 +2008,10 @@ public class GodotIap: RefCounted, @unchecked Sendable {
         case .purchaseIos(let p):
             return OpenIapSerialization.encode(p)
         case .purchaseAndroid(let p):
+            return OpenIapSerialization.encode(p)
+        case .purchaseWeb(let p):
+            return OpenIapSerialization.encode(p)
+        case .purchaseWindows(let p):
             return OpenIapSerialization.encode(p)
         }
     }

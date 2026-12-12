@@ -332,6 +332,10 @@ function Introduction() {
         return ios.title + " " + ios.displayNameIOS
     case let .productAndroid(android):
         return android.title + " " + android.nameAndroid
+    case let .productWeb(web):
+        return web.title
+    case let .productWindows(windows):
+        return windows.title
     }
 }`}</CodeBlock>
               ),
@@ -339,14 +343,21 @@ function Introduction() {
                 <CodeBlock language="kotlin">{`fun displayLabel(product: Product): String = when (product) {
     is ProductIOS -> product.title + " " + product.displayNameIOS
     is ProductAndroid -> product.title + " " + product.nameAndroid
+    is ProductWeb -> product.title
+    is ProductWindows -> product.title
 }`}</CodeBlock>
               ),
               typescript: (
                 <CodeBlock language="typescript">{`function displayLabel(product: Product): string {
-  if (product.platform === 'ios') {
-    return product.title + ' ' + product.displayNameIOS;
+  switch (product.platform) {
+    case 'ios':
+      return product.title + ' ' + product.displayNameIOS;
+    case 'android':
+      return product.title + ' ' + product.nameAndroid;
+    case 'web':
+    case 'windows':
+      return product.title;
   }
-  return product.title + ' ' + product.nameAndroid;
 }`}</CodeBlock>
               ),
               dart: (
@@ -356,6 +367,8 @@ function Introduction() {
       '$title $displayNameIOS',
     ProductAndroid(:final title, :final nameAndroid) =>
       '$title $nameAndroid',
+    ProductWeb(:final title) => title,
+    ProductWindows(:final title) => title,
   };
 }`}</CodeBlock>
               ),

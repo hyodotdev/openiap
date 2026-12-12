@@ -14,6 +14,9 @@ export const ENTITLEMENT_RECHECK_REFILL_PER_SECOND = 5;
 // or an agent cannot drain the one fail-closed entitlement reads depend on.
 export const STORE_RESYNC_CAPACITY = 60;
 export const STORE_RESYNC_REFILL_PER_SECOND = 1;
+// Microsoft Store service tickets: a small bucket of their own, so ticket requests never spend verification admission.
+export const MICROSOFT_SERVICE_TICKETS_CAPACITY = 120;
+export const MICROSOFT_SERVICE_TICKETS_REFILL_PER_SECOND = 2;
 
 type AdmissionBucket = Infer<typeof admissionBucketValidator>;
 
@@ -35,6 +38,11 @@ const BUCKETS: Record<
     capacity: STORE_RESYNC_CAPACITY,
     refillPerSecond: STORE_RESYNC_REFILL_PER_SECOND,
     message: "Too many store re-syncs",
+  },
+  microsoftServiceTickets: {
+    capacity: MICROSOFT_SERVICE_TICKETS_CAPACITY,
+    refillPerSecond: MICROSOFT_SERVICE_TICKETS_REFILL_PER_SECOND,
+    message: "Too many Microsoft Store service ticket requests",
   },
 };
 

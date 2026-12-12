@@ -50,7 +50,14 @@ export interface VerificationJobView {
   completedAt?: number;
   receipt?: ReceiptResponse;
   error?: VerificationJobError;
-  store: "apple" | "google" | "amazon" | "horizon";
+  store:
+    | "apple"
+    | "google"
+    | "amazon"
+    | "horizon"
+    | "stripe"
+    | "paddle"
+    | "microsoft";
   includeClientPayload?: boolean;
   includeTransactionDetails?: boolean;
   correlationId: string;

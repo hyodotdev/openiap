@@ -10,6 +10,9 @@ public enum StoreIds {
     public static let Play = "play"
     public static let Horizon = "horizon"
     public static let Amazon = "amazon"
+    public static let Microsoft = "microsoft"
+    public static let Stripe = "stripe"
+    public static let Paddle = "paddle"
 }
 
 private func resolveStoreId(_ store: IapStore, _ value: String?) -> String? {
@@ -19,12 +22,15 @@ private func resolveStoreId(_ store: IapStore, _ value: String?) -> String? {
     case .google: official = "play"
     case .horizon: official = "horizon"
     case .amazon: official = "amazon"
+    case .microsoft: official = "microsoft"
+    case .stripe: official = "stripe"
+    case .paddle: official = "paddle"
     case .unknown: official = nil
     }
     guard let id = value ?? official else { return nil }
     if let official { return id == official ? id : nil }
     guard id.range(of: "^[a-z][a-z0-9_]*$", options: .regularExpression) == id.startIndex..<id.endIndex,
-          !["auto", "none", "unknown", "apple", "play", "google", "horizon", "amazon"].contains(id) else { return nil }
+          !["auto", "none", "unknown", "apple", "play", "google", "horizon", "amazon", "microsoft", "stripe", "paddle"].contains(id) else { return nil }
     return id
 }
 
@@ -332,8 +338,8 @@ public enum ErrorCode: String, Codable, CaseIterable {
     case billingUnavailable = "billing-unavailable"
     case featureNotSupported = "feature-not-supported"
     case emptySkuList = "empty-sku-list"
-    /// @deprecated No store reports it. Scheduled for removal in client protocol 2.0.0.
-    @available(*, deprecated, message: "No store reports it. Scheduled for removal in client protocol 2.0.0.")
+    /// @deprecated No store reports it. Scheduled for removal in client protocol 3.0.0.
+    @available(*, deprecated, message: "No store reports it. Scheduled for removal in client protocol 3.0.0.")
     case duplicatePurchase = "duplicate-purchase"
     /// A second purchase request while one is still running. The first purchase
     /// continues; this is not a failure of it.
@@ -680,9 +686,17 @@ public enum IapkitPurchaseState: String, Codable, CaseIterable {
     }
 }
 
+/// The purchase API family that produced a value.
+/// IOS covers every Apple platform and Android every Android store. Web is the
+/// app's own hosted checkout, used where the platform or channel has no store
+/// billing: the web, Linux, and directly distributed desktop apps. Windows is the
+/// Microsoft Store, for a Windows app the Store distributes.
+/// Web and Windows are available in Client Protocol 2.0.0.
 public enum IapPlatform: String, Codable, CaseIterable {
     case ios = "ios"
     case android = "android"
+    case web = "web"
+    case windows = "windows"
 
     public init?(rawValue: String) {
         switch rawValue {
@@ -690,19 +704,27 @@ public enum IapPlatform: String, Codable, CaseIterable {
             self = .ios
         case "android", "ANDROID", "Android":
             self = .android
+        case "web", "WEB", "Web":
+            self = .web
+        case "windows", "WINDOWS", "Windows":
+            self = .windows
         default:
             return nil
         }
     }
 }
 
-/// Frozen legacy store discriminator. Use storeId for extensible store identity.
+/// Store discriminator. A store this repository ships has a case; any other provider is Unknown with its own storeId.
+/// Microsoft, Stripe, and Paddle are available in Client Protocol 2.0.0.
 public enum IapStore: String, Codable, CaseIterable {
     case unknown = "unknown"
     case apple = "apple"
     case google = "google"
     case horizon = "horizon"
     case amazon = "amazon"
+    case microsoft = "microsoft"
+    case stripe = "stripe"
+    case paddle = "paddle"
 
     public init?(rawValue: String) {
         switch rawValue {
@@ -716,6 +738,12 @@ public enum IapStore: String, Codable, CaseIterable {
             self = .horizon
         case "amazon", "AMAZON", "Amazon":
             self = .amazon
+        case "microsoft", "MICROSOFT", "Microsoft":
+            self = .microsoft
+        case "stripe", "STRIPE", "Stripe":
+            self = .stripe
+        case "paddle", "PADDLE", "Paddle":
+            self = .paddle
         default:
             return nil
         }
@@ -1172,7 +1200,7 @@ public protocol PurchaseCommon: Codable {
     var quantity: Int { get }
     /// Store where purchase was made
     var store: IapStore { get }
-    /// Stable store id: apple, play, horizon, amazon, or a community provider id.
+    /// Stable store id: apple, play, horizon, amazon, microsoft, a hosted-checkout provider such as stripe or paddle, or a community provider id.
     var storeId: String { get }
     /// Unix timestamp in milliseconds since January 1, 1970 UTC.
     var transactionDate: Double { get }
@@ -1197,8 +1225,20 @@ public struct ActiveSubscription: Codable {
     public var currentPlanId: String? = nil
     public var daysUntilExpirationIOS: Double? = nil
     public var environmentIOS: String? = nil
+    /// Payment provider environment, such as "sandbox" or "production". Hosted checkout only.
+    /// Available in Client Protocol 2.0.0.
+    public var environmentWeb: String? = nil
     public var expirationDateIOS: Double? = nil
+    /// End of the paid period, in Unix milliseconds. Hosted checkout only.
+    /// Available in Client Protocol 2.0.0.
+    public var expirationDateWeb: Double? = nil
+    /// When the Store license expires, in Unix milliseconds. Microsoft Store only.
+    /// Available in Client Protocol 2.0.0.
+    public var expirationDateWindows: Double? = nil
     public var isActive: Bool
+    /// Plan that replaces the current one at the next renewal; null when none is scheduled. Hosted checkout only.
+    /// Available in Client Protocol 2.0.0.
+    public var pendingProductIdWeb: String? = nil
     public var productId: String
     public var purchaseToken: String? = nil
     /// Required for subscription upgrade/downgrade on Android
@@ -1209,6 +1249,9 @@ public struct ActiveSubscription: Codable {
     /// Unix timestamp in milliseconds since January 1, 1970 UTC.
     public var transactionDate: Double
     public var transactionId: String
+    /// Whether the subscription renews at expirationDateWeb; false once it is set to cancel. Hosted checkout only.
+    /// Available in Client Protocol 2.0.0.
+    public var willRenewWeb: Bool? = nil
 
     public init(
         autoRenewingAndroid: Bool? = nil,
@@ -1216,28 +1259,38 @@ public struct ActiveSubscription: Codable {
         currentPlanId: String? = nil,
         daysUntilExpirationIOS: Double? = nil,
         environmentIOS: String? = nil,
+        environmentWeb: String? = nil,
         expirationDateIOS: Double? = nil,
+        expirationDateWeb: Double? = nil,
+        expirationDateWindows: Double? = nil,
         isActive: Bool,
+        pendingProductIdWeb: String? = nil,
         productId: String,
         purchaseToken: String? = nil,
         purchaseTokenAndroid: String? = nil,
         renewalInfoIOS: RenewalInfoIOS? = nil,
         transactionDate: Double,
-        transactionId: String
+        transactionId: String,
+        willRenewWeb: Bool? = nil
     ) {
         self.autoRenewingAndroid = autoRenewingAndroid
         self.basePlanIdAndroid = basePlanIdAndroid
         self.currentPlanId = currentPlanId
         self.daysUntilExpirationIOS = daysUntilExpirationIOS
         self.environmentIOS = environmentIOS
+        self.environmentWeb = environmentWeb
         self.expirationDateIOS = expirationDateIOS
+        self.expirationDateWeb = expirationDateWeb
+        self.expirationDateWindows = expirationDateWindows
         self.isActive = isActive
+        self.pendingProductIdWeb = pendingProductIdWeb
         self.productId = productId
         self.purchaseToken = purchaseToken
         self.purchaseTokenAndroid = purchaseTokenAndroid
         self.renewalInfoIOS = renewalInfoIOS
         self.transactionDate = transactionDate
         self.transactionId = transactionId
+        self.willRenewWeb = willRenewWeb
     }
 }
 
@@ -2254,6 +2307,208 @@ public struct ProductSubscriptionIOS: Codable, ProductCommon {
     }
 }
 
+/// Subscription plan sold through hosted checkout.
+/// Available in Client Protocol 2.0.0.
+public struct ProductSubscriptionWeb: Codable, ProductCommon {
+    public var currency: String
+    public var debugDescription: String? = nil
+    public var description: String
+    public var displayName: String? = nil
+    public var displayPrice: String
+    public var id: String
+    public var platform: IapPlatform = .web
+    public var price: Double? = nil
+    /// Standardized subscription offers, such as a trial; null when the plan has none.
+    public var subscriptionOffers: [SubscriptionOffer]? = nil
+    /// Billing period of the plan.
+    public var subscriptionPeriodWeb: SubscriptionPeriod
+    /// Orders the plans of one subscription: moving to a higher tier is an upgrade. Null when plans are unordered.
+    public var subscriptionTierWeb: Int? = nil
+    public var title: String
+    public var type: ProductType = .subs
+
+    public init(
+        currency: String,
+        debugDescription: String? = nil,
+        description: String,
+        displayName: String? = nil,
+        displayPrice: String,
+        id: String,
+        platform: IapPlatform = .web,
+        price: Double? = nil,
+        subscriptionOffers: [SubscriptionOffer]? = nil,
+        subscriptionPeriodWeb: SubscriptionPeriod,
+        subscriptionTierWeb: Int? = nil,
+        title: String,
+        type: ProductType = .subs
+    ) {
+        self.currency = currency
+        self.debugDescription = debugDescription
+        self.description = description
+        self.displayName = displayName
+        self.displayPrice = displayPrice
+        self.id = id
+        self.platform = platform
+        self.price = price
+        self.subscriptionOffers = subscriptionOffers
+        self.subscriptionPeriodWeb = subscriptionPeriodWeb
+        self.subscriptionTierWeb = subscriptionTierWeb
+        self.title = title
+        self.type = type
+    }
+}
+
+/// Subscription add-on sold through the Microsoft Store.
+/// Available in Client Protocol 2.0.0.
+public struct ProductSubscriptionWindows: Codable, ProductCommon {
+    public var currency: String
+    public var debugDescription: String? = nil
+    public var description: String
+    public var displayName: String? = nil
+    public var displayPrice: String
+    /// The add-on's product ID in Partner Center.
+    public var id: String
+    public var platform: IapPlatform = .windows
+    public var price: Double? = nil
+    /// Store ID of the add-on, the id the Store's own APIs take.
+    public var storeProductIdWindows: String
+    /// Standardized subscription offers; null when the add-on has none.
+    public var subscriptionOffers: [SubscriptionOffer]? = nil
+    /// Billing period of the subscription. A unit shorter than a day reads as Unknown.
+    public var subscriptionPeriodWindows: SubscriptionPeriod
+    public var title: String
+    public var type: ProductType = .subs
+
+    public init(
+        currency: String,
+        debugDescription: String? = nil,
+        description: String,
+        displayName: String? = nil,
+        displayPrice: String,
+        id: String,
+        platform: IapPlatform = .windows,
+        price: Double? = nil,
+        storeProductIdWindows: String,
+        subscriptionOffers: [SubscriptionOffer]? = nil,
+        subscriptionPeriodWindows: SubscriptionPeriod,
+        title: String,
+        type: ProductType = .subs
+    ) {
+        self.currency = currency
+        self.debugDescription = debugDescription
+        self.description = description
+        self.displayName = displayName
+        self.displayPrice = displayPrice
+        self.id = id
+        self.platform = platform
+        self.price = price
+        self.storeProductIdWindows = storeProductIdWindows
+        self.subscriptionOffers = subscriptionOffers
+        self.subscriptionPeriodWindows = subscriptionPeriodWindows
+        self.title = title
+        self.type = type
+    }
+}
+
+/// One-time product sold through hosted checkout.
+/// Available in Client Protocol 2.0.0.
+public struct ProductWeb: Codable, ProductCommon {
+    public var currency: String
+    public var debugDescription: String? = nil
+    public var description: String
+    public var displayName: String? = nil
+    public var displayPrice: String
+    public var id: String
+    /// Whether finishing the purchase consumes it, so the product can be bought again.
+    public var isConsumableWeb: Bool
+    public var platform: IapPlatform = .web
+    public var price: Double? = nil
+    /// Standardized subscription offers; null for a one-time product.
+    public var subscriptionOffers: [SubscriptionOffer]? = nil
+    public var title: String
+    public var type: ProductType = .inApp
+
+    public init(
+        currency: String,
+        debugDescription: String? = nil,
+        description: String,
+        displayName: String? = nil,
+        displayPrice: String,
+        id: String,
+        isConsumableWeb: Bool,
+        platform: IapPlatform = .web,
+        price: Double? = nil,
+        subscriptionOffers: [SubscriptionOffer]? = nil,
+        title: String,
+        type: ProductType = .inApp
+    ) {
+        self.currency = currency
+        self.debugDescription = debugDescription
+        self.description = description
+        self.displayName = displayName
+        self.displayPrice = displayPrice
+        self.id = id
+        self.isConsumableWeb = isConsumableWeb
+        self.platform = platform
+        self.price = price
+        self.subscriptionOffers = subscriptionOffers
+        self.title = title
+        self.type = type
+    }
+}
+
+/// One-time add-on sold through the Microsoft Store.
+/// Available in Client Protocol 2.0.0.
+public struct ProductWindows: Codable, ProductCommon {
+    public var currency: String
+    public var debugDescription: String? = nil
+    public var description: String
+    public var displayName: String? = nil
+    public var displayPrice: String
+    /// The add-on's product ID in Partner Center.
+    public var id: String
+    /// Whether the add-on is a consumable; finishing its purchase reports it fulfilled, so it can be bought again.
+    public var isConsumableWindows: Bool
+    public var platform: IapPlatform = .windows
+    public var price: Double? = nil
+    /// Store ID of the add-on, the id the Store's own APIs take.
+    public var storeProductIdWindows: String
+    /// Standardized subscription offers; null for a one-time product.
+    public var subscriptionOffers: [SubscriptionOffer]? = nil
+    public var title: String
+    public var type: ProductType = .inApp
+
+    public init(
+        currency: String,
+        debugDescription: String? = nil,
+        description: String,
+        displayName: String? = nil,
+        displayPrice: String,
+        id: String,
+        isConsumableWindows: Bool,
+        platform: IapPlatform = .windows,
+        price: Double? = nil,
+        storeProductIdWindows: String,
+        subscriptionOffers: [SubscriptionOffer]? = nil,
+        title: String,
+        type: ProductType = .inApp
+    ) {
+        self.currency = currency
+        self.debugDescription = debugDescription
+        self.description = description
+        self.displayName = displayName
+        self.displayPrice = displayPrice
+        self.id = id
+        self.isConsumableWindows = isConsumableWindows
+        self.platform = platform
+        self.price = price
+        self.storeProductIdWindows = storeProductIdWindows
+        self.subscriptionOffers = subscriptionOffers
+        self.title = title
+        self.type = type
+    }
+}
+
 public struct PurchaseAndroid: Codable, PurchaseCommon {
     /// Store-reported automatic-renewal status; null when unavailable. This is not proof of entitlement.
     public var autoRenewingAndroid: Bool? = nil
@@ -2653,6 +2908,177 @@ public struct PurchaseOfferIOS: Codable {
     }
 }
 
+/// Purchase the hosted-checkout server confirmed with the payment provider.
+/// The store is Stripe or Paddle with the matching storeId; another payment provider is Unknown with its own storeId.
+/// Available in Client Protocol 2.0.0.
+public struct PurchaseWeb: Codable, PurchaseCommon {
+    public var currentPlanId: String? = nil
+    public var id: String
+    public var ids: [String]? = nil
+    /// Legacy Boolean renewal hint; true for a subscription purchase.
+    public var isAutoRenewing: Bool
+    /// False until finishTransaction; a finished consumable leaves the available purchases.
+    public var isFinishedWeb: Bool
+    public var productId: String
+    public var purchaseState: PurchaseState
+    /// The payment provider's checkout reference that IAPKit verifies: a Stripe Checkout Session id or a Paddle transaction id.
+    public var purchaseToken: String? = nil
+    public var quantity: Int
+    /// Store where purchase was made
+    public var store: IapStore
+    /// Stable id of the payment provider behind the checkout, such as stripe or paddle.
+    public var storeId: String
+    /// Unix timestamp in milliseconds since January 1, 1970 UTC.
+    public var transactionDate: Double
+    /// Same value as id, so code reading transactionId from any purchase keeps working.
+    public var transactionId: String
+
+    public init(
+        currentPlanId: String? = nil,
+        id: String,
+        ids: [String]? = nil,
+        isAutoRenewing: Bool,
+        isFinishedWeb: Bool,
+        productId: String,
+        purchaseState: PurchaseState,
+        purchaseToken: String? = nil,
+        quantity: Int,
+        store: IapStore,
+        storeId: String,
+        transactionDate: Double,
+        transactionId: String
+    ) {
+        self.currentPlanId = currentPlanId
+        self.id = id
+        self.ids = ids
+        self.isAutoRenewing = isAutoRenewing
+        self.isFinishedWeb = isFinishedWeb
+        self.productId = productId
+        self.purchaseState = purchaseState
+        self.purchaseToken = purchaseToken
+        self.quantity = quantity
+        self.store = store
+        self.storeId = storeId
+        self.transactionDate = transactionDate
+        self.transactionId = transactionId
+    }
+    private enum CodingKeys: String, CodingKey {
+        case currentPlanId, id, ids, isAutoRenewing, isFinishedWeb, productId, purchaseState, purchaseToken, quantity, store, storeId, transactionDate, transactionId
+    }
+}
+
+extension PurchaseWeb {
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let store = try container.decode(IapStore.self, forKey: .store)
+        self.currentPlanId = try container.decodeIfPresent(String.self, forKey: .currentPlanId)
+        self.id = try container.decode(String.self, forKey: .id)
+        self.ids = try container.decodeIfPresent([String].self, forKey: .ids)
+        self.isAutoRenewing = try container.decode(Bool.self, forKey: .isAutoRenewing)
+        self.isFinishedWeb = try container.decode(Bool.self, forKey: .isFinishedWeb)
+        self.productId = try container.decode(String.self, forKey: .productId)
+        self.purchaseState = try container.decode(PurchaseState.self, forKey: .purchaseState)
+        self.purchaseToken = try container.decodeIfPresent(String.self, forKey: .purchaseToken)
+        self.quantity = try container.decode(Int.self, forKey: .quantity)
+        self.store = store
+        guard let storeId = resolveStoreId(store, try container.decodeIfPresent(String.self, forKey: .storeId)) else {
+            throw DecodingError.dataCorruptedError(forKey: .storeId, in: container, debugDescription: "Invalid store identity")
+        }
+        self.storeId = storeId
+        self.transactionDate = try container.decode(Double.self, forKey: .transactionDate)
+        self.transactionId = try container.decode(String.self, forKey: .transactionId)
+    }
+}
+
+/// Purchase read from the Microsoft Store on the signed-in Microsoft account.
+/// The store is always Microsoft and storeId is microsoft.
+/// Available in Client Protocol 2.0.0.
+public struct PurchaseWindows: Codable, PurchaseCommon {
+    public var currentPlanId: String? = nil
+    /// When the license expires, in Unix milliseconds; null for a license that never expires.
+    public var expirationDateWindows: Double? = nil
+    /// Identifies the purchase on this device. The Store's client API issues no transaction id:
+    /// an owned add-on uses the Store ID of its license, a consumable an id the adapter generates.
+    public var id: String
+    public var ids: [String]? = nil
+    /// Legacy Boolean renewal hint; true for a subscription purchase.
+    public var isAutoRenewing: Bool
+    /// False until finishTransaction; true for a license read back from the Store. Finishing a consumable reports it fulfilled.
+    public var isFinishedWindows: Bool
+    public var productId: String
+    public var purchaseState: PurchaseState
+    /// Always null: the Store's client API returns no receipt.
+    public var purchaseToken: String? = nil
+    public var quantity: Int
+    /// Store where purchase was made
+    public var store: IapStore
+    /// Always microsoft.
+    public var storeId: String
+    /// When the app saw the purchase complete, in Unix milliseconds; 0 for a license read back from the Store.
+    public var transactionDate: Double
+    /// Always null: the Store's client API issues no transaction id.
+    public var transactionId: String? = nil
+
+    public init(
+        currentPlanId: String? = nil,
+        expirationDateWindows: Double? = nil,
+        id: String,
+        ids: [String]? = nil,
+        isAutoRenewing: Bool,
+        isFinishedWindows: Bool,
+        productId: String,
+        purchaseState: PurchaseState,
+        purchaseToken: String? = nil,
+        quantity: Int,
+        store: IapStore,
+        storeId: String,
+        transactionDate: Double,
+        transactionId: String? = nil
+    ) {
+        self.currentPlanId = currentPlanId
+        self.expirationDateWindows = expirationDateWindows
+        self.id = id
+        self.ids = ids
+        self.isAutoRenewing = isAutoRenewing
+        self.isFinishedWindows = isFinishedWindows
+        self.productId = productId
+        self.purchaseState = purchaseState
+        self.purchaseToken = purchaseToken
+        self.quantity = quantity
+        self.store = store
+        self.storeId = storeId
+        self.transactionDate = transactionDate
+        self.transactionId = transactionId
+    }
+    private enum CodingKeys: String, CodingKey {
+        case currentPlanId, expirationDateWindows, id, ids, isAutoRenewing, isFinishedWindows, productId, purchaseState, purchaseToken, quantity, store, storeId, transactionDate, transactionId
+    }
+}
+
+extension PurchaseWindows {
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let store = try container.decode(IapStore.self, forKey: .store)
+        self.currentPlanId = try container.decodeIfPresent(String.self, forKey: .currentPlanId)
+        self.expirationDateWindows = try container.decodeIfPresent(Double.self, forKey: .expirationDateWindows)
+        self.id = try container.decode(String.self, forKey: .id)
+        self.ids = try container.decodeIfPresent([String].self, forKey: .ids)
+        self.isAutoRenewing = try container.decode(Bool.self, forKey: .isAutoRenewing)
+        self.isFinishedWindows = try container.decode(Bool.self, forKey: .isFinishedWindows)
+        self.productId = try container.decode(String.self, forKey: .productId)
+        self.purchaseState = try container.decode(PurchaseState.self, forKey: .purchaseState)
+        self.purchaseToken = try container.decodeIfPresent(String.self, forKey: .purchaseToken)
+        self.quantity = try container.decode(Int.self, forKey: .quantity)
+        self.store = store
+        guard let storeId = resolveStoreId(store, try container.decodeIfPresent(String.self, forKey: .storeId)) else {
+            throw DecodingError.dataCorruptedError(forKey: .storeId, in: container, debugDescription: "Invalid store identity")
+        }
+        self.storeId = storeId
+        self.transactionDate = try container.decode(Double.self, forKey: .transactionDate)
+        self.transactionId = try container.decodeIfPresent(String.self, forKey: .transactionId)
+    }
+}
+
 public struct RefundResultIOS: Codable {
     public var message: String? = nil
     public var status: String
@@ -2816,7 +3242,7 @@ public struct RequestVerifyPurchaseWithIapkitResult: Codable {
     /// The current state of the purchase.
     public var state: IapkitPurchaseState
     public var store: IapStore
-    /// Stable store id: apple, play, horizon, amazon, or a community provider id.
+    /// Stable store id: apple, play, horizon, amazon, microsoft, stripe, paddle, or a community provider id.
     public var storeId: String
 
     public init(
@@ -4050,12 +4476,59 @@ public struct RequestVerifyPurchaseWithIapkitHorizonProps: Codable {
     }
 }
 
+/// Available in Client Protocol 2.0.0.
+/// Verifies a Microsoft Store add-on through the Microsoft Store collection and purchase services.
+/// IAPKit requires `storeProductId` and `collectionsKey`, and `purchaseKey` for a subscription.
+/// The app makes the keys on the device: it gets service tickets from IAPKit's
+/// `POST /v1/microsoft/service-tickets` and turns them into keys with the Windows
+/// example's `store_id_keys`. IAPKit verifies durables, subscriptions, and
+/// developer-managed consumables, which stay `ready-to-consume` until fulfilled;
+/// it does not support Store-managed consumables.
+public struct RequestVerifyPurchaseWithIapkitMicrosoftProps: Codable {
+    /// Microsoft Store ID key from `StoreContext.GetCustomerCollectionsIdAsync`. Required by IAPKit.
+    public var collectionsKey: String?
+    /// The add-on's product id as set in Partner Center.
+    public var productId: String
+    /// Microsoft Store ID key from `StoreContext.GetCustomerPurchaseIdAsync`. Required by IAPKit for a subscription.
+    public var purchaseKey: String?
+    /// The add-on's 12-character Store ID, which the Store's collection and subscription services report instead of the product id. Required by IAPKit.
+    public var storeProductId: String?
+
+    public init(
+        collectionsKey: String? = nil,
+        productId: String,
+        purchaseKey: String? = nil,
+        storeProductId: String? = nil
+    ) {
+        self.collectionsKey = collectionsKey
+        self.productId = productId
+        self.purchaseKey = purchaseKey
+        self.storeProductId = storeProductId
+    }
+}
+
+/// Available in Client Protocol 2.0.0.
+/// Verifies a hosted-checkout purchase paid through Paddle.
+public struct RequestVerifyPurchaseWithIapkitPaddleProps: Codable {
+    /// The Paddle transaction id (`txn_…`) that paid the purchase: `PurchaseWeb.purchaseToken`.
+    public var transactionId: String
+
+    public init(
+        transactionId: String
+    ) {
+        self.transactionId = transactionId
+    }
+}
+
 /// Platform-specific verification parameters for IAPKit.
 ///
 /// - apple: Verifies via App Store (JWS token)
 /// - google: Verifies via Play Store (purchase token)
 /// - horizon: Verifies via Meta Horizon (app-scoped user ID + SKU)
 /// - amazon: Verifies via Amazon Appstore RVS (userId + receiptId)
+/// - stripe: Verifies a Stripe Checkout Session (Client Protocol 2.0.0)
+/// - paddle: Verifies a Paddle transaction (Client Protocol 2.0.0)
+/// - microsoft: Verifies a Microsoft Store add-on (Client Protocol 2.0.0)
 public struct RequestVerifyPurchaseWithIapkitProps: Codable {
     /// Amazon Appstore verification parameters.
     public var amazon: RequestVerifyPurchaseWithIapkitAmazonProps?
@@ -4078,6 +4551,15 @@ public struct RequestVerifyPurchaseWithIapkitProps: Codable {
     /// cross-platform request compatibility but omit the payload. Defaults to
     /// false so existing response shapes and bandwidth remain unchanged.
     public var includeClientPayload: Bool?
+    /// Available in Client Protocol 2.0.0.
+    /// Microsoft Store verification parameters.
+    public var microsoft: RequestVerifyPurchaseWithIapkitMicrosoftProps?
+    /// Available in Client Protocol 2.0.0.
+    /// Paddle hosted-checkout verification parameters.
+    public var paddle: RequestVerifyPurchaseWithIapkitPaddleProps?
+    /// Available in Client Protocol 2.0.0.
+    /// Stripe hosted-checkout verification parameters.
+    public var stripe: RequestVerifyPurchaseWithIapkitStripeProps?
 
     public init(
         amazon: RequestVerifyPurchaseWithIapkitAmazonProps? = nil,
@@ -4086,7 +4568,10 @@ public struct RequestVerifyPurchaseWithIapkitProps: Codable {
         baseUrl: String? = nil,
         google: RequestVerifyPurchaseWithIapkitGoogleProps? = nil,
         horizon: RequestVerifyPurchaseWithIapkitHorizonProps? = nil,
-        includeClientPayload: Bool? = nil
+        includeClientPayload: Bool? = nil,
+        microsoft: RequestVerifyPurchaseWithIapkitMicrosoftProps? = nil,
+        paddle: RequestVerifyPurchaseWithIapkitPaddleProps? = nil,
+        stripe: RequestVerifyPurchaseWithIapkitStripeProps? = nil
     ) {
         self.amazon = amazon
         self.apiKey = apiKey
@@ -4095,6 +4580,22 @@ public struct RequestVerifyPurchaseWithIapkitProps: Codable {
         self.google = google
         self.horizon = horizon
         self.includeClientPayload = includeClientPayload
+        self.microsoft = microsoft
+        self.paddle = paddle
+        self.stripe = stripe
+    }
+}
+
+/// Available in Client Protocol 2.0.0.
+/// Verifies a hosted-checkout purchase paid through Stripe.
+public struct RequestVerifyPurchaseWithIapkitStripeProps: Codable {
+    /// The Stripe Checkout Session id (`cs_…`) the purchase was paid in: `PurchaseWeb.purchaseToken`.
+    public var checkoutSessionId: String
+
+    public init(
+        checkoutSessionId: String
+    ) {
+        self.checkoutSessionId = checkoutSessionId
     }
 }
 
@@ -4277,6 +4778,8 @@ public struct WinBackOfferInputIOS: Codable {
 public enum Product: Codable, ProductCommon {
     case productAndroid(ProductAndroid)
     case productIos(ProductIOS)
+    case productWeb(ProductWeb)
+    case productWindows(ProductWindows)
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: UnionTypenameKey.self)
@@ -4286,12 +4789,20 @@ public enum Product: Codable, ProductCommon {
             self = .productAndroid(try ProductAndroid(from: decoder))
         case "ProductIOS":
             self = .productIos(try ProductIOS(from: decoder))
+        case "ProductWeb":
+            self = .productWeb(try ProductWeb(from: decoder))
+        case "ProductWindows":
+            self = .productWindows(try ProductWindows(from: decoder))
         default:
             let legacy = try decoder.container(keyedBy: LegacyUnionKey.self)
             if let value = try legacy.payload(ProductAndroid.self, forCase: "productAndroid") {
                 self = .productAndroid(value)
             } else if let value = try legacy.payload(ProductIOS.self, forCase: "productIos") {
                 self = .productIos(value)
+            } else if let value = try legacy.payload(ProductWeb.self, forCase: "productWeb") {
+                self = .productWeb(value)
+            } else if let value = try legacy.payload(ProductWindows.self, forCase: "productWindows") {
+                self = .productWindows(value)
             } else {
                 throw DecodingError.dataCorruptedError(forKey: .typename, in: container, debugDescription: "Unknown __typename for Product: \(typename)")
             }
@@ -4308,6 +4819,14 @@ public enum Product: Codable, ProductCommon {
             try value.encode(to: encoder)
             var container = encoder.container(keyedBy: UnionTypenameKey.self)
             try container.encode("ProductIOS", forKey: .typename)
+        case let .productWeb(value):
+            try value.encode(to: encoder)
+            var container = encoder.container(keyedBy: UnionTypenameKey.self)
+            try container.encode("ProductWeb", forKey: .typename)
+        case let .productWindows(value):
+            try value.encode(to: encoder)
+            var container = encoder.container(keyedBy: UnionTypenameKey.self)
+            try container.encode("ProductWindows", forKey: .typename)
         }
     }
 
@@ -4316,6 +4835,10 @@ public enum Product: Codable, ProductCommon {
         case let .productAndroid(value):
             return value.currency
         case let .productIos(value):
+            return value.currency
+        case let .productWeb(value):
+            return value.currency
+        case let .productWindows(value):
             return value.currency
         }
     }
@@ -4326,6 +4849,10 @@ public enum Product: Codable, ProductCommon {
             return value.debugDescription
         case let .productIos(value):
             return value.debugDescription
+        case let .productWeb(value):
+            return value.debugDescription
+        case let .productWindows(value):
+            return value.debugDescription
         }
     }
 
@@ -4334,6 +4861,10 @@ public enum Product: Codable, ProductCommon {
         case let .productAndroid(value):
             return value.description
         case let .productIos(value):
+            return value.description
+        case let .productWeb(value):
+            return value.description
+        case let .productWindows(value):
             return value.description
         }
     }
@@ -4344,6 +4875,10 @@ public enum Product: Codable, ProductCommon {
             return value.displayName
         case let .productIos(value):
             return value.displayName
+        case let .productWeb(value):
+            return value.displayName
+        case let .productWindows(value):
+            return value.displayName
         }
     }
 
@@ -4352,6 +4887,10 @@ public enum Product: Codable, ProductCommon {
         case let .productAndroid(value):
             return value.displayPrice
         case let .productIos(value):
+            return value.displayPrice
+        case let .productWeb(value):
+            return value.displayPrice
+        case let .productWindows(value):
             return value.displayPrice
         }
     }
@@ -4362,6 +4901,10 @@ public enum Product: Codable, ProductCommon {
             return value.id
         case let .productIos(value):
             return value.id
+        case let .productWeb(value):
+            return value.id
+        case let .productWindows(value):
+            return value.id
         }
     }
 
@@ -4370,6 +4913,10 @@ public enum Product: Codable, ProductCommon {
         case let .productAndroid(value):
             return value.platform
         case let .productIos(value):
+            return value.platform
+        case let .productWeb(value):
+            return value.platform
+        case let .productWindows(value):
             return value.platform
         }
     }
@@ -4380,6 +4927,10 @@ public enum Product: Codable, ProductCommon {
             return value.price
         case let .productIos(value):
             return value.price
+        case let .productWeb(value):
+            return value.price
+        case let .productWindows(value):
+            return value.price
         }
     }
 
@@ -4389,6 +4940,10 @@ public enum Product: Codable, ProductCommon {
             return value.title
         case let .productIos(value):
             return value.title
+        case let .productWeb(value):
+            return value.title
+        case let .productWindows(value):
+            return value.title
         }
     }
 
@@ -4397,6 +4952,10 @@ public enum Product: Codable, ProductCommon {
         case let .productAndroid(value):
             return value.type
         case let .productIos(value):
+            return value.type
+        case let .productWeb(value):
+            return value.type
+        case let .productWindows(value):
             return value.type
         }
     }
@@ -4410,9 +4969,9 @@ public enum ProductOrSubscription: Codable {
         let container = try decoder.container(keyedBy: UnionTypenameKey.self)
         let typename = try container.decodeIfPresent(String.self, forKey: .typename) ?? ""
         switch typename {
-        case "ProductAndroid", "ProductIOS":
+        case "ProductAndroid", "ProductIOS", "ProductWeb", "ProductWindows":
             self = .product(try Product(from: decoder))
-        case "ProductSubscriptionAndroid", "ProductSubscriptionIOS":
+        case "ProductSubscriptionAndroid", "ProductSubscriptionIOS", "ProductSubscriptionWeb", "ProductSubscriptionWindows":
             self = .productSubscription(try ProductSubscription(from: decoder))
         default:
             let legacy = try decoder.container(keyedBy: LegacyUnionKey.self)
@@ -4439,6 +4998,8 @@ public enum ProductOrSubscription: Codable {
 public enum ProductSubscription: Codable, ProductCommon {
     case productSubscriptionAndroid(ProductSubscriptionAndroid)
     case productSubscriptionIos(ProductSubscriptionIOS)
+    case productSubscriptionWeb(ProductSubscriptionWeb)
+    case productSubscriptionWindows(ProductSubscriptionWindows)
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: UnionTypenameKey.self)
@@ -4448,12 +5009,20 @@ public enum ProductSubscription: Codable, ProductCommon {
             self = .productSubscriptionAndroid(try ProductSubscriptionAndroid(from: decoder))
         case "ProductSubscriptionIOS":
             self = .productSubscriptionIos(try ProductSubscriptionIOS(from: decoder))
+        case "ProductSubscriptionWeb":
+            self = .productSubscriptionWeb(try ProductSubscriptionWeb(from: decoder))
+        case "ProductSubscriptionWindows":
+            self = .productSubscriptionWindows(try ProductSubscriptionWindows(from: decoder))
         default:
             let legacy = try decoder.container(keyedBy: LegacyUnionKey.self)
             if let value = try legacy.payload(ProductSubscriptionAndroid.self, forCase: "productSubscriptionAndroid") {
                 self = .productSubscriptionAndroid(value)
             } else if let value = try legacy.payload(ProductSubscriptionIOS.self, forCase: "productSubscriptionIos") {
                 self = .productSubscriptionIos(value)
+            } else if let value = try legacy.payload(ProductSubscriptionWeb.self, forCase: "productSubscriptionWeb") {
+                self = .productSubscriptionWeb(value)
+            } else if let value = try legacy.payload(ProductSubscriptionWindows.self, forCase: "productSubscriptionWindows") {
+                self = .productSubscriptionWindows(value)
             } else {
                 throw DecodingError.dataCorruptedError(forKey: .typename, in: container, debugDescription: "Unknown __typename for ProductSubscription: \(typename)")
             }
@@ -4470,6 +5039,14 @@ public enum ProductSubscription: Codable, ProductCommon {
             try value.encode(to: encoder)
             var container = encoder.container(keyedBy: UnionTypenameKey.self)
             try container.encode("ProductSubscriptionIOS", forKey: .typename)
+        case let .productSubscriptionWeb(value):
+            try value.encode(to: encoder)
+            var container = encoder.container(keyedBy: UnionTypenameKey.self)
+            try container.encode("ProductSubscriptionWeb", forKey: .typename)
+        case let .productSubscriptionWindows(value):
+            try value.encode(to: encoder)
+            var container = encoder.container(keyedBy: UnionTypenameKey.self)
+            try container.encode("ProductSubscriptionWindows", forKey: .typename)
         }
     }
 
@@ -4478,6 +5055,10 @@ public enum ProductSubscription: Codable, ProductCommon {
         case let .productSubscriptionAndroid(value):
             return value.currency
         case let .productSubscriptionIos(value):
+            return value.currency
+        case let .productSubscriptionWeb(value):
+            return value.currency
+        case let .productSubscriptionWindows(value):
             return value.currency
         }
     }
@@ -4488,6 +5069,10 @@ public enum ProductSubscription: Codable, ProductCommon {
             return value.debugDescription
         case let .productSubscriptionIos(value):
             return value.debugDescription
+        case let .productSubscriptionWeb(value):
+            return value.debugDescription
+        case let .productSubscriptionWindows(value):
+            return value.debugDescription
         }
     }
 
@@ -4496,6 +5081,10 @@ public enum ProductSubscription: Codable, ProductCommon {
         case let .productSubscriptionAndroid(value):
             return value.description
         case let .productSubscriptionIos(value):
+            return value.description
+        case let .productSubscriptionWeb(value):
+            return value.description
+        case let .productSubscriptionWindows(value):
             return value.description
         }
     }
@@ -4506,6 +5095,10 @@ public enum ProductSubscription: Codable, ProductCommon {
             return value.displayName
         case let .productSubscriptionIos(value):
             return value.displayName
+        case let .productSubscriptionWeb(value):
+            return value.displayName
+        case let .productSubscriptionWindows(value):
+            return value.displayName
         }
     }
 
@@ -4514,6 +5107,10 @@ public enum ProductSubscription: Codable, ProductCommon {
         case let .productSubscriptionAndroid(value):
             return value.displayPrice
         case let .productSubscriptionIos(value):
+            return value.displayPrice
+        case let .productSubscriptionWeb(value):
+            return value.displayPrice
+        case let .productSubscriptionWindows(value):
             return value.displayPrice
         }
     }
@@ -4524,6 +5121,10 @@ public enum ProductSubscription: Codable, ProductCommon {
             return value.id
         case let .productSubscriptionIos(value):
             return value.id
+        case let .productSubscriptionWeb(value):
+            return value.id
+        case let .productSubscriptionWindows(value):
+            return value.id
         }
     }
 
@@ -4532,6 +5133,10 @@ public enum ProductSubscription: Codable, ProductCommon {
         case let .productSubscriptionAndroid(value):
             return value.platform
         case let .productSubscriptionIos(value):
+            return value.platform
+        case let .productSubscriptionWeb(value):
+            return value.platform
+        case let .productSubscriptionWindows(value):
             return value.platform
         }
     }
@@ -4542,6 +5147,10 @@ public enum ProductSubscription: Codable, ProductCommon {
             return value.price
         case let .productSubscriptionIos(value):
             return value.price
+        case let .productSubscriptionWeb(value):
+            return value.price
+        case let .productSubscriptionWindows(value):
+            return value.price
         }
     }
 
@@ -4550,6 +5159,10 @@ public enum ProductSubscription: Codable, ProductCommon {
         case let .productSubscriptionAndroid(value):
             return value.title
         case let .productSubscriptionIos(value):
+            return value.title
+        case let .productSubscriptionWeb(value):
+            return value.title
+        case let .productSubscriptionWindows(value):
             return value.title
         }
     }
@@ -4560,6 +5173,10 @@ public enum ProductSubscription: Codable, ProductCommon {
             return value.type
         case let .productSubscriptionIos(value):
             return value.type
+        case let .productSubscriptionWeb(value):
+            return value.type
+        case let .productSubscriptionWindows(value):
+            return value.type
         }
     }
 }
@@ -4567,6 +5184,8 @@ public enum ProductSubscription: Codable, ProductCommon {
 public enum Purchase: Codable, PurchaseCommon {
     case purchaseAndroid(PurchaseAndroid)
     case purchaseIos(PurchaseIOS)
+    case purchaseWeb(PurchaseWeb)
+    case purchaseWindows(PurchaseWindows)
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: UnionTypenameKey.self)
@@ -4576,12 +5195,20 @@ public enum Purchase: Codable, PurchaseCommon {
             self = .purchaseAndroid(try PurchaseAndroid(from: decoder))
         case "PurchaseIOS":
             self = .purchaseIos(try PurchaseIOS(from: decoder))
+        case "PurchaseWeb":
+            self = .purchaseWeb(try PurchaseWeb(from: decoder))
+        case "PurchaseWindows":
+            self = .purchaseWindows(try PurchaseWindows(from: decoder))
         default:
             let legacy = try decoder.container(keyedBy: LegacyUnionKey.self)
             if let value = try legacy.payload(PurchaseAndroid.self, forCase: "purchaseAndroid") {
                 self = .purchaseAndroid(value)
             } else if let value = try legacy.payload(PurchaseIOS.self, forCase: "purchaseIos") {
                 self = .purchaseIos(value)
+            } else if let value = try legacy.payload(PurchaseWeb.self, forCase: "purchaseWeb") {
+                self = .purchaseWeb(value)
+            } else if let value = try legacy.payload(PurchaseWindows.self, forCase: "purchaseWindows") {
+                self = .purchaseWindows(value)
             } else {
                 throw DecodingError.dataCorruptedError(forKey: .typename, in: container, debugDescription: "Unknown __typename for Purchase: \(typename)")
             }
@@ -4598,6 +5225,14 @@ public enum Purchase: Codable, PurchaseCommon {
             try value.encode(to: encoder)
             var container = encoder.container(keyedBy: UnionTypenameKey.self)
             try container.encode("PurchaseIOS", forKey: .typename)
+        case let .purchaseWeb(value):
+            try value.encode(to: encoder)
+            var container = encoder.container(keyedBy: UnionTypenameKey.self)
+            try container.encode("PurchaseWeb", forKey: .typename)
+        case let .purchaseWindows(value):
+            try value.encode(to: encoder)
+            var container = encoder.container(keyedBy: UnionTypenameKey.self)
+            try container.encode("PurchaseWindows", forKey: .typename)
         }
     }
 
@@ -4611,6 +5246,10 @@ public enum Purchase: Codable, PurchaseCommon {
             return value.currentPlanId
         case let .purchaseIos(value):
             return value.currentPlanId
+        case let .purchaseWeb(value):
+            return value.currentPlanId
+        case let .purchaseWindows(value):
+            return value.currentPlanId
         }
     }
 
@@ -4620,6 +5259,10 @@ public enum Purchase: Codable, PurchaseCommon {
             return value.id
         case let .purchaseIos(value):
             return value.id
+        case let .purchaseWeb(value):
+            return value.id
+        case let .purchaseWindows(value):
+            return value.id
         }
     }
 
@@ -4628,6 +5271,10 @@ public enum Purchase: Codable, PurchaseCommon {
         case let .purchaseAndroid(value):
             return value.ids
         case let .purchaseIos(value):
+            return value.ids
+        case let .purchaseWeb(value):
+            return value.ids
+        case let .purchaseWindows(value):
             return value.ids
         }
     }
@@ -4639,6 +5286,10 @@ public enum Purchase: Codable, PurchaseCommon {
             return value.isAutoRenewing
         case let .purchaseIos(value):
             return value.isAutoRenewing
+        case let .purchaseWeb(value):
+            return value.isAutoRenewing
+        case let .purchaseWindows(value):
+            return value.isAutoRenewing
         }
     }
 
@@ -4648,6 +5299,10 @@ public enum Purchase: Codable, PurchaseCommon {
             return value.productId
         case let .purchaseIos(value):
             return value.productId
+        case let .purchaseWeb(value):
+            return value.productId
+        case let .purchaseWindows(value):
+            return value.productId
         }
     }
 
@@ -4656,6 +5311,10 @@ public enum Purchase: Codable, PurchaseCommon {
         case let .purchaseAndroid(value):
             return value.purchaseState
         case let .purchaseIos(value):
+            return value.purchaseState
+        case let .purchaseWeb(value):
+            return value.purchaseState
+        case let .purchaseWindows(value):
             return value.purchaseState
         }
     }
@@ -4667,6 +5326,10 @@ public enum Purchase: Codable, PurchaseCommon {
             return value.purchaseToken
         case let .purchaseIos(value):
             return value.purchaseToken
+        case let .purchaseWeb(value):
+            return value.purchaseToken
+        case let .purchaseWindows(value):
+            return value.purchaseToken
         }
     }
 
@@ -4675,6 +5338,10 @@ public enum Purchase: Codable, PurchaseCommon {
         case let .purchaseAndroid(value):
             return value.quantity
         case let .purchaseIos(value):
+            return value.quantity
+        case let .purchaseWeb(value):
+            return value.quantity
+        case let .purchaseWindows(value):
             return value.quantity
         }
     }
@@ -4686,15 +5353,23 @@ public enum Purchase: Codable, PurchaseCommon {
             return value.store
         case let .purchaseIos(value):
             return value.store
+        case let .purchaseWeb(value):
+            return value.store
+        case let .purchaseWindows(value):
+            return value.store
         }
     }
 
-    /// Stable store id: apple, play, horizon, amazon, or a community provider id.
+    /// Stable store id: apple, play, horizon, amazon, microsoft, a hosted-checkout provider such as stripe or paddle, or a community provider id.
     public var storeId: String {
         switch self {
         case let .purchaseAndroid(value):
             return value.storeId
         case let .purchaseIos(value):
+            return value.storeId
+        case let .purchaseWeb(value):
+            return value.storeId
+        case let .purchaseWindows(value):
             return value.storeId
         }
     }
@@ -4705,6 +5380,10 @@ public enum Purchase: Codable, PurchaseCommon {
         case let .purchaseAndroid(value):
             return value.transactionDate
         case let .purchaseIos(value):
+            return value.transactionDate
+        case let .purchaseWeb(value):
+            return value.transactionDate
+        case let .purchaseWindows(value):
             return value.transactionDate
         }
     }
@@ -4848,15 +5527,15 @@ public protocol MutationResolver {
     func openRedeemOfferCode() async throws -> Purchase?
     /// Present an external purchase link, StoreKit External (iOS 16+).
     /// See: https://openiap.dev/docs/apis/ios/present-external-purchase-link-ios
-    /// @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.
-    @available(*, deprecated, message: "Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.")
+    /// @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.
+    @available(*, deprecated, message: "Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.")
     func presentExternalPurchaseLinkIOS(_ url: String) async throws -> ExternalPurchaseLinkResultIOS
     /// Present the external purchase notice sheet (iOS 17.4+).
     /// Uses ExternalPurchase.presentNoticeSheet() which returns a token when the user continues.
     /// Reference: https://developer.apple.com/documentation/storekit/externalpurchase/presentnoticesheet()
     /// See: https://openiap.dev/docs/apis/ios/present-external-purchase-notice-sheet-ios
-    /// @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.
-    @available(*, deprecated, message: "Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.")
+    /// @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.
+    @available(*, deprecated, message: "Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.")
     func presentExternalPurchaseNoticeSheetIOS() async throws -> ExternalPurchaseNoticeResultIOS
     /// Initiate a purchase or subscription flow; rely on events for final state.
     /// Providers emit one canonical purchase-error event before returning or throwing a request failure.
@@ -4920,8 +5599,8 @@ public protocol QueryResolver {
     /// Check eligibility for the external purchase notice sheet (iOS 17.4+).
     /// Uses ExternalPurchase.canPresent.
     /// See: https://openiap.dev/docs/apis/ios/can-present-external-purchase-notice-ios
-    /// @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.
-    @available(*, deprecated, message: "Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.")
+    /// @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.
+    @available(*, deprecated, message: "Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.")
     func canPresentExternalPurchaseNoticeIOS() async throws -> Bool
     /// Get the user's current entitlement for a product, using StoreKit 2 (iOS 15+).
     /// See: https://openiap.dev/docs/apis/ios/current-entitlement-ios
@@ -4984,8 +5663,8 @@ public protocol QueryResolver {
     /// Returns true if the app can use custom external purchase links.
     /// Reference: https://developer.apple.com/documentation/storekit/externalpurchasecustomlink/iseligible
     /// See: https://openiap.dev/docs/apis/ios/is-eligible-for-external-purchase-custom-link-ios
-    /// @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.
-    @available(*, deprecated, message: "Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.")
+    /// @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.
+    @available(*, deprecated, message: "Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.")
     func isEligibleForExternalPurchaseCustomLinkIOS() async throws -> Bool
     /// Check intro-offer eligibility for a subscription group.
     /// See: https://openiap.dev/docs/apis/ios/is-eligible-for-intro-offer-ios
@@ -5103,9 +5782,9 @@ public struct MutationHandlers {
     public var launchExternalLinkAndroid: MutationLaunchExternalLinkAndroidHandler?
     public var openExternalPurchaseLink: MutationOpenExternalPurchaseLinkHandler?
     public var openRedeemOfferCode: MutationOpenRedeemOfferCodeHandler?
-    @available(*, deprecated, message: "Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.")
+    @available(*, deprecated, message: "Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.")
     public var presentExternalPurchaseLinkIOS: MutationPresentExternalPurchaseLinkIOSHandler?
-    @available(*, deprecated, message: "Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.")
+    @available(*, deprecated, message: "Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.")
     public var presentExternalPurchaseNoticeSheetIOS: MutationPresentExternalPurchaseNoticeSheetIOSHandler?
     public var requestPurchase: MutationRequestPurchaseHandler?
     public var restorePurchases: MutationRestorePurchasesHandler?
@@ -5199,7 +5878,7 @@ public typealias QuerySubscriptionStatusIOSHandler = (_ sku: String) async throw
 public typealias QueryVerifyAppOwnershipHandler = (_ options: VerifyAppOwnershipProps?) async throws -> AppOwnershipVerificationResult
 
 public struct QueryHandlers {
-    @available(*, deprecated, message: "Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.")
+    @available(*, deprecated, message: "Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.")
     public var canPresentExternalPurchaseNoticeIOS: QueryCanPresentExternalPurchaseNoticeIOSHandler?
     public var currentEntitlementIOS: QueryCurrentEntitlementIOSHandler?
     public var fetchProducts: QueryFetchProductsHandler?
@@ -5215,7 +5894,7 @@ public struct QueryHandlers {
     public var getStorefront: QueryGetStorefrontHandler?
     public var getTransactionJwsIOS: QueryGetTransactionJwsIOSHandler?
     public var hasActiveSubscriptions: QueryHasActiveSubscriptionsHandler?
-    @available(*, deprecated, message: "Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.")
+    @available(*, deprecated, message: "Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.")
     public var isEligibleForExternalPurchaseCustomLinkIOS: QueryIsEligibleForExternalPurchaseCustomLinkIOSHandler?
     public var isEligibleForIntroOfferIOS: QueryIsEligibleForIntroOfferIOSHandler?
     public var isExternalPurchaseLinkAvailable: QueryIsExternalPurchaseLinkAvailableHandler?

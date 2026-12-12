@@ -114,9 +114,11 @@ const formatCoordinates = (store, binding) =>
     ? binding.coordinates
     : binding.platform === "android"
       ? `${binding.coordinates.module}:${versions[binding.coordinates.versionKey]}`
-      : store.tier === "official"
-        ? `${binding.coordinates.repository}@${versions[binding.coordinates.versionKey]}`
-        : `${binding.coordinates.package}@${binding.coordinates.version} (${binding.coordinates.product})`;
+      : binding.coordinates.path
+        ? `${binding.coordinates.repository}: ${binding.coordinates.path}`
+        : store.tier === "official"
+          ? `${binding.coordinates.repository}@${versions[binding.coordinates.versionKey]}`
+          : `${binding.coordinates.package}@${binding.coordinates.version} (${binding.coordinates.product})`;
 const data = registry.stores.map((store) => {
   const bindings = storeBindings(store);
   return {

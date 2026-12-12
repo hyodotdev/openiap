@@ -1,0 +1,730 @@
+import { describe, expect, it } from "vitest";
+
+import { SAMPLE_CATALOG } from "../src/server/catalog.ts";
+import { WebhookSignatureError } from "../src/server/provider.ts";
+import {
+  STRIPE_WEBHOOK_EVENTS,
+  StripeCheckoutProvider,
+  stripeProductId,
+} from "../src/server/providers/stripe.ts";
+import { stripeSignature } from "../src/server/signature.ts";
+import { MONTHLY, PRODUCT, YEARLY } from "./harness.ts";
+
+const KEY = "sk_test_unit";
+const WHSEC = "whsec_unit";
+
+type Call = { method: string; url: string; form: Record<string, string> };
+
+function stripeWith(
+  reply: (url: string, method: string) => unknown,
+  calls: Call[] = [],
+): StripeCheckoutProvider {
+  return new StripeCheckoutProvider({
+    secretKey: KEY,
+    webhookSecret: WHSEC,
+    catalog: SAMPLE_CATALOG,
+    fetch: async (input, init = {}) => {
+      const method = init.method ?? "GET";
+      calls.push({
+        method,
+        url: String(input),
+        form: Object.fromEntries(new URLSearchParams(String(init.body ?? ""))),
+      });
+      return new Response(JSON.stringify(reply(String(input), method)), {
+        status: 200,
+      });
+    },
+  });
+}
+
+function signed(event: Record<string, unknown>): {
+  body: string;
+  headers: Record<string, string>;
+} {
+  const body = JSON.stringify({ livemode: false, ...event });
+  return {
+    body,
+    headers: {
+      "stripe-signature": stripeSignature.sign(
+        WHSEC,
+        body,
+        Math.floor(Date.now() / 1000),
+      ),
+    },
+  };
+}
+
+const sessionRequest = {
+  attemptId: "pa_1",
+  accountId: "account-a",
+  successUrl: "http://localhost/s",
+  cancelUrl: "http://localhost/c",
+};
+
+function subscriptionObject(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id: "sub_1",
+    livemode: false,
+    status: "active",
+    customer: "cus_1",
+    start_date: 1_800_000_000,
+    cancel_at_period_end: false,
+    metadata: { accountId: "account-a", productId: MONTHLY.id },
+    items: {
+      data: [
+        {
+          id: "si_1",
+          price: { id: "price_m", product: stripeProductId(MONTHLY.id) },
+          current_period_end: 1_802_592_000,
+        },
+      ],
+    },
+    schedule: null,
+    ...overrides,
+  };
+}
+
+describe("signature", () => {
+  const now = 1_800_000_000;
+  const { sign, isValid } = stripeSignature;
+  it("accepts its own signature inside the tolerance", () => {
+    expect(sign("s", "{}", now)).toMatch(/^t=1800000000,v1=[0-9a-f]{64}$/);
+    expect(isValid(sign("s", "{}", now), "{}", "s", now + 299)).toBe(true);
+  });
+  it("rejects a wrong secret, a changed body, a stale timestamp, and a missing header", () => {
+    const header = sign("s", "{}", now);
+    expect(isValid(sign("x", "{}", now), "{}", "s", now)).toBe(false);
+    expect(isValid(header, "{ }", "s", now)).toBe(false);
+    expect(isValid(header, "{}", "s", now + 301)).toBe(false);
+    expect(isValid(undefined, "{}", "s", now)).toBe(false);
+  });
+});
+
+describe("StripeCheckoutProvider", () => {
+  it("refuses live keys and malformed webhook secrets", () => {
+    expect(
+      () =>
+        new StripeCheckoutProvider({
+          secretKey: "sk_live_x",
+          webhookSecret: WHSEC,
+          catalog: SAMPLE_CATALOG,
+        }),
+    ).toThrow(/test-mode/);
+    expect(
+      () =>
+        new StripeCheckoutProvider({
+          secretKey: KEY,
+          webhookSecret: "x",
+          catalog: SAMPLE_CATALOG,
+        }),
+    ).toThrow(/whsec_/);
+  });
+
+  it("maps catalog ids to Stripe product ids", () => {
+    expect(stripeProductId("dev.hyo.martie.premium_year")).toBe(
+      "dev_hyo_martie_premium_year",
+    );
+  });
+
+  it("creates a payment-mode session bound to the attempt, account, and product", async () => {
+    const calls: Call[] = [];
+    const stripe = stripeWith(
+      () => ({
+        id: "cs_test_1",
+        url: "https://checkout.stripe.com/c/pay/cs_test_1",
+      }),
+      calls,
+    );
+    const session = await stripe.createSession({
+      ...sessionRequest,
+      product: PRODUCT,
+    });
+
+    expect(session).toEqual({
+      sessionId: "cs_test_1",
+      url: "https://checkout.stripe.com/c/pay/cs_test_1",
+    });
+    expect(calls[0]).toMatchObject({
+      method: "GET",
+      url: `https://api.stripe.com/v1/products/${stripeProductId(PRODUCT.id)}`,
+    });
+    const create = calls.find((c) => c.url.endsWith("/checkout/sessions"));
+    expect(create?.form).toMatchObject({
+      mode: "payment",
+      client_reference_id: "pa_1",
+      "metadata[accountId]": "account-a",
+      "metadata[productId]": PRODUCT.id,
+      "payment_intent_data[metadata][attemptId]": "pa_1",
+      "line_items[0][price_data][unit_amount]": String(PRODUCT.priceMinor),
+      "line_items[0][price_data][currency]": "usd",
+      "line_items[0][price_data][product]": stripeProductId(PRODUCT.id),
+    });
+    expect(create?.form).not.toHaveProperty(
+      "line_items[0][price_data][recurring][interval]",
+    );
+  });
+
+  it("creates a subscription-mode session whose subscription carries the binding", async () => {
+    const calls: Call[] = [];
+    await stripeWith(
+      () => ({ id: "cs_test_2", url: "https://checkout.stripe.com/x" }),
+      calls,
+    ).createSession({ ...sessionRequest, product: YEARLY });
+    const create = calls.find((c) => c.url.endsWith("/checkout/sessions"));
+    expect(create?.form).toMatchObject({
+      mode: "subscription",
+      "subscription_data[metadata][accountId]": "account-a",
+      "subscription_data[metadata][productId]": YEARLY.id,
+      "line_items[0][price_data][recurring][interval]": "year",
+    });
+    expect(create?.form).not.toHaveProperty(
+      "payment_intent_data[metadata][attemptId]",
+    );
+  });
+
+  it("maps session states to evidence and ignores an unmatched client_reference_id", async () => {
+    const base = {
+      id: "cs_test_1",
+      livemode: false,
+      amount_total: 499,
+      currency: "usd",
+      client_reference_id: "pa_1",
+      subscription: null,
+      metadata: {
+        attemptId: "pa_1",
+        accountId: "account-a",
+        productId: PRODUCT.id,
+      },
+    };
+    const cases: Array<[Record<string, unknown>, string]> = [
+      [{ status: "open", payment_status: "unpaid" }, "open"],
+      [{ status: "complete", payment_status: "paid" }, "paid"],
+      [
+        {
+          status: "complete",
+          payment_status: "unpaid",
+          payment_intent: { status: "processing" },
+        },
+        "processing",
+      ],
+      [
+        {
+          status: "complete",
+          payment_status: "unpaid",
+          payment_intent: { status: "canceled" },
+        },
+        "failed",
+      ],
+      [{ status: "expired", payment_status: "unpaid" }, "expired"],
+    ];
+    for (const [fields, expected] of cases) {
+      const evidence = await stripeWith(() => ({
+        ...base,
+        ...fields,
+      })).retrieveSession("cs_test_1");
+      expect(evidence).toMatchObject({
+        attemptId: "pa_1",
+        accountId: "account-a",
+        paymentStatus: expected,
+        subscription: null,
+      });
+    }
+    // A subscription checkout has no payment intent: its first invoice and the subscription decide.
+    const subscriptionCases: Array<[Record<string, unknown>, string]> = [
+      [{ latest_invoice: { id: "in_1", status: "open" } }, "processing"],
+      [{ latest_invoice: { id: "in_1", status: "paid" } }, "paid"],
+      [{ latest_invoice: { id: "in_1", status: "void" } }, "failed"],
+      [
+        {
+          status: "incomplete_expired",
+          latest_invoice: { id: "in_1", status: "open" },
+        },
+        "failed",
+      ],
+      [{ status: "incomplete", latest_invoice: "in_1" }, "processing"],
+      [{ status: "trialing", latest_invoice: null }, "paid"],
+    ];
+    for (const [subscription, expected] of subscriptionCases) {
+      const calls: Call[] = [];
+      const evidence = await stripeWith(
+        () => ({
+          ...base,
+          mode: "subscription",
+          status: "complete",
+          payment_status: "unpaid",
+          payment_intent: null,
+          subscription: subscriptionObject({
+            status: "incomplete",
+            ...subscription,
+          }),
+        }),
+        calls,
+      ).retrieveSession("cs_test_1");
+      expect([subscription, evidence.paymentStatus]).toEqual([
+        subscription,
+        expected,
+      ]);
+      expect(calls[0]?.url).toContain("expand[]=subscription.latest_invoice");
+    }
+
+    const forged = await stripeWith(() => ({
+      ...base,
+      client_reference_id: "pa_other",
+      status: "complete",
+      payment_status: "paid",
+    })).retrieveSession("cs_test_1");
+    expect(forged.attemptId).toBeNull();
+    await expect(
+      stripeWith(() => ({ ...base, livemode: true })).retrieveSession(
+        "cs_test_1",
+      ),
+    ).rejects.toThrow(/live-mode/);
+  });
+
+  it("reads a subscription, its period end, and a scheduled plan change", async () => {
+    const future = Math.floor(Date.now() / 1000) + 86_400;
+    const evidence = await stripeWith(() =>
+      subscriptionObject({
+        cancel_at_period_end: true,
+        schedule: {
+          id: "sub_sched_1",
+          status: "active",
+          phases: [
+            { start_date: 1, end_date: future, items: [{ price: "price_m" }] },
+            {
+              start_date: future,
+              end_date: null,
+              items: [
+                {
+                  price: {
+                    id: "price_y",
+                    product: stripeProductId(YEARLY.id),
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    ).retrieveSubscription("sub_1");
+    expect(evidence).toEqual({
+      subscriptionId: "sub_1",
+      customerId: "cus_1",
+      accountId: "account-a",
+      productId: MONTHLY.id,
+      status: "active",
+      startedAt: 1_800_000_000_000,
+      currentPeriodEnd: 1_802_592_000_000,
+      cancelAtPeriodEnd: true,
+      pendingProductId: YEARLY.id,
+      pendingAt: future * 1000,
+    });
+  });
+
+  it("upgrades now with proration and schedules a downgrade for the renewal", async () => {
+    const upgrade: Call[] = [];
+    await stripeWith(() => subscriptionObject(), upgrade).changeSubscription(
+      "sub_1",
+      YEARLY,
+      "now",
+    );
+    const update = upgrade.find(
+      (c) => c.method === "POST" && c.url.endsWith("/subscriptions/sub_1"),
+    );
+    expect(update?.form).toMatchObject({
+      "items[0][id]": "si_1",
+      "items[0][price_data][recurring][interval]": "year",
+      proration_behavior: "always_invoice",
+    });
+
+    const downgrade: Call[] = [];
+    await stripeWith((url, method) => {
+      if (method === "POST" && url.endsWith("/subscription_schedules"))
+        return {
+          id: "sub_sched_2",
+          status: "active",
+          phases: [{ start_date: 10, end_date: 20, items: [] }],
+        };
+      return subscriptionObject({
+        items: {
+          data: [
+            {
+              id: "si_1",
+              price: { id: "price_y", product: stripeProductId(YEARLY.id) },
+            },
+          ],
+        },
+      });
+    }, downgrade).changeSubscription("sub_1", MONTHLY, "renewal");
+    const phases = downgrade.find((c) =>
+      c.url.endsWith("/subscription_schedules/sub_sched_2"),
+    );
+    expect(phases?.form).toMatchObject({
+      end_behavior: "release",
+      "phases[0][items][0][price]": "price_y",
+      "phases[0][end_date]": "20",
+      "phases[1][items][0][price_data][recurring][interval]": "month",
+      "phases[1][duration][interval]": "month",
+    });
+    expect(phases?.form).not.toHaveProperty("phases[1][iterations]");
+  });
+
+  it("renews now by ending the period, switching to the scheduled plan, and collecting the renewal invoice", async () => {
+    const future = Math.floor(Date.now() / 1000) + 86_400;
+    const scheduled = subscriptionObject({
+      schedule: {
+        id: "sub_sched_1",
+        status: "active",
+        current_phase: { start_date: 1, end_date: future },
+        phases: [
+          { start_date: 1, end_date: future, items: [{ price: "price_m" }] },
+          {
+            start_date: future,
+            end_date: null,
+            items: [
+              {
+                price: { id: "price_y", product: stripeProductId(YEARLY.id) },
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const calls: Call[] = [];
+    const renewing = new StripeCheckoutProvider({
+      secretKey: KEY,
+      webhookSecret: WHSEC,
+      catalog: SAMPLE_CATALOG,
+      sandboxRenewal: true,
+      pollMs: 0,
+      fetch: async (input, init = {}) => {
+        const url = String(input);
+        const method = init.method ?? "GET";
+        calls.push({
+          method,
+          url,
+          form: Object.fromEntries(
+            new URLSearchParams(String(init.body ?? "")),
+          ),
+        });
+        const body = url.includes("expand[]=latest_invoice")
+          ? subscriptionObject({
+              latest_invoice: {
+                id: "in_cycle",
+                status: "draft",
+                billing_reason: "subscription_cycle",
+                created: future,
+              },
+            })
+          : url.includes("/invoices/")
+            ? {}
+            : scheduled;
+        return new Response(JSON.stringify(body), { status: 200 });
+      },
+    });
+    expect(stripeWith(() => ({})).renewNow).toBeUndefined();
+    await renewing.renewNow?.("sub_1");
+
+    const update = calls.find(
+      (c) => c.method === "POST" && c.url.endsWith("/subscriptions/sub_1"),
+    );
+    expect(update?.form).toMatchObject({
+      proration_behavior: "none",
+      "items[0][id]": "si_1",
+      "items[0][price_data][recurring][interval]": "year",
+      "metadata[productId]": YEARLY.id,
+    });
+    expect(Number(update?.form.trial_end)).toBeGreaterThan(Date.now() / 1000);
+    expect(calls.map((c) => `${c.method} ${c.url.split("?")[0]}`)).toEqual(
+      expect.arrayContaining([
+        "POST https://api.stripe.com/v1/subscription_schedules/sub_sched_1/release",
+        "POST https://api.stripe.com/v1/invoices/in_cycle/finalize",
+        "POST https://api.stripe.com/v1/invoices/in_cycle/pay",
+      ]),
+    );
+  });
+
+  it("verifies Stripe-Signature and returns only the event and the id to re-read", () => {
+    const stripe = stripeWith(() => ({}));
+    const session = signed({
+      id: "evt_1",
+      type: "checkout.session.completed",
+      data: { object: { id: "cs_test_1", metadata: { accountId: "ignored" } } },
+    });
+    expect(stripe.parseWebhook(session.body, session.headers)).toEqual({
+      eventId: "evt_1",
+      sessionId: "cs_test_1",
+    });
+    expect(() =>
+      stripe.parseWebhook(session.body, {
+        "stripe-signature": stripeSignature.sign(
+          "whsec_other",
+          session.body,
+          Math.floor(Date.now() / 1000),
+        ),
+      }),
+    ).toThrow(WebhookSignatureError);
+
+    const updated = signed({
+      id: "evt_2",
+      type: "customer.subscription.updated",
+      data: { object: { id: "sub_1" } },
+    });
+    expect(stripe.parseWebhook(updated.body, updated.headers)).toEqual({
+      eventId: "evt_2",
+      subscriptionId: "sub_1",
+    });
+    const invoice = signed({
+      id: "evt_3",
+      type: "invoice.paid",
+      data: {
+        object: {
+          id: "in_1",
+          parent: { subscription_details: { subscription: "sub_1" } },
+        },
+      },
+    });
+    expect(stripe.parseWebhook(invoice.body, invoice.headers)).toEqual({
+      eventId: "evt_3",
+      subscriptionId: "sub_1",
+    });
+
+    const other = signed({
+      id: "evt_4",
+      type: "charge.updated",
+      data: { object: { id: "ch_1" } },
+    });
+    expect(stripe.parseWebhook(other.body, other.headers)).toBeNull();
+  });
+
+  it("ignores a live-mode event of every type it handles", () => {
+    const stripe = stripeWith(() => ({}));
+    for (const type of STRIPE_WEBHOOK_EVENTS) {
+      const object = { id: "obj_1", payment_intent: "pi_1", subscription: "s" };
+      const test = signed({ id: "evt_1", type, data: { object } });
+      const live = signed({ ...JSON.parse(test.body), livemode: true });
+      expect([type, stripe.parseWebhook(test.body, test.headers)]).not.toEqual([
+        type,
+        null,
+      ]);
+      expect([type, stripe.parseWebhook(live.body, live.headers)]).toEqual([
+        type,
+        null,
+      ]);
+    }
+  });
+
+  it("refuses a live-mode subscription, read on its own or inside a session", async () => {
+    const live = subscriptionObject({ livemode: true });
+    await expect(
+      stripeWith(() => live).retrieveSubscription("sub_1"),
+    ).rejects.toThrow(/live-mode/);
+    await expect(
+      stripeWith(() => ({
+        id: "cs_test_1",
+        livemode: false,
+        status: "complete",
+        payment_status: "paid",
+        amount_total: MONTHLY.priceMinor,
+        currency: "usd",
+        client_reference_id: "pa_1",
+        metadata: { attemptId: "pa_1" },
+        subscription: live,
+      })).retrieveSession("cs_test_1"),
+    ).rejects.toThrow(/live-mode/);
+  });
+
+  it("expires a checkout session to cancel it, and passes on Stripe's refusal of a paid one", async () => {
+    const calls: Call[] = [];
+    await stripeWith(() => ({}), calls).cancelSession("cs_test_1");
+    expect(calls.map(({ method, url }) => [method, url])).toEqual([
+      ["POST", "https://api.stripe.com/v1/checkout/sessions/cs_test_1/expire"],
+    ]);
+
+    const refusing = new StripeCheckoutProvider({
+      secretKey: KEY,
+      webhookSecret: WHSEC,
+      catalog: SAMPLE_CATALOG,
+      fetch: async () =>
+        new Response(
+          JSON.stringify({ error: { type: "invalid_request_error" } }),
+          { status: 400 },
+        ),
+    });
+    await expect(refusing.cancelSession("cs_test_1")).rejects.toThrow(/400/);
+  });
+
+  it("names two decimals for the currencies Stripe keeps that way against ISO 4217", () => {
+    const stripe = stripeWith(() => ({}));
+    expect(stripe.minorDigits("isk")).toBe(2);
+    expect(stripe.minorDigits("UGX")).toBe(2);
+    expect(stripe.minorDigits("USD")).toBeUndefined();
+    expect(stripe.minorDigits("JPY")).toBeUndefined();
+  });
+});
+
+describe("StripeCheckoutProvider reversals", () => {
+  const intent = (charge: { refunded: boolean; disputed: boolean }) => ({
+    id: "pi_1",
+    livemode: false,
+    latest_charge: charge,
+  });
+  /** Replies per path; a missing path is a test error. */
+  function routed(
+    routes: Record<string, unknown>,
+    calls: Call[] = [],
+  ): StripeCheckoutProvider {
+    return stripeWith((url) => {
+      const path = new URL(url).pathname.replace("/v1", "");
+      if (!(path in routes)) throw new Error(`unexpected call ${path}`);
+      return routes[path];
+    }, calls);
+  }
+
+  it("names the session of a refunded one-time payment", async () => {
+    const calls: Call[] = [];
+    const stripe = routed(
+      {
+        "/payment_intents/pi_1": intent({ refunded: true, disputed: false }),
+        "/invoice_payments": { data: [] },
+        "/checkout/sessions": { data: [{ id: "cs_test_1" }] },
+      },
+      calls,
+    );
+
+    expect(await stripe.retrievePayment("pi_1")).toEqual({
+      sessionId: "cs_test_1",
+      subscriptionId: null,
+      reversal: "refunded",
+    });
+    expect(calls[1]?.url).toContain(
+      "/invoice_payments?payment[type]=payment_intent&payment[payment_intent]=pi_1",
+    );
+  });
+
+  it("reports no reversal for a partial refund or a settled charge", async () => {
+    const stripe = routed({
+      "/payment_intents/pi_1": intent({ refunded: false, disputed: false }),
+      "/invoice_payments": { data: [] },
+      "/checkout/sessions": { data: [{ id: "cs_test_1" }] },
+    });
+    expect((await stripe.retrievePayment("pi_1")).reversal).toBe("none");
+  });
+
+  it("refuses a live-mode payment", async () => {
+    const stripe = routed({
+      "/payment_intents/pi_1": {
+        ...intent({ refunded: true, disputed: false }),
+        livemode: true,
+      },
+    });
+    await expect(stripe.retrievePayment("pi_1")).rejects.toThrow(/live-mode/);
+  });
+
+  it("holds an open or lost dispute and drops one the merchant won", async () => {
+    const disputed = (status: string) =>
+      routed({
+        "/payment_intents/pi_1": intent({ refunded: false, disputed: true }),
+        "/disputes": { data: [{ status }] },
+        "/invoice_payments": { data: [] },
+        "/checkout/sessions": { data: [{ id: "cs_test_1" }] },
+      }).retrievePayment("pi_1");
+
+    expect((await disputed("needs_response")).reversal).toBe("disputed");
+    expect((await disputed("lost")).reversal).toBe("disputed");
+    expect((await disputed("won")).reversal).toBe("none");
+    expect((await disputed("warning_closed")).reversal).toBe("none");
+  });
+
+  it("trusts the charge's dispute flag when the key cannot read disputes", async () => {
+    const stripe = new StripeCheckoutProvider({
+      secretKey: KEY,
+      webhookSecret: WHSEC,
+      catalog: SAMPLE_CATALOG,
+      fetch: async (input) => {
+        const path = new URL(String(input)).pathname;
+        if (path.endsWith("/disputes")) {
+          return new Response(
+            JSON.stringify({ error: { type: "invalid_request_error" } }),
+            { status: 403 },
+          );
+        }
+        const body = path.includes("/payment_intents/")
+          ? intent({ refunded: false, disputed: true })
+          : { data: [] };
+        return new Response(JSON.stringify(body), { status: 200 });
+      },
+    });
+    expect((await stripe.retrievePayment("pi_1")).reversal).toBe("disputed");
+  });
+
+  it("names the subscription only when the payment settled its latest invoice", async () => {
+    const billing = (latestInvoice: string) =>
+      routed({
+        "/payment_intents/pi_1": intent({ refunded: true, disputed: false }),
+        "/invoice_payments": { data: [{ invoice: "in_1" }] },
+        "/invoices/in_1": {
+          id: "in_1",
+          parent: { subscription_details: { subscription: "sub_1" } },
+        },
+        "/subscriptions/sub_1": subscriptionObject({
+          latest_invoice: latestInvoice,
+        }),
+      }).retrievePayment("pi_1");
+
+    expect(await billing("in_1")).toEqual({
+      sessionId: null,
+      subscriptionId: "sub_1",
+      reversal: "refunded",
+    });
+    // An earlier period's refund must not end the subscription.
+    expect(await billing("in_2")).toEqual({
+      sessionId: null,
+      subscriptionId: null,
+      reversal: "refunded",
+    });
+  });
+
+  it("cancels a subscription once and leaves a cancelled one alone", async () => {
+    const calls: Call[] = [];
+    await routed(
+      { "/subscriptions/sub_1": subscriptionObject() },
+      calls,
+    ).cancelSubscription("sub_1");
+    expect(calls.map((call) => call.method)).toEqual(["GET", "DELETE"]);
+
+    const again: Call[] = [];
+    await routed(
+      { "/subscriptions/sub_1": subscriptionObject({ status: "canceled" }) },
+      again,
+    ).cancelSubscription("sub_1");
+    expect(again.map((call) => call.method)).toEqual(["GET"]);
+  });
+
+  it("turns refund and dispute events into a payment to re-read", () => {
+    const stripe = stripeWith(() => ({}));
+    for (const type of [
+      "charge.refunded",
+      "charge.dispute.created",
+      "charge.dispute.closed",
+    ]) {
+      const event = signed({
+        id: `evt_${type}`,
+        type,
+        data: { object: { id: "ch_1", payment_intent: "pi_1" } },
+      });
+      expect(stripe.parseWebhook(event.body, event.headers)).toEqual({
+        eventId: `evt_${type}`,
+        paymentId: "pi_1",
+      });
+    }
+    const orphan = signed({
+      id: "evt_orphan",
+      type: "charge.refunded",
+      data: { object: { id: "ch_2" } },
+    });
+    expect(stripe.parseWebhook(orphan.body, orphan.headers)).toBeNull();
+  });
+});

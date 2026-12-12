@@ -35,7 +35,7 @@ Bearer header and out of URLs.
 - [GET /v2/subscriptions/entitlements?userId=...](https://kit.openiap.dev/docs/api) — secret-only, tokenless active product snapshot; supports up to 200 indexed subscription rows and fails closed on overflow
 - [POST /v2/subscriptions/user-erasure](https://kit.openiap.dev/docs/api) — schedule durable removal of an app user ID from IAPKit subscription and commerce-event rows; poll `GET /v2/subscriptions/user-erasure/{jobId}` (completed jobs stay readable for seven days); erase downstream copies separately
 - [GET /v1/subscriptions/{list|metrics|revenue}](https://kit.openiap.dev/docs/api) — administrative subscription data with `Authorization: Bearer <secret-key>`; `revenue` takes `fromDay`/`toDay` (UTC `YYYY-MM-DD`) spanning at most 92 days inclusive
-- [POST /v1/external-checkouts and POST /v1/external-purchase-tokens](https://kit.openiap.dev/docs/api#external-checkouts) — secret-key registration of a Stripe checkout paid outside the stores, with `POST /v1/external-checkouts/{checkoutId}/verify` and `GET /v1/external-checkouts/{checkoutId}` for `paymentStatus`, `reportingStatus` and `entitlement`; needs a reporting profile enabled by the deployment
+- [POST /v1/external-checkouts and POST /v1/external-purchase-tokens](https://kit.openiap.dev/docs/api#external-checkouts) — secret-key registration of a Stripe checkout paid outside the stores, with `POST /v1/external-checkouts/{checkoutId}/verify` and `GET /v1/external-checkouts/{checkoutId}` for `paymentStatus`, `reportingStatus` and `entitlement`; needs a reporting profile enabled by the deployment, or only the Stripe integration when `reporting` is left out for a web or desktop app with no store
 - [GET /v1/webhooks/{deliveries|notifications}, POST /v1/webhooks/deliveries/{deliveryId}/resend](https://kit.openiap.dev/docs/webhooks) — secret-key outbound delivery history with attempts, re-send with the same `eventId` (30 per project per minute), and inbound store notification history without raw payloads. While a destination is disabled, new events get no delivery row for it and cannot be re-sent later
 - [POST /v1/subscriptions/resync, GET /v1/subscriptions/timeline?userId=...](https://kit.openiap.dev/docs/operations) — secret-key Apple/Google re-sync of one purchase or subscription, and one app user's purchases, subscriptions, commerce events, and purchase issues
 - [GET /v1/purchase/issues](https://kit.openiap.dev/docs/operations#purchase-issues) — secret-key log of failed verifications and links from the last 30 days, with cause, count, products, and correlation ID; filters `cause`, `store`, `productId`, `appUserId`, `from`/`to` (epoch ms). Only per-purchase causes (product mismatch, pending payment, bind conflict or limit) carry a keyed evidence fingerprint; other causes are counted per store and cause, at most once a minute, so their count is a lower bound. Never the token, JWS, or receipt
@@ -101,6 +101,23 @@ limits, statuses and fulfillment requirements.
   LAT uses real RVS (`sandbox: false`) with Sandbox verdicts. For the SDK
   purchase flow set `amazon.expectedEnvironment: "Sandbox"` in the test build
   only; omit it for production. This expectation is not a wire field.
+- Stripe — `{ store: "stripe", checkoutSessionId, expectedProductId? }` (`cs_test_…` / `cs_live_…`)
+- Paddle — `{ store: "paddle", transactionId, expectedProductId? }` (`txn_…`)
+- Microsoft Store — `{ store: "microsoft", productId, storeProductId, collectionsKey, purchaseKey? }`.
+  The device makes the Store ID keys from the tickets
+  `POST /v1/microsoft/service-tickets` returns; a subscription also needs
+  `purchaseKey`. A `productId` that is not the Store's add-on for
+  `storeProductId` is `INAUTHENTIC`. `environment` is always `Production`.
+  The tickets route takes a publishable key only.
+  Credentials for these three live in the deployment's
+  `IAPKIT_DIRECT_STORES_CONFIG`; they get purchase rows but no subscription
+  rows or commerce events.
+- A session id or Store ID key verifies for whoever holds it: with
+  `includeTransactionDetails: true`, compare `appAccountToken` (Stripe
+  `client_reference_id` / `metadata.accountId`, Paddle `custom_data.accountId`,
+  Microsoft `publisherUserId`) with your own account before granting, and grant
+  once per `transactionId`. A secret key sent with an `Origin` header is
+  refused (`403 SECRET_KEY_NOT_ALLOWED`).
 
 ## Success response
 
@@ -174,12 +191,13 @@ permission. This operator tool does not accept API keys and is not part of
 Hosted `/v1` responses evolve additively. Existing fields keep their meaning,
 new response data is optional or request-gated, and a breaking contract would
 use `/v2` while `/v1` keeps serving. Gate on `isValid`, require the
-store-verified `productId`, and allow optional metadata to be absent or
-unknown.
+store-verified `productId` (a Microsoft Store subscription carries none and is
+bound to the `storeProductId` the app sent), and allow optional metadata to be
+absent or unknown.
 
 ## Status codes
 
-- `200` — verification ran; require `isValid`, an operation-appropriate `state`, and an exact store-verified `productId` match
+- `200` — verification ran; require `isValid`, an operation-appropriate `state`, and an exact store-verified `productId` match (a Microsoft Store subscription: the `storeProductId` sent)
 - `400 INVALID_INPUT` — malformed body / unknown store / oversized field
 - `400 INVALID_API_KEY` — well-formed key that fails project lookup (unknown or rotated), on verification, product, and subscription routes
 - `404 NOT_FOUND` — product sync job read or cancel for a job this key's project does not have

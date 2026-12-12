@@ -50,6 +50,24 @@ export function verifiedRemoteId(
       });
     case "horizon":
       return buildHorizonRemoteId(evidence.userId, evidence.sku);
+    // A subscription is saved under its subscription id, a one-time purchase
+    // under its checkout reference.
+    case "stripe":
+      return (
+        verdict.transactionDetails?.originalTransactionId ??
+        evidence.checkoutSessionId
+      );
+    case "paddle":
+      return (
+        verdict.transactionDetails?.originalTransactionId ??
+        evidence.transactionId
+      );
+    case "microsoft":
+      // The keys are caller input; the Store's item or subscription id is its answer.
+      return (
+        verdict.transactionDetails?.originalTransactionId ??
+        verdict.transactionDetails?.transactionId
+      );
   }
 }
 

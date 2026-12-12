@@ -97,6 +97,11 @@ edge limiter. Members can also read delivery history.
   at most once an hour per subscription however often the app verifies, and is
   dropped when the bucket is empty. An expired Apple transaction does not
   disagree with billing retry or grace, nor a revoked one with a refund.
+- **Microsoft service tickets.** One action that takes a token from the
+  project's own `microsoftServiceTickets` admission bucket (120 burst, 2 per
+  second), separate from verification admission, and requests two Entra tokens.
+  Entra tokens are cached per warm instance until five minutes before expiry,
+  so repeated calls usually make no Entra request. Publishable keys only.
 - **Delivery history.** Every filter combination reads its own
   `outboundDeliveries` index, so a page, and the dashboard's live view of it,
   reads only the rows it returns plus a point read of each row's event and

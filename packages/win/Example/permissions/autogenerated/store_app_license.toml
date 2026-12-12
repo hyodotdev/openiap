@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-store-app-license"
+description = "Enables the store_app_license command without any pre-configured scope."
+commands.allow = ["store_app_license"]
+
+[[permission]]
+identifier = "deny-store-app-license"
+description = "Denies the store_app_license command without any pre-configured scope."
+commands.deny = ["store_app_license"]

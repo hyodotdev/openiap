@@ -1,0 +1,108 @@
+# Hosted checkout: the app's own payment page, used where the platform or channel has no store billing.
+
+"""
+One-time product sold through hosted checkout.
+Available in Client Protocol 2.0.0.
+"""
+type ProductWeb implements ProductCommon {
+  # Common fields
+  id: ID!
+  title: String!
+  description: String!
+  type: ProductType!
+  displayName: String
+  displayPrice: String!
+  currency: String!
+  price: Float
+  debugDescription: String
+  platform: IapPlatform!
+
+  """
+  Standardized subscription offers; null for a one-time product.
+  """
+  subscriptionOffers: [SubscriptionOffer!]
+
+  # Web-specific
+  """
+  Whether finishing the purchase consumes it, so the product can be bought again.
+  """
+  isConsumableWeb: Boolean!
+}
+
+"""
+Subscription plan sold through hosted checkout.
+Available in Client Protocol 2.0.0.
+"""
+type ProductSubscriptionWeb implements ProductCommon {
+  # Common fields
+  id: ID!
+  title: String!
+  description: String!
+  type: ProductType!
+  displayName: String
+  displayPrice: String!
+  currency: String!
+  price: Float
+  debugDescription: String
+  platform: IapPlatform!
+
+  """
+  Standardized subscription offers, such as a trial; null when the plan has none.
+  """
+  subscriptionOffers: [SubscriptionOffer!]
+
+  # Web-specific
+  """
+  Billing period of the plan.
+  """
+  subscriptionPeriodWeb: SubscriptionPeriod!
+  """
+  Orders the plans of one subscription: moving to a higher tier is an upgrade. Null when plans are unordered.
+  """
+  subscriptionTierWeb: Int
+}
+
+"""
+Purchase the hosted-checkout server confirmed with the payment provider.
+The store is Stripe or Paddle with the matching storeId; another payment provider is Unknown with its own storeId.
+Available in Client Protocol 2.0.0.
+"""
+type PurchaseWeb implements PurchaseCommon {
+  # Common fields
+  id: ID!
+  productId: String!
+  ids: [String!]
+  """
+  Same value as id, so code reading transactionId from any purchase keeps working.
+  """
+  transactionId: String!
+  """
+  Unix timestamp in milliseconds since January 1, 1970 UTC.
+  """
+  transactionDate: Float!
+  """
+  The payment provider's checkout reference that IAPKit verifies: a Stripe Checkout Session id or a Paddle transaction id.
+  """
+  purchaseToken: String
+  """
+  Store where purchase was made
+  """
+  store: IapStore!
+  """
+  Stable id of the payment provider behind the checkout, such as stripe or paddle.
+  """
+  storeId: String!
+  quantity: Int!
+  purchaseState: PurchaseState!
+  """
+  Legacy Boolean renewal hint; true for a subscription purchase.
+  """
+  isAutoRenewing: Boolean!
+  currentPlanId: String
+
+  # Web-specific
+  """
+  False until finishTransaction; a finished consumable leaves the available purchases.
+  """
+  isFinishedWeb: Boolean!
+}

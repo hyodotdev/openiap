@@ -101,7 +101,8 @@ internal static class BridgePayloadDecoder
         Regex.IsMatch(id, "^[a-z][a-z0-9_]*$") &&
         id is not ("auto" or "none" or "unknown" or "google") &&
         id != StoreIds.Apple && id != StoreIds.Play &&
-        id != StoreIds.Horizon && id != StoreIds.Amazon;
+        id != StoreIds.Horizon && id != StoreIds.Amazon &&
+        id != StoreIds.Microsoft && id != StoreIds.Stripe && id != StoreIds.Paddle;
 
     private static bool ValidAndroidStore(PurchaseAndroid purchase) => purchase.Store switch
     {

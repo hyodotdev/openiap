@@ -25,6 +25,9 @@ COPY packages/docs/package.json ./packages/docs/
 COPY packages/mcp-server/package.json ./packages/mcp-server/
 COPY packages/conformance/package.json ./packages/conformance/
 COPY packages/cli/package.json ./packages/cli/
+COPY packages/web/package.json ./packages/web/
+COPY packages/win/package.json ./packages/win/
+COPY packages/linux/package.json ./packages/linux/
 COPY specs/commerce-protocol/package.json ./specs/commerce-protocol/
 RUN bun install --frozen-lockfile --filter @hyodotdev/openiap-kit
 

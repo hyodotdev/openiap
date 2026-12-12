@@ -346,4 +346,8 @@ export const PLATFORM_TYPE_DEFAULTS: Record<string, { platform: string; type: st
   ProductAndroid: { platform: 'android', type: 'in-app' },
   ProductSubscriptionIOS: { platform: 'ios', type: 'subs' },
   ProductSubscriptionAndroid: { platform: 'android', type: 'subs' },
+  ProductWeb: { platform: 'web', type: 'in-app' },
+  ProductSubscriptionWeb: { platform: 'web', type: 'subs' },
+  ProductWindows: { platform: 'windows', type: 'in-app' },
+  ProductSubscriptionWindows: { platform: 'windows', type: 'subs' },
 };

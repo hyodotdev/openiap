@@ -4,7 +4,7 @@ import StaticExamples from './StaticExamples';
 import { useStaticExamples } from '../hooks/useStaticExamples';
 import { declaresId } from '../lib/elementIds';
 
-type Platform = 'ios' | 'android' | 'amazon' | 'horizon';
+type Platform = 'ios' | 'android' | 'amazon' | 'horizon' | 'web' | 'windows';
 
 interface PlatformTabsProps {
   children: {
@@ -12,6 +12,8 @@ interface PlatformTabsProps {
     android?: ReactNode;
     amazon?: ReactNode;
     horizon?: ReactNode;
+    web?: ReactNode;
+    windows?: ReactNode;
   };
 }
 
@@ -20,9 +22,18 @@ const PLATFORM_LABELS: Record<Platform, string> = {
   android: 'Android',
   amazon: 'Fire OS',
   horizon: 'Horizon OS',
+  web: 'Web',
+  windows: 'Windows',
 };
 
-const PLATFORM_ORDER: Platform[] = ['ios', 'android', 'horizon', 'amazon'];
+const PLATFORM_ORDER: Platform[] = [
+  'ios',
+  'android',
+  'horizon',
+  'amazon',
+  'web',
+  'windows',
+];
 
 // The tab that holds the linked anchor, else the platform the hash names.
 function platformForHash(

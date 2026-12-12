@@ -270,6 +270,104 @@ function ActiveSubscription() {
                 </table>
               </>
             ),
+            web: (
+              <>
+                <AnchorLink id="active-subscription-web" level="h4">
+                  Web Fields
+                </AnchorLink>
+                <p>
+                  Set for a subscription sold through hosted checkout, where no
+                  store bills the user. Available in Client Protocol 2.0.0.
+                </p>
+                <table className="doc-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Type</th>
+                      <th>Summary</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>
+                        <code>expirationDateWeb</code>
+                      </td>
+                      <td>
+                        <code>number?</code>
+                      </td>
+                      <td>When the paid period ends (epoch ms)</td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <code>willRenewWeb</code>
+                      </td>
+                      <td>
+                        <code>boolean?</code>
+                      </td>
+                      <td>
+                        Whether the subscription renews at the period end; false
+                        after the user cancels
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <code>pendingProductIdWeb</code>
+                      </td>
+                      <td>
+                        <code>string?</code>
+                      </td>
+                      <td>
+                        The plan that replaces the current one at the next
+                        renewal; null when none is scheduled
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <code>environmentWeb</code>
+                      </td>
+                      <td>
+                        <code>string?</code>
+                      </td>
+                      <td>
+                        Payment provider environment, such as{' '}
+                        <code>sandbox</code> or <code>production</code>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </>
+            ),
+            windows: (
+              <>
+                <AnchorLink id="active-subscription-windows" level="h4">
+                  Windows Fields
+                </AnchorLink>
+                <p>
+                  Set for a subscription add-on owned through the Microsoft
+                  Store. Available in Client Protocol 2.0.0.
+                </p>
+                <table className="doc-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Type</th>
+                      <th>Summary</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>
+                        <code>expirationDateWindows</code>
+                      </td>
+                      <td>
+                        <code>number?</code>
+                      </td>
+                      <td>When the Store license expires (epoch ms)</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </>
+            ),
           }}
         </PlatformTabs>
 

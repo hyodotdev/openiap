@@ -12,6 +12,9 @@ abstract final class StoreIds {
   static const String play = 'play';
   static const String horizon = 'horizon';
   static const String amazon = 'amazon';
+  static const String microsoft = 'microsoft';
+  static const String stripe = 'stripe';
+  static const String paddle = 'paddle';
 }
 
 String _resolveStoreId(IapStore store, dynamic value) {
@@ -20,10 +23,13 @@ String _resolveStoreId(IapStore store, dynamic value) {
     IapStore.Google => 'play',
     IapStore.Horizon => 'horizon',
     IapStore.Amazon => 'amazon',
+    IapStore.Microsoft => 'microsoft',
+    IapStore.Stripe => 'stripe',
+    IapStore.Paddle => 'paddle',
     IapStore.Unknown => null,
   };
   final id = value ?? official;
-  if (id is! String || (official != null ? id != official : RegExp(r'^[a-z][a-z0-9_]*$').firstMatch(id)?.end != id.length || const {'auto', 'none', 'unknown', 'apple', 'play', 'google', 'horizon', 'amazon'}.contains(id))) {
+  if (id is! String || (official != null ? id != official : RegExp(r'^[a-z][a-z0-9_]*$').firstMatch(id)?.end != id.length || const {'auto', 'none', 'unknown', 'apple', 'play', 'google', 'horizon', 'amazon', 'microsoft', 'stripe', 'paddle'}.contains(id))) {
     throw const FormatException('Invalid store identity');
   }
   return id;
@@ -434,8 +440,8 @@ enum ErrorCode {
   BillingUnavailable('billing-unavailable'),
   FeatureNotSupported('feature-not-supported'),
   EmptySkuList('empty-sku-list'),
-  /// @deprecated No store reports it. Scheduled for removal in client protocol 2.0.0.
-  @Deprecated('No store reports it. Scheduled for removal in client protocol 2.0.0.')
+  /// @deprecated No store reports it. Scheduled for removal in client protocol 3.0.0.
+  @Deprecated('No store reports it. Scheduled for removal in client protocol 3.0.0.')
   DuplicatePurchase('duplicate-purchase'),
   /// A second purchase request while one is still running. The first purchase
   /// continues; this is not a failure of it.
@@ -982,9 +988,17 @@ enum IapkitPurchaseState {
   String toJson() => value;
 }
 
+/// The purchase API family that produced a value.
+/// IOS covers every Apple platform and Android every Android store. Web is the
+/// app's own hosted checkout, used where the platform or channel has no store
+/// billing: the web, Linux, and directly distributed desktop apps. Windows is the
+/// Microsoft Store, for a Windows app the Store distributes.
+/// Web and Windows are available in Client Protocol 2.0.0.
 enum IapPlatform {
   IOS('ios'),
-  Android('android');
+  Android('android'),
+  Web('web'),
+  Windows('windows');
 
   const IapPlatform(this.value);
   final String value;
@@ -996,6 +1010,10 @@ enum IapPlatform {
         return IapPlatform.IOS;
       case 'android':
         return IapPlatform.Android;
+      case 'web':
+        return IapPlatform.Web;
+      case 'windows':
+        return IapPlatform.Windows;
     }
     return null;
   }
@@ -1015,13 +1033,17 @@ enum IapPlatform {
   String toJson() => value;
 }
 
-/// Frozen legacy store discriminator. Use storeId for extensible store identity.
+/// Store discriminator. A store this repository ships has a case; any other provider is Unknown with its own storeId.
+/// Microsoft, Stripe, and Paddle are available in Client Protocol 2.0.0.
 enum IapStore {
   Unknown('unknown'),
   Apple('apple'),
   Google('google'),
   Horizon('horizon'),
-  Amazon('amazon');
+  Amazon('amazon'),
+  Microsoft('microsoft'),
+  Stripe('stripe'),
+  Paddle('paddle');
 
   const IapStore(this.value);
   final String value;
@@ -1039,6 +1061,12 @@ enum IapStore {
         return IapStore.Horizon;
       case 'amazon':
         return IapStore.Amazon;
+      case 'microsoft':
+        return IapStore.Microsoft;
+      case 'stripe':
+        return IapStore.Stripe;
+      case 'paddle':
+        return IapStore.Paddle;
     }
     return null;
   }
@@ -1755,7 +1783,7 @@ abstract class PurchaseCommon {
   int get quantity;
   /// Store where purchase was made
   IapStore get store;
-  /// Stable store id: apple, play, horizon, amazon, or a community provider id.
+  /// Stable store id: apple, play, horizon, amazon, microsoft, a hosted-checkout provider such as stripe or paddle, or a community provider id.
   String get storeId;
   /// Unix timestamp in milliseconds since January 1, 1970 UTC.
   double get transactionDate;
@@ -1776,14 +1804,19 @@ class ActiveSubscription {
     this.currentPlanId,
     this.daysUntilExpirationIOS,
     this.environmentIOS,
+    this.environmentWeb,
     this.expirationDateIOS,
+    this.expirationDateWeb,
+    this.expirationDateWindows,
     required this.isActive,
+    this.pendingProductIdWeb,
     required this.productId,
     this.purchaseToken,
     this.purchaseTokenAndroid,
     this.renewalInfoIOS,
     required this.transactionDate,
     required this.transactionId,
+    this.willRenewWeb,
   });
 
   /// Store-reported automatic-renewal status; null when unavailable. This is not proof of entitlement.
@@ -1796,8 +1829,20 @@ class ActiveSubscription {
   final String? currentPlanId;
   final double? daysUntilExpirationIOS;
   final String? environmentIOS;
+  /// Payment provider environment, such as "sandbox" or "production". Hosted checkout only.
+  /// Available in Client Protocol 2.0.0.
+  final String? environmentWeb;
   final double? expirationDateIOS;
+  /// End of the paid period, in Unix milliseconds. Hosted checkout only.
+  /// Available in Client Protocol 2.0.0.
+  final double? expirationDateWeb;
+  /// When the Store license expires, in Unix milliseconds. Microsoft Store only.
+  /// Available in Client Protocol 2.0.0.
+  final double? expirationDateWindows;
   final bool isActive;
+  /// Plan that replaces the current one at the next renewal; null when none is scheduled. Hosted checkout only.
+  /// Available in Client Protocol 2.0.0.
+  final String? pendingProductIdWeb;
   final String productId;
   final String? purchaseToken;
   /// Required for subscription upgrade/downgrade on Android
@@ -1808,6 +1853,9 @@ class ActiveSubscription {
   /// Unix timestamp in milliseconds since January 1, 1970 UTC.
   final double transactionDate;
   final String transactionId;
+  /// Whether the subscription renews at expirationDateWeb; false once it is set to cancel. Hosted checkout only.
+  /// Available in Client Protocol 2.0.0.
+  final bool? willRenewWeb;
 
   factory ActiveSubscription.fromJson(Map<String, dynamic> json) {
     return ActiveSubscription(
@@ -1816,14 +1864,19 @@ class ActiveSubscription {
       currentPlanId: json['currentPlanId'] as String?,
       daysUntilExpirationIOS: (json['daysUntilExpirationIOS'] as num?)?.toDouble(),
       environmentIOS: json['environmentIOS'] as String?,
+      environmentWeb: json['environmentWeb'] as String?,
       expirationDateIOS: (json['expirationDateIOS'] as num?)?.toDouble(),
+      expirationDateWeb: (json['expirationDateWeb'] as num?)?.toDouble(),
+      expirationDateWindows: (json['expirationDateWindows'] as num?)?.toDouble(),
       isActive: json['isActive'] as bool,
+      pendingProductIdWeb: json['pendingProductIdWeb'] as String?,
       productId: json['productId'] as String,
       purchaseToken: json['purchaseToken'] as String?,
       purchaseTokenAndroid: json['purchaseTokenAndroid'] as String?,
       renewalInfoIOS: json['renewalInfoIOS'] != null ? RenewalInfoIOS.fromJson(json['renewalInfoIOS'] as Map<String, dynamic>) : null,
       transactionDate: (json['transactionDate'] as num).toDouble(),
       transactionId: json['transactionId'] as String,
+      willRenewWeb: json['willRenewWeb'] as bool?,
     );
   }
 
@@ -1835,14 +1888,19 @@ class ActiveSubscription {
       'currentPlanId': currentPlanId,
       'daysUntilExpirationIOS': daysUntilExpirationIOS,
       'environmentIOS': environmentIOS,
+      'environmentWeb': environmentWeb,
       'expirationDateIOS': expirationDateIOS,
+      'expirationDateWeb': expirationDateWeb,
+      'expirationDateWindows': expirationDateWindows,
       'isActive': isActive,
+      'pendingProductIdWeb': pendingProductIdWeb,
       'productId': productId,
       'purchaseToken': purchaseToken,
       'purchaseTokenAndroid': purchaseTokenAndroid,
       'renewalInfoIOS': renewalInfoIOS?.toJson(),
       'transactionDate': transactionDate,
       'transactionId': transactionId,
+      'willRenewWeb': willRenewWeb,
     };
   }
 }
@@ -3413,6 +3471,303 @@ class ProductSubscriptionIOS extends ProductSubscription implements ProductCommo
   }
 }
 
+/// Subscription plan sold through hosted checkout.
+/// Available in Client Protocol 2.0.0.
+class ProductSubscriptionWeb extends ProductSubscription implements ProductCommon {
+  const ProductSubscriptionWeb({
+    required this.currency,
+    this.debugDescription,
+    required this.description,
+    this.displayName,
+    required this.displayPrice,
+    required this.id,
+    this.platform = IapPlatform.Web,
+    this.price,
+    this.subscriptionOffers,
+    required this.subscriptionPeriodWeb,
+    this.subscriptionTierWeb,
+    required this.title,
+    this.type = ProductType.Subs,
+  });
+
+  final String currency;
+  final String? debugDescription;
+  final String description;
+  final String? displayName;
+  final String displayPrice;
+  final String id;
+  final IapPlatform platform;
+  final double? price;
+  /// Standardized subscription offers, such as a trial; null when the plan has none.
+  final List<SubscriptionOffer>? subscriptionOffers;
+  /// Billing period of the plan.
+  final SubscriptionPeriod subscriptionPeriodWeb;
+  /// Orders the plans of one subscription: moving to a higher tier is an upgrade. Null when plans are unordered.
+  final int? subscriptionTierWeb;
+  final String title;
+  final ProductType type;
+
+  factory ProductSubscriptionWeb.fromJson(Map<String, dynamic> json) {
+    return ProductSubscriptionWeb(
+      currency: json['currency'] as String,
+      debugDescription: json['debugDescription'] as String?,
+      description: json['description'] as String,
+      displayName: json['displayName'] as String?,
+      displayPrice: json['displayPrice'] as String,
+      id: json['id'] as String,
+      platform: IapPlatform.fromJson(json['platform'] as String),
+      price: (json['price'] as num?)?.toDouble(),
+      subscriptionOffers: (json['subscriptionOffers'] as List<dynamic>?) == null ? null : (json['subscriptionOffers'] as List<dynamic>?)!.map((e) => SubscriptionOffer.fromJson(e as Map<String, dynamic>)).toList(),
+      subscriptionPeriodWeb: SubscriptionPeriod.fromJson(json['subscriptionPeriodWeb'] as Map<String, dynamic>),
+      subscriptionTierWeb: json['subscriptionTierWeb'] as int?,
+      title: json['title'] as String,
+      type: ProductType.fromJson(json['type'] as String),
+    );
+  }
+
+  @override
+  Map<String, dynamic> toJson() {
+    return {
+      '__typename': 'ProductSubscriptionWeb',
+      'currency': currency,
+      'debugDescription': debugDescription,
+      'description': description,
+      'displayName': displayName,
+      'displayPrice': displayPrice,
+      'id': id,
+      'platform': platform.toJson(),
+      'price': price,
+      'subscriptionOffers': subscriptionOffers == null ? null : subscriptionOffers!.map((e) => e.toJson()).toList(),
+      'subscriptionPeriodWeb': subscriptionPeriodWeb.toJson(),
+      'subscriptionTierWeb': subscriptionTierWeb,
+      'title': title,
+      'type': type.toJson(),
+    };
+  }
+}
+
+/// Subscription add-on sold through the Microsoft Store.
+/// Available in Client Protocol 2.0.0.
+class ProductSubscriptionWindows extends ProductSubscription implements ProductCommon {
+  const ProductSubscriptionWindows({
+    required this.currency,
+    this.debugDescription,
+    required this.description,
+    this.displayName,
+    required this.displayPrice,
+    required this.id,
+    this.platform = IapPlatform.Windows,
+    this.price,
+    required this.storeProductIdWindows,
+    this.subscriptionOffers,
+    required this.subscriptionPeriodWindows,
+    required this.title,
+    this.type = ProductType.Subs,
+  });
+
+  final String currency;
+  final String? debugDescription;
+  final String description;
+  final String? displayName;
+  final String displayPrice;
+  /// The add-on's product ID in Partner Center.
+  final String id;
+  final IapPlatform platform;
+  final double? price;
+  /// Store ID of the add-on, the id the Store's own APIs take.
+  final String storeProductIdWindows;
+  /// Standardized subscription offers; null when the add-on has none.
+  final List<SubscriptionOffer>? subscriptionOffers;
+  /// Billing period of the subscription. A unit shorter than a day reads as Unknown.
+  final SubscriptionPeriod subscriptionPeriodWindows;
+  final String title;
+  final ProductType type;
+
+  factory ProductSubscriptionWindows.fromJson(Map<String, dynamic> json) {
+    return ProductSubscriptionWindows(
+      currency: json['currency'] as String,
+      debugDescription: json['debugDescription'] as String?,
+      description: json['description'] as String,
+      displayName: json['displayName'] as String?,
+      displayPrice: json['displayPrice'] as String,
+      id: json['id'] as String,
+      platform: IapPlatform.fromJson(json['platform'] as String),
+      price: (json['price'] as num?)?.toDouble(),
+      storeProductIdWindows: json['storeProductIdWindows'] as String,
+      subscriptionOffers: (json['subscriptionOffers'] as List<dynamic>?) == null ? null : (json['subscriptionOffers'] as List<dynamic>?)!.map((e) => SubscriptionOffer.fromJson(e as Map<String, dynamic>)).toList(),
+      subscriptionPeriodWindows: SubscriptionPeriod.fromJson(json['subscriptionPeriodWindows'] as Map<String, dynamic>),
+      title: json['title'] as String,
+      type: ProductType.fromJson(json['type'] as String),
+    );
+  }
+
+  @override
+  Map<String, dynamic> toJson() {
+    return {
+      '__typename': 'ProductSubscriptionWindows',
+      'currency': currency,
+      'debugDescription': debugDescription,
+      'description': description,
+      'displayName': displayName,
+      'displayPrice': displayPrice,
+      'id': id,
+      'platform': platform.toJson(),
+      'price': price,
+      'storeProductIdWindows': storeProductIdWindows,
+      'subscriptionOffers': subscriptionOffers == null ? null : subscriptionOffers!.map((e) => e.toJson()).toList(),
+      'subscriptionPeriodWindows': subscriptionPeriodWindows.toJson(),
+      'title': title,
+      'type': type.toJson(),
+    };
+  }
+}
+
+/// One-time product sold through hosted checkout.
+/// Available in Client Protocol 2.0.0.
+class ProductWeb extends Product implements ProductCommon {
+  const ProductWeb({
+    required this.currency,
+    this.debugDescription,
+    required this.description,
+    this.displayName,
+    required this.displayPrice,
+    required this.id,
+    required this.isConsumableWeb,
+    this.platform = IapPlatform.Web,
+    this.price,
+    this.subscriptionOffers,
+    required this.title,
+    this.type = ProductType.InApp,
+  });
+
+  final String currency;
+  final String? debugDescription;
+  final String description;
+  final String? displayName;
+  final String displayPrice;
+  final String id;
+  /// Whether finishing the purchase consumes it, so the product can be bought again.
+  final bool isConsumableWeb;
+  final IapPlatform platform;
+  final double? price;
+  /// Standardized subscription offers; null for a one-time product.
+  final List<SubscriptionOffer>? subscriptionOffers;
+  final String title;
+  final ProductType type;
+
+  factory ProductWeb.fromJson(Map<String, dynamic> json) {
+    return ProductWeb(
+      currency: json['currency'] as String,
+      debugDescription: json['debugDescription'] as String?,
+      description: json['description'] as String,
+      displayName: json['displayName'] as String?,
+      displayPrice: json['displayPrice'] as String,
+      id: json['id'] as String,
+      isConsumableWeb: json['isConsumableWeb'] as bool,
+      platform: IapPlatform.fromJson(json['platform'] as String),
+      price: (json['price'] as num?)?.toDouble(),
+      subscriptionOffers: (json['subscriptionOffers'] as List<dynamic>?) == null ? null : (json['subscriptionOffers'] as List<dynamic>?)!.map((e) => SubscriptionOffer.fromJson(e as Map<String, dynamic>)).toList(),
+      title: json['title'] as String,
+      type: ProductType.fromJson(json['type'] as String),
+    );
+  }
+
+  @override
+  Map<String, dynamic> toJson() {
+    return {
+      '__typename': 'ProductWeb',
+      'currency': currency,
+      'debugDescription': debugDescription,
+      'description': description,
+      'displayName': displayName,
+      'displayPrice': displayPrice,
+      'id': id,
+      'isConsumableWeb': isConsumableWeb,
+      'platform': platform.toJson(),
+      'price': price,
+      'subscriptionOffers': subscriptionOffers == null ? null : subscriptionOffers!.map((e) => e.toJson()).toList(),
+      'title': title,
+      'type': type.toJson(),
+    };
+  }
+}
+
+/// One-time add-on sold through the Microsoft Store.
+/// Available in Client Protocol 2.0.0.
+class ProductWindows extends Product implements ProductCommon {
+  const ProductWindows({
+    required this.currency,
+    this.debugDescription,
+    required this.description,
+    this.displayName,
+    required this.displayPrice,
+    required this.id,
+    required this.isConsumableWindows,
+    this.platform = IapPlatform.Windows,
+    this.price,
+    required this.storeProductIdWindows,
+    this.subscriptionOffers,
+    required this.title,
+    this.type = ProductType.InApp,
+  });
+
+  final String currency;
+  final String? debugDescription;
+  final String description;
+  final String? displayName;
+  final String displayPrice;
+  /// The add-on's product ID in Partner Center.
+  final String id;
+  /// Whether the add-on is a consumable; finishing its purchase reports it fulfilled, so it can be bought again.
+  final bool isConsumableWindows;
+  final IapPlatform platform;
+  final double? price;
+  /// Store ID of the add-on, the id the Store's own APIs take.
+  final String storeProductIdWindows;
+  /// Standardized subscription offers; null for a one-time product.
+  final List<SubscriptionOffer>? subscriptionOffers;
+  final String title;
+  final ProductType type;
+
+  factory ProductWindows.fromJson(Map<String, dynamic> json) {
+    return ProductWindows(
+      currency: json['currency'] as String,
+      debugDescription: json['debugDescription'] as String?,
+      description: json['description'] as String,
+      displayName: json['displayName'] as String?,
+      displayPrice: json['displayPrice'] as String,
+      id: json['id'] as String,
+      isConsumableWindows: json['isConsumableWindows'] as bool,
+      platform: IapPlatform.fromJson(json['platform'] as String),
+      price: (json['price'] as num?)?.toDouble(),
+      storeProductIdWindows: json['storeProductIdWindows'] as String,
+      subscriptionOffers: (json['subscriptionOffers'] as List<dynamic>?) == null ? null : (json['subscriptionOffers'] as List<dynamic>?)!.map((e) => SubscriptionOffer.fromJson(e as Map<String, dynamic>)).toList(),
+      title: json['title'] as String,
+      type: ProductType.fromJson(json['type'] as String),
+    );
+  }
+
+  @override
+  Map<String, dynamic> toJson() {
+    return {
+      '__typename': 'ProductWindows',
+      'currency': currency,
+      'debugDescription': debugDescription,
+      'description': description,
+      'displayName': displayName,
+      'displayPrice': displayPrice,
+      'id': id,
+      'isConsumableWindows': isConsumableWindows,
+      'platform': platform.toJson(),
+      'price': price,
+      'storeProductIdWindows': storeProductIdWindows,
+      'subscriptionOffers': subscriptionOffers == null ? null : subscriptionOffers!.map((e) => e.toJson()).toList(),
+      'title': title,
+      'type': type.toJson(),
+    };
+  }
+}
+
 class PurchaseAndroid extends Purchase implements PurchaseCommon {
   const PurchaseAndroid({
     this.autoRenewingAndroid,
@@ -3852,6 +4207,175 @@ class PurchaseOfferIOS {
   }
 }
 
+/// Purchase the hosted-checkout server confirmed with the payment provider.
+/// The store is Stripe or Paddle with the matching storeId; another payment provider is Unknown with its own storeId.
+/// Available in Client Protocol 2.0.0.
+class PurchaseWeb extends Purchase implements PurchaseCommon {
+  const PurchaseWeb({
+    this.currentPlanId,
+    required this.id,
+    this.ids,
+    required this.isAutoRenewing,
+    required this.isFinishedWeb,
+    required this.productId,
+    required this.purchaseState,
+    this.purchaseToken,
+    required this.quantity,
+    required this.store,
+    required this.storeId,
+    required this.transactionDate,
+    required this.transactionId,
+  });
+
+  final String? currentPlanId;
+  final String id;
+  final List<String>? ids;
+  /// Legacy Boolean renewal hint; true for a subscription purchase.
+  final bool isAutoRenewing;
+  /// False until finishTransaction; a finished consumable leaves the available purchases.
+  final bool isFinishedWeb;
+  final String productId;
+  final PurchaseState purchaseState;
+  /// The payment provider's checkout reference that IAPKit verifies: a Stripe Checkout Session id or a Paddle transaction id.
+  final String? purchaseToken;
+  final int quantity;
+  /// Store where purchase was made
+  final IapStore store;
+  /// Stable id of the payment provider behind the checkout, such as stripe or paddle.
+  final String storeId;
+  /// Unix timestamp in milliseconds since January 1, 1970 UTC.
+  final double transactionDate;
+  /// Same value as id, so code reading transactionId from any purchase keeps working.
+  final String transactionId;
+
+  factory PurchaseWeb.fromJson(Map<String, dynamic> json) {
+    final store = IapStore.fromJson(json['store'] as String);
+    return PurchaseWeb(
+      currentPlanId: json['currentPlanId'] as String?,
+      id: json['id'] as String,
+      ids: (json['ids'] as List<dynamic>?) == null ? null : (json['ids'] as List<dynamic>?)!.map((e) => e as String).toList(),
+      isAutoRenewing: json['isAutoRenewing'] as bool,
+      isFinishedWeb: json['isFinishedWeb'] as bool,
+      productId: json['productId'] as String,
+      purchaseState: PurchaseState.fromJson(json['purchaseState'] as String),
+      purchaseToken: json['purchaseToken'] as String?,
+      quantity: json['quantity'] as int,
+      store: store,
+      storeId: _resolveStoreId(store, json['storeId']),
+      transactionDate: (json['transactionDate'] as num).toDouble(),
+      transactionId: json['transactionId'] as String,
+    );
+  }
+
+  @override
+  Map<String, dynamic> toJson() {
+    return {
+      '__typename': 'PurchaseWeb',
+      'currentPlanId': currentPlanId,
+      'id': id,
+      'ids': ids,
+      'isAutoRenewing': isAutoRenewing,
+      'isFinishedWeb': isFinishedWeb,
+      'productId': productId,
+      'purchaseState': purchaseState.toJson(),
+      'purchaseToken': purchaseToken,
+      'quantity': quantity,
+      'store': store.toJson(),
+      'storeId': storeId,
+      'transactionDate': transactionDate,
+      'transactionId': transactionId,
+    };
+  }
+}
+
+/// Purchase read from the Microsoft Store on the signed-in Microsoft account.
+/// The store is always Microsoft and storeId is microsoft.
+/// Available in Client Protocol 2.0.0.
+class PurchaseWindows extends Purchase implements PurchaseCommon {
+  const PurchaseWindows({
+    this.currentPlanId,
+    this.expirationDateWindows,
+    required this.id,
+    this.ids,
+    required this.isAutoRenewing,
+    required this.isFinishedWindows,
+    required this.productId,
+    required this.purchaseState,
+    this.purchaseToken,
+    required this.quantity,
+    required this.store,
+    required this.storeId,
+    required this.transactionDate,
+    this.transactionId,
+  });
+
+  final String? currentPlanId;
+  /// When the license expires, in Unix milliseconds; null for a license that never expires.
+  final double? expirationDateWindows;
+  /// Identifies the purchase on this device. The Store's client API issues no transaction id:
+  /// an owned add-on uses the Store ID of its license, a consumable an id the adapter generates.
+  final String id;
+  final List<String>? ids;
+  /// Legacy Boolean renewal hint; true for a subscription purchase.
+  final bool isAutoRenewing;
+  /// False until finishTransaction; true for a license read back from the Store. Finishing a consumable reports it fulfilled.
+  final bool isFinishedWindows;
+  final String productId;
+  final PurchaseState purchaseState;
+  /// Always null: the Store's client API returns no receipt.
+  final String? purchaseToken;
+  final int quantity;
+  /// Store where purchase was made
+  final IapStore store;
+  /// Always microsoft.
+  final String storeId;
+  /// When the app saw the purchase complete, in Unix milliseconds; 0 for a license read back from the Store.
+  final double transactionDate;
+  /// Always null: the Store's client API issues no transaction id.
+  final String? transactionId;
+
+  factory PurchaseWindows.fromJson(Map<String, dynamic> json) {
+    final store = IapStore.fromJson(json['store'] as String);
+    return PurchaseWindows(
+      currentPlanId: json['currentPlanId'] as String?,
+      expirationDateWindows: (json['expirationDateWindows'] as num?)?.toDouble(),
+      id: json['id'] as String,
+      ids: (json['ids'] as List<dynamic>?) == null ? null : (json['ids'] as List<dynamic>?)!.map((e) => e as String).toList(),
+      isAutoRenewing: json['isAutoRenewing'] as bool,
+      isFinishedWindows: json['isFinishedWindows'] as bool,
+      productId: json['productId'] as String,
+      purchaseState: PurchaseState.fromJson(json['purchaseState'] as String),
+      purchaseToken: json['purchaseToken'] as String?,
+      quantity: json['quantity'] as int,
+      store: store,
+      storeId: _resolveStoreId(store, json['storeId']),
+      transactionDate: (json['transactionDate'] as num).toDouble(),
+      transactionId: json['transactionId'] as String?,
+    );
+  }
+
+  @override
+  Map<String, dynamic> toJson() {
+    return {
+      '__typename': 'PurchaseWindows',
+      'currentPlanId': currentPlanId,
+      'expirationDateWindows': expirationDateWindows,
+      'id': id,
+      'ids': ids,
+      'isAutoRenewing': isAutoRenewing,
+      'isFinishedWindows': isFinishedWindows,
+      'productId': productId,
+      'purchaseState': purchaseState.toJson(),
+      'purchaseToken': purchaseToken,
+      'quantity': quantity,
+      'store': store.toJson(),
+      'storeId': storeId,
+      'transactionDate': transactionDate,
+      'transactionId': transactionId,
+    };
+  }
+}
+
 class RefundResultIOS {
   const RefundResultIOS({
     this.message,
@@ -4100,7 +4624,7 @@ class RequestVerifyPurchaseWithIapkitResult {
   /// The current state of the purchase.
   final IapkitPurchaseState state;
   final IapStore store;
-  /// Stable store id: apple, play, horizon, amazon, or a community provider id.
+  /// Stable store id: apple, play, horizon, amazon, microsoft, stripe, paddle, or a community provider id.
   final String storeId;
 
   factory RequestVerifyPurchaseWithIapkitResult.fromJson(Map<String, dynamic> json) {
@@ -5779,12 +6303,82 @@ class RequestVerifyPurchaseWithIapkitHorizonProps {
   }
 }
 
+/// Available in Client Protocol 2.0.0.
+/// Verifies a Microsoft Store add-on through the Microsoft Store collection and purchase services.
+/// IAPKit requires `storeProductId` and `collectionsKey`, and `purchaseKey` for a subscription.
+/// The app makes the keys on the device: it gets service tickets from IAPKit's
+/// `POST /v1/microsoft/service-tickets` and turns them into keys with the Windows
+/// example's `store_id_keys`. IAPKit verifies durables, subscriptions, and
+/// developer-managed consumables, which stay `ready-to-consume` until fulfilled;
+/// it does not support Store-managed consumables.
+class RequestVerifyPurchaseWithIapkitMicrosoftProps {
+  const RequestVerifyPurchaseWithIapkitMicrosoftProps({
+    this.collectionsKey,
+    required this.productId,
+    this.purchaseKey,
+    this.storeProductId,
+  });
+
+  /// Microsoft Store ID key from `StoreContext.GetCustomerCollectionsIdAsync`. Required by IAPKit.
+  final String? collectionsKey;
+  /// The add-on's product id as set in Partner Center.
+  final String productId;
+  /// Microsoft Store ID key from `StoreContext.GetCustomerPurchaseIdAsync`. Required by IAPKit for a subscription.
+  final String? purchaseKey;
+  /// The add-on's 12-character Store ID, which the Store's collection and subscription services report instead of the product id. Required by IAPKit.
+  final String? storeProductId;
+
+  factory RequestVerifyPurchaseWithIapkitMicrosoftProps.fromJson(Map<String, dynamic> json) {
+    return RequestVerifyPurchaseWithIapkitMicrosoftProps(
+      collectionsKey: json['collectionsKey'] as String?,
+      productId: json['productId'] as String,
+      purchaseKey: json['purchaseKey'] as String?,
+      storeProductId: json['storeProductId'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'collectionsKey': collectionsKey,
+      'productId': productId,
+      'purchaseKey': purchaseKey,
+      'storeProductId': storeProductId,
+    };
+  }
+}
+
+/// Available in Client Protocol 2.0.0.
+/// Verifies a hosted-checkout purchase paid through Paddle.
+class RequestVerifyPurchaseWithIapkitPaddleProps {
+  const RequestVerifyPurchaseWithIapkitPaddleProps({
+    required this.transactionId,
+  });
+
+  /// The Paddle transaction id (`txn_…`) that paid the purchase: `PurchaseWeb.purchaseToken`.
+  final String transactionId;
+
+  factory RequestVerifyPurchaseWithIapkitPaddleProps.fromJson(Map<String, dynamic> json) {
+    return RequestVerifyPurchaseWithIapkitPaddleProps(
+      transactionId: json['transactionId'] as String,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'transactionId': transactionId,
+    };
+  }
+}
+
 /// Platform-specific verification parameters for IAPKit.
 ///
 /// - apple: Verifies via App Store (JWS token)
 /// - google: Verifies via Play Store (purchase token)
 /// - horizon: Verifies via Meta Horizon (app-scoped user ID + SKU)
 /// - amazon: Verifies via Amazon Appstore RVS (userId + receiptId)
+/// - stripe: Verifies a Stripe Checkout Session (Client Protocol 2.0.0)
+/// - paddle: Verifies a Paddle transaction (Client Protocol 2.0.0)
+/// - microsoft: Verifies a Microsoft Store add-on (Client Protocol 2.0.0)
 class RequestVerifyPurchaseWithIapkitProps {
   const RequestVerifyPurchaseWithIapkitProps({
     this.amazon,
@@ -5794,6 +6388,9 @@ class RequestVerifyPurchaseWithIapkitProps {
     this.google,
     this.horizon,
     this.includeClientPayload,
+    this.microsoft,
+    this.paddle,
+    this.stripe,
   });
 
   /// Amazon Appstore verification parameters.
@@ -5817,6 +6414,15 @@ class RequestVerifyPurchaseWithIapkitProps {
   /// cross-platform request compatibility but omit the payload. Defaults to
   /// false so existing response shapes and bandwidth remain unchanged.
   final bool? includeClientPayload;
+  /// Available in Client Protocol 2.0.0.
+  /// Microsoft Store verification parameters.
+  final RequestVerifyPurchaseWithIapkitMicrosoftProps? microsoft;
+  /// Available in Client Protocol 2.0.0.
+  /// Paddle hosted-checkout verification parameters.
+  final RequestVerifyPurchaseWithIapkitPaddleProps? paddle;
+  /// Available in Client Protocol 2.0.0.
+  /// Stripe hosted-checkout verification parameters.
+  final RequestVerifyPurchaseWithIapkitStripeProps? stripe;
 
   factory RequestVerifyPurchaseWithIapkitProps.fromJson(Map<String, dynamic> json) {
     return RequestVerifyPurchaseWithIapkitProps(
@@ -5827,6 +6433,9 @@ class RequestVerifyPurchaseWithIapkitProps {
       google: json['google'] != null ? RequestVerifyPurchaseWithIapkitGoogleProps.fromJson(json['google'] as Map<String, dynamic>) : null,
       horizon: json['horizon'] != null ? RequestVerifyPurchaseWithIapkitHorizonProps.fromJson(json['horizon'] as Map<String, dynamic>) : null,
       includeClientPayload: json['includeClientPayload'] as bool?,
+      microsoft: json['microsoft'] != null ? RequestVerifyPurchaseWithIapkitMicrosoftProps.fromJson(json['microsoft'] as Map<String, dynamic>) : null,
+      paddle: json['paddle'] != null ? RequestVerifyPurchaseWithIapkitPaddleProps.fromJson(json['paddle'] as Map<String, dynamic>) : null,
+      stripe: json['stripe'] != null ? RequestVerifyPurchaseWithIapkitStripeProps.fromJson(json['stripe'] as Map<String, dynamic>) : null,
     );
   }
 
@@ -5839,6 +6448,32 @@ class RequestVerifyPurchaseWithIapkitProps {
       'google': google?.toJson(),
       'horizon': horizon?.toJson(),
       'includeClientPayload': includeClientPayload,
+      'microsoft': microsoft?.toJson(),
+      'paddle': paddle?.toJson(),
+      'stripe': stripe?.toJson(),
+    };
+  }
+}
+
+/// Available in Client Protocol 2.0.0.
+/// Verifies a hosted-checkout purchase paid through Stripe.
+class RequestVerifyPurchaseWithIapkitStripeProps {
+  const RequestVerifyPurchaseWithIapkitStripeProps({
+    required this.checkoutSessionId,
+  });
+
+  /// The Stripe Checkout Session id (`cs_…`) the purchase was paid in: `PurchaseWeb.purchaseToken`.
+  final String checkoutSessionId;
+
+  factory RequestVerifyPurchaseWithIapkitStripeProps.fromJson(Map<String, dynamic> json) {
+    return RequestVerifyPurchaseWithIapkitStripeProps(
+      checkoutSessionId: json['checkoutSessionId'] as String,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'checkoutSessionId': checkoutSessionId,
     };
   }
 }
@@ -6122,6 +6757,10 @@ sealed class Product implements ProductCommon {
         return ProductAndroid.fromJson(json);
       case 'ProductIOS':
         return ProductIOS.fromJson(json);
+      case 'ProductWeb':
+        return ProductWeb.fromJson(json);
+      case 'ProductWindows':
+        return ProductWindows.fromJson(json);
     }
     throw ArgumentError('Unknown __typename for Product: $typeName');
   }
@@ -6164,6 +6803,14 @@ sealed class ProductOrSubscription {
         return ProductOrSubscriptionProductSubscription(ProductSubscription.fromJson(json));
       case 'ProductSubscriptionIOS':
         return ProductOrSubscriptionProductSubscription(ProductSubscription.fromJson(json));
+      case 'ProductSubscriptionWeb':
+        return ProductOrSubscriptionProductSubscription(ProductSubscription.fromJson(json));
+      case 'ProductSubscriptionWindows':
+        return ProductOrSubscriptionProductSubscription(ProductSubscription.fromJson(json));
+      case 'ProductWeb':
+        return ProductOrSubscriptionProduct(Product.fromJson(json));
+      case 'ProductWindows':
+        return ProductOrSubscriptionProduct(Product.fromJson(json));
     }
     throw ArgumentError('Unknown __typename for ProductOrSubscription: $typeName');
   }
@@ -6197,6 +6844,10 @@ sealed class ProductSubscription implements ProductCommon {
         return ProductSubscriptionAndroid.fromJson(json);
       case 'ProductSubscriptionIOS':
         return ProductSubscriptionIOS.fromJson(json);
+      case 'ProductSubscriptionWeb':
+        return ProductSubscriptionWeb.fromJson(json);
+      case 'ProductSubscriptionWindows':
+        return ProductSubscriptionWindows.fromJson(json);
     }
     throw ArgumentError('Unknown __typename for ProductSubscription: $typeName');
   }
@@ -6235,6 +6886,10 @@ sealed class Purchase implements PurchaseCommon {
         return PurchaseAndroid.fromJson(json);
       case 'PurchaseIOS':
         return PurchaseIOS.fromJson(json);
+      case 'PurchaseWeb':
+        return PurchaseWeb.fromJson(json);
+      case 'PurchaseWindows':
+        return PurchaseWindows.fromJson(json);
     }
     throw ArgumentError('Unknown __typename for Purchase: $typeName');
   }
@@ -6264,7 +6919,7 @@ sealed class Purchase implements PurchaseCommon {
   /// Store where purchase was made
   @override
   IapStore get store;
-  /// Stable store id: apple, play, horizon, amazon, or a community provider id.
+  /// Stable store id: apple, play, horizon, amazon, microsoft, a hosted-checkout provider such as stripe or paddle, or a community provider id.
   @override
   String get storeId;
   /// Unix timestamp in milliseconds since January 1, 1970 UTC.
@@ -6394,15 +7049,15 @@ abstract class MutationResolver {
   Future<Purchase?> openRedeemOfferCode();
   /// Present an external purchase link, StoreKit External (iOS 16+).
   /// See: https://openiap.dev/docs/apis/ios/present-external-purchase-link-ios
-  /// @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.
-  @Deprecated('Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.')
+  /// @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.
+  @Deprecated('Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.')
   Future<ExternalPurchaseLinkResultIOS> presentExternalPurchaseLinkIOS(String url);
   /// Present the external purchase notice sheet (iOS 17.4+).
   /// Uses ExternalPurchase.presentNoticeSheet() which returns a token when the user continues.
   /// Reference: https://developer.apple.com/documentation/storekit/externalpurchase/presentnoticesheet()
   /// See: https://openiap.dev/docs/apis/ios/present-external-purchase-notice-sheet-ios
-  /// @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.
-  @Deprecated('Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.')
+  /// @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.
+  @Deprecated('Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.')
   Future<ExternalPurchaseNoticeResultIOS> presentExternalPurchaseNoticeSheetIOS();
   /// Initiate a purchase or subscription flow; rely on events for final state.
   /// Providers emit one canonical purchase-error event before returning or throwing a request failure.
@@ -6472,8 +7127,8 @@ abstract class QueryResolver {
   /// Check eligibility for the external purchase notice sheet (iOS 17.4+).
   /// Uses ExternalPurchase.canPresent.
   /// See: https://openiap.dev/docs/apis/ios/can-present-external-purchase-notice-ios
-  /// @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.
-  @Deprecated('Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.')
+  /// @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.
+  @Deprecated('Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.')
   Future<bool> canPresentExternalPurchaseNoticeIOS();
   /// Get the user's current entitlement for a product, using StoreKit 2 (iOS 15+).
   /// See: https://openiap.dev/docs/apis/ios/current-entitlement-ios
@@ -6547,8 +7202,8 @@ abstract class QueryResolver {
   /// Returns true if the app can use custom external purchase links.
   /// Reference: https://developer.apple.com/documentation/storekit/externalpurchasecustomlink/iseligible
   /// See: https://openiap.dev/docs/apis/ios/is-eligible-for-external-purchase-custom-link-ios
-  /// @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.
-  @Deprecated('Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.')
+  /// @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.
+  @Deprecated('Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.')
   Future<bool> isEligibleForExternalPurchaseCustomLinkIOS();
   /// Check intro-offer eligibility for a subscription group.
   /// See: https://openiap.dev/docs/apis/ios/is-eligible-for-intro-offer-ios
@@ -6723,9 +7378,9 @@ class MutationHandlers {
   final MutationLaunchExternalLinkAndroidHandler? launchExternalLinkAndroid;
   final MutationOpenExternalPurchaseLinkHandler? openExternalPurchaseLink;
   final MutationOpenRedeemOfferCodeHandler? openRedeemOfferCode;
-  @Deprecated('Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.')
+  @Deprecated('Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.')
   final MutationPresentExternalPurchaseLinkIOSHandler? presentExternalPurchaseLinkIOS;
-  @Deprecated('Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.')
+  @Deprecated('Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.')
   final MutationPresentExternalPurchaseNoticeSheetIOSHandler? presentExternalPurchaseNoticeSheetIOS;
   final MutationRequestPurchaseHandler? requestPurchase;
   final MutationRestorePurchasesHandler? restorePurchases;
@@ -6804,7 +7459,7 @@ class QueryHandlers {
     this.verifyAppOwnership,
   });
 
-  @Deprecated('Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.')
+  @Deprecated('Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.')
   final QueryCanPresentExternalPurchaseNoticeIOSHandler? canPresentExternalPurchaseNoticeIOS;
   final QueryCurrentEntitlementIOSHandler? currentEntitlementIOS;
   final QueryFetchProductsHandler? fetchProducts;
@@ -6820,7 +7475,7 @@ class QueryHandlers {
   final QueryGetStorefrontHandler? getStorefront;
   final QueryGetTransactionJwsIOSHandler? getTransactionJwsIOS;
   final QueryHasActiveSubscriptionsHandler? hasActiveSubscriptions;
-  @Deprecated('Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.')
+  @Deprecated('Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.')
   final QueryIsEligibleForExternalPurchaseCustomLinkIOSHandler? isEligibleForExternalPurchaseCustomLinkIOS;
   final QueryIsEligibleForIntroOfferIOSHandler? isEligibleForIntroOfferIOS;
   final QueryIsExternalPurchaseLinkAvailableHandler? isExternalPurchaseLinkAvailable;

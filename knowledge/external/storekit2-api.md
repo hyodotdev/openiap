@@ -583,4 +583,4 @@ try await ExternalPurchaseLink.open(url: externalURL)
 > calls `canPresentExternalPurchaseNoticeIOS`,
 > `isEligibleForExternalPurchaseCustomLinkIOS`,
 > `presentExternalPurchaseNoticeSheetIOS` and `presentExternalPurchaseLinkIOS`
-> are deprecated until client protocol 2.0.0.
+> are deprecated until client protocol 3.0.0.

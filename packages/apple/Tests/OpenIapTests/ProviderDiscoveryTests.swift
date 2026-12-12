@@ -10,7 +10,7 @@ final class ProviderDiscoveryTests: XCTestCase {
         for (built, runtime) in [("3.6.3", "3.6.2"), ("3.6.1", "4.0.0"), ("4.0.0-rc.1", "4.0.0"), ("4.0.0", "4.0.0-rc.1"), ("bad", "4.0.0"), ("4.0", "4.0.0")] {
             XCTAssertThrowsError(try OpenIapProvider.validate(storeId: "community_fixture", providerCoreVersion: built, runtimeCoreVersion: runtime))
         }
-        for id in ["", "unknown", "google", "play", "none", "auto", "amazon", "horizon", "Bad id", "with-hyphen", "store\n"] {
+        for id in ["", "unknown", "google", "play", "none", "auto", "amazon", "horizon", "microsoft", "stripe", "paddle", "Bad id", "with-hyphen", "store\n"] {
             XCTAssertThrowsError(try OpenIapProvider.validate(storeId: id, providerCoreVersion: "4.0.0", runtimeCoreVersion: "4.0.0"))
         }
         XCTAssertThrowsError(try OpenIapProvider.validate(storeId: "community_fixture", providerCoreVersion: "bad", runtimeCoreVersion: "4.0.0")) { error in

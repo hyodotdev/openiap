@@ -17,9 +17,12 @@ class StoreIds:
 	const PLAY = "play"
 	const HORIZON = "horizon"
 	const AMAZON = "amazon"
+	const MICROSOFT = "microsoft"
+	const STRIPE = "stripe"
+	const PADDLE = "paddle"
 
 static func resolve_store_id(store: Variant, value: Variant) -> Variant:
-	var official: Variant = {IapStore.APPLE: "apple", IapStore.GOOGLE: "play", IapStore.HORIZON: "horizon", IapStore.AMAZON: "amazon"}.get(store)
+	var official: Variant = {IapStore.APPLE: "apple", IapStore.GOOGLE: "play", IapStore.HORIZON: "horizon", IapStore.AMAZON: "amazon", IapStore.MICROSOFT: "microsoft", IapStore.STRIPE: "stripe", IapStore.PADDLE: "paddle"}.get(store)
 	var id: Variant = value if value != null else official
 	if not id is String:
 		return null
@@ -27,7 +30,7 @@ static func resolve_store_id(store: Variant, value: Variant) -> Variant:
 		return id if id == official else null
 	var pattern = RegEx.new()
 	pattern.compile("^[a-z][a-z0-9_]*$")
-	return id if pattern.search(id) != null and pattern.search(id).get_string() == id and not id in ["auto", "none", "unknown", "apple", "play", "google", "horizon", "amazon"] else null
+	return id if pattern.search(id) != null and pattern.search(id).get_string() == id and not id in ["auto", "none", "unknown", "apple", "play", "google", "horizon", "amazon", "microsoft", "stripe", "paddle"] else null
 
 # ============================================================================
 # Enums
@@ -153,7 +156,7 @@ enum ErrorCode {
 	BILLING_UNAVAILABLE = 32,
 	FEATURE_NOT_SUPPORTED = 33,
 	EMPTY_SKU_LIST = 34,
-	## @deprecated No store reports it. Scheduled for removal in client protocol 2.0.0.
+	## @deprecated No store reports it. Scheduled for removal in client protocol 3.0.0.
 	DUPLICATE_PURCHASE = 35,
 	## A second purchase request while one is still running. The first purchase continues; this is not a failure of it.
 	PURCHASE_IN_PROGRESS = 36,
@@ -255,18 +258,24 @@ enum IapkitPurchaseState {
 	INAUTHENTIC = 8,
 }
 
+## The purchase API family that produced a value. IOS covers every Apple platform and Android every Android store. Web is the app's own hosted checkout, used where the platform or channel has no store billing: the web, Linux, and directly distributed desktop apps. Windows is the Microsoft Store, for a Windows app the Store distributes. Web and Windows are available in Client Protocol 2.0.0.
 enum IapPlatform {
 	IOS = 0,
 	ANDROID = 1,
+	WEB = 2,
+	WINDOWS = 3,
 }
 
-## Frozen legacy store discriminator. Use storeId for extensible store identity.
+## Store discriminator. A store this repository ships has a case; any other provider is Unknown with its own storeId. Microsoft, Stripe, and Paddle are available in Client Protocol 2.0.0.
 enum IapStore {
 	UNKNOWN = 0,
 	APPLE = 1,
 	GOOGLE = 2,
 	HORIZON = 3,
 	AMAZON = 4,
+	MICROSOFT = 5,
+	STRIPE = 6,
+	PADDLE = 7,
 }
 
 ## High-level in-app message category (Android) Available in OpenIAP 2.1.0 / openiap-google 2.3.0 (upstream API available since Play Billing 4.1.0).
@@ -432,6 +441,16 @@ class ActiveSubscription:
 	var current_plan_id: Variant = null
 	## Renewal information from StoreKit 2 (iOS only). Contains details about subscription renewal status, pending upgrades/downgrades, and auto-renewal preferences.
 	var renewal_info_ios: _Types.RenewalInfoIOS
+	## End of the paid period, in Unix milliseconds. Hosted checkout only. Available in Client Protocol 2.0.0.
+	var expiration_date_web: Variant = null
+	## Whether the subscription renews at expirationDateWeb; false once it is set to cancel. Hosted checkout only. Available in Client Protocol 2.0.0.
+	var will_renew_web: Variant = null
+	## Plan that replaces the current one at the next renewal; null when none is scheduled. Hosted checkout only. Available in Client Protocol 2.0.0.
+	var pending_product_id_web: Variant = null
+	## Payment provider environment, such as "sandbox" or "production". Hosted checkout only. Available in Client Protocol 2.0.0.
+	var environment_web: Variant = null
+	## When the Store license expires, in Unix milliseconds. Microsoft Store only. Available in Client Protocol 2.0.0.
+	var expiration_date_windows: Variant = null
 
 	static func from_dict(data: Dictionary) -> _Types.ActiveSubscription:
 		var obj = ActiveSubscription.new()
@@ -464,6 +483,16 @@ class ActiveSubscription:
 				obj.renewal_info_ios = RenewalInfoIOS.from_dict(data["renewalInfoIOS"])
 			else:
 				obj.renewal_info_ios = data["renewalInfoIOS"]
+		if data.has("expirationDateWeb") and data["expirationDateWeb"] != null:
+			obj.expiration_date_web = data["expirationDateWeb"]
+		if data.has("willRenewWeb") and data["willRenewWeb"] != null:
+			obj.will_renew_web = data["willRenewWeb"]
+		if data.has("pendingProductIdWeb") and data["pendingProductIdWeb"] != null:
+			obj.pending_product_id_web = data["pendingProductIdWeb"]
+		if data.has("environmentWeb") and data["environmentWeb"] != null:
+			obj.environment_web = data["environmentWeb"]
+		if data.has("expirationDateWindows") and data["expirationDateWindows"] != null:
+			obj.expiration_date_windows = data["expirationDateWindows"]
 		return obj
 
 	func to_dict() -> Dictionary:
@@ -492,6 +521,16 @@ class ActiveSubscription:
 			dict["renewalInfoIOS"] = renewal_info_ios.to_dict()
 		else:
 			dict["renewalInfoIOS"] = renewal_info_ios
+		if expiration_date_web != null:
+			dict["expirationDateWeb"] = expiration_date_web
+		if will_renew_web != null:
+			dict["willRenewWeb"] = will_renew_web
+		if pending_product_id_web != null:
+			dict["pendingProductIdWeb"] = pending_product_id_web
+		if environment_web != null:
+			dict["environmentWeb"] = environment_web
+		if expiration_date_windows != null:
+			dict["expirationDateWindows"] = expiration_date_windows
 		return dict
 
 ## Advanced Commerce metadata from a transaction (iOS 18.4+). Contains item details, tax information, and refund data for purchases made through the Advanced Commerce API using generic SKUs. Only present for transactions that use the Advanced Commerce API.
@@ -2415,6 +2454,488 @@ class ProductSubscriptionIOS:
 				dict["subscriptionPeriodUnitIOS"] = subscription_period_unit_ios
 		return dict
 
+## Subscription plan sold through hosted checkout. Available in Client Protocol 2.0.0.
+class ProductSubscriptionWeb:
+	var id: String = ""
+	var title: String = ""
+	var description: String = ""
+	var type: _Types.ProductType = ProductType.SUBS
+	var display_name: Variant = null
+	var display_price: String = ""
+	var currency: String = ""
+	var price: Variant = null
+	var debug_description: Variant = null
+	var platform: _Types.IapPlatform = IapPlatform.WEB
+	## Standardized subscription offers, such as a trial; null when the plan has none.
+	var subscription_offers: Array[_Types.SubscriptionOffer] = []
+	## Billing period of the plan.
+	var subscription_period_web: _Types.SubscriptionPeriod
+	## Orders the plans of one subscription: moving to a higher tier is an upgrade. Null when plans are unordered.
+	var subscription_tier_web: Variant = null
+
+	static func from_dict(data: Dictionary, report_errors: bool = true) -> _Types.ProductSubscriptionWeb:
+		if data.has("type") and data["type"] != null and not ((data["type"] is String and PRODUCT_TYPE_FROM_STRING.has(data["type"])) or (data["type"] is int and PRODUCT_TYPE_VALUES.has(data["type"]))):
+			if report_errors:
+				push_error("Invalid ProductSubscriptionWeb.type enum value")
+			return null
+		if data.has("platform") and data["platform"] != null and not ((data["platform"] is String and IAP_PLATFORM_FROM_STRING.has(data["platform"])) or (data["platform"] is int and IAP_PLATFORM_VALUES.has(data["platform"]))):
+			if report_errors:
+				push_error("Invalid ProductSubscriptionWeb.platform enum value")
+			return null
+		var obj = ProductSubscriptionWeb.new()
+		if data.has("id") and data["id"] != null:
+			obj.id = data["id"]
+		if data.has("title") and data["title"] != null:
+			obj.title = data["title"]
+		if data.has("description") and data["description"] != null:
+			obj.description = data["description"]
+		if data.has("type") and data["type"] != null:
+			var enum_str = data["type"]
+			if enum_str is String and PRODUCT_TYPE_FROM_STRING.has(enum_str):
+				obj.type = PRODUCT_TYPE_FROM_STRING[enum_str]
+			elif enum_str is int and PRODUCT_TYPE_VALUES.has(enum_str):
+				obj.type = enum_str
+			else:
+				obj.type = enum_str
+		if data.has("displayName") and data["displayName"] != null:
+			obj.display_name = data["displayName"]
+		if data.has("displayPrice") and data["displayPrice"] != null:
+			obj.display_price = data["displayPrice"]
+		if data.has("currency") and data["currency"] != null:
+			obj.currency = data["currency"]
+		if data.has("price") and data["price"] != null:
+			obj.price = data["price"]
+		if data.has("debugDescription") and data["debugDescription"] != null:
+			obj.debug_description = data["debugDescription"]
+		if data.has("platform") and data["platform"] != null:
+			var enum_str = data["platform"]
+			if enum_str is String and IAP_PLATFORM_FROM_STRING.has(enum_str):
+				obj.platform = IAP_PLATFORM_FROM_STRING[enum_str]
+			elif enum_str is int and IAP_PLATFORM_VALUES.has(enum_str):
+				obj.platform = enum_str
+			else:
+				obj.platform = enum_str
+		if data.has("subscriptionOffers") and data["subscriptionOffers"] != null:
+			if data["subscriptionOffers"] is Array:
+				var arr: Array[_Types.SubscriptionOffer] = []
+				for item in data["subscriptionOffers"]:
+					if item is Dictionary:
+						var decoded_subscription_offer = SubscriptionOffer.from_dict(item, report_errors)
+						if decoded_subscription_offer == null:
+							return null
+						arr.append(decoded_subscription_offer)
+					elif item is _Types.SubscriptionOffer:
+						arr.append(item)
+					else:
+						if report_errors:
+							push_error("Invalid SubscriptionOffer list value for subscriptionOffers")
+						return null
+				obj.subscription_offers = arr
+		if data.has("subscriptionPeriodWeb") and data["subscriptionPeriodWeb"] != null:
+			if data["subscriptionPeriodWeb"] is Dictionary:
+				obj.subscription_period_web = SubscriptionPeriod.from_dict(data["subscriptionPeriodWeb"])
+			else:
+				obj.subscription_period_web = data["subscriptionPeriodWeb"]
+		if data.has("subscriptionTierWeb") and data["subscriptionTierWeb"] != null:
+			obj.subscription_tier_web = data["subscriptionTierWeb"]
+		return obj
+
+	func to_dict() -> Dictionary:
+		var dict = {}
+		dict["id"] = id
+		dict["title"] = title
+		dict["description"] = description
+		if PRODUCT_TYPE_VALUES.has(type):
+			dict["type"] = PRODUCT_TYPE_VALUES[type]
+		else:
+			dict["type"] = type
+		if display_name != null:
+			dict["displayName"] = display_name
+		dict["displayPrice"] = display_price
+		dict["currency"] = currency
+		if price != null:
+			dict["price"] = price
+		if debug_description != null:
+			dict["debugDescription"] = debug_description
+		if IAP_PLATFORM_VALUES.has(platform):
+			dict["platform"] = IAP_PLATFORM_VALUES[platform]
+		else:
+			dict["platform"] = platform
+		if subscription_offers != null:
+			var arr = []
+			for item in subscription_offers:
+				if item is Object and item.has_method("to_dict"):
+					arr.append(item.to_dict())
+				else:
+					arr.append(item)
+			dict["subscriptionOffers"] = arr
+		else:
+			dict["subscriptionOffers"] = null
+		if subscription_period_web is Object and subscription_period_web.has_method("to_dict"):
+			dict["subscriptionPeriodWeb"] = subscription_period_web.to_dict()
+		else:
+			dict["subscriptionPeriodWeb"] = subscription_period_web
+		if subscription_tier_web != null:
+			dict["subscriptionTierWeb"] = subscription_tier_web
+		return dict
+
+## Subscription add-on sold through the Microsoft Store. Available in Client Protocol 2.0.0.
+class ProductSubscriptionWindows:
+	## The add-on's product ID in Partner Center.
+	var id: String = ""
+	var title: String = ""
+	var description: String = ""
+	var type: _Types.ProductType = ProductType.SUBS
+	var display_name: Variant = null
+	var display_price: String = ""
+	var currency: String = ""
+	var price: Variant = null
+	var debug_description: Variant = null
+	var platform: _Types.IapPlatform = IapPlatform.WINDOWS
+	## Standardized subscription offers; null when the add-on has none.
+	var subscription_offers: Array[_Types.SubscriptionOffer] = []
+	## Store ID of the add-on, the id the Store's own APIs take.
+	var store_product_id_windows: String = ""
+	## Billing period of the subscription. A unit shorter than a day reads as Unknown.
+	var subscription_period_windows: _Types.SubscriptionPeriod
+
+	static func from_dict(data: Dictionary, report_errors: bool = true) -> _Types.ProductSubscriptionWindows:
+		if data.has("type") and data["type"] != null and not ((data["type"] is String and PRODUCT_TYPE_FROM_STRING.has(data["type"])) or (data["type"] is int and PRODUCT_TYPE_VALUES.has(data["type"]))):
+			if report_errors:
+				push_error("Invalid ProductSubscriptionWindows.type enum value")
+			return null
+		if data.has("platform") and data["platform"] != null and not ((data["platform"] is String and IAP_PLATFORM_FROM_STRING.has(data["platform"])) or (data["platform"] is int and IAP_PLATFORM_VALUES.has(data["platform"]))):
+			if report_errors:
+				push_error("Invalid ProductSubscriptionWindows.platform enum value")
+			return null
+		var obj = ProductSubscriptionWindows.new()
+		if data.has("id") and data["id"] != null:
+			obj.id = data["id"]
+		if data.has("title") and data["title"] != null:
+			obj.title = data["title"]
+		if data.has("description") and data["description"] != null:
+			obj.description = data["description"]
+		if data.has("type") and data["type"] != null:
+			var enum_str = data["type"]
+			if enum_str is String and PRODUCT_TYPE_FROM_STRING.has(enum_str):
+				obj.type = PRODUCT_TYPE_FROM_STRING[enum_str]
+			elif enum_str is int and PRODUCT_TYPE_VALUES.has(enum_str):
+				obj.type = enum_str
+			else:
+				obj.type = enum_str
+		if data.has("displayName") and data["displayName"] != null:
+			obj.display_name = data["displayName"]
+		if data.has("displayPrice") and data["displayPrice"] != null:
+			obj.display_price = data["displayPrice"]
+		if data.has("currency") and data["currency"] != null:
+			obj.currency = data["currency"]
+		if data.has("price") and data["price"] != null:
+			obj.price = data["price"]
+		if data.has("debugDescription") and data["debugDescription"] != null:
+			obj.debug_description = data["debugDescription"]
+		if data.has("platform") and data["platform"] != null:
+			var enum_str = data["platform"]
+			if enum_str is String and IAP_PLATFORM_FROM_STRING.has(enum_str):
+				obj.platform = IAP_PLATFORM_FROM_STRING[enum_str]
+			elif enum_str is int and IAP_PLATFORM_VALUES.has(enum_str):
+				obj.platform = enum_str
+			else:
+				obj.platform = enum_str
+		if data.has("subscriptionOffers") and data["subscriptionOffers"] != null:
+			if data["subscriptionOffers"] is Array:
+				var arr: Array[_Types.SubscriptionOffer] = []
+				for item in data["subscriptionOffers"]:
+					if item is Dictionary:
+						var decoded_subscription_offer = SubscriptionOffer.from_dict(item, report_errors)
+						if decoded_subscription_offer == null:
+							return null
+						arr.append(decoded_subscription_offer)
+					elif item is _Types.SubscriptionOffer:
+						arr.append(item)
+					else:
+						if report_errors:
+							push_error("Invalid SubscriptionOffer list value for subscriptionOffers")
+						return null
+				obj.subscription_offers = arr
+		if data.has("storeProductIdWindows") and data["storeProductIdWindows"] != null:
+			obj.store_product_id_windows = data["storeProductIdWindows"]
+		if data.has("subscriptionPeriodWindows") and data["subscriptionPeriodWindows"] != null:
+			if data["subscriptionPeriodWindows"] is Dictionary:
+				obj.subscription_period_windows = SubscriptionPeriod.from_dict(data["subscriptionPeriodWindows"])
+			else:
+				obj.subscription_period_windows = data["subscriptionPeriodWindows"]
+		return obj
+
+	func to_dict() -> Dictionary:
+		var dict = {}
+		dict["id"] = id
+		dict["title"] = title
+		dict["description"] = description
+		if PRODUCT_TYPE_VALUES.has(type):
+			dict["type"] = PRODUCT_TYPE_VALUES[type]
+		else:
+			dict["type"] = type
+		if display_name != null:
+			dict["displayName"] = display_name
+		dict["displayPrice"] = display_price
+		dict["currency"] = currency
+		if price != null:
+			dict["price"] = price
+		if debug_description != null:
+			dict["debugDescription"] = debug_description
+		if IAP_PLATFORM_VALUES.has(platform):
+			dict["platform"] = IAP_PLATFORM_VALUES[platform]
+		else:
+			dict["platform"] = platform
+		if subscription_offers != null:
+			var arr = []
+			for item in subscription_offers:
+				if item is Object and item.has_method("to_dict"):
+					arr.append(item.to_dict())
+				else:
+					arr.append(item)
+			dict["subscriptionOffers"] = arr
+		else:
+			dict["subscriptionOffers"] = null
+		dict["storeProductIdWindows"] = store_product_id_windows
+		if subscription_period_windows is Object and subscription_period_windows.has_method("to_dict"):
+			dict["subscriptionPeriodWindows"] = subscription_period_windows.to_dict()
+		else:
+			dict["subscriptionPeriodWindows"] = subscription_period_windows
+		return dict
+
+## One-time product sold through hosted checkout. Available in Client Protocol 2.0.0.
+class ProductWeb:
+	var id: String = ""
+	var title: String = ""
+	var description: String = ""
+	var type: _Types.ProductType = ProductType.IN_APP
+	var display_name: Variant = null
+	var display_price: String = ""
+	var currency: String = ""
+	var price: Variant = null
+	var debug_description: Variant = null
+	var platform: _Types.IapPlatform = IapPlatform.WEB
+	## Standardized subscription offers; null for a one-time product.
+	var subscription_offers: Array[_Types.SubscriptionOffer] = []
+	## Whether finishing the purchase consumes it, so the product can be bought again.
+	var is_consumable_web: bool = false
+
+	static func from_dict(data: Dictionary, report_errors: bool = true) -> _Types.ProductWeb:
+		if data.has("type") and data["type"] != null and not ((data["type"] is String and PRODUCT_TYPE_FROM_STRING.has(data["type"])) or (data["type"] is int and PRODUCT_TYPE_VALUES.has(data["type"]))):
+			if report_errors:
+				push_error("Invalid ProductWeb.type enum value")
+			return null
+		if data.has("platform") and data["platform"] != null and not ((data["platform"] is String and IAP_PLATFORM_FROM_STRING.has(data["platform"])) or (data["platform"] is int and IAP_PLATFORM_VALUES.has(data["platform"]))):
+			if report_errors:
+				push_error("Invalid ProductWeb.platform enum value")
+			return null
+		var obj = ProductWeb.new()
+		if data.has("id") and data["id"] != null:
+			obj.id = data["id"]
+		if data.has("title") and data["title"] != null:
+			obj.title = data["title"]
+		if data.has("description") and data["description"] != null:
+			obj.description = data["description"]
+		if data.has("type") and data["type"] != null:
+			var enum_str = data["type"]
+			if enum_str is String and PRODUCT_TYPE_FROM_STRING.has(enum_str):
+				obj.type = PRODUCT_TYPE_FROM_STRING[enum_str]
+			elif enum_str is int and PRODUCT_TYPE_VALUES.has(enum_str):
+				obj.type = enum_str
+			else:
+				obj.type = enum_str
+		if data.has("displayName") and data["displayName"] != null:
+			obj.display_name = data["displayName"]
+		if data.has("displayPrice") and data["displayPrice"] != null:
+			obj.display_price = data["displayPrice"]
+		if data.has("currency") and data["currency"] != null:
+			obj.currency = data["currency"]
+		if data.has("price") and data["price"] != null:
+			obj.price = data["price"]
+		if data.has("debugDescription") and data["debugDescription"] != null:
+			obj.debug_description = data["debugDescription"]
+		if data.has("platform") and data["platform"] != null:
+			var enum_str = data["platform"]
+			if enum_str is String and IAP_PLATFORM_FROM_STRING.has(enum_str):
+				obj.platform = IAP_PLATFORM_FROM_STRING[enum_str]
+			elif enum_str is int and IAP_PLATFORM_VALUES.has(enum_str):
+				obj.platform = enum_str
+			else:
+				obj.platform = enum_str
+		if data.has("subscriptionOffers") and data["subscriptionOffers"] != null:
+			if data["subscriptionOffers"] is Array:
+				var arr: Array[_Types.SubscriptionOffer] = []
+				for item in data["subscriptionOffers"]:
+					if item is Dictionary:
+						var decoded_subscription_offer = SubscriptionOffer.from_dict(item, report_errors)
+						if decoded_subscription_offer == null:
+							return null
+						arr.append(decoded_subscription_offer)
+					elif item is _Types.SubscriptionOffer:
+						arr.append(item)
+					else:
+						if report_errors:
+							push_error("Invalid SubscriptionOffer list value for subscriptionOffers")
+						return null
+				obj.subscription_offers = arr
+		if data.has("isConsumableWeb") and data["isConsumableWeb"] != null:
+			obj.is_consumable_web = data["isConsumableWeb"]
+		return obj
+
+	func to_dict() -> Dictionary:
+		var dict = {}
+		dict["id"] = id
+		dict["title"] = title
+		dict["description"] = description
+		if PRODUCT_TYPE_VALUES.has(type):
+			dict["type"] = PRODUCT_TYPE_VALUES[type]
+		else:
+			dict["type"] = type
+		if display_name != null:
+			dict["displayName"] = display_name
+		dict["displayPrice"] = display_price
+		dict["currency"] = currency
+		if price != null:
+			dict["price"] = price
+		if debug_description != null:
+			dict["debugDescription"] = debug_description
+		if IAP_PLATFORM_VALUES.has(platform):
+			dict["platform"] = IAP_PLATFORM_VALUES[platform]
+		else:
+			dict["platform"] = platform
+		if subscription_offers != null:
+			var arr = []
+			for item in subscription_offers:
+				if item is Object and item.has_method("to_dict"):
+					arr.append(item.to_dict())
+				else:
+					arr.append(item)
+			dict["subscriptionOffers"] = arr
+		else:
+			dict["subscriptionOffers"] = null
+		dict["isConsumableWeb"] = is_consumable_web
+		return dict
+
+## One-time add-on sold through the Microsoft Store. Available in Client Protocol 2.0.0.
+class ProductWindows:
+	## The add-on's product ID in Partner Center.
+	var id: String = ""
+	var title: String = ""
+	var description: String = ""
+	var type: _Types.ProductType = ProductType.IN_APP
+	var display_name: Variant = null
+	var display_price: String = ""
+	var currency: String = ""
+	var price: Variant = null
+	var debug_description: Variant = null
+	var platform: _Types.IapPlatform = IapPlatform.WINDOWS
+	## Standardized subscription offers; null for a one-time product.
+	var subscription_offers: Array[_Types.SubscriptionOffer] = []
+	## Store ID of the add-on, the id the Store's own APIs take.
+	var store_product_id_windows: String = ""
+	## Whether the add-on is a consumable; finishing its purchase reports it fulfilled, so it can be bought again.
+	var is_consumable_windows: bool = false
+
+	static func from_dict(data: Dictionary, report_errors: bool = true) -> _Types.ProductWindows:
+		if data.has("type") and data["type"] != null and not ((data["type"] is String and PRODUCT_TYPE_FROM_STRING.has(data["type"])) or (data["type"] is int and PRODUCT_TYPE_VALUES.has(data["type"]))):
+			if report_errors:
+				push_error("Invalid ProductWindows.type enum value")
+			return null
+		if data.has("platform") and data["platform"] != null and not ((data["platform"] is String and IAP_PLATFORM_FROM_STRING.has(data["platform"])) or (data["platform"] is int and IAP_PLATFORM_VALUES.has(data["platform"]))):
+			if report_errors:
+				push_error("Invalid ProductWindows.platform enum value")
+			return null
+		var obj = ProductWindows.new()
+		if data.has("id") and data["id"] != null:
+			obj.id = data["id"]
+		if data.has("title") and data["title"] != null:
+			obj.title = data["title"]
+		if data.has("description") and data["description"] != null:
+			obj.description = data["description"]
+		if data.has("type") and data["type"] != null:
+			var enum_str = data["type"]
+			if enum_str is String and PRODUCT_TYPE_FROM_STRING.has(enum_str):
+				obj.type = PRODUCT_TYPE_FROM_STRING[enum_str]
+			elif enum_str is int and PRODUCT_TYPE_VALUES.has(enum_str):
+				obj.type = enum_str
+			else:
+				obj.type = enum_str
+		if data.has("displayName") and data["displayName"] != null:
+			obj.display_name = data["displayName"]
+		if data.has("displayPrice") and data["displayPrice"] != null:
+			obj.display_price = data["displayPrice"]
+		if data.has("currency") and data["currency"] != null:
+			obj.currency = data["currency"]
+		if data.has("price") and data["price"] != null:
+			obj.price = data["price"]
+		if data.has("debugDescription") and data["debugDescription"] != null:
+			obj.debug_description = data["debugDescription"]
+		if data.has("platform") and data["platform"] != null:
+			var enum_str = data["platform"]
+			if enum_str is String and IAP_PLATFORM_FROM_STRING.has(enum_str):
+				obj.platform = IAP_PLATFORM_FROM_STRING[enum_str]
+			elif enum_str is int and IAP_PLATFORM_VALUES.has(enum_str):
+				obj.platform = enum_str
+			else:
+				obj.platform = enum_str
+		if data.has("subscriptionOffers") and data["subscriptionOffers"] != null:
+			if data["subscriptionOffers"] is Array:
+				var arr: Array[_Types.SubscriptionOffer] = []
+				for item in data["subscriptionOffers"]:
+					if item is Dictionary:
+						var decoded_subscription_offer = SubscriptionOffer.from_dict(item, report_errors)
+						if decoded_subscription_offer == null:
+							return null
+						arr.append(decoded_subscription_offer)
+					elif item is _Types.SubscriptionOffer:
+						arr.append(item)
+					else:
+						if report_errors:
+							push_error("Invalid SubscriptionOffer list value for subscriptionOffers")
+						return null
+				obj.subscription_offers = arr
+		if data.has("storeProductIdWindows") and data["storeProductIdWindows"] != null:
+			obj.store_product_id_windows = data["storeProductIdWindows"]
+		if data.has("isConsumableWindows") and data["isConsumableWindows"] != null:
+			obj.is_consumable_windows = data["isConsumableWindows"]
+		return obj
+
+	func to_dict() -> Dictionary:
+		var dict = {}
+		dict["id"] = id
+		dict["title"] = title
+		dict["description"] = description
+		if PRODUCT_TYPE_VALUES.has(type):
+			dict["type"] = PRODUCT_TYPE_VALUES[type]
+		else:
+			dict["type"] = type
+		if display_name != null:
+			dict["displayName"] = display_name
+		dict["displayPrice"] = display_price
+		dict["currency"] = currency
+		if price != null:
+			dict["price"] = price
+		if debug_description != null:
+			dict["debugDescription"] = debug_description
+		if IAP_PLATFORM_VALUES.has(platform):
+			dict["platform"] = IAP_PLATFORM_VALUES[platform]
+		else:
+			dict["platform"] = platform
+		if subscription_offers != null:
+			var arr = []
+			for item in subscription_offers:
+				if item is Object and item.has_method("to_dict"):
+					arr.append(item.to_dict())
+				else:
+					arr.append(item)
+			dict["subscriptionOffers"] = arr
+		else:
+			dict["subscriptionOffers"] = null
+		dict["storeProductIdWindows"] = store_product_id_windows
+		dict["isConsumableWindows"] = is_consumable_windows
+		return dict
+
 class PurchaseAndroid:
 	var id: String = ""
 	var product_id: String = ""
@@ -2956,6 +3477,208 @@ class PurchaseOfferIOS:
 		dict["paymentMode"] = payment_mode
 		return dict
 
+## Purchase the hosted-checkout server confirmed with the payment provider. The store is Stripe or Paddle with the matching storeId; another payment provider is Unknown with its own storeId. Available in Client Protocol 2.0.0.
+class PurchaseWeb:
+	var id: String = ""
+	var product_id: String = ""
+	var ids: Array[String] = []
+	## Same value as id, so code reading transactionId from any purchase keeps working.
+	var transaction_id: String = ""
+	## Unix timestamp in milliseconds since January 1, 1970 UTC.
+	var transaction_date: float = 0.0
+	## The payment provider's checkout reference that IAPKit verifies: a Stripe Checkout Session id or a Paddle transaction id.
+	var purchase_token: Variant = null
+	## Store where purchase was made
+	var store: _Types.IapStore = IapStore.UNKNOWN
+	## Stable id of the payment provider behind the checkout, such as stripe or paddle.
+	var store_id: String = ""
+	var quantity: int = 0
+	var purchase_state: _Types.PurchaseState = PurchaseState.UNKNOWN
+	## Legacy Boolean renewal hint; true for a subscription purchase.
+	var is_auto_renewing: bool = false
+	var current_plan_id: Variant = null
+	## False until finishTransaction; a finished consumable leaves the available purchases.
+	var is_finished_web: bool = false
+
+	static func from_dict(data: Dictionary) -> _Types.PurchaseWeb:
+		var obj = PurchaseWeb.new()
+		if data.has("id") and data["id"] != null:
+			obj.id = data["id"]
+		if data.has("productId") and data["productId"] != null:
+			obj.product_id = data["productId"]
+		if data.has("ids") and data["ids"] != null:
+			if data["ids"] is Array:
+				var arr: Array[String] = []
+				for item in data["ids"]:
+					if item is String:
+						arr.append(str(item))
+				obj.ids = arr
+		if data.has("transactionId") and data["transactionId"] != null:
+			obj.transaction_id = data["transactionId"]
+		if data.has("transactionDate") and data["transactionDate"] != null:
+			obj.transaction_date = data["transactionDate"]
+		if data.has("purchaseToken") and data["purchaseToken"] != null:
+			obj.purchase_token = data["purchaseToken"]
+		if data.has("store") and data["store"] != null:
+			var enum_str = data["store"]
+			if enum_str is String and IAP_STORE_FROM_STRING.has(enum_str):
+				obj.store = IAP_STORE_FROM_STRING[enum_str]
+			elif enum_str is int and IAP_STORE_VALUES.has(enum_str):
+				obj.store = enum_str
+			else:
+				obj.store = IapStore.UNKNOWN
+		if data.has("quantity") and data["quantity"] != null:
+			obj.quantity = data["quantity"]
+		if data.has("purchaseState") and data["purchaseState"] != null:
+			var enum_str = data["purchaseState"]
+			if enum_str is String and PURCHASE_STATE_FROM_STRING.has(enum_str):
+				obj.purchase_state = PURCHASE_STATE_FROM_STRING[enum_str]
+			elif enum_str is int and PURCHASE_STATE_VALUES.has(enum_str):
+				obj.purchase_state = enum_str
+			else:
+				obj.purchase_state = PurchaseState.UNKNOWN
+		if data.has("isAutoRenewing") and data["isAutoRenewing"] != null:
+			obj.is_auto_renewing = data["isAutoRenewing"]
+		if data.has("currentPlanId") and data["currentPlanId"] != null:
+			obj.current_plan_id = data["currentPlanId"]
+		if data.has("isFinishedWeb") and data["isFinishedWeb"] != null:
+			obj.is_finished_web = data["isFinishedWeb"]
+		var store_id = _Types.resolve_store_id(obj.store, data.get("storeId"))
+		if store_id == null:
+			return null
+		obj.store_id = store_id
+		return obj
+
+	func to_dict() -> Dictionary:
+		var dict = {}
+		dict["id"] = id
+		dict["productId"] = product_id
+		dict["ids"] = ids
+		dict["transactionId"] = transaction_id
+		dict["transactionDate"] = transaction_date
+		if purchase_token != null:
+			dict["purchaseToken"] = purchase_token
+		if IAP_STORE_VALUES.has(store):
+			dict["store"] = IAP_STORE_VALUES[store]
+		else:
+			dict["store"] = store
+		dict["storeId"] = store_id
+		dict["quantity"] = quantity
+		if PURCHASE_STATE_VALUES.has(purchase_state):
+			dict["purchaseState"] = PURCHASE_STATE_VALUES[purchase_state]
+		else:
+			dict["purchaseState"] = purchase_state
+		dict["isAutoRenewing"] = is_auto_renewing
+		if current_plan_id != null:
+			dict["currentPlanId"] = current_plan_id
+		dict["isFinishedWeb"] = is_finished_web
+		return dict
+
+## Purchase read from the Microsoft Store on the signed-in Microsoft account. The store is always Microsoft and storeId is microsoft. Available in Client Protocol 2.0.0.
+class PurchaseWindows:
+	## Identifies the purchase on this device. The Store's client API issues no transaction id: an owned add-on uses the Store ID of its license, a consumable an id the adapter generates.
+	var id: String = ""
+	var product_id: String = ""
+	var ids: Array[String] = []
+	## Always null: the Store's client API issues no transaction id.
+	var transaction_id: Variant = null
+	## When the app saw the purchase complete, in Unix milliseconds; 0 for a license read back from the Store.
+	var transaction_date: float = 0.0
+	## Always null: the Store's client API returns no receipt.
+	var purchase_token: Variant = null
+	## Store where purchase was made
+	var store: _Types.IapStore = IapStore.UNKNOWN
+	## Always microsoft.
+	var store_id: String = ""
+	var quantity: int = 0
+	var purchase_state: _Types.PurchaseState = PurchaseState.UNKNOWN
+	## Legacy Boolean renewal hint; true for a subscription purchase.
+	var is_auto_renewing: bool = false
+	var current_plan_id: Variant = null
+	## False until finishTransaction; true for a license read back from the Store. Finishing a consumable reports it fulfilled.
+	var is_finished_windows: bool = false
+	## When the license expires, in Unix milliseconds; null for a license that never expires.
+	var expiration_date_windows: Variant = null
+
+	static func from_dict(data: Dictionary) -> _Types.PurchaseWindows:
+		var obj = PurchaseWindows.new()
+		if data.has("id") and data["id"] != null:
+			obj.id = data["id"]
+		if data.has("productId") and data["productId"] != null:
+			obj.product_id = data["productId"]
+		if data.has("ids") and data["ids"] != null:
+			if data["ids"] is Array:
+				var arr: Array[String] = []
+				for item in data["ids"]:
+					if item is String:
+						arr.append(str(item))
+				obj.ids = arr
+		if data.has("transactionId") and data["transactionId"] != null:
+			obj.transaction_id = data["transactionId"]
+		if data.has("transactionDate") and data["transactionDate"] != null:
+			obj.transaction_date = data["transactionDate"]
+		if data.has("purchaseToken") and data["purchaseToken"] != null:
+			obj.purchase_token = data["purchaseToken"]
+		if data.has("store") and data["store"] != null:
+			var enum_str = data["store"]
+			if enum_str is String and IAP_STORE_FROM_STRING.has(enum_str):
+				obj.store = IAP_STORE_FROM_STRING[enum_str]
+			elif enum_str is int and IAP_STORE_VALUES.has(enum_str):
+				obj.store = enum_str
+			else:
+				obj.store = IapStore.UNKNOWN
+		if data.has("quantity") and data["quantity"] != null:
+			obj.quantity = data["quantity"]
+		if data.has("purchaseState") and data["purchaseState"] != null:
+			var enum_str = data["purchaseState"]
+			if enum_str is String and PURCHASE_STATE_FROM_STRING.has(enum_str):
+				obj.purchase_state = PURCHASE_STATE_FROM_STRING[enum_str]
+			elif enum_str is int and PURCHASE_STATE_VALUES.has(enum_str):
+				obj.purchase_state = enum_str
+			else:
+				obj.purchase_state = PurchaseState.UNKNOWN
+		if data.has("isAutoRenewing") and data["isAutoRenewing"] != null:
+			obj.is_auto_renewing = data["isAutoRenewing"]
+		if data.has("currentPlanId") and data["currentPlanId"] != null:
+			obj.current_plan_id = data["currentPlanId"]
+		if data.has("isFinishedWindows") and data["isFinishedWindows"] != null:
+			obj.is_finished_windows = data["isFinishedWindows"]
+		if data.has("expirationDateWindows") and data["expirationDateWindows"] != null:
+			obj.expiration_date_windows = data["expirationDateWindows"]
+		var store_id = _Types.resolve_store_id(obj.store, data.get("storeId"))
+		if store_id == null:
+			return null
+		obj.store_id = store_id
+		return obj
+
+	func to_dict() -> Dictionary:
+		var dict = {}
+		dict["id"] = id
+		dict["productId"] = product_id
+		dict["ids"] = ids
+		if transaction_id != null:
+			dict["transactionId"] = transaction_id
+		dict["transactionDate"] = transaction_date
+		if purchase_token != null:
+			dict["purchaseToken"] = purchase_token
+		if IAP_STORE_VALUES.has(store):
+			dict["store"] = IAP_STORE_VALUES[store]
+		else:
+			dict["store"] = store
+		dict["storeId"] = store_id
+		dict["quantity"] = quantity
+		if PURCHASE_STATE_VALUES.has(purchase_state):
+			dict["purchaseState"] = PURCHASE_STATE_VALUES[purchase_state]
+		else:
+			dict["purchaseState"] = purchase_state
+		dict["isAutoRenewing"] = is_auto_renewing
+		if current_plan_id != null:
+			dict["currentPlanId"] = current_plan_id
+		dict["isFinishedWindows"] = is_finished_windows
+		if expiration_date_windows != null:
+			dict["expirationDateWindows"] = expiration_date_windows
+		return dict
+
 class RefundResultIOS:
 	var status: String = ""
 	var message: Variant = null
@@ -3161,7 +3884,7 @@ class RentalDetailsAndroid:
 
 class RequestVerifyPurchaseWithIapkitResult:
 	var store: _Types.IapStore = IapStore.UNKNOWN
-	## Stable store id: apple, play, horizon, amazon, or a community provider id.
+	## Stable store id: apple, play, horizon, amazon, microsoft, stripe, paddle, or a community provider id.
 	var store_id: String = ""
 	## Available in OpenIAP 3.2.0 / openiap-apple 3.2.0 / openiap-google 3.3.0. Purchase environment returned by IAPKit. Apple, Google, and Amazon return `Sandbox` or `Production` when it is known. Horizon returns `Sandbox` only when this request set `sandbox`, a label Meta does not confirm. SDKs forward this string opaquely, including unknown values; apps match a store-verified environment before fulfillment.
 	var environment: Variant = null
@@ -5466,7 +6189,74 @@ class RequestVerifyPurchaseWithIapkitHorizonProps:
 			dict["sandbox"] = sandbox
 		return dict
 
-## Platform-specific verification parameters for IAPKit. - apple: Verifies via App Store (JWS token) - google: Verifies via Play Store (purchase token) - horizon: Verifies via Meta Horizon (app-scoped user ID + SKU) - amazon: Verifies via Amazon Appstore RVS (userId + receiptId)
+## Available in Client Protocol 2.0.0. Verifies a Microsoft Store add-on through the Microsoft Store collection and purchase services. IAPKit requires `storeProductId` and `collectionsKey`, and `purchaseKey` for a subscription. The app makes the keys on the device: it gets service tickets from IAPKit's `POST /v1/microsoft/service-tickets` and turns them into keys with the Windows example's `store_id_keys`. IAPKit verifies durables, subscriptions, and developer-managed consumables, which stay `ready-to-consume` until fulfilled; it does not support Store-managed consumables.
+class RequestVerifyPurchaseWithIapkitMicrosoftProps:
+	## The add-on's product id as set in Partner Center.
+	var product_id: String = ""
+	## The add-on's 12-character Store ID, which the Store's collection and subscription services report instead of the product id. Required by IAPKit.
+	var store_product_id: Variant = null
+	## Microsoft Store ID key from `StoreContext.GetCustomerCollectionsIdAsync`. Required by IAPKit.
+	var collections_key: Variant = null
+	## Microsoft Store ID key from `StoreContext.GetCustomerPurchaseIdAsync`. Required by IAPKit for a subscription.
+	var purchase_key: Variant = null
+
+	static func from_dict(data: Dictionary) -> _Types.RequestVerifyPurchaseWithIapkitMicrosoftProps:
+		if not data.has("productId") or not data["productId"] is String:
+			push_error("Invalid required RequestVerifyPurchaseWithIapkitMicrosoftProps.productId value")
+			return null
+		if data.has("storeProductId") and data["storeProductId"] != null and not data["storeProductId"] is String:
+			push_error("Invalid RequestVerifyPurchaseWithIapkitMicrosoftProps.storeProductId value")
+			return null
+		if data.has("collectionsKey") and data["collectionsKey"] != null and not data["collectionsKey"] is String:
+			push_error("Invalid RequestVerifyPurchaseWithIapkitMicrosoftProps.collectionsKey value")
+			return null
+		if data.has("purchaseKey") and data["purchaseKey"] != null and not data["purchaseKey"] is String:
+			push_error("Invalid RequestVerifyPurchaseWithIapkitMicrosoftProps.purchaseKey value")
+			return null
+		var obj = RequestVerifyPurchaseWithIapkitMicrosoftProps.new()
+		if data.has("productId") and data["productId"] != null:
+			obj.product_id = data["productId"]
+		if data.has("storeProductId") and data["storeProductId"] != null:
+			obj.store_product_id = data["storeProductId"]
+		if data.has("collectionsKey") and data["collectionsKey"] != null:
+			obj.collections_key = data["collectionsKey"]
+		if data.has("purchaseKey") and data["purchaseKey"] != null:
+			obj.purchase_key = data["purchaseKey"]
+		return obj
+
+	func to_dict() -> Dictionary:
+		var dict = {}
+		if product_id != null:
+			dict["productId"] = product_id
+		if store_product_id != null:
+			dict["storeProductId"] = store_product_id
+		if collections_key != null:
+			dict["collectionsKey"] = collections_key
+		if purchase_key != null:
+			dict["purchaseKey"] = purchase_key
+		return dict
+
+## Available in Client Protocol 2.0.0. Verifies a hosted-checkout purchase paid through Paddle.
+class RequestVerifyPurchaseWithIapkitPaddleProps:
+	## The Paddle transaction id (`txn_…`) that paid the purchase: `PurchaseWeb.purchaseToken`.
+	var transaction_id: String = ""
+
+	static func from_dict(data: Dictionary) -> _Types.RequestVerifyPurchaseWithIapkitPaddleProps:
+		if not data.has("transactionId") or not data["transactionId"] is String:
+			push_error("Invalid required RequestVerifyPurchaseWithIapkitPaddleProps.transactionId value")
+			return null
+		var obj = RequestVerifyPurchaseWithIapkitPaddleProps.new()
+		if data.has("transactionId") and data["transactionId"] != null:
+			obj.transaction_id = data["transactionId"]
+		return obj
+
+	func to_dict() -> Dictionary:
+		var dict = {}
+		if transaction_id != null:
+			dict["transactionId"] = transaction_id
+		return dict
+
+## Platform-specific verification parameters for IAPKit. - apple: Verifies via App Store (JWS token) - google: Verifies via Play Store (purchase token) - horizon: Verifies via Meta Horizon (app-scoped user ID + SKU) - amazon: Verifies via Amazon Appstore RVS (userId + receiptId) - stripe: Verifies a Stripe Checkout Session (Client Protocol 2.0.0) - paddle: Verifies a Paddle transaction (Client Protocol 2.0.0) - microsoft: Verifies a Microsoft Store add-on (Client Protocol 2.0.0)
 class RequestVerifyPurchaseWithIapkitProps:
 	## API key used for the Authorization header (Bearer {apiKey}).
 	var api_key: Variant = null
@@ -5482,6 +6272,12 @@ class RequestVerifyPurchaseWithIapkitProps:
 	var horizon: _Types.RequestVerifyPurchaseWithIapkitHorizonProps
 	## Amazon Appstore verification parameters.
 	var amazon: _Types.RequestVerifyPurchaseWithIapkitAmazonProps
+	## Available in Client Protocol 2.0.0. Stripe hosted-checkout verification parameters.
+	var stripe: _Types.RequestVerifyPurchaseWithIapkitStripeProps
+	## Available in Client Protocol 2.0.0. Paddle hosted-checkout verification parameters.
+	var paddle: _Types.RequestVerifyPurchaseWithIapkitPaddleProps
+	## Available in Client Protocol 2.0.0. Microsoft Store verification parameters.
+	var microsoft: _Types.RequestVerifyPurchaseWithIapkitMicrosoftProps
 
 	static func from_dict(data: Dictionary) -> _Types.RequestVerifyPurchaseWithIapkitProps:
 		if data.has("apiKey") and data["apiKey"] != null and not data["apiKey"] is String:
@@ -5540,6 +6336,36 @@ class RequestVerifyPurchaseWithIapkitProps:
 			else:
 				push_error("Expected amazon to be a RequestVerifyPurchaseWithIapkitAmazonProps dictionary")
 				return null
+		if data.has("stripe") and data["stripe"] != null:
+			if data["stripe"] is Dictionary:
+				var decoded_stripe = RequestVerifyPurchaseWithIapkitStripeProps.from_dict(data["stripe"])
+				if decoded_stripe == null:
+					push_error("Invalid input RequestVerifyPurchaseWithIapkitStripeProps value for stripe")
+					return null
+				obj.stripe = decoded_stripe
+			else:
+				push_error("Expected stripe to be a RequestVerifyPurchaseWithIapkitStripeProps dictionary")
+				return null
+		if data.has("paddle") and data["paddle"] != null:
+			if data["paddle"] is Dictionary:
+				var decoded_paddle = RequestVerifyPurchaseWithIapkitPaddleProps.from_dict(data["paddle"])
+				if decoded_paddle == null:
+					push_error("Invalid input RequestVerifyPurchaseWithIapkitPaddleProps value for paddle")
+					return null
+				obj.paddle = decoded_paddle
+			else:
+				push_error("Expected paddle to be a RequestVerifyPurchaseWithIapkitPaddleProps dictionary")
+				return null
+		if data.has("microsoft") and data["microsoft"] != null:
+			if data["microsoft"] is Dictionary:
+				var decoded_microsoft = RequestVerifyPurchaseWithIapkitMicrosoftProps.from_dict(data["microsoft"])
+				if decoded_microsoft == null:
+					push_error("Invalid input RequestVerifyPurchaseWithIapkitMicrosoftProps value for microsoft")
+					return null
+				obj.microsoft = decoded_microsoft
+			else:
+				push_error("Expected microsoft to be a RequestVerifyPurchaseWithIapkitMicrosoftProps dictionary")
+				return null
 		return obj
 
 	func to_dict() -> Dictionary:
@@ -5570,6 +6396,41 @@ class RequestVerifyPurchaseWithIapkitProps:
 				dict["amazon"] = amazon.to_dict()
 			else:
 				dict["amazon"] = amazon
+		if stripe != null:
+			if stripe is Object and stripe.has_method("to_dict"):
+				dict["stripe"] = stripe.to_dict()
+			else:
+				dict["stripe"] = stripe
+		if paddle != null:
+			if paddle is Object and paddle.has_method("to_dict"):
+				dict["paddle"] = paddle.to_dict()
+			else:
+				dict["paddle"] = paddle
+		if microsoft != null:
+			if microsoft is Object and microsoft.has_method("to_dict"):
+				dict["microsoft"] = microsoft.to_dict()
+			else:
+				dict["microsoft"] = microsoft
+		return dict
+
+## Available in Client Protocol 2.0.0. Verifies a hosted-checkout purchase paid through Stripe.
+class RequestVerifyPurchaseWithIapkitStripeProps:
+	## The Stripe Checkout Session id (`cs_…`) the purchase was paid in: `PurchaseWeb.purchaseToken`.
+	var checkout_session_id: String = ""
+
+	static func from_dict(data: Dictionary) -> _Types.RequestVerifyPurchaseWithIapkitStripeProps:
+		if not data.has("checkoutSessionId") or not data["checkoutSessionId"] is String:
+			push_error("Invalid required RequestVerifyPurchaseWithIapkitStripeProps.checkoutSessionId value")
+			return null
+		var obj = RequestVerifyPurchaseWithIapkitStripeProps.new()
+		if data.has("checkoutSessionId") and data["checkoutSessionId"] != null:
+			obj.checkout_session_id = data["checkoutSessionId"]
+		return obj
+
+	func to_dict() -> Dictionary:
+		var dict = {}
+		if checkout_session_id != null:
+			dict["checkoutSessionId"] = checkout_session_id
 		return dict
 
 ## Product-level subscription replacement parameters (Android) Used with setSubscriptionProductReplacementParams in BillingFlowParams.ProductDetailsParams Available in Google Play Billing Library 8.1.0+
@@ -6075,7 +6936,9 @@ const IAPKIT_PURCHASE_STATE_VALUES = {
 
 const IAP_PLATFORM_VALUES = {
 	IapPlatform.IOS: "ios",
-	IapPlatform.ANDROID: "android"
+	IapPlatform.ANDROID: "android",
+	IapPlatform.WEB: "web",
+	IapPlatform.WINDOWS: "windows"
 }
 
 const IAP_STORE_VALUES = {
@@ -6083,7 +6946,10 @@ const IAP_STORE_VALUES = {
 	IapStore.APPLE: "apple",
 	IapStore.GOOGLE: "google",
 	IapStore.HORIZON: "horizon",
-	IapStore.AMAZON: "amazon"
+	IapStore.AMAZON: "amazon",
+	IapStore.MICROSOFT: "microsoft",
+	IapStore.STRIPE: "stripe",
+	IapStore.PADDLE: "paddle"
 }
 
 const IN_APP_MESSAGE_CATEGORY_ANDROID_VALUES = {
@@ -6523,7 +7389,13 @@ const IAP_PLATFORM_FROM_STRING = {
 	"IOS": IapPlatform.IOS,
 	"android": IapPlatform.ANDROID,
 	"ANDROID": IapPlatform.ANDROID,
-	"Android": IapPlatform.ANDROID
+	"Android": IapPlatform.ANDROID,
+	"web": IapPlatform.WEB,
+	"WEB": IapPlatform.WEB,
+	"Web": IapPlatform.WEB,
+	"windows": IapPlatform.WINDOWS,
+	"WINDOWS": IapPlatform.WINDOWS,
+	"Windows": IapPlatform.WINDOWS
 }
 
 const IAP_STORE_FROM_STRING = {
@@ -6541,7 +7413,16 @@ const IAP_STORE_FROM_STRING = {
 	"Horizon": IapStore.HORIZON,
 	"amazon": IapStore.AMAZON,
 	"AMAZON": IapStore.AMAZON,
-	"Amazon": IapStore.AMAZON
+	"Amazon": IapStore.AMAZON,
+	"microsoft": IapStore.MICROSOFT,
+	"MICROSOFT": IapStore.MICROSOFT,
+	"Microsoft": IapStore.MICROSOFT,
+	"stripe": IapStore.STRIPE,
+	"STRIPE": IapStore.STRIPE,
+	"Stripe": IapStore.STRIPE,
+	"paddle": IapStore.PADDLE,
+	"PADDLE": IapStore.PADDLE,
+	"Paddle": IapStore.PADDLE
 }
 
 const IN_APP_MESSAGE_CATEGORY_ANDROID_FROM_STRING = {
@@ -6897,7 +7778,7 @@ class Query:
 		const return_type = "ProductIOS"
 		const is_array = false
 
-	## Check eligibility for the external purchase notice sheet (iOS 17.4+). Uses ExternalPurchase.canPresent. See: https://openiap.dev/docs/apis/ios/can-present-external-purchase-notice-ios @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.
+	## Check eligibility for the external purchase notice sheet (iOS 17.4+). Uses ExternalPurchase.canPresent. See: https://openiap.dev/docs/apis/ios/can-present-external-purchase-notice-ios @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.
 	class canPresentExternalPurchaseNoticeIOSField:
 		const name = "canPresentExternalPurchaseNoticeIOS"
 		const snake_name = "can_present_external_purchase_notice_ios"
@@ -6906,7 +7787,7 @@ class Query:
 		const return_type = "Boolean"
 		const is_array = false
 
-	## Check eligibility for the custom-link variant of external purchase (iOS 18.1+). Returns true if the app can use custom external purchase links. Reference: https://developer.apple.com/documentation/storekit/externalpurchasecustomlink/iseligible See: https://openiap.dev/docs/apis/ios/is-eligible-for-external-purchase-custom-link-ios @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.
+	## Check eligibility for the custom-link variant of external purchase (iOS 18.1+). Returns true if the app can use custom external purchase links. Reference: https://developer.apple.com/documentation/storekit/externalpurchasecustomlink/iseligible See: https://openiap.dev/docs/apis/ios/is-eligible-for-external-purchase-custom-link-ios @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.
 	class isEligibleForExternalPurchaseCustomLinkIOSField:
 		const name = "isEligibleForExternalPurchaseCustomLinkIOS"
 		const snake_name = "is_eligible_for_external_purchase_custom_link_ios"
@@ -7318,7 +8199,7 @@ class Mutation:
 		const return_type = "Boolean"
 		const is_array = false
 
-	## Present the external purchase notice sheet (iOS 17.4+). Uses ExternalPurchase.presentNoticeSheet() which returns a token when the user continues. Reference: https://developer.apple.com/documentation/storekit/externalpurchase/presentnoticesheet() See: https://openiap.dev/docs/apis/ios/present-external-purchase-notice-sheet-ios @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.
+	## Present the external purchase notice sheet (iOS 17.4+). Uses ExternalPurchase.presentNoticeSheet() which returns a token when the user continues. Reference: https://developer.apple.com/documentation/storekit/externalpurchase/presentnoticesheet() See: https://openiap.dev/docs/apis/ios/present-external-purchase-notice-sheet-ios @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.
 	class presentExternalPurchaseNoticeSheetIOSField:
 		const name = "presentExternalPurchaseNoticeSheetIOS"
 		const snake_name = "present_external_purchase_notice_sheet_ios"
@@ -7327,7 +8208,7 @@ class Mutation:
 		const return_type = "ExternalPurchaseNoticeResultIOS"
 		const is_array = false
 
-	## Present an external purchase link, StoreKit External (iOS 16+). See: https://openiap.dev/docs/apis/ios/present-external-purchase-link-ios @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.
+	## Present an external purchase link, StoreKit External (iOS 16+). See: https://openiap.dev/docs/apis/ios/present-external-purchase-link-ios @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.
 	class presentExternalPurchaseLinkIOSField:
 		const name = "presentExternalPurchaseLinkIOS"
 		const snake_name = "present_external_purchase_link_ios"
@@ -7594,11 +8475,11 @@ static func is_external_purchase_link_available_args() -> Dictionary:
 static func get_promoted_product_ios_args() -> Dictionary:
 	return {}
 
-## Check eligibility for the external purchase notice sheet (iOS 17.4+). Uses ExternalPurchase.canPresent. See: https://openiap.dev/docs/apis/ios/can-present-external-purchase-notice-ios @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.
+## Check eligibility for the external purchase notice sheet (iOS 17.4+). Uses ExternalPurchase.canPresent. See: https://openiap.dev/docs/apis/ios/can-present-external-purchase-notice-ios @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.
 static func can_present_external_purchase_notice_ios_args() -> Dictionary:
 	return {}
 
-## Check eligibility for the custom-link variant of external purchase (iOS 18.1+). Returns true if the app can use custom external purchase links. Reference: https://developer.apple.com/documentation/storekit/externalpurchasecustomlink/iseligible See: https://openiap.dev/docs/apis/ios/is-eligible-for-external-purchase-custom-link-ios @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.
+## Check eligibility for the custom-link variant of external purchase (iOS 18.1+). Returns true if the app can use custom external purchase links. Reference: https://developer.apple.com/documentation/storekit/externalpurchasecustomlink/iseligible See: https://openiap.dev/docs/apis/ios/is-eligible-for-external-purchase-custom-link-ios @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.
 static func is_eligible_for_external_purchase_custom_link_ios_args() -> Dictionary:
 	return {}
 
@@ -7777,11 +8658,11 @@ static func begin_refund_request_ios_args(sku: String) -> Dictionary:
 static func sync_ios_args() -> Dictionary:
 	return {}
 
-## Present the external purchase notice sheet (iOS 17.4+). Uses ExternalPurchase.presentNoticeSheet() which returns a token when the user continues. Reference: https://developer.apple.com/documentation/storekit/externalpurchase/presentnoticesheet() See: https://openiap.dev/docs/apis/ios/present-external-purchase-notice-sheet-ios @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.
+## Present the external purchase notice sheet (iOS 17.4+). Uses ExternalPurchase.presentNoticeSheet() which returns a token when the user continues. Reference: https://developer.apple.com/documentation/storekit/externalpurchase/presentnoticesheet() See: https://openiap.dev/docs/apis/ios/present-external-purchase-notice-sheet-ios @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.
 static func present_external_purchase_notice_sheet_ios_args() -> Dictionary:
 	return {}
 
-## Present an external purchase link, StoreKit External (iOS 16+). See: https://openiap.dev/docs/apis/ios/present-external-purchase-link-ios @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.
+## Present an external purchase link, StoreKit External (iOS 16+). See: https://openiap.dev/docs/apis/ios/present-external-purchase-link-ios @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.
 static func present_external_purchase_link_ios_args(url: String) -> Dictionary:
 	var args = {}
 	args["url"] = url

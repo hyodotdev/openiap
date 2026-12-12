@@ -25,10 +25,18 @@ function Product() {
           a union of{' '}
           <Link to="/docs/types/product#product-ios">
             <code>ProductIOS</code>
-          </Link>{' '}
-          and{' '}
+          </Link>
+          ,{' '}
           <Link to="/docs/types/product#product-android">
             <code>ProductAndroid</code>
+          </Link>
+          ,{' '}
+          <Link to="/docs/types/product#product-web">
+            <code>ProductWeb</code>
+          </Link>
+          , and{' '}
+          <Link to="/docs/types/product#product-windows">
+            <code>ProductWindows</code>
           </Link>
           , discriminated by the <code>platform</code> field.
         </p>
@@ -76,7 +84,7 @@ function Product() {
         <AnchorLink id="product-common" level="h3">
           Common Fields
         </AnchorLink>
-        <p>These fields are available on both iOS and Android:</p>
+        <p>These fields are available on every platform:</p>
         <table className="doc-table">
           <thead>
             <tr>
@@ -412,6 +420,105 @@ function Product() {
                         <code>'unknown'</code>
                       </td>
                       <td>The fetch failed for an unknown reason</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </>
+            ),
+            web: (
+              <>
+                <AnchorLink id="product-web" level="h4">
+                  Web Fields
+                </AnchorLink>
+                <p>
+                  <code>ProductWeb</code> is a one-time product sold through
+                  hosted checkout. Available in Client Protocol 2.0.0.
+                </p>
+                <table className="doc-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Type</th>
+                      <th>Summary</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>
+                        <code>isConsumableWeb</code>
+                      </td>
+                      <td>
+                        <code>boolean</code>
+                      </td>
+                      <td>
+                        Whether finishing the purchase consumes it, so the
+                        product can be bought again
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <code>subscriptionOffers</code>
+                      </td>
+                      <td>
+                        <code>SubscriptionOffer[]?</code>
+                      </td>
+                      <td>Always null for a one-time product</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </>
+            ),
+            windows: (
+              <>
+                <AnchorLink id="product-windows" level="h4">
+                  Windows Fields
+                </AnchorLink>
+                <p>
+                  <code>ProductWindows</code> is a one-time add-on sold through
+                  the Microsoft Store. Its <code>id</code> is the add-on’s
+                  product ID in Partner Center. Available in Client Protocol
+                  2.0.0.
+                </p>
+                <table className="doc-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Type</th>
+                      <th>Summary</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>
+                        <code>storeProductIdWindows</code>
+                      </td>
+                      <td>
+                        <code>string</code>
+                      </td>
+                      <td>
+                        Store ID of the add-on, the id the Store’s own APIs take
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <code>isConsumableWindows</code>
+                      </td>
+                      <td>
+                        <code>boolean</code>
+                      </td>
+                      <td>
+                        Whether the add-on is a consumable; finishing its
+                        purchase reports it fulfilled, so it can be bought again
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <code>subscriptionOffers</code>
+                      </td>
+                      <td>
+                        <code>SubscriptionOffer[]?</code>
+                      </td>
+                      <td>Always null for a one-time product</td>
                     </tr>
                   </tbody>
                 </table>

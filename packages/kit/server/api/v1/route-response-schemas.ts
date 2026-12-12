@@ -68,7 +68,31 @@ const verifyStoreSchema = v.union([
   v.literal("google"),
   v.literal("horizon"),
   v.literal("amazon"),
+  v.literal("stripe"),
+  v.literal("paddle"),
+  v.literal("microsoft"),
 ]);
+
+export const microsoftServiceTicketsResponseSchema = v.object({
+  collectionsTicket: v.pipe(
+    v.string(),
+    v.description(
+      "Pass to StoreContext.GetCustomerCollectionsIdAsync to make the collections Store ID key.",
+    ),
+  ),
+  purchaseTicket: v.pipe(
+    v.string(),
+    v.description(
+      "Pass to StoreContext.GetCustomerPurchaseIdAsync to make the purchase Store ID key a subscription needs.",
+    ),
+  ),
+  expiresAt: v.optional(
+    v.pipe(
+      v.number(),
+      v.description("When the tickets expire, in Unix milliseconds."),
+    ),
+  ),
+});
 
 export const clientPayloadSchema = v.object({
   format: v.union([v.literal("toml"), v.literal("json"), v.literal("text")]),
@@ -95,28 +119,28 @@ export const environmentSchema = v.pipe(
 export const transactionIdSchema = v.pipe(
   v.string(),
   v.description(
-    "Store transaction identity for this verification: the Apple transactionId or the Google Play order id. Same value commerce events carry as transactionId.",
+    "Store transaction identity for this verification: the Apple transactionId, the Google Play order id, the Microsoft Store collection item's transaction id (or the recurrence id for a subscription), the Stripe Checkout Session or PaymentIntent id, or the Paddle transaction id. Same value commerce events carry as transactionId.",
   ),
 );
 
 export const originalTransactionIdSchema = v.pipe(
   v.string(),
   v.description(
-    "Apple originalTransactionId: the first transaction of this purchase or subscription chain. Same value commerce events carry.",
+    "Apple originalTransactionId: the first transaction of this purchase or subscription chain. Stripe and Paddle: the subscription id, for a subscription only. Microsoft Store: the collection item id of a durable, or the recurrence id of a subscription; a consumable has none. Same value commerce events carry.",
   ),
 );
 
 export const expiresAtSchema = v.pipe(
   v.number(),
   v.description(
-    "Epoch milliseconds when the verified subscription transaction's paid period ends: Apple expiresDate or the Google line item's expiryTime. Same unit as subscription.expiresAt on commerce events; during an Apple grace period an event can report the later grace deadline.",
+    "Epoch milliseconds when the verified subscription transaction's paid period ends: Apple expiresDate, the Google line item's expiryTime, the end of the Stripe or Paddle subscription's current period, or the Microsoft Store recurrence's expirationTime (or an add-on's own end date, when it is a real one). Same unit as subscription.expiresAt on commerce events; during an Apple grace period an event can report the later grace deadline.",
   ),
 );
 
 export const appAccountTokenSchema = v.pipe(
   v.string(),
   v.description(
-    "Apple only: the appAccountToken the app set when it started this purchase, read from the verified transaction. Absent when the purchase carries none. Compare it with the account your server expects before granting.",
+    "The account id the app tied to this purchase, as the store holds it. Apple: the appAccountToken from the verified transaction. Stripe: the Checkout Session's client_reference_id, else its metadata.accountId. Paddle: custom_data.accountId on the transaction, else its subscription; the buyer can edit custom_data in Paddle.js. Microsoft Store: the publisherUserId the app passed when it made the collections Store ID key, read from the key the Store just accepted. Absent when the purchase carries none. Compare it with the account your server expects before granting, and grant once per transactionId: a Stripe session id or a Store ID key in the wrong hands verifies just the same.",
   ),
 );
 

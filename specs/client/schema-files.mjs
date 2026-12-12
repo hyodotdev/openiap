@@ -10,6 +10,8 @@ export const SCHEMA_FILE_NAMES = Object.freeze([
   'type.graphql',
   'type-ios.graphql',
   'type-android.graphql',
+  'type-web.graphql',
+  'type-windows.graphql',
   'api.graphql',
   'api-ios.graphql',
   'api-android.graphql',

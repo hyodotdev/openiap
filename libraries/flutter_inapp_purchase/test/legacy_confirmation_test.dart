@@ -43,4 +43,55 @@ void main() {
     expect(
         await device(purchase, isConsumable: false), isA<PurchaseEntitled>());
   });
+
+  test('IAPKit refuses hosted checkout and Microsoft Store purchases', () {
+    const web = PurchaseWeb(
+      id: 'txn',
+      isAutoRenewing: false,
+      isFinishedWeb: false,
+      productId: 'premium',
+      purchaseState: PurchaseState.Purchased,
+      purchaseToken: 'cs_test_1',
+      quantity: 1,
+      store: IapStore.Stripe,
+      storeId: 'stripe',
+      transactionDate: 0,
+      transactionId: 'txn',
+    );
+    const paddle = PurchaseWeb(
+      id: 'txn',
+      isAutoRenewing: false,
+      isFinishedWeb: false,
+      productId: 'premium',
+      purchaseState: PurchaseState.Purchased,
+      purchaseToken: 'txn_1',
+      quantity: 1,
+      store: IapStore.Paddle,
+      storeId: 'paddle',
+      transactionDate: 0,
+      transactionId: 'txn',
+    );
+    const windows = PurchaseWindows(
+      id: 'license',
+      isAutoRenewing: false,
+      isFinishedWindows: true,
+      productId: 'premium',
+      purchaseState: PurchaseState.Purchased,
+      quantity: 1,
+      store: IapStore.Microsoft,
+      storeId: 'microsoft',
+      transactionDate: 0,
+    );
+    for (final purchase in <Purchase>[web, paddle, windows]) {
+      expect(
+        // ignore: deprecated_member_use_from_same_package
+        () => toIapkitVerificationProps(
+            purchase, const IapkitConfirmationOptions()),
+        throwsA(isA<PurchaseError>()
+            .having((e) => e.code, 'code', ErrorCode.FeatureNotSupported)
+            .having((e) => e.message, 'message',
+                contains('@hyodotdev/openiap-web'))),
+      );
+    }
+  });
 }

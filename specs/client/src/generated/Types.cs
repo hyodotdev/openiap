@@ -131,6 +131,9 @@ public static class StoreIds
     public const string Play = "play";
     public const string Horizon = "horizon";
     public const string Amazon = "amazon";
+    public const string Microsoft = "microsoft";
+    public const string Stripe = "stripe";
+    public const string Paddle = "paddle";
 }
 
 internal static class StoreIdentity
@@ -143,10 +146,13 @@ internal static class StoreIdentity
             IapStore.Google => "play",
             IapStore.Horizon => "horizon",
             IapStore.Amazon => "amazon",
+            IapStore.Microsoft => "microsoft",
+            IapStore.Stripe => "stripe",
+            IapStore.Paddle => "paddle",
             _ => null,
         };
         var id = value ?? official;
-        if (id is null || (official is not null ? id != official : !System.Text.RegularExpressions.Regex.IsMatch(id, @"\A[a-z][a-z0-9_]*\z") || id is "auto" or "none" or "unknown" or "apple" or "play" or "google" or "horizon" or "amazon"))
+        if (id is null || (official is not null ? id != official : !System.Text.RegularExpressions.Regex.IsMatch(id, @"\A[a-z][a-z0-9_]*\z") || id is "auto" or "none" or "unknown" or "apple" or "play" or "google" or "horizon" or "amazon" or "microsoft" or "stripe" or "paddle"))
             throw new JsonException("Invalid store identity.");
         return id;
     }
@@ -755,7 +761,7 @@ public enum ErrorCode
     BillingUnavailable,
     FeatureNotSupported,
     EmptySkuList,
-    /// <summary>@deprecated No store reports it. Scheduled for removal in client protocol 2.0.0.</summary>
+    /// <summary>@deprecated No store reports it. Scheduled for removal in client protocol 3.0.0.</summary>
     DuplicatePurchase,
     /// <summary>
     /// A second purchase request while one is still running. The first purchase
@@ -1567,11 +1573,21 @@ public static class IapkitPurchaseStateExtensions
     public static IapkitPurchaseState FromJson(string value) => IapkitPurchaseStateJsonConverter.FromRawString(value);
 }
 
+/// <summary>
+/// The purchase API family that produced a value.
+/// IOS covers every Apple platform and Android every Android store. Web is the
+/// app&apos;s own hosted checkout, used where the platform or channel has no store
+/// billing: the web, Linux, and directly distributed desktop apps. Windows is the
+/// Microsoft Store, for a Windows app the Store distributes.
+/// Web and Windows are available in Client Protocol 2.0.0.
+/// </summary>
 [JsonConverter(typeof(IapPlatformJsonConverter))]
 public enum IapPlatform
 {
     IOS,
-    Android
+    Android,
+    Web,
+    Windows
 }
 
 public sealed class IapPlatformJsonConverter : JsonConverter<IapPlatform>, IOpenIapEnumJsonConverter<IapPlatform>
@@ -1583,12 +1599,20 @@ public sealed class IapPlatformJsonConverter : JsonConverter<IapPlatform>, IOpen
         ["android"] = IapPlatform.Android,
         ["ANDROID"] = IapPlatform.Android,
         ["Android"] = IapPlatform.Android,
+        ["web"] = IapPlatform.Web,
+        ["WEB"] = IapPlatform.Web,
+        ["Web"] = IapPlatform.Web,
+        ["windows"] = IapPlatform.Windows,
+        ["WINDOWS"] = IapPlatform.Windows,
+        ["Windows"] = IapPlatform.Windows,
     };
 
     private static readonly Dictionary<IapPlatform, string> _toString = new()
     {
         [IapPlatform.IOS] = "ios",
         [IapPlatform.Android] = "android",
+        [IapPlatform.Web] = "web",
+        [IapPlatform.Windows] = "windows",
     };
 
     public override IapPlatform Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
@@ -1619,7 +1643,10 @@ public static class IapPlatformExtensions
     public static IapPlatform FromJson(string value) => IapPlatformJsonConverter.FromRawString(value);
 }
 
-/// <summary>Frozen legacy store discriminator. Use storeId for extensible store identity.</summary>
+/// <summary>
+/// Store discriminator. A store this repository ships has a case; any other provider is Unknown with its own storeId.
+/// Microsoft, Stripe, and Paddle are available in Client Protocol 2.0.0.
+/// </summary>
 [JsonConverter(typeof(IapStoreJsonConverter))]
 public enum IapStore
 {
@@ -1627,7 +1654,10 @@ public enum IapStore
     Apple,
     Google,
     Horizon,
-    Amazon
+    Amazon,
+    Microsoft,
+    Stripe,
+    Paddle
 }
 
 public sealed class IapStoreJsonConverter : JsonConverter<IapStore>, IOpenIapEnumJsonConverter<IapStore>
@@ -1649,6 +1679,15 @@ public sealed class IapStoreJsonConverter : JsonConverter<IapStore>, IOpenIapEnu
         ["amazon"] = IapStore.Amazon,
         ["AMAZON"] = IapStore.Amazon,
         ["Amazon"] = IapStore.Amazon,
+        ["microsoft"] = IapStore.Microsoft,
+        ["MICROSOFT"] = IapStore.Microsoft,
+        ["Microsoft"] = IapStore.Microsoft,
+        ["stripe"] = IapStore.Stripe,
+        ["STRIPE"] = IapStore.Stripe,
+        ["Stripe"] = IapStore.Stripe,
+        ["paddle"] = IapStore.Paddle,
+        ["PADDLE"] = IapStore.Paddle,
+        ["Paddle"] = IapStore.Paddle,
     };
 
     private static readonly Dictionary<IapStore, string> _toString = new()
@@ -1658,6 +1697,9 @@ public sealed class IapStoreJsonConverter : JsonConverter<IapStore>, IOpenIapEnu
         [IapStore.Google] = "google",
         [IapStore.Horizon] = "horizon",
         [IapStore.Amazon] = "amazon",
+        [IapStore.Microsoft] = "microsoft",
+        [IapStore.Stripe] = "stripe",
+        [IapStore.Paddle] = "paddle",
     };
 
     public override IapStore Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
@@ -2742,7 +2784,7 @@ public interface PurchaseCommon
     int Quantity { get; }
     /// <summary>Store where purchase was made</summary>
     IapStore Store { get; }
-    /// <summary>Stable store id: apple, play, horizon, amazon, or a community provider id.</summary>
+    /// <summary>Stable store id: apple, play, horizon, amazon, microsoft, a hosted-checkout provider such as stripe or paddle, or a community provider id.</summary>
     string StoreId { get; }
     /// <summary>Unix timestamp in milliseconds since January 1, 1970 UTC.</summary>
     double TransactionDate { get; }
@@ -2762,6 +2804,8 @@ public interface VerifyPurchaseResultCommon
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "__typename")]
 [JsonDerivedType(typeof(ProductAndroid), "ProductAndroid")]
 [JsonDerivedType(typeof(ProductIOS), "ProductIOS")]
+[JsonDerivedType(typeof(ProductWeb), "ProductWeb")]
+[JsonDerivedType(typeof(ProductWindows), "ProductWindows")]
 public abstract record Product : ProductOrSubscription, ProductCommon
 {
     public abstract string Currency { get; init; }
@@ -2781,11 +2825,17 @@ public abstract record Product : ProductOrSubscription, ProductCommon
 [JsonDerivedType(typeof(ProductIOS), "ProductIOS")]
 [JsonDerivedType(typeof(ProductSubscriptionAndroid), "ProductSubscriptionAndroid")]
 [JsonDerivedType(typeof(ProductSubscriptionIOS), "ProductSubscriptionIOS")]
+[JsonDerivedType(typeof(ProductSubscriptionWeb), "ProductSubscriptionWeb")]
+[JsonDerivedType(typeof(ProductSubscriptionWindows), "ProductSubscriptionWindows")]
+[JsonDerivedType(typeof(ProductWeb), "ProductWeb")]
+[JsonDerivedType(typeof(ProductWindows), "ProductWindows")]
 public abstract record ProductOrSubscription;
 
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "__typename")]
 [JsonDerivedType(typeof(ProductSubscriptionAndroid), "ProductSubscriptionAndroid")]
 [JsonDerivedType(typeof(ProductSubscriptionIOS), "ProductSubscriptionIOS")]
+[JsonDerivedType(typeof(ProductSubscriptionWeb), "ProductSubscriptionWeb")]
+[JsonDerivedType(typeof(ProductSubscriptionWindows), "ProductSubscriptionWindows")]
 public abstract record ProductSubscription : ProductOrSubscription, ProductCommon
 {
     public abstract string Currency { get; init; }
@@ -2803,6 +2853,8 @@ public abstract record ProductSubscription : ProductOrSubscription, ProductCommo
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "__typename")]
 [JsonDerivedType(typeof(PurchaseAndroid), "PurchaseAndroid")]
 [JsonDerivedType(typeof(PurchaseIOS), "PurchaseIOS")]
+[JsonDerivedType(typeof(PurchaseWeb), "PurchaseWeb")]
+[JsonDerivedType(typeof(PurchaseWindows), "PurchaseWindows")]
 public abstract record Purchase : PurchaseCommon
 {
     /// <summary>
@@ -2823,7 +2875,7 @@ public abstract record Purchase : PurchaseCommon
     public abstract int Quantity { get; init; }
     /// <summary>Store where purchase was made</summary>
     public abstract IapStore Store { get; init; }
-    /// <summary>Stable store id: apple, play, horizon, amazon, or a community provider id.</summary>
+    /// <summary>Stable store id: apple, play, horizon, amazon, microsoft, a hosted-checkout provider such as stripe or paddle, or a community provider id.</summary>
     public abstract string StoreId { get; init; }
     /// <summary>Unix timestamp in milliseconds since January 1, 1970 UTC.</summary>
     public abstract double TransactionDate { get; init; }
@@ -2862,10 +2914,34 @@ public sealed record ActiveSubscription
     public double? DaysUntilExpirationIOS { get; init; }
     [JsonPropertyName("environmentIOS")]
     public string? EnvironmentIOS { get; init; }
+    /// <summary>
+    /// Payment provider environment, such as &quot;sandbox&quot; or &quot;production&quot;. Hosted checkout only.
+    /// Available in Client Protocol 2.0.0.
+    /// </summary>
+    [JsonPropertyName("environmentWeb")]
+    public string? EnvironmentWeb { get; init; }
     [JsonPropertyName("expirationDateIOS")]
     public double? ExpirationDateIOS { get; init; }
+    /// <summary>
+    /// End of the paid period, in Unix milliseconds. Hosted checkout only.
+    /// Available in Client Protocol 2.0.0.
+    /// </summary>
+    [JsonPropertyName("expirationDateWeb")]
+    public double? ExpirationDateWeb { get; init; }
+    /// <summary>
+    /// When the Store license expires, in Unix milliseconds. Microsoft Store only.
+    /// Available in Client Protocol 2.0.0.
+    /// </summary>
+    [JsonPropertyName("expirationDateWindows")]
+    public double? ExpirationDateWindows { get; init; }
     [JsonPropertyName("isActive")]
     public required bool IsActive { get; init; }
+    /// <summary>
+    /// Plan that replaces the current one at the next renewal; null when none is scheduled. Hosted checkout only.
+    /// Available in Client Protocol 2.0.0.
+    /// </summary>
+    [JsonPropertyName("pendingProductIdWeb")]
+    public string? PendingProductIdWeb { get; init; }
     [JsonPropertyName("productId")]
     public required string ProductId { get; init; }
     [JsonPropertyName("purchaseToken")]
@@ -2884,6 +2960,12 @@ public sealed record ActiveSubscription
     public required double TransactionDate { get; init; }
     [JsonPropertyName("transactionId")]
     public required string TransactionId { get; init; }
+    /// <summary>
+    /// Whether the subscription renews at expirationDateWeb; false once it is set to cancel. Hosted checkout only.
+    /// Available in Client Protocol 2.0.0.
+    /// </summary>
+    [JsonPropertyName("willRenewWeb")]
+    public bool? WillRenewWeb { get; init; }
 }
 
 /// <summary>
@@ -3755,6 +3837,153 @@ public sealed record ProductSubscriptionIOS : ProductSubscription
     public required ProductTypeIOS TypeIOS { get; init; }
 }
 
+/// <summary>
+/// Subscription plan sold through hosted checkout.
+/// Available in Client Protocol 2.0.0.
+/// </summary>
+public sealed record ProductSubscriptionWeb : ProductSubscription
+{
+    [JsonPropertyName("currency")]
+    public override required string Currency { get; init; }
+    [JsonPropertyName("debugDescription")]
+    public override string? DebugDescription { get; init; }
+    [JsonPropertyName("description")]
+    public override required string Description { get; init; }
+    [JsonPropertyName("displayName")]
+    public override string? DisplayName { get; init; }
+    [JsonPropertyName("displayPrice")]
+    public override required string DisplayPrice { get; init; }
+    [JsonPropertyName("id")]
+    public override required string Id { get; init; }
+    [JsonPropertyName("platform")]
+    public override IapPlatform Platform { get; init; } = global::OpenIap.IapPlatform.Web;
+    [JsonPropertyName("price")]
+    public override double? Price { get; init; }
+    /// <summary>Standardized subscription offers, such as a trial; null when the plan has none.</summary>
+    [JsonPropertyName("subscriptionOffers")]
+    public IReadOnlyList<SubscriptionOffer>? SubscriptionOffers { get; init; }
+    /// <summary>Billing period of the plan.</summary>
+    [JsonPropertyName("subscriptionPeriodWeb")]
+    public required SubscriptionPeriod SubscriptionPeriodWeb { get; init; }
+    /// <summary>Orders the plans of one subscription: moving to a higher tier is an upgrade. Null when plans are unordered.</summary>
+    [JsonPropertyName("subscriptionTierWeb")]
+    public int? SubscriptionTierWeb { get; init; }
+    [JsonPropertyName("title")]
+    public override required string Title { get; init; }
+    [JsonPropertyName("type")]
+    public override ProductType Type { get; init; } = global::OpenIap.ProductType.Subs;
+}
+
+/// <summary>
+/// Subscription add-on sold through the Microsoft Store.
+/// Available in Client Protocol 2.0.0.
+/// </summary>
+public sealed record ProductSubscriptionWindows : ProductSubscription
+{
+    [JsonPropertyName("currency")]
+    public override required string Currency { get; init; }
+    [JsonPropertyName("debugDescription")]
+    public override string? DebugDescription { get; init; }
+    [JsonPropertyName("description")]
+    public override required string Description { get; init; }
+    [JsonPropertyName("displayName")]
+    public override string? DisplayName { get; init; }
+    [JsonPropertyName("displayPrice")]
+    public override required string DisplayPrice { get; init; }
+    /// <summary>The add-on&apos;s product ID in Partner Center.</summary>
+    [JsonPropertyName("id")]
+    public override required string Id { get; init; }
+    [JsonPropertyName("platform")]
+    public override IapPlatform Platform { get; init; } = global::OpenIap.IapPlatform.Windows;
+    [JsonPropertyName("price")]
+    public override double? Price { get; init; }
+    /// <summary>Store ID of the add-on, the id the Store&apos;s own APIs take.</summary>
+    [JsonPropertyName("storeProductIdWindows")]
+    public required string StoreProductIdWindows { get; init; }
+    /// <summary>Standardized subscription offers; null when the add-on has none.</summary>
+    [JsonPropertyName("subscriptionOffers")]
+    public IReadOnlyList<SubscriptionOffer>? SubscriptionOffers { get; init; }
+    /// <summary>Billing period of the subscription. A unit shorter than a day reads as Unknown.</summary>
+    [JsonPropertyName("subscriptionPeriodWindows")]
+    public required SubscriptionPeriod SubscriptionPeriodWindows { get; init; }
+    [JsonPropertyName("title")]
+    public override required string Title { get; init; }
+    [JsonPropertyName("type")]
+    public override ProductType Type { get; init; } = global::OpenIap.ProductType.Subs;
+}
+
+/// <summary>
+/// One-time product sold through hosted checkout.
+/// Available in Client Protocol 2.0.0.
+/// </summary>
+public sealed record ProductWeb : Product
+{
+    [JsonPropertyName("currency")]
+    public override required string Currency { get; init; }
+    [JsonPropertyName("debugDescription")]
+    public override string? DebugDescription { get; init; }
+    [JsonPropertyName("description")]
+    public override required string Description { get; init; }
+    [JsonPropertyName("displayName")]
+    public override string? DisplayName { get; init; }
+    [JsonPropertyName("displayPrice")]
+    public override required string DisplayPrice { get; init; }
+    [JsonPropertyName("id")]
+    public override required string Id { get; init; }
+    /// <summary>Whether finishing the purchase consumes it, so the product can be bought again.</summary>
+    [JsonPropertyName("isConsumableWeb")]
+    public required bool IsConsumableWeb { get; init; }
+    [JsonPropertyName("platform")]
+    public override IapPlatform Platform { get; init; } = global::OpenIap.IapPlatform.Web;
+    [JsonPropertyName("price")]
+    public override double? Price { get; init; }
+    /// <summary>Standardized subscription offers; null for a one-time product.</summary>
+    [JsonPropertyName("subscriptionOffers")]
+    public IReadOnlyList<SubscriptionOffer>? SubscriptionOffers { get; init; }
+    [JsonPropertyName("title")]
+    public override required string Title { get; init; }
+    [JsonPropertyName("type")]
+    public override ProductType Type { get; init; } = global::OpenIap.ProductType.InApp;
+}
+
+/// <summary>
+/// One-time add-on sold through the Microsoft Store.
+/// Available in Client Protocol 2.0.0.
+/// </summary>
+public sealed record ProductWindows : Product
+{
+    [JsonPropertyName("currency")]
+    public override required string Currency { get; init; }
+    [JsonPropertyName("debugDescription")]
+    public override string? DebugDescription { get; init; }
+    [JsonPropertyName("description")]
+    public override required string Description { get; init; }
+    [JsonPropertyName("displayName")]
+    public override string? DisplayName { get; init; }
+    [JsonPropertyName("displayPrice")]
+    public override required string DisplayPrice { get; init; }
+    /// <summary>The add-on&apos;s product ID in Partner Center.</summary>
+    [JsonPropertyName("id")]
+    public override required string Id { get; init; }
+    /// <summary>Whether the add-on is a consumable; finishing its purchase reports it fulfilled, so it can be bought again.</summary>
+    [JsonPropertyName("isConsumableWindows")]
+    public required bool IsConsumableWindows { get; init; }
+    [JsonPropertyName("platform")]
+    public override IapPlatform Platform { get; init; } = global::OpenIap.IapPlatform.Windows;
+    [JsonPropertyName("price")]
+    public override double? Price { get; init; }
+    /// <summary>Store ID of the add-on, the id the Store&apos;s own APIs take.</summary>
+    [JsonPropertyName("storeProductIdWindows")]
+    public required string StoreProductIdWindows { get; init; }
+    /// <summary>Standardized subscription offers; null for a one-time product.</summary>
+    [JsonPropertyName("subscriptionOffers")]
+    public IReadOnlyList<SubscriptionOffer>? SubscriptionOffers { get; init; }
+    [JsonPropertyName("title")]
+    public override required string Title { get; init; }
+    [JsonPropertyName("type")]
+    public override ProductType Type { get; init; } = global::OpenIap.ProductType.InApp;
+}
+
 public sealed record PurchaseAndroid : Purchase, IJsonOnDeserialized
 {
     /// <summary>Store-reported automatic-renewal status; null when unavailable. This is not proof of entitlement.</summary>
@@ -4138,6 +4367,169 @@ public sealed record PurchaseOfferIOS
     public required string Type { get; init; }
 }
 
+/// <summary>
+/// Purchase the hosted-checkout server confirmed with the payment provider.
+/// The store is Stripe or Paddle with the matching storeId; another payment provider is Unknown with its own storeId.
+/// Available in Client Protocol 2.0.0.
+/// </summary>
+public sealed record PurchaseWeb : Purchase, IJsonOnDeserialized
+{
+    [JsonPropertyName("currentPlanId")]
+    public override string? CurrentPlanId { get; init; }
+    [JsonPropertyName("id")]
+    public override required string Id { get; init; }
+    [JsonPropertyName("ids")]
+    public override IReadOnlyList<string>? Ids { get; init; }
+    /// <summary>Legacy Boolean renewal hint; true for a subscription purchase.</summary>
+    [JsonPropertyName("isAutoRenewing")]
+    public override required bool IsAutoRenewing { get; init; }
+    /// <summary>False until finishTransaction; a finished consumable leaves the available purchases.</summary>
+    [JsonPropertyName("isFinishedWeb")]
+    public required bool IsFinishedWeb { get; init; }
+    [JsonPropertyName("productId")]
+    public override required string ProductId { get; init; }
+    [JsonPropertyName("purchaseState")]
+    public override required PurchaseState PurchaseState { get; init; }
+    /// <summary>The payment provider&apos;s checkout reference that IAPKit verifies: a Stripe Checkout Session id or a Paddle transaction id.</summary>
+    [JsonPropertyName("purchaseToken")]
+    public override string? PurchaseToken { get; init; }
+    [JsonPropertyName("quantity")]
+    public override required int Quantity { get; init; }
+    /// <summary>Store where purchase was made</summary>
+    [JsonPropertyName("store")]
+    public override required IapStore Store { get; init; }
+    /// <summary>Stable id of the payment provider behind the checkout, such as stripe or paddle.</summary>
+    private string? _storeId;
+    [JsonPropertyName("storeId")]
+    public override string StoreId { get => StoreIdentity.Resolve(Store, _storeId); init => _storeId = value; }
+    /// <summary>Unix timestamp in milliseconds since January 1, 1970 UTC.</summary>
+    [JsonPropertyName("transactionDate")]
+    public override required double TransactionDate { get; init; }
+    /// <summary>Same value as id, so code reading transactionId from any purchase keeps working.</summary>
+    [JsonPropertyName("transactionId")]
+    public required string TransactionId { get; init; }
+    void IJsonOnDeserialized.OnDeserialized() => _storeId = StoreIdentity.Resolve(Store, _storeId);
+    public bool Equals(PurchaseWeb? other) => other is not null
+        && EqualityComparer<string?>.Default.Equals(CurrentPlanId, other.CurrentPlanId)
+        && EqualityComparer<string>.Default.Equals(Id, other.Id)
+        && EqualityComparer<IReadOnlyList<string>?>.Default.Equals(Ids, other.Ids)
+        && EqualityComparer<bool>.Default.Equals(IsAutoRenewing, other.IsAutoRenewing)
+        && EqualityComparer<bool>.Default.Equals(IsFinishedWeb, other.IsFinishedWeb)
+        && EqualityComparer<string>.Default.Equals(ProductId, other.ProductId)
+        && EqualityComparer<PurchaseState>.Default.Equals(PurchaseState, other.PurchaseState)
+        && EqualityComparer<string?>.Default.Equals(PurchaseToken, other.PurchaseToken)
+        && EqualityComparer<int>.Default.Equals(Quantity, other.Quantity)
+        && EqualityComparer<IapStore>.Default.Equals(Store, other.Store)
+        && EqualityComparer<string>.Default.Equals(StoreId, other.StoreId)
+        && EqualityComparer<double>.Default.Equals(TransactionDate, other.TransactionDate)
+        && EqualityComparer<string>.Default.Equals(TransactionId, other.TransactionId);
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(typeof(PurchaseWeb));
+        hash.Add(CurrentPlanId);
+        hash.Add(Id);
+        hash.Add(Ids);
+        hash.Add(IsAutoRenewing);
+        hash.Add(IsFinishedWeb);
+        hash.Add(ProductId);
+        hash.Add(PurchaseState);
+        hash.Add(PurchaseToken);
+        hash.Add(Quantity);
+        hash.Add(Store);
+        hash.Add(StoreId);
+        hash.Add(TransactionDate);
+        hash.Add(TransactionId);
+        return hash.ToHashCode();
+    }
+}
+
+/// <summary>
+/// Purchase read from the Microsoft Store on the signed-in Microsoft account.
+/// The store is always Microsoft and storeId is microsoft.
+/// Available in Client Protocol 2.0.0.
+/// </summary>
+public sealed record PurchaseWindows : Purchase, IJsonOnDeserialized
+{
+    [JsonPropertyName("currentPlanId")]
+    public override string? CurrentPlanId { get; init; }
+    /// <summary>When the license expires, in Unix milliseconds; null for a license that never expires.</summary>
+    [JsonPropertyName("expirationDateWindows")]
+    public double? ExpirationDateWindows { get; init; }
+    /// <summary>
+    /// Identifies the purchase on this device. The Store&apos;s client API issues no transaction id:
+    /// an owned add-on uses the Store ID of its license, a consumable an id the adapter generates.
+    /// </summary>
+    [JsonPropertyName("id")]
+    public override required string Id { get; init; }
+    [JsonPropertyName("ids")]
+    public override IReadOnlyList<string>? Ids { get; init; }
+    /// <summary>Legacy Boolean renewal hint; true for a subscription purchase.</summary>
+    [JsonPropertyName("isAutoRenewing")]
+    public override required bool IsAutoRenewing { get; init; }
+    /// <summary>False until finishTransaction; true for a license read back from the Store. Finishing a consumable reports it fulfilled.</summary>
+    [JsonPropertyName("isFinishedWindows")]
+    public required bool IsFinishedWindows { get; init; }
+    [JsonPropertyName("productId")]
+    public override required string ProductId { get; init; }
+    [JsonPropertyName("purchaseState")]
+    public override required PurchaseState PurchaseState { get; init; }
+    /// <summary>Always null: the Store&apos;s client API returns no receipt.</summary>
+    [JsonPropertyName("purchaseToken")]
+    public override string? PurchaseToken { get; init; }
+    [JsonPropertyName("quantity")]
+    public override required int Quantity { get; init; }
+    /// <summary>Store where purchase was made</summary>
+    [JsonPropertyName("store")]
+    public override required IapStore Store { get; init; }
+    /// <summary>Always microsoft.</summary>
+    private string? _storeId;
+    [JsonPropertyName("storeId")]
+    public override string StoreId { get => StoreIdentity.Resolve(Store, _storeId); init => _storeId = value; }
+    /// <summary>When the app saw the purchase complete, in Unix milliseconds; 0 for a license read back from the Store.</summary>
+    [JsonPropertyName("transactionDate")]
+    public override required double TransactionDate { get; init; }
+    /// <summary>Always null: the Store&apos;s client API issues no transaction id.</summary>
+    [JsonPropertyName("transactionId")]
+    public string? TransactionId { get; init; }
+    void IJsonOnDeserialized.OnDeserialized() => _storeId = StoreIdentity.Resolve(Store, _storeId);
+    public bool Equals(PurchaseWindows? other) => other is not null
+        && EqualityComparer<string?>.Default.Equals(CurrentPlanId, other.CurrentPlanId)
+        && EqualityComparer<double?>.Default.Equals(ExpirationDateWindows, other.ExpirationDateWindows)
+        && EqualityComparer<string>.Default.Equals(Id, other.Id)
+        && EqualityComparer<IReadOnlyList<string>?>.Default.Equals(Ids, other.Ids)
+        && EqualityComparer<bool>.Default.Equals(IsAutoRenewing, other.IsAutoRenewing)
+        && EqualityComparer<bool>.Default.Equals(IsFinishedWindows, other.IsFinishedWindows)
+        && EqualityComparer<string>.Default.Equals(ProductId, other.ProductId)
+        && EqualityComparer<PurchaseState>.Default.Equals(PurchaseState, other.PurchaseState)
+        && EqualityComparer<string?>.Default.Equals(PurchaseToken, other.PurchaseToken)
+        && EqualityComparer<int>.Default.Equals(Quantity, other.Quantity)
+        && EqualityComparer<IapStore>.Default.Equals(Store, other.Store)
+        && EqualityComparer<string>.Default.Equals(StoreId, other.StoreId)
+        && EqualityComparer<double>.Default.Equals(TransactionDate, other.TransactionDate)
+        && EqualityComparer<string?>.Default.Equals(TransactionId, other.TransactionId);
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(typeof(PurchaseWindows));
+        hash.Add(CurrentPlanId);
+        hash.Add(ExpirationDateWindows);
+        hash.Add(Id);
+        hash.Add(Ids);
+        hash.Add(IsAutoRenewing);
+        hash.Add(IsFinishedWindows);
+        hash.Add(ProductId);
+        hash.Add(PurchaseState);
+        hash.Add(PurchaseToken);
+        hash.Add(Quantity);
+        hash.Add(Store);
+        hash.Add(StoreId);
+        hash.Add(TransactionDate);
+        hash.Add(TransactionId);
+        return hash.ToHashCode();
+    }
+}
+
 public sealed record RefundResultIOS
 {
     [JsonPropertyName("message")]
@@ -4302,7 +4694,7 @@ public sealed record RequestVerifyPurchaseWithIapkitResult : IJsonOnDeserialized
     public required IapkitPurchaseState State { get; init; }
     [JsonPropertyName("store")]
     public required IapStore Store { get; init; }
-    /// <summary>Stable store id: apple, play, horizon, amazon, or a community provider id.</summary>
+    /// <summary>Stable store id: apple, play, horizon, amazon, microsoft, stripe, paddle, or a community provider id.</summary>
     private string? _storeId;
     [JsonPropertyName("storeId")]
     public string StoreId { get => StoreIdentity.Resolve(Store, _storeId); init => _storeId = value; }
@@ -5263,12 +5655,52 @@ public sealed record RequestVerifyPurchaseWithIapkitHorizonProps
 }
 
 /// <summary>
+/// Available in Client Protocol 2.0.0.
+/// Verifies a Microsoft Store add-on through the Microsoft Store collection and purchase services.
+/// IAPKit requires `storeProductId` and `collectionsKey`, and `purchaseKey` for a subscription.
+/// The app makes the keys on the device: it gets service tickets from IAPKit&apos;s
+/// `POST /v1/microsoft/service-tickets` and turns them into keys with the Windows
+/// example&apos;s `store_id_keys`. IAPKit verifies durables, subscriptions, and
+/// developer-managed consumables, which stay `ready-to-consume` until fulfilled;
+/// it does not support Store-managed consumables.
+/// </summary>
+public sealed record RequestVerifyPurchaseWithIapkitMicrosoftProps
+{
+    /// <summary>The add-on&apos;s product id as set in Partner Center.</summary>
+    [JsonPropertyName("productId")]
+    public required string ProductId { get; init; }
+    /// <summary>The add-on&apos;s 12-character Store ID, which the Store&apos;s collection and subscription services report instead of the product id. Required by IAPKit.</summary>
+    [JsonPropertyName("storeProductId")]
+    public string? StoreProductId { get; init; }
+    /// <summary>Microsoft Store ID key from `StoreContext.GetCustomerCollectionsIdAsync`. Required by IAPKit.</summary>
+    [JsonPropertyName("collectionsKey")]
+    public string? CollectionsKey { get; init; }
+    /// <summary>Microsoft Store ID key from `StoreContext.GetCustomerPurchaseIdAsync`. Required by IAPKit for a subscription.</summary>
+    [JsonPropertyName("purchaseKey")]
+    public string? PurchaseKey { get; init; }
+}
+
+/// <summary>
+/// Available in Client Protocol 2.0.0.
+/// Verifies a hosted-checkout purchase paid through Paddle.
+/// </summary>
+public sealed record RequestVerifyPurchaseWithIapkitPaddleProps
+{
+    /// <summary>The Paddle transaction id (`txn_…`) that paid the purchase: `PurchaseWeb.purchaseToken`.</summary>
+    [JsonPropertyName("transactionId")]
+    public required string TransactionId { get; init; }
+}
+
+/// <summary>
 /// Platform-specific verification parameters for IAPKit.
 ///
 /// - apple: Verifies via App Store (JWS token)
 /// - google: Verifies via Play Store (purchase token)
 /// - horizon: Verifies via Meta Horizon (app-scoped user ID + SKU)
 /// - amazon: Verifies via Amazon Appstore RVS (userId + receiptId)
+/// - stripe: Verifies a Stripe Checkout Session (Client Protocol 2.0.0)
+/// - paddle: Verifies a Paddle transaction (Client Protocol 2.0.0)
+/// - microsoft: Verifies a Microsoft Store add-on (Client Protocol 2.0.0)
 /// </summary>
 public sealed record RequestVerifyPurchaseWithIapkitProps
 {
@@ -5304,6 +5736,35 @@ public sealed record RequestVerifyPurchaseWithIapkitProps
     /// <summary>Amazon Appstore verification parameters.</summary>
     [JsonPropertyName("amazon")]
     public RequestVerifyPurchaseWithIapkitAmazonProps? Amazon { get; init; }
+    /// <summary>
+    /// Available in Client Protocol 2.0.0.
+    /// Stripe hosted-checkout verification parameters.
+    /// </summary>
+    [JsonPropertyName("stripe")]
+    public RequestVerifyPurchaseWithIapkitStripeProps? Stripe { get; init; }
+    /// <summary>
+    /// Available in Client Protocol 2.0.0.
+    /// Paddle hosted-checkout verification parameters.
+    /// </summary>
+    [JsonPropertyName("paddle")]
+    public RequestVerifyPurchaseWithIapkitPaddleProps? Paddle { get; init; }
+    /// <summary>
+    /// Available in Client Protocol 2.0.0.
+    /// Microsoft Store verification parameters.
+    /// </summary>
+    [JsonPropertyName("microsoft")]
+    public RequestVerifyPurchaseWithIapkitMicrosoftProps? Microsoft { get; init; }
+}
+
+/// <summary>
+/// Available in Client Protocol 2.0.0.
+/// Verifies a hosted-checkout purchase paid through Stripe.
+/// </summary>
+public sealed record RequestVerifyPurchaseWithIapkitStripeProps
+{
+    /// <summary>The Stripe Checkout Session id (`cs_…`) the purchase was paid in: `PurchaseWeb.purchaseToken`.</summary>
+    [JsonPropertyName("checkoutSessionId")]
+    public required string CheckoutSessionId { get; init; }
 }
 
 /// <summary>
@@ -5567,9 +6028,9 @@ public interface MutationResolver
     /// <summary>
     /// Present an external purchase link, StoreKit External (iOS 16+).
     /// See: https://openiap.dev/docs/apis/ios/present-external-purchase-link-ios
-    /// @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.
+    /// @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.
     /// </summary>
-    [Obsolete("Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.")]
+    [Obsolete("Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.")]
     Task<ExternalPurchaseLinkResultIOS> PresentExternalPurchaseLinkIOSAsync(string url);
 
     /// <summary>
@@ -5577,9 +6038,9 @@ public interface MutationResolver
     /// Uses ExternalPurchase.presentNoticeSheet() which returns a token when the user continues.
     /// Reference: https://developer.apple.com/documentation/storekit/externalpurchase/presentnoticesheet()
     /// See: https://openiap.dev/docs/apis/ios/present-external-purchase-notice-sheet-ios
-    /// @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.
+    /// @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.
     /// </summary>
-    [Obsolete("Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.")]
+    [Obsolete("Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.")]
     Task<ExternalPurchaseNoticeResultIOS> PresentExternalPurchaseNoticeSheetIOSAsync();
 
     /// <summary>
@@ -5669,9 +6130,9 @@ public interface QueryResolver
     /// Check eligibility for the external purchase notice sheet (iOS 17.4+).
     /// Uses ExternalPurchase.canPresent.
     /// See: https://openiap.dev/docs/apis/ios/can-present-external-purchase-notice-ios
-    /// @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.
+    /// @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.
     /// </summary>
-    [Obsolete("Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.")]
+    [Obsolete("Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.")]
     Task<bool> CanPresentExternalPurchaseNoticeIOSAsync();
 
     /// <summary>
@@ -5778,9 +6239,9 @@ public interface QueryResolver
     /// Returns true if the app can use custom external purchase links.
     /// Reference: https://developer.apple.com/documentation/storekit/externalpurchasecustomlink/iseligible
     /// See: https://openiap.dev/docs/apis/ios/is-eligible-for-external-purchase-custom-link-ios
-    /// @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.
+    /// @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.
     /// </summary>
-    [Obsolete("Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.")]
+    [Obsolete("Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.")]
     Task<bool> IsEligibleForExternalPurchaseCustomLinkIOSAsync();
 
     /// <summary>

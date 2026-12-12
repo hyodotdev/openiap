@@ -30,7 +30,10 @@ openiap/
 │   ├── google/        # Android library
 │   ├── apple/         # iOS/macOS library
 │   ├── kit/           # Purchase validation + entitlement infrastructure (Fly.io app)
-│   └── mcp-server/    # IAPKit MCP server (hosted at kit.openiap.dev/mcp)
+│   ├── mcp-server/    # IAPKit MCP server (hosted at kit.openiap.dev/mcp)
+│   ├── web/           # Experimental hosted-checkout client + server for web and desktop (private)
+│   ├── win/           # Experimental Microsoft Store adapter + Windows example app (private)
+│   └── linux/         # Experimental Linux example app (private)
 ├── specs/             # Publishable specifications; never deployed services
 │   ├── client/             # Client GraphQL contract + multiplatform code generation
 │   └── commerce-protocol/  # Vendor-neutral server-side commerce contract

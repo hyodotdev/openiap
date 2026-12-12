@@ -5,6 +5,7 @@ import {
   CAPABILITY_LEVELS,
   CAPABILITY_MATRIX,
   CAPABILITY_STORES,
+  UNPROFILED_STORES,
   capabilityLevel,
   requiredBehaviors,
   unsupportedBehaviors,
@@ -23,7 +24,7 @@ describe('store capability matrix', () => {
   // Adding a store to the schema without deciding its capabilities must fail
   // CI rather than silently inherit another store's behavior.
   it('covers exactly the stores declared in the IapStore enum', () => {
-    expect([...CAPABILITY_STORES].sort()).toEqual(schemaStores().sort());
+    expect([...CAPABILITY_STORES, ...UNPROFILED_STORES].sort()).toEqual(schemaStores().sort());
   });
 
   it('assigns every covered store a level for every behavior', () => {

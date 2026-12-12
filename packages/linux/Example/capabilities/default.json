@@ -1,0 +1,13 @@
+{
+  "identifier": "bridge-permissions",
+  "description": "The purchase bridge's permissions; main.rs grants them at runtime to the exact SERVER_URL origin only, and no page of the app's own loads",
+  "local": false,
+  "windows": ["main"],
+  "permissions": [
+    "core:event:default",
+    "allow-channel",
+    "allow-checkout-return-url",
+    "allow-open-external",
+    "allow-iapkit-config"
+  ]
+}

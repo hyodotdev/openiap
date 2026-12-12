@@ -63,6 +63,45 @@
       "capabilities": ["pendingPurchases"],
       "latestReport": null,
       "reports": []
+    },
+    {
+      "id": "microsoft",
+      "platform": "windows",
+      "displayName": "Microsoft Store",
+      "tier": "experimental",
+      "aliases": [],
+      "maintainers": ["hyodotdev"],
+      "repo": "https://github.com/hyodotdev/openiap/tree/main/packages/win",
+      "coordinates": "hyodotdev/openiap: packages/win",
+      "capabilities": [],
+      "latestReport": null,
+      "reports": []
+    },
+    {
+      "id": "stripe",
+      "platform": "web",
+      "displayName": "Stripe",
+      "tier": "experimental",
+      "aliases": [],
+      "maintainers": ["hyodotdev"],
+      "repo": "https://github.com/hyodotdev/openiap/tree/main/packages/web",
+      "coordinates": "hyodotdev/openiap: packages/web",
+      "capabilities": [],
+      "latestReport": null,
+      "reports": []
+    },
+    {
+      "id": "paddle",
+      "platform": "web",
+      "displayName": "Paddle",
+      "tier": "experimental",
+      "aliases": [],
+      "maintainers": ["hyodotdev"],
+      "repo": "https://github.com/hyodotdev/openiap/tree/main/packages/web",
+      "coordinates": "hyodotdev/openiap: packages/web",
+      "capabilities": [],
+      "latestReport": null,
+      "reports": []
     }
   ]
 }

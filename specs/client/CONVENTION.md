@@ -50,6 +50,8 @@ them requires a separately reviewed major design.
 - `src/type.graphql`: common cross‑platform SDL only.
 - `src/type-ios.graphql`: iOS‑specific SDL only.
 - `src/type-android.graphql`: Android‑specific SDL only.
+- `src/type-web.graphql`: hosted‑checkout SDL only.
+- `src/type-windows.graphql`: Microsoft Store SDL only.
 
 ## Released compatibility
 

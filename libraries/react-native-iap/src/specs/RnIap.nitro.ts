@@ -34,7 +34,9 @@ import type {
   MutationFinishTransactionArgs,
   ProductCommon,
   PromotionalOfferJwsInputIOS,
+  PurchaseAndroid,
   PurchaseCommon,
+  PurchaseIOS,
   PurchaseOptions,
   PurchaseUpdatedListenerOptions,
   VerifyPurchaseAppleOptions,
@@ -43,7 +45,6 @@ import type {
   VerifyPurchaseResultAndroid,
   VerifyPurchaseResultHorizon,
   RequestPurchaseIosProps,
-  RequestPurchaseResult,
   RequestSubscriptionAndroidProps,
   RequestSubscriptionIosProps,
   UserChoiceBillingDetails,
@@ -66,6 +67,10 @@ export type ExternalPurchaseCustomLinkNoticeTypeIOS = 'browser' | 'unspecified';
 
 // Not in the GQL schema.
 export type IapPlatform = 'ios' | 'android';
+
+// Apple and Android only: the generated union also has web and Windows members this bridge never returns.
+export type Purchase = PurchaseAndroid | PurchaseIOS;
+export type RequestPurchaseResult = Purchase | Purchase[] | null;
 
 // IAPKit receipt-verification state; not in the GQL schema.
 export type IapkitPurchaseState =

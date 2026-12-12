@@ -740,7 +740,14 @@ describe('android configuration', () => {
     );
   });
 
-  it.each([['apple'], ['none'], ['unknown']])(
+  it.each([
+    ['apple'],
+    ['none'],
+    ['unknown'],
+    ['microsoft'],
+    ['stripe'],
+    ['paddle'],
+  ])(
     'rejects the reserved %s store id',
     (store) => {
       expect(() =>

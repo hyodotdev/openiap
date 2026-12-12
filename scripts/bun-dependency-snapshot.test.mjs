@@ -287,6 +287,7 @@ test("CI and dependency submission cover every declared lock", () => {
 
 test("dependency inventory covers every supported repository lock", () => {
   const supportedNames = new Set([
+    "Cargo.lock",
     "Gemfile.lock",
     "bun.lock",
     "yarn.lock",

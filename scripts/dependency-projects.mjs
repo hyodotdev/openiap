@@ -27,4 +27,7 @@ export const OSV_LOCKFILES = [
   "libraries/react-native-iap/example/Gemfile.lock",
   "packages/apple/Gemfile.lock",
   "libraries/react-native-iap/yarn.lock",
+  "packages/win/Cargo.lock",
+  "packages/win/Example/Cargo.lock",
+  "packages/linux/Example/Cargo.lock",
 ];

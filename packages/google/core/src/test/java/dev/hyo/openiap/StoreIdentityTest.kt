@@ -28,7 +28,7 @@ class StoreIdentityTest {
     @Test fun `community identity round trips and invalid identities fail`() {
         val json = payload("unknown") + ("storeId" to "community_fixture")
         assertEquals("community_fixture", PurchaseAndroid.fromJson(PurchaseAndroid.fromJson(json).toJson()).storeId)
-        for (id in listOf(null, "", "auto", "none", "unknown", "apple", "play", "google", "amazon", "horizon", "Bad id", "with-hyphen", "store\n", 42)) {
+        for (id in listOf(null, "", "auto", "none", "unknown", "apple", "play", "google", "amazon", "horizon", "microsoft", "stripe", "paddle", "Bad id", "with-hyphen", "store\n", 42)) {
             assertThrows(IllegalArgumentException::class.java) { PurchaseAndroid.fromJson(payload("unknown") + ("storeId" to id)) }
         }
         assertThrows(IllegalArgumentException::class.java) { PurchaseAndroid.fromJson(payload("google") + ("storeId" to "other")) }
