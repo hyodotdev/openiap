@@ -26,12 +26,23 @@ function Purchase() {
           union of{' '}
           <Link to="/docs/types/purchase#purchase-ios">
             <code>PurchaseIOS</code>
-          </Link>{' '}
-          and{' '}
+          </Link>
+          ,{' '}
           <Link to="/docs/types/purchase#purchase-android">
             <code>PurchaseAndroid</code>
           </Link>
-          , discriminated by the <code>platform</code> field.
+          ,{' '}
+          <Link to="/docs/types/purchase#purchase-web">
+            <code>PurchaseWeb</code>
+          </Link>
+          , and{' '}
+          <Link to="/docs/types/purchase#purchase-windows">
+            <code>PurchaseWindows</code>
+          </Link>
+          . The union has no single tag in TypeScript: read <code>store</code>{' '}
+          for an Apple or Android purchase, and check for{' '}
+          <code>isFinishedWeb</code> or <code>isFinishedWindows</code> to
+          recognize a web or Microsoft Store purchase.
         </p>
         <p>
           Normalized purchase / transaction record. <strong>iOS:</strong>{' '}
@@ -128,7 +139,7 @@ function Purchase() {
         <AnchorLink id="purchase-common" level="h3">
           Common Fields
         </AnchorLink>
-        <p>These fields are available on both iOS and Android:</p>
+        <p>These fields are available on every platform:</p>
         <table className="doc-table">
           <thead>
             <tr>
@@ -178,9 +189,11 @@ function Purchase() {
                 <code>store</code>
               </td>
               <td>
-                Fixed store discriminator: <code>"apple"</code>,{' '}
-                <code>"google"</code>, <code>"horizon"</code>,{' '}
-                <code>"amazon"</code>, or <code>"unknown"</code>
+                Store discriminator: <code>"apple"</code>, <code>"google"</code>
+                , <code>"horizon"</code>, <code>"amazon"</code>,{' '}
+                <code>"microsoft"</code>, <code>"stripe"</code>,{' '}
+                <code>"paddle"</code>, or <code>"unknown"</code> for any other
+                provider
               </td>
             </tr>
             <tr>
@@ -188,8 +201,8 @@ function Purchase() {
                 <code>storeId</code>
               </td>
               <td>
-                Required stable store id: apple, play, horizon, amazon, or the
-                community provider id.{' '}
+                Required stable store id: apple, play, horizon, amazon,
+                microsoft, stripe, paddle, or the community provider id.{' '}
                 <Link to="/docs/guides/store-providers#identity">
                   Store identity
                 </Link>{' '}
@@ -944,6 +957,153 @@ function Purchase() {
                     </tbody>
                   </table>
                 </div>
+              </>
+            ),
+            web: (
+              <>
+                <AnchorLink id="purchase-web" level="h4">
+                  Web Fields
+                </AnchorLink>
+                <p>
+                  <code>PurchaseWeb</code> is a purchase the hosted-checkout
+                  server confirmed with the payment provider. Its{' '}
+                  <code>store</code> and <code>storeId</code> are{' '}
+                  <code>stripe</code> or <code>paddle</code>; another payment
+                  provider is <code>unknown</code> with its own{' '}
+                  <code>storeId</code>. Available in Client Protocol 2.0.0.
+                </p>
+                <table className="doc-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Type</th>
+                      <th>Summary</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>
+                        <code>transactionId</code>
+                      </td>
+                      <td>
+                        <code>string</code>
+                      </td>
+                      <td>
+                        Same value as <code>id</code>, so code that reads it
+                        from any purchase keeps working
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <code>purchaseToken</code>
+                      </td>
+                      <td>
+                        <code>string?</code>
+                      </td>
+                      <td>
+                        The payment provider&apos;s checkout reference: a Stripe
+                        Checkout Session id (<code>cs_…</code>) or a Paddle
+                        transaction id (<code>txn_…</code>). Send it to IAPKit
+                        as{' '}
+                        <Link to="/docs/types/verify-purchase-with-provider-props#request-verify-purchase-with-iapkit-stripe-props">
+                          <code>stripe.checkoutSessionId</code>
+                        </Link>{' '}
+                        or{' '}
+                        <Link to="/docs/types/verify-purchase-with-provider-props#request-verify-purchase-with-iapkit-paddle-props">
+                          <code>paddle.transactionId</code>
+                        </Link>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <code>isFinishedWeb</code>
+                      </td>
+                      <td>
+                        <code>boolean</code>
+                      </td>
+                      <td>
+                        False until <code>finishTransaction</code>; a finished
+                        consumable leaves the available purchases
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </>
+            ),
+            windows: (
+              <>
+                <AnchorLink id="purchase-windows" level="h4">
+                  Windows Fields
+                </AnchorLink>
+                <p>
+                  <code>PurchaseWindows</code> is a purchase read from the
+                  Microsoft Store on the signed-in Microsoft account. Its{' '}
+                  <code>store</code> and <code>storeId</code> are always{' '}
+                  <code>microsoft</code>. The Store client API issues no
+                  transaction id and no receipt, so <code>transactionId</code>{' '}
+                  and <code>purchaseToken</code> are null. Available in Client
+                  Protocol 2.0.0.
+                </p>
+                <table className="doc-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Type</th>
+                      <th>Summary</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>
+                        <code>id</code>
+                      </td>
+                      <td>
+                        <code>string</code>
+                      </td>
+                      <td>
+                        The Store ID of the license for an owned add-on; an id
+                        the adapter generates for a consumable
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <code>transactionDate</code>
+                      </td>
+                      <td>
+                        <code>number</code>
+                      </td>
+                      <td>
+                        When the app saw the purchase complete (epoch ms); 0 for
+                        a license read back from the Store
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <code>isFinishedWindows</code>
+                      </td>
+                      <td>
+                        <code>boolean</code>
+                      </td>
+                      <td>
+                        False until <code>finishTransaction</code>; true for a
+                        license read back from the Store. Finishing a consumable
+                        reports it fulfilled
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <code>expirationDateWindows</code>
+                      </td>
+                      <td>
+                        <code>number?</code>
+                      </td>
+                      <td>
+                        When the license expires (epoch ms); null for a license
+                        that never expires
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
               </>
             ),
           }}

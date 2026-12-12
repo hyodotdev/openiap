@@ -31,7 +31,8 @@ export const checkoutInput = v.object({
   productId: v.string(),
   payment,
   price,
-  reporting,
+  reporting: v.optional(reporting),
+  integrationId: v.optional(v.string()),
   // The checkout whose subscription this one changes to a new plan.
   changeOf: v.optional(v.string()),
 });
@@ -104,8 +105,8 @@ export const externalTables = {
   externalCheckouts: defineTable({
     projectId: v.id("projects"),
     integrationId: v.string(),
-    profileId: v.string(),
-    store: v.union(v.literal("apple"), v.literal("google")),
+    profileId: v.optional(v.string()),
+    store: v.optional(v.union(v.literal("apple"), v.literal("google"))),
     orderId: v.string(),
     userId: v.optional(v.string()),
     productId: v.string(),
@@ -135,6 +136,7 @@ export const externalTables = {
       v.literal("retrying"),
       v.literal("reported"),
       v.literal("action_required"),
+      v.literal("not_required"),
     ),
     active: v.boolean(),
     expiresAt: v.optional(v.number()),
@@ -229,6 +231,15 @@ export const externalTables = {
 
 export function fail(code: string, message: string): never {
   throw new ConvexError({ code, message });
+}
+
+// A checkout reports to a store through a profile and has both, or neither.
+export function storeOf(checkout: {
+  store?: Infer<typeof reporting>["store"];
+  profileId?: string;
+}) {
+  const { store, profileId } = checkout;
+  return store && profileId ? { store, profileId } : undefined;
 }
 
 export function total(value: Infer<typeof price>): number {

@@ -84,6 +84,7 @@ const STORE_COLUMNS: DataTableColumn<ProviderListing>[] = [
     ),
   },
   { header: 'Id', cell: (store) => <code>{store.id}</code> },
+  { header: 'Platform', cell: (store) => store.platform },
   {
     header: 'Status',
     cell: (store) => (
@@ -423,15 +424,17 @@ android { defaultConfig { missingDimensionStrategy("platform", "provider") } }`}
           Preserve store identity
         </AnchorLink>
         <p>
-          <code>IapStore</code> has a fixed set of values. New stores use{' '}
-          <code>store = 'unknown'</code> and their own nonempty{' '}
-          <code>storeId</code>. A provider that serves an existing store reports
-          that store&apos;s canonical <code>storeId</code> and legacy{' '}
+          <code>IapStore</code> has a value for each store OpenIAP ships. A
+          store shipped elsewhere uses <code>store = 'unknown'</code> and its
+          own nonempty <code>storeId</code>. A provider that serves an existing
+          store reports that store&apos;s canonical <code>storeId</code> and{' '}
           <code>store</code> value in its purchases, independent of the
-          community id used to select it. Official ids are <code>apple</code>,{' '}
-          <code>play</code>, <code>horizon</code>, and <code>amazon</code>;
-          Play’s existing enum wire value remains <code>'google'</code>. A
-          community <code>storeId</code> is the same string the Commerce
+          community id used to select it. The ids with a value are{' '}
+          <code>apple</code>, <code>play</code>, <code>horizon</code>,{' '}
+          <code>amazon</code>, <code>microsoft</code>, <code>stripe</code>, and{' '}
+          <code>paddle</code>; Play’s existing enum wire value remains{' '}
+          <code>'google'</code>, and a community provider cannot use any of
+          them. A community <code>storeId</code> is the same string the Commerce
           Protocol uses as the store key: lowercase, starting with a letter,
           followed by letters, digits, or underscores. Play is the exception:
           the registry maps client <code>play</code> to Commerce{' '}
@@ -804,6 +807,12 @@ class YourStoreFactory : OpenIapProviderFactory {
           report. Each non-official binding’s report must carry the entry’s id
           as <code>storeId</code> with <code>store</code> unknown, match its
           declared capabilities, and cover the profile’s required behaviors.
+        </p>
+        <p>
+          Windows and web have no conformance profile yet. The Microsoft Store
+          adapter and the hosted-checkout providers in this monorepo register
+          their id and package path only: no aliases, no capabilities, no
+          report, and the experimental tier.
         </p>
         <CodeBlock
           language="bash"

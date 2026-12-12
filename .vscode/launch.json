@@ -168,6 +168,39 @@
             "runtimeArgs": ["-lc", "adb uninstall dev.hyo.martie || true && ./gradlew :example:composeApp:installPlayDebug && adb shell am start -n dev.hyo.martie/.MainActivity"],
             "cwd": "${workspaceFolder}/libraries/kmp-iap",
             "console": "integratedTerminal"
+        },
+        {
+            // Stripe sandbox: needs packages/web/.env.local and a logged-in `stripe` CLI (see its README).
+            "name": "🌐 Web: Example",
+            "type": "node",
+            "request": "launch",
+            "runtimeExecutable": "bash",
+            "runtimeArgs": ["-lc", "./scripts/run-example.sh"],
+            "windows": {
+                "runtimeExecutable": "powershell",
+                "runtimeArgs": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/run-example.ps1"]
+            },
+            "cwd": "${workspaceFolder}/packages/web",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "🪟 Windows: Example",
+            "type": "node",
+            "request": "launch",
+            "runtimeExecutable": "powershell",
+            "runtimeArgs": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/run-example.ps1"],
+            "cwd": "${workspaceFolder}/packages/win",
+            "console": "integratedTerminal"
+        },
+        {
+            // Run from a Linux VS Code window (or Remote - WSL); WSLg gets the DMA-BUF switch automatically.
+            "name": "🐧 Linux: Example",
+            "type": "node",
+            "request": "launch",
+            "runtimeExecutable": "bash",
+            "runtimeArgs": ["-lc", "./scripts/run-example.sh"],
+            "cwd": "${workspaceFolder}/packages/linux",
+            "console": "integratedTerminal"
         }
     ]
 }

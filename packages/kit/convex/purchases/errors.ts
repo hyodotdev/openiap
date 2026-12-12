@@ -82,6 +82,74 @@ export class MetaHorizonVerificationError extends ReceiptVerificationError {
   }
 }
 
+const DIRECT_STORE_LABEL = {
+  stripe: "Stripe",
+  paddle: "Paddle",
+  microsoft: "Microsoft Store",
+} as const;
+export type DirectStore = keyof typeof DIRECT_STORE_LABEL;
+const DIRECT_STORE_CODE = {
+  stripe: "STRIPE",
+  paddle: "PADDLE",
+  microsoft: "MICROSOFT_STORE",
+} as const;
+
+export class DirectStoreNotConfiguredError extends ReceiptVerificationError {
+  constructor(store: DirectStore) {
+    super(
+      `${DIRECT_STORE_CODE[store]}_NOT_CONFIGURED`,
+      `${DIRECT_STORE_LABEL[store]} credentials are not configured for this project. Add them to the deployment's IAPKIT_DIRECT_STORES_CONFIG.`,
+    );
+  }
+}
+
+export class DirectStorePurchaseNotFoundError extends ReceiptVerificationError {
+  constructor(store: DirectStore) {
+    super(
+      `${DIRECT_STORE_CODE[store]}_PURCHASE_NOT_FOUND`,
+      store === "microsoft"
+        ? "The Microsoft Store lists no such add-on for this user."
+        : `${DIRECT_STORE_LABEL[store]} has no such checkout for the project's account.`,
+    );
+  }
+}
+
+export class StripeEnvironmentMismatchError extends ReceiptVerificationError {
+  constructor() {
+    super(
+      "STRIPE_ENVIRONMENT_MISMATCH",
+      "The Checkout Session's mode (test or live) does not match the project's Stripe key.",
+    );
+  }
+}
+
+export class MicrosoftStoreKeyRejectedError extends ReceiptVerificationError {
+  constructor(detail: string) {
+    super(
+      "MICROSOFT_STORE_KEY_REJECTED",
+      `The Microsoft Store rejected the Store ID key: ${detail}. Make a new key on the device with a fresh service ticket.`,
+      { originalError: detail },
+    );
+  }
+}
+
+export class DirectStoreVerificationError extends ReceiptVerificationError {
+  // `status` is the provider's HTTP status, when it answered.
+  constructor(
+    store: DirectStore,
+    detail: string,
+    retryAfterSec?: number,
+    status?: number,
+  ) {
+    super(
+      `${DIRECT_STORE_CODE[store]}_VERIFICATION_ERROR`,
+      `${DIRECT_STORE_LABEL[store]} verification failed: ${detail}`,
+      { originalError: detail, ...(status !== undefined ? { status } : {}) },
+      retryAfterSec,
+    );
+  }
+}
+
 export class AmazonSharedSecretNotConfiguredError extends ReceiptVerificationError {
   constructor() {
     super(

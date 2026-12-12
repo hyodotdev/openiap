@@ -66,8 +66,9 @@ breaking contract would ship at `/v2` while `/v1` keeps serving. Required
 verdict fields are validated before every response leaves IAPKit; unknown
 optional metadata degrades instead of invalidating a store-confirmed purchase.
 
-Apps gate on `isValid`, require the store-verified `productId`, and allow
-optional fields to be absent or unknown. The cross-SDK policy is canonical at
+Apps gate on `isValid`, require the store-verified `productId` (a Microsoft
+Store subscription carries none and is bound to the `storeProductId` the app
+sent), and allow optional fields to be absent or unknown. The cross-SDK policy is canonical at
 https://kit.openiap.dev/docs/compatibility.
 
 ## Endpoints
@@ -136,6 +137,41 @@ test build; omit it for production. This adapter-only expectation never goes
 on the wire or changes routing. Missing or mismatched final environments fail
 without granting or finishing. Cloud Sandbox with a Production expectation is
 invalid. GDScript names the option `expected_environment`.
+
+Request (Stripe or Paddle hosted checkout, Microsoft Store):
+
+```json
+{ "store": "stripe", "checkoutSessionId": "cs_test_..." }
+{ "store": "paddle", "transactionId": "txn_..." }
+{ "store": "microsoft", "productId": "premium_monthly", "storeProductId": "9ABCDEFGHJKL", "collectionsKey": "eyJ..." }
+```
+
+The app sends the product ids from its own catalog and leaves out a field it
+does not have rather than sending `null`. IAPKit reads the purchase with the
+project's own credentials, which the deployment holds in
+`IAPKIT_DIRECT_STORES_CONFIG`. A purchase of another product than
+`expectedProductId` (Stripe, Paddle) or `productId` (Microsoft Store), or a
+Stripe or Paddle purchase that names no product, is `INAUTHENTIC`. The
+Microsoft Store names a subscription only by its Store ID, so that verdict is
+bound to `storeProductId` and carries no `productId`. A Microsoft Store subscription also
+sends `purchaseKey`; the device makes both Store ID keys from the tickets
+`POST /v1/microsoft/service-tickets` returns, and IAPKit never saves them with
+a purchase. The Microsoft Store has no sandbox, so `environment` is always
+`Production`. Grant once per `transactionId` (sent with
+`includeTransactionDetails: true`): re-verifying a purchase answers the same
+verdict. A verdict says the purchase is real, not whose it is: a Checkout
+Session id shows up in success URLs and history, and a Store ID key works for
+whoever holds it for 90 days. With `includeTransactionDetails: true` the
+response carries `appAccountToken` when the store holds an account: Stripe's
+`client_reference_id` (else `metadata.accountId`), Paddle's
+`custom_data.accountId` (buyer-editable in Paddle.js, so it can only rule a
+purchase out), or the `publisherUserId` in the Microsoft collections key the
+Store just accepted. Compare it with your own account before granting. A full
+refund, a lost Stripe dispute or a standing Paddle chargeback makes a payment
+`CANCELED`; an open dispute leaves it as it is. These stores send no
+notifications yet: they get purchase rows but no subscription rows or commerce
+events. A secret key sent with an `Origin` header is refused with
+`403 SECRET_KEY_NOT_ALLOWED`; the tickets route takes a publishable key only.
 
 Active Amazon purchase rows become due for rechecking after 48 hours. That is a
 scheduling cadence, not a completion guarantee: the bounded worker handles at
@@ -276,15 +312,21 @@ longer retained.
 
 Secret-key routes for a Stripe checkout paid outside the stores. IAPKit
 verifies the payment from Stripe's signed webhook, grants the entitlement, and
-reports it to Apple or Google. They work only for a project whose deployment
-has enabled a reporting profile; the IAPKit README covers request bodies, plan
-changes, and profile setup.
+reports it to Apple or Google when the checkout names a store. They work only
+for a project whose deployment has enabled a Stripe integration, with a
+reporting profile for each store it reports to; the IAPKit README covers
+request bodies, plan changes, and profile setup.
 
 - `POST /v1/external-purchase-tokens` — `{ profileId, userId, token }` → 201
   `{ tokenId }` (Apple).
 - `POST /v1/external-checkouts` — requires an `Idempotency-Key` header → 201
   `{ checkoutId }`; a conflicting key or order returns
-  `409 IDEMPOTENCY_CONFLICT`.
+  `409 IDEMPOTENCY_CONFLICT`, and an unknown profile, integration, or checkout
+  `404 NOT_FOUND`. A web or desktop app with no store to report to leaves out
+  `reporting` and sends the Stripe `integrationId` instead: IAPKit verifies,
+  grants, and refunds it the same way, sends no store report, and returns
+  `reportingStatus: "not_required"`. Such a project needs no reporting profile
+  or app ID.
 - `POST /v1/external-checkouts/{checkoutId}/verify` — 202 `{ checkoutId }`.
 - `GET /v1/external-checkouts/{checkoutId}` — `{ paymentStatus,
   reportingStatus, entitlement: { active, expiresAt? } }`.
@@ -417,7 +459,7 @@ Setup guides:
 | ------------------------ | :-------: | ------------------------------------------------------ |
 | `ENTITLED`               |   true    | Paid, not refunded, entitlement active                 |
 | `PENDING_ACKNOWLEDGMENT` |   true    | Google Play: awaiting acknowledgement or consumption   |
-| `READY_TO_CONSUME`       |   true    | Apple, Amazon, or catalog-known Google consumable ready for durable fulfillment |
+| `READY_TO_CONSUME`       |   true    | Apple, Amazon, or catalog-known Google consumable ready for durable fulfillment, or a developer-managed Microsoft Store consumable until the app reports it fulfilled (Store-managed ones are not verified) |
 | `PENDING`                |   false   | In progress or awaiting confirmation                   |
 | `CONSUMED`               |   false   | Google Play: consumable already fulfilled              |
 | `CANCELED`               |   false   | Refunded, revoked, or canceled                         |
@@ -518,7 +560,10 @@ automatically reserve capacity; self-host for dedicated operational control.
 - `sku` ≤ 256 chars (Horizon)
 - `userId` ≤ 512 chars (Amazon)
 - `receiptId` ≤ 4,096 chars (Amazon)
-- `expectedProductId` ≤ 256 chars (Apple, Google, or Amazon)
+- `checkoutSessionId` `cs_test_` or `cs_live_` plus 10–250 letters or digits (Stripe)
+- `transactionId` `txn_` plus 26 lowercase letters or digits (Paddle)
+- `productId` ≤ 256 chars, `storeProductId` exactly 12 uppercase letters or digits, `collectionsKey` / `purchaseKey` 100–8,000 chars (Microsoft Store)
+- `expectedProductId` ≤ 256 chars (Apple, Google, Amazon, Stripe, or Paddle)
 - `clientPayload.body` ≤ 16 KiB measured as UTF-8 bytes
 
 Oversized fields return `400 INVALID_INPUT`; oversized request bodies return

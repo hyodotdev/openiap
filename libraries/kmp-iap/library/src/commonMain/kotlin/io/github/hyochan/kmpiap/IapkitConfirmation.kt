@@ -3,10 +3,12 @@
 // contract, as any other verification service's confirmer would.
 package io.github.hyochan.kmpiap
 
+import io.github.hyochan.kmpiap.openiap.ErrorCode
 import io.github.hyochan.kmpiap.openiap.IapStore
 import io.github.hyochan.kmpiap.openiap.IapkitPurchaseState
 import io.github.hyochan.kmpiap.openiap.Purchase
 import io.github.hyochan.kmpiap.openiap.PurchaseAndroid
+import io.github.hyochan.kmpiap.openiap.PurchaseError
 import io.github.hyochan.kmpiap.openiap.PurchaseIOS
 import io.github.hyochan.kmpiap.openiap.PurchaseVerificationProvider
 import io.github.hyochan.kmpiap.openiap.RequestVerifyPurchaseWithIapkitAmazonProps
@@ -127,7 +129,16 @@ internal fun iapkitVerificationProps(purchase: Purchase, options: IapkitConfirma
             baseUrl = baseUrl,
             horizon = RequestVerifyPurchaseWithIapkitHorizonProps(sku = purchase.productId),
         )
-        IapStore.Unknown -> throw IllegalArgumentException("IAPKit cannot verify store ${purchase.store.rawValue}")
+        // This SDK has no transport for web and Windows store evidence.
+        IapStore.Stripe, IapStore.Paddle, IapStore.Microsoft -> throw PurchaseException(
+            PurchaseError(
+                code = ErrorCode.FeatureNotSupported,
+                message = "confirmWithIapkit does not verify ${store.rawValue} purchases; " +
+                    "verify them with @hyodotdev/openiap-web or from your server with IAPKit",
+            ),
+        )
+        IapStore.Unknown ->
+            throw IllegalArgumentException("IAPKit cannot verify store ${purchase.store.rawValue}")
     }
     return VerifyPurchaseWithProviderProps(iapkit = iapkit, provider = PurchaseVerificationProvider.Iapkit)
 }
@@ -192,7 +203,7 @@ internal fun iapkitVerification(
             verified.state == IapkitPurchaseState.PendingAcknowledgment ||
             (isConsumable && verified.state == IapkitPurchaseState.ReadyToConsume)
         IapStore.Horizon -> verified.state == IapkitPurchaseState.Entitled
-        IapStore.Unknown -> false
+        IapStore.Stripe, IapStore.Paddle, IapStore.Microsoft, IapStore.Unknown -> false
     }
     check(grantsAccess) {
         "IAPKit state ${verified.state.rawValue} cannot grant this " +

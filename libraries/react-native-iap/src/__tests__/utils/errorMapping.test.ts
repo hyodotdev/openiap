@@ -135,6 +135,16 @@ describe('utils/errorMapping', () => {
     ).not.toBe('ignored');
   });
 
+  test('reads a numeric code as an Android billing response on Android only', () => {
+    expect(ErrorCodeUtils.fromPlatformCode(3, 'android')).toBe(
+      ErrorCode.BillingUnavailable,
+    );
+    expect(ErrorCodeUtils.fromPlatformCode(3, 'web')).toBe(ErrorCode.Unknown);
+    expect(ErrorCodeUtils.fromPlatformCode(3, 'windows')).toBe(
+      ErrorCode.Unknown,
+    );
+  });
+
   test.each([
     [ErrorCode.ServiceDisconnected, 'Billing service disconnected'],
     [ErrorCode.BillingUnavailable, 'Billing is unavailable'],

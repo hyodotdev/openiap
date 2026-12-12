@@ -137,6 +137,29 @@ public class PurchaseFlowVectorTests
     }
 
     [Theory]
+    [InlineData("stripe")]
+    [InlineData("paddle")]
+    [InlineData("microsoft")]
+    public void IapkitRefusesWebAndWindowsStores(string store)
+    {
+        var item = ToPurchase(new JsonObject
+        {
+            ["id"] = "tx",
+            ["productId"] = "premium",
+            ["purchaseState"] = "purchased",
+            ["purchaseToken"] = "token",
+            ["store"] = store,
+            ["storeId"] = store,
+        });
+
+        var error = Assert.Throws<OpenIapException>(
+            () => IapkitConfirmationImplementation.ToVerificationProps(item, new IapkitConfirmationOptions()));
+
+        Assert.Equal(ErrorCode.FeatureNotSupported, error.Error.Code);
+        Assert.Contains("@hyodotdev/openiap-web", error.Message);
+    }
+
+    [Theory]
     [MemberData(nameof(DeviceCases))]
     public async Task Device(string name)
     {

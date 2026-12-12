@@ -53,6 +53,33 @@ const community = () => ({
 
 test("the official registry matches the existing capability matrix", () =>
   validateStoreRegistry(registry()));
+test("a Windows or web entry registers an id and a monorepo package, nothing else", () => {
+  for (const id of ["microsoft", "stripe", "paddle"])
+    for (const mutate of [
+      (store) => {
+        store.tier = "community";
+      },
+      (store) => {
+        store.capabilities = ["pendingPurchases"];
+      },
+      (store) => {
+        store.aliases = [`${id}alias`];
+      },
+      (store) => {
+        store.coordinates = "dev.example:provider:1.0.0";
+      },
+      (store) => {
+        store.coordinates.path = "packages/google";
+      },
+      (store) => {
+        store.latestReport = { url: "https://example.com/report" };
+      },
+    ]) {
+      const data = registry();
+      mutate(data.stores.find((store) => store.id === id));
+      assert.throws(() => validateStoreRegistry(data), /Invalid unprofiled/);
+    }
+});
 test("only official Play maps to a different Commerce store key", () => {
   const data = registry();
   data.stores.push({ ...community(), commerceStore: "google" });

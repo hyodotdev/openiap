@@ -290,7 +290,7 @@ describe('generated compatibility', () => {
     );
 
     expect(duplicateBlocks).toEqual([]);
-    expect(typescript).not.toContain('Scheduled for removal in client protocol 3.0.');
+    expect(typescript).not.toContain('Scheduled for removal in client protocol 2.0.');
   });
 
   it('keeps generated TypeScript aliases separated by one blank line', () => {
@@ -307,11 +307,11 @@ describe('generated compatibility', () => {
     expect(gdscript).not.toContain('Legacy nullable compatibility field.');
   });
 
-  it('contains no scheduled OpenIAP 3 deprecation guidance in generated languages', () => {
+  it('contains no client protocol 2.0 removal guidance in generated languages', () => {
     const generatedFiles = ['types.ts', 'Types.swift', 'Types.kt', 'types.dart', 'types.gd', 'Types.cs'];
     for (const file of generatedFiles) {
       const source = generated(file);
-      expect(source).not.toContain('Scheduled for removal in client protocol 3.0.');
+      expect(source).not.toContain('Scheduled for removal in client protocol 2.0.');
     }
   });
 
@@ -539,6 +539,13 @@ export interface WrongOwner {
     expect(iapkitProps).toContain(`        includeClientPayload: Boolean? = null,
         horizon: RequestVerifyPurchaseWithIapkitHorizonProps?,
     ) : this(`);
+    // Client Protocol 2.0.0 adds the direct stores in a third constructor.
+    expect(iapkitProps).toContain(`        horizon: RequestVerifyPurchaseWithIapkitHorizonProps? = null,
+        stripe: RequestVerifyPurchaseWithIapkitStripeProps? = null,
+        paddle: RequestVerifyPurchaseWithIapkitPaddleProps? = null,
+        microsoft: RequestVerifyPurchaseWithIapkitMicrosoftProps?,
+    ) : this(`);
+    expect(iapkitPropsPrimary).not.toContain('stripe');
     expect(iapkitResult).toContain('private set');
     expect(iapkitAmazonProps).toContain('private set');
     expect(iapkitProps).toContain('private set');

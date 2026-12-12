@@ -1,7 +1,7 @@
 # OpenIAP Project Context
 
 > **Auto-generated shared context for AI assistants**
-> Last updated: 2026-11-29T03:26:03.082Z
+> Last updated: 2026-12-07T07:49:35.421Z
 >
 > Canonical file: `knowledge/_agent-context/context.md`
 
@@ -293,7 +293,10 @@ openiap/
 │   ├── google/        # Android library (Kotlin)
 │   ├── apple/         # iOS/macOS library (Swift)
 │   ├── kit/           # Purchase validation + entitlement infrastructure (Fly.io app)
-│   └── mcp-server/    # IAPKit MCP server (hosted at kit.openiap.dev/mcp)
+│   ├── mcp-server/    # IAPKit MCP server (hosted at kit.openiap.dev/mcp)
+│   ├── web/           # Experimental hosted-checkout client + server for web and desktop (private)
+│   ├── win/           # Experimental Microsoft Store adapter + Windows example app (private)
+│   └── linux/         # Experimental Linux example app (private)
 ├── specs/             # Publishable specifications; never deployed services
 │   ├── client/             # Client GraphQL contract + multiplatform code generation
 │   └── commerce-protocol/  # Vendor-neutral server-side commerce contract
@@ -356,17 +359,24 @@ naming the Objective-C factory class. A missing Apple key uses the App Store
 factory; any other invalid selection fails with a developer error, never a
 fallback.
 
-`IapStore` is frozen: no new cases. Every purchase and verification result
-carries a required `storeId`. Official ids are `apple`, `play`, `horizon`,
-and `amazon` (Play keeps the `google` enum wire value). A new external store
-uses `unknown` with its own stable id; a provider serving an existing store
-reports that store's canonical id and legacy value.
+`IapStore` has a case for each store this repository ships. Every purchase
+and verification result carries a required `storeId`, and a case always pairs
+with its own id: `apple`, `play`, `horizon`, `amazon`, `microsoft`, `stripe`,
+and `paddle` (Play keeps the `google` enum wire value). A store shipped
+outside this repository uses `unknown` with its own stable id, which cannot be
+one of those; a provider serving an existing store reports that store's
+canonical id and enum value. A new case is a public contract change and a new
+enum value, so openiap-apple and openiap-google release it as a major.
 
 Registration is optional. `specs/client/src/store-registry.json` owns ids,
 aliases, tiers, maintainers, repositories, coordinates, and latest conformance
 reports. `experimental` entries have at least one platform binding without a
 passing report; `community` entries carry a passing report for every platform
-binding; `official` entries live in this monorepo. Provider conformance suites
+binding; `official` entries live in this monorepo. Windows and web bindings
+have no conformance profile yet, so `microsoft`, `stripe`, and `paddle`
+register an id and a monorepo package path only and stay `experimental`, and
+the capability matrix lists the three stores in `UNPROFILED_STORES`.
+Provider conformance suites
 (`packages/conformance`: Kotlin `ProviderConformanceSuite`, Swift
 `ProviderConformanceSuite`) assert the provider profile behaviors while the JS
 runner covers the client behaviors; a report passes only when every required
@@ -5974,7 +5984,7 @@ try await ExternalPurchaseLink.open(url: externalURL)
 > calls `canPresentExternalPurchaseNoticeIOS`,
 > `isEligibleForExternalPurchaseCustomLinkIOS`,
 > `presentExternalPurchaseNoticeSheetIOS` and `presentExternalPurchaseLinkIOS`
-> are deprecated until client protocol 2.0.0.
+> are deprecated until client protocol 3.0.0.
 
 
 ---

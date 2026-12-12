@@ -204,7 +204,7 @@ public class RecordJsonTests
     [Fact]
     public void Product_Union_RejectsUnknownDiscriminator()
     {
-        const string json = """{"__typename":"ProductWindows","id":"x"}""";
+        const string json = """{"__typename":"ProductTizen","id":"x"}""";
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Product>(json, Options));
     }
 

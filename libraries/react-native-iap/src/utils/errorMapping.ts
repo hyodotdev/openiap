@@ -36,7 +36,7 @@ export interface PurchaseError extends Error {
   platform?: IapPlatform;
 }
 
-/** @deprecated No store reports it. Scheduled for removal in client protocol 2.0.0. */
+/** @deprecated No store reports it. Scheduled for removal in client protocol 3.0.0. */
 export const DUPLICATE_PURCHASE_CODE = ErrorCode.DuplicatePurchase;
 
 const OPENIAP_ERROR_CODES: ReadonlySet<string> = new Set(
@@ -91,10 +91,12 @@ export const normalizeErrorCodeFromNative = (code: unknown): ErrorCode => {
     : ErrorCode.Unknown;
 };
 
-const normalizePlatform = (platform: IapPlatform): 'ios' | 'android' =>
-  typeof platform === 'string' && platform.toLowerCase() === 'ios'
-    ? 'ios'
+const normalizePlatform = (platform: IapPlatform): IapPlatform => {
+  const value = typeof platform === 'string' ? platform.toLowerCase() : '';
+  return value === 'ios' || value === 'web' || value === 'windows'
+    ? value
     : 'android';
+};
 
 const ERROR_CODE_MAP = Object.fromEntries(
   Object.values(ErrorCode).map((code) => [code, code]),
@@ -207,7 +209,7 @@ export function isUserCancelledError(error: unknown): boolean {
   return extractCode(error) === ErrorCode.UserCancelled;
 }
 
-/** @deprecated No store reports it. Scheduled for removal in client protocol 2.0.0. */
+/** @deprecated No store reports it. Scheduled for removal in client protocol 3.0.0. */
 export function isDuplicatePurchaseError(error: unknown): boolean {
   return extractCode(error) === DUPLICATE_PURCHASE_CODE;
 }

@@ -137,6 +137,9 @@ static func to_iapkit_verification_props(purchase: Dictionary, options: Dictiona
 	if store == "horizon":
 		iapkit["horizon"] = {"sku": purchase.productId}
 		return {"provider": "iapkit", "iapkit": iapkit}
+	# This SDK has no transport for web and Windows store evidence.
+	if store in ["stripe", "paddle", "microsoft"]:
+		return Failure.new("feature-not-supported: confirm_with_iapkit does not verify %s purchases; verify them with @hyodotdev/openiap-web or from your server with IAPKit" % store)
 	if store not in ["apple", "google", "amazon"]:
 		return Failure.new("IAPKit cannot verify store %s" % purchase.get("store"))
 	var token = purchase.get("purchaseToken")

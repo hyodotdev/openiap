@@ -180,6 +180,8 @@ export interface KitResendResponse {
 }
 
 type KitStore = "apple" | "google" | "horizon" | "amazon";
+// Purchases and their issues can also come from the verify-only direct stores.
+type KitPurchaseStore = KitStore | "stripe" | "paddle" | "microsoft";
 type KitSubscriptionState =
   | "Active"
   | "InGracePeriod"
@@ -252,7 +254,7 @@ export type KitPurchaseIssueCause = (typeof KIT_PURCHASE_ISSUE_CAUSES)[number];
 export interface KitPurchaseIssue {
   _id: string;
   cause: KitPurchaseIssueCause;
-  store: KitStore;
+  store: KitPurchaseStore;
   /** Present only on a row about one purchase; a shared row matches none. */
   fingerprint?: string;
   productId?: string;
@@ -274,7 +276,7 @@ export interface KitPurchaseIssuesResponse {
 
 export type KitPurchaseIssuesParams = {
   cause?: KitPurchaseIssueCause;
-  store?: KitStore;
+  store?: KitPurchaseStore;
   productId?: string;
   appUserId?: string;
   /** Epoch ms; bounds lastSeenAt, inclusive. */
@@ -289,7 +291,7 @@ export type KitTimelineItem =
       kind: "purchase";
       id: string;
       at: number;
-      store: KitStore;
+      store: KitPurchaseStore;
       productId?: string;
       state: string;
       isValid: boolean;
@@ -316,7 +318,7 @@ export type KitTimelineItem =
       kind: "issue";
       id: string;
       at: number;
-      store: KitStore;
+      store: KitPurchaseStore;
       cause: KitPurchaseIssueCause;
       productId?: string;
       count: number;

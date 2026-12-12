@@ -1,0 +1,497 @@
+# Web purchase adapter (experimental)
+
+This package shows OpenIAP selling consumables, non-consumables, and
+subscriptions outside the mobile stores through hosted checkout: on the web,
+and in a directly distributed desktop app. It is not published yet;
+[`DESIGN.md`](DESIGN.md) has the target structure and the release stages. The
+catalog uses the product ids of the framework example apps
+(`dev.hyo.martie.10bulbs`, `30bulbs`, `certified`, `premium`, `premium_year`),
+and the screens follow
+[`libraries/expo-iap/example`](../../libraries/expo-iap/example). The
+[Web and desktop guide](https://openiap.dev/docs/guides/web-desktop) is the
+short version of this file for an app developer.
+
+The package has three parts:
+
+- **The client** ([`src/index.ts`](src/index.ts)): `HostedCheckoutClient` and
+  its types. It runs in a browser and in Node, and its only dependency is the
+  Client Protocol's types.
+- **The server** ([`src/server/index.ts`](src/server/index.ts), imported as
+  `@hyodotdev/openiap-web/server`): `CheckoutServer`, the Stripe and Paddle
+  providers, and the ledger store interface. Node only. The app supplies the
+  catalog, the `authenticate` hook that names the account, and where the
+  ledger is stored.
+- **The examples**: the server's entry point
+  ([`src/server/main.ts`](src/server/main.ts)), the web example page
+  (`src/clients/web`), and a Node desktop client (`src/clients/desktop`). They
+  stay in the repository and are not shipped.
+
+`bun run build:package` builds the client and the server into `dist/`, the
+only directory the npm package ships.
+
+The desktop platforms have their own packages, each with an example app that
+wraps this package's page in a Tauri window:
+
+- [`packages/win`](../win): the Microsoft Store adapter (Rust) and the Windows
+  example app
+- [`packages/linux`](../linux): the Linux example app
+
+Products, purchases, subscriptions, and error codes are Client Protocol types:
+`ProductWeb`, `ProductSubscriptionWeb`, `PurchaseWeb`, `ActiveSubscription`
+with its `*Web` fields, and `ErrorCode` values. The schema change that adds
+them is in [`specs/client/src/type-web.graphql`](../../specs/client/src/type-web.graphql)
+and is not released yet. The example page maps the Microsoft Store's add-ons
+and licenses onto the Windows types from
+[`type-windows.graphql`](../../specs/client/src/type-windows.graphql) in
+[`src/clients/web/store-view.ts`](src/clients/web/store-view.ts).
+[`CONTRACT.md`](CONTRACT.md) is the HTTP contract
+between the client and a server. What stays this package's own is in
+[`src/core/types.ts`](src/core/types.ts): the purchase attempt and the adapter
+descriptor. The server returns the Commerce Protocol `EntitlementsResult`
+shape unchanged.
+
+## What was verified, and how
+
+Every purchase test runs against a real Stripe sandbox in test mode, the way
+the iOS and Android examples run against the store sandboxes. There is no
+simulated checkout page. The server also has a Paddle Billing provider
+(`PROVIDER=paddle`, sandbox only). It has unit tests with a fake `fetch` and
+has not been run against a Paddle sandbox; every row below is Stripe.
+
+| Channel                 | Status                                                                | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web                     | Ran (Stripe sandbox) before the 2026-12-09 UI changes; re-run pending | `bun run e2e` on Windows (Chrome): a non-consumable 4242 payment is verified, finished, and survives a reload; a consumable is consumed on finish and sells again; a subscription subscribes, upgrades now with proration, schedules a downgrade for the renewal, cancels at period end, reactivates, and opens the billing portal; Renew Now runs a renewal that Stripe bills, a scheduled downgrade taking effect, and a cancelled subscription ending; declined, cancelled, unpaid-success-URL, replayed-event, and forged-signature cases grant nothing extra; a refunded non-consumable is revoked and sells again, a disputed payment is revoked, and refunding a subscription's latest invoice ends it at Stripe and in the ledger |
+| Windows direct download | Ran (Stripe sandbox) before the 2026-12-09 UI changes; re-run pending | `bun run e2e` runs the desktop client as an OS process (non-consumable; subscription with upgrade, downgrade, cancel, reactivate) and the [Windows example app](../win/Example) (non-consumable with restart; subscription with upgrade)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Linux direct download   | Ran (Stripe sandbox) before the 2026-12-09 UI changes; re-run pending | Ubuntu 24.04 (WSL2): the [Linux example app](../linux/Example) bought a non-consumable and a consumable through `xdg-open` checkout and the loopback return, then subscribed, upgraded, scheduled a downgrade, and renewed onto it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+
+## Tests
+
+| Suite                                      | Covers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Runs in                                |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `e2e/web.spec.ts`                          | Stripe sandbox in a browser: flow menu and product details, non-consumable with reload, consumable bought twice, the full subscription flow, renewals with Renew Now, declined card, leaving checkout cancels the attempt, success URL without payment, replayed event, forged signature                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | `bun run e2e` (needs the sandbox keys) |
+| `e2e/refund.spec.ts`                       | Stripe sandbox: a refund made through Stripe's API revokes a non-consumable, which can then be bought again; a payment with Stripe's disputed test card is revoked; refunding a subscription's latest invoice cancels it at Stripe and revokes it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `bun run e2e` (needs the sandbox keys) |
+| `e2e/desktop.spec.ts`                      | Stripe sandbox with the desktop client as an OS process: pay, loopback wake, restarted process re-reads the purchase; subscribe, upgrade, downgrade, cancel, reactivate; leaving checkout makes the process cancel the attempt                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | `bun run e2e` (needs the sandbox keys) |
+| `e2e/win-example.spec.ts`                  | Stripe sandbox through the [Windows example app](../win/Example), which needs the page exported before it builds: run `bun run example` in `packages/win` once, or `node scripts/export-page.ts ../win/Example/dist` here and then `cargo build --manifest-path ../win/Example/Cargo.toml`; the app's own IAPKit settings are blanked. Bridge purchase, loopback wake, restarted app re-reads it; a checkout the buyer left is cancelled from the window; subscribe and upgrade; skipped without the build                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | `bun run e2e` (needs the sandbox keys) |
+| `e2e/stripe.ts`                            | Helpers for the specs above: paying on Stripe's checkout page with a test card, and Stripe API calls                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | (not a suite)                          |
+| `test/ledger.test.ts`                      | State transitions, a processing attempt returning to pending, terminal states never move, binding/amount/currency rejections against the price stored on the attempt, subscription-binding rejections, one grant per account and product, a payment taken back before it was confirmed, subscription re-reads (another account, no rewrite when unchanged, the purchase following the plan, which records block a new subscription), persistence, refusing a corrupt ledger                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | `bun run test`, CI                     |
+| `test/server.test.ts`                      | Account header, a Host that does not name the server (421, so a DNS-rebound page cannot drive the development header; webhooks exempt), malformed bodies (400), non-JSON POSTs (415), the body size cap (413), the fixed 500, loopback return URLs only when allowed, idempotency key reuse, provider outage on create and on read, unconfirmed webhooks stay retryable, duplicate and overlapping confirmations, the catalog as Client Protocol web products and a provider's own currency exponent, `EntitlementsResult` and `SubscriptionStatusSnapshot` shape, the cancel route, one open checkout per product and per account's subscriptions, the price stored on the attempt, refunds and disputes revoking and a won dispute restoring with both hooks in order, a failing hook leaving the event to be retried, a payment refunded before it was confirmed, the `authenticate` hook, consumable finish, plan change moving the purchase, cancel and reactivate, a past-due subscription, other accounts refused on every subscription route, reads that change nothing, sandbox renewal, subscription webhooks, billing portal | `bun run test`, CI                     |
+| `test/client.test.ts`                      | Client backoff and wake through a delayed confirmation, transient errors, concurrent idempotent requests, cancelling an attempt, `already-owned`, `purchase-in-progress`, cross-account reads, return URLs, restart                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `bun run test`, CI                     |
+| `test/bridge-contract.test.ts`             | Every command the page invokes is registered, declared in `build.rs`, and granted in the Windows example; the same for the Linux example except `iapkit_config` and `store_*`; no example declares a command the page does not use; both shells emit every event the page listens for (`checkout-return`) and no other                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `bun run test`, CI                     |
+| `test/client-errors.test.ts`               | Bridge errors with an HRESULT, unknown bridge and server error codes as `service-error`; the client opens only an https URL, or http on a loopback host, from the server, and refuses `file:`, `javascript:`, other schemes, and plain-http hosts before opening anything                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | `bun run test`, CI                     |
+| `test/desktop-process.test.ts`             | The desktop client as an OS process: loopback wake, then a restarted process re-reads the grant; a cancelled checkout's return makes the process cancel the attempt                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `bun run test`, CI                     |
+| `test/stripe.test.ts`                      | Stripe request shape for payment and subscription sessions, session and subscription mapping, expiring a session, upgrade and scheduled downgrade requests, sandbox renewal, refusal of live keys, live events of every handled type, and live sessions, subscriptions, and payments, Stripe-Signature, subscription events, refund and dispute evidence, the latest-invoice rule for a refunded subscription, the ISK and UGX exponent                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `bun run test`, CI                     |
+| `test/paddle.test.ts`                      | Paddle request shape for one-time and recurring transactions, transaction and subscription mapping, cancelling a transaction, upgrade now and the change held for the renewal, cancel and reactivate, refund and chargeback mapping, live-key refusal, Paddle-Signature, ignored events, and a grant, a refund, and a chargeback through the server's own rules                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `bun run test`, CI                     |
+| `test/iapkit-client.test.ts`               | The page's IAPKit settings: the shell's key beats the server's `/iapkit.json`, a shell without `iapkit_config` or with empty settings falls back quietly, a secret key is refused and reported; the missing-command check; the verification methods' order and default; the grant rules (product mismatch, `isValid`, `ready-to-consume` only for a developer-managed Microsoft Store consumable, `entitled` for anything else)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `bun run test`, CI                     |
+| `test/purchase-flow.test.ts`               | Verify and finish against a fake shop: IAPKit's `feature-not-supported` skips verification but finishes, any other verification error and a failed finish leave the purchase unfinished; the purchase lock refuses a second purchase as `purchase-in-progress`; recovery skips quietly while locked; an already-owned consumable is recovered                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `bun run test`, CI                     |
+| `test/shops.test.ts`                       | The shops behind a fake `window.__TAURI__` and an in-memory `localStorage`: a Microsoft Store durable or subscription keeps the add-on's 12-character Store ID as its id right after purchase and after a restart, a consumable its tracking id; `item-unavailable` from the Store counts as fulfilled only on a retry; a checkout left while its payment is still being confirmed stays pending; a subscription's grace-period state comes from the entitlements                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `bun run test`, CI                     |
+| `test/store-view.test.ts`                  | Microsoft Store add-ons, licenses, and unfulfilled consumables as Client Protocol Windows types, the SKU suffix dropped from a license's Store ID, live licenses, the app license, and the fulfillment log that keeps a tracking id until the Store confirms                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `bun run test`, CI                     |
+| `test/iapkit-verification.test.ts`         | `verifyPurchaseWithProvider`: the Stripe, Paddle, and Microsoft request bodies, the base URL rules, IAPKit's errors, an unknown state never granting, refusing a secret key, network errors                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | `bun run test`, CI                     |
+| `test/wire.test.ts`                        | Purchases and products as wire values: the `store` for each provider, the checkout reference as `purchaseToken`, and `__typename` naming the generated type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | `bun run test`, CI                     |
+| `test/web-assets.test.ts`                  | The sample server serves every module the page's modules import                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `bun run test`, CI                     |
+| `test/run-scripts.test.ts`                 | Each run script (web, Windows, Linux) forwards exactly the webhook events the Stripe provider handles                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `bun run test`, CI                     |
+| `test/harness.ts`, `test/stub-provider.ts` | Helpers: a sample server on a free port, and the provider test double                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | (not a suite)                          |
+
+`bun run test` needs no keys or network: it checks the server's rules with a
+test double ([`test/stub-provider.ts`](test/stub-provider.ts)) that only sets
+what the provider API reports. Card checkout has no delayed settlement, so the
+delayed-confirmation path is covered there rather than in the sandbox.
+
+## Capabilities by channel
+
+| Capability           | Web                                                         | Desktop direct (Windows, Linux)       | Microsoft Store                                                                                               |
+| -------------------- | ----------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Billing route        | direct (no store on this channel)                           | direct (no store on this channel)     | store                                                                                                         |
+| Payment UI           | Hosted checkout in the page                                 | Hosted checkout in the system browser | Store purchase sheet                                                                                          |
+| Non-consumable       | supported                                                   | supported                             | supported (durable add-on)                                                                                    |
+| Consumable           | supported (consumed on finish)                              | supported (consumed on finish)        | supported (fulfilled on finish)                                                                               |
+| Subscription         | supported                                                   | supported                             | supported (subscription add-on)                                                                               |
+| Plan change          | upgrade now, downgrade at renewal                           | upgrade now, downgrade at renewal     | unsupported: each plan is a separate Store subscription; cancel the other one on the Microsoft account page   |
+| Manage subscription  | Stripe billing portal                                       | Stripe billing portal                 | account.microsoft.com/services                                                                                |
+| Offer code           | unsupported                                                 | unsupported                           | unsupported: codes are redeemed in the Store (microsoft.com/redeem)                                           |
+| Alternative billing  | not applicable                                              | not applicable                        | unsupported                                                                                                   |
+| App ownership        | unsupported                                                 | unsupported                           | Store app license: Licensed and Trial are `licensed` (a trial says so in the reason); Unknown when unpackaged |
+| Restore              | server re-query                                             | server re-query                       | Store ownership, not an app-account grant                                                                     |
+| Unfinished purchases | server's unfinished purchases, finished on open and Restore | same as web                           | `store_unfulfilled` consumables, fulfilled with a tracking id kept until the Store confirms                   |
+| Client receipt       | none                                                        | none                                  | none (the Store has no client receipt API)                                                                    |
+
+The billing route says who takes the payment. A channel with a store uses
+`store`; a channel with no store uses `direct`, the app's own checkout, behind
+the same calls. Alternative billing is a store's approved outside payment, so
+only a `store` route can offer it.
+
+The hosted-checkout columns hold for both providers of the sample server,
+except where Paddle works differently:
+
+| Capability            | Stripe                                        | Paddle                                                                                                                                          |
+| --------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Checkout page         | Stripe-hosted                                 | the server's `/paddle/checkout` page, which opens Paddle's overlay with Paddle.js                                                               |
+| Downgrade at renewal  | a subscription schedule                       | no scheduled plan change exists: the plan is replaced now with `do_not_bill` and the paid-through date kept; refused next to a scheduled cancel |
+| Cancel at period end  | drops a scheduled downgrade                   | undoes a waiting downgrade: the current plan comes back and ends at the period end                                                              |
+| Manage subscription   | Stripe billing portal, returns to `returnUrl` | Paddle customer portal, no return URL                                                                                                           |
+| Refund                | a fully refunded charge                       | an approved `full` refund adjustment; the sandbox approves refunds about ten minutes after they are made                                        |
+| Dispute               | open or lost dispute, inquiries included      | a `chargeback` or `chargeback_warning` adjustment that is not `reversed` and not answered by an approved `chargeback_reverse`                   |
+| Renew Now             | `SANDBOX_RENEWAL=1`                           | unsupported: the sandbox has no test clock, and a billing date cannot move closer than 30 minutes                                               |
+| Open checkout expiry  | the session expires after a day               | a transaction stays open until it is paid or cancelled                                                                                          |
+| Cancelling an attempt | expires the Checkout Session                  | sets the transaction's `status` to `canceled`                                                                                                   |
+
+The samples show the same flow menu as every framework example app (All
+Products, Purchase, Subscription Flow, Available Purchases, Offer Code
+Redemption, Alternative Billing, App Ownership). An unsupported flow opens and
+says why, using the adapter's capability descriptor
+([`src/core/example-flows.ts`](src/core/example-flows.ts)).
+
+## How a hosted-checkout purchase is trusted
+
+1. The client asks the server for a purchase attempt. The server binds the
+   attempt to the app account and the product, and creates the provider
+   session with that binding in its metadata.
+2. The client opens the checkout URL: the page itself on web, the system
+   browser on desktop.
+3. Only the server grants, and only after the provider confirms: a signed
+   webhook, or the server reading the session from the provider's API. Both
+   paths go through one function (`Ledger.confirm`), which checks the attempt,
+   account, and product, and the amount and currency against the price stored
+   on the attempt when it was created, so overlapping confirmations grant
+   once.
+4. The browser's return (success URL, loopback, focus) only tells the client to
+   re-query. The client polls with backoff; there is no SSE, WebSocket,
+   long-poll, or webhook to the client. A return from a cancelled checkout
+   makes the client ask the server to cancel the attempt
+   (`POST /v1/purchase-attempts/:id/cancel`); the server closes the checkout
+   at the provider and answers with what the provider reports, so a checkout
+   that was paid after all is granted.
+5. Restarting the app or the server re-reads the grant from the server's ledger
+   (`DATA_DIR/ledger.json`).
+6. The client then finishes the verified purchase
+   (`POST /v1/purchases/:id/finish`): a consumable is consumed and leaves the
+   available purchases, anything else is acknowledged. Finishing is
+   idempotent, and an unfinished purchase stays in `GET /v1/purchases`, so the
+   example page finishes any it finds when a purchase screen or Available
+   Purchases opens, and on Restore.
+
+A payment the server refuses to grant (an amount, currency, or subscription
+that does not match the attempt) ends the attempt `failed`, and the server logs
+`REFUND NEEDED` with the session, because the provider still holds the money.
+An attempt whose payment is still `processing` seven days after it was created
+ends `failed`.
+
+Subscriptions follow the same path; the paid session also carries the
+subscription, whose metadata names the account and plan. After that, Stripe's
+`customer.subscription.*`, `invoice.*`, and `subscription_schedule.*` events
+only tell the server which subscription to re-read, and only a subscription
+this server sold is updated. A higher tier switches now with
+`proration_behavior=always_invoice`; a lower tier is a subscription schedule
+that starts at the period end. Cancelling sets `cancel_at_period_end` (and
+drops a scheduled change, as Stripe requires), and access lasts until
+`expiresAt`. `GET /v1/entitlements` returns Commerce Protocol
+`SubscriptionStatusSnapshot`s; `GET /v1/subscriptions` returns Client Protocol
+`ActiveSubscription`s, whose `*Web` fields carry the expiry, renewal, scheduled
+plan, and environment.
+
+A refund or a dispute takes a purchase back. The provider's event only names
+what to re-read; the server reads the payment from the provider's API and
+applies what it finds:
+
+- A full refund revokes the purchase for good. A refunded non-consumable can
+  be bought again.
+- An open or lost dispute revokes it; a dispute the seller wins restores a
+  one-time purchase.
+- A subscription whose latest invoice was refunded or disputed is cancelled at
+  the provider first, then revoked. A refund of an earlier invoice changes
+  nothing.
+- A refund or dispute that arrives before the server confirmed the payment is
+  remembered, and the attempt then ends `failed` instead of granting.
+- `onPurchaseRevoked` tells the app to take back what it already handed out
+  for a one-time purchase, such as consumed credit, and `onPurchaseRestored`
+  tells it to hand that back when a dispute is won. The server awaits the hook
+  before it records the change. If the hook throws, the webhook answers `502`,
+  nothing is recorded, and the provider delivers the event again. A hook can
+  therefore run more than once for one change, so **both hooks must be
+  idempotent**. A disputed purchase that is then refunded stays revoked and
+  calls no hook a second time.
+
+An account has one open checkout per product, and one across all subscription
+plans. A second request for the same product returns the open attempt; a
+request for another plan closes the open checkout first. A subscription that
+is past due, unpaid, or paused still counts as the account's subscription: it
+blocks a second one (`already-owned`, with a message naming its state and
+pointing to the management page), and the account can still turn off its
+renewal or open the management page.
+
+A past-due subscription, whose renewal payment the provider still retries, is
+in a grace period: it keeps access until the period it already moved to ends,
+and `GET /v1/entitlements` reports its state as `InGracePeriod`; the example's
+Subscription Flow then shows a billing-issue note. Unpaid (`InBillingRetry`),
+paused (`Paused`), and incomplete (`Unknown`) subscriptions do not entitle.
+
+The server does not know who the user is. The app passes an `authenticate`
+hook that turns the request's headers into an account id from its own session;
+the client sends those headers through its `headers` option. The examples use
+`devAccountHeader`, which trusts an `x-openiap-account` header and is for
+local development only. Every account `POST` must be
+`content-type: application/json`, which a cross-site form cannot send, so a
+cookie session is not open to forged requests.
+
+A return URL must be the server's own origin. `allowLoopbackReturn: true` also
+accepts `http` loopback addresses; a desktop app that listens on `127.0.0.1`
+needs it, and the example server turns it on for the desktop client and the
+Windows and Linux example apps. A server that only serves a web page should
+leave it off.
+
+The ledger is kept behind `LedgerStore` (`load`, `save`). `fileLedgerStore`
+writes one JSON file and suits one server process; several instances need a
+store with its own locking.
+
+## Run it
+
+Requires Bun 1.3.13 (installs), Node 22.18+ (runs the TypeScript directly),
+and the [Stripe CLI](https://docs.stripe.com/stripe-cli).
+
+### 1. Stripe sandbox
+
+Test mode only: the adapter refuses live keys and live events.
+
+```sh
+stripe sandbox create --from-git --non-interactive --project-name openiap-poc
+stripe listen --print-secret --project-name openiap-poc
+```
+
+Put the sandbox's secret key and the `whsec_` secret in
+`packages/web/.env.local` (gitignored; see
+[`.env.example`](.env.example)). Never run `stripe sandbox claim` for this
+test. The Windows and Linux example apps use this file too.
+
+### 1b. Paddle sandbox instead of Stripe
+
+Sandbox only: the adapter calls `sandbox-api.paddle.com` and refuses live and
+legacy API keys. Not yet run against a real sandbox. In the
+[sandbox dashboard](https://sandbox-vendors.paddle.com/):
+
+1. **Checkout > Checkout configuration > Default payment link**: set any URL
+   of your own. Paddle refuses to create transactions without one; the sample
+   does not use it, because it sends the buyer to its own
+   `PUBLIC_URL/paddle/checkout` page.
+2. **My account > Settings > Authentication**: create an API key with
+   `transaction.read`, `transaction.write`, `subscription.read`,
+   `subscription.write`, `adjustment.read`, and
+   `customer_portal_session.write`, and a client-side token.
+3. **Events > Notifications > New destination**: a webhook for
+   `<public URL of the server>/v1/webhooks/paddle` (Paddle must reach it, so
+   `localhost` needs a tunnel) with `transaction.paid`,
+   `transaction.completed`, `transaction.payment_failed`,
+   `transaction.past_due`, `transaction.canceled`, every `subscription.*`
+   event, `adjustment.created`, and `adjustment.updated`. Copy its secret key.
+
+Set `PROVIDER=paddle`, `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, and
+`PADDLE_CLIENT_TOKEN` in `.env.local`, then `bun run server`. The products
+need no setup: every transaction carries its price inline. Pay with
+`4242 4242 4242 4242`; `4000 0000 0000 0002` is declined. `bun run e2e` and
+the run scripts are Stripe only.
+
+### 2. Tests
+
+```sh
+bun install
+cd packages/web
+bun run test                  # server rules, no keys or network
+PW_CHANNEL=msedge bun run e2e # Stripe sandbox, web + desktop; omit PW_CHANNEL after `bunx playwright install chromium`
+```
+
+`bun run e2e` starts `stripe listen` and the server itself, so stop any you
+started by hand first.
+
+### 3. Try it by hand
+
+`scripts/run-example.ps1` (Windows) or `scripts/run-example.sh` (macOS, Linux)
+starts `stripe listen` and the server, opens the page in the default browser,
+and stops both on Ctrl+C; VS Code runs it as "🌐 Web: Example". Both use the
+`openiap-poc` Stripe project unless the environment's `STRIPE_PROJECT_NAME`
+names another; `bun run e2e` also reads it from `.env.local`. Or by hand:
+
+```sh
+stripe listen --project-name openiap-poc --forward-to localhost:8787/v1/webhooks/stripe
+bun run server                                         # http://localhost:8787, reads .env.local
+# web:     open http://localhost:8787/?account=dev-account
+# desktop: node src/clients/desktop/main.ts            (prints the flow menu)
+node src/clients/desktop/main.ts purchase-flow         # opens the system browser (--product dev.hyo.martie.10bulbs, ...)
+node src/clients/desktop/main.ts available-purchases   # re-query, e.g. after a restart
+node src/clients/desktop/main.ts subscription-flow subscribe --product dev.hyo.martie.premium
+node src/clients/desktop/main.ts subscription-flow change --product dev.hyo.martie.premium_year
+node src/clients/desktop/main.ts subscription-flow cancel   # also: reactivate, manage, status
+```
+
+Pay with card `4242 4242 4242 4242`, any future expiry, and any CVC;
+`4000 0000 0000 0002` is declined. The desktop client opens the browser with
+`rundll32` on Windows, `open` on macOS, and `xdg-open` on Linux; pass
+`--open print` to print the URL instead. The client opens only an `https` URL,
+or `http` on `localhost`, `127.0.0.1`, or `[::1]` (the sample server's own
+Paddle checkout page), so a server cannot make the app run a file or a script.
+
+The sample server answers only requests whose `Host` is `PUBLIC_URL`'s host or
+`localhost`, `127.0.0.1`, or `[::1]` with its own port, and refuses anything
+else with `421`: a page that rebinds its own name to `127.0.0.1` cannot use the
+development account header. Webhooks are exempt, since they are signed and may
+arrive through a tunnel. Set `PUBLIC_URL` to the address you open the server
+at when it is not one of those.
+
+Observed with a claimable sandbox: its `rkcs_test_` restricted key could create
+Checkout Sessions and read them with `expand[]=payment_intent`, and Adaptive
+Pricing showed KRW while the session still reported `amount_total` in USD.
+
+## Where IAPKit fits
+
+This package's server depends on nothing in `packages/kit`; IAPKit is one
+verification service among peers. Its `externalCheckouts` covers these server
+roles:
+
+- verifying Stripe's signature (`t=`, `v1`, five-minute tolerance), then
+  re-reading the PaymentIntent from Stripe before applying anything;
+- deduplicating by event id, idempotency key, order id, and payment
+  reference;
+- binding a payment to `orderId`, `userId`, and `productId` metadata,
+  checking amount and currency, and granting once in one transaction;
+- refunds and disputes;
+- a checkout with no store (unreleased change in this branch): the request
+  leaves out `reporting` and names the Stripe integration with
+  `integrationId`, and IAPKit verifies and grants without queuing an Apple or
+  Google report (`reportingStatus: "not_required"`).
+
+These stay with the developer's own server, by IAPKit's design:
+
+- creating Checkout Sessions and return URLs: IAPKit accepts a finished
+  payment (`pi_`/`in_` references), not a checkout to open;
+- the end user's reads: every IAPKit read needs the project's secret key, so
+  the client polls the developer's server, which can ask IAPKit;
+- any provider other than Stripe.
+
+So an app can run this package's server alone, or keep its checkout routes and
+hand verification and entitlements to IAPKit.
+
+### Verifying from the app (unreleased)
+
+The client also exports `verifyPurchaseWithProvider`, the same call the
+native SDKs make: it posts one purchase to IAPKit's `/v1/purchase/verify` with
+a publishable key and returns `RequestVerifyPurchaseWithIapkitResult`.
+
+| Purchase               | Payload                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------ |
+| Stripe hosted checkout | `stripe: { checkoutSessionId }`, the `cs_…` id the server returns as `purchaseToken` |
+| Paddle hosted checkout | `paddle: { transactionId }`, the `txn_…` id the server returns as `purchaseToken`    |
+| Microsoft Store add-on | `microsoft: { productId, storeProductId, collectionsKey, purchaseKey }`              |
+
+The server's `PurchaseWeb.purchaseToken` is the attempt's checkout reference.
+For the Microsoft Store, the page asks IAPKit for service tickets
+(`/v1/microsoft/service-tickets`), and the Windows example turns them into the
+signed-in account's Store ID keys (`store_id_keys`). IAPKit needs the store's
+credentials in its deployment (`IAPKIT_DIRECT_STORES_CONFIG`; see the
+[IAPKit README](../kit/README.md#hosted-checkout-and-microsoft-store)) and
+answers browsers on these two routes (CORS, any origin, no credentials).
+
+The example page has the framework examples' **Receipt verification**
+setting: **Local (IAPKit)**, **IAPKit**, or **None (Skip)**. Above it, a
+**Purchase confirmation** note says who confirms the purchase: on the hosted
+channels the sample server already does (**Your app backend**), and the page
+has an **App account** field that switches the development account (the
+`?account=` parameter); the Store build has no app backend, so receipt
+verification is its only check. The Windows example reads
+`OPENIAP_IAPKIT_API_KEY` and `OPENIAP_IAPKIT_BASE_URL`; when it has no key (or
+the shell has no `iapkit_config`, as on Linux), the page reads the server's
+`/iapkit.json`, which serves `IAPKIT_API_KEY` (a publishable key; the server
+and the page both refuse `openiap-kit_sk_`) and `IAPKIT_BASE_URL`. A shell
+that refuses the command is reported in the screen's activity log rather than
+turning verification off silently. With a hosted checkout the server still
+confirms the payment first, and IAPKit checks it again; with the Microsoft
+Store, IAPKit is the only verification. A purchase IAPKit does not verify
+stays unfinished, and its row in Available Purchases has a **Finish** action
+that retries it. IAPKit reports `ready-to-consume` only for developer-managed
+consumables, so a Store-managed consumable skips IAPKit with a note and is
+fulfilled.
+
+## Reuse in Exact
+
+These parts carry over unchanged:
+
+- The web client is plain browser JavaScript once types are stripped.
+- `src/core/hosted-checkout-client.ts` (fetch, backoff) can back an Exact web
+  module, as `packages/in-app-browser/web` does.
+
+`@exact/purchases` lists `web` as unsupported. The Windows side is in
+[`packages/win`](../win/README.md#reuse-in-exact).
+
+## Not covered
+
+- Partial refunds: only a full refund revokes
+- The app's sign-in: the server takes an `authenticate` hook, and the examples
+  use the development header
+- A ledger store for more than one server process
+- Paddle against a real sandbox: the provider has unit tests only
+- A renewal on its real date. With `SANDBOX_RENEWAL=1` (set by the run
+  scripts and `bun run e2e`), the Subscription Flow's Renew Now moves the
+  period end to now: Stripe's own scheduler then renews, in one to several minutes,
+  and its renewal invoice is collected at once instead of an hour later, a
+  cancelled subscription ends, and a scheduled downgrade is applied by the
+  server with that renewal rather than by the schedule's own phase change.
+  Test clocks would run the real date, but a claimable sandbox's key cannot
+  use them.
+- Offers, trials, and offer codes
+- Stripe's zero-decimal currencies: its list could not be read from its
+  documentation, so `price` uses the ISO 4217 exponent except for ISK and UGX,
+  which Stripe documents as two-decimal amounts; Paddle uses ISO 4217
+- A dispute opened before the server confirmed the payment and won later: the
+  attempt has already ended `failed`, so nothing is granted
+- A subscription whose first payment was refunded before the server confirmed
+  it: the attempt fails, but the subscription is not cancelled at the provider
+- Steam
+
+<!-- sponsors:start -->
+<!-- Generated by scripts/sync-sponsors.mjs from packages/docs/sponsor-registry.json. -->
+
+## Sponsors
+
+<p align="center">
+  <a href="https://meta.com"><img src="https://openiap.dev/meta.svg" alt="Meta" height="80" align="middle"></a>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="https://developer.amazon.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://openiap.dev/sponsors/amazon-dark.webp"><img src="https://openiap.dev/sponsors/amazon.webp" alt="Amazon Developer" height="44" align="middle"></picture></a>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="https://codemagic.io/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://openiap.dev/sponsors/codemagic-dark.svg"><img src="https://openiap.dev/sponsors/codemagic.svg" alt="Codemagic" height="22" align="middle"></picture></a>
+</p>
+
+Thank you to [Meta](https://meta.com), [Amazon Developer](https://developer.amazon.com/), and [Codemagic](https://codemagic.io/) for supporting OpenIAP. [View sponsorship options](https://openiap.dev/sponsors).
+
+### In-kind support
+
+<p align="center">
+  <a href="https://claude.com/contact-sales/claude-for-oss"><picture><source media="(prefers-color-scheme: dark)" srcset="https://openiap.dev/sponsors/claude-dark.svg"><img src="https://openiap.dev/sponsors/claude.svg" alt="Claude" height="17" align="middle"></picture></a>
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="https://codemagic.io/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://openiap.dev/sponsors/codemagic-dark.svg"><img src="https://openiap.dev/sponsors/codemagic.svg" alt="Codemagic" height="19" align="middle"></picture></a>
+</p>
+
+[Claude for Open Source](https://claude.com/contact-sales/claude-for-oss) provides the Claude Ultra plan for the maintainer for 6 months.<br>[Codemagic](https://codemagic.io/) provides infrastructure support for OpenIAP.
+
+### OpenCollective
+
+We also recognize sponsors and backers through OpenCollective. The original react-native-iap collective now supports the broader OpenIAP ecosystem and is managed separately from the main sponsor program.
+
+**Sponsors:** <a href="https://opencollective.com/openiap#sponsors"><img src="https://opencollective.com/openiap/sponsors.svg?width=890&cache=20260706" alt="OpenCollective sponsors" /></a>
+
+**Backers:** <a href="https://opencollective.com/openiap#backers"><img src="https://opencollective.com/openiap/backers.svg?width=890&cache=20260706" alt="OpenCollective backers" /></a>
+
+[Become a sponsor](https://opencollective.com/openiap#sponsor) | [Become a backer](https://opencollective.com/openiap#backer)
+
+### Past supporters
+
+Supported the project before the OpenIAP sponsor program: Nami for 30 months and Courier for 1 month.
+
+<p align="center">
+  <a href="https://namiml.com"><img src="https://openiap.dev/sponsors/nami.webp" alt="Nami" height="20" align="middle"></a>
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="https://www.courier.com/?utm_source=react-native-iap&utm_campaign=osssponsors"><img src="https://openiap.dev/sponsors/courier.webp" alt="Courier" height="15" align="middle"></a>
+</p>
+
+[openiap-sponsors]: https://openiap.dev/sponsors
+[openiap-github-sponsors]: https://github.com/sponsors/hyodotdev
+[openiap-opencollective]: https://opencollective.com/openiap
+[openiap-paypal]: https://www.paypal.me/dooboolab
+[openiap-company-contact]: mailto:hyo@hyo.dev
+
+<!-- sponsors:end -->

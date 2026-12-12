@@ -1,0 +1,79 @@
+﻿import path from "node:path";
+
+import { CheckoutServer, devAccountHeader, listen } from "./app.ts";
+import { SAMPLE_CATALOG } from "./catalog.ts";
+import { fileLedgerStore } from "./ledger.ts";
+import {
+  PADDLE_CHECKOUT_PATH,
+  PaddleCheckoutProvider,
+} from "./providers/paddle.ts";
+import { StripeCheckoutProvider } from "./providers/stripe.ts";
+import { loadWebAssets } from "./web-assets.ts";
+
+const port = Number(process.env.PORT ?? 8787);
+const publicUrl = process.env.PUBLIC_URL ?? `http://localhost:${port}`;
+const dataDir = path.resolve(process.env.DATA_DIR ?? ".data");
+const assets = loadWebAssets();
+
+// PROVIDER picks the sandbox provider, Stripe unless it says paddle; keys come from .env.local or the environment.
+const providerName = process.env.PROVIDER ?? "stripe";
+if (providerName !== "stripe" && providerName !== "paddle")
+  throw new Error("PROVIDER must be stripe or paddle");
+const paddle =
+  providerName === "paddle"
+    ? new PaddleCheckoutProvider({
+        apiKey: process.env.PADDLE_API_KEY ?? "",
+        webhookSecret: process.env.PADDLE_WEBHOOK_SECRET ?? "",
+        clientToken: process.env.PADDLE_CLIENT_TOKEN ?? "",
+        checkoutUrl: new URL(PADDLE_CHECKOUT_PATH, publicUrl).href,
+        catalog: SAMPLE_CATALOG,
+      })
+    : null;
+// The page's IAPKit settings: a publishable key and, for Local (IAPKit), a local origin.
+const iapkitApiKey = process.env.IAPKIT_API_KEY?.trim() ?? "";
+if (iapkitApiKey.startsWith("openiap-kit_sk_"))
+  throw new Error(
+    "IAPKIT_API_KEY reaches the page: use an openiap-kit_pk_ key",
+  );
+assets.set("/iapkit.json", {
+  contentType: "application/json; charset=utf-8",
+  body: JSON.stringify({
+    apiKey: iapkitApiKey,
+    baseUrl: process.env.IAPKIT_BASE_URL?.trim() ?? "",
+  }),
+});
+// Paddle's checkout runs in a page of the seller's own, so the server serves one.
+if (paddle) assets.set(PADDLE_CHECKOUT_PATH, paddle.checkoutPage());
+const provider =
+  paddle ??
+  new StripeCheckoutProvider({
+    secretKey: process.env.STRIPE_SECRET_KEY ?? "",
+    webhookSecret: process.env.STRIPE_WEBHOOK_SECRET ?? "",
+    catalog: SAMPLE_CATALOG,
+    sandboxRenewal: process.env.SANDBOX_RENEWAL === "1",
+  });
+
+// The sample signs in with a development header; a deployed server passes its own `authenticate`.
+const app = new CheckoutServer({
+  publicUrl,
+  store: fileLedgerStore(dataDir),
+  catalog: SAMPLE_CATALOG,
+  provider,
+  authenticate: devAccountHeader,
+  assets,
+  // The desktop example returns to a listener on 127.0.0.1.
+  allowLoopbackReturn: true,
+  onPurchaseRevoked: (purchase) =>
+    console.log(
+      `[server] take back ${purchase.productId} from ${purchase.accountId}`,
+    ),
+  onPurchaseRestored: (purchase) =>
+    console.log(
+      `[server] give back ${purchase.productId} to ${purchase.accountId}`,
+    ),
+  log: (line) => console.log(`[server] ${line}`),
+});
+await listen(app, port, process.env.HOST ?? "127.0.0.1");
+console.log(
+  `[server] ${provider.storeId} checkout ready at ${publicUrl} (data: ${dataDir})`,
+);

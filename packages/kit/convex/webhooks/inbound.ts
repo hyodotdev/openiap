@@ -22,7 +22,7 @@ import {
   resolveOperatorAccess,
   type OperatorProjectArgs,
 } from "../projects/helpers";
-import { purchaseStoreValidator } from "../schema";
+import { notifyingStoreValidator } from "../schema";
 import { sha256Hex } from "../utils/sha256";
 
 const MAX_NOTIFICATION_PAGE_SIZE = 100;
@@ -31,7 +31,7 @@ const FINGERPRINT_LENGTH = 16;
 const inboundNotificationValidator = v.object({
   _id: v.id("webhookEvents"),
   source: v.string(),
-  store: purchaseStoreValidator,
+  store: notifyingStoreValidator,
   type: v.string(),
   environment: v.string(),
   sourceNotificationId: v.string(),

@@ -34,9 +34,19 @@ input VerifyAppOwnershipProps {
 }
 
 # Platform discriminators
+"""
+The purchase API family that produced a value.
+IOS covers every Apple platform and Android every Android store. Web is the
+app's own hosted checkout, used where the platform or channel has no store
+billing: the web, Linux, and directly distributed desktop apps. Windows is the
+Microsoft Store, for a Windows app the Store distributes.
+Web and Windows are available in Client Protocol 2.0.0.
+"""
 enum IapPlatform {
   IOS
   Android
+  Web
+  Windows
 }
 
 """
@@ -93,13 +103,19 @@ enum PurchaseVerificationProvider {
   Iapkit
 }
 
-"""Frozen legacy store discriminator. Use storeId for extensible store identity."""
+"""
+Store discriminator. A store this repository ships has a case; any other provider is Unknown with its own storeId.
+Microsoft, Stripe, and Paddle are available in Client Protocol 2.0.0.
+"""
 enum IapStore {
   Unknown
   Apple
   Google
   Horizon
   Amazon
+  Microsoft
+  Stripe
+  Paddle
 }
 
 # Common product fields
@@ -133,7 +149,7 @@ interface PurchaseCommon {
   Store where purchase was made
   """
   store: IapStore!
-  """Stable store id: apple, play, horizon, amazon, or a community provider id."""
+  """Stable store id: apple, play, horizon, amazon, microsoft, a hosted-checkout provider such as stripe or paddle, or a community provider id."""
   storeId: String!
   quantity: Int!
   purchaseState: PurchaseState!
@@ -149,9 +165,13 @@ interface PurchaseCommon {
 }
 
 # Unions for platform-specific types
-union Product = ProductAndroid | ProductIOS
-union ProductSubscription = ProductSubscriptionAndroid | ProductSubscriptionIOS
-union Purchase = PurchaseAndroid | PurchaseIOS
+union Product = ProductAndroid | ProductIOS | ProductWeb | ProductWindows
+union ProductSubscription =
+  | ProductSubscriptionAndroid
+  | ProductSubscriptionIOS
+  | ProductSubscriptionWeb
+  | ProductSubscriptionWindows
+union Purchase = PurchaseAndroid | PurchaseIOS | PurchaseWeb | PurchaseWindows
 
 # Generic result for APIs that do not return payloads
 type VoidResult {
@@ -453,12 +473,66 @@ input RequestVerifyPurchaseWithIapkitAmazonProps {
 }
 
 """
+Available in Client Protocol 2.0.0.
+Verifies a hosted-checkout purchase paid through Stripe.
+"""
+input RequestVerifyPurchaseWithIapkitStripeProps {
+  """
+  The Stripe Checkout Session id (`cs_…`) the purchase was paid in: `PurchaseWeb.purchaseToken`.
+  """
+  checkoutSessionId: String!
+}
+
+"""
+Available in Client Protocol 2.0.0.
+Verifies a hosted-checkout purchase paid through Paddle.
+"""
+input RequestVerifyPurchaseWithIapkitPaddleProps {
+  """
+  The Paddle transaction id (`txn_…`) that paid the purchase: `PurchaseWeb.purchaseToken`.
+  """
+  transactionId: String!
+}
+
+"""
+Available in Client Protocol 2.0.0.
+Verifies a Microsoft Store add-on through the Microsoft Store collection and purchase services.
+IAPKit requires `storeProductId` and `collectionsKey`, and `purchaseKey` for a subscription.
+The app makes the keys on the device: it gets service tickets from IAPKit's
+`POST /v1/microsoft/service-tickets` and turns them into keys with the Windows
+example's `store_id_keys`. IAPKit verifies durables, subscriptions, and
+developer-managed consumables, which stay `ready-to-consume` until fulfilled;
+it does not support Store-managed consumables.
+"""
+input RequestVerifyPurchaseWithIapkitMicrosoftProps {
+  """
+  The add-on's product id as set in Partner Center.
+  """
+  productId: String!
+  """
+  The add-on's 12-character Store ID, which the Store's collection and subscription services report instead of the product id. Required by IAPKit.
+  """
+  storeProductId: String
+  """
+  Microsoft Store ID key from `StoreContext.GetCustomerCollectionsIdAsync`. Required by IAPKit.
+  """
+  collectionsKey: String
+  """
+  Microsoft Store ID key from `StoreContext.GetCustomerPurchaseIdAsync`. Required by IAPKit for a subscription.
+  """
+  purchaseKey: String
+}
+
+"""
 Platform-specific verification parameters for IAPKit.
 
 - apple: Verifies via App Store (JWS token)
 - google: Verifies via Play Store (purchase token)
 - horizon: Verifies via Meta Horizon (app-scoped user ID + SKU)
 - amazon: Verifies via Amazon Appstore RVS (userId + receiptId)
+- stripe: Verifies a Stripe Checkout Session (Client Protocol 2.0.0)
+- paddle: Verifies a Paddle transaction (Client Protocol 2.0.0)
+- microsoft: Verifies a Microsoft Store add-on (Client Protocol 2.0.0)
 """
 input RequestVerifyPurchaseWithIapkitProps {
   """
@@ -496,6 +570,21 @@ input RequestVerifyPurchaseWithIapkitProps {
   Amazon Appstore verification parameters.
   """
   amazon: RequestVerifyPurchaseWithIapkitAmazonProps
+  """
+  Available in Client Protocol 2.0.0.
+  Stripe hosted-checkout verification parameters.
+  """
+  stripe: RequestVerifyPurchaseWithIapkitStripeProps
+  """
+  Available in Client Protocol 2.0.0.
+  Paddle hosted-checkout verification parameters.
+  """
+  paddle: RequestVerifyPurchaseWithIapkitPaddleProps
+  """
+  Available in Client Protocol 2.0.0.
+  Microsoft Store verification parameters.
+  """
+  microsoft: RequestVerifyPurchaseWithIapkitMicrosoftProps
 }
 
 """
@@ -562,7 +651,7 @@ type IapkitProductClientPayload {
 
 type RequestVerifyPurchaseWithIapkitResult {
   store: IapStore!
-  """Stable store id: apple, play, horizon, amazon, or a community provider id."""
+  """Stable store id: apple, play, horizon, amazon, microsoft, stripe, paddle, or a community provider id."""
   storeId: String!
   """
   Available in OpenIAP 3.2.0 / openiap-apple 3.2.0 / openiap-google 3.3.0.
@@ -651,6 +740,31 @@ type ActiveSubscription {
   pending upgrades/downgrades, and auto-renewal preferences.
   """
   renewalInfoIOS: RenewalInfoIOS
+  """
+  End of the paid period, in Unix milliseconds. Hosted checkout only.
+  Available in Client Protocol 2.0.0.
+  """
+  expirationDateWeb: Float
+  """
+  Whether the subscription renews at expirationDateWeb; false once it is set to cancel. Hosted checkout only.
+  Available in Client Protocol 2.0.0.
+  """
+  willRenewWeb: Boolean
+  """
+  Plan that replaces the current one at the next renewal; null when none is scheduled. Hosted checkout only.
+  Available in Client Protocol 2.0.0.
+  """
+  pendingProductIdWeb: String
+  """
+  Payment provider environment, such as "sandbox" or "production". Hosted checkout only.
+  Available in Client Protocol 2.0.0.
+  """
+  environmentWeb: String
+  """
+  When the Store license expires, in Unix milliseconds. Microsoft Store only.
+  Available in Client Protocol 2.0.0.
+  """
+  expirationDateWindows: Float
 }
 
 # =============================================================================

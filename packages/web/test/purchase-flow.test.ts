@@ -1,0 +1,325 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { VerificationMethod } from "../src/clients/web/iapkit.ts";
+import {
+  PurchaseFlow,
+  UNOBSERVED,
+  type Progress,
+  type StepState,
+} from "../src/clients/web/purchase-flow.ts";
+import type { Shop, ShopPurchase } from "../src/clients/web/shops.ts";
+import { CommerceError } from "../src/core/types.ts";
+
+// Verify, finish, recovery, and the purchase lock behind the example screens, against a fake Shop.
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const unused = (): Promise<never> =>
+  Promise.reject(new Error("the flow should not call this"));
+
+const BULBS: ShopPurchase = {
+  id: "pa_bulbs",
+  productId: "dev.hyo.martie.10bulbs",
+  productType: "consumable",
+  store: "stripe",
+  transactionDate: 1,
+  purchaseState: "purchased",
+  quantity: 1,
+  isFinished: false,
+  isAutoRenewing: false,
+  purchaseToken: "cs_test_bulbs",
+};
+
+function fakeShop(overrides: Partial<Shop> = {}): Shop & {
+  finished: string[];
+} {
+  const finished: string[] = [];
+  return {
+    descriptor: {
+      storeId: "stripe",
+      channel: "web",
+      billingRoute: "direct",
+      capabilities: {
+        nonConsumable: "supported",
+        consumable: "supported",
+        subscription: "supported",
+        subscriptionChange: "supported",
+        offerCode: "unsupported",
+        alternativeBilling: "unsupported",
+        appOwnership: "unsupported",
+        restore: "server-requery",
+        clientReceipt: "unsupported",
+        purchaseUi: "hosted-checkout",
+      },
+    },
+    owner: "account test",
+    loadProducts: unused,
+    howTo: () => [],
+    owned: unused,
+    availablePurchases: unused,
+    unfinishedPurchases: () => Promise.resolve([]),
+    activeSubscriptions: unused,
+    purchase: unused,
+    manageSubscriptions: unused,
+    iapkitEvidence: unused,
+    finish: (purchase) => {
+      finished.push(purchase.id);
+      return Promise.resolve();
+    },
+    ...overrides,
+    finished,
+  };
+}
+
+function flowFor(
+  shop: Shop,
+  method: VerificationMethod = "ignore",
+  hosted = true,
+): PurchaseFlow {
+  return new PurchaseFlow({
+    shop,
+    hosted,
+    iapkitConfig: { apiKey: "openiap-kit_pk_test" },
+    method: () => method,
+    titleOf: (productId) =>
+      productId === BULBS.productId ? "10 Bulbs" : productId,
+  });
+}
+
+/** Records the step states and notes verify and finish report. */
+function recorder(): Progress & { states: string[]; notes: string[] } {
+  const states: string[] = [];
+  const notes: string[] = [];
+  return {
+    states,
+    notes,
+    set: (step: number, state: StepState) =>
+      void states.push(`${step}:${state}`),
+    note: (text) => void notes.push(text),
+  };
+}
+
+describe("verifyAndFinish", () => {
+  it("skips IAPKit for a purchase it cannot verify, and still finishes it", async () => {
+    const fetchMock = vi.fn<typeof fetch>(unused);
+    vi.stubGlobal("fetch", fetchMock);
+    const shop = fakeShop({
+      iapkitEvidence: () =>
+        Promise.reject(
+          new CommerceError(
+            "feature-not-supported",
+            "IAPKit verifies Stripe and Paddle checkouts, not stub",
+          ),
+        ),
+    });
+    const steps = recorder();
+    expect(
+      await flowFor(shop, "iapkit").verifyAndFinish(BULBS, true, steps),
+    ).toEqual({
+      finished: true,
+      verified: true,
+      skipped:
+        "IAPKit skipped: IAPKit verifies Stripe and Paddle checkouts, not stub.",
+    });
+    expect(shop.finished).toEqual([BULBS.id]);
+    expect(steps.states).toEqual([
+      "1:running",
+      "1:done",
+      "2:running",
+      "2:done",
+    ]);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // Only the Store reported it, so nothing verified it.
+    const store = await flowFor(shop, "iapkit").verifyAndFinish(
+      BULBS,
+      false,
+      UNOBSERVED,
+    );
+    expect(store).toMatchObject({ finished: true, verified: false });
+  });
+
+  it("leaves the purchase unfinished when IAPKit refuses it", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(() =>
+        Promise.resolve(
+          new Response(
+            JSON.stringify({
+              errors: [{ code: "NOT_FOUND", message: "no such session" }],
+            }),
+            { status: 422 },
+          ),
+        ),
+      ),
+    );
+    const shop = fakeShop({
+      iapkitEvidence: () =>
+        Promise.resolve({ stripe: { checkoutSessionId: "cs_test_bulbs" } }),
+    });
+    const steps = recorder();
+    expect(
+      await flowFor(shop, "iapkit").verifyAndFinish(BULBS, true, steps),
+    ).toEqual({
+      finished: false,
+      message:
+        "Verification failed: purchase-verification-failed: no such session",
+    });
+    expect(steps.states).toEqual(["1:running", "1:failed"]);
+    expect(shop.finished).toEqual([]);
+  });
+
+  it("leaves the purchase unfinished when the evidence cannot be read", async () => {
+    const shop = fakeShop({
+      iapkitEvidence: () =>
+        Promise.reject(new CommerceError("service-error", "no Store ID keys")),
+    });
+    expect(
+      await flowFor(shop, "iapkit").verifyAndFinish(BULBS, false, UNOBSERVED),
+    ).toEqual({
+      finished: false,
+      message: "Verification failed: service-error: no Store ID keys",
+    });
+    expect(shop.finished).toEqual([]);
+  });
+
+  it("leaves the purchase unfinished when finishing fails", async () => {
+    const shop = fakeShop({
+      finish: () =>
+        Promise.reject(new CommerceError("network-error", "offline")),
+    });
+    const steps = recorder();
+    expect(await flowFor(shop).verifyAndFinish(BULBS, true, steps)).toEqual({
+      finished: false,
+      message: "Finishing failed: network-error: offline",
+    });
+    expect(steps.states).toEqual(["1:done", "2:running", "2:failed"]);
+  });
+
+  it("finishes without verifying when None (Skip) is picked", async () => {
+    const shop = fakeShop();
+    expect(
+      await flowFor(shop).verifyAndFinish(BULBS, false, UNOBSERVED),
+    ).toEqual({ finished: true, verified: false, skipped: null });
+    expect(shop.finished).toEqual([BULBS.id]);
+  });
+});
+
+describe("the purchase lock", () => {
+  it("refuses a second purchase as purchase-in-progress until the first ends", async () => {
+    const flow = flowFor(fakeShop());
+    let release: () => void = () => {};
+    const first = flow.exclusive(
+      () =>
+        new Promise<string>((resolve) => (release = () => resolve("first"))),
+    );
+    expect(flow.running).toBe(true);
+    await expect(
+      flow.exclusive(() => Promise.resolve("second")),
+    ).rejects.toEqual(
+      new CommerceError(
+        "purchase-in-progress",
+        "another purchase is still being processed; try again when it finishes",
+      ),
+    );
+    release();
+    expect(await first).toBe("first");
+    expect(flow.running).toBe(false);
+    await expect(flow.exclusive(() => Promise.resolve("third"))).resolves.toBe(
+      "third",
+    );
+  });
+
+  it("releases the lock when the work throws", async () => {
+    const flow = flowFor(fakeShop());
+    await expect(
+      flow.exclusive(() => Promise.reject(new Error("boom"))),
+    ).rejects.toThrow("boom");
+    expect(flow.running).toBe(false);
+  });
+});
+
+describe("recovery", () => {
+  it("skips quietly while a purchase holds the lock", async () => {
+    const unfinished = vi.fn(() => Promise.resolve([BULBS]));
+    const shop = fakeShop({ unfinishedPurchases: unfinished });
+    const flow = flowFor(shop);
+    const report = vi.fn();
+    await flow.exclusive(() => flow.recoverUnfinished(report));
+    expect(report).not.toHaveBeenCalled();
+    expect(unfinished).not.toHaveBeenCalled();
+    expect(shop.finished).toEqual([]);
+  });
+
+  it("finishes unfinished purchases and reports only when there were some", async () => {
+    const report = vi.fn();
+    await flowFor(fakeShop()).recoverUnfinished(report);
+    expect(report).not.toHaveBeenCalled();
+
+    const shop = fakeShop({
+      unfinishedPurchases: () => Promise.resolve([BULBS]),
+    });
+    await flowFor(shop).recoverUnfinished(report);
+    expect(report).toHaveBeenCalledWith(
+      "Unfinished purchases:\nFinished 10 Bulbs.",
+      "ok",
+    );
+    expect(shop.finished).toEqual([BULBS.id]);
+  });
+
+  it("reports a purchase that stays unfinished as an error", async () => {
+    const report = vi.fn();
+    const shop = fakeShop({
+      unfinishedPurchases: () => Promise.resolve([BULBS]),
+      finish: () =>
+        Promise.reject(new CommerceError("network-error", "offline")),
+    });
+    await flowFor(shop).recoverUnfinished(report);
+    expect(report).toHaveBeenCalledWith(
+      "Unfinished purchases:\n10 Bulbs: Finishing failed: network-error: offline",
+      "error",
+    );
+  });
+
+  it("recovers after an already-owned consumable, and only then", async () => {
+    const shop = fakeShop({
+      unfinishedPurchases: () => Promise.resolve([BULBS]),
+    });
+    const flow = flowFor(shop);
+    const owned = new CommerceError("already-owned", "already owned");
+    expect(await flow.recoverAlreadyOwned(owned, "non-consumable")).toBeNull();
+    expect(
+      await flow.recoverAlreadyOwned(
+        new CommerceError("purchase-error", "declined"),
+        "consumable",
+      ),
+    ).toBeNull();
+    expect(shop.finished).toEqual([]);
+
+    expect(await flow.recoverAlreadyOwned(owned, "consumable")).toEqual({
+      lines: ["Finished 10 Bulbs."],
+      failed: false,
+    });
+    expect(shop.finished).toEqual([BULBS.id]);
+  });
+
+  it("reports a recovery that could not list the unfinished purchases", async () => {
+    const flow = flowFor(
+      fakeShop({
+        unfinishedPurchases: () =>
+          Promise.reject(new CommerceError("network-error", "offline")),
+      }),
+    );
+    expect(
+      await flow.recoverAlreadyOwned(
+        new CommerceError("already-owned", "already owned"),
+        "consumable",
+      ),
+    ).toEqual({
+      lines: ["Checking unfinished purchases failed: network-error: offline"],
+      failed: true,
+    });
+  });
+});

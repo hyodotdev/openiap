@@ -1,0 +1,63 @@
+# Builds the Windows example app, starts stripe listen and the web package's sample server it wraps, and stops both when the window closes.
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot
+$web = Join-Path (Split-Path $root) 'web'
+$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
+$port = 8787
+# The Stripe sandbox's project name (packages/web/README.md "Stripe sandbox").
+$stripeProject = if ($env:STRIPE_PROJECT_NAME) { $env:STRIPE_PROJECT_NAME } else { 'openiap-poc' }
+$logs = Join-Path $root 'Example\target\logs'
+
+if (-not (Test-Path (Join-Path $web '.env.local'))) { throw 'packages/web/.env.local is missing; see packages/web/README.md "Stripe sandbox".' }
+$missing = 'node', 'stripe', 'cargo' | Where-Object { -not (Get-Command $_ -ErrorAction SilentlyContinue) }
+if ($missing) { throw "Not on PATH: $($missing -join ', '). See README `"Run it`"." }
+# Store add-on IDs and IAPKit settings for the app; values are loaded, never printed.
+$envFile = Join-Path $root '.env.local'
+if (Test-Path $envFile) {
+  foreach ($line in Get-Content $envFile) {
+    if ($line -match '^\s*(OPENIAP_MS_STORE_IDS|OPENIAP_IAPKIT_API_KEY|OPENIAP_IAPKIT_BASE_URL)=(.*)$') { Set-Item "env:$($Matches[1])" $Matches[2].Trim() }
+  }
+}
+
+Write-Host 'Building the example app...'
+node (Join-Path $web 'scripts\export-page.ts') (Join-Path $root 'Example\dist')
+if ($LASTEXITCODE) { throw 'exporting the web page failed (run bun install in the repository root first)' }
+cargo build --manifest-path (Join-Path $root 'Example\Cargo.toml')
+if ($LASTEXITCODE) { throw 'cargo build failed' }
+$exe = Get-Item (Join-Path $root 'Example\target\debug\openiap-win-example.exe')
+# The dev registration runs its own copy, which this build does not update.
+$registered = Get-Item (Join-Path $root 'target\appx\openiap-win-example.exe') -ErrorAction SilentlyContinue
+if ($registered -and $registered.LastWriteTime -lt $exe.LastWriteTime) {
+  Write-Warning 'The registered copy (target\appx, alias openiap-win-example.exe) is older than this build; run "bun run store:register -Example" to update it.'
+}
+
+New-Item -ItemType Directory -Force $logs | Out-Null
+Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue |
+  ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
+
+$started = @()
+try {
+  Write-Host "Starting stripe listen (log: $logs\stripe.log)..."
+  $started += Start-Process (Get-Command stripe).Source -PassThru -WindowStyle Hidden `
+    -ArgumentList 'listen', '--project-name', $stripeProject, '--forward-to', "localhost:$port/v1/webhooks/stripe", '--events', 'checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired,customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,customer.subscription.paused,customer.subscription.resumed,invoice.paid,invoice.payment_failed,subscription_schedule.updated,subscription_schedule.released,subscription_schedule.completed,subscription_schedule.canceled,charge.refunded,charge.dispute.created,charge.dispute.closed' `
+    -RedirectStandardOutput "$logs\stripe.log" -RedirectStandardError "$logs\stripe.err.log"
+
+  Write-Host "Starting the web package's sample server on http://localhost:$port ..."
+  $env:SANDBOX_RENEWAL = '1'
+  $server = Start-Process (Get-Command node).Source -PassThru -NoNewWindow -WorkingDirectory $web `
+    -ArgumentList '--env-file-if-exists=.env.local', 'src/server/main.ts'
+  $started += $server
+  $deadline = (Get-Date).AddSeconds(30)
+  while ((Get-Date) -lt $deadline) {
+    try { Invoke-WebRequest "http://localhost:$port/v1/products" -UseBasicParsing -TimeoutSec 2 | Out-Null; break } catch { Start-Sleep -Milliseconds 500 }
+  }
+  if ($server.HasExited) { throw 'The sample server exited; see the output above.' }
+
+  $env:SERVER_URL = "http://localhost:$port"
+  Write-Host 'Opening the Windows example. Close its window to stop.'
+  Start-Process $exe.FullName -Wait
+} finally {
+  $ErrorActionPreference = 'Continue'
+  foreach ($process in $started | Where-Object { -not $_.HasExited }) { & taskkill.exe /PID $process.Id /T /F | Out-Null }
+  Write-Host 'Stopped stripe listen and the sample server.'
+}

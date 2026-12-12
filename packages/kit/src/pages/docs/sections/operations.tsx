@@ -419,11 +419,25 @@ GET  /v1/subscriptions/timeline?userId=`}</CodeBlock>
           <code>receiptId</code> ≤ 4,096 chars (Amazon)
         </li>
         <li>
-          <code>productId</code> ≤ 256 chars (catalog / subscriptions)
+          <code>checkoutSessionId</code> <code>cs_test_</code> or{" "}
+          <code>cs_live_</code> plus 10–250 letters or digits (Stripe)
+        </li>
+        <li>
+          <code>transactionId</code> <code>txn_</code> plus 26 lowercase letters
+          or digits (Paddle)
+        </li>
+        <li>
+          <code>storeProductId</code> exactly 12 uppercase letters or digits,
+          and <code>collectionsKey</code> / <code>purchaseKey</code> 100–8,000
+          chars (Microsoft Store)
+        </li>
+        <li>
+          <code>productId</code> ≤ 256 chars (catalog / subscriptions /
+          Microsoft Store verify)
         </li>
         <li>
           <code>expectedProductId</code> ≤ 256 chars (optional Apple / Google /
-          Amazon verify match guard)
+          Amazon / Stripe / Paddle verify match guard)
         </li>
       </ul>
       <p>

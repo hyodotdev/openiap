@@ -1549,6 +1549,336 @@ describe("external checkout", () => {
   });
 });
 
+describe("external checkout with no store", () => {
+  const { reporting: _reporting, ...unreported } = input;
+  const direct = { ...unreported, integrationId: integration.id };
+  const reports = (rows: Doc<"externalCheckoutJobs">[]) =>
+    rows.filter((row) => ["purchase", "refund"].includes(row.task.kind));
+
+  // A verified checkout of a project with no App Store or Play app.
+  async function paid(stripe: Record<string, unknown> = {}) {
+    const context = await fixture();
+    const { t, projectId, apiKey, create, run } = context;
+    await t.run((ctx) =>
+      ctx.db.patch(projectId, {
+        iosBundleId: undefined,
+        androidPackageName: undefined,
+        iosAppAppleId: undefined,
+      }),
+    );
+    vi.stubGlobal("fetch", stripeFetch(stripe));
+    const { checkoutId } = await create("direct", direct);
+    await expect(create("direct", direct)).resolves.toEqual({ checkoutId });
+    const status = () => t.action(external.get, { apiKey, checkoutId });
+    expect(await status()).toEqual({
+      paymentStatus: "pending",
+      reportingStatus: "not_required",
+      entitlement: { active: false },
+    });
+    const ingest = async (type: string, reference: string) => {
+      await t.action(
+        external.ingestStripe,
+        event(type, reference, `evt_${reference}`),
+      );
+      await run("stripe", `evt_${reference}`);
+    };
+    await ingest("payment_intent.succeeded", "pi_test");
+    expect(await status()).toEqual({
+      paymentStatus: "paid",
+      reportingStatus: "not_required",
+      entitlement: { active: true },
+    });
+    return { ...context, checkoutId, status, ingest };
+  }
+
+  const start = now / 1000;
+  const end = start + 31 * 86_400;
+  const renewalEnd = end + 30 * 86_400;
+  const renewal = (id: string, intent?: string) =>
+    subscriptionInvoice(
+      id,
+      { start: end, end: renewalEnd },
+      { renewal: true, intent },
+    );
+
+  // A subscription with no store whose first invoice is paid.
+  async function subscribed(stripe: Record<string, unknown>) {
+    const context = await fixture();
+    const { t, apiKey, create, pay } = context;
+    vi.stubGlobal(
+      "fetch",
+      stripeFetch({
+        "/v1/invoices/in_first": subscriptionInvoice("in_first", {
+          start,
+          end,
+        }),
+        "/v1/payment_intents/pi_test": { ...paidIntent, invoice: "in_first" },
+        ...stripe,
+      }),
+    );
+    const { checkoutId } = await create("subscription", {
+      ...direct,
+      payment: { ...direct.payment, kind: "invoice", reference: "in_first" },
+    });
+    await pay("in_first", start);
+    const status = () => t.action(external.get, { apiKey, checkoutId });
+    return { ...context, checkoutId, status };
+  }
+
+  it("verifies a Stripe payment and grants access without a profile or a report", async () => {
+    const { t, checkoutId, jobs } = await paid();
+    const checkout = await t.run((ctx) => ctx.db.get(checkoutId));
+    expect(checkout).toMatchObject({ integrationId: integration.id });
+    expect(checkout?.store).toBeUndefined();
+    expect(checkout?.profileId).toBeUndefined();
+    expect((await jobs()).map((job) => job.task.kind)).toEqual(["stripe"]);
+  });
+
+  it("verifies on request too", async () => {
+    const { t, apiKey, create, jobs, run } = await fixture();
+    vi.stubGlobal("fetch", stripeFetch());
+    const { checkoutId } = await create("direct", direct);
+    await t.action(external.verify, { apiKey, checkoutId });
+    await run("verify");
+    expect(await t.action(external.get, { apiKey, checkoutId })).toMatchObject({
+      paymentStatus: "paid",
+      reportingStatus: "not_required",
+      entitlement: { active: true },
+    });
+    expect((await jobs()).map((job) => job.task.kind)).toEqual(["verify"]);
+  });
+
+  it("revokes only on a full refund and queues no report", async () => {
+    const { status, ingest, jobs } = await paid();
+    await ingest("refund.created", "re_part");
+    expect(await status()).toMatchObject({
+      paymentStatus: "partially_refunded",
+      reportingStatus: "not_required",
+      entitlement: { active: true },
+    });
+    await ingest("refund.created", "re_rest");
+    expect(await status()).toMatchObject({
+      paymentStatus: "refunded",
+      reportingStatus: "not_required",
+      entitlement: { active: false },
+    });
+    expect(reports(await jobs())).toEqual([]);
+  });
+
+  it("revokes on a lost dispute and queues no report", async () => {
+    const { status, ingest, jobs } = await paid({
+      "/v1/disputes/du_lost": dispute("du_lost", "lost"),
+    });
+    await ingest("charge.dispute.closed", "du_lost");
+    expect(await status()).toMatchObject({
+      paymentStatus: "refunded",
+      reportingStatus: "not_required",
+      entitlement: { active: false },
+    });
+    expect(reports(await jobs())).toEqual([]);
+  });
+
+  it("records a refund it can't read without a reporting status for it", async () => {
+    const { t, checkoutId, status, ingest } = await paid();
+    const stripe = stripeFetch();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string | URL) =>
+        new URL(url).pathname.startsWith("/v1/refunds/")
+          ? new Response(null, { status: 403 })
+          : stripe(url),
+      ),
+    );
+    await ingest("refund.created", "re_part");
+    expect(await status()).toMatchObject({
+      paymentStatus: "paid",
+      reportingStatus: "not_required",
+      entitlement: { active: true },
+    });
+    expect(await t.run((ctx) => ctx.db.get(checkoutId))).toMatchObject({
+      unverified: ["re_part"],
+    });
+  });
+
+  it("changes a plan only between checkouts with no store", async () => {
+    const { t, apiKey, create, jobs, pay } = await fixture();
+    const { start, changeAt, end, stripe, change } = planChange();
+    vi.stubGlobal("fetch", stripeFetch(stripe));
+    const { checkoutId: parentId } = await create("subscription", {
+      ...direct,
+      payment: { ...direct.payment, kind: "invoice", reference: "in_first" },
+    });
+    await pay("in_first", start);
+    await expect(
+      create("reported", { ...change, changeOf: parentId }),
+    ).rejects.toThrow("Plan change needs a current subscription");
+    const { reporting: _changed, ...upgrade } = change;
+    const { checkoutId } = await create("upgrade", {
+      ...upgrade,
+      integrationId: integration.id,
+      changeOf: parentId,
+    });
+    await pay("in_upgrade", changeAt);
+    const status = (id: typeof checkoutId) =>
+      t.action(external.get, { apiKey, checkoutId: id });
+    expect(await status(parentId)).toMatchObject({
+      entitlement: { active: false },
+    });
+    expect(await status(checkoutId)).toMatchObject({
+      paymentStatus: "paid",
+      reportingStatus: "not_required",
+      entitlement: { active: true, expiresAt: end * 1000 },
+    });
+    expect(reports(await jobs())).toEqual([]);
+  });
+
+  it("keeps a reported subscription's plan change reported", async () => {
+    const { create, pay } = await fixture();
+    const { start, stripe, change } = planChange();
+    vi.stubGlobal("fetch", stripeFetch(stripe));
+    const { checkoutId: parentId } = await create("subscription", {
+      ...input,
+      payment: { ...input.payment, kind: "invoice", reference: "in_first" },
+    });
+    await pay("in_first", start);
+    const { reporting: _changed, ...upgrade } = change;
+    await expect(
+      create("direct", {
+        ...upgrade,
+        integrationId: integration.id,
+        changeOf: parentId,
+      }),
+    ).rejects.toThrow("Plan change needs a current subscription");
+    await create("reported", {
+      ...change,
+      reporting: { ...input.reporting, externalTransactionToken: "upgrade" },
+      changeOf: parentId,
+    });
+  });
+
+  it("extends access on a renewal and queues no report", async () => {
+    const { status, jobs, pay } = await subscribed({
+      "/v1/invoices/in_next": renewal("in_next", "pi_next"),
+      ...paidWith("pi_next", "ch_next", "in_next", end),
+    });
+    await pay("in_next", end);
+    expect(await status()).toEqual({
+      paymentStatus: "paid",
+      reportingStatus: "not_required",
+      entitlement: { active: true, expiresAt: renewalEnd * 1000 },
+    });
+    expect(reports(await jobs())).toEqual([]);
+  });
+
+  it("lists a renewal it can't verify without a reporting status for it", async () => {
+    const { t, checkoutId, status, pay } = await subscribed({
+      // A renewal can't come from a subscription update.
+      "/v1/invoices/in_update": {
+        ...renewal("in_update"),
+        billing_reason: "subscription_update",
+      },
+    });
+    await pay("in_update", end - 60);
+    expect(await status()).toEqual({
+      paymentStatus: "paid",
+      reportingStatus: "not_required",
+      entitlement: { active: true, expiresAt: end * 1000 },
+    });
+    expect(await t.run((ctx) => ctx.db.get(checkoutId))).toMatchObject({
+      unverified: ["in_update"],
+    });
+    vi.setSystemTime(end * 1000);
+    expect(await status()).toMatchObject({ entitlement: { active: false } });
+  });
+
+  it("grants nothing once its integration belongs to another project", async () => {
+    const { t, apiKey, create, jobs, run } = await fixture();
+    vi.stubGlobal("fetch", stripeFetch());
+    const { checkoutId } = await create("direct", direct);
+    await t.action(
+      external.ingestStripe,
+      event("payment_intent.succeeded", "pi_test", "evt_moved"),
+    );
+    await t.action(external.verify, { apiKey, checkoutId });
+    vi.stubEnv(
+      "IAPKIT_EXTERNAL_CHECKOUTS_CONFIG",
+      JSON.stringify({
+        integrations: [{ ...integration, projectId: "another" }],
+        profiles: [],
+      }),
+    );
+    await run("verify");
+    await run("stripe", "evt_moved");
+    expect((await jobs()).map((job) => [job.task.kind, job.lastError])).toEqual(
+      [
+        ["stripe", "STRIPE_INTEGRATION_MISSING"],
+        ["verify", "EXTERNAL_CHECKOUT_JOB_FAILED"],
+      ],
+    );
+    expect(await t.action(external.get, { apiKey, checkoutId })).toEqual({
+      paymentStatus: "action_required",
+      reportingStatus: "not_required",
+      entitlement: { active: false },
+    });
+  });
+
+  it("holds a key, an order and a payment to one reporting choice", async () => {
+    const { create } = await fixture();
+    await create("reported", input);
+    await expect(create("reported", direct)).rejects.toThrow(
+      "Idempotency key was already used",
+    );
+    await expect(create("other", direct)).rejects.toThrow(
+      "Order was already registered",
+    );
+    await expect(
+      create("other", { ...direct, orderId: "order_2" }),
+    ).rejects.toThrow("Stripe payment was already registered");
+    const second = {
+      ...direct,
+      orderId: "order_2",
+      payment: { ...direct.payment, reference: "pi_second" },
+    };
+    const { checkoutId } = await create("direct", second);
+    await expect(create("direct", second)).resolves.toEqual({ checkoutId });
+    await expect(
+      create("direct", {
+        ...input,
+        orderId: second.orderId,
+        payment: second.payment,
+      }),
+    ).rejects.toThrow("Idempotency key was already used");
+  });
+
+  it("needs reporting or one of the project's integrations, not both", async () => {
+    const { create } = await fixture();
+    await expect(
+      create("both", { ...input, integrationId: integration.id }),
+    ).rejects.toThrow("INVALID_INPUT");
+    await expect(create("neither", unreported)).rejects.toThrow(
+      "INVALID_INPUT",
+    );
+    await expect(
+      create("unknown", { ...direct, integrationId: "other" }),
+    ).rejects.toThrow("Stripe integration not found");
+    // No profile limits the regions of a checkout that isn't reported.
+    await create("region", {
+      ...direct,
+      price: { ...direct.price, regionCode: "FR" },
+    });
+    vi.stubEnv(
+      "IAPKIT_EXTERNAL_CHECKOUTS_CONFIG",
+      JSON.stringify({
+        integrations: [{ ...integration, projectId: "another" }],
+        profiles: [],
+      }),
+    );
+    await expect(create("foreign", direct)).rejects.toThrow(
+      "Stripe integration not found",
+    );
+  });
+});
+
 describe("store report retries", () => {
   it("looks up Apple's existing report after the response was lost", async () => {
     const fetch = vi
