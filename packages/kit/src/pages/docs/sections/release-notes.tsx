@@ -26,7 +26,7 @@ const RELEASES: ReleaseEntry[] = [
     id: "week-2026-12-07",
     weekStart: "2026-12-07",
     date: "2026-12-07",
-    pullRequests: [652],
+    pullRequests: [652, 660],
     tagline:
       "Create and update a whole product catalog from one file, from the CLI or a Claude or ChatGPT chat, and a security update for the IAPKit runtime image.",
     items: [
