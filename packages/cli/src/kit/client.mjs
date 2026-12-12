@@ -124,7 +124,7 @@ export function kitClient(origin) {
   return {
     request,
     health: () => request("/health", undefined, undefined, true),
-    // `timeoutMs` bounds the whole call, a token refresh included.
+    // `timeoutMs` bounds the call's network requests, a token refresh included.
     run: async (command, args = {}, confirmed = false, timeoutMs = 30_000) => {
       const deadline = Date.now() + timeoutMs;
       const token = await accessToken(deadline);
