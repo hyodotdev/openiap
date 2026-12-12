@@ -9,7 +9,7 @@ export async function uploadFile(client, args, file, purpose) {
       "Use --path (or --credential-file) and --org; store credentials also require --project.",
     );
   const fileName = path.basename(file);
-  const fileType = fileName.endsWith(".png")
+  const fileType = /\.png$/i.test(fileName)
     ? "image/png"
     : /\.jpe?g$/i.test(fileName)
       ? "image/jpeg"

@@ -239,7 +239,7 @@ products.post(
     }
     if (!isJsonObject(body) || !Array.isArray(body.products))
       return invalidInput(c, "products must be an array");
-    const dryRun = body.dryRun ?? true;
+    const dryRun = body.dryRun === undefined ? true : body.dryRun;
     if (typeof dryRun !== "boolean")
       return invalidInput(c, "dryRun must be true|false");
     try {

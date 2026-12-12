@@ -195,7 +195,11 @@ describe("productsRoutes", () => {
       ],
     ]);
 
-    for (const body of [{}, { products, dryRun: "no" }]) {
+    for (const body of [
+      {},
+      { products, dryRun: "no" },
+      { products, dryRun: null },
+    ]) {
       const invalid = await app.request("/products/catalog", {
         method: "POST",
         headers,

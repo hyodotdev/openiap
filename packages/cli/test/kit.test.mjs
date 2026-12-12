@@ -1704,17 +1704,44 @@ test("catalog save takes a catalog file and fails when nothing is saved", async 
   assert.equal(JSON.parse(rejected.stdout).error.code, "INVALID_CATALOG");
 });
 
-test('catalog files with "apple": null get a clear error', async () => {
+test("a malformed apple field gets a clear error before any request", async () => {
   await saveSession(origin, tokens());
-  const file = await catalogFile({
-    project: "p",
-    apple: null,
-    products: catalogProducts,
-  });
-  const result = await run(["catalog", "apply", "--file", file]);
-  assert.equal(result.status, 1);
-  assert.match(
-    result.stderr,
-    /^INVALID_INPUT: apple may only contain reviewScreenshot\./,
+  const count = requests.length;
+  for (const apple of [null, [], { reviewScreenshot: 42 }]) {
+    const file = await catalogFile({
+      project: "p",
+      apple,
+      products: catalogProducts,
+    });
+    const result = await run(["catalog", "apply", "--file", file]);
+    assert.equal(result.status, 1);
+    assert.match(
+      result.stderr,
+      /^INVALID_INPUT: apple may only contain reviewScreenshot, the screenshot's path\./,
+    );
+  }
+  assert.equal(requests.length, count);
+});
+
+test("an uppercase .PNG screenshot uploads as image/png", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = freshPlan();
+  const folder = await mkdtemp(path.join(directory, "upper-"));
+  await writeFile(path.join(folder, "Review.PNG"), Buffer.alloc(64, 2));
+  const file = path.join(folder, "openiap.catalog.json");
+  await writeFile(
+    file,
+    JSON.stringify({
+      project: "p",
+      apple: { reviewScreenshot: "Review.PNG" },
+      products: catalogProducts,
+    }),
   );
+  const count = requests.length;
+  const result = await run(["catalog", "apply", "--file", file, "--yes"]);
+  assert.equal(result.status, 0, result.stderr);
+  const save = requests
+    .slice(count)
+    .find((r) => r.body?.command === "files save");
+  assert.equal(save.body.args.fileType, "image/png");
 });

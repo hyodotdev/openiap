@@ -3,7 +3,12 @@ import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "../_generated/dataModel";
 import { testableFunction } from "../test.setup";
 import { MemoryDb, memoryCtx, seedProject } from "../test.memoryDb";
-import { exportCatalog, planCatalog, type CatalogProduct } from "./catalog";
+import {
+  exportCatalog,
+  MAX_CATALOG_PROJECT_ROWS,
+  planCatalog,
+  type CatalogProduct,
+} from "./catalog";
 import { applyCatalog as registeredApplyCatalog } from "./mutation";
 import { getCatalog as registeredGetCatalog } from "./query";
 
@@ -125,7 +130,7 @@ describe("planCatalog", () => {
     const retitled = planCatalog([{ ...bare, title: "Pro 2" }], [existing]);
     expect(retitled.rows[0].change.fields).toEqual(["title"]);
     expect(retitled.rows[0].args.subscriptionGroupName).toBe("Pro");
-    // A pulled row may have no price, or a free one.
+    // A pulled row may have no price; left as it is, it round-trips.
     const android = { ...coins, platforms: ["Android" as const] };
     const unpriced = row({
       productId: "coins.100",
@@ -133,11 +138,22 @@ describe("planCatalog", () => {
       type: "Consumable",
       title: "100 Coins",
     });
-    const { priceAmountMicros: _p, currency: _c, ...noPrice } = android;
+    const {
+      priceAmountMicros: _p,
+      currency: _c,
+      regions: _r,
+      ...noPrice
+    } = android;
     expect(planCatalog([noPrice], [unpriced]).errors).toEqual([]);
+    // Play refuses a push without a positive price, so the plan does too.
     expect(
       planCatalog([{ ...android, priceAmountMicros: 0 }], [unpriced]).errors,
-    ).toEqual([]);
+    ).toEqual([
+      expect.objectContaining({
+        path: "products[0].priceAmountMicros",
+        message: expect.stringContaining("price above zero"),
+      }),
+    ]);
   });
 
   it("ignores whitespace the store kept and treats a blank description as none", () => {
@@ -168,6 +184,8 @@ describe("planCatalog", () => {
       type: "NonConsumable",
       title: "100 Coins",
       storeRef: "coins.100",
+      priceAmountMicros: 990_000,
+      currency: "USD",
     });
     const plan = (type: CatalogProduct["type"], platform: "IOS" | "Android") =>
       planCatalog(
@@ -186,7 +204,7 @@ describe("planCatalog", () => {
       ).errors.map((e) => e.path);
     // Play's pull imports every one-time product as NonConsumable.
     expect(plan("Consumable", "Android")).toEqual([]);
-    expect(plan("Subscription", "Android")).toEqual(["products[0].type"]);
+    expect(plan("Subscription", "Android")).toContain("products[0].type");
     expect(plan("Consumable", "IOS")).toEqual(["products[0].type"]);
   });
 
@@ -297,7 +315,102 @@ describe("planCatalog", () => {
         ],
         [stored],
       ).errors.map((e) => e.path),
-    ).toEqual(["products[0].billingPeriod"]);
+    ).toEqual(["products[0].billingPeriod", "products[0].priceAmountMicros"]);
+  });
+
+  it("refuses what a Play or App Store push would refuse", () => {
+    const sub = row({
+      productId: "pro",
+      platform: "Android",
+      type: "Subscription",
+      title: "Pro",
+      priceAmountMicros: 9_990_000,
+      currency: "USD",
+      billingPeriod: "P1M",
+      storeRef: "pro",
+    });
+    const paths = (product: Partial<CatalogProduct>, stored = sub) =>
+      planCatalog(
+        [
+          {
+            productId: stored.productId,
+            platforms: [stored.platform],
+            type: stored.type,
+            title: stored.title,
+            ...product,
+          },
+        ],
+        [stored],
+      ).errors.map((e) => e.path);
+    // Push edits a Play subscription's listing only, never its base plan.
+    expect(paths({ priceAmountMicros: 12_990_000, currency: "USD" })).toEqual([
+      "products[0].priceAmountMicros",
+    ]);
+    expect(paths({ billingPeriod: "P1Y" })).toEqual([
+      "products[0].billingPeriod",
+    ]);
+    expect(paths({ title: "Pro Plus" })).toEqual([]);
+    // A stored non-USD iOS price fails the push, so an edit must fix it.
+    const euro = row({
+      productId: "coins",
+      type: "Consumable",
+      title: "Coins",
+      priceAmountMicros: 990_000,
+      currency: "EUR",
+    });
+    expect(paths({ title: "More Coins" }, euro)).toEqual([
+      "products[0].currency",
+    ]);
+    expect(
+      paths(
+        { title: "More Coins", priceAmountMicros: 990_000, currency: "USD" },
+        euro,
+      ),
+    ).toEqual([]);
+    expect(paths({}, euro)).toEqual([]);
+  });
+
+  it("refuses a catalog that would grow the project past its limit", () => {
+    const full = Array.from({ length: MAX_CATALOG_PROJECT_ROWS }, (_, i) =>
+      row({ productId: `p${i}`, _id: `products_${i}` as Id<"products"> }),
+    );
+    expect(
+      planCatalog(
+        [{ ...coins, platforms: ["IOS"], regions: undefined }],
+        full,
+      ).errors.map((e) => e.path),
+    ).toEqual(["products"]);
+    // An update at the limit adds no row.
+    expect(
+      planCatalog(
+        [
+          {
+            productId: "p0",
+            platforms: ["IOS"],
+            type: "Subscription",
+            title: "P",
+            subscriptionGroupName: "G",
+          },
+        ],
+        full,
+      ).errors,
+    ).toEqual([]);
+  });
+
+  it("exports only complete price pairs", () => {
+    const priced = (fields: Partial<Doc<"products">>) =>
+      exportCatalog([
+        row({ productId: "x", type: "Consumable", ...fields }),
+      ])[0];
+    // Push prices an iOS amount without a currency in USD.
+    expect(priced({ priceAmountMicros: 990_000 })).toMatchObject({
+      priceAmountMicros: 990_000,
+      currency: "USD",
+    });
+    expect(
+      priced({ platform: "Android", priceAmountMicros: 990_000 }),
+    ).not.toHaveProperty("priceAmountMicros");
+    expect(priced({ currency: "USD" })).not.toHaveProperty("currency");
   });
 
   it("lists the rows outside the file that a push would also send", () => {

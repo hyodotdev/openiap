@@ -64,11 +64,14 @@ export async function readCatalog(file) {
     catalog.apple !== undefined &&
     (catalog.apple === null ||
       typeof catalog.apple !== "object" ||
-      Object.keys(catalog.apple).some((key) => key !== "reviewScreenshot"))
+      Array.isArray(catalog.apple) ||
+      Object.keys(catalog.apple).some((key) => key !== "reviewScreenshot") ||
+      (catalog.apple.reviewScreenshot !== undefined &&
+        typeof catalog.apple.reviewScreenshot !== "string"))
   )
     throw new KitError(
       "INVALID_INPUT",
-      "apple may only contain reviewScreenshot.",
+      "apple may only contain reviewScreenshot, the screenshot's path.",
     );
   return catalog;
 }

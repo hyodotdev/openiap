@@ -16,9 +16,10 @@ import {
   type ProductRegions,
 } from "./regions";
 
-export const MAX_CATALOG_PRODUCTS = 200;
 // A project read past this many rows is refused rather than diffed partially.
 export const MAX_CATALOG_PROJECT_ROWS = 2_000;
+// Every pulled catalog fits: an entry holds at least one row.
+export const MAX_CATALOG_PRODUCTS = MAX_CATALOG_PROJECT_ROWS;
 
 export const productPlatformValidator = v.union(
   v.literal("IOS"),
@@ -222,6 +223,13 @@ export function planCatalog(
     }
   });
 
+  const creates = rows.filter((row) => row.change.action === "create").length;
+  if (existingRows.length + creates > MAX_CATALOG_PROJECT_ROWS)
+    errors.push({
+      path: "products",
+      message: `A project holds at most ${MAX_CATALOG_PROJECT_ROWS} products; this catalog would make ${existingRows.length + creates}.`,
+    });
+
   const listed = new Set(
     products.flatMap((product) =>
       product.platforms.map((platform) => `${platform}:${product.productId}`),
@@ -324,11 +332,6 @@ function planRow(
   // so only a new product must state its price and period.
   if (!existing && product.priceAmountMicros === undefined)
     report("priceAmountMicros and currency are required.", "priceAmountMicros");
-  if (platform === "IOS" && product.currency && product.currency !== "USD")
-    report(
-      "IAPKit sets App Store prices from a USD price point. Use currency USD.",
-      "currency",
-    );
   if (
     type === "Subscription" &&
     existing?.type !== "Subscription" &&
@@ -359,8 +362,6 @@ function planRow(
       `type cannot change from ${existing.type} after the product exists in the store.`,
       "type",
     );
-  if (failed) return null;
-
   const args: CatalogRowArgs = {
     productId,
     platform,
@@ -394,23 +395,54 @@ function planRow(
       : fields.length > 0
         ? "update"
         : "unchanged";
+  const pendingPush =
+    action !== "unchanged" ||
+    (!!existing &&
+      isKitAuthored(existing) &&
+      (existing.state === "Draft" ||
+        // Push resubmits it with the project's screenshot.
+        (platform === "IOS" &&
+          screenshotFileId !== undefined &&
+          resubmitsForReview(existing, screenshotFileId))));
+
+  // What the store push checks, for the rows this catalog sends to a store.
+  if (pendingPush) {
+    const price = product.priceAmountMicros ?? existing?.priceAmountMicros;
+    const currency = product.currency ?? existing?.currency;
+    if (platform === "IOS" && currency && currency !== "USD")
+      report(
+        "IAPKit sets App Store prices from a USD price point. Use currency USD.",
+        "currency",
+      );
+    // Play needs a price for every one-time push and to mint a base plan.
+    if (
+      platform === "Android" &&
+      (type !== "Subscription" || !existing?.storeRef) &&
+      (!price || !currency)
+    )
+      report(
+        "Google Play needs a price above zero and a currency for this product.",
+        "priceAmountMicros",
+      );
+  }
+  // Push updates only a Play subscription's listing, not its base plan.
+  const basePlanField = fields.find((field) =>
+    ["priceAmountMicros", "currency", "billingPeriod"].includes(field),
+  );
+  if (
+    platform === "Android" &&
+    type === "Subscription" &&
+    existing?.storeRef &&
+    basePlanField
+  )
+    report(
+      "Change a Google Play subscription's price or billing period in Play Console; IAPKit updates its listing only.",
+      basePlanField,
+    );
+  if (failed) return null;
   return {
     args,
-    change: {
-      productId,
-      platform,
-      action,
-      fields,
-      pendingPush:
-        action !== "unchanged" ||
-        (!!existing &&
-          isKitAuthored(existing) &&
-          (existing.state === "Draft" ||
-            // Push resubmits it with the project's screenshot.
-            (platform === "IOS" &&
-              screenshotFileId !== undefined &&
-              resubmitsForReview(existing, screenshotFileId)))),
-    },
+    change: { productId, platform, action, fields, pendingPush },
   };
 }
 
@@ -512,6 +544,10 @@ export function exportCatalog(rows: Doc<"products">[]): CatalogProduct[] {
 
 function entryFor(row: Doc<"products">): CatalogProduct {
   const regions = row.regions ?? undefined;
+  const price = row.priceAmountMicros;
+  const currency =
+    row.currency ??
+    (row.platform === "IOS" && price !== undefined ? "USD" : undefined);
   return {
     productId: row.productId,
     platforms: [row.platform],
@@ -519,10 +555,10 @@ function entryFor(row: Doc<"products">): CatalogProduct {
     title: row.title,
     ...(row.description ? { description: row.description } : {}),
     ...(row.localizations?.length ? { localizations: row.localizations } : {}),
-    ...(row.priceAmountMicros !== undefined
-      ? { priceAmountMicros: row.priceAmountMicros }
+    // Only a complete price pair; push treats an iOS amount alone as USD.
+    ...(price !== undefined && currency
+      ? { priceAmountMicros: price, currency }
       : {}),
-    ...(row.currency ? { currency: row.currency } : {}),
     ...(row.type === "Subscription" && row.billingPeriod
       ? { billingPeriod: row.billingPeriod }
       : {}),

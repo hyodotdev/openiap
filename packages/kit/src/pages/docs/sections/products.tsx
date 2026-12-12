@@ -111,7 +111,11 @@ export default function ProductsPage() {
       </p>
       <ol className="my-3 list-decimal space-y-2 pl-6">
         <li>
-          Sign in once with <code>npx @hyodotdev/openiap kit login</code>.
+          Sign in once with <code>npx @hyodotdev/openiap kit login</code>, and
+          find your project ID with{" "}
+          <code>npx @hyodotdev/openiap kit projects list --json</code>. Put it
+          in the file as <code>project</code>, or pass{" "}
+          <code>--project PROJECT_ID</code> to each command.
         </li>
         <li>
           Copy the prompt below, or print it with{" "}
