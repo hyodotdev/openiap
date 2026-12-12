@@ -50,19 +50,29 @@ interface Evidence {
 
 const EVIDENCE: Evidence[] = [
   {
-    part: 'Hosted checkout with Stripe: web, the Windows example app, the Linux example app',
+    part: 'Web client and checkout server',
     status:
-      'Run end to end against Stripe’s sandbox: one-time purchases, subscriptions with upgrade, downgrade, cancel and renewal, refunds, and disputes',
+      'Unit tests, type check, and format check pass on Windows 11 and Ubuntu 24.04',
   },
   {
-    part: 'Hosted checkout with Paddle',
+    part: 'Windows and Linux example apps',
     status:
-      'Unit tests with a fake fetch; not yet run against Paddle’s sandbox',
+      'Build and run on Windows 11 (WebView2) and Ubuntu 24.04 (WebKitGTK): each loads the page, reports the desktop-direct channel, issues a loopback return URL, opens a Stripe checkout URL in the system browser, and refuses other URLs',
   },
   {
-    part: 'Microsoft Store adapter',
+    part: 'Hosted checkout with Stripe (experimental)',
     status:
-      'Builds and passes its mapping tests; a Store purchase has not been run',
+      'Test mode only; live keys are refused. Request and response handling has unit tests against a test double. The test-mode end-to-end suites have not been run against this version, so a full purchase, subscription, refund, or dispute through Stripe is not verified yet',
+  },
+  {
+    part: 'Hosted checkout with Paddle (experimental)',
+    status:
+      'Sandbox only; unit tests with a fake fetch; not yet run against Paddle’s sandbox',
+  },
+  {
+    part: 'Microsoft Store adapter (experimental)',
+    status:
+      'Builds and passes its mapping tests; nothing has run against the Store catalog, and no Store purchase has been made',
   },
   {
     part: 'React Native, Expo, Flutter, Godot, KMP, and MAUI SDKs',
@@ -259,15 +269,16 @@ export default function WebDesktop() {
         Both routes return Client Protocol products and purchases, next to the
         iOS and Android ones.
       </p>
-      <Callout kind="important" title="Not published yet">
+      <Callout kind="important" title="Experimental, not published yet">
+        Web, Windows, and Linux support is experimental.{' '}
         <code>@hyodotdev/openiap-web</code> is not on npm yet. It will start as
         an alpha on npm’s <code>next</code> tag; until then,{' '}
         <a href="#install">build it from the repository</a>. Its{' '}
         <a href={`${REPO}/web/CONTRACT.md`}>HTTP contract</a> can change before
-        and between alpha releases. Both payment providers accept sandbox keys
-        only and refuse live keys. The Microsoft Store adapter is not published
-        either. <a href="#status">What is verified</a> lists the evidence for
-        each part.
+        and between alpha releases. Stripe and Paddle run in test mode only and
+        refuse live keys, and a full Stripe purchase has not been verified for
+        this version. The Microsoft Store adapter is not published either.{' '}
+        <a href="#status">What is verified</a> lists the evidence for each part.
       </Callout>
 
       <section>

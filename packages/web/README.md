@@ -52,17 +52,22 @@ shape unchanged.
 
 ## What was verified, and how
 
-Every purchase test runs against a real Stripe sandbox in test mode, the way
-the iOS and Android examples run against the store sandboxes. There is no
-simulated checkout page. The server also has a Paddle Billing provider
-(`PROVIDER=paddle`, sandbox only). It has unit tests with a fake `fetch` and
-has not been run against a Paddle sandbox; every row below is Stripe.
+Stripe support is experimental and works in test mode only: the provider
+refuses live keys, so no live payment has been taken. Stripe's request and
+response handling is covered by unit tests against a test double. The
+end-to-end suites below pay with Stripe's test cards in a Stripe sandbox (test
+mode), but they have not been run against this version, so a full Stripe
+purchase is not verified yet. The server also has a Paddle Billing provider
+(`PROVIDER=paddle`, sandbox only), with unit tests and no sandbox run.
 
-| Channel                 | Status                                                                | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ----------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Web                     | Ran (Stripe sandbox) before the 2026-12-09 UI changes; re-run pending | `bun run e2e` on Windows (Chrome): a non-consumable 4242 payment is verified, finished, and survives a reload; a consumable is consumed on finish and sells again; a subscription subscribes, upgrades now with proration, schedules a downgrade for the renewal, cancels at period end, reactivates, and opens the billing portal; Renew Now runs a renewal that Stripe bills, a scheduled downgrade taking effect, and a cancelled subscription ending; declined, cancelled, unpaid-success-URL, replayed-event, and forged-signature cases grant nothing extra; a refunded non-consumable is revoked and sells again, a disputed payment is revoked, and refunding a subscription's latest invoice ends it at Stripe and in the ledger |
-| Windows direct download | Ran (Stripe sandbox) before the 2026-12-09 UI changes; re-run pending | `bun run e2e` runs the desktop client as an OS process (non-consumable; subscription with upgrade, downgrade, cancel, reactivate) and the [Windows example app](../win/Example) (non-consumable with restart; subscription with upgrade)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| Linux direct download   | Ran (Stripe sandbox) before the 2026-12-09 UI changes; re-run pending | Ubuntu 24.04 (WSL2): the [Linux example app](../linux/Example) bought a non-consumable and a consumable through `xdg-open` checkout and the loopback return, then subscribed, upgraded, scheduled a downgrade, and renewed onto it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+Verified on 2026-12-12 for this version:
+
+| Channel                 | Environment                                          | What ran                                                                                                                                                                                                                                                            |
+| ----------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web                     | Windows 11 and Ubuntu 24.04 (WSL2), Node 26, Bun 1.3 | `bun run test` (247 tests), `bun run typecheck`, `bun run format:check`; all pass on both                                                                                                                                                                           |
+| Windows direct download | Windows 11, WebView2                                 | The [Windows example app](../win/Example) builds and starts, loads this package's page, reports the `desktop-direct` channel, issues a `127.0.0.1` loopback return URL, hands a Stripe checkout URL to the system browser, and refuses a URL outside its allow list |
+| Linux direct download   | Ubuntu 24.04 under WSLg, WebKitGTK 2.52              | The [Linux example app](../linux/Example) builds and, driven by `tauri-driver`, does the same checks as the Windows example app                                                                                                                                     |
+| Stripe purchase flow    | Stripe sandbox (test mode)                           | Not run for this version: `bun run e2e` needs a valid sandbox key and a logged-in `stripe` CLI. Until it passes, treat one-time purchases, subscriptions, refunds, and disputes through Stripe as unverified                                                        |
 
 ## Tests
 
@@ -406,17 +411,6 @@ stays unfinished, and its row in Available Purchases has a **Finish** action
 that retries it. IAPKit reports `ready-to-consume` only for developer-managed
 consumables, so a Store-managed consumable skips IAPKit with a note and is
 fulfilled.
-
-## Reuse in Exact
-
-These parts carry over unchanged:
-
-- The web client is plain browser JavaScript once types are stripped.
-- `src/core/hosted-checkout-client.ts` (fetch, backoff) can back an Exact web
-  module, as `packages/in-app-browser/web` does.
-
-`@exact/purchases` lists `web` as unsupported. The Windows side is in
-[`packages/win`](../win/README.md#reuse-in-exact).
 
 ## Not covered
 
