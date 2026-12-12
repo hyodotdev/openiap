@@ -14,9 +14,11 @@ app store adapter here.
 
 ## What was verified, and how
 
-| Channel             | Status               | Evidence                                                                                                                                                                                                                                                                                                                                                                                        |
-| ------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Example app, direct | Ran (Stripe sandbox) | Ubuntu 24.04 under WSLg (WebKitGTK 2.52): `tauri-driver` pressed Purchase on the non-consumable, the app opened Stripe checkout with `xdg-open`, the 4242 payment returned to the app's loopback and the page showed it verified and finished, and a restarted app re-read it; then the app subscribed to the monthly plan and upgraded to the yearly one in the window. Run by hand, not in CI |
+Experimental. Verified on 2026-12-12 for this version:
+
+| Channel             | Status            | Evidence                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Example app, direct | Runs; no purchase | Ubuntu 24.04 under WSLg (WebKitGTK 2.52): the app builds with `cargo build`, and driven by `tauri-driver` it starts, loads the web sample page, reports `desktop-direct`, issues a `127.0.0.1` loopback return URL, accepts a Stripe checkout URL for `xdg-open`, and refuses a URL outside its allow list. A Stripe purchase (test mode) has not been run against this version. Not in CI |
 
 ## The example app
 

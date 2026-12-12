@@ -26,11 +26,13 @@ Neither is verified against a real Store purchase yet.
 
 ## What was verified, and how
 
-| Channel                   | Status               | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Example app, direct       | Ran (Stripe sandbox) | `packages/web` `e2e/win-example.spec.ts` launches the example exe, attaches to its WebView2 over CDP, buys a non-consumable through the URL the app handed to `open_external`, sees the app's loopback wake the page to a verified, finished purchase, and a restarted app re-reads it; a second run leaves checkout and sees the window cancel the attempt; a third subscribes and upgrades in the window                                                                                                                                                                                                                                                                     |
-| Example app, Store (MSIX) | Ran (no purchase)    | Registered under the reserved identity (`store:register -Example`), the app reports `microsoft-store`, passes the association check, and gets an empty catalog and no add-on licenses because the add-on is unpublished; the app license reads `Licensed`. A Store purchase is unverified                                                                                                                                                                                                                                                                                                                                                                                      |
-| Microsoft Store (native)  | Build only           | The crate builds and its mapping tests pass (product kinds, consumable managers, billing periods, consumable fulfillment and balances, license expiry, network HRESULTs, Store ID and tracking id parsing). Consumable fulfillment, unfulfilled consumables, and subscription add-ons have not run against the Store. The sample ran in a real top-level window, registered with a reserved Partner Center identity: it has package identity, but catalog and purchase stopped with `0x803F6107` before any Store UI, which means the package was not associated with the Partner Center app (an associated but unpublished app gets an empty catalog and no licenses instead) |
+Experimental. Verified on 2026-12-12 for this version, on Windows 11:
+
+| Channel                   | Status             | Evidence                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Example app, direct       | Runs; no purchase  | The unpackaged exe builds, starts, and loads the web sample page in WebView2; the bridge reports `desktop-direct`, issues a `127.0.0.1` loopback return URL, hands a Stripe checkout URL to the system browser, and refuses a URL outside its allow list. A Stripe purchase (`e2e/win-example.spec.ts`, test mode) has not been run against this version |
+| Example app, Store (MSIX) | Not run            | Registering under the Partner Center identity (`store:register -Example`) was not repeated for this version. The add-on is unpublished, so no Store purchase has been made                                                                                                                                                                               |
+| Microsoft Store (native)  | Builds; tests pass | `cargo test` passes its 22 mapping tests (product kinds, consumable managers, billing periods, consumable fulfillment and balances, license expiry, network HRESULTs, Store ID and tracking id parsing) and `cargo build --examples` builds the native sample. Nothing has run against the live Store catalog                                            |
 
 ## The example app
 
@@ -127,8 +129,7 @@ is off there unless the app is started with those variables set.
 
 ## Microsoft Store
 
-The Store code is Rust, because Exact's Windows host and native packages are
-Rust on the same `windows` crate line (0.62).
+The Store code is Rust on the `windows` crate (0.62).
 
 ```powershell
 cargo test
@@ -238,20 +239,6 @@ With `-Pack` the script:
    where `-dirty` marks uncommitted changes in the repository.
 
 The package is unsigned; upload it in Partner Center, which signs it.
-
-## Reuse in Exact
-
-The Microsoft Store mapping and `MicrosoftStore` wrapper use the same Rust
-`windows` crate line as Exact's Windows host. These need upstream work in
-Exact:
-
-- the Windows host does not give packages the top-level HWND, which
-  `IInitializeWithWindow` needs;
-- the host does not enable `Services_Store`, and packages cannot add crates or
-  features yet;
-- Windows has no MSIX packaging (Store APIs need package identity) and no URL
-  scheme registration for checkout returns;
-- `@exact/purchases` lists `windows` as unsupported.
 
 <!-- sponsors:start -->
 <!-- Generated by scripts/sync-sponsors.mjs from packages/docs/sponsor-registry.json. -->

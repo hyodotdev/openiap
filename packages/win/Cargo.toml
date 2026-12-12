@@ -9,7 +9,6 @@ license = "MIT"
 [lib]
 path = "src/lib.rs"
 
-# Same crate and version line as Exact's Windows host (host/windows/Cargo.toml), so a package there can reuse this code.
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
   "Foundation",
