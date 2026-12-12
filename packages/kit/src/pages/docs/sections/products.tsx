@@ -168,16 +168,17 @@ npx @hyodotdev/openiap kit catalog apply --yes`}
         </li>
         <li>
           A field you leave out keeps its stored value, and a product missing
-          from the file is listed as kept; the catalog never deletes one. Remove
+          from the file is listed as kept; the catalog never removes one. Remove
           products in the dashboard.
         </li>
         <li>
-          <code>catalog apply</code> pushes only the file&apos;s products and
-          deletes nothing; IAPKit enforces that when the push selects its rows.
-          Other products waiting in IAPKit, such as removals made in the
-          dashboard, are marked with <code>!</code> in the preview, and{" "}
-          <code>--push-pending</code> also sends exactly those rows. A deleted
-          App Store product ID can never be used again.
+          By default <code>catalog apply</code> pushes only the file&apos;s
+          products and deletes nothing; IAPKit enforces that when the push
+          selects its rows. Other products waiting in IAPKit, such as removals
+          made in the dashboard, are marked with <code>!</code> in the preview,
+          and <code>--push-pending</code> also sends exactly those rows,
+          deleting the removed ones from the stores. A deleted App Store product
+          ID can never be used again.
         </li>
         <li>
           Review notes can hold demo-account passwords, so{" "}
