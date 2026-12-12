@@ -241,6 +241,51 @@ describe("productsRoutes", () => {
     expect(mocks.mutation).toHaveBeenCalledTimes(3);
   });
 
+  it("answers catalog body and server failures without leaking details", async () => {
+    const app = buildApp();
+    const headers = {
+      authorization: "Bearer openiap-kit_sk_admin",
+      "content-type": "application/json",
+    };
+    const post = (body: string) =>
+      app.request("/products/catalog", { method: "POST", headers, body });
+
+    const notJson = await post("{");
+    expect(notJson.status).toBe(400);
+    expect(await notJson.json()).toEqual({
+      errors: [{ code: "INVALID_INPUT", message: "Body is not JSON" }],
+    });
+    const tooLarge = await post(
+      JSON.stringify({ products: [], pad: "x".repeat(600 * 1024) }),
+    );
+    expect(tooLarge.status).toBe(413);
+    expect(mocks.mutation).not.toHaveBeenCalled();
+
+    // Anything but a shape mismatch is a generic 500.
+    mocks.mutation.mockRejectedValueOnce(new Error("database unavailable"));
+    const failed = await post(JSON.stringify({ products: [] }));
+    expect(failed.status).toBe(500);
+    expect(await failed.json()).toEqual({
+      errors: [
+        {
+          code: "PRODUCT_CATALOG_FAILED",
+          message: "Product catalog apply failed",
+        },
+      ],
+    });
+    mocks.query.mockRejectedValueOnce(new Error("database unavailable"));
+    const read = await app.request("/products/catalog", { headers });
+    expect(read.status).toBe(500);
+    expect(await read.json()).toEqual({
+      errors: [
+        {
+          code: "PRODUCT_CATALOG_FAILED",
+          message: "Product catalog read failed",
+        },
+      ],
+    });
+  });
+
   it("returns 403 before any catalog admin access with a publishable key", async () => {
     const app = buildApp();
     const headers = {
