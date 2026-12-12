@@ -489,7 +489,14 @@ function changedFields(
   )
     fields.push("regions");
   differs("priceAmountMicros", existing.priceAmountMicros);
-  differs("currency", existing.currency);
+  // Push prices an iOS amount stored without a currency in USD, as export does.
+  differs(
+    "currency",
+    existing.currency ??
+      (existing.platform === "IOS" && existing.priceAmountMicros !== undefined
+        ? "USD"
+        : undefined),
+  );
   differs("billingPeriod", existing.billingPeriod);
   if (
     args.subscriptionGroupName !== undefined &&

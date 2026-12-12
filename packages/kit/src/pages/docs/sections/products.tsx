@@ -115,7 +115,7 @@ export default function ProductsPage() {
           find your project ID with{" "}
           <code>npx @hyodotdev/openiap kit projects list --json</code>. Put it
           in the file as <code>project</code>, or pass{" "}
-          <code>--project PROJECT_ID</code> to each command.
+          <code>--project PROJECT_ID</code> to <code>catalog apply</code>.
         </li>
         <li>
           Copy the prompt below, or print it with{" "}

@@ -397,6 +397,37 @@ describe("planCatalog", () => {
     ).toEqual([]);
   });
 
+  it("reads an iOS amount stored without a currency as USD", () => {
+    const stored = row({
+      productId: "coins",
+      type: "Consumable",
+      title: "Coins",
+      priceAmountMicros: 990_000,
+    });
+    const plan = (currency: string) =>
+      planCatalog(
+        [
+          {
+            productId: "coins",
+            platforms: ["IOS"],
+            type: "Consumable",
+            title: "Coins",
+            priceAmountMicros: 990_000,
+            currency,
+          },
+        ],
+        [stored],
+      );
+    // The exported pair applies back unchanged.
+    expect(
+      planCatalog(exportCatalog([stored]), [stored]).rows[0].change.action,
+    ).toBe("unchanged");
+    expect(plan("USD").rows[0].change.action).toBe("unchanged");
+    expect(plan("EUR").errors.map((e) => e.path)).toEqual([
+      "products[0].currency",
+    ]);
+  });
+
   it("exports only complete price pairs", () => {
     const priced = (fields: Partial<Doc<"products">>) =>
       exportCatalog([
