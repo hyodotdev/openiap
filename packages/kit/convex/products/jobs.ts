@@ -33,6 +33,7 @@ import {
 } from "./syncResult";
 import { canEditProjects } from "../organizations/roles";
 import type { PushScope } from "../utils/validation";
+import { MAX_CATALOG_PROJECT_ROWS } from "./catalog";
 
 export {
   PRODUCT_SYNC_JOB_DEADLINE_MS,
@@ -206,6 +207,8 @@ async function resolveJobForMutationArgs(
 }
 
 // Sorted and de-duplicated, so the same request always dedupes to one job.
+const MAX_SCOPE_ID_LENGTH = 256;
+
 function pushScope(args: {
   productIds?: string[];
   removeProductIds?: string[];
@@ -282,6 +285,20 @@ export const enqueueProductSync = mutation({
     const { project, userId } = await resolveProjectForMutationArgs(ctx, args);
     const direction = args.direction ?? "both";
     const scope = pushScope(args);
+    // The scope is stored on the job, so it stays the size of a catalog.
+    if (
+      scope &&
+      [scope.productIds, scope.removeProductIds].some(
+        (ids) =>
+          ids.length > MAX_CATALOG_PROJECT_ROWS ||
+          ids.some((id) => id.length > MAX_SCOPE_ID_LENGTH),
+      )
+    )
+      throw callerError(
+        calledWithApiKey(args),
+        ErrorCode.INVALID_INPUT,
+        `productIds and removeProductIds each take at most ${MAX_CATALOG_PROJECT_ROWS} ids of up to ${MAX_SCOPE_ID_LENGTH} characters.`,
+      );
     if (scope && direction !== "push")
       throw callerError(
         calledWithApiKey(args),

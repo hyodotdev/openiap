@@ -4,6 +4,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { testableFunction } from "../test.setup";
 import { MemoryDb, memoryCtx, seedProject } from "../test.memoryDb";
 import {
+  catalogStatus,
   exportCatalog,
   MAX_CATALOG_PROJECT_ROWS,
   planCatalog,
@@ -372,6 +373,20 @@ describe("planCatalog", () => {
     expect(paths({}, euro)).toEqual([]);
   });
 
+  it("stops planning a file with more entries than a catalog holds", () => {
+    const plan = planCatalog(
+      Array.from({ length: MAX_CATALOG_PROJECT_ROWS + 1 }, (_, i) => ({
+        ...coins,
+        productId: `p${i}`,
+      })),
+      [],
+    );
+    expect(plan.errors).toEqual([
+      { path: "products", message: "A catalog holds at most 2000 products." },
+    ]);
+    expect(plan.rows).toEqual([]);
+  });
+
   it("refuses a catalog that would grow the project past its limit", () => {
     const full = Array.from({ length: MAX_CATALOG_PROJECT_ROWS }, (_, i) =>
       row({ productId: `p${i}`, _id: `products_${i}` as Id<"products"> }),
@@ -682,6 +697,38 @@ describe("planCatalog input checks", () => {
       [stored],
     );
     expect(plan.rows[0].change.fields).toEqual(["localizations"]);
+  });
+});
+
+describe("catalogStatus", () => {
+  it("lists each live store row with App Store Connect's own state", () => {
+    expect(
+      catalogStatus([
+        row({
+          productId: "pro",
+          platform: "IOS",
+          state: "Ready",
+          storeStatus: "IN_REVIEW",
+        }),
+        row({
+          productId: "pro",
+          platform: "Android",
+          state: "Active",
+          storeStatus: null,
+        }),
+        row({ productId: "old", state: "Removed" }),
+        row({ productId: "coins", platform: "IOS", state: "Draft" }),
+      ]),
+    ).toEqual([
+      { productId: "coins", platform: "IOS", state: "Draft" },
+      { productId: "pro", platform: "Android", state: "Active" },
+      {
+        productId: "pro",
+        platform: "IOS",
+        state: "Ready",
+        storeStatus: "IN_REVIEW",
+      },
+    ]);
   });
 });
 

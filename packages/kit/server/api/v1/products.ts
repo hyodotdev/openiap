@@ -844,7 +844,11 @@ products.post(
 // endpoint held the HTTP connection open for the entire sync, which
 // iOS Safari aborted on cellular / backgrounded tabs as
 // `TypeError: Load failed`.
-async function handleEnqueueProductSync(c: Context, apiKey: string) {
+async function handleEnqueueProductSync(
+  c: Context,
+  apiKey: string,
+  maxBodyBytes: number,
+) {
   const platformParam = c.req.param("platform");
   const direction = c.req.query("direction") ?? "both";
   const dryRunParam = c.req.query("dryRun");
@@ -871,7 +875,7 @@ async function handleEnqueueProductSync(c: Context, apiKey: string) {
     try {
       body = await readJsonBodyWithLimit(
         c.req.raw,
-        MAX_SYNC_BODY_BYTES,
+        maxBodyBytes,
         "Product payload is too large",
         { emptyAsObject: true },
       );
@@ -916,10 +920,12 @@ products.post(
   apiKeyMiddleware,
   secretAdminApiKeyMiddleware,
   publicApiRateLimit,
-  (c) => handleEnqueueProductSync(c, c.var.apiKey),
+  (c) => handleEnqueueProductSync(c, c.var.apiKey, MAX_SYNC_BODY_BYTES),
 );
+// The legacy key-in-path route keeps the 64 KiB limit its guard checks, which
+// a chunked body would otherwise pass.
 products.post("/:apiKey/sync/:platform", pathApiKeyGuard, (c) =>
-  handleEnqueueProductSync(c, guardedPathApiKey(c)),
+  handleEnqueueProductSync(c, guardedPathApiKey(c), MAX_PRODUCT_BODY_BYTES),
 );
 
 // Poll the job state with bounded backoff (for example, 3s). The typical sync

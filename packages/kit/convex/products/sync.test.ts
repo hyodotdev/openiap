@@ -535,6 +535,81 @@ describe("markPushed after a concurrent edit", () => {
   });
 });
 
+describe("store status", () => {
+  function setup(product: Row) {
+    return new TestDb({
+      organizations: [{ _id: "organization_a" }],
+      projects: [{ _id: "project_a", organizationId: "organization_a" }],
+      products: [product],
+    });
+  }
+  const target = {
+    projectId: "project_a" as never,
+    productId: "pro",
+    platform: "IOS" as const,
+    storeRef: "iap_1",
+  };
+
+  it("records what a pull read and clears it when a pull has none", async () => {
+    const product: Row = {
+      _id: "product_a",
+      projectId: "project_a",
+      platform: "IOS",
+      productId: "pro",
+      type: "NonConsumable",
+      title: "Pro",
+      state: "Ready",
+      updatedAt: 1,
+    };
+    const db = setup(product);
+    const pull = (storeStatus?: string) =>
+      upsertFromStore._handler(
+        { db },
+        {
+          ...target,
+          type: "NonConsumable",
+          title: "Pro",
+          state: "Ready",
+          storeStatus,
+        },
+      );
+
+    await pull("WAITING_FOR_REVIEW");
+    expect(product.storeStatus).toBe("WAITING_FOR_REVIEW");
+    await pull();
+    expect(product.storeStatus).toBeNull();
+  });
+
+  it("keeps it unless the push says what it left in the store", async () => {
+    const product: Row = {
+      _id: "product_a",
+      projectId: "project_a",
+      platform: "IOS",
+      productId: "pro",
+      type: "NonConsumable",
+      title: "Pro",
+      state: "Draft",
+      storeStatus: "APPROVED",
+      updatedAt: 100,
+    };
+    const db = setup(product);
+
+    await markPushed._handler({ db }, { ...target, pushedUpdatedAt: 100 });
+    expect(product.storeStatus).toBe("APPROVED");
+    await markPushed._handler(
+      { db },
+      { ...target, storeStatus: "WAITING_FOR_REVIEW" },
+    );
+    expect(product.storeStatus).toBe("WAITING_FOR_REVIEW");
+    // Edited during the push: the row stays as is, but the store changed.
+    await markPushed._handler(
+      { db },
+      { ...target, pushedUpdatedAt: 0, storeStatus: null },
+    );
+    expect(product).toMatchObject({ storeStatus: null, state: "Ready" });
+  });
+});
+
 describe("draft product region worker boundaries", () => {
   const base = {
     projectId: "project_a",

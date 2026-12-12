@@ -351,6 +351,14 @@ export interface KitCatalogProduct {
 }
 export interface KitCatalogResponse {
   products: KitCatalogProduct[];
+  // Not part of the file: where each store row stands.
+  status: Array<{
+    productId: string;
+    platform: "IOS" | "Android";
+    state: "Draft" | "Ready" | "Active" | "Removed";
+    // App Store Connect's own state, such as WAITING_FOR_REVIEW.
+    storeStatus?: string;
+  }>;
 }
 export interface KitCatalogPlan {
   applied: boolean;

@@ -175,10 +175,21 @@ npx @hyodotdev/openiap kit catalog apply --yes`}
           By default <code>catalog apply</code> pushes only the file&apos;s
           products and deletes nothing; IAPKit enforces that when the push
           selects its rows. Other products waiting in IAPKit, such as removals
-          made in the dashboard, are marked with <code>!</code> in the preview,
-          and <code>--push-pending</code> also sends exactly those rows,
-          deleting the removed ones from the stores. A deleted App Store product
-          ID can never be used again.
+          made in the dashboard, are marked with <code>!</code> in the preview
+          together with the entry that sends them, such as{" "}
+          <code>delete:IOS:pro.yearly</code>. <code>--push-pending</code> takes
+          those entries, comma-separated, and sends only the rows it names that
+          are still waiting, so a deletion always has to be named. A deleted App
+          Store product ID can never be used again.
+        </li>
+        <li>
+          <code>catalog pull</code> prints each product&apos;s store status on
+          stderr, and <code>iapkit_get_catalog</code> returns it as{" "}
+          <code>status</code>: the IAPKit state and, for App Store products, App
+          Store Connect&apos;s own state from the last sync, such as{" "}
+          <code>WAITING_FOR_REVIEW</code>, <code>IN_REVIEW</code> or{" "}
+          <code>REJECTED</code>. The dashboard shows it under each
+          product&apos;s state. Google Play publishes products without review.
         </li>
         <li>
           Review notes can hold demo-account passwords, so{" "}

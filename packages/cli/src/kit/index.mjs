@@ -23,6 +23,7 @@ import {
   readCatalog,
   renderCatalogApply,
   renderCatalogErrors,
+  renderCatalogStatus,
 } from "./catalog.mjs";
 
 const operations = [
@@ -51,7 +52,6 @@ const special = new Set([
   "dry-run",
   "wait",
   "no-browser",
-  "push-pending",
   "help",
 ]);
 const values = new Set([
@@ -63,6 +63,7 @@ const values = new Set([
   "credential-file",
   "path",
   "output",
+  "push-pending",
 ]);
 const kebab = (name) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 const camel = (name) => name.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
@@ -432,8 +433,10 @@ export async function runKit(argv) {
         );
       if (command === "catalog save" && args.dryRun === false && !data.applied)
         throw new KitError("NOT_APPLIED", "The catalog was not saved.");
-      if (command === "catalog pull")
+      if (command === "catalog pull") {
+        process.stderr.write(renderCatalogStatus(data.status));
         data = { project: args.projectId, products: data.products };
+      }
       if (data?.success === false)
         throw new KitError(
           data.code ?? "OPERATION_FAILED",

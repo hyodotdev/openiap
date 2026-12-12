@@ -907,6 +907,28 @@ describe("productsRoutes", () => {
     expect(mocks.mutation).not.toHaveBeenCalled();
   });
 
+  it("keeps the legacy sync route at 64 KiB for a chunked body", async () => {
+    const app = buildApp();
+    const chunk = new TextEncoder().encode(
+      JSON.stringify({ productIds: ["x".repeat(70 * 1024)] }),
+    );
+    const response = await app.request(
+      "/products/key/sync/ios?direction=push",
+      {
+        method: "POST",
+        body: new ReadableStream({
+          start(controller) {
+            controller.enqueue(chunk);
+            controller.close();
+          },
+        }),
+        duplex: "half",
+      } as RequestInit,
+    );
+    expect(response.status).toBe(413);
+    expect(mocks.mutation).not.toHaveBeenCalled();
+  });
+
   it("rejects invalid sync query params before calling Convex", async () => {
     const app = buildApp();
     const cases = [

@@ -25,6 +25,7 @@ import {
   ensureAscReviewVersion,
   getAscReviewEligibilityActions,
   isAscApprovedReviewHistoryState,
+  ascStoreStatus,
   inspectAscReviewVersion,
   planAscReviewVersion,
   readAscReviewListings,
@@ -1526,7 +1527,7 @@ async function performIosSync(
           const productId = item.attributes.productId;
           if (!productId) return null;
           const type = mapAscIapType(item.attributes.inAppPurchaseType);
-          const [pricePoint, listings] = await Promise.all([
+          const [pricePoint, review] = await Promise.all([
             client.iapCurrentPrice(item.id),
             readAscReviewListings({
               request: ascJsonRequest,
@@ -1539,7 +1540,7 @@ async function performIosSync(
                 productId: `${productId} (localization lookup)`,
                 reason: error instanceof Error ? error.message : String(error),
               });
-              return [];
+              return { listings: [], version: null };
             }),
           ]);
           const reviewProductType = mapAscReviewProductType(
@@ -1551,21 +1552,15 @@ async function performIosSync(
             productId,
             type,
             pricePoint,
-            listings,
+            review,
             reviewProductType,
           };
         },
       );
       for (const result of iapResults) {
         if (!result) continue;
-        const {
-          item,
-          productId,
-          type,
-          pricePoint,
-          listings,
-          reviewProductType,
-        } = result;
+        const { item, productId, type, pricePoint, review, reviewProductType } =
+          result;
         ascReviewProductTypeByStoreRef.set(item.id, reviewProductType);
         if (pricePoint instanceof Error) {
           failures.push({
@@ -1587,11 +1582,15 @@ async function performIosSync(
             type,
             // The parent name is an internal reference. Customer-facing
             // metadata lives on the current review-version localizations.
-            ...splitStoreListings(listings, item.attributes.name ?? productId),
+            ...splitStoreListings(
+              review.listings,
+              item.attributes.name ?? productId,
+            ),
             priceAmountMicros,
             currency,
             storeRef: item.id,
             state: mapAscState(item.attributes.state),
+            storeStatus: ascStoreStatus(item.attributes.state, review.version),
           });
         }
         pulled += 1;
@@ -1633,7 +1632,7 @@ async function performIosSync(
           async (sub) => {
             const productId = sub.attributes.productId;
             if (!productId) return null;
-            const [pricePoint, introOffers, listings] = await Promise.all([
+            const [pricePoint, introOffers, review] = await Promise.all([
               client.subCurrentPrice(sub.id),
               client.subIntroductoryOffer(sub.id),
               readAscReviewListings({
@@ -1648,15 +1647,15 @@ async function performIosSync(
                   reason:
                     error instanceof Error ? error.message : String(error),
                 });
-                return [];
+                return { listings: [], version: null };
               }),
             ]);
-            return { sub, productId, pricePoint, introOffers, listings };
+            return { sub, productId, pricePoint, introOffers, review };
           },
         );
         for (const result of subResults) {
           if (!result) continue;
-          const { sub, productId, pricePoint, introOffers, listings } = result;
+          const { sub, productId, pricePoint, introOffers, review } = result;
           if (pricePoint instanceof Error) {
             failures.push({
               productId: `${productId} (price lookup)`,
@@ -1682,11 +1681,15 @@ async function performIosSync(
               productId,
               platform: "IOS",
               type: "Subscription",
-              ...splitStoreListings(listings, sub.attributes.name ?? productId),
+              ...splitStoreListings(
+                review.listings,
+                sub.attributes.name ?? productId,
+              ),
               priceAmountMicros,
               currency,
               storeRef: sub.id,
               state: mapAscState(sub.attributes.state),
+              storeStatus: ascStoreStatus(sub.attributes.state, review.version),
               billingPeriod: coerceBillingPeriod(
                 mapAscOfferDurationToIso(
                   sub.attributes.subscriptionPeriod ?? undefined,
@@ -2129,6 +2132,7 @@ async function performIosSync(
             platform: "IOS",
             storeRef,
             pushedUpdatedAt: row.updatedAt,
+            storeStatus: null,
           });
           pushed += 1;
           return null;
@@ -2656,6 +2660,7 @@ async function performIosSync(
             pushedUpdatedAt: drafts.find(
               (draft) => draft.productId === outcome.item.productId,
             )?.updatedAt,
+            storeStatus: "WAITING_FOR_REVIEW",
           });
           pushed += 1;
         }

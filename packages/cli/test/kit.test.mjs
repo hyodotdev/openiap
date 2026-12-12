@@ -9,6 +9,7 @@ import {
   readdir,
   rm,
   stat,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -218,9 +219,19 @@ before(async () => {
           ? { ...(catalogPlanOnSave ?? catalogPlan), applied: true }
           : { ...catalogPlan, applied: false };
     else if (body.command === "catalog pull")
-      data = { products: [{ productId: "coins.100", platforms: ["IOS"] }] };
+      data = {
+        products: [{ productId: "coins.100", platforms: ["IOS"] }],
+        status: [
+          {
+            productId: "coins.100",
+            platform: "IOS",
+            state: "Ready",
+            storeStatus: "WAITING_FOR_REVIEW",
+          },
+        ],
+      };
     else if (body.command === "projects get")
-      data = { organizationId: "org-a" };
+      data = { organizationId: "org-a", name: "Test app" };
     else if (body.command === "files reserve")
       data = {
         uploadUrl: `${origin}/upload`,
@@ -1219,9 +1230,16 @@ const freshPlan = () => ({
   appleReviewScreenshot: null,
 });
 
+// A PNG signature, so the CLI's image check passes.
+const fakePng = (fill) =>
+  Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    Buffer.alloc(56, fill),
+  ]);
+
 async function catalogFile(catalog) {
   const folder = await mkdtemp(path.join(directory, "catalog-"));
-  await writeFile(path.join(folder, "review.png"), Buffer.alloc(64, 1));
+  await writeFile(path.join(folder, "review.png"), fakePng(1));
   const file = path.join(folder, "openiap.catalog.json");
   await writeFile(file, JSON.stringify(catalog));
   return file;
@@ -1271,7 +1289,10 @@ test("catalog apply previews without writing, then applies and pushes with --yes
   assert.match(preview.stdout, /Run again with --yes/);
   assert.deepEqual(
     requests.slice(count).map((r) => [r.body?.command, r.body?.args?.dryRun]),
-    [["catalog save", true]],
+    [
+      ["projects get", undefined],
+      ["catalog save", true],
+    ],
   );
 
   count = requests.length;
@@ -1298,8 +1319,8 @@ test("catalog apply previews without writing, then applies and pushes with --yes
   assert.deepEqual(
     calls.slice(0, 7).map((r) => r.body?.command ?? r.url),
     [
-      "catalog save",
       "projects get",
+      "catalog save",
       "files reserve",
       "/upload",
       "files validate-screenshot",
@@ -1328,6 +1349,7 @@ test("catalog apply previews without writing, then applies and pushes with --yes
     ],
   );
   assert.equal(calls.length, 11);
+  // The project is read once, before anything is written.
   assert.equal(
     calls.filter((r) => r.body?.command === "sync status").length,
     2,
@@ -1342,7 +1364,7 @@ test("catalog apply skips an unchanged screenshot and a store that is not set up
     storeSetupMissing: { IOS: [], Android: ["googleServiceAccount"] },
     appleReviewScreenshot: {
       fileName: "review.png",
-      sha256: createHash("sha256").update(Buffer.alloc(64, 1)).digest("base64"),
+      sha256: createHash("sha256").update(fakePng(1)).digest("base64"),
     },
   };
   const file = await catalogFile({
@@ -1362,7 +1384,13 @@ test("catalog apply skips an unchanged screenshot and a store that is not set up
   assert.match(result.stderr, /^STORE_SETUP_MISSING:/);
   assert.deepEqual(
     requests.slice(count).map((r) => r.body?.command ?? r.url),
-    ["catalog save", "catalog save", "sync products", "sync status"],
+    [
+      "projects get",
+      "catalog save",
+      "catalog save",
+      "sync products",
+      "sync status",
+    ],
   );
 });
 
@@ -1385,7 +1413,10 @@ test("catalog apply lists every problem and changes nothing", async () => {
     /products\[0\]\.currency: IOS: Use currency USD\./,
   );
   assert.deepEqual(
-    requests.slice(count).map((r) => r.body.args.dryRun),
+    requests
+      .slice(count)
+      .filter((r) => r.body.command === "catalog save")
+      .map((r) => r.body.args.dryRun),
     [true],
   );
 });
@@ -1421,6 +1452,11 @@ test("catalog pull prints a catalog file for the project", async () => {
     project: "p",
     products: [{ productId: "coins.100", platforms: ["IOS"] }],
   });
+  // Store state is not part of the file.
+  assert.match(
+    result.stderr,
+    /coins\.100 +IOS +Ready · App Store: waiting for review/,
+  );
 });
 
 test("catalog apply reports shape mistakes with paths before any request", async () => {
@@ -1466,7 +1502,10 @@ test("catalog apply previews a missing screenshot but will not apply without it"
     /Nothing was changed\. \.\/missing\.png was not found/,
   );
   assert.deepEqual(
-    requests.slice(count).map((r) => r.body.args.dryRun),
+    requests
+      .slice(count)
+      .filter((r) => r.body.command === "catalog save")
+      .map((r) => r.body.args.dryRun),
     [true],
   );
 });
@@ -1531,6 +1570,7 @@ test("--push-pending is refused outside catalog apply", async () => {
     "--project",
     "p",
     "--push-pending",
+    "delete:IOS:gone",
   ]);
   assert.equal(result.status, 1);
   assert.match(result.stderr, /--push-pending is supported by catalog apply/);
@@ -1583,11 +1623,11 @@ test("catalog apply pushes only the file's products unless --push-pending", asyn
   assert.equal(preview.status, 0, preview.stderr);
   assert.match(
     preview.stdout,
-    /! draft\.one +IOS +not in the file, waiting in IAPKit to be created in the store; not sent without --push-pending/,
+    /! draft\.one +IOS +not in the file, waiting in IAPKit to be created in the store; to send it too, add --push-pending create:IOS:draft\.one/,
   );
   assert.match(
     preview.stdout,
-    /! gone +IOS +not in the file, removed in IAPKit earlier, waiting to be deleted from the store; not sent/,
+    /! gone +IOS +not in the file, removed in IAPKit earlier, waiting to be deleted from the store; to send it too, add --push-pending delete:IOS:gone/,
   );
   // Only a new screenshot would resubmit it, and this file uploads none.
   assert.doesNotMatch(preview.stdout, /ready\.one/);
@@ -1622,11 +1662,18 @@ test("catalog apply pushes only the file's products unless --push-pending", asyn
     ["Android", ["pro.monthly"], []],
     ["IOS", ["pro.monthly"], []],
   ]);
-  // --push-pending adds exactly the rows the plan listed, never more.
-  assert.deepEqual(await scopes(["--push-pending"]), [
+  // --push-pending adds exactly the rows it names, never a deletion it omits.
+  assert.deepEqual(await scopes(["--push-pending", "create:IOS:draft.one"]), [
     ["Android", ["pro.monthly"], []],
-    ["IOS", ["pro.monthly", "draft.one"], ["gone"]],
+    ["IOS", ["pro.monthly", "draft.one"], []],
   ]);
+  assert.deepEqual(
+    await scopes(["--push-pending", "create:IOS:draft.one,delete:IOS:gone"]),
+    [
+      ["Android", ["pro.monthly"], []],
+      ["IOS", ["pro.monthly", "draft.one"], ["gone"]],
+    ],
+  );
 });
 
 test("a new screenshot lists Ready products a full push would resubmit", async () => {
@@ -1650,7 +1697,7 @@ test("a new screenshot lists Ready products a full push would resubmit", async (
   const preview = await run(["catalog", "apply", "--file", file]);
   assert.match(
     preview.stdout,
-    /! ready\.one +IOS +not in the file, ready for review, waiting to be submitted to App Review; not sent without --push-pending/,
+    /! ready\.one +IOS +not in the file, ready for review, waiting to be submitted to App Review; to send it too, add --push-pending submit:IOS:ready\.one/,
   );
 });
 
@@ -1675,7 +1722,7 @@ test("catalog apply waits out every deduped push until one of its own starts", a
   assert.deepEqual(
     requests
       .slice(count)
-      .filter((r) => r.body.command !== "catalog save")
+      .filter((r) => r.body.command.startsWith("sync "))
       .map((r) => [r.body.command, r.body.args.jobId]),
     [
       ["sync products", undefined],
@@ -1766,7 +1813,7 @@ test("an uppercase .PNG screenshot uploads as image/png", async () => {
   await saveSession(origin, tokens());
   catalogPlan = freshPlan();
   const folder = await mkdtemp(path.join(directory, "upper-"));
-  await writeFile(path.join(folder, "Review.PNG"), Buffer.alloc(64, 2));
+  await writeFile(path.join(folder, "Review.PNG"), fakePng(2));
   const file = path.join(folder, "openiap.catalog.json");
   await writeFile(
     file,
@@ -1783,6 +1830,43 @@ test("an uppercase .PNG screenshot uploads as image/png", async () => {
     .slice(count)
     .find((r) => r.body?.command === "files save");
   assert.equal(save.body.args.fileType, "image/png");
+});
+
+test("catalog apply uploads no screenshot outside the catalog's folder or that is not an image", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = freshPlan();
+  const file = await catalogFile({ project: "p", products: catalogProducts });
+  const folder = path.dirname(file);
+  const outside = path.join(directory, "outside.png");
+  await writeFile(outside, fakePng(3));
+  await symlink(outside, path.join(folder, "linked.png"));
+  await writeFile(path.join(folder, "text.png"), "not an image");
+  for (const [reviewScreenshot, problem] of [
+    [outside, /must be in the catalog file's folder/],
+    ["../outside.png", /must be in the catalog file's folder/],
+    ["./linked.png", /must be in the catalog file's folder/],
+    ["./text.png", /is not a PNG or JPEG image/],
+  ]) {
+    await writeFile(
+      file,
+      JSON.stringify({
+        project: "p",
+        apple: { reviewScreenshot },
+        products: catalogProducts,
+      }),
+    );
+    const count = requests.length;
+    const result = await run(["catalog", "apply", "--file", file, "--yes"]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, problem);
+    assert.ok(
+      requests
+        .slice(count)
+        .every(
+          (r) => !["files reserve", "files save"].includes(r.body?.command),
+        ),
+    );
+  }
 });
 
 test("catalog apply pushes a store that has only approved waiting rows", async () => {
@@ -1803,7 +1887,10 @@ test("catalog apply pushes a store that has only approved waiting rows", async (
       .sort();
   };
   assert.deepEqual(await pushed([]), ["Android"]);
-  assert.deepEqual(await pushed(["--push-pending"]), ["Android", "IOS"]);
+  assert.deepEqual(await pushed(["--push-pending", "delete:IOS:gone"]), [
+    "Android",
+    "IOS",
+  ]);
 });
 
 test("a new screenshot starts no App Store push for an Android-only file", async () => {
@@ -1898,17 +1985,21 @@ test("catalog commands read a catalog from stdin with --file -", async () => {
   );
 });
 
-test("--push-pending sends only waiting rows the preview listed", async () => {
+test("--push-pending sends only the waiting rows it names, with their action", async () => {
   await saveSession(origin, tokens());
   catalogPlan = {
     ...freshPlan(),
-    alsoPushed: [{ productId: "seen", platform: "IOS", action: "delete" }],
+    alsoPushed: [
+      { productId: "seen", platform: "IOS", action: "delete" },
+      { productId: "edited", platform: "IOS", action: "update" },
+    ],
   };
-  // Someone removes another product between the preview and the save.
+  // Between the user's preview and this run, someone removes two products.
   catalogPlanOnSave = {
     ...catalogPlan,
     alsoPushed: [
-      ...catalogPlan.alsoPushed,
+      catalogPlan.alsoPushed[0],
+      { productId: "edited", platform: "IOS", action: "delete" },
       { productId: "late", platform: "IOS", action: "delete" },
     ],
   };
@@ -1922,6 +2013,7 @@ test("--push-pending sends only waiting rows the preview listed", async () => {
       file,
       "--yes",
       "--push-pending",
+      "delete:IOS:seen,update:IOS:edited",
     ]);
     assert.equal(result.status, 0, result.stderr);
     const ios = requests
@@ -1930,14 +2022,38 @@ test("--push-pending sends only waiting rows the preview listed", async () => {
         (r) =>
           r.body.command === "sync products" && r.body.args.platform === "IOS",
       );
+    // An approved update never becomes a deletion.
     assert.deepEqual(ios.body.args.removeProductIds, ["seen"]);
+    assert.deepEqual(ios.body.args.productIds, ["pro.monthly"]);
     assert.match(
       result.stdout,
-      /! late +IOS .*not in the preview, so not sent/,
+      /! late +IOS .*add --push-pending delete:IOS:late/,
     );
+    assert.match(
+      result.stdout,
+      /\? update:IOS:edited +not waiting to be pushed, so not sent/,
+    );
+    assert.match(result.stdout, /^Project Test app \(p\)/);
   } finally {
     catalogPlanOnSave = undefined;
   }
+});
+
+test("--push-pending refuses an entry without its action and platform", async () => {
+  await saveSession(origin, tokens());
+  const file = await catalogFile({ project: "p", products: catalogProducts });
+  const count = requests.length;
+  const result = await run([
+    "catalog",
+    "apply",
+    "--file",
+    file,
+    "--push-pending",
+    "gone",
+  ]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /ACTION:PLATFORM:PRODUCT_ID entries.*got "gone"/);
+  assert.equal(requests.length, count);
 });
 
 test("a deduped push that outlasts --timeout reports this push as not started", async () => {

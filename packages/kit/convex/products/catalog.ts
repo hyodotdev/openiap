@@ -54,6 +54,20 @@ export const catalogProductValidator = v.object({
   reviewNote: v.optional(v.string()),
 });
 
+// Where each product stands, which the file itself leaves out.
+export const catalogStatusValidator = v.object({
+  productId: v.string(),
+  platform: productPlatformValidator,
+  state: v.union(
+    v.literal("Draft"),
+    v.literal("Ready"),
+    v.literal("Active"),
+    v.literal("Removed"),
+  ),
+  // App Store Connect's own state, such as WAITING_FOR_REVIEW.
+  storeStatus: v.optional(v.string()),
+});
+
 const catalogActionValidator = v.union(
   v.literal("create"),
   v.literal("update"),
@@ -147,11 +161,19 @@ export function planCatalog(
   const rows: PlannedRow[] = [];
   if (products.length === 0)
     errors.push({ path: "products", message: "List at least one product." });
+  // Stop here: planning every entry would return more changes than fit.
   if (products.length > MAX_CATALOG_PRODUCTS)
-    errors.push({
-      path: "products",
-      message: `A catalog holds at most ${MAX_CATALOG_PRODUCTS} products.`,
-    });
+    return {
+      errors: [
+        {
+          path: "products",
+          message: `A catalog holds at most ${MAX_CATALOG_PRODUCTS} products.`,
+        },
+      ],
+      rows,
+      notInCatalog: [],
+      alsoPushed: [],
+    };
 
   const existingByKey = new Map(
     existingRows.map((row) => [`${row.platform}:${row.productId}`, row]),
@@ -524,17 +546,31 @@ function messageOf(error: unknown): string {
  * Review notes can hold demo-account passwords, so a catalog never reads them
  * back; an omitted note keeps the stored one.
  */
-export function exportCatalog(rows: Doc<"products">[]): CatalogProduct[] {
-  const entries: CatalogProduct[] = [];
-  const byId = new Map<string, CatalogProduct>();
-  const sorted = rows
+function catalogRows(rows: Doc<"products">[]): Doc<"products">[] {
+  return rows
     .filter((row) => row.state !== "Removed")
     .sort(
       (a, b) =>
         a.productId.localeCompare(b.productId) ||
         a.platform.localeCompare(b.platform),
     );
-  for (const row of sorted) {
+}
+
+export function catalogStatus(
+  rows: Doc<"products">[],
+): Infer<typeof catalogStatusValidator>[] {
+  return catalogRows(rows).map((row) => ({
+    productId: row.productId,
+    platform: row.platform,
+    state: row.state,
+    ...(row.storeStatus ? { storeStatus: row.storeStatus } : {}),
+  }));
+}
+
+export function exportCatalog(rows: Doc<"products">[]): CatalogProduct[] {
+  const entries: CatalogProduct[] = [];
+  const byId = new Map<string, CatalogProduct>();
+  for (const row of catalogRows(rows)) {
     const entry = entryFor(row);
     const other = byId.get(row.productId);
     if (other && sameValue(sharedFields(other), sharedFields(entry))) {

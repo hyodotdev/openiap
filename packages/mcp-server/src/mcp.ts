@@ -59,6 +59,8 @@ const MAX_KIT_ID_LENGTH = 256;
 const MAX_CLIENT_PAYLOAD_BYTES = 16 * 1024;
 const MAX_PRODUCT_PAGE_SIZE = 50;
 const MAX_PRODUCT_CURSOR_LENGTH = 4096;
+// IAPKit's catalog limit: a project holds at most this many store rows.
+const MAX_CATALOG_ROWS = 2000;
 const MAX_OPERATIONS_PAGE_SIZE = 100;
 const MAX_PRICE_AMOUNT_MICROS = Number.MAX_SAFE_INTEGER;
 const READ_ONLY_TOOL: ToolAnnotations = {
@@ -1220,7 +1222,7 @@ function registerIapKitTools(
   registerTool(
     server,
     "get_catalog",
-    "Return the project's products as a catalog: one entry per product listing the stores it is on. Edit it and pass it to iapkit_apply_catalog.",
+    "Return the project's products as a catalog: one entry per product listing the stores it is on. Edit `products` and pass them to iapkit_apply_catalog. `status` is not part of the catalog: it gives each store row's IAPKit state and, for App Store rows, App Store Connect's own state from the last sync, such as WAITING_FOR_REVIEW, IN_REVIEW or REJECTED.",
     { apiKey: OPTIONAL_API_KEY, baseUrl: OPTIONAL_BASE_URL },
     READ_ONLY_TOOL,
     async (args, extra) => {
@@ -1235,7 +1237,7 @@ function registerIapKitTools(
   registerTool(
     server,
     "apply_catalog",
-    "Create or update many products on both stores in one call. Each product lists its `platforms` and becomes one row per store; omitted fields keep their stored values and the catalog never removes a product. dryRun defaults to true and returns the plan: changes, every validation error with its path, products the catalog omits, missing store setup, the current App Review screenshot, and alsoPushed: other products already waiting in IAPKit, such as earlier removals. Show the whole plan, and set dryRun=false only after the user confirms it: that saves the products and pushes the catalog's own products to each set-up store with pending changes, deleting nothing. pushPending=true also sends exactly the alsoPushed rows this call's plan lists, deletions included; only the user may approve that, because a deleted App Store product id can never be reused. Poll the returned jobs with iapkit_sync_status. If a push reports deduped or fails to start, call this tool again with the same products and options once the running job finishes; never use iapkit_sync_products for it, which would push every waiting product. App Store products must be priced in USD. Apple reviews no in-app purchase without an App Review screenshot; when none is uploaded, tell the user to add one in the dashboard or with `npx @hyodotdev/openiap kit catalog apply`.",
+    "Create or update many products on both stores in one call. Each product lists its `platforms` and becomes one row per store; omitted fields keep their stored values and the catalog never removes a product. dryRun defaults to true and returns the plan: changes, every validation error with its path, products the catalog omits, missing store setup, the current App Review screenshot, and alsoPushed: other products already waiting in IAPKit, such as earlier removals. Show the whole plan, and set dryRun=false only after the user confirms it: that saves the products and pushes the catalog's own products to each set-up store with pending changes, deleting nothing. pushPending also sends the alsoPushed rows it names, deletions included; list only rows the user approved by name, because a deleted App Store product id can never be reused. A named row no longer waiting is returned in notPending and not sent. Poll the returned jobs with iapkit_sync_status. If a push reports deduped or fails to start, call this tool again with the same products and options once the running job finishes; never use iapkit_sync_products for it, which would push every waiting product. App Store products must be priced in USD. Apple reviews no in-app purchase without an App Review screenshot; when none is uploaded, tell the user to add one in the dashboard or with `npx @hyodotdev/openiap kit catalog apply`.",
     {
       products: z
         .array(
@@ -1251,10 +1253,17 @@ function registerIapKitTools(
         .optional()
         .describe("Defaults to true so the plan is reviewed first."),
       pushPending: z
-        .boolean()
+        .array(
+          z.object({
+            action: z.enum(["create", "update", "delete", "submit"]),
+            platform: z.enum(["IOS", "Android"]),
+            productId: PRODUCT_ID_PARAM,
+          }),
+        )
+        .max(MAX_CATALOG_ROWS)
         .optional()
         .describe(
-          "Also push the plan's alsoPushed products. Only when the user approved them.",
+          "alsoPushed rows to push too, copied from the plan, each approved by the user by name.",
         ),
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
@@ -1268,15 +1277,23 @@ function registerIapKitTools(
           dryRun: args.dryRun ?? true,
         });
         if (!plan.applied) return ok(plan);
-        // The catalog's own rows, plus exactly the waiting rows the plan listed
-        // when the user approved them; never a deletion they did not see.
+        // The catalog's own rows, plus the waiting rows the user named, each
+        // with its action, so an approval never turns into a deletion.
+        const key = (row: {
+          action: string;
+          platform: string;
+          productId: string;
+        }) => `${row.action}:${row.platform}:${row.productId}`;
+        const named = new Set((args.pushPending ?? []).map(key));
+        // This tool uploads no screenshot, so those rows stay out.
+        const waiting = plan.alsoPushed.filter((row) => !row.withNewScreenshot);
+        const notPending = (args.pushPending ?? []).filter(
+          (row) => !waiting.some((other) => key(other) === key(row)),
+        );
         const scopes = (["IOS", "Android"] as const).flatMap((platform) => {
-          const approved = args.pushPending
-            ? plan.alsoPushed.filter(
-                // This tool uploads no screenshot, so those rows stay out.
-                (row) => row.platform === platform && !row.withNewScreenshot,
-              )
-            : [];
+          const approved = waiting.filter(
+            (row) => row.platform === platform && named.has(key(row)),
+          );
           const pending = plan.changes.some(
             (change) => change.platform === platform && change.pendingPush,
           );
@@ -1322,7 +1339,11 @@ function registerIapKitTools(
               ),
           ),
         );
-        return ok({ ...plan, pushes });
+        return ok({
+          ...plan,
+          pushes,
+          ...(notPending.length ? { notPending } : {}),
+        });
       } catch (error) {
         return err(error, resolveApiKey(args, extra));
       }

@@ -1206,6 +1206,11 @@ const schema = defineSchema({
       v.literal("Active"),
       v.literal("Removed"),
     ),
+    // App Store Connect's own state, which `state` collapses: WAITING_FOR_REVIEW,
+    // IN_REVIEW, REJECTED and so on. Set by a pull or a review submission; null
+    // after a push changed the product until the next pull. Android rows leave
+    // it unset because Play publishes products without review.
+    storeStatus: v.optional(v.union(v.string(), v.null())),
     // Subscription billing period, as an ISO-8601 duration; unset for other
     // types. Push maps it to ASC `subscriptionPeriod` (`ONE_WEEK`, ...) and to
     // Play `autoRenewingBasePlanType.billingPeriodDuration`.

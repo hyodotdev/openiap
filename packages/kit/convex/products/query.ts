@@ -3,6 +3,8 @@ import { productLocalizationsValidator } from "./localizations";
 import { productRegionsValidator } from "./regions";
 import {
   catalogProductValidator,
+  catalogStatus,
+  catalogStatusValidator,
   exportCatalog,
   MAX_CATALOG_PROJECT_ROWS,
 } from "./catalog";
@@ -190,6 +192,13 @@ const productShape = v.object({
   offers: v.optional(v.array(offerShape)),
   clientPayload: v.optional(clientPayloadShape),
   updatedAt: v.number(),
+});
+
+// The dashboard's view adds App Store Connect's own state. /v1 products keep
+// the Client Protocol's KitProduct shape, which apps decode.
+const operatorProductShape = v.object({
+  ...productShape.fields,
+  storeStatus: v.optional(v.string()),
 });
 
 type ProductClientPayloadView = Infer<typeof clientPayloadShape>;
@@ -716,7 +725,10 @@ export const getCatalog = query({
     apiKey: v.optional(v.string()),
     projectId: v.optional(v.id("projects")),
   },
-  returns: v.object({ products: v.array(catalogProductValidator) }),
+  returns: v.object({
+    products: v.array(catalogProductValidator),
+    status: v.array(catalogStatusValidator),
+  }),
   handler: async (ctx, args) => {
     await assertCliScope(ctx, "read");
     const resolved = args.projectId
@@ -737,7 +749,7 @@ export const getCatalog = query({
         ErrorCode.INVALID_INPUT,
         `This project has more than ${MAX_CATALOG_PROJECT_ROWS} products; list them with products list.`,
       );
-    return { products: exportCatalog(rows) };
+    return { products: exportCatalog(rows), status: catalogStatus(rows) };
   },
 });
 
@@ -747,7 +759,7 @@ export const listProducts = query({
     projectId: v.optional(v.id("projects")),
     platform: v.optional(platformValidator),
   },
-  returns: v.array(productShape),
+  returns: v.array(operatorProductShape),
   handler: async (ctx, args) => {
     await assertCliScope(ctx, "read");
     const resolved = args.projectId
@@ -770,7 +782,10 @@ export const listProducts = query({
           )
           .collect();
 
-    return rows.map((row) => shape(row));
+    return rows.map((row) => ({
+      ...shape(row),
+      ...(row.storeStatus ? { storeStatus: row.storeStatus } : {}),
+    }));
   },
 });
 

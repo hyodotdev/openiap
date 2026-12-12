@@ -224,6 +224,12 @@ describe("queued jobs never hold the platform slot forever", () => {
         productIds: ["a"],
       }),
     ).rejects.toThrow(/use direction push/);
+    // A scope is stored on the job, so it is capped at a catalog's size.
+    for (const scope of [
+      { productIds: Array.from({ length: 2001 }, (_, i) => `p${i}`) },
+      { removeProductIds: ["x".repeat(257)] },
+    ])
+      await expect(push(scope)).rejects.toThrow(/at most 2000 ids/);
   });
 
   it("releases the slot when an operator cancels a queued job", async () => {

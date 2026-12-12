@@ -26,7 +26,7 @@ Each entry in `products` has these fields:
 - `subscriptionGroupName` (subscriptions on IOS): the same name, such as `"Pro"`, for every subscription a user can switch between.
 - `localizations` (optional): more listing languages, such as `[{ "locale": "ko-KR", "title": "프로 월간", "description": "모든 기능 이용" }]`. `title` and `description` above are the main listing, in en-US for a new product, so never repeat that language here. Each localization follows the same length limits.
 - `regions` (optional, one-time products on Android only): two-letter country codes such as `["US", "KR"]`, or `"all"`. Leave it out to sell everywhere.
-- `reviewNote` (optional, IOS only): a note telling Apple's reviewer how to reach the purchase.
+- `reviewNote` (optional, IOS only): a note telling Apple's reviewer how to reach the purchase. Never put a password in it: this file is usually committed.
 
 Example for "Pro monthly at $9.99 and yearly at $99.99 on both stores, plus 100 coins for $0.99, with Korean listings":
 

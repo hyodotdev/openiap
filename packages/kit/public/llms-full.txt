@@ -300,9 +300,12 @@ openiap-kit_sk_...` on `POST /v1/products`, `POST /v1/products/state`,
 `/v1/products/sync/*`. The same secret is
 required by `/v1/subscriptions/{list|metrics|revenue}`.
 
-- `GET /v1/products/catalog` — `{ products }`, the catalog as one file: each
-  product once with `platforms: ["IOS", "Android"]`. Removed rows and review
-  notes are left out.
+- `GET /v1/products/catalog` — `{ products, status }`. `products` is the
+  catalog as one file: each product once with `platforms: ["IOS", "Android"]`.
+  Removed rows and review notes are left out. `status` is not part of the file:
+  one `{ productId, platform, state, storeStatus? }` per store row, where
+  `storeStatus` is App Store Connect's own state from the last sync, such as
+  `WAITING_FOR_REVIEW`, `IN_REVIEW` or `REJECTED`.
 - `POST /v1/products/catalog` — `{ products, dryRun? }` with that shape.
   `dryRun` defaults to `true` and returns the plan: `changes` (`create`,
   `update`, `restore` or `unchanged`, with changed `fields` and `pendingPush`),

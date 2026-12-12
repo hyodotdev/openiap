@@ -1062,9 +1062,14 @@ function Releases() {
               nothing.
             </li>
             <li>
-              <code>--push-pending</code> also sends the waiting rows the
-              preview lists, deleting products already removed in IAPKit from
-              the stores.
+              <code>--push-pending</code> also sends the waiting rows it names,
+              such as <code>delete:IOS:pro.yearly</code>, so a deletion always
+              has to be named.
+            </li>
+            <li>
+              <code>catalog pull</code> also prints each product&apos;s store
+              status, including App Store review states such as{' '}
+              <code>WAITING_FOR_REVIEW</code>.
             </li>
           </ul>
           <p>

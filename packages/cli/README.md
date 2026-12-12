@@ -156,11 +156,16 @@ waits up to `--timeout` seconds (default 300). It exits with `INVALID_CATALOG`,
 Fields you leave out keep their stored values. By default a push sends only the
 file's products and deletes nothing; IAPKit enforces that when the push selects
 its rows. Other products waiting in IAPKit, such as removals made in the
-dashboard, are marked with `!` in the preview, and `--push-pending` also sends
-exactly those rows, deleting the removed ones from the stores. `catalog pull` leaves review notes out, and a product without
-`reviewNote` keeps its stored note. Products on iOS use USD, because IAPKit sets
-App Store prices from a USD price point. `catalog pull --project PROJECT_ID`
-prints the current catalog as a file to start from. `catalog save --file` takes
+dashboard, are marked with `!` in the preview together with the entry that
+sends them, such as `delete:IOS:pro.yearly`. `--push-pending` takes those
+entries, comma-separated, and sends only the rows it names that are still
+waiting, so a deletion always has to be named. `catalog pull` leaves review
+notes out, and a product without `reviewNote` keeps its stored note. Products on
+iOS use USD, because IAPKit sets App Store prices from a USD price point.
+`catalog pull --project PROJECT_ID` prints the current catalog as a file to
+start from, and prints each product's store status on stderr, including App
+Store Connect's review state such as `WAITING_FOR_REVIEW` or `REJECTED`, as of
+the last sync. `catalog save --file` takes
 the same file and is the IAPKit-only step, without a screenshot or store push;
 like `sync products`, it previews unless given `--apply --yes`, and exits with
 `INVALID_CATALOG` when the file has problems.

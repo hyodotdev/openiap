@@ -144,6 +144,7 @@ export const upsertFromStore = internalMutation({
     currency: v.optional(v.string()),
     storeRef: v.string(),
     state: stateValidator,
+    storeStatus: v.optional(v.string()),
     // Needed for MRR: without it monthlyMicrosForSub returns 0. Callers coerce
     // store values with coerceBillingPeriod so this stays strict.
     billingPeriod: v.optional(
@@ -209,6 +210,7 @@ export const upsertFromStore = internalMutation({
         currency: args.currency ?? existing.currency,
         storeRef: args.storeRef,
         state: args.state,
+        storeStatus: args.storeStatus ?? null,
         // Overwrite, not coalesce: the store owns subscription metadata,
         // including a group move or a removed free trial.
         billingPeriod: args.billingPeriod,
@@ -243,6 +245,7 @@ export const upsertFromStore = internalMutation({
       currency: args.currency,
       storeRef: args.storeRef,
       state: args.state,
+      storeStatus: args.storeStatus,
       billingPeriod: args.billingPeriod,
       subscriptionGroupId: groupId,
       subscriptionGroupName: groupName,
@@ -300,6 +303,8 @@ export const markPushed = internalMutation({
     reviewScreenshotFileId: v.optional(v.id("files")),
     // The row's updatedAt when the push read it; a later edit stays Draft.
     pushedUpdatedAt: v.optional(v.number()),
+    // What the push left in the store; null when unknown until the next pull.
+    storeStatus: v.optional(v.union(v.string(), v.null())),
   },
   returns: v.union(v.id("products"), v.null()),
   handler: async (ctx, args) => {
@@ -314,17 +319,23 @@ export const markPushed = internalMutation({
       )
       .unique();
     if (!existing) return null;
+    const storeStatus =
+      args.storeStatus !== undefined ? { storeStatus: args.storeStatus } : {};
     // Edited while this push ran: keep the store link, leave it for the next push.
     if (
       args.pushedUpdatedAt !== undefined &&
       existing.updatedAt !== args.pushedUpdatedAt
     ) {
-      await ctx.db.patch(existing._id, { storeRef: args.storeRef });
+      await ctx.db.patch(existing._id, {
+        storeRef: args.storeRef,
+        ...storeStatus,
+      });
       return existing._id;
     }
     await ctx.db.patch(existing._id, {
       storeRef: args.storeRef,
       state: "Ready",
+      ...storeStatus,
       ...(args.reviewScreenshotFileId
         ? {
             lastAppleReviewScreenshotFileId: args.reviewScreenshotFileId,

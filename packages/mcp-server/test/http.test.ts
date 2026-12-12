@@ -1203,7 +1203,7 @@ describe("remote MCP HTTP server", () => {
     }
   });
 
-  it("pushes only the catalog's products unless pushPending", async () => {
+  it("pushes only the catalog's products and the waiting rows pushPending names", async () => {
     const apiKey = "openiap-kit_sk_catalog";
     const previousBaseUrl = process.env.IAPKIT_BASE_URL;
     const syncs: Array<[string, unknown]> = [];
@@ -1283,8 +1283,38 @@ describe("remote MCP HTTP server", () => {
         { platform: "IOS", jobId: "job_ios", deduped: false },
       ]);
       expect(scoped.skippedPushes).toBeUndefined();
-      await call({ products, dryRun: false, pushPending: true });
-      // Approval adds the listed removal; the screenshot-only row stays out.
+      const named = await call({
+        products,
+        dryRun: false,
+        pushPending: [
+          { action: "delete", platform: "IOS", productId: "gone" },
+          // Waiting, but as a deletion: approving an update never deletes it.
+          { action: "update", platform: "IOS", productId: "gone" },
+          // A chat never uploads a screenshot, so this row is never sent.
+          { action: "submit", platform: "IOS", productId: "ready" },
+        ],
+      });
+      expect(named.notPending).toEqual([
+        { action: "update", platform: "IOS", productId: "gone" },
+        { action: "submit", platform: "IOS", productId: "ready" },
+      ]);
+      // A boolean approval is refused: each row must be named.
+      expect(
+        await postMcp(
+          baseUrl,
+          {
+            jsonrpc: "2.0",
+            id: 3,
+            method: "tools/call",
+            params: {
+              name: "iapkit_apply_catalog",
+              arguments: { products, dryRun: false, pushPending: true },
+            },
+          },
+          sessionId,
+          { authorization: `Bearer ${apiKey}` },
+        ).then(async (response) => parseSseJson(await response.text())),
+      ).toMatchObject({ result: { isError: true } });
       expect(syncs).toEqual([
         [
           "/v1/products/sync/ios?direction=push&dryRun=false",

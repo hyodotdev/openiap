@@ -33,12 +33,12 @@ const RELEASES: ReleaseEntry[] = [
       {
         kind: "feature",
         topic: "Products",
-        text: "A catalog file lists each product once with the stores it sells on. IAPKit checks the whole file at once, reports every problem with its path, and previews what it would create or update before it saves anything. Fields left out keep their stored values, and by default a push sends only the file's products and deletes nothing: product sync takes optional productIds and removeProductIds lists and selects only those rows. The CLI's --push-pending also sends exactly the waiting rows its preview listed, and MCP's pushPending the waiting rows in that call's plan, including earlier removals, which deletes those products from the stores. The CLI's catalog apply also uploads the App Review screenshot and pushes each store; see Products for the AI prompt that writes the file.",
+        text: "A catalog file lists each product once with the stores it sells on. IAPKit checks the whole file at once, reports every problem with its path, and previews what it would create or update before it saves anything. Fields left out keep their stored values, and by default a push sends only the file's products and deletes nothing: product sync takes optional productIds and removeProductIds lists and selects only those rows. The CLI's --push-pending and MCP's pushPending also send the waiting rows they name with their action, such as delete:IOS:pro.yearly, so a deletion from the stores always has to be named. The CLI's catalog apply also uploads the App Review screenshot and pushes each store; see Products for the AI prompt that writes the file.",
       },
       {
         kind: "feature",
         topic: "MCP",
-        text: "New iapkit_get_catalog and iapkit_apply_catalog tools read the catalog as one file and plan or apply it from a chat. Applying pushes each store that is set up and has pending changes.",
+        text: "New iapkit_get_catalog and iapkit_apply_catalog tools read the catalog as one file and plan or apply it from a chat. Applying pushes each store that is set up and has pending changes. The catalog read also returns each product's store status, including App Store Connect review states such as WAITING_FOR_REVIEW, which the dashboard now shows under each product's state.",
       },
       {
         kind: "security",
