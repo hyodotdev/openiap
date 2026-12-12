@@ -110,7 +110,12 @@ export async function applyCatalog(client, args, options) {
   const plan = withPrices(await run(false, true), catalog);
   if (plan.errors.length) throw invalidCatalog(file, plan.errors);
 
-  const screenshot = await planScreenshot(file, catalog, plan);
+  // The checked bytes are what gets uploaded; the path is not read again.
+  const { content: screenshotContent, ...screenshot } = await planScreenshot(
+    file,
+    catalog,
+    plan,
+  );
   if (screenshot.action === "unreadable" && options.yes)
     throw new KitError(
       "INVALID_INPUT",
@@ -137,6 +142,7 @@ export async function applyCatalog(client, args, options) {
         { organizationId: project.organizationId, projectId },
         screenshot.path,
         "apple_iap_review_screenshot",
+        screenshotContent,
       );
     } catch (error) {
       if (
@@ -224,6 +230,8 @@ export async function applyCatalog(client, args, options) {
 // `--push-pending delete:IOS:pro.yearly,...` names each waiting row to send,
 // with its action, so a deletion is never approved by a bare flag.
 const pendingKey = (row) => `${row.action}:${row.platform}:${row.productId}`;
+// Store product IDs; anything else could smuggle a second entry into a key.
+const NAMEABLE_ID = /^[A-Za-z0-9._-]+$/;
 
 function pendingApprovals(value) {
   if (value === undefined) return new Set();
@@ -232,7 +240,10 @@ function pendingApprovals(value) {
     .map((key) => key.trim())
     .filter(Boolean);
   const invalid = keys.find(
-    (key) => !/^(create|update|delete|submit):(IOS|Android):[^:\s]+$/.test(key),
+    (key) =>
+      !/^(create|update|delete|submit):(IOS|Android):[A-Za-z0-9._-]+$/.test(
+        key,
+      ),
   );
   if (!keys.length || invalid)
     throw new KitError(
@@ -359,6 +370,10 @@ async function planScreenshot(file, catalog, plan) {
   });
   if (!/\.(png|jpe?g)$/i.test(relative))
     return unreadable(`${relative} must be a PNG or JPEG file.`);
+  if (file === "-")
+    return unreadable(
+      "A catalog read from stdin has no folder to take the screenshot from; save the file and pass its path, or remove apple.reviewScreenshot.",
+    );
   // The file may come from an AI chat or a cloned repo, so it may only name a
   // screenshot in its own folder, never another file on this machine.
   let resolved;
@@ -390,6 +405,7 @@ async function planScreenshot(file, catalog, plan) {
     action: hashes.includes(current?.sha256) ? "unchanged" : "upload",
     path: resolved,
     source: relative,
+    content,
   };
 }
 
@@ -462,7 +478,13 @@ export function renderCatalogApply(result) {
       );
   for (const row of others)
     lines.push(
-      `  ! ${row.productId.padEnd(width)}  ${row.platform.padEnd(7)}  not in the file, ${what[row.action]}; ${row.approved ? "included by --push-pending" : `to send it too, add --push-pending ${row.key}`}`,
+      `  ! ${row.productId.padEnd(width)}  ${row.platform.padEnd(7)}  not in the file, ${what[row.action]}; ${
+        row.approved
+          ? "included by --push-pending"
+          : NAMEABLE_ID.test(row.productId)
+            ? `not sent unless you approve it: --push-pending ${row.key}`
+            : "not sent; push it from the dashboard"
+      }`,
     );
   const listed = new Set(
     result.push.flatMap((store) => store.others.map(pendingKey)),
@@ -510,7 +532,13 @@ export function renderCatalogApply(result) {
         : "Everything is up to date.",
     );
   else lines.push("Saved in IAPKit.");
-  return `${lines.join("\n")}\n`;
+  return printable(`${lines.join("\n")}\n`);
+}
+
+// Product IDs, titles and store messages reach the terminal; control characters
+// could rewrite earlier lines of the preview.
+function printable(text) {
+  return text.replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g, "?");
 }
 
 // Store state stays out of the file; `catalog pull` prints it on stderr.
@@ -523,7 +551,9 @@ export function renderCatalogStatus(status = []) {
       : "";
     return `  ${productId.padEnd(width)}  ${platform.padEnd(7)}  ${state}${store}`;
   });
-  return `Store status (as of the last sync):\n${lines.join("\n")}\n`;
+  return printable(
+    `Store status (as of the last sync):\n${lines.join("\n")}\n`,
+  );
 }
 
 export function renderCatalogErrors(errors) {

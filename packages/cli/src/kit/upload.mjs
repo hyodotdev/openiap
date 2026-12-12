@@ -2,7 +2,8 @@ import path from "node:path";
 import { KitError } from "./client.mjs";
 import { readLocalFile } from "./files.mjs";
 
-export async function uploadFile(client, args, file, purpose) {
+// `content`, when given, is the file already read and checked by the caller.
+export async function uploadFile(client, args, file, purpose, content) {
   if (!file || !args.organizationId)
     throw new KitError(
       "INVALID_INPUT",
@@ -16,7 +17,7 @@ export async function uploadFile(client, args, file, purpose) {
       : fileName.endsWith(".json")
         ? "application/json"
         : "application/octet-stream";
-  const content = await readLocalFile(file, 10 * 1024 * 1024);
+  content ??= await readLocalFile(file, 10 * 1024 * 1024);
   const reservation = await client.run("files reserve", {
     organizationId: args.organizationId,
     ...(args.projectId ? { projectId: args.projectId } : {}),

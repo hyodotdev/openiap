@@ -228,6 +228,12 @@ describe("queued jobs never hold the platform slot forever", () => {
     for (const scope of [
       { productIds: Array.from({ length: 2001 }, (_, i) => `p${i}`) },
       { removeProductIds: ["x".repeat(257)] },
+      // Within both per-list limits, past the total.
+      {
+        productIds: Array.from({ length: 2000 }, (_, i) =>
+          `${i}`.padEnd(200, "x"),
+        ),
+      },
     ])
       await expect(push(scope)).rejects.toThrow(/at most 2000 ids/);
   });

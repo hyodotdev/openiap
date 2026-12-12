@@ -1206,6 +1206,7 @@ describe("remote MCP HTTP server", () => {
   it("pushes only the catalog's products and the waiting rows pushPending names", async () => {
     const apiKey = "openiap-kit_sk_catalog";
     const previousBaseUrl = process.env.IAPKIT_BASE_URL;
+    let iosSetupMissing: string[] = [];
     const syncs: Array<[string, unknown]> = [];
     process.env.IAPKIT_BASE_URL = await startKitApi((req, res) => {
       let raw = "";
@@ -1244,7 +1245,7 @@ describe("remote MCP HTTP server", () => {
                       withNewScreenshot: true,
                     },
                   ],
-                  storeSetupMissing: { IOS: [], Android: [] },
+                  storeSetupMissing: { IOS: iosSetupMissing, Android: [] },
                   appleReviewScreenshot: null,
                 }
               : { jobId: "job_ios", deduped: false },
@@ -1294,7 +1295,7 @@ describe("remote MCP HTTP server", () => {
           { action: "submit", platform: "IOS", productId: "ready" },
         ],
       });
-      expect(named.notPending).toEqual([
+      expect(named.notSent).toEqual([
         { action: "update", platform: "IOS", productId: "gone" },
         { action: "submit", platform: "IOS", productId: "ready" },
       ]);
@@ -1325,6 +1326,18 @@ describe("remote MCP HTTP server", () => {
           { productIds: ["coins.100"], removeProductIds: ["gone"] },
         ],
       ]);
+      // A store that is not set up is not pushed, so its named rows come back.
+      iosSetupMissing = ["appStoreConnectKey"];
+      const count = syncs.length;
+      const unsetUp = await call({
+        products,
+        dryRun: false,
+        pushPending: [{ action: "delete", platform: "IOS", productId: "gone" }],
+      });
+      expect(unsetUp.notSent).toEqual([
+        { action: "delete", platform: "IOS", productId: "gone" },
+      ]);
+      expect(syncs.length).toBe(count);
     } finally {
       if (previousBaseUrl === undefined) delete process.env.IAPKIT_BASE_URL;
       else process.env.IAPKIT_BASE_URL = previousBaseUrl;

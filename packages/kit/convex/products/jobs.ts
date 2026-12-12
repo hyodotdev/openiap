@@ -208,6 +208,7 @@ async function resolveJobForMutationArgs(
 
 // Sorted and de-duplicated, so the same request always dedupes to one job.
 const MAX_SCOPE_ID_LENGTH = 256;
+const MAX_SCOPE_CHARACTERS = 256 * 1024;
 
 function pushScope(args: {
   productIds?: string[];
@@ -285,19 +286,23 @@ export const enqueueProductSync = mutation({
     const { project, userId } = await resolveProjectForMutationArgs(ctx, args);
     const direction = args.direction ?? "both";
     const scope = pushScope(args);
-    // The scope is stored on the job, so it stays the size of a catalog.
+    // The scope is stored on the job, so it stays the size of a catalog and
+    // well under Convex's 1 MiB document limit.
+    const scopeIds = scope
+      ? [...scope.productIds, ...scope.removeProductIds]
+      : [];
     if (
       scope &&
-      [scope.productIds, scope.removeProductIds].some(
-        (ids) =>
-          ids.length > MAX_CATALOG_PROJECT_ROWS ||
-          ids.some((id) => id.length > MAX_SCOPE_ID_LENGTH),
-      )
+      (scope.productIds.length > MAX_CATALOG_PROJECT_ROWS ||
+        scope.removeProductIds.length > MAX_CATALOG_PROJECT_ROWS ||
+        scopeIds.some((id) => id.length > MAX_SCOPE_ID_LENGTH) ||
+        scopeIds.reduce((total, id) => total + id.length, 0) >
+          MAX_SCOPE_CHARACTERS)
     )
       throw callerError(
         calledWithApiKey(args),
         ErrorCode.INVALID_INPUT,
-        `productIds and removeProductIds each take at most ${MAX_CATALOG_PROJECT_ROWS} ids of up to ${MAX_SCOPE_ID_LENGTH} characters.`,
+        `productIds and removeProductIds each take at most ${MAX_CATALOG_PROJECT_ROWS} ids of up to ${MAX_SCOPE_ID_LENGTH} characters, ${MAX_SCOPE_CHARACTERS} characters in all.`,
       );
     if (scope && direction !== "push")
       throw callerError(

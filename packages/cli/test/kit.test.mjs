@@ -1623,11 +1623,11 @@ test("catalog apply pushes only the file's products unless --push-pending", asyn
   assert.equal(preview.status, 0, preview.stderr);
   assert.match(
     preview.stdout,
-    /! draft\.one +IOS +not in the file, waiting in IAPKit to be created in the store; to send it too, add --push-pending create:IOS:draft\.one/,
+    /! draft\.one +IOS +not in the file, waiting in IAPKit to be created in the store; not sent unless you approve it: --push-pending create:IOS:draft\.one/,
   );
   assert.match(
     preview.stdout,
-    /! gone +IOS +not in the file, removed in IAPKit earlier, waiting to be deleted from the store; to send it too, add --push-pending delete:IOS:gone/,
+    /! gone +IOS +not in the file, removed in IAPKit earlier, waiting to be deleted from the store; not sent unless you approve it: --push-pending delete:IOS:gone/,
   );
   // Only a new screenshot would resubmit it, and this file uploads none.
   assert.doesNotMatch(preview.stdout, /ready\.one/);
@@ -1697,7 +1697,7 @@ test("a new screenshot lists Ready products a full push would resubmit", async (
   const preview = await run(["catalog", "apply", "--file", file]);
   assert.match(
     preview.stdout,
-    /! ready\.one +IOS +not in the file, ready for review, waiting to be submitted to App Review; to send it too, add --push-pending submit:IOS:ready\.one/,
+    /! ready\.one +IOS +not in the file, ready for review, waiting to be submitted to App Review; not sent unless you approve it: --push-pending submit:IOS:ready\.one/,
   );
 });
 
@@ -2027,7 +2027,7 @@ test("--push-pending sends only the waiting rows it names, with their action", a
     assert.deepEqual(ios.body.args.productIds, ["pro.monthly"]);
     assert.match(
       result.stdout,
-      /! late +IOS .*add --push-pending delete:IOS:late/,
+      /! late +IOS .*approve it: --push-pending delete:IOS:late/,
     );
     assert.match(
       result.stdout,
@@ -2054,6 +2054,42 @@ test("--push-pending refuses an entry without its action and platform", async ()
   assert.equal(result.status, 1);
   assert.match(result.stderr, /ACTION:PLATFORM:PRODUCT_ID entries.*got "gone"/);
   assert.equal(requests.length, count);
+});
+
+test("catalog apply never offers a key for an ID that could name another row, and prints no control characters", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = {
+    ...freshPlan(),
+    alsoPushed: [
+      { productId: "a,delete:IOS:victim", platform: "IOS", action: "create" },
+      { productId: "x\u001b[2Ky", platform: "IOS", action: "create" },
+    ],
+  };
+  const file = await catalogFile({ project: "p", products: catalogProducts });
+  const preview = await run(["catalog", "apply", "--file", file]);
+  assert.equal(preview.status, 0, preview.stderr);
+  assert.doesNotMatch(preview.stdout, /--push-pending create:IOS:a,/);
+  assert.match(
+    preview.stdout,
+    /a,delete:IOS:victim .*push it from the dashboard/,
+  );
+  assert.doesNotMatch(preview.stdout, /\u001b/);
+  assert.match(preview.stdout, /x\?\[2Ky/);
+});
+
+test("a catalog read from stdin cannot name a screenshot", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = freshPlan();
+  const result = await run(["catalog", "apply", "--file", "-", "--yes"], {}, [
+    JSON.stringify({
+      project: "p",
+      apple: { reviewScreenshot: "./review.png" },
+      products: catalogProducts,
+    }),
+    "",
+  ]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /read from stdin has no folder/);
 });
 
 test("a deduped push that outlasts --timeout reports this push as not started", async () => {
