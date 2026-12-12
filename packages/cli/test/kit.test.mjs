@@ -1688,3 +1688,29 @@ test("--push-pending is refused outside catalog apply", async () => {
   assert.equal(result.status, 1);
   assert.match(result.stderr, /--push-pending is supported by catalog apply/);
 });
+
+test("catalog apply says a push with store failures did not succeed", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = {
+    ...freshPlan(),
+    changes: freshPlan().changes.filter((change) => change.platform === "IOS"),
+  };
+  syncJob = {
+    status: "succeeded",
+    result: {
+      failures: [{ productId: "pro.monthly", reason: "Rejected by store" }],
+    },
+  };
+  try {
+    const file = await catalogFile({ project: "p", products: catalogProducts });
+    const result = await run(["catalog", "apply", "--file", file, "--yes"]);
+    assert.equal(result.status, 1);
+    assert.match(
+      result.stdout,
+      /App Store: push finished with 1 failure \(job job-a\)\./,
+    );
+    assert.match(result.stdout, /✗ pro\.monthly: Rejected by store/);
+  } finally {
+    syncJob = { status: "succeeded" };
+  }
+});

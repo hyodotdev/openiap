@@ -363,7 +363,7 @@ export function renderCatalogApply(result) {
   }
   for (const job of result.jobs ?? []) {
     lines.push(
-      `${STORE[job.platform]}: push ${job.status}${job.jobId ? ` (job ${job.jobId})` : ""}.`,
+      `${STORE[job.platform]}: push ${job.failures.length ? `finished with ${job.failures.length} failure${job.failures.length === 1 ? "" : "s"}` : job.status}${job.jobId ? ` (job ${job.jobId})` : ""}.`,
     );
     for (const failure of job.failures)
       lines.push(`  ✗ ${failure.productId}: ${failure.reason}`);
