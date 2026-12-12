@@ -1852,6 +1852,9 @@ class ActiveSubscription {
   final RenewalInfoIOS? renewalInfoIOS;
   /// Unix timestamp in milliseconds since January 1, 1970 UTC.
   final double transactionDate;
+  /// The transaction id of the purchase behind the subscription. The Microsoft
+  /// Store issues no transaction id, so a Windows subscription carries the id of
+  /// its `PurchaseWindows`, the license's Store ID.
   final String transactionId;
   /// Whether the subscription renews at expirationDateWeb; false once it is set to cancel. Hosted checkout only.
   /// Available in Client Protocol 2.0.0.
@@ -6305,7 +6308,7 @@ class RequestVerifyPurchaseWithIapkitHorizonProps {
 
 /// Available in Client Protocol 2.0.0.
 /// Verifies a Microsoft Store add-on through the Microsoft Store collection and purchase services.
-/// IAPKit requires `storeProductId` and `collectionsKey`, and `purchaseKey` for a subscription.
+/// `purchaseKey` is required for a subscription.
 /// The app makes the keys on the device: it gets service tickets from IAPKit's
 /// `POST /v1/microsoft/service-tickets` and turns them into keys with the Windows
 /// example's `store_id_keys`. IAPKit verifies durables, subscriptions, and
@@ -6313,27 +6316,27 @@ class RequestVerifyPurchaseWithIapkitHorizonProps {
 /// it does not support Store-managed consumables.
 class RequestVerifyPurchaseWithIapkitMicrosoftProps {
   const RequestVerifyPurchaseWithIapkitMicrosoftProps({
-    this.collectionsKey,
+    required this.collectionsKey,
     required this.productId,
     this.purchaseKey,
-    this.storeProductId,
+    required this.storeProductId,
   });
 
-  /// Microsoft Store ID key from `StoreContext.GetCustomerCollectionsIdAsync`. Required by IAPKit.
-  final String? collectionsKey;
+  /// Microsoft Store ID key from `StoreContext.GetCustomerCollectionsIdAsync`.
+  final String collectionsKey;
   /// The add-on's product id as set in Partner Center.
   final String productId;
-  /// Microsoft Store ID key from `StoreContext.GetCustomerPurchaseIdAsync`. Required by IAPKit for a subscription.
+  /// Microsoft Store ID key from `StoreContext.GetCustomerPurchaseIdAsync`. Required for a subscription.
   final String? purchaseKey;
-  /// The add-on's 12-character Store ID, which the Store's collection and subscription services report instead of the product id. Required by IAPKit.
-  final String? storeProductId;
+  /// The add-on's 12-character Store ID, which the Store's collection and subscription services report instead of the product id.
+  final String storeProductId;
 
   factory RequestVerifyPurchaseWithIapkitMicrosoftProps.fromJson(Map<String, dynamic> json) {
     return RequestVerifyPurchaseWithIapkitMicrosoftProps(
-      collectionsKey: json['collectionsKey'] as String?,
+      collectionsKey: json['collectionsKey'] as String,
       productId: json['productId'] as String,
       purchaseKey: json['purchaseKey'] as String?,
-      storeProductId: json['storeProductId'] as String?,
+      storeProductId: json['storeProductId'] as String,
     );
   }
 
@@ -6351,20 +6354,25 @@ class RequestVerifyPurchaseWithIapkitMicrosoftProps {
 /// Verifies a hosted-checkout purchase paid through Paddle.
 class RequestVerifyPurchaseWithIapkitPaddleProps {
   const RequestVerifyPurchaseWithIapkitPaddleProps({
+    this.expectedProductId,
     required this.transactionId,
   });
 
+  /// Optional product id that must match the product the transaction paid for, as for Amazon: `PurchaseWeb.productId`.
+  final String? expectedProductId;
   /// The Paddle transaction id (`txn_…`) that paid the purchase: `PurchaseWeb.purchaseToken`.
   final String transactionId;
 
   factory RequestVerifyPurchaseWithIapkitPaddleProps.fromJson(Map<String, dynamic> json) {
     return RequestVerifyPurchaseWithIapkitPaddleProps(
+      expectedProductId: json['expectedProductId'] as String?,
       transactionId: json['transactionId'] as String,
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
+      'expectedProductId': expectedProductId,
       'transactionId': transactionId,
     };
   }
@@ -6460,20 +6468,25 @@ class RequestVerifyPurchaseWithIapkitProps {
 class RequestVerifyPurchaseWithIapkitStripeProps {
   const RequestVerifyPurchaseWithIapkitStripeProps({
     required this.checkoutSessionId,
+    this.expectedProductId,
   });
 
   /// The Stripe Checkout Session id (`cs_…`) the purchase was paid in: `PurchaseWeb.purchaseToken`.
   final String checkoutSessionId;
+  /// Optional product id that must match the product the session paid for, as for Amazon: `PurchaseWeb.productId`.
+  final String? expectedProductId;
 
   factory RequestVerifyPurchaseWithIapkitStripeProps.fromJson(Map<String, dynamic> json) {
     return RequestVerifyPurchaseWithIapkitStripeProps(
       checkoutSessionId: json['checkoutSessionId'] as String,
+      expectedProductId: json['expectedProductId'] as String?,
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
       'checkoutSessionId': checkoutSessionId,
+      'expectedProductId': expectedProductId,
     };
   }
 }

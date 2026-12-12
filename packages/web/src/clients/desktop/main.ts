@@ -16,7 +16,7 @@ import {
   Wake,
   requireOpenableUrl,
 } from "../../core/hosted-checkout-client.ts";
-import { CommerceError, type CheckoutProduct } from "../../core/types.ts";
+import { PurchaseError, type CheckoutProduct } from "../../core/types.ts";
 
 // Direct-distribution desktop example (Windows or Linux): the example apps' flow menu as commands, checkout in the system browser.
 const { values, positionals } = parseArgs({
@@ -70,12 +70,12 @@ log(
 
 function productOf(id: string): CheckoutProduct {
   const product = products.find((entry) => entry.id === id);
-  if (!product) throw new CommerceError("item-unavailable", `unknown ${id}`);
+  if (!product) throw new PurchaseError("item-unavailable", `unknown ${id}`);
   return product;
 }
 
 function describeError(error: unknown): string {
-  return error instanceof CommerceError
+  return error instanceof PurchaseError
     ? `${error.code}: ${error.message}`
     : String(error);
 }
@@ -138,12 +138,14 @@ async function buy(product: CheckoutProduct): Promise<number> {
     if (final.status !== "succeeded")
       return final.status === "cancelled" ? 2 : 1;
     // Verified by the server; finishing consumes a consumable and acknowledges anything else.
-    const finished = await client.finishTransaction({ id: final.id });
+    const finished = await client.finishTransaction({
+      purchase: { id: final.id },
+    });
     log(`finished ${finished.id} ${finished.productId}`);
     return 0;
   } catch (error) {
     log(describeError(error));
-    return error instanceof CommerceError && error.code === "already-owned"
+    return error instanceof PurchaseError && error.code === "already-owned"
       ? 0
       : 1;
   } finally {

@@ -502,6 +502,18 @@ function VerifyPurchaseWithProviderProps() {
                 .
               </td>
             </tr>
+            <tr>
+              <td>
+                <code>expectedProductId</code>
+              </td>
+              <td>
+                <code>string?</code>
+              </td>
+              <td>
+                When set, verification fails unless the session paid for this
+                product id, as for Amazon.
+              </td>
+            </tr>
           </tbody>
         </table>
 
@@ -538,6 +550,18 @@ function VerifyPurchaseWithProviderProps() {
                   <code>purchaseToken</code>
                 </Link>
                 .
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <code>expectedProductId</code>
+              </td>
+              <td>
+                <code>string?</code>
+              </td>
+              <td>
+                When set, verification fails unless the transaction paid for
+                this product id, as for Amazon.
               </td>
             </tr>
           </tbody>
@@ -584,11 +608,11 @@ function VerifyPurchaseWithProviderProps() {
                 <code>storeProductId</code>
               </td>
               <td>
-                <code>string?</code>
+                <code>string</code>
               </td>
               <td>
                 The add-on&apos;s 12-character Store ID, which the Store&apos;s
-                services report instead of the product id. IAPKit requires it.
+                services report instead of the product id.
               </td>
             </tr>
             <tr>
@@ -596,12 +620,11 @@ function VerifyPurchaseWithProviderProps() {
                 <code>collectionsKey</code>
               </td>
               <td>
-                <code>string?</code>
+                <code>string</code>
               </td>
               <td>
                 Store ID key from{' '}
-                <code>StoreContext.GetCustomerCollectionsIdAsync</code>. IAPKit
-                requires it.
+                <code>StoreContext.GetCustomerCollectionsIdAsync</code>.
               </td>
             </tr>
             <tr>

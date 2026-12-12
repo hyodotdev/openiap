@@ -62,6 +62,7 @@ export type PurchaseAttemptStatus =
   | "pending"
   | "processing"
   | "succeeded"
+  /** The buyer left the checkout: what the Client Protocol reports as `user-cancelled`. */
   | "cancelled"
   | "failed";
 
@@ -108,10 +109,11 @@ export interface EntitlementsResult {
 }
 
 /** The Client Protocol `ErrorCode` values this package produces, as the wire carries them. */
-export const COMMERCE_ERROR_CODES = [
+export const PURCHASE_ERROR_CODES = [
   "user-cancelled",
   "already-owned",
   "item-unavailable",
+  "item-not-owned",
   "purchase-in-progress",
   "network-error",
   "service-error",
@@ -121,18 +123,19 @@ export const COMMERCE_ERROR_CODES = [
   "purchase-error",
 ] as const satisfies readonly `${ErrorCode}`[];
 
-export type CommerceErrorCode = (typeof COMMERCE_ERROR_CODES)[number];
+export type PurchaseErrorCode = (typeof PURCHASE_ERROR_CODES)[number];
 
-export function isCommerceErrorCode(code: unknown): code is CommerceErrorCode {
-  return COMMERCE_ERROR_CODES.some((known) => known === code);
+export function isPurchaseErrorCode(code: unknown): code is PurchaseErrorCode {
+  return PURCHASE_ERROR_CODES.some((known) => known === code);
 }
 
-export class CommerceError extends Error {
-  readonly code: CommerceErrorCode;
+/** The thrown form of the Client Protocol `PurchaseError`: the same `code` and `message`. */
+export class PurchaseError extends Error {
+  readonly code: PurchaseErrorCode;
 
-  constructor(code: CommerceErrorCode, message: string) {
+  constructor(code: PurchaseErrorCode, message: string) {
     super(message);
-    this.name = "CommerceError";
+    this.name = "PurchaseError";
     this.code = code;
   }
 }

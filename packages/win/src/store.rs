@@ -12,9 +12,9 @@ use windows_collections::IIterable;
 
 use crate::mapping::{
     expiry_ms, map_balance, map_consumable_manager, map_fulfillment, map_hresult, map_kind,
-    map_period, map_purchase, parse_guid, product_store_id, require_text, CommerceError,
-    ConsumableManager, ErrorCode, Product, ProductKind, PurchaseResult, PurchaseStatus,
-    StoreOwnership, UnfulfilledConsumable, E_STORE_NOT_ASSOCIATED,
+    map_period, map_purchase, parse_guid, product_store_id, require_text, ConsumableManager,
+    ErrorCode, Product, ProductKind, PurchaseError, PurchaseResult, PurchaseStatus, StoreOwnership,
+    UnfulfilledConsumable, E_STORE_NOT_ASSOCIATED,
 };
 
 /// App license verdict, named like the Client Protocol `AppOwnershipStatus`; Unknown is never Unlicensed.
@@ -39,7 +39,7 @@ pub struct StoreIdKeys {
 
 impl MicrosoftStore {
     /// Binds the Store UI to the app's real top-level window; a console or child window is refused.
-    pub fn new(window: HWND) -> Result<Self, CommerceError> {
+    pub fn new(window: HWND) -> Result<Self, PurchaseError> {
         if is_elevated() {
             return Err(developer_error(
                 "in-app purchases are not supported in an app running as administrator",
@@ -62,7 +62,7 @@ impl MicrosoftStore {
     }
 
     /// The app's own Store listing; fails with 0x803F6107 when no Partner Center app is associated.
-    pub fn current_app(&self) -> Result<Product, CommerceError> {
+    pub fn current_app(&self) -> Result<Product, PurchaseError> {
         let result = self
             .context
             .GetStoreProductForCurrentAppAsync()
@@ -73,7 +73,7 @@ impl MicrosoftStore {
     }
 
     /// An unassociated app gets empty catalogs and a clean NotPurchased, so check association first.
-    fn require_association(&self) -> Result<(), CommerceError> {
+    fn require_association(&self) -> Result<(), PurchaseError> {
         match self.current_app() {
             Err(error) if error.hresult == Some(E_STORE_NOT_ASSOCIATED) => Err(error),
             _ => Ok(()),
@@ -81,7 +81,7 @@ impl MicrosoftStore {
     }
 
     /// `store_ids` are Store IDs (e.g. 9NBLGGH4...; a `/SKU` suffix is dropped), not product IDs; none lists every add-on of this app.
-    pub fn fetch_products(&self, store_ids: &[String]) -> Result<Vec<Product>, CommerceError> {
+    pub fn fetch_products(&self, store_ids: &[String]) -> Result<Vec<Product>, PurchaseError> {
         self.require_association()?;
         // Subscriptions are Durable add-ons whose SKUs are subscriptions.
         let kinds = product_kinds(&["Durable", "Consumable", "UnmanagedConsumable"]);
@@ -134,7 +134,7 @@ impl MicrosoftStore {
         store_id: &str,
         quantity: u32,
         tracking_id: GUID,
-    ) -> Result<(), CommerceError> {
+    ) -> Result<(), PurchaseError> {
         let store_id = product_store_id(require_text("store_id", store_id)?);
         if quantity == 0 {
             return Err(developer_error("quantity must be at least 1"));
@@ -152,7 +152,7 @@ impl MicrosoftStore {
     }
 
     /// Owned, unfulfilled consumables: a developer-managed one counts 1, a Store-managed one its remaining balance.
-    pub fn unfulfilled_consumables(&self) -> Result<Vec<UnfulfilledConsumable>, CommerceError> {
+    pub fn unfulfilled_consumables(&self) -> Result<Vec<UnfulfilledConsumable>, PurchaseError> {
         if !has_package_identity() {
             return Err(developer_error(UNPACKAGED));
         }
@@ -196,7 +196,7 @@ impl MicrosoftStore {
     }
 
     /// Durable and subscription add-on licenses of the signed-in Store account; not app-account entitlements.
-    pub fn store_ownership(&self) -> Result<Vec<StoreOwnership>, CommerceError> {
+    pub fn store_ownership(&self) -> Result<Vec<StoreOwnership>, PurchaseError> {
         if !has_package_identity() {
             return Err(developer_error(UNPACKAGED));
         }
@@ -225,7 +225,7 @@ impl MicrosoftStore {
         collections_ticket: &str,
         purchase_ticket: &str,
         publisher_user_id: &str,
-    ) -> Result<StoreIdKeys, CommerceError> {
+    ) -> Result<StoreIdKeys, PurchaseError> {
         let collections_ticket = require_text("collections_ticket", collections_ticket)?;
         let purchase_ticket = require_text("purchase_ticket", purchase_ticket)?;
         let user = publisher_user(publisher_user_id)?;
@@ -247,7 +247,7 @@ impl MicrosoftStore {
             .to_string();
         // The Store answers an empty key when no Microsoft account is signed in.
         if collections_key.is_empty() || purchase_key.is_empty() {
-            return Err(CommerceError {
+            return Err(PurchaseError {
                 code: ErrorCode::ServiceError,
                 message: "the Store issued no Store ID key; sign in to the Microsoft Store".into(),
                 hresult: None,
@@ -260,7 +260,7 @@ impl MicrosoftStore {
     }
 
     /// An unpackaged process gets an "active" license back, so it reports Unknown instead.
-    pub fn app_ownership(&self) -> Result<AppOwnership, CommerceError> {
+    pub fn app_ownership(&self) -> Result<AppOwnership, PurchaseError> {
         if !has_package_identity() {
             return Ok(AppOwnership::Unknown);
         }
@@ -323,13 +323,13 @@ fn product_kinds(kinds: &[&str]) -> IIterable<HSTRING> {
 }
 
 /// A caller's tracking id in GUID text form; a malformed or nil one is a developer error.
-pub fn tracking_id(text: &str) -> Result<GUID, CommerceError> {
+pub fn tracking_id(text: &str) -> Result<GUID, PurchaseError> {
     parse_guid(text).map(GUID::from_u128).ok_or_else(|| {
         developer_error("tracking_id must be a GUID like 01234567-89ab-cdef-0123-456789abcdef")
     })
 }
 
-fn check(extended_error: i32) -> Result<(), CommerceError> {
+fn check(extended_error: i32) -> Result<(), PurchaseError> {
     if extended_error == 0 {
         Ok(())
     } else {
@@ -337,7 +337,7 @@ fn check(extended_error: i32) -> Result<(), CommerceError> {
     }
 }
 
-fn winrt_error(error: windows::core::Error) -> CommerceError {
+fn winrt_error(error: windows::core::Error) -> PurchaseError {
     let mut mapped = map_hresult(error.code().0);
     let message = error.message();
     if mapped.code == ErrorCode::ServiceError && !message.trim().is_empty() {
@@ -347,7 +347,7 @@ fn winrt_error(error: windows::core::Error) -> CommerceError {
 }
 
 /// The Store answers E_INVALIDARG for an empty publisher user id, so it is refused up front.
-fn publisher_user(id: &str) -> Result<HSTRING, CommerceError> {
+fn publisher_user(id: &str) -> Result<HSTRING, PurchaseError> {
     if id.trim().is_empty() {
         return Err(developer_error(
             "publisher_user_id must not be empty; pass the app's own anonymous id for the user",
@@ -356,8 +356,8 @@ fn publisher_user(id: &str) -> Result<HSTRING, CommerceError> {
     Ok(HSTRING::from(id))
 }
 
-fn developer_error(message: &str) -> CommerceError {
-    CommerceError::developer(message)
+fn developer_error(message: &str) -> PurchaseError {
+    PurchaseError::developer(message)
 }
 
 /// True when the process runs with MSIX package identity.

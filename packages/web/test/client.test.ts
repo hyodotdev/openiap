@@ -5,11 +5,13 @@ import {
   Wake,
 } from "../src/core/hosted-checkout-client.ts";
 import { devAccountHeaders } from "../src/core/example-flows.ts";
-import { CommerceError } from "../src/core/types.ts";
+import { PurchaseError } from "../src/core/types.ts";
 import {
   clientFor,
   grantCount,
+  MONTHLY,
   PRODUCT,
+  YEARLY,
   sessionOf,
   startServer,
   type Running,
@@ -37,6 +39,41 @@ describe("hosted checkout client against the sample server", () => {
     server.provider.setStatus(sessionOf(server, attempt.id), "paid");
     expect((await client.getAttempt(attempt.id)).status).toBe("succeeded");
     expect(await client.getEntitlements()).toEqual([PRODUCT.id]);
+  });
+
+  it("takes the Client Protocol arguments for the spec-named operations", async () => {
+    const server = await start();
+    const { client } = clientFor(server);
+    const ids = (products: { id: string }[]) => products.map(({ id }) => id);
+    expect(ids(await client.fetchProducts({ skus: [PRODUCT.id] }))).toEqual([
+      PRODUCT.id,
+    ]);
+    expect(ids(await client.fetchProducts({ skus: [], type: "subs" }))).toEqual(
+      expect.arrayContaining([MONTHLY.id, YEARLY.id]),
+    );
+    expect(
+      ids(await client.fetchProducts({ skus: [], type: "subs" })),
+    ).not.toContain(PRODUCT.id);
+    expect((await client.fetchProducts()).length).toBeGreaterThan(2);
+
+    expect(await client.hasActiveSubscriptions()).toBe(false);
+    const attempt = await client.requestPurchase(MONTHLY.id);
+    server.provider.setStatus(sessionOf(server, attempt.id), "paid");
+    expect((await client.getAttempt(attempt.id)).status).toBe("succeeded");
+    expect(await client.hasActiveSubscriptions([MONTHLY.id])).toBe(true);
+    expect(await client.hasActiveSubscriptions([YEARLY.id])).toBe(false);
+    expect(await client.getActiveSubscriptions([YEARLY.id])).toEqual([]);
+    expect(
+      (await client.getActiveSubscriptions()).map((sub) => sub.productId),
+    ).toEqual([MONTHLY.id]);
+
+    await expect(client.restorePurchases()).resolves.toBeUndefined();
+    const [purchase] = await client.getAvailablePurchases();
+    const finished = await client.finishTransaction({
+      purchase: purchase!,
+      isConsumable: false,
+    });
+    expect(finished.isFinishedWeb).toBe(true);
   });
 
   it("records an expired checkout as cancelled without granting", async () => {
@@ -197,7 +234,7 @@ describe("hosted checkout client against the sample server", () => {
     const other = clientFor(server, "account-b").client;
 
     const refusal = await other.getAttempt(attempt.id).catch((error) => error);
-    expect(refusal).toBeInstanceOf(CommerceError);
+    expect(refusal).toBeInstanceOf(PurchaseError);
     expect(refusal).toMatchObject({
       code: "developer-error",
       message: "unknown purchase attempt",

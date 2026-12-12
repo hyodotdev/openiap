@@ -80,7 +80,8 @@ A failure is a non-2xx status with this body:
 | `developer-error`      | 413    | The body is over 1 MB                                                                                                                        |
 | `developer-error`      | 415    | A `POST` without `content-type: application/json`                                                                                            |
 | `developer-error`      | 421    | The sample `listen` only: the `Host` header is neither the public URL's host nor a loopback name with the server's port; webhooks are exempt |
-| `item-unavailable`     | 404    | Unknown product; no subscription to change, renew, or manage                                                                                 |
+| `item-unavailable`     | 404    | Unknown product                                                                                                                              |
+| `item-not-owned`       | 404    | No subscription, or none that is active, to change, renew, or manage                                                                         |
 | `already-owned`        | 409    | The account owns the non-consumable, or has a subscription that has not ended                                                                |
 | `purchase-in-progress` | 409    | An earlier checkout could not be closed, or its payment is still being confirmed                                                             |
 | `service-error`        | 502    | The payment provider did not answer or refused                                                                                               |

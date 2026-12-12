@@ -34,7 +34,8 @@
     "format:check": "prettier --check \"src/**/*.{ts,html}\" \"test/**/*.ts\" \"e2e/**/*.ts\" \"*.{json,ts}\"",
     "server": "node --env-file-if-exists=.env.local src/server/main.ts",
     "desktop": "node src/clients/desktop/main.ts",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:no-webhooks": "STRIPE_E2E_WEBHOOKS=off playwright test"
   },
   "keywords": [
     "openiap",

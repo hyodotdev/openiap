@@ -1,27 +1,27 @@
 import { describe, expect, it } from "vitest";
 
-import { toCommerceError } from "../src/clients/web/shell-bridge.ts";
+import { toPurchaseError } from "../src/clients/web/shell-bridge.ts";
 import {
   HostedCheckoutClient,
   isOpenableUrl,
 } from "../src/core/hosted-checkout-client.ts";
-import { CommerceError } from "../src/core/types.ts";
+import { PurchaseError } from "../src/core/types.ts";
 
 describe("bridge errors", () => {
   it("reads { code, message, hresult } and shows the HRESULT in hex", () => {
     expect(
-      toCommerceError({
+      toPurchaseError({
         code: "purchase-in-progress",
         message: "a Store purchase is already open",
       }),
     ).toEqual(
-      new CommerceError(
+      new PurchaseError(
         "purchase-in-progress",
         "a Store purchase is already open",
       ),
     );
     expect(
-      toCommerceError({
+      toPurchaseError({
         code: "service-error",
         message: "the Store refused the request",
         hresult: -2147024891,
@@ -30,13 +30,13 @@ describe("bridge errors", () => {
   });
 
   it("keeps an unknown code and a Tauri refusal as service errors", () => {
-    expect(toCommerceError({ code: "new-code", message: "x" })).toEqual(
-      new CommerceError("service-error", "new-code: x"),
+    expect(toPurchaseError({ code: "new-code", message: "x" })).toEqual(
+      new PurchaseError("service-error", "new-code: x"),
     );
     expect(
-      toCommerceError("iapkit_config not allowed. Command not found"),
+      toPurchaseError("iapkit_config not allowed. Command not found"),
     ).toEqual(
-      new CommerceError(
+      new PurchaseError(
         "service-error",
         "iapkit_config not allowed. Command not found",
       ),
@@ -62,12 +62,12 @@ describe("server errors", () => {
         code: "already-owned",
         message: "already owned",
       }).getEntitlements(),
-    ).rejects.toEqual(new CommerceError("already-owned", "already owned"));
+    ).rejects.toEqual(new PurchaseError("already-owned", "already owned"));
     await expect(
       client(400, { code: "brand-new", message: "nope" }).getEntitlements(),
-    ).rejects.toEqual(new CommerceError("service-error", "brand-new: nope"));
+    ).rejects.toEqual(new PurchaseError("service-error", "brand-new: nope"));
     await expect(client(502, null).getEntitlements()).rejects.toEqual(
-      new CommerceError("service-error", "HTTP 502"),
+      new PurchaseError("service-error", "HTTP 502"),
     );
   });
 });

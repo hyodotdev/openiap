@@ -430,6 +430,7 @@ class ActiveSubscription:
 	var auto_renewing_android: Variant = null
 	var environment_ios: Variant = null
 	var days_until_expiration_ios: Variant = null
+	## The transaction id of the purchase behind the subscription. The Microsoft Store issues no transaction id, so a Windows subscription carries the id of its `PurchaseWindows`, the license's Store ID.
 	var transaction_id: String = ""
 	var purchase_token: Variant = null
 	## Unix timestamp in milliseconds since January 1, 1970 UTC.
@@ -6189,26 +6190,26 @@ class RequestVerifyPurchaseWithIapkitHorizonProps:
 			dict["sandbox"] = sandbox
 		return dict
 
-## Available in Client Protocol 2.0.0. Verifies a Microsoft Store add-on through the Microsoft Store collection and purchase services. IAPKit requires `storeProductId` and `collectionsKey`, and `purchaseKey` for a subscription. The app makes the keys on the device: it gets service tickets from IAPKit's `POST /v1/microsoft/service-tickets` and turns them into keys with the Windows example's `store_id_keys`. IAPKit verifies durables, subscriptions, and developer-managed consumables, which stay `ready-to-consume` until fulfilled; it does not support Store-managed consumables.
+## Available in Client Protocol 2.0.0. Verifies a Microsoft Store add-on through the Microsoft Store collection and purchase services. `purchaseKey` is required for a subscription. The app makes the keys on the device: it gets service tickets from IAPKit's `POST /v1/microsoft/service-tickets` and turns them into keys with the Windows example's `store_id_keys`. IAPKit verifies durables, subscriptions, and developer-managed consumables, which stay `ready-to-consume` until fulfilled; it does not support Store-managed consumables.
 class RequestVerifyPurchaseWithIapkitMicrosoftProps:
 	## The add-on's product id as set in Partner Center.
 	var product_id: String = ""
-	## The add-on's 12-character Store ID, which the Store's collection and subscription services report instead of the product id. Required by IAPKit.
-	var store_product_id: Variant = null
-	## Microsoft Store ID key from `StoreContext.GetCustomerCollectionsIdAsync`. Required by IAPKit.
-	var collections_key: Variant = null
-	## Microsoft Store ID key from `StoreContext.GetCustomerPurchaseIdAsync`. Required by IAPKit for a subscription.
+	## The add-on's 12-character Store ID, which the Store's collection and subscription services report instead of the product id.
+	var store_product_id: String = ""
+	## Microsoft Store ID key from `StoreContext.GetCustomerCollectionsIdAsync`.
+	var collections_key: String = ""
+	## Microsoft Store ID key from `StoreContext.GetCustomerPurchaseIdAsync`. Required for a subscription.
 	var purchase_key: Variant = null
 
 	static func from_dict(data: Dictionary) -> _Types.RequestVerifyPurchaseWithIapkitMicrosoftProps:
 		if not data.has("productId") or not data["productId"] is String:
 			push_error("Invalid required RequestVerifyPurchaseWithIapkitMicrosoftProps.productId value")
 			return null
-		if data.has("storeProductId") and data["storeProductId"] != null and not data["storeProductId"] is String:
-			push_error("Invalid RequestVerifyPurchaseWithIapkitMicrosoftProps.storeProductId value")
+		if not data.has("storeProductId") or not data["storeProductId"] is String:
+			push_error("Invalid required RequestVerifyPurchaseWithIapkitMicrosoftProps.storeProductId value")
 			return null
-		if data.has("collectionsKey") and data["collectionsKey"] != null and not data["collectionsKey"] is String:
-			push_error("Invalid RequestVerifyPurchaseWithIapkitMicrosoftProps.collectionsKey value")
+		if not data.has("collectionsKey") or not data["collectionsKey"] is String:
+			push_error("Invalid required RequestVerifyPurchaseWithIapkitMicrosoftProps.collectionsKey value")
 			return null
 		if data.has("purchaseKey") and data["purchaseKey"] != null and not data["purchaseKey"] is String:
 			push_error("Invalid RequestVerifyPurchaseWithIapkitMicrosoftProps.purchaseKey value")
@@ -6240,20 +6241,29 @@ class RequestVerifyPurchaseWithIapkitMicrosoftProps:
 class RequestVerifyPurchaseWithIapkitPaddleProps:
 	## The Paddle transaction id (`txn_…`) that paid the purchase: `PurchaseWeb.purchaseToken`.
 	var transaction_id: String = ""
+	## Optional product id that must match the product the transaction paid for, as for Amazon: `PurchaseWeb.productId`.
+	var expected_product_id: Variant = null
 
 	static func from_dict(data: Dictionary) -> _Types.RequestVerifyPurchaseWithIapkitPaddleProps:
 		if not data.has("transactionId") or not data["transactionId"] is String:
 			push_error("Invalid required RequestVerifyPurchaseWithIapkitPaddleProps.transactionId value")
 			return null
+		if data.has("expectedProductId") and data["expectedProductId"] != null and not data["expectedProductId"] is String:
+			push_error("Invalid RequestVerifyPurchaseWithIapkitPaddleProps.expectedProductId value")
+			return null
 		var obj = RequestVerifyPurchaseWithIapkitPaddleProps.new()
 		if data.has("transactionId") and data["transactionId"] != null:
 			obj.transaction_id = data["transactionId"]
+		if data.has("expectedProductId") and data["expectedProductId"] != null:
+			obj.expected_product_id = data["expectedProductId"]
 		return obj
 
 	func to_dict() -> Dictionary:
 		var dict = {}
 		if transaction_id != null:
 			dict["transactionId"] = transaction_id
+		if expected_product_id != null:
+			dict["expectedProductId"] = expected_product_id
 		return dict
 
 ## Platform-specific verification parameters for IAPKit. - apple: Verifies via App Store (JWS token) - google: Verifies via Play Store (purchase token) - horizon: Verifies via Meta Horizon (app-scoped user ID + SKU) - amazon: Verifies via Amazon Appstore RVS (userId + receiptId) - stripe: Verifies a Stripe Checkout Session (Client Protocol 2.0.0) - paddle: Verifies a Paddle transaction (Client Protocol 2.0.0) - microsoft: Verifies a Microsoft Store add-on (Client Protocol 2.0.0)
@@ -6417,20 +6427,29 @@ class RequestVerifyPurchaseWithIapkitProps:
 class RequestVerifyPurchaseWithIapkitStripeProps:
 	## The Stripe Checkout Session id (`cs_…`) the purchase was paid in: `PurchaseWeb.purchaseToken`.
 	var checkout_session_id: String = ""
+	## Optional product id that must match the product the session paid for, as for Amazon: `PurchaseWeb.productId`.
+	var expected_product_id: Variant = null
 
 	static func from_dict(data: Dictionary) -> _Types.RequestVerifyPurchaseWithIapkitStripeProps:
 		if not data.has("checkoutSessionId") or not data["checkoutSessionId"] is String:
 			push_error("Invalid required RequestVerifyPurchaseWithIapkitStripeProps.checkoutSessionId value")
 			return null
+		if data.has("expectedProductId") and data["expectedProductId"] != null and not data["expectedProductId"] is String:
+			push_error("Invalid RequestVerifyPurchaseWithIapkitStripeProps.expectedProductId value")
+			return null
 		var obj = RequestVerifyPurchaseWithIapkitStripeProps.new()
 		if data.has("checkoutSessionId") and data["checkoutSessionId"] != null:
 			obj.checkout_session_id = data["checkoutSessionId"]
+		if data.has("expectedProductId") and data["expectedProductId"] != null:
+			obj.expected_product_id = data["expectedProductId"]
 		return obj
 
 	func to_dict() -> Dictionary:
 		var dict = {}
 		if checkout_session_id != null:
 			dict["checkoutSessionId"] = checkout_session_id
+		if expected_product_id != null:
+			dict["expectedProductId"] = expected_product_id
 		return dict
 
 ## Product-level subscription replacement parameters (Android) Used with setSubscriptionProductReplacementParams in BillingFlowParams.ProductDetailsParams Available in Google Play Billing Library 8.1.0+

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { verifyPurchaseWithProvider } from "../src/core/iapkit-verification.ts";
-import { CommerceError } from "../src/core/types.ts";
+import { PurchaseError } from "../src/core/types.ts";
 
 function stubFetch(status: number, body: unknown) {
   return vi.fn<typeof fetch>(() =>
@@ -68,13 +68,19 @@ describe("verifyPurchaseWithProvider", () => {
       state: "SOMETHING_NEW",
     });
     const result = await verifyPurchaseWithProvider(
-      { provider: "iapkit", iapkit: { paddle: { transactionId: "txn_1" } } },
+      {
+        provider: "iapkit",
+        iapkit: {
+          paddle: { transactionId: "txn_1", expectedProductId: "pro" },
+        },
+      },
       { fetch: paddle },
     );
     expect(sent(paddle).url).toBe("https://kit.openiap.dev/v1/purchase/verify");
     expect(sent(paddle).body).toEqual({
       store: "paddle",
       transactionId: "txn_1",
+      expectedProductId: "pro",
     });
     // An unknown state is never granted.
     expect(result.iapkit?.state).toBe("unknown");
@@ -152,7 +158,7 @@ describe("verifyPurchaseWithProvider", () => {
         }),
       }),
     ).rejects.toEqual(
-      new CommerceError("purchase-verification-failed", "no such session"),
+      new PurchaseError("purchase-verification-failed", "no such session"),
     );
     await expect(
       verifyPurchaseWithProvider(props, {
@@ -195,9 +201,9 @@ describe("verifyPurchaseWithProvider", () => {
         iapkit: {
           microsoft: {
             productId: "dev.hyo.martie.premium",
-            storeProductId: null,
+            storeProductId: "9TESTFIXTURE",
             collectionsKey: "collections-key",
-            purchaseKey: undefined,
+            purchaseKey: null,
           },
         },
       },
@@ -206,6 +212,7 @@ describe("verifyPurchaseWithProvider", () => {
     expect(sent(fetchMock).body).toEqual({
       store: "microsoft",
       productId: "dev.hyo.martie.premium",
+      storeProductId: "9TESTFIXTURE",
       collectionsKey: "collections-key",
     });
   });

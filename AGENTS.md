@@ -149,6 +149,8 @@ Claude Code holds PR creation for approval
 - **iOS functions**: Must end with `IOS` suffix (e.g., `syncIOS`, `getReceiptDataIOS`)
 - **Android functions in packages/google**: NO `Android` suffix (it's Android-only)
 - **Cross-platform functions**: NO suffix
+- **Web and Windows fields**: `Web` / `Windows` suffix on shared types, as for
+  iOS and Android ([rules](knowledge/internal/01-naming-conventions.md#web-and-windows-suffixes))
 
 ### Physical iPhone Testing
 

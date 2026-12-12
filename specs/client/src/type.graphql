@@ -481,6 +481,10 @@ input RequestVerifyPurchaseWithIapkitStripeProps {
   The Stripe Checkout Session id (`cs_…`) the purchase was paid in: `PurchaseWeb.purchaseToken`.
   """
   checkoutSessionId: String!
+  """
+  Optional product id that must match the product the session paid for, as for Amazon: `PurchaseWeb.productId`.
+  """
+  expectedProductId: String
 }
 
 """
@@ -492,12 +496,16 @@ input RequestVerifyPurchaseWithIapkitPaddleProps {
   The Paddle transaction id (`txn_…`) that paid the purchase: `PurchaseWeb.purchaseToken`.
   """
   transactionId: String!
+  """
+  Optional product id that must match the product the transaction paid for, as for Amazon: `PurchaseWeb.productId`.
+  """
+  expectedProductId: String
 }
 
 """
 Available in Client Protocol 2.0.0.
 Verifies a Microsoft Store add-on through the Microsoft Store collection and purchase services.
-IAPKit requires `storeProductId` and `collectionsKey`, and `purchaseKey` for a subscription.
+`purchaseKey` is required for a subscription.
 The app makes the keys on the device: it gets service tickets from IAPKit's
 `POST /v1/microsoft/service-tickets` and turns them into keys with the Windows
 example's `store_id_keys`. IAPKit verifies durables, subscriptions, and
@@ -510,15 +518,15 @@ input RequestVerifyPurchaseWithIapkitMicrosoftProps {
   """
   productId: String!
   """
-  The add-on's 12-character Store ID, which the Store's collection and subscription services report instead of the product id. Required by IAPKit.
+  The add-on's 12-character Store ID, which the Store's collection and subscription services report instead of the product id.
   """
-  storeProductId: String
+  storeProductId: String!
   """
-  Microsoft Store ID key from `StoreContext.GetCustomerCollectionsIdAsync`. Required by IAPKit.
+  Microsoft Store ID key from `StoreContext.GetCustomerCollectionsIdAsync`.
   """
-  collectionsKey: String
+  collectionsKey: String!
   """
-  Microsoft Store ID key from `StoreContext.GetCustomerPurchaseIdAsync`. Required by IAPKit for a subscription.
+  Microsoft Store ID key from `StoreContext.GetCustomerPurchaseIdAsync`. Required for a subscription.
   """
   purchaseKey: String
 }
@@ -717,6 +725,11 @@ type ActiveSubscription {
   autoRenewingAndroid: Boolean
   environmentIOS: String
   daysUntilExpirationIOS: Float
+  """
+  The transaction id of the purchase behind the subscription. The Microsoft
+  Store issues no transaction id, so a Windows subscription carries the id of
+  its `PurchaseWindows`, the license's Store ID.
+  """
   transactionId: String!
   purchaseToken: String
   """

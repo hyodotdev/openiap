@@ -8,12 +8,13 @@ pub const STORE_ID: &str = "microsoft";
 /// The project is not associated with a Partner Center app (`StoreContext` ExtendedError).
 pub const E_STORE_NOT_ASSOCIATED: i32 = 0x803F_6107_u32 as i32;
 
-/// Subset of the Client Protocol `ErrorCode`, matching the TypeScript `CommerceErrorCode`.
+/// Subset of the Client Protocol `ErrorCode`, matching the TypeScript `PurchaseErrorCode`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ErrorCode {
     UserCancelled,
     AlreadyOwned,
     ItemUnavailable,
+    ItemNotOwned,
     PurchaseInProgress,
     NetworkError,
     ServiceError,
@@ -28,6 +29,7 @@ impl ErrorCode {
             ErrorCode::UserCancelled => "user-cancelled",
             ErrorCode::AlreadyOwned => "already-owned",
             ErrorCode::ItemUnavailable => "item-unavailable",
+            ErrorCode::ItemNotOwned => "item-not-owned",
             ErrorCode::PurchaseInProgress => "purchase-in-progress",
             ErrorCode::NetworkError => "network-error",
             ErrorCode::ServiceError => "service-error",
@@ -39,14 +41,14 @@ impl ErrorCode {
 
 /// `message` is plain text without the code or HRESULT; `Display` adds both for logs.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CommerceError {
+pub struct PurchaseError {
     pub code: ErrorCode,
     pub message: String,
     /// The Store's ExtendedError or WinRT HRESULT, when one exists.
     pub hresult: Option<i32>,
 }
 
-impl CommerceError {
+impl PurchaseError {
     pub fn developer(message: impl Into<String>) -> Self {
         Self {
             code: ErrorCode::DeveloperError,
@@ -56,7 +58,7 @@ impl CommerceError {
     }
 }
 
-impl fmt::Display for CommerceError {
+impl fmt::Display for PurchaseError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {}", self.code.as_str(), self.message)?;
         if let Some(hresult) = self.hresult {
@@ -77,10 +79,10 @@ pub enum PurchaseStatus {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PurchaseResult {
     pub status: PurchaseStatus,
-    pub error: Option<CommerceError>,
+    pub error: Option<PurchaseError>,
 }
 
-/// The shared product types, matching the TypeScript `ProductType`.
+/// The shared product kinds, matching the TypeScript `ProductKind` in `core/example-flows.ts`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProductKind {
     Consumable,
@@ -205,9 +207,9 @@ pub fn parse_guid(text: &str) -> Option<u128> {
 }
 
 /// Refuses a blank argument the Store would otherwise answer with E_INVALIDARG or an empty result.
-pub fn require_text<'a>(name: &str, value: &'a str) -> Result<&'a str, CommerceError> {
+pub fn require_text<'a>(name: &str, value: &'a str) -> Result<&'a str, PurchaseError> {
     if value.trim().is_empty() {
-        Err(CommerceError::developer(format!(
+        Err(PurchaseError::developer(format!(
             "{name} must not be empty"
         )))
     } else {
@@ -306,13 +308,13 @@ pub mod store_consumable_status {
 }
 
 /// Maps a `StoreConsumableResult` from `ReportConsumableFulfillmentAsync` (finishTransaction for a consumable).
-pub fn map_fulfillment(status: i32, extended_error: i32) -> Result<(), CommerceError> {
+pub fn map_fulfillment(status: i32, extended_error: i32) -> Result<(), PurchaseError> {
     use store_consumable_status::*;
     if extended_error == E_STORE_NOT_ASSOCIATED {
         return Err(map_hresult(extended_error));
     }
     let hresult = (extended_error != 0).then_some(extended_error);
-    let error = |code: ErrorCode, message: &str| CommerceError {
+    let error = |code: ErrorCode, message: &str| PurchaseError {
         code,
         message: message.to_owned(),
         hresult,
@@ -320,7 +322,7 @@ pub fn map_fulfillment(status: i32, extended_error: i32) -> Result<(), CommerceE
     match status {
         SUCCEEDED => Ok(()),
         INSUFFICIENT_QUANTITY => Err(error(
-            ErrorCode::ItemUnavailable,
+            ErrorCode::ItemNotOwned,
             "the Store has no unfulfilled quantity of this consumable",
         )),
         NETWORK_ERROR => Err(error(
@@ -339,7 +341,7 @@ pub fn map_fulfillment(status: i32, extended_error: i32) -> Result<(), CommerceE
 }
 
 /// Maps a `StoreConsumableResult` from `GetConsumableBalanceRemainingAsync` to the unfulfilled quantity.
-pub fn map_balance(status: i32, balance: u32, extended_error: i32) -> Result<u32, CommerceError> {
+pub fn map_balance(status: i32, balance: u32, extended_error: i32) -> Result<u32, PurchaseError> {
     match status {
         store_consumable_status::SUCCEEDED if extended_error == 0 => Ok(balance),
         store_consumable_status::INSUFFICIENT_QUANTITY => Ok(0),
@@ -359,7 +361,7 @@ pub mod store_purchase_status {
 /// Maps a `StorePurchaseResult` (status + ExtendedError) to the shared purchase result.
 pub fn map_purchase(status: i32, extended_error: i32) -> PurchaseResult {
     use store_purchase_status::*;
-    let failed = |error: CommerceError| PurchaseResult {
+    let failed = |error: PurchaseError| PurchaseResult {
         status: PurchaseStatus::Failed,
         error: Some(error),
     };
@@ -367,7 +369,7 @@ pub fn map_purchase(status: i32, extended_error: i32) -> PurchaseResult {
         return failed(map_hresult(extended_error));
     }
     let hresult = (extended_error != 0).then_some(extended_error);
-    let error = |code: ErrorCode, message: &str| CommerceError {
+    let error = |code: ErrorCode, message: &str| PurchaseError {
         code,
         message: message.to_owned(),
         hresult,
@@ -414,7 +416,7 @@ pub fn is_network_hresult(hresult: i32) -> bool {
 }
 
 /// Maps a WinRT failure or Store ExtendedError HRESULT to a shared error.
-pub fn map_hresult(hresult: i32) -> CommerceError {
+pub fn map_hresult(hresult: i32) -> PurchaseError {
     let (code, message) = match hresult {
         E_STORE_NOT_ASSOCIATED => (
             ErrorCode::DeveloperError,
@@ -423,7 +425,7 @@ pub fn map_hresult(hresult: i32) -> CommerceError {
         _ if is_network_hresult(hresult) => (ErrorCode::NetworkError, "the Store could not be reached"),
         _ => (ErrorCode::ServiceError, "the Store call failed"),
     };
-    CommerceError {
+    PurchaseError {
         code,
         message: message.to_owned(),
         hresult: Some(hresult),
@@ -673,7 +675,7 @@ mod tests {
         assert_eq!(map_fulfillment(SUCCEEDED, 0), Ok(()));
         assert_eq!(
             map_fulfillment(INSUFFICIENT_QUANTITY, 0).unwrap_err().code,
-            ErrorCode::ItemUnavailable
+            ErrorCode::ItemNotOwned
         );
         assert_eq!(
             map_fulfillment(NETWORK_ERROR, 0).unwrap_err().code,

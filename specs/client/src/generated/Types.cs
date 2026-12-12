@@ -2958,6 +2958,11 @@ public sealed record ActiveSubscription
     /// <summary>Unix timestamp in milliseconds since January 1, 1970 UTC.</summary>
     [JsonPropertyName("transactionDate")]
     public required double TransactionDate { get; init; }
+    /// <summary>
+    /// The transaction id of the purchase behind the subscription. The Microsoft
+    /// Store issues no transaction id, so a Windows subscription carries the id of
+    /// its `PurchaseWindows`, the license&apos;s Store ID.
+    /// </summary>
     [JsonPropertyName("transactionId")]
     public required string TransactionId { get; init; }
     /// <summary>
@@ -5657,7 +5662,7 @@ public sealed record RequestVerifyPurchaseWithIapkitHorizonProps
 /// <summary>
 /// Available in Client Protocol 2.0.0.
 /// Verifies a Microsoft Store add-on through the Microsoft Store collection and purchase services.
-/// IAPKit requires `storeProductId` and `collectionsKey`, and `purchaseKey` for a subscription.
+/// `purchaseKey` is required for a subscription.
 /// The app makes the keys on the device: it gets service tickets from IAPKit&apos;s
 /// `POST /v1/microsoft/service-tickets` and turns them into keys with the Windows
 /// example&apos;s `store_id_keys`. IAPKit verifies durables, subscriptions, and
@@ -5669,13 +5674,13 @@ public sealed record RequestVerifyPurchaseWithIapkitMicrosoftProps
     /// <summary>The add-on&apos;s product id as set in Partner Center.</summary>
     [JsonPropertyName("productId")]
     public required string ProductId { get; init; }
-    /// <summary>The add-on&apos;s 12-character Store ID, which the Store&apos;s collection and subscription services report instead of the product id. Required by IAPKit.</summary>
+    /// <summary>The add-on&apos;s 12-character Store ID, which the Store&apos;s collection and subscription services report instead of the product id.</summary>
     [JsonPropertyName("storeProductId")]
-    public string? StoreProductId { get; init; }
-    /// <summary>Microsoft Store ID key from `StoreContext.GetCustomerCollectionsIdAsync`. Required by IAPKit.</summary>
+    public required string StoreProductId { get; init; }
+    /// <summary>Microsoft Store ID key from `StoreContext.GetCustomerCollectionsIdAsync`.</summary>
     [JsonPropertyName("collectionsKey")]
-    public string? CollectionsKey { get; init; }
-    /// <summary>Microsoft Store ID key from `StoreContext.GetCustomerPurchaseIdAsync`. Required by IAPKit for a subscription.</summary>
+    public required string CollectionsKey { get; init; }
+    /// <summary>Microsoft Store ID key from `StoreContext.GetCustomerPurchaseIdAsync`. Required for a subscription.</summary>
     [JsonPropertyName("purchaseKey")]
     public string? PurchaseKey { get; init; }
 }
@@ -5689,6 +5694,9 @@ public sealed record RequestVerifyPurchaseWithIapkitPaddleProps
     /// <summary>The Paddle transaction id (`txn_…`) that paid the purchase: `PurchaseWeb.purchaseToken`.</summary>
     [JsonPropertyName("transactionId")]
     public required string TransactionId { get; init; }
+    /// <summary>Optional product id that must match the product the transaction paid for, as for Amazon: `PurchaseWeb.productId`.</summary>
+    [JsonPropertyName("expectedProductId")]
+    public string? ExpectedProductId { get; init; }
 }
 
 /// <summary>
@@ -5765,6 +5773,9 @@ public sealed record RequestVerifyPurchaseWithIapkitStripeProps
     /// <summary>The Stripe Checkout Session id (`cs_…`) the purchase was paid in: `PurchaseWeb.purchaseToken`.</summary>
     [JsonPropertyName("checkoutSessionId")]
     public required string CheckoutSessionId { get; init; }
+    /// <summary>Optional product id that must match the product the session paid for, as for Amazon: `PurchaseWeb.productId`.</summary>
+    [JsonPropertyName("expectedProductId")]
+    public string? ExpectedProductId { get; init; }
 }
 
 /// <summary>

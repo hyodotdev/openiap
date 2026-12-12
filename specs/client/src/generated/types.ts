@@ -69,6 +69,11 @@ export interface ActiveSubscription {
   renewalInfoIOS?: (RenewalInfoIOS | null);
   /** Unix timestamp in milliseconds since January 1, 1970 UTC. */
   transactionDate: number;
+  /**
+   * The transaction id of the purchase behind the subscription. The Microsoft
+   * Store issues no transaction id, so a Windows subscription carries the id of
+   * its `PurchaseWindows`, the license's Store ID.
+   */
   transactionId: string;
   /**
    * Whether the subscription renews at expirationDateWeb; false once it is set to cancel. Hosted checkout only.
@@ -2155,7 +2160,7 @@ export interface RequestVerifyPurchaseWithIapkitHorizonProps {
 /**
  * Available in Client Protocol 2.0.0.
  * Verifies a Microsoft Store add-on through the Microsoft Store collection and purchase services.
- * IAPKit requires `storeProductId` and `collectionsKey`, and `purchaseKey` for a subscription.
+ * `purchaseKey` is required for a subscription.
  * The app makes the keys on the device: it gets service tickets from IAPKit's
  * `POST /v1/microsoft/service-tickets` and turns them into keys with the Windows
  * example's `store_id_keys`. IAPKit verifies durables, subscriptions, and
@@ -2163,14 +2168,14 @@ export interface RequestVerifyPurchaseWithIapkitHorizonProps {
  * it does not support Store-managed consumables.
  */
 export interface RequestVerifyPurchaseWithIapkitMicrosoftProps {
-  /** Microsoft Store ID key from `StoreContext.GetCustomerCollectionsIdAsync`. Required by IAPKit. */
-  collectionsKey?: (string | null);
+  /** Microsoft Store ID key from `StoreContext.GetCustomerCollectionsIdAsync`. */
+  collectionsKey: string;
   /** The add-on's product id as set in Partner Center. */
   productId: string;
-  /** Microsoft Store ID key from `StoreContext.GetCustomerPurchaseIdAsync`. Required by IAPKit for a subscription. */
+  /** Microsoft Store ID key from `StoreContext.GetCustomerPurchaseIdAsync`. Required for a subscription. */
   purchaseKey?: (string | null);
-  /** The add-on's 12-character Store ID, which the Store's collection and subscription services report instead of the product id. Required by IAPKit. */
-  storeProductId?: (string | null);
+  /** The add-on's 12-character Store ID, which the Store's collection and subscription services report instead of the product id. */
+  storeProductId: string;
 }
 
 /**
@@ -2178,6 +2183,8 @@ export interface RequestVerifyPurchaseWithIapkitMicrosoftProps {
  * Verifies a hosted-checkout purchase paid through Paddle.
  */
 export interface RequestVerifyPurchaseWithIapkitPaddleProps {
+  /** Optional product id that must match the product the transaction paid for, as for Amazon: `PurchaseWeb.productId`. */
+  expectedProductId?: (string | null);
   /** The Paddle transaction id (`txn_…`) that paid the purchase: `PurchaseWeb.purchaseToken`. */
   transactionId: string;
 }
@@ -2278,6 +2285,8 @@ export interface RequestVerifyPurchaseWithIapkitResult {
 export interface RequestVerifyPurchaseWithIapkitStripeProps {
   /** The Stripe Checkout Session id (`cs_…`) the purchase was paid in: `PurchaseWeb.purchaseToken`. */
   checkoutSessionId: string;
+  /** Optional product id that must match the product the session paid for, as for Amazon: `PurchaseWeb.productId`. */
+  expectedProductId?: (string | null);
 }
 
 /**

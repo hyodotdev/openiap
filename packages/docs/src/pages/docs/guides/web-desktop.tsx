@@ -209,7 +209,7 @@ if (attemptId) {
     if (purchase) {
       await deliver(purchase.productId);
       // Consumes a consumable; acknowledges anything else.
-      await client.finishTransaction(purchase);
+      await client.finishTransaction({ purchase });
     }
   }
 }`;
