@@ -33,7 +33,9 @@ let syncConflict = false;
 let syncJob = { status: "succeeded" };
 let catalogPlan;
 let catalogPlanOnSave;
-let dedupeNextSync = false;
+let dedupesLeft = 0;
+let statusFails = false;
+let fileSaveRefused = false;
 let syncScopeError = false;
 const purchase = {
   _id: "purchase-a",
@@ -126,6 +128,30 @@ before(async () => {
         );
       return;
     }
+    if (
+      (body.command === "sync status" && statusFails) ||
+      (body.command === "files save" && fileSaveRefused)
+    ) {
+      response.setHeader("Content-Type", "application/json");
+      response.end(
+        JSON.stringify(
+          statusFails
+            ? {
+                ok: false,
+                error: { code: "REQUEST_FAILED", message: "Unavailable" },
+              }
+            : {
+                ok: true,
+                data: {
+                  success: false,
+                  code: "UPLOAD_EXPIRED",
+                  message: "The upload reservation expired",
+                },
+              },
+        ),
+      );
+      return;
+    }
     if (body.command === "sync products" && syncScopeError) {
       response.writeHead(403, { "Content-Type": "application/json" });
       response.end(
@@ -176,10 +202,10 @@ before(async () => {
     else if (body.command === "projects list")
       data = [{ _id: `${body.args.organizationId}-project` }];
     else if (body.command === "sync products") {
-      data = dedupeNextSync
-        ? { jobId: "job-running", deduped: true }
-        : { jobId: "job-a", deduped: false };
-      dedupeNextSync = false;
+      data =
+        dedupesLeft > 0
+          ? { jobId: `job-running-${dedupesLeft--}`, deduped: true }
+          : { jobId: "job-a", deduped: false };
     } else if (body.command === "catalog save")
       data =
         body.args.dryRun === false
@@ -1578,16 +1604,22 @@ test("catalog apply pushes only the file's products unless --push-pending", asyn
     return requests
       .slice(count)
       .filter((r) => r.body.command === "sync products")
-      .map((r) => [r.body.args.platform, r.body.args.productIds])
+      .map((r) => [
+        r.body.args.platform,
+        r.body.args.productIds,
+        r.body.args.removeProductIds,
+      ])
       .sort();
   };
+  // By default the file's products, never a deletion.
   assert.deepEqual(await scopes([]), [
-    ["Android", ["pro.monthly"]],
-    ["IOS", ["pro.monthly"]],
+    ["Android", ["pro.monthly"], []],
+    ["IOS", ["pro.monthly"], []],
   ]);
+  // --push-pending adds exactly the rows the plan listed, never more.
   assert.deepEqual(await scopes(["--push-pending"]), [
-    ["Android", undefined],
-    ["IOS", undefined],
+    ["Android", ["pro.monthly"], []],
+    ["IOS", ["pro.monthly", "draft.one"], ["gone"]],
   ]);
 });
 
@@ -1616,13 +1648,13 @@ test("a new screenshot lists Ready products a full push would resubmit", async (
   );
 });
 
-test("catalog apply waits for a push already running, then pushes its own", async () => {
+test("catalog apply waits out every deduped push until one of its own starts", async () => {
   await saveSession(origin, tokens());
   catalogPlan = {
     ...freshPlan(),
     changes: freshPlan().changes.filter((change) => change.platform === "IOS"),
   };
-  dedupeNextSync = true;
+  dedupesLeft = 2;
   const file = await catalogFile({ project: "p", products: catalogProducts });
   const count = requests.length;
   const result = await run([
@@ -1641,14 +1673,15 @@ test("catalog apply waits for a push already running, then pushes its own", asyn
       .map((r) => [r.body.command, r.body.args.jobId]),
     [
       ["sync products", undefined],
-      ["sync status", "job-running"],
+      ["sync status", "job-running-2"],
+      ["sync products", undefined],
+      ["sync status", "job-running-1"],
       ["sync products", undefined],
       ["sync status", "job-a"],
     ],
   );
   assert.equal(JSON.parse(result.stdout).data.jobs[0].jobId, "job-a");
 });
-
 test("catalog save takes a catalog file and fails when nothing is saved", async () => {
   await saveSession(origin, tokens());
   catalogPlan = freshPlan();
@@ -1744,4 +1777,117 @@ test("an uppercase .PNG screenshot uploads as image/png", async () => {
     .slice(count)
     .find((r) => r.body?.command === "files save");
   assert.equal(save.body.args.fileType, "image/png");
+});
+
+test("catalog apply pushes a store that has only approved waiting rows", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = {
+    ...freshPlan(),
+    changes: freshPlan().changes.filter((c) => c.platform === "Android"),
+    alsoPushed: [{ productId: "gone", platform: "IOS", action: "delete" }],
+  };
+  const file = await catalogFile({ project: "p", products: catalogProducts });
+  const pushed = async (extra) => {
+    const count = requests.length;
+    await run(["catalog", "apply", "--file", file, "--yes", ...extra]);
+    return requests
+      .slice(count)
+      .filter((r) => r.body.command === "sync products")
+      .map((r) => r.body.args.platform)
+      .sort();
+  };
+  assert.deepEqual(await pushed([]), ["Android"]);
+  assert.deepEqual(await pushed(["--push-pending"]), ["Android", "IOS"]);
+});
+
+test("a new screenshot starts no App Store push for an Android-only file", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = {
+    ...freshPlan(),
+    changes: freshPlan().changes.filter((c) => c.platform === "Android"),
+  };
+  const file = await catalogFile({
+    project: "p",
+    apple: { reviewScreenshot: "./review.png" },
+    products: [{ ...catalogProducts[0], platforms: ["Android"] }],
+  });
+  const count = requests.length;
+  const result = await run(["catalog", "apply", "--file", file, "--yes"]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(
+    requests
+      .slice(count)
+      .filter((r) => r.body?.command === "sync products")
+      .map((r) => r.body.args.platform),
+    ["Android"],
+  );
+});
+
+test("catalog apply keeps the job ID when polling an accepted push fails", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = {
+    ...freshPlan(),
+    changes: freshPlan().changes.filter((c) => c.platform === "IOS"),
+  };
+  statusFails = true;
+  try {
+    const file = await catalogFile({ project: "p", products: catalogProducts });
+    const result = await run([
+      "catalog",
+      "apply",
+      "--file",
+      file,
+      "--yes",
+      "--json",
+    ]);
+    assert.equal(result.status, 1);
+    const job = JSON.parse(result.stdout).error.details.jobs[0];
+    assert.deepEqual([job.jobId, job.status], ["job-a", "unknown"]);
+  } finally {
+    statusFails = false;
+  }
+});
+
+test("catalog apply stops when IAPKit refuses the screenshot", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = freshPlan();
+  fileSaveRefused = true;
+  try {
+    const file = await catalogFile({
+      project: "p",
+      apple: { reviewScreenshot: "./review.png" },
+      products: catalogProducts,
+    });
+    const count = requests.length;
+    const result = await run(["catalog", "apply", "--file", file, "--yes"]);
+    assert.equal(result.status, 1);
+    assert.match(
+      result.stderr,
+      /^UPLOAD_EXPIRED: Nothing was changed\. The App Review screenshot was not saved: The upload reservation expired\./,
+    );
+    assert.equal(
+      requests
+        .slice(count)
+        .filter(
+          (r) =>
+            r.body?.command === "catalog save" && r.body.args.dryRun === false,
+        ).length,
+      0,
+    );
+  } finally {
+    fileSaveRefused = false;
+  }
+});
+
+test("catalog commands read a catalog from stdin with --file -", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = freshPlan();
+  const input = JSON.stringify({ project: "p", products: catalogProducts });
+  const count = requests.length;
+  const result = await run(["catalog", "save", "--file", "-"], {}, [input, ""]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(
+    requests.slice(count)[0].body.args.products,
+    catalogProducts,
+  );
 });

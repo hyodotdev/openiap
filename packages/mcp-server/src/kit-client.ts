@@ -754,8 +754,9 @@ export function kitClient({ baseUrl, apiKey }: KitClientOptions) {
       platform: "IOS" | "Android";
       direction: "pull" | "push" | "both" | "purge-local";
       dryRun: boolean;
-      // Limits a push to these products.
+      // Either one scopes a push: products it may send, and ones it may delete.
       productIds?: string[];
+      removeProductIds?: string[];
     }) => {
       const platformPath = params.platform === "IOS" ? "ios" : "android";
       const usp = new URLSearchParams({
@@ -766,8 +767,13 @@ export function kitClient({ baseUrl, apiKey }: KitClientOptions) {
         `/v1/products/sync/${platformPath}?${usp.toString()}`,
         {
           method: "POST",
-          ...(params.productIds
-            ? { body: JSON.stringify({ productIds: params.productIds }) }
+          ...(params.productIds || params.removeProductIds
+            ? {
+                body: JSON.stringify({
+                  productIds: params.productIds,
+                  removeProductIds: params.removeProductIds,
+                }),
+              }
             : {}),
         },
       );

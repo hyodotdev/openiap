@@ -172,7 +172,7 @@ describe("queued jobs never hold the platform slot forever", () => {
     expect(inserted[0]?.expectedDeadline).toBeGreaterThan(Date.now());
   });
 
-  it("passes a push's product scope to the worker and refuses it elsewhere", async () => {
+  it("stores a push scope, dedupes only the same scope, and refuses it elsewhere", async () => {
     authMocks.getAuthUserId.mockResolvedValue("user_a");
     const { ctx, rows } = makeCtx({ status: "succeeded" });
     const runAfter = vi.fn();
@@ -189,22 +189,39 @@ describe("queued jobs never hold the platform slot forever", () => {
       },
       scheduler: { runAfter },
     };
-    await enqueueProductSync._handler(queueCtx, {
-      projectId: "project_a" as Id<"projects">,
-      platform: "IOS",
-      direction: "push",
-      productIds: ["pro.monthly"],
+    const push = (extra: Record<string, unknown>) =>
+      enqueueProductSync._handler(queueCtx, {
+        projectId: "project_a" as Id<"projects">,
+        platform: "IOS",
+        direction: "push",
+        ...extra,
+      });
+    await expect(push({ productIds: ["b", "a", "a"] })).resolves.toEqual({
+      jobId: "job_new",
+      deduped: false,
+    });
+    expect(rows.get("job_new")?.scope).toEqual({
+      productIds: ["a", "b"],
+      removeProductIds: [],
     });
     expect(runAfter).toHaveBeenCalledWith(0, expect.anything(), {
       jobId: "job_new",
-      productIds: ["pro.monthly"],
     });
+    // The same scope joins the running job; another one waits for it.
+    await expect(push({ productIds: ["a", "b"] })).resolves.toEqual({
+      jobId: "job_new",
+      deduped: true,
+    });
+    await expect(push({})).rejects.toThrow(/different sync is already running/);
+    await expect(
+      push({ productIds: ["a", "b"], removeProductIds: ["c"] }),
+    ).rejects.toThrow(/different sync is already running/);
     await expect(
       enqueueProductSync._handler(queueCtx, {
         projectId: "project_a" as Id<"projects">,
         platform: "Android",
         direction: "both",
-        productIds: ["pro.monthly"],
+        productIds: ["a"],
       }),
     ).rejects.toThrow(/use direction push/);
   });

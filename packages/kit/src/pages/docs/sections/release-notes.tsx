@@ -33,7 +33,7 @@ const RELEASES: ReleaseEntry[] = [
       {
         kind: "feature",
         topic: "Products",
-        text: "A catalog file lists each product once with the stores it sells on. IAPKit checks the whole file at once, reports every problem with its path, and previews what it would create or update before it saves anything. Fields left out keep their stored values and the catalog never deletes a product. A push sends only the file's products: product sync takes an optional productIds list and selects only those rows, and --push-pending (MCP: pushPending) also sends the products already waiting in IAPKit, which the preview lists. The CLI's catalog apply also uploads the App Review screenshot and pushes each store; see Products for the AI prompt that writes the file.",
+        text: "A catalog file lists each product once with the stores it sells on. IAPKit checks the whole file at once, reports every problem with its path, and previews what it would create or update before it saves anything. Fields left out keep their stored values and the catalog never deletes a product. A push sends only the file's products and deletes nothing: product sync takes optional productIds and removeProductIds lists and selects only those rows, and --push-pending (MCP: pushPending) also sends exactly the waiting rows the preview listed. The CLI's catalog apply also uploads the App Review screenshot and pushes each store; see Products for the AI prompt that writes the file.",
       },
       {
         kind: "feature",

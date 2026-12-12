@@ -13,11 +13,7 @@ import {
   type ProductLocalization,
 } from "./localizations";
 import type { ProductRegions } from "./regions";
-import {
-  coerceBillingPeriod,
-  playOfferPhaseId,
-  productScopeValidator,
-} from "./sync";
+import { coerceBillingPeriod, playOfferPhaseId, type PushScope } from "./sync";
 
 type GoogleAuthClient = InstanceType<typeof google.auth.GoogleAuth>;
 
@@ -48,7 +44,7 @@ export interface ProductSyncFailure {
  * over ~500 may need a batched, scheduler-chained variant.
  */
 export const runProductSyncAndroid = internalAction({
-  args: { jobId: v.id("productSyncJobs"), productIds: productScopeValidator },
+  args: { jobId: v.id("productSyncJobs") },
   handler: async (ctx, args): Promise<void> => {
     const job = await ctx.runQuery(internal.products.jobs.getJobForWorker, {
       jobId: args.jobId,
@@ -92,7 +88,7 @@ export const runProductSyncAndroid = internalAction({
     try {
       const result = await performAndroidSync(ctx, {
         projectId: job.projectId,
-        productIds: args.productIds,
+        scope: job.scope,
         direction: job.direction,
         dryRun: job.dryRun,
         checkCancelled,
@@ -132,7 +128,7 @@ interface AndroidSyncProgressUpdate {
 }
 interface AndroidSyncOptions {
   projectId: import("../_generated/dataModel").Id<"projects">;
-  productIds?: string[];
+  scope?: PushScope;
   direction: "pull" | "push" | "both";
   dryRun: boolean;
   checkCancelled: () => Promise<void>;
@@ -538,7 +534,7 @@ async function performAndroidSync(
     });
     const removals = await ctx.runQuery(
       internal.products.sync.listRemovedAndroidProducts,
-      { projectId: project._id, productIds: options.productIds },
+      { projectId: project._id, scope: options.scope },
     );
     for (const row of removals) {
       await checkCancelled();
@@ -602,7 +598,7 @@ async function performAndroidSync(
     });
     const drafts = await ctx.runQuery(
       internal.products.sync.listDraftAndroidProducts,
-      { projectId: project._id, productIds: options.productIds },
+      { projectId: project._id, scope: options.scope },
     );
     for (const row of drafts) {
       try {

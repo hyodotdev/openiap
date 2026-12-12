@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { v, type Infer } from "convex/values";
 
 export const organizationInviteRoleValidator = v.union(
   v.literal("admin"),
@@ -139,3 +139,14 @@ export const appSchema = {
     v.literal("error"),
   ),
 };
+
+/**
+ * Limits a push to the rows someone approved: `productIds` it may create,
+ * update or submit, and `removeProductIds` it may delete. Unset pushes every
+ * eligible row.
+ */
+export const pushScopeValidator = v.object({
+  productIds: v.array(v.string()),
+  removeProductIds: v.array(v.string()),
+});
+export type PushScope = Infer<typeof pushScopeValidator>;

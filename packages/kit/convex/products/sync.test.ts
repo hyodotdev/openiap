@@ -8,6 +8,7 @@ import {
   listDraftAndroidProducts as registeredListDraftAndroidProducts,
   listDraftIosProducts as registeredListDraftIosProducts,
   listRemovedAndroidProducts as registeredListRemovedAndroidProducts,
+  listRemovedIosProducts as registeredListRemovedIosProducts,
   markPushed as registeredMarkPushed,
   shouldPreserveKitRemovedDuringPull,
   upsertFromStore as registeredUpsertFromStore,
@@ -27,6 +28,9 @@ const listRemovedAndroidProducts = testableFunction(
   registeredListRemovedAndroidProducts,
 );
 const markPushed = testableFunction(registeredMarkPushed);
+const listRemovedIosProducts = testableFunction(
+  registeredListRemovedIosProducts,
+);
 
 type Row = Record<string, unknown> & { _id: string };
 
@@ -310,7 +314,7 @@ describe("listDraftIosProducts review resumption", () => {
     ]);
   });
 
-  it("limits a push to the given product ids", async () => {
+  it("limits a push to the rows its scope approves", async () => {
     const row = (productId: string, platform: string, state: string) => ({
       _id: `${platform}_${productId}`,
       projectId: "project_a",
@@ -330,20 +334,31 @@ describe("listDraftIosProducts review resumption", () => {
         row("in.file", "Android", "Draft"),
         row("other", "Android", "Draft"),
         row("gone", "Android", "Removed"),
+        row("approved.gone", "Android", "Removed"),
+        row("gone", "IOS", "Removed"),
+        row("approved.gone", "IOS", "Removed"),
       ],
     });
-    const scope = { projectId: "project_a" as never, productIds: ["in.file"] };
+    const scope = {
+      productIds: ["in.file", "gone"],
+      removeProductIds: ["approved.gone"],
+    };
+    const args = { projectId: "project_a" as never, scope };
     const ids = (rows: Array<{ productId: string }>) =>
       rows.map((r) => r.productId);
-    expect(ids(await listDraftIosProducts._handler({ db }, scope))).toEqual([
+    expect(ids(await listDraftIosProducts._handler({ db }, args))).toEqual([
       "in.file",
     ]);
-    expect(ids(await listDraftAndroidProducts._handler({ db }, scope))).toEqual(
-      ["in.file"],
-    );
+    expect(ids(await listDraftAndroidProducts._handler({ db }, args))).toEqual([
+      "in.file",
+    ]);
+    // A removal needs its own approval, even for a product the push may edit.
     expect(
-      ids(await listRemovedAndroidProducts._handler({ db }, scope)),
-    ).toEqual([]);
+      ids(await listRemovedAndroidProducts._handler({ db }, args)),
+    ).toEqual(["approved.gone"]);
+    expect(ids(await listRemovedIosProducts._handler({ db }, args))).toEqual([
+      "approved.gone",
+    ]);
     // Without a scope every eligible row is pushed, as before.
     expect(
       ids(
@@ -352,7 +367,7 @@ describe("listDraftIosProducts review resumption", () => {
           { projectId: "project_a" as never },
         ),
       ),
-    ).toEqual(["gone"]);
+    ).toEqual(["gone", "approved.gone"]);
   });
 
   it("uses the persistent file id instead of pull-updated timestamps", async () => {

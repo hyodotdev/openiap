@@ -1284,12 +1284,16 @@ describe("remote MCP HTTP server", () => {
       ]);
       expect(scoped.skippedPushes).toBeUndefined();
       await call({ products, dryRun: false, pushPending: true });
+      // Approval adds the listed removal; the screenshot-only row stays out.
       expect(syncs).toEqual([
         [
           "/v1/products/sync/ios?direction=push&dryRun=false",
-          { productIds: ["coins.100"] },
+          { productIds: ["coins.100"], removeProductIds: [] },
         ],
-        ["/v1/products/sync/ios?direction=push&dryRun=false", null],
+        [
+          "/v1/products/sync/ios?direction=push&dryRun=false",
+          { productIds: ["coins.100"], removeProductIds: ["gone"] },
+        ],
       ]);
     } finally {
       if (previousBaseUrl === undefined) delete process.env.IAPKIT_BASE_URL;

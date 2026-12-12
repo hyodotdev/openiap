@@ -1032,11 +1032,17 @@ function Releases() {
             <li>
               <strong>OpenIAP CLI 0.6.0</strong>:{' '}
               <code>openiap kit catalog prompt</code> prints the prompt to paste
-              into an AI chat. <code>openiap kit catalog apply</code> previews{' '}
-              <code>openiap.catalog.json</code>, listing what it would create or
-              update with prices and every problem with its path; with{' '}
-              <code>--yes</code> it uploads the screenshot, saves the products,
-              pushes each store and waits for the result.{' '}
+              into an AI chat.
+            </li>
+            <li>
+              <code>openiap kit catalog apply</code> previews what it would
+              create or update, with prices and every problem in the file.
+            </li>
+            <li>
+              With <code>--yes</code> it uploads the screenshot, saves the
+              products, pushes each store and waits for the result.
+            </li>
+            <li>
               <code>openiap kit catalog pull</code> prints the current catalog
               as a file to start from.
             </li>
@@ -1050,8 +1056,8 @@ function Releases() {
             <li>
               Fields left out of the file keep their stored values, and the
               catalog never deletes a product. A push sends only the file&apos;s
-              products; <code>--push-pending</code> also sends those already
-              waiting in IAPKit, which the preview lists.
+              products; <code>--push-pending</code> also sends exactly the
+              waiting rows the preview lists.
             </li>
           </ul>
           <p>

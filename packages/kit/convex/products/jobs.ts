@@ -32,7 +32,7 @@ import {
   truncatePlannedWrites,
 } from "./syncResult";
 import { canEditProjects } from "../organizations/roles";
-import { productScopeValidator } from "./sync";
+import type { PushScope } from "../utils/validation";
 
 export {
   PRODUCT_SYNC_JOB_DEADLINE_MS,
@@ -205,6 +205,26 @@ async function resolveJobForMutationArgs(
   return { job, project };
 }
 
+// Sorted and de-duplicated, so the same request always dedupes to one job.
+function pushScope(args: {
+  productIds?: string[];
+  removeProductIds?: string[];
+}): PushScope | undefined {
+  if (args.productIds === undefined && args.removeProductIds === undefined)
+    return undefined;
+  const ids = (list?: string[]) => [...new Set(list ?? [])].sort();
+  return {
+    productIds: ids(args.productIds),
+    removeProductIds: ids(args.removeProductIds),
+  };
+}
+
+// The scope is a worker detail; job reads keep their published shape.
+function withoutScope(job: Doc<"productSyncJobs">) {
+  const { scope: _scope, ...rest } = job;
+  return rest;
+}
+
 // Latest job (any status) for a project+platform — drives the
 // dashboard's button state, progress, and last-result toast.
 export const getActiveSyncJob = query({
@@ -216,13 +236,14 @@ export const getActiveSyncJob = query({
   handler: async (ctx, args) => {
     await assertCliScope(ctx, "read");
     const project = await resolveProjectForReadArgs(ctx, args);
-    return await ctx.db
+    const job = await ctx.db
       .query("productSyncJobs")
       .withIndex("by_project_platform_created", (q) =>
         q.eq("projectId", project._id).eq("platform", args.platform),
       )
       .order("desc")
       .first();
+    return job && withoutScope(job);
   },
 });
 
@@ -234,7 +255,7 @@ export const getSyncJobById = query({
   handler: async (ctx, args) => {
     await assertCliScope(ctx, "read");
     const { job } = await resolveJobByApiKey(ctx, args.apiKey, args.jobId);
-    return job;
+    return withoutScope(job);
   },
 });
 
@@ -246,8 +267,11 @@ export const enqueueProductSync = mutation({
     platform: platformValidator,
     direction: v.optional(directionValidator),
     dryRun: v.optional(v.boolean()),
-    // Push only these products; a catalog apply sends its own rows this way.
-    productIds: productScopeValidator,
+    // Either one scopes a push to those products: `productIds` it may create,
+    // update or submit, `removeProductIds` it may delete. A catalog apply
+    // sends only rows its plan showed this way.
+    productIds: v.optional(v.array(v.string())),
+    removeProductIds: v.optional(v.array(v.string())),
   },
   returns: v.object({
     jobId: v.id("productSyncJobs"),
@@ -257,11 +281,12 @@ export const enqueueProductSync = mutation({
     await assertCliScope(ctx, "write");
     const { project, userId } = await resolveProjectForMutationArgs(ctx, args);
     const direction = args.direction ?? "both";
-    if (args.productIds !== undefined && direction !== "push")
+    const scope = pushScope(args);
+    if (scope && direction !== "push")
       throw callerError(
         calledWithApiKey(args),
         ErrorCode.INVALID_INPUT,
-        "productIds limits a push; use direction push.",
+        "productIds and removeProductIds limit a push; use direction push.",
       );
     const dryRun = args.dryRun ?? false;
     // Dedup through the project's `activeSyncJobIds` lock: concurrent
@@ -274,8 +299,12 @@ export const enqueueProductSync = mutation({
         lockedJob &&
         (lockedJob.status === "queued" || lockedJob.status === "running")
       ) {
-        if (lockedJob.direction !== direction || lockedJob.dryRun !== dryRun) {
-          const message = `A different sync is already running. Wait for or cancel job ${lockedJob._id} before changing direction or preview/apply mode.`;
+        if (
+          lockedJob.direction !== direction ||
+          lockedJob.dryRun !== dryRun ||
+          JSON.stringify(lockedJob.scope) !== JSON.stringify(scope)
+        ) {
+          const message = `A different sync is already running. Wait for or cancel job ${lockedJob._id} before changing direction, preview/apply mode or products.`;
           throw callerError(
             calledWithApiKey(args),
             ErrorCode.INVALID_INPUT,
@@ -293,6 +322,7 @@ export const enqueueProductSync = mutation({
       platform: args.platform,
       direction,
       dryRun,
+      ...(scope ? { scope } : {}),
       status: "queued",
       progress: { phase: "queued" },
       // A worker that never starts must not hold the slot; the reaper fails it.
@@ -317,13 +347,12 @@ export const enqueueProductSync = mutation({
     } else if (args.platform === "IOS") {
       await ctx.scheduler.runAfter(0, internal.products.asc.runProductSyncIOS, {
         jobId,
-        productIds: args.productIds,
       });
     } else {
       await ctx.scheduler.runAfter(
         0,
         internal.products.play.runProductSyncAndroid,
-        { jobId, productIds: args.productIds },
+        { jobId },
       );
     }
     return { jobId, deduped: false };

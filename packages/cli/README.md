@@ -154,10 +154,10 @@ waits up to `--timeout` seconds (default 300). It exits with `INVALID_CATALOG`,
 `JOB_FAILED` or `STORE_SETUP_MISSING` when something is left to fix.
 
 Fields you leave out keep their stored values, and the catalog never deletes a
-product. A push sends only the file's products; IAPKit enforces that when the
-push selects its rows. Other products waiting in IAPKit, such as removals made
-in the dashboard, are marked with `!` in the preview, and `--push-pending` sends
-them too. `catalog pull` leaves review notes out, and a product without
+product. A push sends only the file's products and deletes nothing; IAPKit
+enforces that when the push selects its rows. Other products waiting in IAPKit,
+such as removals made in the dashboard, are marked with `!` in the preview, and
+`--push-pending` also sends exactly those rows. `catalog pull` leaves review notes out, and a product without
 `reviewNote` keeps its stored note. Products on iOS use USD, because IAPKit sets
 App Store prices from a USD price point. `catalog pull --project PROJECT_ID`
 prints the current catalog as a file to start from. `catalog save --file` takes

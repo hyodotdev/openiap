@@ -15,7 +15,7 @@ import {
   renderSetupGuide,
   simulatePurchaseSteps,
 } from "./guides.mjs";
-import { readLocalFile } from "./files.mjs";
+import { readLocalFile, readStdin } from "./files.mjs";
 import { waitForSyncJob } from "./sync.mjs";
 import {
   applyCatalog,
@@ -175,7 +175,7 @@ export function kitHelp(operation) {
 async function readInput(file) {
   const text =
     file === "-"
-      ? await readStdin()
+      ? await readStdin(512 * 1024)
       : (await readLocalFile(file, 512 * 1024)).toString("utf8");
   if (Buffer.byteLength(text) > 512 * 1024)
     throw new KitError(
@@ -198,17 +198,6 @@ async function readInput(file) {
 async function catalogBody(file) {
   const { project, products } = await readCatalog(file);
   return { ...(project ? { projectId: project } : {}), products };
-}
-
-async function readStdin() {
-  process.stdin.setEncoding("utf8");
-  let text = "";
-  for await (const chunk of process.stdin) {
-    text += chunk;
-    if (Buffer.byteLength(text) > 512 * 1024)
-      throw new KitError("INPUT_TOO_LARGE", "Input must be at most 512 KiB.");
-  }
-  return text;
 }
 
 function openBrowser(url) {
@@ -457,7 +446,12 @@ export async function runKit(argv) {
             "INVALID_RESPONSE",
             "The sync response did not contain a job ID.",
           );
-        data = await waitForSyncJob(client, args.projectId, id, timeout);
+        data = await waitForSyncJob(
+          client,
+          args.projectId,
+          id,
+          Date.now() + timeout * 1000,
+        );
         const failuresCount = Math.max(
           data.progress?.failuresCount ?? 0,
           data.result?.failures?.length ?? 0,

@@ -862,10 +862,10 @@ async function handleEnqueueProductSync(c: Context, apiKey: string) {
   const dryRun = dryRunParam === "true";
   const platform: "IOS" | "Android" =
     platformParam === "ios" ? "IOS" : "Android";
-  // An optional `{ productIds }` body limits a push to those products.
-  let productIds: string[] | undefined;
+  // An optional `{ productIds, removeProductIds }` body limits a push to
+  // those products; without either it pushes every eligible row.
+  let body: unknown = {};
   if (c.req.raw.body) {
-    let body: unknown;
     try {
       body = await readJsonBodyWithLimit(
         c.req.raw,
@@ -877,17 +877,18 @@ async function handleEnqueueProductSync(c: Context, apiKey: string) {
       if (error instanceof JsonBodyTooLargeError) return payloadTooLarge(c);
       return invalidInput(c, "Body is not JSON");
     }
-    const ids = isJsonObject(body) ? body.productIds : undefined;
-    if (
-      ids !== undefined &&
-      !(
-        Array.isArray(ids) &&
-        ids.every((id) => isNonBlankString(id) && isValidProductIdLength(id))
-      )
-    )
-      return invalidInput(c, "productIds must be an array of product ids");
-    productIds = ids;
   }
+  if (!isJsonObject(body)) return invalidInput(c, "Body must be a JSON object");
+  const isIdList = (ids: unknown): ids is string[] | undefined =>
+    ids === undefined ||
+    (Array.isArray(ids) &&
+      ids.every((id) => isNonBlankString(id) && isValidProductIdLength(id)));
+  const { productIds, removeProductIds } = body;
+  if (!isIdList(productIds) || !isIdList(removeProductIds))
+    return invalidInput(
+      c,
+      "productIds and removeProductIds must be arrays of product ids",
+    );
   try {
     const result = await client.mutation(api.products.jobs.enqueueProductSync, {
       apiKey,
@@ -895,6 +896,7 @@ async function handleEnqueueProductSync(c: Context, apiKey: string) {
       direction,
       dryRun,
       ...(productIds ? { productIds } : {}),
+      ...(removeProductIds ? { removeProductIds } : {}),
     });
     return c.json(result, 202);
   } catch (error) {

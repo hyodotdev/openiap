@@ -172,11 +172,12 @@ npx @hyodotdev/openiap kit catalog apply --yes`}
           products in the dashboard.
         </li>
         <li>
-          <code>catalog apply</code> pushes only the file&apos;s products, and
-          IAPKit enforces that when the push selects its rows. Other products
-          waiting in IAPKit, such as removals made in the dashboard, are marked
-          with <code>!</code> in the preview; <code>--push-pending</code> sends
-          them too. A deleted App Store product ID can never be used again.
+          <code>catalog apply</code> pushes only the file&apos;s products and
+          deletes nothing; IAPKit enforces that when the push selects its rows.
+          Other products waiting in IAPKit, such as removals made in the
+          dashboard, are marked with <code>!</code> in the preview, and{" "}
+          <code>--push-pending</code> also sends exactly those rows. A deleted
+          App Store product ID can never be used again.
         </li>
         <li>
           Review notes can hold demo-account passwords, so{" "}

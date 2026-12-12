@@ -286,9 +286,21 @@ describe("productsRoutes", () => {
         dryRun: false,
       },
     ]);
-    for (const body of ["{", JSON.stringify({ productIds: [""] })])
+    for (const body of [
+      "{",
+      "null",
+      JSON.stringify(["coins_100"]),
+      JSON.stringify({ productIds: [""] }),
+      JSON.stringify({ removeProductIds: "coins_100" }),
+    ])
       expect((await push(body)).status).toBe(400);
-    expect(mocks.mutation).toHaveBeenCalledTimes(3);
+    expect(
+      (await push(JSON.stringify({ removeProductIds: ["old"] }))).status,
+    ).toBe(202);
+    expect(mocks.mutation).toHaveBeenCalledTimes(4);
+    expect(mocks.mutation.mock.calls[3][1]).toMatchObject({
+      removeProductIds: ["old"],
+    });
   });
 
   it("answers catalog body and server failures without leaking details", async () => {

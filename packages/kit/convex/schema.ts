@@ -1,5 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { pushScopeValidator } from "./utils/validation";
 import { accessHistoryValidator } from "./subscriptions/accessHistory";
 import { externalTables } from "./externalCheckouts/model";
 import { oauthScopeValidator } from "./oauth/clients";
@@ -1406,6 +1407,8 @@ const schema = defineSchema({
       v.literal("purge-local"),
     ),
     dryRun: v.boolean(),
+    // The rows a scoped push may send; unset sends every eligible row.
+    scope: v.optional(pushScopeValidator),
     status: v.union(
       v.literal("queued"),
       v.literal("running"),
