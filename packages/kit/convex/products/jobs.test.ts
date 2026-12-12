@@ -172,6 +172,43 @@ describe("queued jobs never hold the platform slot forever", () => {
     expect(inserted[0]?.expectedDeadline).toBeGreaterThan(Date.now());
   });
 
+  it("passes a push's product scope to the worker and refuses it elsewhere", async () => {
+    authMocks.getAuthUserId.mockResolvedValue("user_a");
+    const { ctx, rows } = makeCtx({ status: "succeeded" });
+    const runAfter = vi.fn();
+    const queueCtx = {
+      ...ctx,
+      db: {
+        ...ctx.db,
+        insert: vi.fn(
+          async (_table: string, value: Record<string, unknown>) => {
+            rows.set("job_new", { _id: "job_new", ...value });
+            return "job_new";
+          },
+        ),
+      },
+      scheduler: { runAfter },
+    };
+    await enqueueProductSync._handler(queueCtx, {
+      projectId: "project_a" as Id<"projects">,
+      platform: "IOS",
+      direction: "push",
+      productIds: ["pro.monthly"],
+    });
+    expect(runAfter).toHaveBeenCalledWith(0, expect.anything(), {
+      jobId: "job_new",
+      productIds: ["pro.monthly"],
+    });
+    await expect(
+      enqueueProductSync._handler(queueCtx, {
+        projectId: "project_a" as Id<"projects">,
+        platform: "Android",
+        direction: "both",
+        productIds: ["pro.monthly"],
+      }),
+    ).rejects.toThrow(/use direction push/);
+  });
+
   it("releases the slot when an operator cancels a queued job", async () => {
     authMocks.getAuthUserId.mockResolvedValue("user_a");
     const { ctx, rows } = makeCtx({ status: "queued" });

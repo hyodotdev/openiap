@@ -310,6 +310,51 @@ describe("listDraftIosProducts review resumption", () => {
     ]);
   });
 
+  it("limits a push to the given product ids", async () => {
+    const row = (productId: string, platform: string, state: string) => ({
+      _id: `${platform}_${productId}`,
+      projectId: "project_a",
+      platform,
+      productId,
+      state,
+      type: "Consumable",
+      title: "Title",
+      origin: "kit",
+      storeRef: state === "Removed" ? "ref" : undefined,
+      updatedAt: 1,
+    });
+    const db = new TestDb({
+      products: [
+        row("in.file", "IOS", "Draft"),
+        row("other", "IOS", "Draft"),
+        row("in.file", "Android", "Draft"),
+        row("other", "Android", "Draft"),
+        row("gone", "Android", "Removed"),
+      ],
+    });
+    const scope = { projectId: "project_a" as never, productIds: ["in.file"] };
+    const ids = (rows: Array<{ productId: string }>) =>
+      rows.map((r) => r.productId);
+    expect(ids(await listDraftIosProducts._handler({ db }, scope))).toEqual([
+      "in.file",
+    ]);
+    expect(ids(await listDraftAndroidProducts._handler({ db }, scope))).toEqual(
+      ["in.file"],
+    );
+    expect(
+      ids(await listRemovedAndroidProducts._handler({ db }, scope)),
+    ).toEqual([]);
+    // Without a scope every eligible row is pushed, as before.
+    expect(
+      ids(
+        await listRemovedAndroidProducts._handler(
+          { db },
+          { projectId: "project_a" as never },
+        ),
+      ),
+    ).toEqual(["gone"]);
+  });
+
   it("uses the persistent file id instead of pull-updated timestamps", async () => {
     const ready = {
       _id: "ready_before_pull",

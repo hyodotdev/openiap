@@ -30,7 +30,7 @@ export async function catalogPrompt() {
   };
 }
 
-async function readCatalog(file) {
+export async function readCatalog(file) {
   let catalog;
   try {
     catalog = JSON.parse(
@@ -62,7 +62,8 @@ async function readCatalog(file) {
   if (errors.length) throw invalidCatalog(file, errors);
   if (
     catalog.apple !== undefined &&
-    (typeof catalog.apple !== "object" ||
+    (catalog.apple === null ||
+      typeof catalog.apple !== "object" ||
       Object.keys(catalog.apple).some((key) => key !== "reviewScreenshot"))
   )
     throw new KitError(
@@ -98,7 +99,7 @@ export async function applyCatalog(client, args, options) {
       "INVALID_INPUT",
       `Nothing was changed. ${screenshot.problem}`,
     );
-  const push = planPushes(plan, screenshot, options.pushPending);
+  const push = planPushes(plan, screenshot, catalog, options.pushPending);
   const result = { file, projectId, plan, screenshot, push, applied: false };
   if (!options.yes) return result;
 
@@ -129,22 +130,23 @@ export async function applyCatalog(client, args, options) {
       "The catalog changed on the server while it was applied. Run catalog apply again.",
       { details: { errors: saved.errors } },
     );
-  // Decide from the saved plan: a removal made since the preview is held too.
-  const pushes = planPushes(saved, screenshot, options.pushPending);
+  const pushes = planPushes(saved, screenshot, catalog, options.pushPending);
   const timeout = Number(options.timeout ?? 300);
   const jobs = await Promise.all(
     pushes
-      .filter(({ missing, held }) => missing.length === 0 && !held)
-      .map(({ platform }) =>
-        pushStore(client, projectId, platform, timeout).catch((error) => ({
-          platform,
-          ...(error.jobId ? { jobId: error.jobId } : {}),
-          status: error.code === "WAIT_TIMEOUT" ? "running" : "not started",
-          failures: [],
-          manualActions: [],
-          error: error.message,
-          code: error.code,
-        })),
+      .filter(({ missing }) => missing.length === 0)
+      .map(({ platform, productIds }) =>
+        pushStore(client, { projectId, platform, productIds }, timeout).catch(
+          (error) => ({
+            platform,
+            ...(error.jobId ? { jobId: error.jobId } : {}),
+            status: error.code === "WAIT_TIMEOUT" ? "running" : "not started",
+            failures: [],
+            manualActions: [],
+            error: error.message,
+            code: error.code,
+          }),
+        ),
       ),
   );
   const done = {
@@ -167,12 +169,6 @@ export async function applyCatalog(client, args, options) {
       "The catalog was saved, but a store push did not finish cleanly.",
       { details: done, summary: renderCatalogApply(done) },
     );
-  if (pushes.some(({ held }) => held))
-    throw new KitError(
-      "PUSH_HELD",
-      "The catalog was saved, but a store was not pushed because other products are waiting there. Review them, then run again with --push-pending.",
-      { details: done, summary: renderCatalogApply(done) },
-    );
   if (pushes.some(({ missing }) => missing.length))
     throw new KitError(
       "STORE_SETUP_MISSING",
@@ -182,36 +178,39 @@ export async function applyCatalog(client, args, options) {
   return done;
 }
 
-// Which stores a push reaches, and which wait for --push-pending because
-// they would also send rows outside the file.
-function planPushes(plan, screenshot, pushPending) {
+// The stores to push. A push sends only the file's products, which the server
+// enforces when it selects rows; --push-pending also sends every product
+// already waiting in IAPKit, which the plan lists in alsoPushed.
+function planPushes(plan, screenshot, catalog, pushPending) {
   return PLATFORMS.filter(
     (platform) =>
       plan.changes.some(
         (change) => change.platform === platform && change.pendingPush,
       ) ||
       (platform === "IOS" && screenshot.action === "upload"),
-  ).map((platform) => {
-    const others = plan.alsoPushed.filter(
+  ).map((platform) => ({
+    platform,
+    missing: plan.storeSetupMissing[platform],
+    others: plan.alsoPushed.filter(
       (row) =>
         row.platform === platform &&
         (!row.withNewScreenshot || screenshot.action === "upload"),
-    );
-    const missing = plan.storeSetupMissing[platform];
-    return {
-      platform,
-      missing,
-      others,
-      held: !missing.length && others.length > 0 && !pushPending,
-    };
-  });
+    ),
+    sendsOthers: Boolean(pushPending),
+    productIds: pushPending
+      ? undefined
+      : catalog.products
+          .filter((product) => product.platforms.includes(platform))
+          .map((product) => product.productId),
+  }));
 }
 
-async function pushStore(client, projectId, platform, timeout) {
+async function pushStore(client, scope, timeout) {
+  const { projectId, platform } = scope;
   const enqueue = () =>
     client.run(
       "sync products",
-      { projectId, platform, direction: "push", dryRun: false },
+      { ...scope, direction: "push", dryRun: false },
       true,
     );
   let { jobId, deduped } = await enqueue();
@@ -319,11 +318,12 @@ export function renderCatalogApply(result) {
     .filter(({ missing }) => missing.length === 0)
     .flatMap(({ others }) => others);
   const what = {
-    create: "waiting in IAPKit; a push creates it in the store",
-    update: "waiting in IAPKit; a push updates it in the store",
-    delete: "removed in IAPKit earlier; a push deletes it from the store",
-    submit: "ready for review; a push submits it to App Review",
+    create: "waiting in IAPKit to be created in the store",
+    update: "waiting in IAPKit to be updated in the store",
+    delete: "removed in IAPKit earlier, waiting to be deleted from the store",
+    submit: "ready for review, waiting to be submitted to App Review",
   };
+  const sends = result.push.some(({ sendsOthers }) => sendsOthers);
   const pending = new Set(
     others.map((row) => `${row.platform}:${row.productId}`),
   );
@@ -334,7 +334,7 @@ export function renderCatalogApply(result) {
       );
   for (const row of others)
     lines.push(
-      `  ! ${row.productId.padEnd(width)}  ${row.platform.padEnd(7)}  not in the file, ${what[row.action]}`,
+      `  ! ${row.productId.padEnd(width)}  ${row.platform.padEnd(7)}  not in the file, ${what[row.action]}; ${sends ? "sent with this push" : "not sent without --push-pending"}`,
     );
   lines.push("");
   const screenshot = {
@@ -346,19 +346,14 @@ export function renderCatalogApply(result) {
     unreadable: `Apple review screenshot: ${result.screenshot.problem}`,
   }[result.screenshot.action];
   if (screenshot) lines.push(screenshot);
-  for (const { platform, missing, others, held } of result.push) {
-    const not = result.applied ? "not pushed" : "will not be pushed";
+  for (const { platform, missing, others, sendsOthers } of result.push) {
     if (missing.length)
       lines.push(
-        `${STORE[platform]}: ${not}, the project is missing ${missing.join(", ")}. Add them, then run catalog apply again.`,
-      );
-    else if (held)
-      lines.push(
-        `${STORE[platform]}: ${not}, because ${others.length} product${others.length === 1 ? " outside the file is" : "s outside the file are"} waiting there (marked !). Review them, then add --push-pending.`,
+        `${STORE[platform]}: ${result.applied ? "not pushed" : "will not be pushed"}, the project is missing ${missing.join(", ")}. Add them, then run catalog apply again.`,
       );
     else if (!result.applied)
       lines.push(
-        `${STORE[platform]}: changes will be pushed${others.length ? ", with the products marked !" : ""}.`,
+        `${STORE[platform]}: ${sendsOthers && others.length ? "the file's products and those marked ! will be pushed" : "the file's products will be pushed"}.`,
       );
   }
   for (const job of result.jobs ?? []) {

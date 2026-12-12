@@ -862,12 +862,39 @@ async function handleEnqueueProductSync(c: Context, apiKey: string) {
   const dryRun = dryRunParam === "true";
   const platform: "IOS" | "Android" =
     platformParam === "ios" ? "IOS" : "Android";
+  // An optional `{ productIds }` body limits a push to those products.
+  let productIds: string[] | undefined;
+  if (c.req.raw.body) {
+    let body: unknown;
+    try {
+      body = await readJsonBodyWithLimit(
+        c.req.raw,
+        MAX_PRODUCT_BODY_BYTES,
+        "Product payload is too large",
+        { emptyAsObject: true },
+      );
+    } catch (error) {
+      if (error instanceof JsonBodyTooLargeError) return payloadTooLarge(c);
+      return invalidInput(c, "Body is not JSON");
+    }
+    const ids = isJsonObject(body) ? body.productIds : undefined;
+    if (
+      ids !== undefined &&
+      !(
+        Array.isArray(ids) &&
+        ids.every((id) => isNonBlankString(id) && isValidProductIdLength(id))
+      )
+    )
+      return invalidInput(c, "productIds must be an array of product ids");
+    productIds = ids;
+  }
   try {
     const result = await client.mutation(api.products.jobs.enqueueProductSync, {
       apiKey,
       platform,
       direction,
       dryRun,
+      ...(productIds ? { productIds } : {}),
     });
     return c.json(result, 202);
   } catch (error) {

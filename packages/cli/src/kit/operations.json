@@ -2600,6 +2600,15 @@
             "type": "boolean"
           },
           "optional": true
+        },
+        "productIds": {
+          "fieldType": {
+            "type": "array",
+            "value": {
+              "type": "string"
+            }
+          },
+          "optional": true
         }
       }
     }

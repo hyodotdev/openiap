@@ -251,6 +251,33 @@ describe("planCatalog", () => {
       ]);
   });
 
+  it("pushes a listed Ready iOS product the current screenshot resubmits", () => {
+    const stored = row({
+      productId: "coins.100",
+      type: "Consumable",
+      title: "100 Coins",
+      priceAmountMicros: 990_000,
+      currency: "USD",
+      state: "Ready",
+      origin: "kit",
+      storeRef: "c",
+      lastAppleReviewScreenshotFileId: "files_old" as Id<"files">,
+    });
+    const pending = (current?: string) =>
+      planCatalog(
+        [{ ...coins, platforms: ["IOS"], regions: undefined }],
+        [stored],
+        current as Id<"files"> | undefined,
+      ).rows[0].change;
+    // A screenshot uploaded since its last submission resubmits it.
+    expect(pending("files_new")).toMatchObject({
+      action: "unchanged",
+      pendingPush: true,
+    });
+    expect(pending("files_old").pendingPush).toBe(false);
+    expect(pending(undefined).pendingPush).toBe(false);
+  });
+
   it("requires a billing period when a product becomes a subscription", () => {
     const stored = row({
       productId: "pro",
@@ -490,12 +517,7 @@ describe("applyCatalog", () => {
       notInCatalog: [{ productId: "legacy", platform: "IOS" }],
       appleReviewScreenshot: { fileName: "review.png", sha256: "abc=" },
       storeSetupMissing: {
-        IOS: [
-          "iosBundleId",
-          "iosAppAppleId",
-          "iosAscKeyId",
-          "appStoreConnectApiKey",
-        ],
+        IOS: ["iosBundleId", "iosAppAppleId", "iosAscKeyId"],
         Android: ["androidPackageName", "googleServiceAccount"],
       },
     });
@@ -571,6 +593,31 @@ describe("applyCatalog", () => {
       projectId: PROJECT,
     });
     expect(JSON.stringify(exported)).not.toContain("demo login");
+  });
+
+  it("finds the App Store key where push sync finds it", async () => {
+    const { db, ctx } = setup();
+    await db.patch("projects_1", {
+      iosBundleId: "dev.example",
+      iosAppAppleId: "123",
+      iosAscKeyId: "KEY1",
+    });
+    const missing = async () =>
+      (
+        await applyCatalog._handler(ctx, {
+          projectId: PROJECT,
+          products: [{ ...coins, platforms: ["IOS"] }],
+        })
+      ).storeSetupMissing.IOS;
+    expect(await missing()).toEqual(["appStoreConnectApiKey"]);
+    // A team key uploaded once for the organization signs every project.
+    db.seed("files", {
+      organizationId: "organizations_1",
+      purpose: "apple_p8_asc_api_key",
+      fileName: "AuthKey_KEY1.p8",
+      storageId: "_storage_key",
+    });
+    expect(await missing()).toEqual([]);
   });
 
   it("writes nothing when any product is invalid", async () => {

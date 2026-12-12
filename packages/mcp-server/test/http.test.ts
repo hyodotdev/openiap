@@ -1203,14 +1203,18 @@ describe("remote MCP HTTP server", () => {
     }
   });
 
-  it("holds a catalog push that would send other products unless pushPending", async () => {
+  it("pushes only the catalog's products unless pushPending", async () => {
     const apiKey = "openiap-kit_sk_catalog";
     const previousBaseUrl = process.env.IAPKIT_BASE_URL;
-    const syncs: string[] = [];
+    const syncs: Array<[string, unknown]> = [];
     process.env.IAPKIT_BASE_URL = await startKitApi((req, res) => {
-      req.resume();
+      let raw = "";
+      req.on("data", (chunk) => {
+        raw += chunk;
+      });
       req.on("end", () => {
-        if (req.url !== "/v1/products/catalog") syncs.push(req.url ?? "");
+        if (req.url !== "/v1/products/catalog")
+          syncs.push([req.url ?? "", raw ? JSON.parse(raw) : null]);
         res.writeHead(req.url === "/v1/products/catalog" ? 200 : 202, {
           "content-type": "application/json",
         });
@@ -1274,25 +1278,18 @@ describe("remote MCP HTTP server", () => {
           title: "100 Coins",
         },
       ];
-      const held = await call({ products, dryRun: false });
-      expect(held.pushes).toEqual([]);
-      expect(held.skippedPushes).toEqual([
-        {
-          platform: "IOS",
-          pending: [{ productId: "gone", platform: "IOS", action: "delete" }],
-        },
-      ]);
-      expect(syncs).toEqual([]);
-      const approved = await call({
-        products,
-        dryRun: false,
-        pushPending: true,
-      });
-      expect(approved.pushes).toEqual([
+      const scoped = await call({ products, dryRun: false });
+      expect(scoped.pushes).toEqual([
         { platform: "IOS", jobId: "job_ios", deduped: false },
       ]);
+      expect(scoped.skippedPushes).toBeUndefined();
+      await call({ products, dryRun: false, pushPending: true });
       expect(syncs).toEqual([
-        "/v1/products/sync/ios?direction=push&dryRun=false",
+        [
+          "/v1/products/sync/ios?direction=push&dryRun=false",
+          { productIds: ["coins.100"] },
+        ],
+        ["/v1/products/sync/ios?direction=push&dryRun=false", null],
       ]);
     } finally {
       if (previousBaseUrl === undefined) delete process.env.IAPKIT_BASE_URL;

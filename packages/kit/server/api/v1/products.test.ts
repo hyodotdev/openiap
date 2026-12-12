@@ -241,6 +241,52 @@ describe("productsRoutes", () => {
     expect(mocks.mutation).toHaveBeenCalledTimes(3);
   });
 
+  it("limits a store push to the products in its body", async () => {
+    const app = buildApp();
+    const headers = {
+      authorization: "Bearer openiap-kit_sk_admin",
+      "content-type": "application/json",
+    };
+    mocks.mutation.mockResolvedValue({ jobId: "job_1", deduped: false });
+    const push = (body?: string) =>
+      app.request("/products/sync/ios?direction=push&dryRun=false", {
+        method: "POST",
+        headers,
+        ...(body === undefined ? {} : { body }),
+      });
+
+    expect(
+      (await push(JSON.stringify({ productIds: ["coins_100"] }))).status,
+    ).toBe(202);
+    expect((await push()).status).toBe(202);
+    // Older clients may send an empty body; it still means every product.
+    expect((await push("")).status).toBe(202);
+    expect(mocks.mutation.mock.calls.map(([, args]) => args)).toEqual([
+      {
+        apiKey: "openiap-kit_sk_admin",
+        platform: "IOS",
+        direction: "push",
+        dryRun: false,
+        productIds: ["coins_100"],
+      },
+      {
+        apiKey: "openiap-kit_sk_admin",
+        platform: "IOS",
+        direction: "push",
+        dryRun: false,
+      },
+      {
+        apiKey: "openiap-kit_sk_admin",
+        platform: "IOS",
+        direction: "push",
+        dryRun: false,
+      },
+    ]);
+    for (const body of ["{", JSON.stringify({ productIds: [""] })])
+      expect((await push(body)).status).toBe(400);
+    expect(mocks.mutation).toHaveBeenCalledTimes(3);
+  });
+
   it("answers catalog body and server failures without leaking details", async () => {
     const app = buildApp();
     const headers = {

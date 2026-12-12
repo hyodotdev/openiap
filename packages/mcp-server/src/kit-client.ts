@@ -754,6 +754,8 @@ export function kitClient({ baseUrl, apiKey }: KitClientOptions) {
       platform: "IOS" | "Android";
       direction: "pull" | "push" | "both" | "purge-local";
       dryRun: boolean;
+      // Limits a push to these products.
+      productIds?: string[];
     }) => {
       const platformPath = params.platform === "IOS" ? "ios" : "android";
       const usp = new URLSearchParams({
@@ -762,7 +764,12 @@ export function kitClient({ baseUrl, apiKey }: KitClientOptions) {
       });
       return adminCall<KitProductSyncResponse>(
         `/v1/products/sync/${platformPath}?${usp.toString()}`,
-        { method: "POST" },
+        {
+          method: "POST",
+          ...(params.productIds
+            ? { body: JSON.stringify({ productIds: params.productIds }) }
+            : {}),
+        },
       );
     },
     syncJob: (jobId: string) =>

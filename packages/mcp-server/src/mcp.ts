@@ -1235,7 +1235,7 @@ function registerIapKitTools(
   registerTool(
     server,
     "apply_catalog",
-    "Create or update many products on both stores in one call. Each product lists its `platforms` and becomes one row per store; omitted fields keep their stored values and the catalog never deletes a product. dryRun defaults to true and returns the plan: changes, every validation error with its path, products the catalog omits, missing store setup, the current App Review screenshot, and alsoPushed: rows already waiting in IAPKit that a push of their store sends too, such as earlier removals (a deleted App Store product id can never be reused). Show the whole plan, and set dryRun=false only after the user confirms it: that saves the products and pushes each set-up store with pending changes, skipping a store with alsoPushed rows unless pushPending is true, which only the user may decide. Poll the returned jobs with iapkit_sync_status. A push marked deduped joined one already running; push that store again with iapkit_sync_products once it finishes. App Store products must be priced in USD. Apple reviews no in-app purchase without an App Review screenshot; when none is uploaded, tell the user to add one in the dashboard or with `npx @hyodotdev/openiap kit catalog apply`.",
+    "Create or update many products on both stores in one call. Each product lists its `platforms` and becomes one row per store; omitted fields keep their stored values and the catalog never deletes a product. dryRun defaults to true and returns the plan: changes, every validation error with its path, products the catalog omits, missing store setup, the current App Review screenshot, and alsoPushed: other products already waiting in IAPKit, such as earlier removals. Show the whole plan, and set dryRun=false only after the user confirms it: that saves the products and pushes the catalog's own products to each set-up store with pending changes. pushPending=true also pushes the alsoPushed products; only the user may decide that, because a deleted App Store product id can never be reused. Poll the returned jobs with iapkit_sync_status. A push marked deduped joined one already running; push that store again with iapkit_sync_products once it finishes. App Store products must be priced in USD. Apple reviews no in-app purchase without an App Review screenshot; when none is uploaded, tell the user to add one in the dashboard or with `npx @hyodotdev/openiap kit catalog apply`.",
     {
       products: z
         .array(
@@ -1254,7 +1254,7 @@ function registerIapKitTools(
         .boolean()
         .optional()
         .describe(
-          "Also push stores whose plan lists alsoPushed rows. Only when the user approved those rows.",
+          "Also push the plan's alsoPushed products. Only when the user approved them.",
         ),
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
@@ -1268,29 +1268,32 @@ function registerIapKitTools(
           dryRun: args.dryRun ?? true,
         });
         if (!plan.applied) return ok(plan);
-        // This tool never uploads a screenshot, so those rows are not sent.
-        const pending = (platform: "IOS" | "Android") =>
-          plan.alsoPushed.filter(
-            (row) => row.platform === platform && !row.withNewScreenshot,
-          );
-        const candidates = (["IOS", "Android"] as const).filter(
+        const platforms = (["IOS", "Android"] as const).filter(
           (platform) =>
             plan.storeSetupMissing[platform].length === 0 &&
             plan.changes.some(
               (change) => change.platform === platform && change.pendingPush,
             ),
         );
-        const skipped = candidates
-          .filter((platform) => !args.pushPending && pending(platform).length)
-          .map((platform) => ({ platform, pending: pending(platform) }));
-        const platforms = candidates.filter(
-          (platform) => !skipped.some((entry) => entry.platform === platform),
-        );
         // One store's refusal must not hide the other's job or the save.
         const pushes = await Promise.all(
           platforms.map((platform) =>
             client
-              .syncProducts({ platform, direction: "push", dryRun: false })
+              .syncProducts({
+                platform,
+                direction: "push",
+                dryRun: false,
+                // IAPKit then sends only the catalog's own rows.
+                ...(args.pushPending
+                  ? {}
+                  : {
+                      productIds: args.products
+                        .filter((product) =>
+                          product.platforms.includes(platform),
+                        )
+                        .map((product) => product.productId),
+                    }),
+              })
               .then(
                 (job) => ({ platform, ...job }),
                 (error: unknown) => ({
@@ -1300,11 +1303,7 @@ function registerIapKitTools(
               ),
           ),
         );
-        return ok({
-          ...plan,
-          pushes,
-          ...(skipped.length ? { skippedPushes: skipped } : {}),
-        });
+        return ok({ ...plan, pushes });
       } catch (error) {
         return err(error, resolveApiKey(args, extra));
       }

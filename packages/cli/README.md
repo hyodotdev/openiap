@@ -151,19 +151,19 @@ create or update with prices, every problem with its path, products the file
 omits, and missing store setup. `--yes` uploads the App Review screenshot when
 it changed, saves the products, pushes each store with pending changes, and
 waits up to `--timeout` seconds (default 300). It exits with `INVALID_CATALOG`,
-`JOB_FAILED`, `PUSH_HELD` or `STORE_SETUP_MISSING` when something is left to fix.
+`JOB_FAILED` or `STORE_SETUP_MISSING` when something is left to fix.
 
 Fields you leave out keep their stored values, and the catalog never deletes a
-product. A store push also sends products already waiting in IAPKit: removals
-made in the dashboard, other drafts, and products ready for App Review that were
-not yet submitted with the current or newly uploaded screenshot. The preview marks them with `!`, and `--yes` leaves that
-store unpushed (`PUSH_HELD`) unless you add `--push-pending`. `catalog pull`
-leaves review notes out, and a product without `reviewNote` keeps its stored
-note. Products on iOS use USD, because IAPKit sets App Store prices from a USD
-price point. `catalog pull --project PROJECT_ID` prints the current catalog as a
-file to start from. `catalog save` is the IAPKit-only step
-without a screenshot or store push; like `sync products`, it previews unless
-given `--apply --yes`.
+product. A push sends only the file's products; IAPKit enforces that when the
+push selects its rows. Other products waiting in IAPKit, such as removals made
+in the dashboard, are marked with `!` in the preview, and `--push-pending` sends
+them too. `catalog pull` leaves review notes out, and a product without
+`reviewNote` keeps its stored note. Products on iOS use USD, because IAPKit sets
+App Store prices from a USD price point. `catalog pull --project PROJECT_ID`
+prints the current catalog as a file to start from. `catalog save --file` takes
+the same file and is the IAPKit-only step, without a screenshot or store push;
+like `sync products`, it previews unless given `--apply --yes`, and exits with
+`INVALID_CATALOG` when the file has problems.
 
 ### Agents and CI
 

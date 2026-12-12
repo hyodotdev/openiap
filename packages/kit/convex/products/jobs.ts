@@ -32,6 +32,7 @@ import {
   truncatePlannedWrites,
 } from "./syncResult";
 import { canEditProjects } from "../organizations/roles";
+import { productScopeValidator } from "./sync";
 
 export {
   PRODUCT_SYNC_JOB_DEADLINE_MS,
@@ -245,6 +246,8 @@ export const enqueueProductSync = mutation({
     platform: platformValidator,
     direction: v.optional(directionValidator),
     dryRun: v.optional(v.boolean()),
+    // Push only these products; a catalog apply sends its own rows this way.
+    productIds: productScopeValidator,
   },
   returns: v.object({
     jobId: v.id("productSyncJobs"),
@@ -254,6 +257,12 @@ export const enqueueProductSync = mutation({
     await assertCliScope(ctx, "write");
     const { project, userId } = await resolveProjectForMutationArgs(ctx, args);
     const direction = args.direction ?? "both";
+    if (args.productIds !== undefined && direction !== "push")
+      throw callerError(
+        calledWithApiKey(args),
+        ErrorCode.INVALID_INPUT,
+        "productIds limits a push; use direction push.",
+      );
     const dryRun = args.dryRun ?? false;
     // Dedup through the project's `activeSyncJobIds` lock: concurrent
     // enqueues all read and patch the project doc, so OCC retries the losers,
@@ -308,12 +317,13 @@ export const enqueueProductSync = mutation({
     } else if (args.platform === "IOS") {
       await ctx.scheduler.runAfter(0, internal.products.asc.runProductSyncIOS, {
         jobId,
+        productIds: args.productIds,
       });
     } else {
       await ctx.scheduler.runAfter(
         0,
         internal.products.play.runProductSyncAndroid,
-        { jobId },
+        { jobId, productIds: args.productIds },
       );
     }
     return { jobId, deduped: false };

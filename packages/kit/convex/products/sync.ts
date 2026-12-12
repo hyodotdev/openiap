@@ -72,6 +72,13 @@ export function playOfferPhaseId(
   return `${basePlanId}/${offerId}#${phaseIndex}`;
 }
 
+/** Limits a push to these product ids; undefined pushes every eligible row. */
+export const productScopeValidator = v.optional(v.array(v.string()));
+
+function inScope(row: Pick<Doc<"products">, "productId">, ids?: string[]) {
+  return ids === undefined || ids.includes(row.productId);
+}
+
 /**
  * Push acts only on kit-authored rows. Store-imported rows are cache state,
  * not an operator's instruction; legacy rows without `origin` count only
@@ -378,6 +385,7 @@ export const listDraftIosProducts = internalQuery({
     // adds the project screenshot.
     includeReadyForReview: v.optional(v.boolean()),
     reviewScreenshotFileId: v.optional(v.id("files")),
+    productIds: productScopeValidator,
   },
   returns: v.array(
     v.object({
@@ -422,7 +430,8 @@ export const listDraftIosProducts = internalQuery({
               resubmitsForReview(row, args.reviewScreenshotFileId))) &&
           // ASC states like PREPARE_FOR_SUBMISSION map store rows to Draft;
           // they would be re-pushed every sync.
-          isKitAuthored(row),
+          isKitAuthored(row) &&
+          inScope(row, args.productIds),
       )
       .sort((left, right) => {
         // Resume legacy Ready rows first, then use productId for deterministic
@@ -456,7 +465,7 @@ export const listDraftIosProducts = internalQuery({
 
 // Same for Android — used by the Play push action.
 export const listDraftAndroidProducts = internalQuery({
-  args: { projectId: v.id("projects") },
+  args: { projectId: v.id("projects"), productIds: productScopeValidator },
   returns: v.array(
     v.object({
       productId: v.string(),
@@ -492,7 +501,12 @@ export const listDraftAndroidProducts = internalQuery({
     // As for iOS: Draft rows with or without a storeRef; play.ts patches
     // existing ones.
     return all
-      .filter((row) => row.state === "Draft" && isKitAuthored(row))
+      .filter(
+        (row) =>
+          row.state === "Draft" &&
+          isKitAuthored(row) &&
+          inScope(row, args.productIds),
+      )
       .map((row) => ({
         productId: row.productId,
         platform: row.platform,
@@ -545,7 +559,7 @@ function removedProductsForPush(rows: Doc<"products">[]): Array<{
 }
 
 export const listRemovedIosProducts = internalQuery({
-  args: { projectId: v.id("projects") },
+  args: { projectId: v.id("projects"), productIds: productScopeValidator },
   returns: v.array(removedProductReturnValidator),
   handler: async (ctx, args) => {
     const all = await ctx.db
@@ -554,12 +568,14 @@ export const listRemovedIosProducts = internalQuery({
         q.eq("projectId", args.projectId).eq("platform", "IOS"),
       )
       .collect();
-    return removedProductsForPush(all);
+    return removedProductsForPush(
+      all.filter((row) => inScope(row, args.productIds)),
+    );
   },
 });
 
 export const listRemovedAndroidProducts = internalQuery({
-  args: { projectId: v.id("projects") },
+  args: { projectId: v.id("projects"), productIds: productScopeValidator },
   returns: v.array(removedProductReturnValidator),
   handler: async (ctx, args) => {
     const all = await ctx.db
@@ -568,7 +584,9 @@ export const listRemovedAndroidProducts = internalQuery({
         q.eq("projectId", args.projectId).eq("platform", "Android"),
       )
       .collect();
-    return removedProductsForPush(all);
+    return removedProductsForPush(
+      all.filter((row) => inScope(row, args.productIds)),
+    );
   },
 });
 

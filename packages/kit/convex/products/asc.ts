@@ -12,7 +12,7 @@ import { readAppleP8Key } from "../files/internal";
 import { validateAppleReviewScreenshotContent } from "../files/validation";
 import { mintAscJwt } from "./jwt";
 import { listingRowsForProduct, splitStoreListings } from "./localizations";
-import { coerceBillingPeriod } from "./sync";
+import { coerceBillingPeriod, productScopeValidator } from "./sync";
 import {
   isProductSyncDeadlineReached,
   truncateManualActions,
@@ -1293,7 +1293,7 @@ function extractAscError(parsed: unknown): string {
 // cap at ~10 minutes: the job deadline is 9, remote work stops 45s before it
 // for cleanup, and the reaper covers crashes.
 export const runProductSyncIOS = internalAction({
-  args: { jobId: v.id("productSyncJobs") },
+  args: { jobId: v.id("productSyncJobs"), productIds: productScopeValidator },
   handler: async (ctx, args): Promise<void> => {
     const job = await ctx.runQuery(internal.products.jobs.getJobForWorker, {
       jobId: args.jobId,
@@ -1344,6 +1344,7 @@ export const runProductSyncIOS = internalAction({
     try {
       const result = await performIosSync(ctx, {
         projectId: job.projectId,
+        productIds: args.productIds,
         direction: job.direction,
         dryRun: job.dryRun,
         checkCancelled,
@@ -1401,6 +1402,7 @@ type SyncProgressReporter = (
 
 interface IosSyncOptions {
   projectId: import("../_generated/dataModel").Id<"projects">;
+  productIds?: string[];
   direction: "pull" | "push" | "both";
   dryRun: boolean;
   checkCancelled: () => Promise<void>;
@@ -1714,7 +1716,7 @@ async function performIosSync(
     });
     const removals = await ctx.runQuery(
       internal.products.sync.listRemovedIosProducts,
-      { projectId: project._id },
+      { projectId: project._id, productIds: options.productIds },
     );
     for (const row of removals) {
       await checkCancelled();
@@ -1788,6 +1790,7 @@ async function performIosSync(
         projectId: project._id,
         includeReadyForReview: screenshotMetadata !== null,
         reviewScreenshotFileId: screenshotMetadata?.fileId,
+        productIds: options.productIds,
       },
     );
     const reviewEligibility = screenshotMetadata

@@ -1049,15 +1049,15 @@ function Releases() {
             </li>
             <li>
               Fields left out of the file keep their stored values, and the
-              catalog never deletes a product. When a store push would also send
-              other products waiting in IAPKit, such as earlier removals, the
-              preview lists them and the push waits for{' '}
-              <code>--push-pending</code>.
+              catalog never deletes a product. A push sends only the file&apos;s
+              products; <code>--push-pending</code> also sends those already
+              waiting in IAPKit, which the preview lists.
             </li>
           </ul>
           <p>
             Claude and ChatGPT connections can do the same from a chat with the
-            new <code>iapkit_apply_catalog</code> tool; see the{' '}
+            new <code>iapkit_apply_catalog</code> tool, except upload the App
+            Review screenshot, which takes the CLI or the dashboard; see the{' '}
             <a href="https://kit.openiap.dev/docs/products#manage-the-catalog-as-one-file">
               catalog guide
             </a>{' '}

@@ -35,7 +35,10 @@ import {
   type CatalogPlan,
   type CatalogRowArgs,
 } from "./catalog";
-import { getGooglePlayFileByProjectFromDb } from "../files/internal";
+import {
+  findAppleP8KeyFile,
+  getGooglePlayFileByProjectFromDb,
+} from "../files/internal";
 import {
   callerError,
   projectNotFoundError,
@@ -699,18 +702,19 @@ async function missingAppStoreSetup(
   const missing: string[] = [];
   if (!project.iosBundleId) missing.push("iosBundleId");
   if (!project.iosAppAppleId) missing.push("iosAppAppleId");
-  if (!(project.iosAscKeyId ?? project.iosAppStoreKeyId))
-    missing.push("iosAscKeyId");
-  let hasKey = false;
-  for (const purpose of ["apple_p8_asc_api_key", "apple_p8_key"] as const) {
-    hasKey ||= !!(await ctx.db
-      .query("files")
-      .withIndex("by_project_and_purpose", (q) =>
-        q.eq("projectId", project._id).eq("purpose", purpose),
-      )
-      .first());
-  }
-  if (!hasKey) missing.push("appStoreConnectApiKey");
+  // Same key choice as resolveAscCredentials, and the same file lookup.
+  const keyId = project.iosAscKeyId ?? project.iosAppStoreKeyId;
+  if (!keyId) missing.push("iosAscKeyId");
+  else if (
+    !(await findAppleP8KeyFile(
+      ctx,
+      project._id,
+      "apple_p8_asc_api_key",
+      keyId,
+    )) &&
+    !(await findAppleP8KeyFile(ctx, project._id, "apple_p8_key", keyId))
+  )
+    missing.push("appStoreConnectApiKey");
   return missing;
 }
 

@@ -20,6 +20,7 @@ import { waitForSyncJob } from "./sync.mjs";
 import {
   applyCatalog,
   catalogPrompt,
+  readCatalog,
   renderCatalogApply,
   renderCatalogErrors,
 } from "./catalog.mjs";
@@ -192,6 +193,13 @@ async function readInput(file) {
   return input;
 }
 
+// `catalog save` takes the file `catalog pull` writes; the screenshot and store
+// pushes belong to `catalog apply`.
+async function catalogBody(file) {
+  const { project, products } = await readCatalog(file);
+  return { ...(project ? { projectId: project } : {}), products };
+}
+
 async function readStdin() {
   process.stdin.setEncoding("utf8");
   let text = "";
@@ -329,11 +337,13 @@ export async function runKit(argv) {
         "Use openiap kit --help to find a command.",
       );
     const { args: flags, options } = parse(argv.slice(words.length), operation);
-    // catalog apply reads its file itself; elsewhere --file is the JSON body.
+    // Catalog commands read a catalog file; elsewhere --file is the JSON body.
     let args = {
-      ...(options.file && command !== "catalog apply"
-        ? await readInput(options.file)
-        : {}),
+      ...(options.file && command === "catalog save"
+        ? await catalogBody(options.file)
+        : options.file && command !== "catalog apply"
+          ? await readInput(options.file)
+          : {}),
       ...flags,
     };
     if (options.pushPending && command !== "catalog apply")
@@ -425,6 +435,14 @@ export async function runKit(argv) {
           );
         data = await client.run(command, args, options.yes === true);
       }
+      if (command === "catalog save" && data.errors.length)
+        throw new KitError(
+          "INVALID_CATALOG",
+          `The catalog has ${data.errors.length} problem${data.errors.length === 1 ? "" : "s"}; nothing was saved.`,
+          { details: { errors: data.errors } },
+        );
+      if (command === "catalog save" && args.dryRun === false && !data.applied)
+        throw new KitError("NOT_APPLIED", "The catalog was not saved.");
       if (command === "catalog pull")
         data = { project: args.projectId, products: data.products };
       if (data?.success === false)

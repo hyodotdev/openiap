@@ -130,6 +130,10 @@ class MemoryQuery {
     return this.results().map(snapshot);
   }
 
+  async *[Symbol.asyncIterator](): AsyncGenerator<Row> {
+    for (const row of this.results()) yield snapshot(row);
+  }
+
   async paginate(options: {
     numItems: number;
     cursor: string | null;

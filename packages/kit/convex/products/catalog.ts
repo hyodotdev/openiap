@@ -211,8 +211,12 @@ export function planCatalog(
       }
       seen.add(key);
       const existing = existingByKey.get(key) ?? null;
-      const planned = planRow(product, platform, existing, (message, field) =>
-        fail(`${platform}: ${message}`, field),
+      const planned = planRow(
+        product,
+        platform,
+        existing,
+        screenshotFileId,
+        (message, field) => fail(`${platform}: ${message}`, field),
       );
       if (planned) rows.push(planned);
     }
@@ -260,6 +264,7 @@ function planRow(
   product: CatalogProduct,
   platform: Platform,
   existing: Doc<"products"> | null,
+  screenshotFileId: Id<"files"> | undefined,
   fail: (message: string, field?: string) => void,
 ): PlannedRow | null {
   let failed = false;
@@ -398,7 +403,13 @@ function planRow(
       fields,
       pendingPush:
         action !== "unchanged" ||
-        (existing?.state === "Draft" && isKitAuthored(existing)),
+        (!!existing &&
+          isKitAuthored(existing) &&
+          (existing.state === "Draft" ||
+            // Push resubmits it with the project's screenshot.
+            (platform === "IOS" &&
+              screenshotFileId !== undefined &&
+              resubmitsForReview(existing, screenshotFileId)))),
     },
   };
 }
