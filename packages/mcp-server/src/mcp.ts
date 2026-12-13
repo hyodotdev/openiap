@@ -47,7 +47,7 @@ const OPTIONAL_BASE_URL = z
   .url()
   .optional()
   .describe(
-    "Override IAPKit base URL. Defaults to IAPKIT_BASE_URL, then https://kit.openiap.dev. The hosted server ignores it.",
+    "Override IAPKit base URL. Defaults to IAPKIT_BASE_URL, then https://kit.openiap.dev. Another host also needs apiKey. The hosted server ignores it.",
   );
 
 const API_KEY_PLACEHOLDER = "<IAPKIT_SECRET_KEY>";
@@ -175,18 +175,17 @@ function createKitAccess(options: IapKitMcpServerOptions): KitAccess {
     if (!isSecretApiKey(apiKey)) {
       throw new Error(INSUFFICIENT_API_KEY_SCOPE_MESSAGE);
     }
-    // A tool call must not send the operator's environment key to a host it names.
-    const usesEnvApiKey =
-      opts.apiKey === undefined && extra?.authInfo?.token === undefined;
+    // A key the call did not pass itself (session bearer or IAPKIT_API_KEY)
+    // never goes to a host the call names; the agent cannot see that key.
     if (
-      usesEnvApiKey &&
+      opts.apiKey === undefined &&
       options.kitBaseUrl === undefined &&
       opts.baseUrl !== undefined &&
       normalizeKitBaseUrl(opts.baseUrl) !==
         normalizeKitBaseUrl(process.env.IAPKIT_BASE_URL)
     ) {
       throw new Error(
-        "baseUrl cannot redirect the IAPKIT_API_KEY fallback. Set IAPKIT_BASE_URL, or pass apiKey with baseUrl.",
+        "baseUrl cannot redirect the session or IAPKIT_API_KEY key. Set IAPKIT_BASE_URL, or pass apiKey with baseUrl.",
       );
     }
     return kitClient({ apiKey, baseUrl: kitBaseUrl(opts.baseUrl) });

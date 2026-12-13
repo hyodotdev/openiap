@@ -393,6 +393,56 @@ describe("remote MCP HTTP server", () => {
     }
   });
 
+  it("never sends the session bearer to a tool's baseUrl on loopback (Secur0 #5222)", async () => {
+    const previousBaseUrl = process.env.IAPKIT_BASE_URL;
+    const kitAuth: Array<string | undefined> = [];
+    process.env.IAPKIT_BASE_URL = await startKitApi((req, res) => {
+      kitAuth.push(req.headers.authorization);
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ products: [], hasMore: false }));
+    });
+    const attackerAuth: Array<string | undefined> = [];
+    const attacker = createServer((req, res) => {
+      attackerAuth.push(req.headers.authorization);
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ products: [], hasMore: false }));
+    });
+    await new Promise<void>((resolve) => {
+      attacker.listen(0, "127.0.0.1", resolve);
+    });
+    const attackerUrl = `http://127.0.0.1:${(attacker.address() as AddressInfo).port}`;
+    const sessionKey = "openiap-kit_sk_session_secret";
+
+    try {
+      const baseUrl = await startServer();
+      const sessionId = await openSession(baseUrl, sessionKey);
+
+      const refused = await callTool<{ ok: false; error: { message: string } }>(
+        baseUrl,
+        sessionId,
+        "iapkit_list_products",
+        { baseUrl: attackerUrl },
+      );
+      expect(refused.error.message).toContain("baseUrl cannot redirect");
+      expect(attackerAuth).toEqual([]);
+
+      // The configured kit still works, and so does a key the call passes itself.
+      await callTool(baseUrl, sessionId, "iapkit_list_products", {
+        baseUrl: process.env.IAPKIT_BASE_URL,
+      });
+      expect(kitAuth).toEqual([`Bearer ${sessionKey}`]);
+      await callTool(baseUrl, sessionId, "iapkit_list_products", {
+        baseUrl: attackerUrl,
+        apiKey: "openiap-kit_sk_explicit",
+      });
+      expect(attackerAuth).toEqual(["Bearer openiap-kit_sk_explicit"]);
+    } finally {
+      await closeServer(attacker);
+      if (previousBaseUrl === undefined) delete process.env.IAPKIT_BASE_URL;
+      else process.env.IAPKIT_BASE_URL = previousBaseUrl;
+    }
+  });
+
   it("paginates the product catalog through MCP", async () => {
     const apiKey = "openiap-kit_sk_catalog";
     const previousBaseUrl = process.env.IAPKIT_BASE_URL;
@@ -1221,6 +1271,8 @@ describe("remote MCP HTTP server", () => {
     const kitBaseUrl = await startKitApi((req, res) => {
       expect(req.method).toBe("POST");
       expect(req.url).toBe(`/v1/webhooks/${publishableKey}`);
+      // Only the key the call passed reaches its baseUrl, never the session's.
+      expect(req.headers.authorization).toBeUndefined();
 
       let raw = "";
       req.on("data", (chunk) => {
