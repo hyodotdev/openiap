@@ -39,7 +39,9 @@ test("refund: a refunded non-consumable is revoked and can be bought again", asy
   const account = `web-${randomUUID().slice(0, 8)}`;
   await page.goto(`/?account=${account}#/purchase-flow`);
   await buyButton(page, CERTIFIED).click();
-  await expect(page).toHaveURL(/checkout\.stripe\.com/, { timeout: 30_000 });
+  await expect(page).toHaveURL(/^https:\/\/checkout\.stripe\.com\//, {
+    timeout: 30_000,
+  });
   const sessionId = sessionIdOf(page);
   await payWithCard(page, CARD_SUCCESS);
   await expect(page.locator("#latest-status")).toHaveText(VERIFIED, {
@@ -59,7 +61,9 @@ test("dispute: a disputed payment is revoked", async ({ page, request }) => {
   const account = `web-${randomUUID().slice(0, 8)}`;
   await page.goto(`/?account=${account}#/purchase-flow`);
   await buyButton(page, CERTIFIED).click();
-  await expect(page).toHaveURL(/checkout\.stripe\.com/, { timeout: 30_000 });
+  await expect(page).toHaveURL(/^https:\/\/checkout\.stripe\.com\//, {
+    timeout: 30_000,
+  });
   await payWithCard(page, CARD_DISPUTED);
   await expect(page).toHaveURL(/localhost:8789/, { timeout: 60_000 });
   // The payment succeeds first; the dispute Stripe opens right after takes the grant back.
@@ -91,7 +95,9 @@ test("refund: refunding a subscription's latest invoice ends it at Stripe and he
   await page
     .locator(`[data-subscription="${MONTHLY}"] [data-action="subscribe"]`)
     .click();
-  await expect(page).toHaveURL(/checkout\.stripe\.com/, { timeout: 30_000 });
+  await expect(page).toHaveURL(/^https:\/\/checkout\.stripe\.com\//, {
+    timeout: 30_000,
+  });
   await payWithCard(page, CARD_SUCCESS);
   await expect(page.locator("#latest-status")).toHaveText(
     "Subscription verified. Access granted.",

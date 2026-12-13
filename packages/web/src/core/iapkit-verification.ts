@@ -122,7 +122,10 @@ function requestBody(
 
 /** The base URL must be a bare HTTP(S) origin, as the native SDKs require. */
 function verifyEndpoint(baseUrl: string | null | undefined): string {
-  const origin = baseUrl?.trim().replace(/\/+$/, "") || DEFAULT_IAPKIT_ORIGIN;
+  // A loop, not /\/+$/: that regex backtracks polynomially on many slashes.
+  let trimmed = baseUrl?.trim() ?? "";
+  while (trimmed.endsWith("/")) trimmed = trimmed.slice(0, -1);
+  const origin = trimmed || DEFAULT_IAPKIT_ORIGIN;
   let url: URL;
   try {
     url = new URL(origin);

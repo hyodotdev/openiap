@@ -619,7 +619,8 @@ export class StripeCheckoutProvider implements CheckoutProvider {
       method,
       headers: {
         authorization: `Bearer ${this.#secretKey}`,
-        ...(options.body
+        // Also on a bodyless POST (/expire, /release, /finalize, /pay): Stripe's API spec expects a form body type.
+        ...(options.body || method === "POST"
           ? { "content-type": "application/x-www-form-urlencoded" }
           : {}),
         ...(options.idempotencyKey

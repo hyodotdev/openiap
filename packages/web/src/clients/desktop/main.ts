@@ -37,8 +37,9 @@ const { values, positionals } = parseArgs({
   },
 });
 const [command, action] = positionals;
+// Lines carry user input (account, product, URLs); a line break in it must not forge another log line.
 const log = (line: string): void =>
-  console.log(`[desktop ${process.pid}] ${line}`);
+  console.log(`[desktop ${process.pid}] ${line.replace(/[\r\n]+/g, " ")}`);
 
 function openInSystemBrowser(candidate: string): void {
   // The client already refuses other URLs; checked again because rundll32 and xdg-open run anything they are given.

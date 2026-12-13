@@ -54,7 +54,9 @@ async function startCheckout(
   await productCard(page, productId)
     .locator('[data-action="purchase"]')
     .click();
-  await expect(page).toHaveURL(/checkout\.stripe\.com/, { timeout: 30_000 });
+  await expect(page).toHaveURL(/^https:\/\/checkout\.stripe\.com\//, {
+    timeout: 30_000,
+  });
   return account;
 }
 
@@ -158,7 +160,7 @@ test("declined card: checkout stays open and nothing is granted", async ({
   await expect(
     await inFrames(page, (frame) => frame.getByText(/declined/i)),
   ).toBeVisible();
-  expect(page.url()).toMatch(/checkout\.stripe\.com/);
+  expect(page.url()).toMatch(/^https:\/\/checkout\.stripe\.com\//);
   expect(await entitlementsOf(request, account)).toEqual([]);
 });
 
@@ -255,7 +257,9 @@ test("subscription: subscribe, upgrade now, schedule a downgrade, cancel at peri
   await expect(subscriptionButton(page, MONTHLY)).toHaveText("Subscribe");
 
   await subscriptionButton(page, MONTHLY).click();
-  await expect(page).toHaveURL(/checkout\.stripe\.com/, { timeout: 30_000 });
+  await expect(page).toHaveURL(/^https:\/\/checkout\.stripe\.com\//, {
+    timeout: 30_000,
+  });
   await payWithCard(page, CARD_SUCCESS);
   await expect(page).toHaveURL(/localhost:8789\/.*#\/subscription-flow/, {
     timeout: 60_000,
@@ -335,7 +339,9 @@ test("subscription: subscribe, upgrade now, schedule a downgrade, cancel at peri
     "Purchases restored.",
   );
   await page.locator("#manage-subscriptions").click();
-  await expect(page).toHaveURL(/billing\.stripe\.com/, { timeout: 30_000 });
+  await expect(page).toHaveURL(/^https:\/\/billing\.stripe\.com\//, {
+    timeout: 30_000,
+  });
 });
 
 test("subscription renewals: Renew Now charges the next period, applies a scheduled downgrade, and ends a cancelled subscription", async ({
@@ -354,7 +360,9 @@ test("subscription renewals: Renew Now charges the next period, applies a schedu
   };
   await page.goto(`/?account=${account}#/subscription-flow`);
   await subscriptionButton(page, MONTHLY).click();
-  await expect(page).toHaveURL(/checkout\.stripe\.com/, { timeout: 30_000 });
+  await expect(page).toHaveURL(/^https:\/\/checkout\.stripe\.com\//, {
+    timeout: 30_000,
+  });
   await payWithCard(page, CARD_SUCCESS);
   await expect(page.locator("#latest-status")).toHaveText(
     "Subscription verified. Access granted.",
