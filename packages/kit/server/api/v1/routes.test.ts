@@ -655,6 +655,69 @@ describe("apiRoutes", () => {
     expect(response.headers.get("Retry-After")).toBe("3");
   });
 
+  it("answers a ticket request during an Entra ID outage with 503 and at least 1s Retry-After", async () => {
+    convexClientMock.action.mockRejectedValueOnce(new Error("entra down"));
+    convexClientMock.handleConvexError.mockReturnValueOnce({
+      code: "UNKNOWN_ERROR",
+      message: "Microsoft Entra ID did not answer",
+      retryAfterSec: 0,
+    });
+
+    const response = await apiRoutes.request("/microsoft/service-tickets", {
+      method: "POST",
+      headers: { Authorization: "Bearer route-test-microsoft-tickets-outage" },
+    });
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Retry-After")).toBe("1");
+    expect(await response.json()).toMatchObject({
+      errors: [{ code: "UNKNOWN_ERROR" }],
+    });
+  });
+
+  it("answers a ticket request the project cannot serve with 400", async () => {
+    convexClientMock.action.mockRejectedValueOnce(new Error("no credentials"));
+    convexClientMock.handleConvexError.mockReturnValueOnce({
+      code: "INVALID_API_KEY",
+      message: "Invalid API key",
+    });
+
+    const response = await apiRoutes.request("/microsoft/service-tickets", {
+      method: "POST",
+      headers: { Authorization: "Bearer route-test-microsoft-tickets-invalid" },
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.headers.get("Retry-After")).toBeNull();
+    expect(await response.json()).toMatchObject({
+      errors: [{ code: "INVALID_API_KEY" }],
+    });
+  });
+
+  it("answers an unexpected ticket failure with 500 and logs only the error name", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    convexClientMock.action.mockRejectedValueOnce(
+      new TypeError("secret detail from Entra ID"),
+    );
+
+    const response = await apiRoutes.request("/microsoft/service-tickets", {
+      method: "POST",
+      headers: { Authorization: "Bearer route-test-microsoft-tickets-crash" },
+    });
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({
+      errors: [{ code: "UNKNOWN_ERROR" }],
+    });
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining("issuing Microsoft Store tickets"),
+      expect.any(String),
+      "TypeError",
+    );
+    expect(JSON.stringify(errorSpy.mock.calls)).not.toContain("secret detail");
+    errorSpy.mockRestore();
+  });
+
   it.each(["/purchase/verify", "/verify-purchase"])(
     "%s refunds source-unavailable attempts and never calls Convex without a proof",
     async (path) => {
