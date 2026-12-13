@@ -1828,24 +1828,31 @@ function unsupported(flow: ExampleFlow, reason: string): HTMLElement[] {
   ];
 }
 
-// The hash picks a screen only from this list; a Map lookup never reaches Object.prototype (#/constructor).
-const SCREENS = new Map<string, () => HTMLElement[]>([
-  ["all-products", allProducts],
-  ["purchase-flow", purchaseFlow],
-  ["subscription-flow", subscriptionFlow],
-  ["available-purchases", availablePurchases],
-  ["app-ownership", appOwnership],
-]);
+// The hash only selects among these fixed screens; it never names the function to call (#/constructor shows home).
+function screenFor(id: string): HTMLElement[] {
+  switch (id) {
+    case "all-products":
+      return allProducts();
+    case "purchase-flow":
+      return purchaseFlow();
+    case "subscription-flow":
+      return subscriptionFlow();
+    case "available-purchases":
+      return availablePurchases();
+    case "app-ownership":
+      return appOwnership();
+    default:
+      return home();
+  }
+}
 
 function render(): void {
   const id = location.hash.replace(/^#\/?/, "");
   const flow = EXAMPLE_FLOWS.find((entry) => entry.id === id);
   const reason = flow ? unsupportedReason(flow, shop.descriptor) : null;
-  const build =
-    flow && reason
-      ? () => unsupported(flow, reason)
-      : (SCREENS.get(id) ?? home);
-  screen.replaceChildren(...build());
+  screen.replaceChildren(
+    ...(flow && reason ? unsupported(flow, reason) : screenFor(id)),
+  );
   scrollTo(0, 0);
 }
 
