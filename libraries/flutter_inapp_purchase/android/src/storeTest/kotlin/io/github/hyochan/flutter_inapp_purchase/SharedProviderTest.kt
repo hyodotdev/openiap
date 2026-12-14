@@ -7,6 +7,7 @@ import dev.hyo.openiap.BillingProgramAndroid
 import dev.hyo.openiap.ErrorCode
 import dev.hyo.openiap.InitConnectionConfig
 import dev.hyo.openiap.MutationInitConnectionHandler
+import dev.hyo.openiap.OpenIapError
 import io.flutter.plugin.common.MethodCall
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -200,6 +201,27 @@ class SharedProviderTest {
         assertEquals(false, JSONObject(update.arguments as String).getBoolean("connected"))
         dispose(engine)
         assertTrue(FakeProviderFactory.connectionListeners.isEmpty())
+    }
+
+    @Test fun `a failed Play setup reaches Dart with its own code and disconnects`() {
+        val log = mutableListOf<Any?>()
+        val engine = fakeEngine(log)
+        assertEquals("Billing client ready", engine.call("initConnection"))
+        val billingUnavailable: MutationInitConnectionHandler = {
+            throw OpenIapError.BillingUnavailable("Billing service unavailable on device.")
+        }
+        FakeProviderFactory.handlers["getInitConnection"] = billingUnavailable
+        log.clear()
+
+        // A new program makes native rebuild the client, so setup runs again.
+        val config = mapOf("enableBillingProgramAndroid" to "external-offer")
+        assertEquals("error:${ErrorCode.BillingUnavailable.rawValue}", engine.call("initConnection", config))
+        assertEquals(false, engine.call("isReady"))
+        val updates = log.filterIsInstance<MethodCall>()
+            .filter { it.method == "connection-updated" }
+            .map { JSONObject(it.arguments as String).getBoolean("connected") }
+        assertEquals(listOf(false), updates)
+        dispose(engine)
     }
 
     @Test fun `a drop before initConnection resumes leaves it not ready`() {

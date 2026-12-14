@@ -193,8 +193,8 @@ class GodotIap(godot: Godot) : GodotPlugin(godot) {
             )
         } catch (error: Exception) {
             GodotIapLog.failure("initConnection", error)
-            // A missing or incompatible provider is a build mistake, not a store outage.
-            (error as? OpenIapError.ProviderConfiguration)?.let(::reportInitError)
+            // The store's own code, such as a provider build mistake or Play's billing-unavailable.
+            (error as? OpenIapError)?.let(::reportInitError)
             GodotIapConnectionLifecycle.InitResult(false, false)
         }
 

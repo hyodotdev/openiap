@@ -336,7 +336,17 @@ class AndroidInappPurchasePlugin internal constructor() : MethodCallHandler {
 
                             // The store module keeps a live client unless the config needs a new one.
                             OpenIapLog.debug("Initializing connection with config: $configMap", TAG)
-                            val ok = iap.initConnection(newConfig)
+                            val ok = try {
+                                iap.initConnection(newConfig)
+                            } catch (e: OpenIapError) {
+                                // A failed setup, such as Play's billing-unavailable, leaves no client
+                                // as `false` does; a refused rebuild keeps the live one.
+                                if (e !is OpenIapError.DeveloperError) {
+                                    markConnected(false)
+                                    emitConnectionUpdated(false)
+                                }
+                                throw e
+                            }
                             markConnected(ok)
                             OpenIapLog.debug("Connection initialized: $ok", TAG)
 

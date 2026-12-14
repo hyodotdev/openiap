@@ -495,6 +495,39 @@ class OpenIapDelegateTest {
     }
 
     @Test
+    fun `a failed Play setup throws its own code and leaves the delegate disconnected`() = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        try {
+            var calls = 0
+            val init: MutationInitConnectionHandler = {
+                calls++
+                if (calls > 1) throw OpenIapError.BillingUnavailable("Billing service unavailable on device.")
+                true
+            }
+            val module = fakeModule { method, _ ->
+                when (method) {
+                    "setActivity" -> null
+                    "getInitConnection" -> init
+                    else -> error("Unexpected call: $method")
+                }
+            }
+            val play = delegateFor(Store.PLAY_STORE, module, context = ContextWrapper(null))
+            val externalPayments = InitConnectionConfig(enableBillingProgramAndroid = BillingProgramAndroid.ExternalPayments)
+            assertTrue(play.initConnection(null))
+
+            val failed = assertFailsWith<PurchaseException> { play.initConnection(externalPayments) }
+
+            assertEquals(ErrorCode.BillingUnavailable, failed.error.code)
+            assertEquals(BillingProgramAndroid.ExternalPayments, enabledProgram(play))
+            // Not connected anymore, so a call without a config reaches the store again.
+            assertFailsWith<PurchaseException> { play.initConnection(null) }
+            assertEquals(3, calls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun `a refused program change keeps the live connection, its program, and its listeners`() = runTest {
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
         try {

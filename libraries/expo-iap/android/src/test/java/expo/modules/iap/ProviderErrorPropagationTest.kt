@@ -162,6 +162,15 @@ class ProviderErrorPropagationTest {
     }
 
     @Test
+    fun `initConnection rejects a Play setup failure with its own code`() {
+        val error = OpenIapError.BillingUnavailable("Billing service unavailable on device.")
+        val (code, message) = rejectedInit { throw error }
+        assertEquals(OpenIapError.BillingUnavailable.CODE, code)
+        assertEquals(OpenIapError.BillingUnavailable.CODE, envelope(message).getString("code"))
+        assertEquals(error.debugMessage, envelope(message).getString("debugMessage"))
+    }
+
+    @Test
     fun `initConnection rejects a refused connection with the init code`() {
         val (code, message) = rejectedInit { false }
         assertEquals(OpenIapError.InitConnection.CODE, code)

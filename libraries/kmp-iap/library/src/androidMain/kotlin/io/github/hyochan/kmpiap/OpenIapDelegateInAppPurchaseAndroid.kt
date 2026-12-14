@@ -167,16 +167,27 @@ internal class OpenIapDelegateInAppPurchaseAndroid(
             withMappedOpenIapError {
                 val openModule = ensureModuleLocked()
                 openModule.setActivity(currentActivity)
-                // A refused change throws, so the live connection and its program stay as they were.
-                openModule.initConnection(config?.toOpenIap()).also { connected ->
-                    isConnected = connected
-                    // Recorded even when the connect fails; openiap-google retries with it.
-                    if (config != null) {
-                        enabledBillingProgram = config.enableBillingProgramAndroid
-                            ?.takeIf { it != BillingProgramAndroid.Unspecified }
-                    }
+                val connected = try {
+                    openModule.initConnection(config?.toOpenIap())
+                } catch (error: AndroidOpenIapError) {
+                    // A refused change keeps the live connection and its program.
+                    if (error is AndroidOpenIapError.DeveloperError) throw error
+                    // A failed setup, such as Play's billing-unavailable, leaves no client.
+                    recordConnection(false, config)
+                    throw error
                 }
+                recordConnection(connected, config)
+                connected
             }
+        }
+    }
+
+    private fun recordConnection(connected: Boolean, config: InitConnectionConfig?) {
+        isConnected = connected
+        // Recorded even when the connect fails; openiap-google retries with it.
+        if (config != null) {
+            enabledBillingProgram = config.enableBillingProgramAndroid
+                ?.takeIf { it != BillingProgramAndroid.Unspecified }
         }
     }
 

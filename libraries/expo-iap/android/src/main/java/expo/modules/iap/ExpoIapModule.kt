@@ -199,11 +199,7 @@ class ExpoIapModule : Module() {
                             val parsedConfig = config?.let { InitConnectionConfig.fromJson(it) }
                             val ok = openIap.initConnection.invoke(parsedConfig)
 
-                            if (!ok) {
-                                // Clear any buffered events from a failed init
-                                pendingEvents.clear()
-                                throw OpenIapError.InitConnection.forProvider(context)
-                            }
+                            if (!ok) throw OpenIapError.InitConnection.forProvider(context)
 
                             // Mark ready then flush any buffered events
                             connectionReady.set(true)
@@ -217,6 +213,10 @@ class ExpoIapModule : Module() {
                             ExpoIapLog.result("initConnection", true)
                             promise.resolve(true)
                         } catch (e: Exception) {
+                            // A failed init, such as Play's billing-unavailable, leaves no client;
+                            // a refused rebuild keeps the live one.
+                            if (e !is OpenIapError.DeveloperError) connectionReady.set(false)
+                            pendingEvents.clear()
                             ExpoIapLog.failure("initConnection", e)
                             ExpoIapHelper.rejectWithErrorEnvelope(promise, e, OpenIapError.InitConnection.CODE)
                         }
