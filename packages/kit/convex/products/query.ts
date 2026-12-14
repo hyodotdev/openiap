@@ -723,6 +723,14 @@ function assertProductPageArgs(args: {
 }
 
 /** A project's products as a catalog file (`openiap kit catalog pull`). */
+const catalogReadValidator = v.object({
+  products: v.array(catalogProductValidator),
+  status: v.array(catalogStatusValidator),
+  // Set on a page only.
+  hasMore: v.optional(v.boolean()),
+  nextCursor: v.optional(v.string()),
+});
+
 export const getCatalog = query({
   args: {
     apiKey: v.optional(v.string()),
@@ -732,14 +740,9 @@ export const getCatalog = query({
     cursor: v.optional(v.string()),
     limit: v.optional(v.number()),
   },
-  returns: v.object({
-    products: v.array(catalogProductValidator),
-    status: v.array(catalogStatusValidator),
-    // Set on a page only.
-    hasMore: v.optional(v.boolean()),
-    nextCursor: v.optional(v.string()),
-  }),
-  handler: async (ctx, args) => {
+  returns: catalogReadValidator,
+  // Typed by the validator, so callers see one shape for a page and the whole.
+  handler: async (ctx, args): Promise<Infer<typeof catalogReadValidator>> => {
     await assertCliScope(ctx, "read");
     if (
       args.limit !== undefined &&
