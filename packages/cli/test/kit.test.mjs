@@ -35,7 +35,9 @@ let syncJob = { status: "succeeded" };
 let catalogPlan;
 let catalogPlanOnSave;
 let dedupesLeft = 0;
-let statusFails = false;
+// Failures the next sync status reads get, one each: { status, code }.
+let statusFailures = [];
+let uploadFails = false;
 let fileSaveRefused = false;
 let syncScopeError = false;
 let syncResponseLost = false;
@@ -53,9 +55,10 @@ const jwt = (exp = Date.now() / 1000 + 3600) =>
   `header.${Buffer.from(JSON.stringify({ exp, sub: "user|session" })).toString("base64url")}.signature`;
 const tokens = () => ({ token: jwt(), refreshToken: "fixture-refresh" });
 
-async function run(args, env = {}, input) {
+async function run(args, env = {}, input, cwd) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [bin, "kit", ...args], {
+      cwd,
       timeout: 10000,
       env: {
         ...process.env,
@@ -90,7 +93,16 @@ before(async () => {
     if (request.url === "/upload") {
       let size = 0;
       for await (const chunk of request) size += chunk.length;
-      requests.push({ url: request.url, size });
+      requests.push({
+        url: request.url,
+        size,
+        contentType: request.headers["content-type"],
+      });
+      if (uploadFails) {
+        response.writeHead(500);
+        response.end();
+        return;
+      }
       response.setHeader("Content-Type", "application/json");
       response.end(JSON.stringify({ storageId: "storage-a" }));
       return;
@@ -130,27 +142,32 @@ before(async () => {
         );
       return;
     }
-    if (
-      (body.command === "sync status" && statusFails) ||
-      (body.command === "files save" && fileSaveRefused)
-    ) {
+    if (body.command === "sync status" && statusFailures.length) {
+      const failure = statusFailures.shift();
+      response.writeHead(failure.status, {
+        "Content-Type": failure.html ? "text/html" : "application/json",
+      });
+      response.end(
+        failure.html
+          ? "Gateway temporarily unavailable"
+          : JSON.stringify({
+              ok: false,
+              error: { code: failure.code, message: "Fixture status failure" },
+            }),
+      );
+      return;
+    }
+    if (body.command === "files save" && fileSaveRefused) {
       response.setHeader("Content-Type", "application/json");
       response.end(
-        JSON.stringify(
-          statusFails
-            ? {
-                ok: false,
-                error: { code: "REQUEST_FAILED", message: "Unavailable" },
-              }
-            : {
-                ok: true,
-                data: {
-                  success: false,
-                  code: "UPLOAD_EXPIRED",
-                  message: "The upload reservation expired",
-                },
-              },
-        ),
+        JSON.stringify({
+          ok: true,
+          data: {
+            success: false,
+            code: "UPLOAD_EXPIRED",
+            message: "The upload reservation expired",
+          },
+        }),
       );
       return;
     }
@@ -1375,13 +1392,13 @@ test("catalog apply skips an unchanged screenshot and a store that is not set up
   const count = requests.length;
   const result = await run(["catalog", "apply", "--file", file, "--yes"]);
   assert.equal(result.status, 1);
-  assert.match(result.stdout, /Apple review screenshot: unchanged/);
+  assert.match(result.stdout, /App Review screenshot: unchanged/);
   assert.match(
     result.stdout,
-    /Google Play: not pushed, the project is missing googleServiceAccount/,
+    /Google Play: not pushed; the project has no Google Play service account\. Add it in the project's Settings in the IAPKit dashboard or with "openiap kit credentials google", then run catalog apply again\./,
   );
   assert.match(result.stdout, /App Store: push succeeded/);
-  assert.match(result.stderr, /^STORE_SETUP_MISSING:/);
+  assert.match(result.stderr, /^STORE_SETUP_MISSING:/m);
   assert.deepEqual(
     requests.slice(count).map((r) => r.body?.command ?? r.url),
     [
@@ -1494,6 +1511,12 @@ test("catalog apply previews a missing screenshot but will not apply without it"
   const preview = await run(["catalog", "apply", "--file", file]);
   assert.equal(preview.status, 0, preview.stderr);
   assert.match(preview.stdout, /\.\/missing\.png was not found/);
+  // --yes would refuse it, so the preview does not offer --yes alone.
+  assert.match(
+    preview.stdout,
+    /Nothing was changed\. Fix the App Review screenshot above, then run again with --yes\.\n$/,
+  );
+  assert.doesNotMatch(preview.stdout, /Run again with --yes to apply/);
   const count = requests.length;
   const applied = await run(["catalog", "apply", "--file", file, "--yes"]);
   assert.equal(applied.status, 1);
@@ -1521,7 +1544,7 @@ test("catalog apply keeps the sign-in exit code when a push is refused", async (
     assert.equal(result.status, 4);
     assert.match(
       result.stderr,
-      /^INSUFFICIENT_SCOPE: The catalog was saved, but the App Store push was refused/,
+      /^INSUFFICIENT_SCOPE: The catalog was saved, but the App Store push was refused/m,
     );
     assert.match(result.stdout, /Saved in IAPKit\./);
   } finally {
@@ -1746,6 +1769,10 @@ test("catalog save takes a catalog file and fails when nothing is saved", async 
   const count = requests.length;
   const preview = await run(["catalog", "save", "--file", file]);
   assert.equal(preview.status, 0, preview.stderr);
+  assert.match(
+    preview.stderr,
+    /catalog save ignores apple\.reviewScreenshot; use catalog apply to upload it\./,
+  );
   const refused = await run(["catalog", "save", "--file", file, "--apply"]);
   assert.equal(refused.status, 1);
   assert.match(refused.stderr, /CONFIRMATION_REQUIRED/);
@@ -1830,6 +1857,26 @@ test("an uppercase .PNG screenshot uploads as image/png", async () => {
     .slice(count)
     .find((r) => r.body?.command === "files save");
   assert.equal(save.body.args.fileType, "image/png");
+
+  // The bytes decide the type, not the name.
+  await writeFile(path.join(folder, "review.jpg"), fakePng(4));
+  await writeFile(
+    file,
+    JSON.stringify({
+      project: "p",
+      apple: { reviewScreenshot: "review.jpg" },
+      products: catalogProducts,
+    }),
+  );
+  const again = requests.length;
+  const renamed = await run(["catalog", "apply", "--file", file, "--yes"]);
+  assert.equal(renamed.status, 0, renamed.stderr);
+  const calls = requests.slice(again);
+  assert.equal(calls.find((r) => r.url === "/upload").contentType, "image/png");
+  assert.equal(
+    calls.find((r) => r.body?.command === "files save").body.args.fileType,
+    "image/png",
+  );
 });
 
 test("catalog apply uploads no screenshot outside the catalog's folder or that is not an image", async () => {
@@ -1916,15 +1963,21 @@ test("a new screenshot starts no App Store push for an Android-only file", async
   );
 });
 
-test("catalog apply keeps the job ID when polling an accepted push fails", async () => {
+test("catalog apply keeps polling an accepted push through lost status reads", async () => {
   await saveSession(origin, tokens());
   catalogPlan = {
     ...freshPlan(),
     changes: freshPlan().changes.filter((c) => c.platform === "IOS"),
   };
-  statusFails = true;
+  // A gateway error, an HTML page and a server error, then the real answer.
+  statusFailures = [
+    { status: 502, code: "BAD_GATEWAY" },
+    { status: 503, html: true },
+    { status: 500, code: "INTERNAL_ERROR" },
+  ];
   try {
     const file = await catalogFile({ project: "p", products: catalogProducts });
+    const count = requests.length;
     const result = await run([
       "catalog",
       "apply",
@@ -1933,12 +1986,129 @@ test("catalog apply keeps the job ID when polling an accepted push fails", async
       "--yes",
       "--json",
     ]);
+    assert.equal(result.status, 0, result.stdout);
+    const job = JSON.parse(result.stdout).data.jobs[0];
+    assert.deepEqual([job.jobId, job.status], ["job-a", "succeeded"]);
+    assert.equal(
+      requests.slice(count).filter((r) => r.body?.command === "sync status")
+        .length,
+      4,
+    );
+  } finally {
+    statusFailures = [];
+  }
+});
+
+test("catalog apply stops polling at a 4xx status read and keeps the job ID", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = {
+    ...freshPlan(),
+    changes: freshPlan().changes.filter((c) => c.platform === "IOS"),
+  };
+  statusFailures = [{ status: 404, code: "JOB_NOT_FOUND" }];
+  try {
+    const file = await catalogFile({ project: "p", products: catalogProducts });
+    const count = requests.length;
+    const result = await run(["catalog", "apply", "--file", file, "--yes"]);
+    assert.equal(result.status, 1);
+    assert.match(
+      result.stdout,
+      /^App Store: push status unknown \(its status could not be read\) \(job job-a\)\. Check it with: openiap kit sync status --project p --job-id job-a$/m,
+    );
+    assert.match(result.stdout, /^ {2}Fixture status failure$/m);
+    assert.equal(
+      requests.slice(count).filter((r) => r.body?.command === "sync status")
+        .length,
+      1,
+    );
+  } finally {
+    statusFailures = [];
+  }
+});
+
+test("catalog apply reports status reads that fail until --timeout as unknown", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = {
+    ...freshPlan(),
+    changes: freshPlan().changes.filter((c) => c.platform === "IOS"),
+  };
+  statusFailures = Array.from({ length: 10 }, () => ({
+    status: 503,
+    code: "UNAVAILABLE",
+  }));
+  try {
+    const file = await catalogFile({ project: "p", products: catalogProducts });
+    const result = await run([
+      "catalog",
+      "apply",
+      "--file",
+      file,
+      "--yes",
+      "--timeout",
+      "1",
+      "--json",
+    ]);
     assert.equal(result.status, 1);
     const job = JSON.parse(result.stdout).error.details.jobs[0];
     assert.deepEqual([job.jobId, job.status], ["job-a", "unknown"]);
+    assert.match(job.error, /could not be read before the deadline/);
   } finally {
-    statusFails = false;
+    statusFailures = [];
   }
+});
+
+test("catalog apply says a push still running at --timeout is running, with how to check it", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = {
+    ...freshPlan(),
+    changes: freshPlan().changes.filter((c) => c.platform === "IOS"),
+  };
+  syncJob = { status: "running" };
+  try {
+    const file = await catalogFile({ project: "p", products: catalogProducts });
+    const result = await run([
+      "catalog",
+      "apply",
+      "--file",
+      file,
+      "--yes",
+      "--timeout",
+      "1",
+    ]);
+    assert.equal(result.status, 1);
+    assert.match(
+      result.stderr,
+      /^Saved in IAPKit\. Pushing to App Store; waiting up to 1s\.\.\.$/m,
+    );
+    assert.match(
+      result.stdout,
+      /^App Store: still running after 1s \(job job-a\)\. Check it with: openiap kit sync status --project p --job-id job-a$/m,
+    );
+    assert.doesNotMatch(result.stdout, /✗/);
+    assert.match(result.stderr, /^JOB_FAILED: .*still running after 1s/m);
+  } finally {
+    syncJob = { status: "succeeded" };
+  }
+});
+
+test("catalog apply prints no wait notice in --json mode on stdout", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = freshPlan();
+  const file = await catalogFile({ project: "p", products: catalogProducts });
+  const result = await run([
+    "catalog",
+    "apply",
+    "--file",
+    file,
+    "--yes",
+    "--json",
+  ]);
+  assert.equal(result.status, 0, result.stdout);
+  assert.ok(JSON.parse(result.stdout).ok);
+  assert.match(
+    result.stderr,
+    /Pushing to App Store, Google Play; waiting up to 300s\.\.\./,
+  );
 });
 
 test("catalog apply stops when IAPKit refuses the screenshot", async () => {
@@ -1956,7 +2126,7 @@ test("catalog apply stops when IAPKit refuses the screenshot", async () => {
     assert.equal(result.status, 1);
     assert.match(
       result.stderr,
-      /^UPLOAD_EXPIRED: Nothing was changed\. The App Review screenshot was not saved: The upload reservation expired\./,
+      /^UPLOAD_EXPIRED: Nothing was changed\. The App Review screenshot could not be uploaded: The upload reservation expired\. Run catalog apply --yes again\./,
     );
     assert.equal(
       requests
@@ -2146,6 +2316,11 @@ test("a lost enqueue response reports the push as unknown, not as not started", 
     assert.equal(result.status, 1);
     const job = JSON.parse(result.stdout).error.details.jobs[0];
     assert.deepEqual([job.status, job.jobId], ["unknown", undefined]);
+    const text = await run(["catalog", "apply", "--file", file, "--yes"]);
+    assert.match(
+      text.stdout,
+      /^App Store: push status unknown \(the response was lost\)\. Check for it with: openiap kit sync active --project p --platform IOS$/m,
+    );
   } finally {
     syncResponseLost = false;
   }
@@ -2158,4 +2333,190 @@ test("a kit request past its deadline is not sent", async () => {
     code: "WAIT_TIMEOUT",
   });
   assert.equal(requests.length, count);
+});
+
+test("catalog pull refuses --limit and --cursor and always reads the whole catalog", async () => {
+  await saveSession(origin, tokens());
+  let count = requests.length;
+  for (const flags of [
+    ["--limit", "5"],
+    ["--cursor=abc"],
+    ["--limit", "not-a-number"],
+  ]) {
+    const result = await run(["catalog", "pull", "--project", "p", ...flags]);
+    assert.equal(result.status, 1);
+    assert.match(
+      result.stderr,
+      /^INVALID_INPUT: --limit and --cursor are not supported by catalog pull; it always prints the whole catalog\.$/m,
+    );
+    assert.equal(result.stdout, "");
+  }
+  assert.equal(requests.length, count);
+
+  count = requests.length;
+  const result = await run(["catalog", "pull", "--project", "p", "--json"]);
+  assert.equal(result.status, 0, result.stderr);
+  // --json is not a catalog file, so it carries the store status too.
+  assert.deepEqual(JSON.parse(result.stdout).data.status, [
+    {
+      productId: "coins.100",
+      platform: "IOS",
+      state: "Ready",
+      storeStatus: "WAITING_FOR_REVIEW",
+    },
+  ]);
+  assert.deepEqual(Object.keys(requests.at(-1).body.args), ["projectId"]);
+});
+
+test("an approved deletion reads as a deletion before and after it is pushed", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = {
+    ...freshPlan(),
+    alsoPushed: [
+      { productId: "pro.yearly", platform: "IOS", action: "delete" },
+      { productId: "draft.one", platform: "IOS", action: "create" },
+      { productId: "old.coins", platform: "Android", action: "delete" },
+    ],
+  };
+  const file = await catalogFile({ project: "p", products: catalogProducts });
+  // Platforms and actions are read in any case.
+  const approve = [
+    "--push-pending",
+    "DELETE:ios:pro.yearly,delete:ANDROID:old.coins",
+  ];
+  const preview = await run(["catalog", "apply", "--file", file, ...approve]);
+  assert.equal(preview.status, 0, preview.stderr);
+  assert.match(
+    preview.stdout,
+    /^ {2}- pro\.yearly +IOS +will be DELETED from the App Store \(--push-pending\)$/m,
+  );
+  assert.match(
+    preview.stdout,
+    /^ {2}- old\.coins +Android +will be DELETED from Google Play \(--push-pending\)$/m,
+  );
+  // The waiting row it does not name is still marked as waiting.
+  assert.match(
+    preview.stdout,
+    /^ {2}! draft\.one +IOS +not in the file, .*--push-pending create:IOS:draft\.one$/m,
+  );
+  assert.match(
+    preview.stdout,
+    /^App Store: the file's products will be pushed, and 1 product will be deleted: pro\.yearly\.$/m,
+  );
+  assert.match(
+    preview.stdout,
+    /^Google Play: the file's products will be pushed, and 1 product will be deleted: old\.coins\.$/m,
+  );
+
+  const applied = await run([
+    "catalog",
+    "apply",
+    "--file",
+    file,
+    "--yes",
+    ...approve,
+  ]);
+  assert.equal(applied.status, 0, applied.stderr);
+  assert.match(
+    applied.stdout,
+    /^ {2}- pro\.yearly +IOS +deleted from the App Store \(--push-pending\)$/m,
+  );
+  assert.match(
+    applied.stdout,
+    /^ {2}- old\.coins +Android +deleted from Google Play \(--push-pending\)$/m,
+  );
+});
+
+test("catalog apply names the missing catalog file and how to make one", async () => {
+  await saveSession(origin, tokens());
+  const folder = await mkdtemp(path.join(directory, "empty-"));
+  const count = requests.length;
+  const missing = await run(["catalog", "apply"], {}, undefined, folder);
+  assert.equal(missing.status, 1);
+  assert.equal(
+    missing.stderr,
+    'ENOENT: openiap.catalog.json was not found. Write one with "openiap kit catalog prompt", start from "openiap kit catalog pull --project ID > openiap.catalog.json", or pass --file.\n',
+  );
+  const named = path.join(folder, "other.json");
+  const given = await run(["catalog", "apply", "--file", named]);
+  assert.equal(given.status, 1);
+  assert.match(
+    given.stderr,
+    new RegExp(
+      `^ENOENT: ${named.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} was not found\\.`,
+    ),
+  );
+  assert.equal(requests.length, count);
+});
+
+test("catalog apply changes nothing when the screenshot upload fails", async () => {
+  await saveSession(origin, tokens());
+  catalogPlan = freshPlan();
+  uploadFails = true;
+  try {
+    const file = await catalogFile({
+      project: "p",
+      apple: { reviewScreenshot: "./review.png" },
+      products: catalogProducts,
+    });
+    const count = requests.length;
+    const result = await run(["catalog", "apply", "--file", file, "--yes"]);
+    assert.equal(result.status, 1);
+    assert.equal(
+      result.stderr,
+      "UPLOAD_FAILED: Nothing was changed. The App Review screenshot could not be uploaded: the storage upload failed. Run catalog apply --yes again.\n",
+    );
+    assert.ok(
+      requests
+        .slice(count)
+        .every(
+          (r) =>
+            !["files save", "sync products"].includes(r.body?.command) &&
+            r.body?.args?.dryRun !== false,
+        ),
+    );
+  } finally {
+    uploadFails = false;
+  }
+});
+
+test("catalog messages name stdin and keep the JSON error position", async () => {
+  const result = await run(["catalog", "apply", "--file", "-"], {}, [
+    '{"project": "p",',
+    "",
+  ]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /^INVALID_INPUT: stdin is not valid JSON: .+/);
+  assert.doesNotMatch(result.stderr, /^INVALID_INPUT: - /);
+});
+
+test("catalog commands have their own help", async () => {
+  const apply = await run(["catalog", "apply", "--help"]);
+  assert.equal(apply.status, 0);
+  for (const line of [
+    /default openiap\.catalog\.json\), or - for stdin/,
+    /--yes +upload the screenshot, save and push/,
+    /--timeout SECONDS +how long to wait for the store pushes \(default 300\)/,
+    /--push-pending ACTION:PLATFORM:PRODUCT_ID,\.\.\./,
+    /--json/,
+  ])
+    assert.match(apply.stdout, line);
+  for (const command of ["prompt", "pull", "save", "apply"]) {
+    const help = await run(["catalog", command, "--help"]);
+    assert.doesNotMatch(help.stdout, /"type"|sync; local|JSON body/);
+    assert.ok(help.stdout.split("\n").every((line) => line.length <= 90));
+  }
+  // The catalog commands are listed together.
+  const top = await run(["--help"]);
+  const listed = top.stdout
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => /^catalog /.test(line) || line === "payloads get");
+  assert.deepEqual(listed.slice(0, 4).sort(), [
+    "catalog apply",
+    "catalog prompt",
+    "catalog pull",
+    "catalog save",
+  ]);
+  assert.equal(listed[4], "payloads get");
 });
