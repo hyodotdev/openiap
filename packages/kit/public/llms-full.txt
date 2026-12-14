@@ -305,7 +305,12 @@ required by `/v1/subscriptions/{list|metrics|revenue}`.
   Removed rows and review notes are left out. `status` is not part of the file:
   one `{ productId, platform, state, storeStatus? }` per store row, where
   `storeStatus` is App Store Connect's own state from the last sync, such as
-  `WAITING_FOR_REVIEW`, `IN_REVIEW` or `REJECTED`.
+  `WAITING_FOR_REVIEW`, `IN_REVIEW` or `REJECTED`. A product's optional
+  `baseLocale` names the language of `title` and `description` (en-US when
+  left out); it cannot change once the product is in a store. Pass
+  `?limit=1..500` or `?cursor=` for one page: the response adds `hasMore` and,
+  while more remain, `nextCursor` for the next request. A page never splits a
+  product's entries. Without either parameter the whole catalog comes back.
 - `POST /v1/products/catalog` — `{ products, dryRun? }` with that shape.
   `dryRun` defaults to `true` and returns the plan: `changes` (`create`,
   `update`, `restore` or `unchanged`, with changed `fields` and `pendingPush`),

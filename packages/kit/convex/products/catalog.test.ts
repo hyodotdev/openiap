@@ -7,6 +7,7 @@ import {
   catalogStatus,
   exportCatalog,
   MAX_CATALOG_PROJECT_ROWS,
+  pageCatalog,
   planCatalog,
   type CatalogProduct,
 } from "./catalog";
@@ -771,6 +772,190 @@ describe("exportCatalog", () => {
   });
 });
 
+describe("catalog base locale", () => {
+  const korean: CatalogProduct = {
+    ...coins,
+    title: "코인 100개",
+    baseLocale: "ko-KR",
+    localizations: [{ locale: "en-US", title: "100 Coins" }],
+  };
+
+  it("creates each store row with the base locale in that store's form", () => {
+    const { rows, errors } = planCatalog([korean], []);
+    expect(errors).toEqual([]);
+    const args = Object.fromEntries(rows.map((r) => [r.args.platform, r.args]));
+    expect(args.IOS.baseLocale).toBe("ko");
+    expect(args.Android.baseLocale).toBe("ko-KR");
+    expect(args.IOS.localizations).toEqual([
+      { locale: "en-US", title: "100 Coins" },
+    ]);
+  });
+
+  it("exports a base locale other than en-US and plans it back unchanged", () => {
+    const rows = planCatalog([korean, monthly], []).rows.map((planned, index) =>
+      row({
+        ...planned.args,
+        _id: `products_${index}` as Id<"products">,
+        state: "Active",
+      }),
+    );
+    const exported = exportCatalog(rows);
+    // Play's `ko-KR` and ASC's `ko` still merge into one entry.
+    expect(
+      exported.map((p) => [p.productId, p.platforms, p.baseLocale]),
+    ).toEqual([
+      ["coins.100", ["Android", "IOS"], "ko-KR"],
+      ["pro.monthly", ["Android", "IOS"], undefined],
+    ]);
+    const replanned = planCatalog(exported, rows);
+    expect(replanned.errors).toEqual([]);
+    expect(replanned.rows.every((r) => r.change.action === "unchanged")).toBe(
+      true,
+    );
+  });
+
+  it("refuses a malformed base locale with its path", () => {
+    const { errors } = planCatalog(
+      [{ ...coins, baseLocale: "not a locale" }],
+      [],
+    );
+    expect(errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: "products[0].baseLocale",
+          message: expect.stringContaining("Invalid base locale"),
+        }),
+      ]),
+    );
+  });
+
+  it("refuses a localization in the base locale", () => {
+    const { errors } = planCatalog(
+      [{ ...korean, localizations: [{ locale: "ko-KR", title: "코인" }] }],
+      [],
+    );
+    expect(errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: "products[0].localizations",
+          message: expect.stringContaining("reserved"),
+        }),
+      ]),
+    );
+  });
+
+  it("changes the base locale of a draft but not of a product in the store", () => {
+    const draft = row({
+      productId: "coins.100",
+      platform: "Android",
+      type: "Consumable",
+      title: "100 Coins",
+      priceAmountMicros: 990_000,
+      currency: "USD",
+      regions: ["KR", "US"],
+      state: "Draft",
+      origin: "kit",
+    });
+    const plan = (stored: Doc<"products">) =>
+      planCatalog(
+        [{ ...coins, platforms: ["Android"], baseLocale: "ko-KR" }],
+        [stored],
+      );
+    expect(plan(draft).errors).toEqual([]);
+    expect(plan(draft).rows[0].change).toMatchObject({
+      action: "update",
+      fields: ["baseLocale"],
+    });
+    // A stored en-US label matches an explicit en-US.
+    expect(
+      planCatalog(
+        [{ ...coins, platforms: ["Android"], baseLocale: "en-US" }],
+        [draft],
+      ).rows[0].change.action,
+    ).toBe("unchanged");
+    expect(plan({ ...draft, storeRef: "coins.100" }).errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: "products[0].baseLocale",
+          message: expect.stringContaining("cannot change from en-US"),
+        }),
+      ]),
+    );
+  });
+
+  it("checks stored localizations against a new base locale", () => {
+    const draft = row({
+      productId: "coins.100",
+      platform: "Android",
+      type: "Consumable",
+      title: "100 Coins",
+      priceAmountMicros: 990_000,
+      currency: "USD",
+      regions: ["KR", "US"],
+      localizations: [{ locale: "ko-KR", title: "코인 100개" }],
+      state: "Draft",
+      origin: "kit",
+    });
+    const { errors } = planCatalog(
+      [{ ...coins, platforms: ["Android"], baseLocale: "ko-KR" }],
+      [draft],
+    );
+    expect(errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: "products[0].localizations" }),
+      ]),
+    );
+  });
+});
+
+describe("pageCatalog", () => {
+  const entries: CatalogProduct[] = [
+    { ...coins, productId: "a", platforms: ["Android"] },
+    { ...coins, productId: "a", platforms: ["IOS"], title: "A on iOS" },
+    { ...coins, productId: "b" },
+    { ...coins, productId: "c" },
+  ];
+  const status = [
+    { productId: "a", platform: "IOS" as const, state: "Active" as const },
+    { productId: "c", platform: "IOS" as const, state: "Active" as const },
+  ];
+
+  it("keeps a product's entries and status together and resumes after the cursor", () => {
+    const first = pageCatalog(entries, status, { limit: 2 });
+    expect(first.products.map((p) => p.productId)).toEqual(["a", "a"]);
+    expect(first.status.map((s) => s.productId)).toEqual(["a"]);
+    expect(first).toMatchObject({ hasMore: true, nextCursor: "a" });
+    const second = pageCatalog(entries, status, { limit: 2, cursor: "a" });
+    expect(second.products.map((p) => p.productId)).toEqual(["b", "c"]);
+    expect(second.status.map((s) => s.productId)).toEqual(["c"]);
+    expect(second.hasMore).toBe(false);
+    expect(second.nextCursor).toBeUndefined();
+  });
+
+  it("never splits a product, even past the limit", () => {
+    const page = pageCatalog(entries, status, { limit: 1 });
+    expect(page.products.map((p) => p.productId)).toEqual(["a", "a"]);
+    expect(page.nextCursor).toBe("a");
+  });
+
+  it("stops at the byte budget but always returns one product", () => {
+    const page = pageCatalog(entries, status, { limit: 500, maxBytes: 1 });
+    expect(page.products.map((p) => p.productId)).toEqual(["a", "a"]);
+    expect(page.hasMore).toBe(true);
+    const all = pageCatalog(entries, status, { limit: 500 });
+    expect(all.products).toEqual(entries);
+    expect(all.hasMore).toBe(false);
+  });
+
+  it("returns an empty last page past the end", () => {
+    expect(pageCatalog(entries, status, { limit: 2, cursor: "z" })).toEqual({
+      products: [],
+      status: [],
+      hasMore: false,
+    });
+  });
+});
+
 describe("applyCatalog", () => {
   function setup() {
     const db = new MemoryDb();
@@ -986,6 +1171,61 @@ describe("applyCatalog", () => {
         products: [coins],
       }),
     ).rejects.toThrow(/Viewers/);
+  });
+
+  it("saves a product's base locale and reads it back", async () => {
+    const { ctx, db } = setup();
+    await applyCatalog._handler(ctx, {
+      projectId: PROJECT,
+      products: [{ ...coins, title: "코인 100개", baseLocale: "ko-KR" }],
+      dryRun: false,
+    });
+    const saved = db
+      .rows("products")
+      .filter((r) => r.productId === "coins.100")
+      .map((r) => [r.platform, r.baseLocale])
+      .sort();
+    expect(saved).toEqual([
+      ["Android", "ko-KR"],
+      ["IOS", "ko"],
+    ]);
+    const exported = await getCatalog._handler(ctx, { projectId: PROJECT });
+    expect(exported.products[0]).toMatchObject({
+      productId: "coins.100",
+      platforms: ["Android", "IOS"],
+      baseLocale: "ko-KR",
+    });
+  });
+
+  it("reads the catalog a page at a time when asked", async () => {
+    const { ctx } = setup();
+    await applyCatalog._handler(ctx, {
+      projectId: PROJECT,
+      products: [coins],
+      dryRun: false,
+    });
+    const first = await getCatalog._handler(ctx, {
+      projectId: PROJECT,
+      limit: 1,
+    });
+    expect(first.products.map((p) => p.productId)).toEqual(["coins.100"]);
+    expect(first).toMatchObject({ hasMore: true, nextCursor: "coins.100" });
+    const second = await getCatalog._handler(ctx, {
+      projectId: PROJECT,
+      limit: 1,
+      cursor: first.nextCursor,
+    });
+    expect(second.products.map((p) => p.productId)).toEqual(["legacy"]);
+    expect(second.hasMore).toBe(false);
+    for (const page of [
+      { limit: 0 },
+      { limit: 501 },
+      { limit: 1.5 },
+      { cursor: " " },
+    ])
+      await expect(
+        getCatalog._handler(ctx, { projectId: PROJECT, ...page }),
+      ).rejects.toThrow(/limit must be|cursor must be/);
   });
 
   it("exports what it applied", async () => {

@@ -44,6 +44,8 @@ const MAX_PRODUCT_BODY_BYTES = 64 * 1024;
 // A sync scope can name every product a 2,000-row project holds.
 const MAX_SYNC_BODY_BYTES = 1024 * 1024;
 const MAX_CATALOG_BODY_BYTES = 512 * 1024;
+// Matches MAX_CATALOG_PAGE_SIZE in convex/products/catalog.ts.
+const MAX_CATALOG_PAGE_SIZE = 500;
 // Convex validates the shape; this only names it for the call.
 type CatalogProducts = FunctionArgs<
   typeof api.products.mutation.applyCatalog
@@ -205,10 +207,28 @@ products.get(
   publicApiRateLimit,
   async (c) => {
     c.header("Cache-Control", "private, no-store");
+    // `limit` or `cursor` returns one page, which MCP clients need: the
+    // whole catalog can pass their 1 MiB response cap.
+    const limitParam = c.req.query("limit");
+    const cursor = c.req.query("cursor");
+    const limit =
+      limitParam === undefined ? undefined : parseCatalogPageLimit(limitParam);
+    if (limit === null)
+      return invalidInput(
+        c,
+        `limit must be an integer between 1 and ${MAX_CATALOG_PAGE_SIZE}`,
+      );
+    if (cursor !== undefined && (!cursor.trim() || cursor.length > 256))
+      return invalidInput(
+        c,
+        "cursor must be the nextCursor of an earlier page",
+      );
     try {
       return c.json(
         await client.query(api.products.query.getCatalog, {
           apiKey: c.var.apiKey,
+          ...(limit !== undefined ? { limit } : {}),
+          ...(cursor !== undefined ? { cursor } : {}),
         }),
       );
     } catch (error) {
@@ -1457,6 +1477,12 @@ async function pathApiKeyGuard(c: Context, next: Next) {
   }
   c.set("apiKey", apiKey);
   await publicApiRateLimit(c, next);
+}
+
+function parseCatalogPageLimit(raw: string): number | null {
+  if (!/^\d+$/.test(raw)) return null;
+  const limit = Number(raw);
+  return limit >= 1 && limit <= MAX_CATALOG_PAGE_SIZE ? limit : null;
 }
 
 function payloadCatalogRequestCost(c: Context): number {

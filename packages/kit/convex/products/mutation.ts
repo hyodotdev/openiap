@@ -20,6 +20,8 @@ import {
   type ClientPayloadKey,
 } from "./clientPayloads";
 import {
+  BASE_LISTING_LOCALE,
+  normalizeBaseLocale,
   normalizeProductLocalizations,
   productLocalizationsValidator,
 } from "./localizations";
@@ -433,19 +435,36 @@ async function upsertProductRow(
     )
     .unique();
 
+  // Only a catalog sets the base locale, and only before the store has the
+  // product: the store keeps its main language, IAPKit only labels the text.
+  const baseLocale =
+    args.baseLocale === undefined
+      ? undefined
+      : normalizeBaseLocale(args.baseLocale, args.platform);
+  const baseLocaleChanges =
+    existing !== null &&
+    baseLocale !== undefined &&
+    baseLocale !== (existing.baseLocale ?? BASE_LISTING_LOCALE);
+  if (baseLocaleChanges && existing?.storeRef) {
+    throw createError(
+      ErrorCode.INVALID_INPUT,
+      "baseLocale cannot change after the product exists in the store",
+    );
+  }
+
   // Validate now instead of failing with an opaque store 400 on the next
   // push. Reserve the row's actual base locale, which may not be en-US.
   const localizationsForValidation =
     args.localizations === undefined &&
     existing !== null &&
-    existing.type !== args.type
+    (existing.type !== args.type || baseLocaleChanges)
       ? (existing.localizations ?? undefined)
       : args.localizations;
   const localizations = normalizeProductLocalizations(
     localizationsForValidation,
     args.platform,
     args.type,
-    existing?.baseLocale,
+    baseLocale ?? existing?.baseLocale,
   );
   const regions = normalizeProductRegions(args.regions);
 
@@ -488,6 +507,7 @@ async function upsertProductRow(
       type: args.type,
       title: args.title,
       description: args.description ?? existing.description,
+      baseLocale: baseLocale ?? existing.baseLocale,
       // An explicit `[]` clears them. Convex needs `null` for that: an
       // `undefined` patch is a no-op and the old locales would republish.
       localizations:
@@ -532,6 +552,7 @@ async function upsertProductRow(
     type: args.type,
     title: args.title,
     description: args.description,
+    baseLocale,
     localizations,
     regions: supportsRegions ? regions : undefined,
     priceAmountMicros: args.priceAmountMicros,

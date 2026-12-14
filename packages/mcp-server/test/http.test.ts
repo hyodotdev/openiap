@@ -1137,6 +1137,70 @@ describe("remote MCP HTTP server", () => {
     }
   });
 
+  it("reads the catalog one page at a time", async () => {
+    const apiKey = "openiap-kit_sk_catalog";
+    const previousBaseUrl = process.env.IAPKIT_BASE_URL;
+    const urls: string[] = [];
+    const page = (productId: string, nextCursor?: string) => ({
+      products: [
+        {
+          productId,
+          platforms: ["Android"],
+          type: "Consumable",
+          title: productId,
+          baseLocale: "fr-FR",
+        },
+      ],
+      status: [{ productId, platform: "Android", state: "Active" }],
+      hasMore: nextCursor !== undefined,
+      ...(nextCursor ? { nextCursor } : {}),
+    });
+    process.env.IAPKIT_BASE_URL = await startKitApi((req, res) => {
+      expect(req.headers.authorization).toBe(`Bearer ${apiKey}`);
+      urls.push(req.url ?? "");
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(
+        JSON.stringify(
+          req.url?.includes("cursor=")
+            ? page("coins.200")
+            : page("coins.100", "coins.100"),
+        ),
+      );
+    });
+
+    try {
+      const { baseUrl, sessionId } = await initializeMcpSession(apiKey);
+      const call = async (args: Record<string, unknown>) => {
+        const response = await postMcp(
+          baseUrl,
+          {
+            jsonrpc: "2.0",
+            id: 2,
+            method: "tools/call",
+            params: { name: "iapkit_get_catalog", arguments: args },
+          },
+          sessionId,
+          { authorization: `Bearer ${apiKey}` },
+        );
+        const event = parseSseJson(await response.text());
+        return JSON.parse(event.result.content[0].text);
+      };
+
+      const first = await call({});
+      expect(first).toEqual(page("coins.100", "coins.100"));
+      const second = await call({ cursor: first.nextCursor });
+      expect(second.hasMore).toBe(false);
+      expect(second.products[0].productId).toBe("coins.200");
+      expect(urls).toEqual([
+        "/v1/products/catalog?limit=200",
+        "/v1/products/catalog?limit=200&cursor=coins.100",
+      ]);
+    } finally {
+      if (previousBaseUrl === undefined) delete process.env.IAPKIT_BASE_URL;
+      else process.env.IAPKIT_BASE_URL = previousBaseUrl;
+    }
+  });
+
   it("plans a catalog, then applies it and reports each store's push", async () => {
     const apiKey = "openiap-kit_sk_catalog";
     const previousBaseUrl = process.env.IAPKIT_BASE_URL;

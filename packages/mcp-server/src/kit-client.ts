@@ -337,6 +337,8 @@ export interface KitCatalogProduct {
   type: "Subscription" | "NonConsumable" | "Consumable";
   title: string;
   description?: string;
+  // Language of `title` and `description`; en-US when omitted.
+  baseLocale?: string;
   localizations?: Array<{
     locale: string;
     title: string;
@@ -359,6 +361,9 @@ export interface KitCatalogResponse {
     // App Store Connect's own state, such as WAITING_FOR_REVIEW.
     storeStatus?: string;
   }>;
+  // Set on a page only: read on with `nextCursor` while `hasMore` is true.
+  hasMore?: boolean;
+  nextCursor?: string;
 }
 export interface KitCatalogPlan {
   applied: boolean;
@@ -622,7 +627,15 @@ export function kitClient({ baseUrl, apiKey }: KitClientOptions) {
         method: "POST",
         body: JSON.stringify(product),
       }),
-    getCatalog: () => adminCall<KitCatalogResponse>("/v1/products/catalog"),
+    getCatalog: (params: { cursor?: string; limit?: number } = {}) => {
+      const usp = new URLSearchParams();
+      if (params.limit !== undefined) usp.set("limit", String(params.limit));
+      if (params.cursor !== undefined) usp.set("cursor", params.cursor);
+      const qs = usp.toString();
+      return adminCall<KitCatalogResponse>(
+        `/v1/products/catalog${qs ? `?${qs}` : ""}`,
+      );
+    },
     applyCatalog: (params: {
       products: KitCatalogProduct[];
       dryRun: boolean;

@@ -149,6 +149,25 @@ export function localeForAppStoreConnect(raw: string): string {
 }
 
 /**
+ * A product's base-listing locale in the form its store uses: Play's BCP-47
+ * code (`ko-KR`) or ASC's shortcode (`ko`).
+ *
+ * @throws When the code is malformed or, for iOS, not an ASC shortcode.
+ */
+export function normalizeBaseLocale(
+  raw: string,
+  platform: ProductPlatform,
+): string {
+  const canonical = canonicalizeLocale(raw);
+  if (!LOCALE_PATTERN.test(canonical)) {
+    throw invalidListing(
+      `Invalid base locale "${raw}". Use a BCP-47 code such as "en-US" or "fr-FR".`,
+    );
+  }
+  return platform === "IOS" ? localeForAppStoreConnect(canonical) : canonical;
+}
+
+/**
  * Structured so the REST route and MCP tool map it to 400 rather than a
  * generic 500 — these are operator input mistakes, not server faults.
  */

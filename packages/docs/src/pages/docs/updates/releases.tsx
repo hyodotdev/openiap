@@ -1058,6 +1058,11 @@ function Releases() {
               catalog never removes a product.
             </li>
             <li>
+              A product&apos;s optional <code>baseLocale</code> sets the
+              language of its title and description, such as <code>ko-KR</code>,
+              when the product is created.
+            </li>
+            <li>
               By default a push sends only the file&apos;s products and deletes
               nothing.
             </li>

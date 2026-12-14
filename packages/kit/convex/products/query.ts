@@ -5,8 +5,11 @@ import {
   catalogProductValidator,
   catalogStatus,
   catalogStatusValidator,
+  DEFAULT_CATALOG_PAGE_SIZE,
   exportCatalog,
+  MAX_CATALOG_PAGE_SIZE,
   MAX_CATALOG_PROJECT_ROWS,
+  pageCatalog,
 } from "./catalog";
 import { playOfferPhaseId } from "./sync";
 import { internalQuery, query, type QueryCtx } from "../_generated/server";
@@ -724,13 +727,40 @@ export const getCatalog = query({
   args: {
     apiKey: v.optional(v.string()),
     projectId: v.optional(v.id("projects")),
+    // Either one returns a page: the whole catalog can exceed what an MCP
+    // client reads at once. Without both, the whole catalog comes back.
+    cursor: v.optional(v.string()),
+    limit: v.optional(v.number()),
   },
   returns: v.object({
     products: v.array(catalogProductValidator),
     status: v.array(catalogStatusValidator),
+    // Set on a page only.
+    hasMore: v.optional(v.boolean()),
+    nextCursor: v.optional(v.string()),
   }),
   handler: async (ctx, args) => {
     await assertCliScope(ctx, "read");
+    if (
+      args.limit !== undefined &&
+      (!Number.isInteger(args.limit) ||
+        args.limit < 1 ||
+        args.limit > MAX_CATALOG_PAGE_SIZE)
+    )
+      throw callerError(
+        calledWithApiKey(args),
+        ErrorCode.INVALID_INPUT,
+        `limit must be an integer between 1 and ${MAX_CATALOG_PAGE_SIZE}`,
+      );
+    if (
+      args.cursor !== undefined &&
+      (!args.cursor.trim() || args.cursor.length > 256)
+    )
+      throw callerError(
+        calledWithApiKey(args),
+        ErrorCode.INVALID_INPUT,
+        "cursor must be the nextCursor of an earlier page",
+      );
     const resolved = args.projectId
       ? await resolveProjectByIdForCurrentUserFromDb(ctx, args.projectId)
       : args.apiKey !== undefined
@@ -749,7 +779,14 @@ export const getCatalog = query({
         ErrorCode.INVALID_INPUT,
         `This project has more than ${MAX_CATALOG_PROJECT_ROWS} products; list them with products list.`,
       );
-    return { products: exportCatalog(rows), status: catalogStatus(rows) };
+    const products = exportCatalog(rows);
+    const status = catalogStatus(rows);
+    if (args.cursor === undefined && args.limit === undefined)
+      return { products, status };
+    return pageCatalog(products, status, {
+      cursor: args.cursor,
+      limit: args.limit ?? DEFAULT_CATALOG_PAGE_SIZE,
+    });
   },
 });
 

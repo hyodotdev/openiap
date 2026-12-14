@@ -3,8 +3,10 @@
 import { v, type Infer } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import {
+  BASE_LISTING_LOCALE,
   listingLimitsFor,
   localeForAppStoreConnect,
+  normalizeBaseLocale,
   normalizeProductLocalizations,
   productLocalizationsValidator,
   type ProductLocalization,
@@ -45,6 +47,8 @@ export const catalogProductValidator = v.object({
   type: productTypeValidator,
   title: v.string(),
   description: v.optional(v.string()),
+  // Language of `title` and `description`; en-US when omitted.
+  baseLocale: v.optional(v.string()),
   localizations: v.optional(productLocalizationsValidator),
   regions: v.optional(productRegionsValidator),
   priceAmountMicros: v.optional(v.number()),
@@ -128,6 +132,7 @@ export interface CatalogRowArgs {
   type: CatalogProduct["type"];
   title: string;
   description?: string;
+  baseLocale?: string;
   localizations?: ProductLocalization[];
   regions?: ProductRegions;
   priceAmountMicros?: number;
@@ -325,17 +330,37 @@ function planRow(
       "description",
     );
 
+  let baseLocale: string | undefined;
+  if (product.baseLocale !== undefined) {
+    try {
+      baseLocale = normalizeBaseLocale(product.baseLocale, platform);
+    } catch (error) {
+      report(messageOf(error), "baseLocale");
+    }
+  }
+  const baseLocaleChanges =
+    !!existing &&
+    baseLocale !== undefined &&
+    baseLocale !== storedBaseLocale(existing);
+  // The store keeps a product's main language; IAPKit only labels the text.
+  if (baseLocaleChanges && existing?.storeRef)
+    report(
+      `baseLocale cannot change from ${storedBaseLocale(existing)} after the product exists in the store.`,
+      "baseLocale",
+    );
+
   let localizations: ProductLocalization[] | undefined;
   try {
-    // A retyped row keeps its stored locales, which must fit the new limits.
+    // A retyped row keeps its stored locales, which must fit the new limits,
+    // and none of them may take the new base locale.
     localizations = normalizeProductLocalizations(
       product.localizations ??
-        (existing && existing.type !== type
+        (existing && (existing.type !== type || baseLocaleChanges)
           ? (existing.localizations ?? undefined)
           : undefined),
       platform,
       type,
-      existing?.baseLocale,
+      baseLocale ?? existing?.baseLocale,
     );
   } catch (error) {
     report(messageOf(error), "localizations");
@@ -390,6 +415,7 @@ function planRow(
     type,
     title,
     ...(description !== undefined ? { description } : {}),
+    ...(baseLocale !== undefined ? { baseLocale } : {}),
     ...(product.localizations !== undefined
       ? { localizations: localizations ?? [] }
       : {}),
@@ -487,6 +513,11 @@ function changedFields(
   differs("type", existing.type);
   textDiffers("title", existing.title);
   textDiffers("description", existing.description);
+  if (
+    args.baseLocale !== undefined &&
+    args.baseLocale !== storedBaseLocale(existing)
+  )
+    fields.push("baseLocale");
   if (args.localizations !== undefined) {
     let current: ProductLocalization[] = [];
     try {
@@ -529,6 +560,16 @@ function changedFields(
   return fields;
 }
 
+/** A row's base locale in its store's form; en-US when none is stored. */
+function storedBaseLocale(row: Doc<"products">): string {
+  const stored = row.baseLocale ?? BASE_LISTING_LOCALE;
+  try {
+    return normalizeBaseLocale(stored, row.platform);
+  } catch {
+    return stored;
+  }
+}
+
 function sameValue(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
@@ -567,6 +608,79 @@ export function catalogStatus(
   }));
 }
 
+// A catalog page stays well under the 1 MiB an MCP client reads at once.
+export const CATALOG_PAGE_BYTES = 512 * 1024;
+export const DEFAULT_CATALOG_PAGE_SIZE = 200;
+export const MAX_CATALOG_PAGE_SIZE = 500;
+
+type CatalogStatus = Infer<typeof catalogStatusValidator>;
+
+/**
+ * One page of an exported catalog. Entries of one product stay on one page,
+ * so a page always merges back into whole products. The cursor is the last
+ * product id on the page; the next page starts after it, so products added or
+ * removed between reads shift no other entry.
+ */
+export function pageCatalog(
+  products: CatalogProduct[],
+  status: CatalogStatus[],
+  options: { cursor?: string; limit: number; maxBytes?: number },
+): {
+  products: CatalogProduct[];
+  status: CatalogStatus[];
+  hasMore: boolean;
+  nextCursor?: string;
+} {
+  const maxBytes = options.maxBytes ?? CATALOG_PAGE_BYTES;
+  const cursor = options.cursor;
+  const remaining =
+    cursor === undefined
+      ? products
+      : products.filter((entry) => entry.productId.localeCompare(cursor) > 0);
+  const statusById = new Map<string, CatalogStatus[]>();
+  for (const row of status)
+    statusById.set(row.productId, [
+      ...(statusById.get(row.productId) ?? []),
+      row,
+    ]);
+  const encoder = new TextEncoder();
+  const page: CatalogProduct[] = [];
+  const pageStatus: CatalogStatus[] = [];
+  let bytes = 0;
+  let index = 0;
+  while (index < remaining.length) {
+    const productId = remaining[index].productId;
+    let end = index;
+    while (end < remaining.length && remaining[end].productId === productId)
+      end += 1;
+    const group = remaining.slice(index, end);
+    const groupStatus = statusById.get(productId) ?? [];
+    const groupBytes = encoder.encode(
+      JSON.stringify([group, groupStatus]),
+    ).length;
+    // Always take one product, so a page can never come back empty.
+    if (
+      page.length > 0 &&
+      (page.length + group.length > options.limit ||
+        bytes + groupBytes > maxBytes)
+    )
+      break;
+    page.push(...group);
+    pageStatus.push(...groupStatus);
+    bytes += groupBytes;
+    index = end;
+  }
+  const hasMore = index < remaining.length;
+  return {
+    products: page,
+    status: pageStatus,
+    hasMore,
+    ...(hasMore && page.length > 0
+      ? { nextCursor: page[page.length - 1].productId }
+      : {}),
+  };
+}
+
 export function exportCatalog(rows: Doc<"products">[]): CatalogProduct[] {
   const entries: CatalogProduct[] = [];
   const byId = new Map<string, CatalogProduct>();
@@ -587,6 +701,8 @@ export function exportCatalog(rows: Doc<"products">[]): CatalogProduct[] {
 
 function entryFor(row: Doc<"products">): CatalogProduct {
   const regions = row.regions ?? undefined;
+  // en-US is the default, so only another base language is written out.
+  const baseLocale = storedBaseLocale(row);
   const price = row.priceAmountMicros;
   const currency =
     row.currency ??
@@ -597,6 +713,7 @@ function entryFor(row: Doc<"products">): CatalogProduct {
     type: row.type,
     title: row.title,
     ...(row.description ? { description: row.description } : {}),
+    ...(baseLocale !== BASE_LISTING_LOCALE ? { baseLocale } : {}),
     ...(row.localizations?.length ? { localizations: row.localizations } : {}),
     // Only a complete price pair; push treats an iOS amount alone as USD.
     ...(price !== undefined && currency
@@ -626,6 +743,8 @@ function sharedFields(entry: CatalogProduct): Record<string, unknown> {
       ([key]) => key !== "platforms" && !PLATFORM_FIELDS.includes(key),
     ),
   );
+  // Play's `ko-KR` and ASC's `ko` name one language.
+  if (entry.baseLocale) fields.baseLocale = ascLocaleOrSelf(entry.baseLocale);
   if (entry.localizations)
     fields.localizations = entry.localizations
       .map((listing) => ({

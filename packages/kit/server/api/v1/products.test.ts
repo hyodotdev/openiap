@@ -245,6 +245,40 @@ describe("productsRoutes", () => {
     expect(mocks.mutation).toHaveBeenCalledTimes(3);
   });
 
+  it("reads one catalog page when a limit or cursor is given", async () => {
+    const app = buildApp();
+    const headers = { authorization: "Bearer openiap-kit_sk_admin" };
+    const page = { products: [], status: [], hasMore: false };
+    mocks.query.mockResolvedValue(page);
+
+    const first = await app.request("/products/catalog?limit=50", { headers });
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual(page);
+    const next = await app.request("/products/catalog?cursor=pro.monthly", {
+      headers,
+    });
+    expect(next.status).toBe(200);
+    expect(mocks.query.mock.calls).toEqual([
+      ["getCatalog", { apiKey: "openiap-kit_sk_admin", limit: 50 }],
+      ["getCatalog", { apiKey: "openiap-kit_sk_admin", cursor: "pro.monthly" }],
+    ]);
+
+    for (const query of [
+      "limit=0",
+      "limit=501",
+      "limit=1.5",
+      "limit=ten",
+      "cursor=",
+      `cursor=${"a".repeat(257)}`,
+    ]) {
+      const invalid = await app.request(`/products/catalog?${query}`, {
+        headers,
+      });
+      expect(invalid.status).toBe(400);
+    }
+    expect(mocks.query).toHaveBeenCalledTimes(2);
+  });
+
   it("limits a store push to the products in its body", async () => {
     const app = buildApp();
     const headers = {

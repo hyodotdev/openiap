@@ -1765,6 +1765,18 @@
             "tableName": "projects"
           },
           "optional": true
+        },
+        "cursor": {
+          "fieldType": {
+            "type": "string"
+          },
+          "optional": true
+        },
+        "limit": {
+          "fieldType": {
+            "type": "number"
+          },
+          "optional": true
         }
       }
     }
@@ -1848,6 +1860,12 @@
                   "optional": false
                 },
                 "description": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": true
+                },
+                "baseLocale": {
                   "fieldType": {
                     "type": "string"
                   },

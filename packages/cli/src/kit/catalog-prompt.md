@@ -21,10 +21,11 @@ Each entry in `products` has these fields:
 - `type`: `"Subscription"`, `"NonConsumable"` (bought once and kept, such as removing ads) or `"Consumable"` (used up, such as coins).
 - `title`: the store listing name; at most 30 characters when the product is on IOS, 55 on Android.
 - `description` (optional): at most 45 characters when the product is on IOS, 200 on Android.
+- `baseLocale` (optional): the language of `title` and `description`, such as `"ko-KR"`. Leave it out for English (en-US). Set it only for a new product: it cannot change once the product exists in a store.
 - `priceAmountMicros` and `currency`: the price in millionths of the currency unit, so USD 9.99 is `9990000`. A product on IOS must use `USD`: IAPKit sets the App Store price from a USD amount, which must be one of Apple's price points, such as 0.99, 1.99, 4.99 or 9.99. If I gave a price in another currency, tell me which USD price you chose. A product only on Android may use any currency; Google Play converts it for other countries.
 - `billingPeriod` (subscriptions only): `"P1W"`, `"P1M"`, `"P2M"`, `"P3M"`, `"P6M"` or `"P1Y"`.
 - `subscriptionGroupName` (subscriptions on IOS): the same name, such as `"Pro"`, for every subscription a user can switch between.
-- `localizations` (optional): more listing languages, such as `[{ "locale": "ko-KR", "title": "프로 월간", "description": "모든 기능 이용" }]`. `title` and `description` above are the main listing, in en-US for a new product, so never repeat that language here. Each localization follows the same length limits.
+- `localizations` (optional): more listing languages, such as `[{ "locale": "ko-KR", "title": "프로 월간", "description": "모든 기능 이용" }]`. `title` and `description` above are the main listing, in `baseLocale` (en-US when it is left out), so never repeat that language here. Each localization follows the same length limits.
 - `regions` (optional, one-time products on Android only): two-letter country codes such as `["US", "KR"]`, or `"all"`. Leave it out to sell everywhere.
 - `reviewNote` (optional, IOS only): a note telling Apple's reviewer how to reach the purchase. Never put a password in it: this file is usually committed.
 

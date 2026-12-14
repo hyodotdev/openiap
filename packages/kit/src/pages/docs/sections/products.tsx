@@ -192,6 +192,19 @@ npx @hyodotdev/openiap kit catalog apply --yes`}
           product&apos;s state. Google Play publishes products without review.
         </li>
         <li>
+          <code>title</code> and <code>description</code> are in English (en-US)
+          unless <code>baseLocale</code> names another language, such as{" "}
+          <code>ko-KR</code>. Set it when you create a product; it cannot change
+          once the product is in a store.
+        </li>
+        <li>
+          <code>iapkit_get_catalog</code> returns the catalog in pages. While{" "}
+          <code>hasMore</code> is true, the assistant reads the next page with{" "}
+          <code>nextCursor</code>. <code>GET /v1/products/catalog</code> does
+          the same when you pass <code>limit</code> (1 to 500) or{" "}
+          <code>cursor</code>, and returns the whole catalog without them.
+        </li>
+        <li>
           Review notes can hold demo-account passwords, so{" "}
           <code>catalog pull</code> leaves them out; a product without{" "}
           <code>reviewNote</code> keeps its stored note.
