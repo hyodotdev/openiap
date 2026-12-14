@@ -301,7 +301,9 @@ openiap-kit_sk_...` on `POST /v1/products`, `POST /v1/products/state`,
 required by `/v1/subscriptions/{list|metrics|revenue}`.
 
 - `GET /v1/products/catalog` — `{ products, status }`. `products` is the
-  catalog as one file: each product once with `platforms: ["IOS", "Android"]`.
+  catalog as one file: usually each product once with
+  `platforms: ["IOS", "Android"]`; a product whose App Store and Google Play
+  listings differ gets one entry per store with the same `productId`.
   Removed rows and review notes are left out. `status` is not part of the file:
   one `{ productId, platform, state, storeStatus? }` per store row, where
   `storeStatus` is App Store Connect's own state from the last sync, such as

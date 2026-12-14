@@ -122,7 +122,8 @@ export default function ProductsPage() {
           <code>npx @hyodotdev/openiap kit catalog prompt</code>, and paste it
           into ChatGPT, Claude or another assistant. Describe your products,
           answer its questions, and save the JSON it returns as{" "}
-          <code>openiap.catalog.json</code> next to your purchase screenshot.
+          <code>openiap.catalog.json</code> next to the App Review screenshot of
+          your purchase screen.
         </li>
         <li>
           Run <code>npx @hyodotdev/openiap kit catalog apply</code>. It changes

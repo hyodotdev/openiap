@@ -1490,8 +1490,11 @@ function ProductGroup({
                       {entry.row.state}
                     </Badge>
                     {entry.row.storeStatus && (
-                      <div className="mt-1 text-xs text-muted-foreground">
-                        {formatStoreStatus(entry.row.storeStatus)}
+                      <div
+                        className="mt-1 text-xs text-muted-foreground"
+                        title="App Store Connect's status as of the last sync"
+                      >
+                        App Store: {formatStoreStatus(entry.row.storeStatus)}
                       </div>
                     )}
                   </td>

@@ -780,7 +780,7 @@ export const getCatalog = query({
       throw callerError(
         calledWithApiKey(args),
         ErrorCode.INVALID_INPUT,
-        `This project has more than ${MAX_CATALOG_PROJECT_ROWS} products; list them with products list.`,
+        `This project has more than ${MAX_CATALOG_PROJECT_ROWS} products; read them page by page with \`openiap kit products list\` or the iapkit_list_products tool.`,
       );
     const products = exportCatalog(rows);
     const status = catalogStatus(rows);

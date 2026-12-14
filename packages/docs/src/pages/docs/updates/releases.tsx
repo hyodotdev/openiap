@@ -1079,7 +1079,7 @@ function Releases() {
           </ul>
           <p>
             Claude and ChatGPT connections can do the same from a chat with the
-            new <code>iapkit_apply_catalog</code> tool, except upload the App
+            new <code>iapkit_apply_catalog</code> tool, except uploading the App
             Review screenshot, which takes the CLI or the dashboard; see the{' '}
             <a href="https://kit.openiap.dev/docs/products#manage-the-catalog-as-one-file">
               catalog guide

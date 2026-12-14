@@ -1289,7 +1289,16 @@ describe("remote MCP HTTP server", () => {
         { platform: "IOS", jobId: "job_ios", deduped: false },
         {
           platform: "Android",
-          error: expect.stringContaining("returned 400"),
+          status: 400,
+          // The reason, such as the running job, reaches the chat.
+          error: {
+            errors: [
+              {
+                code: "INVALID_INPUT",
+                message: "A different sync is already running.",
+              },
+            ],
+          },
         },
       ]);
       const calls = requests.map(({ method, url, body }) => [
@@ -1410,8 +1419,18 @@ describe("remote MCP HTTP server", () => {
         ],
       });
       expect(named.notSent).toEqual([
-        { action: "update", platform: "IOS", productId: "gone" },
-        { action: "submit", platform: "IOS", productId: "ready" },
+        {
+          action: "update",
+          platform: "IOS",
+          productId: "gone",
+          reason: "waiting with another action",
+        },
+        {
+          action: "submit",
+          platform: "IOS",
+          productId: "ready",
+          reason: "needs a new App Review screenshot",
+        },
       ]);
       // A boolean approval is refused: each row must be named.
       expect(
@@ -1449,7 +1468,19 @@ describe("remote MCP HTTP server", () => {
         pushPending: [{ action: "delete", platform: "IOS", productId: "gone" }],
       });
       expect(unsetUp.notSent).toEqual([
-        { action: "delete", platform: "IOS", productId: "gone" },
+        {
+          action: "delete",
+          platform: "IOS",
+          productId: "gone",
+          reason: "store not set up",
+        },
+      ]);
+      expect(unsetUp.skippedPushes).toEqual([
+        {
+          platform: "IOS",
+          reason: "store not set up",
+          missing: ["appStoreConnectKey"],
+        },
       ]);
       expect(syncs.length).toBe(count);
     } finally {
