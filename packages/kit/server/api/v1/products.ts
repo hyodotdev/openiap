@@ -253,7 +253,7 @@ products.post(
       body = await readJsonBodyWithLimit(
         c.req.raw,
         MAX_CATALOG_BODY_BYTES,
-        "Product payload is too large",
+        "Catalog is larger than 512 KiB. Apply it in parts: products left out of a request are kept, never removed.",
       );
     } catch (error) {
       if (error instanceof JsonBodyTooLargeError) return payloadTooLarge(c);

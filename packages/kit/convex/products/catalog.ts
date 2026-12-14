@@ -561,7 +561,7 @@ function changedFields(
 }
 
 /** A row's base locale in its store's form; en-US when none is stored. */
-function storedBaseLocale(row: Doc<"products">): string {
+export function storedBaseLocale(row: Doc<"products">): string {
   const stored = row.baseLocale ?? BASE_LISTING_LOCALE;
   try {
     return normalizeBaseLocale(stored, row.platform);
@@ -621,16 +621,19 @@ type CatalogStatus = Infer<typeof catalogStatusValidator>;
  * product id on the page; the next page starts after it, so products added or
  * removed between reads shift no other entry.
  */
+export interface CatalogResponse {
+  products: CatalogProduct[];
+  status: CatalogStatus[];
+  // Set on a page only.
+  hasMore?: boolean;
+  nextCursor?: string;
+}
+
 export function pageCatalog(
   products: CatalogProduct[],
   status: CatalogStatus[],
   options: { cursor?: string; limit: number; maxBytes?: number },
-): {
-  products: CatalogProduct[];
-  status: CatalogStatus[];
-  hasMore: boolean;
-  nextCursor?: string;
-} {
+): CatalogResponse {
   const maxBytes = options.maxBytes ?? CATALOG_PAGE_BYTES;
   const cursor = options.cursor;
   const remaining =

@@ -80,6 +80,31 @@ describe("readAscReviewListings", () => {
     ]);
   });
 
+  it("shows an update the reviewer sent back over the approved version", async () => {
+    const request: AscJsonRequest = async <T>(path: string) =>
+      (path.includes("/versions")
+        ? {
+            data: [
+              { id: "version-old", attributes: { state: "APPROVED" } },
+              { id: "version-new", attributes: { state: "REJECTED" } },
+            ],
+          }
+        : { data: [] }) as T;
+    const { version } = await readAscReviewListings({
+      request,
+      kind: "iap",
+      parentId: "iap-1",
+    });
+    // Planning still reuses the approved version; only the shown state moves.
+    expect(version).toEqual({
+      versionId: "version-old",
+      state: "approved",
+      storeState: "APPROVED",
+      rejectedStoreState: "REJECTED",
+    });
+    expect(ascStoreStatus("APPROVED", version)).toBe("REJECTED");
+  });
+
   it("returns no listings when the product has no review version", async () => {
     const request: AscJsonRequest = async <T>() => ({ data: [] }) as T;
     await expect(
@@ -111,6 +136,12 @@ describe("ascStoreStatus", () => {
     expect(ascStoreStatus("APPROVED", version("approved", "APPROVED"))).toBe(
       "APPROVED",
     );
+    expect(
+      ascStoreStatus("APPROVED", {
+        ...version("approved", "APPROVED"),
+        rejectedStoreState: "REJECTED",
+      }),
+    ).toBe("REJECTED");
     expect(ascStoreStatus("REJECTED", null)).toBe("REJECTED");
     expect(ascStoreStatus(undefined, null)).toBeUndefined();
   });

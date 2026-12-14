@@ -814,6 +814,30 @@ describe("catalog base locale", () => {
     );
   });
 
+  it("takes Play's code for a language App Store Connect writes shorter", () => {
+    const { rows, errors } = planCatalog(
+      [
+        {
+          ...coins,
+          baseLocale: "it-IT",
+          localizations: [
+            { locale: "zh-CN", title: "100 金币" },
+            { locale: "sv-SE", title: "100 mynt" },
+          ],
+        },
+      ],
+      [],
+    );
+    expect(errors).toEqual([]);
+    const args = Object.fromEntries(rows.map((r) => [r.args.platform, r.args]));
+    expect(args.IOS.baseLocale).toBe("it");
+    expect(args.IOS.localizations?.map((l) => l.locale).sort()).toEqual([
+      "sv",
+      "zh-Hans",
+    ]);
+    expect(args.Android.baseLocale).toBe("it-IT");
+  });
+
   it("refuses a malformed base locale with its path", () => {
     const { errors } = planCatalog(
       [{ ...coins, baseLocale: "not a locale" }],

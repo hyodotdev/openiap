@@ -114,9 +114,37 @@ const ASC_LOCALE_SHORTCODES = new Set([
   "vi",
 ]);
 
+// Google Play's code for a language where App Store Connect uses a shorter
+// one, so one catalog entry can list a language for both stores.
 const ASC_LOCALE_ALIASES = new Map([
+  ["ca-ES", "ca"],
+  ["cs-CZ", "cs"],
+  ["da-DK", "da"],
+  ["el-GR", "el"],
+  ["fi-FI", "fi"],
+  ["he-IL", "he"],
+  ["iw-IL", "he"],
+  ["hi-IN", "hi"],
+  ["hr-HR", "hr"],
+  ["hu-HU", "hu"],
+  ["id-ID", "id"],
+  ["it-IT", "it"],
   ["ja-JP", "ja"],
   ["ko-KR", "ko"],
+  ["ms-MY", "ms"],
+  ["nb-NO", "no"],
+  ["no-NO", "no"],
+  ["pl-PL", "pl"],
+  ["ro-RO", "ro"],
+  ["ru-RU", "ru"],
+  ["sk-SK", "sk"],
+  ["sv-SE", "sv"],
+  ["th-TH", "th"],
+  ["tr-TR", "tr"],
+  ["uk-UA", "uk"],
+  ["vi-VN", "vi"],
+  ["zh-CN", "zh-Hans"],
+  ["zh-TW", "zh-Hant"],
 ]);
 
 /**

@@ -673,7 +673,16 @@ export type AscReviewVersionInspection = {
   state: "editable" | "attached" | "submitted" | "approved";
   // ASC's own value, such as WAITING_FOR_REVIEW.
   storeState: string;
+  // Set when an approved product also has an update the reviewer sent back,
+  // which is what the developer has to act on.
+  rejectedStoreState?: string;
 };
+
+const ASC_REJECTED_VERSION_STATES = new Set([
+  "REJECTED",
+  "METADATA_REJECTED",
+  "DEVELOPER_ACTION_NEEDED",
+]);
 
 export type AscReviewVersionPlan = {
   action: "create" | "reuse";
@@ -741,15 +750,20 @@ export async function inspectAscReviewVersion(args: {
     }
     return null;
   };
-  return (
+  const current =
     find("editable", (state) => state === "PREPARE_FOR_SUBMISSION") ??
     find("attached", (state) => state === "READY_FOR_REVIEW") ??
     find(
       "submitted",
       (state) => state === "WAITING_FOR_REVIEW" || state === "IN_REVIEW",
     ) ??
-    find("approved", isAscApprovedReviewHistoryState)
-  );
+    find("approved", isAscApprovedReviewHistoryState);
+  if (current?.state !== "approved") return current;
+  // Only the shown state changes; push planning still sees the approved one.
+  const rejected = versions.data
+    .map((version) => version.attributes?.state?.toUpperCase() ?? "")
+    .find((state) => ASC_REJECTED_VERSION_STATES.has(state));
+  return rejected ? { ...current, rejectedStoreState: rejected } : current;
 }
 
 /**
@@ -760,6 +774,7 @@ export function ascStoreStatus(
   parentState: string | undefined,
   version: AscReviewVersionInspection | null,
 ): string | undefined {
+  if (version?.rejectedStoreState) return version.rejectedStoreState;
   return version && version.state !== "approved"
     ? version.storeState
     : parentState;

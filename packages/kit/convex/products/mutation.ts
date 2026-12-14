@@ -20,7 +20,6 @@ import {
   type ClientPayloadKey,
 } from "./clientPayloads";
 import {
-  BASE_LISTING_LOCALE,
   normalizeBaseLocale,
   normalizeProductLocalizations,
   productLocalizationsValidator,
@@ -36,6 +35,7 @@ import {
   productTypeValidator as typeValidator,
   type CatalogPlan,
   type CatalogRowArgs,
+  storedBaseLocale,
 } from "./catalog";
 import {
   findAppleP8KeyFile,
@@ -444,7 +444,7 @@ async function upsertProductRow(
   const baseLocaleChanges =
     existing !== null &&
     baseLocale !== undefined &&
-    baseLocale !== (existing.baseLocale ?? BASE_LISTING_LOCALE);
+    baseLocale !== storedBaseLocale(existing);
   if (baseLocaleChanges && existing?.storeRef) {
     throw createError(
       ErrorCode.INVALID_INPUT,
