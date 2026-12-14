@@ -68,6 +68,24 @@ private const val HORIZON_APP_ID_META_DATA = "com.meta.horizon.platform.HORIZON_
 private const val PURCHASE_QUERY_INITIAL_DELAY_MS = 500L
 private const val PURCHASE_QUERY_INTERVAL_MS = 1_000L
 private const val PURCHASE_QUERY_MAX_ATTEMPTS = 300
+
+/**
+ * Horizon's setup failure mapped to its OpenIAP error, such as `billing-unavailable`. `null` when
+ * connected, and for DEVELOPER_ERROR, which wrappers would read as a refused rebuild.
+ */
+internal fun horizonSetupError(responseCode: Int, debugMessage: String?): OpenIapError? =
+    when (responseCode) {
+        BillingClient.BillingResponseCode.OK,
+        BillingClient.BillingResponseCode.DEVELOPER_ERROR -> null
+        else -> OpenIapError.fromBillingResponseCode(responseCode, debugMessage)
+    }
+
+/** A failed Horizon setup rejects initConnection with its mapped error, such as `billing-unavailable`. */
+internal fun connectionResult(connected: Boolean, setupError: OpenIapError?): Boolean {
+    if (!connected) setupError?.let { throw it }
+    return connected
+}
+
 internal fun resolveHorizonAppId(metaData: android.os.Bundle?): String? =
     metaData?.getString(HORIZON_APP_ID_META_DATA)?.takeIf { it.isNotBlank() }
 
@@ -281,10 +299,13 @@ class OpenIapModule(
             billingClient = transitionStoreConnection(previous, next, productManager::clear)
         }
 
-    private data class ConnectionAttempt(
+    internal data class ConnectionAttempt(
         val generation: Long,
         val completion: CompletableDeferred<Boolean> = CompletableDeferred(),
-    )
+    ) {
+        /** Horizon's setup failure, so initConnection rejects with its code instead of `false`. */
+        @Volatile var setupError: OpenIapError? = null
+    }
 
     private data class ConnectionEnd(
         val client: BillingClient?,
@@ -495,6 +516,26 @@ class OpenIapModule(
         }
     }
 
+    /** Extracted from the BillingClientStateListener so tests can drive a setup answer directly. */
+    internal fun handleBillingSetupFinished(
+        attempt: ConnectionAttempt,
+        client: BillingClient,
+        result: BillingResult,
+    ) {
+        val ok = result.responseCode == BillingClient.BillingResponseCode.OK
+        if (!ok) {
+            OpenIapLog.warn("Horizon setup failed: code=${result.responseCode}, ${result.debugMessage}", TAG)
+        } else {
+            OpenIapLog.info("Horizon billing connected successfully", TAG)
+        }
+        finishConnectionAttempt(
+            attempt,
+            client,
+            ok,
+            setupError = horizonSetupError(result.responseCode, result.debugMessage),
+        )
+    }
+
     /** Extracted from the BillingClientStateListener so tests can drive a drop directly. */
     internal fun handleBillingServiceDisconnected(
         client: BillingClient,
@@ -590,9 +631,10 @@ class OpenIapModule(
             }
 
             if (!isOwner) {
-                return@withContext withTimeoutOrNull(15_000) {
+                val joined = withTimeoutOrNull(15_000) {
                     attempt.completion.await()
                 } ?: false
+                return@withContext connectionResult(joined, attempt.setupError)
             }
 
             val activityForInit = currentActivityRef?.get() ?: fallbackActivity
@@ -672,18 +714,8 @@ class OpenIapModule(
                 } else {
                     runCatching {
                         client.startConnection(object : BillingClientStateListener {
-                    override fun onBillingSetupFinished(result: BillingResult) {
-                        val ok = result.responseCode == BillingClient.BillingResponseCode.OK
-                        if (!ok) {
-                            OpenIapLog.warn(
-                                "Horizon setup failed: code=${result.responseCode}, ${result.debugMessage}",
-                                TAG,
-                            )
-                        } else {
-                            OpenIapLog.info("Horizon billing connected successfully", TAG)
-                        }
-                        finishConnectionAttempt(attempt, client, ok)
-                    }
+                    override fun onBillingSetupFinished(result: BillingResult) =
+                        handleBillingSetupFinished(attempt, client, result)
 
                     override fun onBillingServiceDisconnected() =
                         handleBillingServiceDisconnected(
@@ -709,7 +741,7 @@ class OpenIapModule(
                 finishConnectionAttempt(attempt, client, false)
                 false
             } else {
-                connected
+                connectionResult(connected, attempt.setupError)
             }
         }
     }
@@ -752,6 +784,7 @@ class OpenIapModule(
         attempt: ConnectionAttempt,
         expectedClient: BillingClient?,
         connected: Boolean,
+        setupError: OpenIapError? = null,
     ) {
         val (ownsAttempt, clientToClose, operationFailures) = synchronized(connectionLifecycleLock) {
             val currentClient = billingClient
@@ -799,6 +832,7 @@ class OpenIapModule(
             attempt.completion.complete(false)
             return
         }
+        attempt.setupError = setupError
         attempt.completion.complete(connected)
     }
 

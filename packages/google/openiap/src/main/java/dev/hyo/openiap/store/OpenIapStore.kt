@@ -282,8 +282,8 @@ class OpenIapStore(private val module: OpenIapProtocol) {
      * @return `true` once the Play Billing client is connected.
      * @throws OpenIapError.MissingCurrentActivity when Horizon has no Activity supplied by
      *   the constructor, [setActivity], or [IapContext.OpenIapProvider].
-     * @throws OpenIapError.InitConnection when the billing client fails to initialize
-     *   (e.g. Play Store missing, version too old).
+     * @throws OpenIapError the store's setup failure, such as [OpenIapError.BillingUnavailable]
+     *   on a device without a Google account; other failures return `false`.
      *
      * @see <a href="https://openiap.dev/docs/apis/init-connection">init-connection</a>
      */
@@ -298,6 +298,8 @@ class OpenIapStore(private val module: OpenIapProtocol) {
             ok
         } catch (e: Exception) {
             OpenIapLog.error("OpenIapStore.initConnection: Exception", e, "OpenIapStore")
+            // A failed setup leaves no client; a refused rebuild keeps the live one.
+            if (e is OpenIapError && e !is OpenIapError.DeveloperError) _isConnected.value = false
             setError(e.message)
             throw e
         } finally {
@@ -313,8 +315,8 @@ class OpenIapStore(private val module: OpenIapProtocol) {
      * @return `true` once the Play Billing client is connected.
      * @throws OpenIapError.MissingCurrentActivity when Horizon has no Activity supplied by
      *   the constructor, [setActivity], or [IapContext.OpenIapProvider].
-     * @throws OpenIapError.InitConnection when the billing client fails to initialize
-     *   (e.g. Play Store missing, version too old).
+     * @throws OpenIapError the store's setup failure, such as [OpenIapError.BillingUnavailable]
+     *   on a device without a Google account; other failures return `false`.
      *
      * @see <a href="https://openiap.dev/docs/apis/init-connection">init-connection</a>
      */
