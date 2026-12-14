@@ -41,12 +41,18 @@ function InitConnection() {
         . React Native and Expo can connect on demand on iOS, but an explicit
         call keeps listener setup and cross-platform gating predictable.{' '}
         <strong>Android:</strong> Starts <code>BillingClient</code> and waits
-        for <code>onBillingSetupFinished</code>. React Native and Expo do not
-        open it implicitly; wait for <code>true</code> or the hook&apos;s{' '}
-        <code>connected</code> flag before another Play Billing call. Meta
-        Horizon additionally requires a current foreground <code>Activity</code>
-        ; initialization fails with <code>MissingCurrentActivity</code> instead
-        of falling back to an application context.{' '}
+        for <code>onBillingSetupFinished</code>. On Google Play and Meta
+        Horizon, a failed setup rejects with the error for the store&apos;s
+        response code, such as <code>billing-unavailable</code> on a device
+        without a Google account (<code>DEVELOPER_ERROR</code> keeps{' '}
+        <code>init-connection</code>); godot-iap returns <code>false</code> and
+        reports the code through <code>purchase_error</code>. React Native and
+        Expo do not open it implicitly; wait for <code>true</code> or the
+        hook&apos;s <code>connected</code> flag before another Play Billing
+        call. Meta Horizon additionally requires a current foreground{' '}
+        <code>Activity</code>; initialization fails with{' '}
+        <code>MissingCurrentActivity</code> instead of falling back to an
+        application context.{' '}
         <a
           href="https://developer.android.com/reference/com/android/billingclient/api/BillingClient#startConnection(com.android.billingclient.api.BillingClientStateListener)"
           target="_blank"
