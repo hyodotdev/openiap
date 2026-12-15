@@ -27,12 +27,18 @@ const RELEASES: ReleaseEntry[] = [
     weekStart: "2026-12-14",
     date: "2026-12-15",
     pullRequests: [668],
-    tagline: "The dashboard keeps working on pages the browser translates.",
+    tagline:
+      "The dashboard keeps working on pages the browser translates, and IAPKit's sign-in library gets a security update.",
     items: [
       {
         kind: "fix",
         topic: "Dashboard",
         text: "A page the browser translates no longer falls to the error page when a button swaps its icon and label, as Continue with GitHub does when tapped.",
+      },
+      {
+        kind: "security",
+        topic: "Dependencies",
+        text: "IAPKit moves to Convex Auth 0.0.100, which fixes GHSA-v5f6-vr9p-5pr6, GHSA-8294-qrgq-r2pw and GHSA-jrf4-9rqv-jq54 in phone, password and email-code sign-in. IAPKit signs in only with GitHub, since email codes closed on 2026-09-30, so the hosted service was not exposed.",
       },
       {
         kind: "ops",
