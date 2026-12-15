@@ -1,7 +1,9 @@
 import type {IapPlatform, SubResponseCodeAndroid} from '../types';
 import {ErrorCode} from '../types';
 import {
+  createPurchaseError,
   createPurchaseErrorFromPlatform,
+  normalizeErrorCodeFromNative,
   type PurchaseError,
   type PurchaseErrorProps,
 } from './errorMapping';
@@ -96,6 +98,17 @@ const withoutEnvelope = (text: string | undefined): string | undefined =>
  * read from the message envelope (see OPENIAP_ERROR_ENVELOPE_PREFIX). Direct
  * fields are accepted too, for the Vega/Onside adapters and older native builds.
  */
+/**
+ * A native purchase-error event as the Error its listener type declares, so
+ * reporters such as Sentry accept it. Every field stays; the code is canonical.
+ */
+export const purchaseErrorFromEvent = (
+  event: PurchaseErrorProps,
+): PurchaseError =>
+  Object.assign(createPurchaseError({message: event.message}), event, {
+    code: normalizeErrorCodeFromNative(event.code),
+  });
+
 export const createPurchaseErrorFromNativeException = (
   error: unknown,
   platform: IapPlatform,

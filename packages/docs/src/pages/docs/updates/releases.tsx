@@ -1070,6 +1070,14 @@ function Releases() {
               <code>InitConnectionAsync</code> fails with that code.
             </li>
             <li>
+              <strong>expo-iap 6.7.4</strong>:{' '}
+              <code>purchaseErrorListener</code> and <code>useIAP</code>&apos;s{' '}
+              <code>onPurchaseError</code> receive a real <code>Error</code>, as
+              their type declares, so error reporters such as Sentry accept it (
+              <a href="https://github.com/hyodotdev/openiap/issues/667">#667</a>
+              ).
+            </li>
+            <li>
               <strong>godot-iap 4.6.3</strong>: <code>init_connection</code>{' '}
               still returns <code>false</code>; the code reaches{' '}
               <code>purchase_error</code> with <code>method</code> set to{' '}
