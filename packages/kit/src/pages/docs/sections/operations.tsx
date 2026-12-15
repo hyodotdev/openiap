@@ -53,11 +53,6 @@ const SELF_HOSTING_SETTINGS = [
     where: "Server runtime",
     unset: "Built-in limits apply.",
   },
-  {
-    names: ["VITE_KIT_DOCS_URL"],
-    where: "Build",
-    unset: "Docs links go to openiap.dev.",
-  },
 ];
 
 export default function OperationsPage() {
