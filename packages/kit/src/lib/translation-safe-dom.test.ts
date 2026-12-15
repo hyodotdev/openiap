@@ -7,11 +7,10 @@ interface TranslatedButton {
   button: HTMLButtonElement;
   icon: HTMLElement;
   label: Text;
-  font: HTMLElement;
 }
 
-// A button as React renders it, after translation moved its label into a
-// <font> the way Chrome's translation does.
+// A button as React renders it, after translation replaced its label with a
+// <font> of translated text, leaving React's text node detached.
 function translatedButton(): TranslatedButton {
   const button = document.createElement("button");
   const icon = button.appendChild(document.createElement("svg"));
@@ -19,15 +18,15 @@ function translatedButton(): TranslatedButton {
     document.createTextNode("Continue with GitHub"),
   );
   const font = document.createElement("font");
-  button.insertBefore(font, label);
-  font.appendChild(label);
-  return { button, icon, label, font };
+  font.textContent = "使用 GitHub 继续";
+  button.replaceChild(font, label);
+  return { button, icon, label };
 }
 
 const names = (parent: Node): string[] =>
   [...parent.childNodes].map((node) => node.nodeName.toLowerCase());
 
-test("React's moves on a translated button no longer throw", () => {
+test("React's updates on a translated button no longer throw", () => {
   const before = translatedButton();
   expect(() =>
     before.button.insertBefore(document.createElement("span"), before.label),
@@ -38,29 +37,23 @@ test("React's moves on a translated button no longer throw", () => {
   guardDomAgainstTranslation(Node.prototype, (method) =>
     intercepted.push(method),
   );
-  const { button, icon, label, font } = translatedButton();
+  const { button, icon, label } = translatedButton();
 
-  // The spinner goes where React meant it: before the (translated) label.
+  // The spinner React inserts before the detached label is appended instead.
   const spinner = document.createElement("span");
   expect(button.insertBefore(spinner, label)).toBe(spinner);
-  expect(names(button)).toEqual(["svg", "span", "font"]);
+  expect(names(button)).toEqual(["svg", "font", "span"]);
 
-  // Removing the moved label leaves the translated copy in place.
+  // Removing the detached label is skipped; the translated text stays.
   expect(button.removeChild(label)).toBe(label);
-  expect(font.childNodes[0]).toBe(label);
+  expect(names(button)).toEqual(["svg", "font", "span"]);
 
-  // A reference that is gone entirely appends instead of throwing.
-  const detached = document.createTextNode("gone");
-  const tail = document.createElement("i");
-  expect(button.insertBefore(tail, detached)).toBe(tail);
-  expect(names(button).at(-1)).toBe("i");
-
-  expect(intercepted).toEqual(["insertBefore", "removeChild", "insertBefore"]);
+  expect(intercepted).toEqual(["insertBefore", "removeChild"]);
 
   // Nodes still where React put them behave as before, without a report.
   button.insertBefore(document.createElement("b"), icon);
   expect(names(button)[0]).toBe("b");
   button.removeChild(icon);
   expect(names(button)).not.toContain("svg");
-  expect(intercepted).toHaveLength(3);
+  expect(intercepted).toHaveLength(2);
 });

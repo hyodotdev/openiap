@@ -1,6 +1,7 @@
-// Page translation (Chrome, Google Translate) replaces or wraps text nodes with
-// its own <font> elements, so React's next insertBefore or removeChild on them
-// throws NotFoundError. Workaround from facebook/react#11538.
+// Page translation (Chrome, Google Translate) replaces text nodes with its own
+// <font> elements, so React's reference is detached and its next insertBefore
+// or removeChild on it throws NotFoundError. Workaround from
+// facebook/react#11538: append or skip instead of throwing.
 
 interface TreeNode<N> {
   parentNode: N | null;
@@ -24,12 +25,7 @@ export function guardDomAgainstTranslation<N extends TreeNode<N>>(
     if (!child || child.parentNode === this)
       return insertBefore.call(this, node, child);
     onIntercept("insertBefore");
-    // Insert before whatever now holds the moved node, such as its <font>.
-    let holder: N | null = child;
-    while (holder && holder.parentNode !== this) holder = holder.parentNode;
-    return holder
-      ? insertBefore.call(this, node, holder)
-      : this.appendChild(node);
+    return this.appendChild(node);
   };
 
   prototype.removeChild = function (child) {
