@@ -23,6 +23,25 @@ const CHANGE_GROUPS = [
 
 const RELEASES: ReleaseEntry[] = [
   {
+    id: "week-2026-12-14",
+    weekStart: "2026-12-14",
+    date: "2026-12-15",
+    pullRequests: [],
+    tagline: "The dashboard keeps working on pages the browser translates.",
+    items: [
+      {
+        kind: "fix",
+        topic: "Dashboard",
+        text: "A page the browser translates no longer falls to the error page when a button swaps its icon and label, as Continue with GitHub does when tapped.",
+      },
+      {
+        kind: "ops",
+        topic: "Error reporting",
+        text: "A crash that reaches the dashboard's error page is now reported to IAPKit's error tracking.",
+      },
+    ],
+  },
+  {
     id: "week-2026-12-07",
     weekStart: "2026-12-07",
     date: "2026-12-07",

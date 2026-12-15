@@ -1,6 +1,6 @@
 // Must be first — `./lib/sentry` calls `Sentry.init` at module load
 // so subsequent imports are already instrumented.
-import "./lib/sentry";
+import { Sentry } from "./lib/sentry";
 
 import { createRoot } from "react-dom/client";
 import { ConvexAuthProvider } from "@convex-dev/auth/react";
@@ -10,6 +10,12 @@ import "./index.css";
 import App from "./App";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { resolveBrowserConvexUrl } from "./lib/convex-url";
+import { guardDomAgainstTranslation } from "./lib/translationSafeDom";
+
+// Installed before the first render; a breadcrumb marks each time it steps in.
+guardDomAgainstTranslation(Node.prototype, (method) => {
+  Sentry.addBreadcrumb({ category: "dom.translation", message: method });
+});
 
 const convexUrl = resolveBrowserConvexUrl(import.meta.env);
 const convex = new ConvexReactClient(convexUrl);
