@@ -846,13 +846,22 @@ export function useIAP(options?: UseIAPOptions): UseIap {
 
       return result;
     } catch (error) {
+      // A refused rebuild keeps the live connection; any other failure, such as
+      // Play's billing-unavailable, leaves no client.
       if (!isRefusedRebuild(error)) {
         ExpoIapConsole.error('[useIAP] reconnect failed:', error);
+        removePurchaseListeners();
+        setConnected(false);
       }
       invokeOnError(error);
       return false;
     }
-  }, [buildConnectionConfig, registerListeners, invokeOnError]);
+  }, [
+    buildConnectionConfig,
+    registerListeners,
+    removePurchaseListeners,
+    invokeOnError,
+  ]);
 
   const purchaseFlow = options?.purchaseFlow;
   useEffect(

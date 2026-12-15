@@ -723,6 +723,29 @@ describe('useIAP lifecycle', () => {
     );
   });
 
+  it('reports itself disconnected when a reconnect fails setup', async () => {
+    const onError = jest.fn();
+    let hook: Hook | undefined;
+    await mount(
+      <Harness options={{onError}} onHook={(value) => (hook = value)} />,
+    );
+    expect(hook!.connected).toBe(true);
+    jest.mocked(ExpoIapModule.initConnection).mockRejectedValueOnce(
+      Object.assign(new Error('Billing unavailable'), {
+        code: 'billing-unavailable',
+      }),
+    );
+
+    await React.act(async () => {
+      await expect(hook!.reconnect()).resolves.toBe(false);
+    });
+
+    expect(hook!.connected).toBe(false);
+    expect(onError).toHaveBeenCalledWith(
+      expect.objectContaining({code: 'billing-unavailable'}),
+    );
+  });
+
   describe('purchaseFlow', () => {
     function fakeFlow() {
       const listeners = new Set<(outcome: unknown) => void>();
