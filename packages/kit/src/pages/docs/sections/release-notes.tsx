@@ -26,7 +26,7 @@ const RELEASES: ReleaseEntry[] = [
     id: "week-2026-12-14",
     weekStart: "2026-12-14",
     date: "2026-12-15",
-    pullRequests: [],
+    pullRequests: [668],
     tagline: "The dashboard keeps working on pages the browser translates.",
     items: [
       {
