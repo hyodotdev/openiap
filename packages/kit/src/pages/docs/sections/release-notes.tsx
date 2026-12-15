@@ -26,7 +26,7 @@ const RELEASES: ReleaseEntry[] = [
     id: "week-2026-12-14",
     weekStart: "2026-12-14",
     date: "2026-12-15",
-    pullRequests: [668],
+    pullRequests: [668, 669],
     tagline:
       "Charts and tables for IAPKit inside Claude and ChatGPT, a dashboard fix for translated pages, and a security update for IAPKit's sign-in library.",
     items: [
