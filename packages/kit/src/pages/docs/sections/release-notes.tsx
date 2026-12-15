@@ -41,6 +41,11 @@ const RELEASES: ReleaseEntry[] = [
         text: "IAPKit moves to Convex Auth 0.0.100, which fixes GHSA-v5f6-vr9p-5pr6, GHSA-8294-qrgq-r2pw and GHSA-jrf4-9rqv-jq54 in phone, password and email-code sign-in. The dashboard signs in only with GitHub, since email codes closed on 2026-09-30, so the hosted service was not exposed.",
       },
       {
+        kind: "docs",
+        topic: "Self-hosting",
+        text: "Operations lists which settings a self-hosted IAPKit requires and what each optional one turns on, and VITE_KIT_TELEMETRY_HOSTS turns on a self-hosted dashboard's own Sentry and Mixpanel.",
+      },
+      {
         kind: "ops",
         topic: "Error reporting",
         text: "A crash that reaches the dashboard's error page is now reported to IAPKit's error tracking.",

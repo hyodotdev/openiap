@@ -3,12 +3,69 @@ import { Callout } from "../components/Callout";
 import { CodeBlock } from "../components/CodeBlock";
 import { DocsPage } from "../components/DocsPage";
 
+const SELF_HOSTING_SETTINGS = [
+  {
+    names: ["VITE_KIT_CONVEX_URL", "CONVEX_URL"],
+    where: "Build, and the server runtime",
+    unset: "Nothing runs.",
+    required: true,
+  },
+  {
+    names: ["JWT_PRIVATE_KEY", "JWKS", "SITE_URL"],
+    where: "Convex deployment, set by npx @convex-dev/auth",
+    unset: "No one can sign in.",
+    required: true,
+  },
+  {
+    names: ["AUTH_GITHUB_ID", "AUTH_GITHUB_SECRET"],
+    where: "Convex deployment",
+    unset: "No one can sign in; GitHub is the dashboard's sign-in.",
+    required: true,
+  },
+  {
+    names: ["IAPKIT_VERIFICATION_SOURCE_SECRET"],
+    where: "Server runtime and Convex deployment, the same value",
+    unset: "Receipt verification fails.",
+    required: true,
+  },
+  {
+    names: ["SENTRY_DSN"],
+    where: "Server runtime",
+    unset: "Server errors are not reported.",
+  },
+  {
+    names: ["VITE_KIT_SENTRY_DSN", "VITE_KIT_TELEMETRY_HOSTS"],
+    where: "Build",
+    unset: "Dashboard errors are not reported.",
+  },
+  {
+    names: ["VITE_KIT_MIXPANEL_TOKEN", "VITE_KIT_TELEMETRY_HOSTS"],
+    where: "Build",
+    unset: "No product analytics.",
+  },
+  {
+    names: ["RESEND_API_KEY", "RESEND_EMAIL_FROM"],
+    where: "Convex deployment",
+    unset: "No sponsorship notice emails, which are off by default.",
+  },
+  {
+    names: ["RATE_LIMIT_*", "VERIFY_MAX_IN_FLIGHT*"],
+    where: "Server runtime",
+    unset: "Built-in limits apply.",
+  },
+  {
+    names: ["VITE_KIT_DOCS_URL"],
+    where: "Build",
+    unset: "Docs links go to openiap.dev.",
+  },
+];
+
 export default function OperationsPage() {
   return (
     <DocsPage
       slug="operations"
       title="Operations"
-      description="Fair use, capacity, rate limits, purchase issues, store re-sync, the operator API, correlation IDs, /health, structured logs, and graceful shutdown."
+      description="Fair use, capacity, rate limits, purchase issues, store re-sync, self-hosting settings, the operator API, correlation IDs, /health, structured logs, and graceful shutdown."
     >
       <h2 className="mt-8 text-2xl font-semibold">Rate limits</h2>
       <p>
@@ -386,6 +443,49 @@ GET  /v1/subscriptions/timeline?userId=`}</CodeBlock>
         default). <code>/health</code> transactions are dropped via{" "}
         <code>ignoreTransactions</code> so Fly probes don't dominate the trace
         budget.
+      </p>
+
+      <h2 id="self-hosting-settings" className="mt-10 text-2xl font-semibold">
+        Self-hosting settings
+      </h2>
+      <p>
+        A self-hosted IAPKit needs only the settings marked required. Every
+        other integration stays off until its setting is filled in.{" "}
+        <code>.env.example</code> lists every variable.
+      </p>
+      <div className="my-4 overflow-x-auto rounded-lg border border-border">
+        <table className="min-w-2xl w-full text-sm">
+          <thead className="bg-muted/40">
+            <tr>
+              <th className="px-3 py-2 text-left font-medium">Setting</th>
+              <th className="px-3 py-2 text-left font-medium">Where</th>
+              <th className="px-3 py-2 text-left font-medium">When unset</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {SELF_HOSTING_SETTINGS.map(({ names, where, unset, required }) => (
+              <tr key={names.join()}>
+                <td className="px-3 py-2 font-mono text-xs">
+                  {names.join(", ")}
+                  {required ? (
+                    <span className="ml-2 font-sans font-medium">required</span>
+                  ) : null}
+                </td>
+                <td className="px-3 py-2">{where}</td>
+                <td className="px-3 py-2">{unset}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Build settings are read when the dashboard is built, so pass them to the
+        Docker build: build arguments, and the Mixpanel token as a BuildKit
+        secret. Browser error reporting and analytics start only on{" "}
+        <code>kit.openiap.dev</code> and local hosts, so a copy built with
+        OpenIAP&apos;s keys never reports into OpenIAP&apos;s projects; list
+        your own dashboard hostnames in <code>VITE_KIT_TELEMETRY_HOSTS</code>,
+        comma-separated, to turn on your own Sentry and Mixpanel there.
       </p>
 
       <h2 className="mt-10 text-2xl font-semibold">Input size limits</h2>
