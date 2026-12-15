@@ -1,5 +1,6 @@
 import mixpanel from "mixpanel-browser/dist/mixpanel-core.cjs.js";
 import { MIXPANEL_TOKEN } from "../config/env";
+import { isTelemetryHost } from "./telemetry-hosts";
 
 const MIXPANEL_API_HOST = "https://api-eu.mixpanel.com";
 
@@ -67,13 +68,6 @@ const isBrowser = typeof window !== "undefined";
 // build cannot flush, so leftovers throw on every load. Recheck on upgrades.
 const LEGACY_REPLAY_DB = "mixpanelBrowserDb";
 
-// Hostnames whitelisted for Mixpanel init. Forks self-hosting IAPKit
-// must NOT pipe their users' events into the OpenIAP-managed Mixpanel
-// project — otherwise their analytics, costs, and PII land on someone
-// else's dashboard. If a fork wants its own analytics, it should swap
-// in its own VITE_KIT_MIXPANEL_TOKEN AND extend this list.
-const ALLOWED_HOSTS = new Set(["kit.openiap.dev", "localhost", "127.0.0.1"]);
-
 // Dashboard URLs can carry app user IDs, IPs and cursors over them, so event
 // strings keep the route and the query parameter names only.
 export function redactUrls(text: string): string {
@@ -115,9 +109,9 @@ function initMixpanel() {
     return false;
   }
 
-  // Origin guard — no-op on unrecognized hosts so forks don't ship
-  // events to the official Mixpanel project.
-  if (!ALLOWED_HOSTS.has(window.location.hostname)) {
+  // A self-hosted build uses its own token once its host is in
+  // VITE_KIT_TELEMETRY_HOSTS; see telemetry-hosts.ts.
+  if (!isTelemetryHost(window.location.hostname, import.meta.env)) {
     return false;
   }
 
