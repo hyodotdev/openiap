@@ -1060,10 +1060,14 @@ function Releases() {
             <li>
               <strong>
                 react-native-iap 17.6.3, expo-iap 6.7.4, flutter_inapp_purchase
-                11.7.2, kmp-iap 4.5.3 and OpenIap.Maui 3.5.3
+                11.7.2 and kmp-iap 4.5.3
               </strong>
               : <code>initConnection</code> rejects with that code and the
               library reports itself disconnected.
+            </li>
+            <li>
+              <strong>OpenIap.Maui 3.5.3</strong>:{' '}
+              <code>InitConnectionAsync</code> fails with that code.
             </li>
             <li>
               <strong>godot-iap 4.6.3</strong>: <code>init_connection</code>{' '}
