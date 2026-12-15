@@ -23,7 +23,8 @@ export default class ErrorBoundary extends Component<Props, State> {
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error("Uncaught error:", error, errorInfo);
-    // The error page replaces the app, so this is the only report of it.
+    // React hands caught errors only to console.error, so Sentry's global
+    // handlers never see them.
     Sentry.captureException(error, {
       contexts: { react: { componentStack: errorInfo.componentStack } },
     });

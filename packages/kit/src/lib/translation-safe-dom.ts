@@ -1,6 +1,6 @@
-// Page translation (Chrome, Google Translate) moves text nodes into its own
-// <font> elements, so React's next insertBefore or removeChild on them throws
-// NotFoundError. Workaround from facebook/react#11538, keeping React's order.
+// Page translation (Chrome, Google Translate) replaces or wraps text nodes with
+// its own <font> elements, so React's next insertBefore or removeChild on them
+// throws NotFoundError. Workaround from facebook/react#11538.
 
 interface TreeNode<N> {
   parentNode: N | null;

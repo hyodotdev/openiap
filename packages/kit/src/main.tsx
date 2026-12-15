@@ -12,9 +12,12 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { resolveBrowserConvexUrl } from "./lib/convex-url";
 import { guardDomAgainstTranslation } from "./lib/translation-safe-dom";
 
-// Installed before the first render; a breadcrumb marks each time it steps in.
+// Installed before the first render; each time it steps in leaves a trace,
+// in the console during development where Sentry is not set up.
 guardDomAgainstTranslation(Node.prototype, (method) => {
   Sentry.addBreadcrumb({ category: "dom.translation", message: method });
+  if (import.meta.env.DEV)
+    console.warn(`Translation DOM guard intercepted ${method}`);
 });
 
 const convexUrl = resolveBrowserConvexUrl(import.meta.env);
