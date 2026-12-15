@@ -29,6 +29,18 @@ const SELF_HOSTING_SETTINGS = [
     required: true,
   },
   {
+    names: ["IAPKIT_PUBLIC_BASE_URL"],
+    where: "Server runtime and Convex deployment, the same value",
+    unset:
+      "It defaults to kit.openiap.dev, so OAuth, Google push and CLI sign-in links name OpenIAP's host.",
+    required: true,
+  },
+  {
+    names: ["GOOGLE_PUBSUB_PUSH_AUDIENCE"],
+    where: "Server runtime and Convex deployment",
+    unset: "Google Play notifications are rejected.",
+  },
+  {
     names: ["SENTRY_DSN"],
     where: "Server runtime",
     unset: "Server errors are not reported.",
@@ -49,7 +61,7 @@ const SELF_HOSTING_SETTINGS = [
     unset: "No sponsorship notice emails, which are off by default.",
   },
   {
-    names: ["RATE_LIMIT_*", "VERIFY_MAX_IN_FLIGHT*"],
+    names: ["RATE_LIMIT_*", "VERIFY_*", "REPLAY_GUARD_*"],
     where: "Server runtime",
     unset: "Built-in limits apply.",
   },

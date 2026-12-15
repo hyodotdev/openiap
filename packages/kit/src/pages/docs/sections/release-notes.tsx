@@ -38,7 +38,7 @@ const RELEASES: ReleaseEntry[] = [
       {
         kind: "security",
         topic: "Dependencies",
-        text: "IAPKit moves to Convex Auth 0.0.100, which fixes GHSA-v5f6-vr9p-5pr6, GHSA-8294-qrgq-r2pw and GHSA-jrf4-9rqv-jq54 in phone, password and email-code sign-in. The dashboard signs in only with GitHub, since email codes closed on 2026-09-30, so the hosted service was not exposed.",
+        text: "IAPKit moves to Convex Auth 0.0.100, which fixes the phone, password and email-code sign-in advisories GHSA-v5f6-vr9p-5pr6, GHSA-8294-qrgq-r2pw, GHSA-jrf4-9rqv-jq54, GHSA-m367-7cq4-92jj and GHSA-2rvq-qw9x-f762; the dashboard offers only GitHub sign-in, so the hosted service was not exposed.",
       },
       {
         kind: "docs",
