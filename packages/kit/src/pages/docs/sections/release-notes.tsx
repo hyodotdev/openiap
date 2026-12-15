@@ -26,10 +26,20 @@ const RELEASES: ReleaseEntry[] = [
     id: "week-2026-12-14",
     weekStart: "2026-12-14",
     date: "2026-12-15",
-    pullRequests: [668],
+    pullRequests: [660, 668],
     tagline:
-      "The dashboard keeps working on pages the browser translates, and IAPKit's sign-in library gets a security update.",
+      "Create and update a whole product catalog from one file, from the CLI or a Claude or ChatGPT chat; the dashboard keeps working on translated pages, and IAPKit's sign-in library gets a security update.",
     items: [
+      {
+        kind: "feature",
+        topic: "Products",
+        text: "A catalog file lists each product once with the stores it sells on. IAPKit checks the whole file at once, reports every problem with its path, and previews what it would create or update before it saves anything. Fields left out keep their stored values, and by default a push sends only the file's products and deletes nothing: product sync takes optional productIds and removeProductIds lists and selects only those rows. The CLI's --push-pending and MCP's pushPending also send the waiting rows they name with their action, such as delete:IOS:pro.yearly, so a deletion from the stores always has to be named. A product's optional baseLocale sets the language of its title and description for a new product, such as ko-KR instead of en-US. The CLI's catalog apply also uploads the App Review screenshot and pushes each store; see Products for the AI prompt that writes the file.",
+      },
+      {
+        kind: "feature",
+        topic: "MCP",
+        text: "New iapkit_get_catalog and iapkit_apply_catalog tools read the catalog as one file and plan or apply it from a chat. Applying pushes each store that is set up and has pending changes. The catalog read also returns each product's store status, including App Store Connect review states such as WAITING_FOR_REVIEW, which the dashboard now shows under each product's state. iapkit_get_catalog reads the catalog in pages with nextCursor, so a large catalog stays under the MCP response limit, and GET /v1/products/catalog takes the same limit and cursor parameters.",
+      },
       {
         kind: "fix",
         topic: "Dashboard",
@@ -56,20 +66,10 @@ const RELEASES: ReleaseEntry[] = [
     id: "week-2026-12-07",
     weekStart: "2026-12-07",
     date: "2026-12-07",
-    pullRequests: [652, 660, 662, 663],
+    pullRequests: [652, 662, 663],
     tagline:
-      "Create and update a whole product catalog from one file, from the CLI or a Claude or ChatGPT chat, and security updates for the IAPKit runtime image, its Convex libraries and the self-hosted MCP server.",
+      "Security updates for the IAPKit runtime image, its Convex libraries and the self-hosted MCP server.",
     items: [
-      {
-        kind: "feature",
-        topic: "Products",
-        text: "A catalog file lists each product once with the stores it sells on. IAPKit checks the whole file at once, reports every problem with its path, and previews what it would create or update before it saves anything. Fields left out keep their stored values, and by default a push sends only the file's products and deletes nothing: product sync takes optional productIds and removeProductIds lists and selects only those rows. The CLI's --push-pending and MCP's pushPending also send the waiting rows they name with their action, such as delete:IOS:pro.yearly, so a deletion from the stores always has to be named. A product's optional baseLocale sets the language of its title and description for a new product, such as ko-KR instead of en-US. The CLI's catalog apply also uploads the App Review screenshot and pushes each store; see Products for the AI prompt that writes the file.",
-      },
-      {
-        kind: "feature",
-        topic: "MCP",
-        text: "New iapkit_get_catalog and iapkit_apply_catalog tools read the catalog as one file and plan or apply it from a chat. Applying pushes each store that is set up and has pending changes. The catalog read also returns each product's store status, including App Store Connect review states such as WAITING_FOR_REVIEW, which the dashboard now shows under each product's state. iapkit_get_catalog reads the catalog in pages with nextCursor, so a large catalog stays under the MCP response limit, and GET /v1/products/catalog takes the same limit and cursor parameters.",
-      },
       {
         kind: "security",
         topic: "Dependencies",

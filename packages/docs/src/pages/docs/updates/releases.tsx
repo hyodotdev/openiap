@@ -1010,15 +1010,15 @@ function Releases() {
 
   const allNotes: Note[] = [
     {
-      id: 'iapkit-catalog-file-2026-12-12',
-      date: new Date('2026-12-12'),
+      id: 'iapkit-catalog-file-2026-12-15',
+      date: new Date('2026-12-15'),
       element: (
-        <div key="iapkit-catalog-file-2026-12-12" style={noteCardStyle}>
+        <div key="iapkit-catalog-file-2026-12-15" style={noteCardStyle}>
           {IAPKIT_CATALOG_FILE_RELEASES.map((release) => (
             <span key={release.tag} id={release.tag} aria-hidden="true" />
           ))}
-          <AnchorLink id="iapkit-catalog-file-2026-12-12" level="h4">
-            December 12, 2026 - Create every in-app product from one file
+          <AnchorLink id="iapkit-catalog-file-2026-12-15" level="h4">
+            December 15, 2026 - Create every in-app product from one file
           </AnchorLink>
           <p>
             Describe your products to an AI chat, save the file it writes, and
