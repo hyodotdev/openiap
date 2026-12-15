@@ -175,7 +175,7 @@ function money(micros, currency) {
   }
 }
 function when(ms) {
-  return ms ? new Date(ms).toLocaleString() : "-";
+  return ms ? new Date(ms).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" }) : "-";
 }
 function table(headers, rows) {
   return h("div", { class: "scroll" },
@@ -353,7 +353,7 @@ function issuesView(data) {
 
 function deliveriesView(data) {
   var rows = data.deliveries.map(function (d) {
-    var error = d.lastErrorClass || (d.lastStatusCode ? "HTTP " + d.lastStatusCode : "");
+    var error = d.status === "delivered" ? "" : d.lastErrorClass || (d.lastStatusCode ? "HTTP " + d.lastStatusCode : "");
     var action = d.resendable
       ? confirmButton("Resend", "Confirm resend", function () {
           return callTool("iapkit_resend_delivery", { deliveryId: d._id }).then(function () { return "Queued"; });
@@ -458,7 +458,8 @@ h2 { font-size: 16px; margin: 0 0 4px; }
 figure { margin: 8px 0 0; }
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: 13px; }
-th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th, td { text-align: left; padding: 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th, td:has(button) { white-space: nowrap; }
 th { color: var(--muted); font-weight: 500; }
 button { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
 button:disabled { opacity: 0.6; cursor: default; }
