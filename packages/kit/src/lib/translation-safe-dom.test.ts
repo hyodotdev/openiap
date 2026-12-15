@@ -1,11 +1,18 @@
 // @vitest-environment jsdom
 import { expect, test } from "vitest";
 
-import { guardDomAgainstTranslation } from "./translationSafeDom";
+import { guardDomAgainstTranslation } from "./translation-safe-dom";
+
+interface TranslatedButton {
+  button: HTMLButtonElement;
+  icon: HTMLElement;
+  label: Text;
+  font: HTMLElement;
+}
 
 // A button as React renders it, after translation moved its label into a
 // <font> the way Chrome's translation does.
-function translatedButton() {
+function translatedButton(): TranslatedButton {
   const button = document.createElement("button");
   const icon = button.appendChild(document.createElement("svg"));
   const label = button.appendChild(
@@ -17,7 +24,7 @@ function translatedButton() {
   return { button, icon, label, font };
 }
 
-const names = (parent: Node) =>
+const names = (parent: Node): string[] =>
   [...parent.childNodes].map((node) => node.nodeName.toLowerCase());
 
 test("React's moves on a translated button no longer throw", () => {

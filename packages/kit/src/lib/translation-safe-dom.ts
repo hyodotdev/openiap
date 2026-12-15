@@ -2,7 +2,10 @@
 // <font> elements, so React's next insertBefore or removeChild on them throws
 // NotFoundError. Workaround from facebook/react#11538, keeping React's order.
 
-type TreeNode<N> = { parentNode: N | null; appendChild(node: N): N };
+interface TreeNode<N> {
+  parentNode: N | null;
+  appendChild(node: N): N;
+}
 
 // Properties, not methods: the originals are saved and called with `this`.
 interface ChildMethods<N> {

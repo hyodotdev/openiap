@@ -10,7 +10,7 @@ import "./index.css";
 import App from "./App";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { resolveBrowserConvexUrl } from "./lib/convex-url";
-import { guardDomAgainstTranslation } from "./lib/translationSafeDom";
+import { guardDomAgainstTranslation } from "./lib/translation-safe-dom";
 
 // Installed before the first render; a breadcrumb marks each time it steps in.
 guardDomAgainstTranslation(Node.prototype, (method) => {
