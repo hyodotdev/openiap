@@ -823,6 +823,11 @@ SMOKE_PORT=3200 ./scripts/smoke-server.sh
 
 ## Deployment (Convex + Fly.io)
 
+Self-hosting needs only Convex, Convex Auth, GitHub OAuth, the verification
+secret and the public base URL; Sentry, Mixpanel, Resend and the rate-limit overrides are optional. See
+[self-hosting settings](https://kit.openiap.dev/docs/operations#self-hosting-settings)
+for what each one does when unset.
+
 ### Manual (first-time bootstrap or emergency fallback)
 
 ```bash

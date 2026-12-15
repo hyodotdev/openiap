@@ -23,6 +23,36 @@ const CHANGE_GROUPS = [
 
 const RELEASES: ReleaseEntry[] = [
   {
+    id: "week-2026-12-14",
+    weekStart: "2026-12-14",
+    date: "2026-12-15",
+    pullRequests: [668],
+    tagline:
+      "The dashboard keeps working on pages the browser translates, and IAPKit's sign-in library gets a security update.",
+    items: [
+      {
+        kind: "fix",
+        topic: "Dashboard",
+        text: "A page the browser translates no longer falls to the error page when a button swaps its icon and label, as Continue with GitHub does when tapped.",
+      },
+      {
+        kind: "security",
+        topic: "Dependencies",
+        text: "IAPKit moves to Convex Auth 0.0.100, which fixes the phone, password and email-code sign-in advisories GHSA-v5f6-vr9p-5pr6, GHSA-8294-qrgq-r2pw, GHSA-jrf4-9rqv-jq54, GHSA-m367-7cq4-92jj and GHSA-2rvq-qw9x-f762; the dashboard offers only GitHub sign-in, so the hosted service was not exposed.",
+      },
+      {
+        kind: "docs",
+        topic: "Self-hosting",
+        text: "Operations lists which settings a self-hosted IAPKit requires and what each optional one turns on, and VITE_KIT_TELEMETRY_HOSTS turns on a self-hosted dashboard's own Sentry and Mixpanel.",
+      },
+      {
+        kind: "ops",
+        topic: "Error reporting",
+        text: "A crash that reaches the dashboard's error page is now reported to IAPKit's error tracking.",
+      },
+    ],
+  },
+  {
     id: "week-2026-12-07",
     weekStart: "2026-12-07",
     date: "2026-12-07",

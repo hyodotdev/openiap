@@ -1,5 +1,6 @@
 import React, { Component, ErrorInfo, ReactNode } from "react";
 import ErrorPage from "../pages/500";
+import { Sentry } from "../lib/sentry";
 
 interface Props {
   children: ReactNode;
@@ -22,6 +23,11 @@ export default class ErrorBoundary extends Component<Props, State> {
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error("Uncaught error:", error, errorInfo);
+    // React hands caught errors only to console.error, so Sentry's global
+    // handlers never see them.
+    Sentry.captureException(error, {
+      contexts: { react: { componentStack: errorInfo.componentStack } },
+    });
   }
 
   private resetError = () => {
