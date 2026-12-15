@@ -11,7 +11,6 @@ import type { RequestHandlerExtra } from "@modelcontextprotocol/sdk/shared/proto
 import type {
   ServerNotification,
   ServerRequest,
-  ToolAnnotations,
 } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 
@@ -31,6 +30,12 @@ import {
   type KitRevenueDay,
   type KitRevenueMetricsResponse,
 } from "./kit-client.js";
+import {
+  TOOL_OPERATIONS,
+  toolAnnotations,
+  type ToolName,
+} from "./operations.js";
+import { registerViewResource, toolViewMeta } from "./views.js";
 
 // MCP server for IAPKit. Every tool funnels through `withClient`, so key
 // resolution and the kit endpoint are decided in one place, and errors surface
@@ -61,17 +66,6 @@ const MAX_PRODUCT_PAGE_SIZE = 50;
 const MAX_PRODUCT_CURSOR_LENGTH = 4096;
 const MAX_OPERATIONS_PAGE_SIZE = 100;
 const MAX_PRICE_AMOUNT_MICROS = Number.MAX_SAFE_INTEGER;
-const READ_ONLY_TOOL: ToolAnnotations = {
-  readOnlyHint: true,
-  destructiveHint: false,
-  openWorldHint: true,
-};
-const WRITE_TOOL: ToolAnnotations = {
-  readOnlyHint: false,
-  destructiveHint: true,
-  idempotentHint: false,
-  openWorldHint: true,
-};
 
 function kitTextParam(name: string, maxLength?: number) {
   const schema =
@@ -287,12 +281,12 @@ function isReadOnlyCaller(extra: ToolExtra): boolean {
 
 function registerTool<Args extends z.ZodRawShape>(
   server: ToolHost,
-  localName: string,
+  localName: ToolName,
   description: string,
   schema: Args,
-  annotations: ToolAnnotations,
   handler: ToolCallback<Args>,
 ) {
+  const annotations = toolAnnotations(TOOL_OPERATIONS[localName]);
   const writes = annotations.readOnlyHint !== true;
   if (writes && server.readOnly) return;
   // A connector acts only as its grant, so a tool that takes another key is left out.
@@ -311,11 +305,14 @@ function registerTool<Args extends z.ZodRawShape>(
         Object.entries(schema).filter(([name]) => name !== "apiKey"),
       ) as Args)
     : schema;
-  server.mcp.tool(
+  server.mcp.registerTool(
     `${IAPKIT_TOOL_PREFIX}_${localName}`,
-    description,
-    shape,
-    annotations,
+    {
+      description,
+      inputSchema: shape,
+      annotations,
+      _meta: toolViewMeta(localName),
+    },
     guarded,
   );
 }
@@ -345,6 +342,7 @@ export function createIapKitMcpServer(
       },
     ],
   });
+  registerViewResource(server);
   registerIapKitTools(
     {
       mcp: server,
@@ -381,7 +379,6 @@ function registerIapKitTools(
         "Default productId to seed.",
       ),
     },
-    READ_ONLY_TOOL,
     async (args) => {
       return guide({
         ...renderSetupGuide(
@@ -406,7 +403,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         return ok(await withClient(args, extra).status(args.userId));
@@ -430,7 +426,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         const client = withClient(args, extra);
@@ -512,7 +507,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    WRITE_TOOL,
     async (args, extra) => {
       try {
         if (
@@ -565,7 +559,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -607,7 +600,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -635,7 +627,6 @@ function registerIapKitTools(
       productId: PRODUCT_ID_PARAM,
       platform: z.enum(["IOS", "Android"]),
     },
-    READ_ONLY_TOOL,
     async (args) => guide({ steps: simulatePurchaseSteps(args) }),
   );
 
@@ -656,7 +647,6 @@ function registerIapKitTools(
       ),
       baseUrl: OPTIONAL_BASE_URL,
     },
-    WRITE_TOOL,
     async (args) => {
       if (args.platform === "Android") {
         const publishableKey = args.publishableKey ?? args.apiKey;
@@ -741,7 +731,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         const client = withClient(args, extra);
@@ -806,7 +795,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         const range = resolveRevenueRange(args);
@@ -844,7 +832,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    WRITE_TOOL,
     async (args, extra) => {
       try {
         // Kept in the schema so existing callers get this message, not a
@@ -877,7 +864,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -917,7 +903,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    WRITE_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -949,7 +934,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    WRITE_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -978,7 +962,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -1019,7 +1002,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    WRITE_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -1064,7 +1046,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    WRITE_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -1096,7 +1077,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         const client = withClient(args, extra);
@@ -1134,7 +1114,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    WRITE_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -1174,7 +1153,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    WRITE_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -1202,7 +1180,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         return ok(await withClient(args, extra).syncJob(args.jobId));
@@ -1234,7 +1211,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -1265,7 +1241,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    WRITE_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -1290,7 +1265,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -1321,7 +1295,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    WRITE_TOOL,
     async (args, extra) => {
       try {
         const target =
@@ -1354,7 +1327,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         return ok(await withClient(args, extra).userTimeline(args.userId));
@@ -1389,7 +1361,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -1596,8 +1567,30 @@ function summarizeRevenueMetrics(
   const totalsByCurrency = new Map<string, RevenueTotals>();
   const totalsByProduct = new Map<string, GroupRevenueTotals>();
   const totalsByPlatform = new Map<"IOS" | "Android", GroupRevenueTotals>();
+  const daily = new Map<
+    string,
+    Pick<
+      KitRevenueDay,
+      "day" | "currency" | "revenueMicros" | "newSubs" | "renewals" | "refunds"
+    >
+  >();
 
   for (const row of rows) {
+    const dayKey = `${row.day}|${row.currency}`;
+    const dayTotal = daily.get(dayKey) ?? {
+      day: row.day,
+      currency: row.currency,
+      revenueMicros: 0,
+      newSubs: 0,
+      renewals: 0,
+      refunds: 0,
+    };
+    dayTotal.revenueMicros += row.revenueMicros;
+    dayTotal.newSubs += row.newSubs;
+    dayTotal.renewals += row.renewals;
+    dayTotal.refunds += row.refunds;
+    daily.set(dayKey, dayTotal);
+
     const currencyTotal = totalsByCurrency.get(row.currency) ?? {
       revenueMicros: 0,
       refundedMicros: 0,
@@ -1692,6 +1685,8 @@ function summarizeRevenueMetrics(
     totalsByCurrency: Object.fromEntries(totalsByCurrency),
     totalsByProduct: Object.fromEntries(totalsByProduct),
     totalsByPlatform: Object.fromEntries(totalsByPlatform),
+    // Per day and currency, for charts.
+    daily: [...daily.values()].sort((x, y) => x.day.localeCompare(y.day)),
     ...(cohorts ? { cohorts, cohortScope: "project" as const } : {}),
     availableFilters: {
       currencies: metrics.currencies,

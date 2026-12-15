@@ -186,6 +186,20 @@ export default function AiAssistantsPage() {
         </li>
       </ul>
 
+      <h3 id="charts-and-tables" className="mt-8 text-xl font-semibold">
+        Charts and tables in the chat
+      </h3>
+      <p>
+        Ask for revenue, a user&apos;s history, purchase issues, webhook
+        deliveries or the product catalog, and Claude and ChatGPT show the
+        answer as a chart or table under the reply. Its buttons run the same
+        tools the assistant would: open a user&apos;s timeline, re-sync a
+        purchase from the store, resend a webhook, or preview a store sync as a
+        dry run. All but the timeline need <strong>Also allow changes</strong>{" "}
+        and your approval in the chat. Clients that cannot show these views,
+        such as Codex and Claude Code, get the same data as text.
+      </p>
+
       <h2 className="mt-10 text-2xl font-semibold">Use the CLI</h2>
       <p>
         Sign in once, then let your coding agent use IAPKit through commands

@@ -673,6 +673,7 @@ describe("remote MCP HTTP server", () => {
           totalsByCurrency: Record<string, Record<string, unknown>>;
           totalsByProduct: Record<string, Record<string, unknown>>;
           totalsByPlatform: Record<string, Record<string, unknown>>;
+          daily: unknown[];
         }>(baseUrl, sessionId, "iapkit_revenue_analytics", {
           period: "custom",
           fromDay: "2026-05-01",
@@ -731,6 +732,30 @@ describe("remote MCP HTTP server", () => {
             renewals: 4,
             revenueMicros: 25_000_000,
           });
+          const day = { newSubs: 2, refunds: 1 };
+          expect(payload.daily).toEqual([
+            {
+              ...day,
+              day: "2026-05-01",
+              currency: "USD",
+              revenueMicros: 5_000_000,
+              renewals: 3,
+            },
+            {
+              ...day,
+              day: "2026-05-01",
+              currency: "EUR",
+              revenueMicros: 5_000_000,
+              renewals: 3,
+            },
+            {
+              ...day,
+              day: "2026-05-20",
+              currency: "USD",
+              revenueMicros: 20_000_000,
+              renewals: 1,
+            },
+          ]);
         }
       } finally {
         if (previousBaseUrl === undefined) delete process.env.IAPKIT_BASE_URL;

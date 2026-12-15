@@ -28,8 +28,18 @@ const RELEASES: ReleaseEntry[] = [
     date: "2026-12-15",
     pullRequests: [668],
     tagline:
-      "The dashboard keeps working on pages the browser translates, and IAPKit's sign-in library gets a security update.",
+      "Charts and tables for IAPKit inside Claude and ChatGPT, a dashboard fix for translated pages, and a security update for IAPKit's sign-in library.",
     items: [
+      {
+        kind: "feature",
+        topic: "MCP server",
+        text: "Claude and ChatGPT now show revenue, user timelines, purchase issues, webhook deliveries and the product catalog as charts and tables under the reply. Their buttons open a timeline, re-sync a purchase, resend a webhook or preview a store sync as a dry run, each through the same tool and approval as the chat. Clients without MCP Apps support get the same data as text.",
+      },
+      {
+        kind: "feature",
+        topic: "MCP server",
+        text: "Revenue analytics adds a daily total per currency for charts.",
+      },
       {
         kind: "fix",
         topic: "Dashboard",
