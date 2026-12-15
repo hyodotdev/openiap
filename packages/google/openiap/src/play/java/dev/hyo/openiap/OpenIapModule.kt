@@ -239,12 +239,6 @@ internal fun playSetupError(result: BillingResult): OpenIapError? = when (result
     else -> result.toOpenIapError()
 }
 
-/** A failed Play setup rejects initConnection with its mapped error, such as `billing-unavailable`. */
-internal fun connectionResult(connected: Boolean, setupError: OpenIapError?): Boolean {
-    if (!connected) setupError?.let { throw it }
-    return connected
-}
-
 /** A caller that joined another caller's attempt still needs its own config applied. */
 internal fun reconnectsAfterJoin(
     hasConfig: Boolean,
@@ -320,10 +314,7 @@ class OpenIapModule(
         val configuration: BillingConnectionConfiguration,
         val pendingPrograms: Set<BillingProgramAndroid>,
         val completion: CompletableDeferred<Boolean> = CompletableDeferred(),
-    ) {
-        /** Play's setup failure, so initConnection rejects with its code instead of `false`. */
-        @Volatile var setupError: OpenIapError? = null
-    }
+    )
 
     private data class ConnectionStart(
         val attempt: ConnectionAttempt,
@@ -698,17 +689,15 @@ class OpenIapModule(
             }
             val attempt = start.attempt
             if (!start.isOwner) {
-                val joined = withTimeoutOrNull(15_000) {
+                // The running attempt carries another caller's config; apply this one next,
+                // whatever that attempt ended with (join() does not rethrow its setup error).
+                if (reconnectsAfterJoin(config != null, attempt.configuration, start.requested)) {
+                    withTimeoutOrNull(15_000) { attempt.completion.join() }
+                    return@withContext initConnection(config)
+                }
+                return@withContext withTimeoutOrNull(15_000) {
                     attempt.completion.await()
                 } ?: false
-                // The running attempt carries another caller's config; apply this one next.
-                return@withContext if (
-                    reconnectsAfterJoin(config != null, attempt.configuration, start.requested)
-                ) {
-                    initConnection(config)
-                } else {
-                    connectionResult(joined, attempt.setupError)
-                }
             }
             val connectionConfiguration = attempt.configuration
 
@@ -808,7 +797,7 @@ class OpenIapModule(
                 finishConnectionAttempt(attempt, client, false)
                 false
             } else {
-                connectionResult(connected, attempt.setupError)
+                connected
             }
         }
     }
@@ -914,8 +903,9 @@ class OpenIapModule(
             attempt.completion.complete(false)
             return
         }
-        attempt.setupError = setupError
-        attempt.completion.complete(connected)
+        // A setup failure rejects initConnection, and every caller that joined it, with its code.
+        if (setupError != null) attempt.completion.completeExceptionally(setupError)
+        else attempt.completion.complete(connected)
     }
 
     private data class UnfetchedStatus(

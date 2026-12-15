@@ -5,11 +5,14 @@ import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClient.BillingResponseCode
 import com.android.billingclient.api.BillingResult
 import com.android.billingclient.api.PendingPurchasesParams
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -61,54 +64,65 @@ class PlayConnectionSetupErrorTest {
     }
 
     @Test
-    fun `a failed setup throws its error`() {
-        val setupError = OpenIapError.BillingUnavailable("no account")
-
-        val thrown = assertThrows(OpenIapError.BillingUnavailable::class.java) {
-            connectionResult(connected = false, setupError = setupError)
-        }
-
-        assertSame(setupError, thrown)
-    }
-
-    @Test
-    fun `a failure without a setup answer stays false`() {
-        assertFalse(connectionResult(connected = false, setupError = null))
-    }
-
-    @Test
-    fun `a connected attempt ignores a stale error`() {
-        assertTrue(connectionResult(connected = true, setupError = OpenIapError.BillingUnavailable()))
-    }
-
-    @Test
-    fun `Play's setup answer reaches the attempt that owns the client`() {
+    fun `Play's setup answer rejects the attempt that owns the client`() {
         val module = module()
         val client = billingClient()
         val attempt = ownedAttempt(module, client)
 
-        module.handleBillingSetupFinished(attempt, client, result(BillingResponseCode.BILLING_UNAVAILABLE))
+        module.handleBillingSetupFinished(
+            attempt,
+            client,
+            result(BillingResponseCode.BILLING_UNAVAILABLE, "no account"),
+        )
 
-        val connected = runBlocking { attempt.completion.await() }
-        assertFalse(connected)
-        assertThrows(OpenIapError.BillingUnavailable::class.java) {
-            connectionResult(connected, attempt.setupError)
+        val thrown = assertThrows(OpenIapError.BillingUnavailable::class.java) {
+            runBlocking { attempt.completion.await() }
         }
+        assertEquals("no account", thrown.debugMessage)
         assertNull(field(module, "billingClient"))
     }
 
     @Test
-    fun `a superseded attempt gets no setup error`() {
+    fun `DEVELOPER_ERROR and a superseded attempt end false without an error`() {
+        val module = module()
+        val client = billingClient()
+        val developer = ownedAttempt(module, client)
+        module.handleBillingSetupFinished(developer, client, result(BillingResponseCode.DEVELOPER_ERROR))
+        assertFalse(runBlocking { developer.completion.await() })
+
+        val superseded = ownedAttempt(module, client)
+        // endConnection ran while setup was pending.
+        setField(module, "connectionAttempt", null)
+        module.handleBillingSetupFinished(superseded, client, result(BillingResponseCode.BILLING_UNAVAILABLE))
+        assertFalse(runBlocking { superseded.completion.await() })
+    }
+
+    @Test
+    fun `a caller that joined the failed attempt rejects with its code`() {
+        assertThrows(OpenIapError.BillingUnavailable::class.java) {
+            joinThenFailSetup(config = null).getOrThrow()
+        }
+    }
+
+    @Test
+    fun `a caller that joined with another config still connects with its own`() {
+        val externalOffer = InitConnectionConfig(
+            enableBillingProgramAndroid = BillingProgramAndroid.ExternalOffer,
+        )
+        // Its own attempt then stops at the Play services check, which Robolectric lacks.
+        assertEquals(false, joinThenFailSetup(externalOffer).getOrThrow())
+    }
+
+    /** Starts initConnection while another attempt waits for setup, then fails that setup. */
+    private fun joinThenFailSetup(config: InitConnectionConfig?): Result<Boolean> = runBlocking {
         val module = module()
         val client = billingClient()
         val attempt = ownedAttempt(module, client)
-        // endConnection ran while setup was pending.
-        setField(module, "connectionAttempt", null)
-
+        val joiner = async(Dispatchers.IO) { runCatching { module.initConnection(config) } }
+        // Let the joiner reach the running attempt before setup answers.
+        delay(500)
         module.handleBillingSetupFinished(attempt, client, result(BillingResponseCode.BILLING_UNAVAILABLE))
-
-        assertFalse(runBlocking { attempt.completion.await() })
-        assertNull(attempt.setupError)
+        withTimeout(20_000) { joiner.await() }
     }
 
     private fun module(): OpenIapModule =

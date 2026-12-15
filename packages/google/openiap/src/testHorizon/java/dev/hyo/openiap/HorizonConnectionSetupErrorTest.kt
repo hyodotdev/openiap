@@ -5,7 +5,6 @@ import com.meta.horizon.billingclient.api.BillingClient.BillingResponseCode
 import com.meta.horizon.billingclient.api.BillingResult
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -32,7 +31,7 @@ class HorizonConnectionSetupErrorTest {
     }
 
     @Test
-    fun `Horizon's setup answer reaches the attempt that owns the client`() {
+    fun `Horizon's setup answer rejects the attempt that owns the client`() {
         val module = OpenIapModule(ApplicationProvider.getApplicationContext<android.content.Context>())
         val client = RecordingBillingClient()
         val attempt = OpenIapModule.ConnectionAttempt(generation = field(module, "connectionGeneration") as Long)
@@ -45,10 +44,8 @@ class HorizonConnectionSetupErrorTest {
 
         module.handleBillingSetupFinished(attempt, client, unavailable)
 
-        val connected = runBlocking { attempt.completion.await() }
-        assertFalse(connected)
         assertThrows(OpenIapError.BillingUnavailable::class.java) {
-            connectionResult(connected, attempt.setupError)
+            runBlocking { attempt.completion.await() }
         }
     }
 

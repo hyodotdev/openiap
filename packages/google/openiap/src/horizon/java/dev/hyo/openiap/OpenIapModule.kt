@@ -80,12 +80,6 @@ internal fun horizonSetupError(responseCode: Int, debugMessage: String?): OpenIa
         else -> OpenIapError.fromBillingResponseCode(responseCode, debugMessage)
     }
 
-/** A failed Horizon setup rejects initConnection with its mapped error, such as `billing-unavailable`. */
-internal fun connectionResult(connected: Boolean, setupError: OpenIapError?): Boolean {
-    if (!connected) setupError?.let { throw it }
-    return connected
-}
-
 internal fun resolveHorizonAppId(metaData: android.os.Bundle?): String? =
     metaData?.getString(HORIZON_APP_ID_META_DATA)?.takeIf { it.isNotBlank() }
 
@@ -302,10 +296,7 @@ class OpenIapModule(
     internal data class ConnectionAttempt(
         val generation: Long,
         val completion: CompletableDeferred<Boolean> = CompletableDeferred(),
-    ) {
-        /** Horizon's setup failure, so initConnection rejects with its code instead of `false`. */
-        @Volatile var setupError: OpenIapError? = null
-    }
+    )
 
     private data class ConnectionEnd(
         val client: BillingClient?,
@@ -631,10 +622,9 @@ class OpenIapModule(
             }
 
             if (!isOwner) {
-                val joined = withTimeoutOrNull(15_000) {
+                return@withContext withTimeoutOrNull(15_000) {
                     attempt.completion.await()
                 } ?: false
-                return@withContext connectionResult(joined, attempt.setupError)
             }
 
             val activityForInit = currentActivityRef?.get() ?: fallbackActivity
@@ -741,7 +731,7 @@ class OpenIapModule(
                 finishConnectionAttempt(attempt, client, false)
                 false
             } else {
-                connectionResult(connected, attempt.setupError)
+                connected
             }
         }
     }
@@ -832,8 +822,9 @@ class OpenIapModule(
             attempt.completion.complete(false)
             return
         }
-        attempt.setupError = setupError
-        attempt.completion.complete(connected)
+        // A setup failure rejects initConnection, and every caller that joined it, with its code.
+        if (setupError != null) attempt.completion.completeExceptionally(setupError)
+        else attempt.completion.complete(connected)
     }
 
     override val fetchProducts: QueryFetchProductsHandler = { params ->
