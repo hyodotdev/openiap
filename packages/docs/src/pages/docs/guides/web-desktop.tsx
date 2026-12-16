@@ -62,17 +62,17 @@ const EVIDENCE: Evidence[] = [
   {
     part: 'Hosted checkout with Stripe (experimental)',
     status:
-      'Test mode only; live keys are refused. Request and response handling has unit tests against a test double. The test-mode end-to-end suites have not been run against this version, so a full purchase, subscription, refund, or dispute through Stripe is not verified yet',
+      'Run end to end in Stripe’s sandbox on the web and in the Windows and Linux example apps: one-time purchases and subscriptions with upgrade, downgrade, and renewal; refunds and disputes on the web. Live keys are refused, so no live payment has been taken',
   },
   {
     part: 'Hosted checkout with Paddle (experimental)',
     status:
-      'Sandbox only; unit tests with a fake fetch; not yet run against Paddle’s sandbox',
+      'Run in Paddle’s sandbox on the web and in the Windows and Linux example apps: one-time purchases and subscriptions with upgrade and downgrade; cancel, renewal, and a refund on the web, with webhooks Paddle sent. Live keys are refused. Its sandbox cannot make a chargeback, so that ran with a simulated event',
   },
   {
     part: 'Microsoft Store adapter (experimental)',
     status:
-      'Builds and passes its mapping tests; nothing has run against the Store catalog, and no Store purchase has been made',
+      'Free consumables (developer-managed and Store-managed), a durable, and subscriptions bought from a hidden Store listing and read back as owned, and a subscription cancelled through Microsoft',
   },
   {
     part: 'React Native, Expo, Flutter, Godot, KMP, and MAUI SDKs',
@@ -276,9 +276,9 @@ export default function WebDesktop() {
         <a href="#install">build it from the repository</a>. Its{' '}
         <a href={`${REPO}/web/CONTRACT.md`}>HTTP contract</a> can change before
         and between alpha releases. Stripe and Paddle run in test mode only and
-        refuse live keys, and a full Stripe purchase has not been verified for
-        this version. The Microsoft Store adapter is not published either.{' '}
-        <a href="#status">What is verified</a> lists the evidence for each part.
+        refuse live keys, so no live payment has been taken. The Microsoft Store
+        adapter is not published either. <a href="#status">What is verified</a>{' '}
+        lists the evidence for each part.
       </Callout>
 
       <section>

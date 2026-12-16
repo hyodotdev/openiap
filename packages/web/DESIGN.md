@@ -71,7 +71,7 @@ Decisions behind it:
 - **`Windows` is the Microsoft Store only.** Its types hold what the Store's
   client API reports: no transaction id and no receipt, a Store ID next to the
   product ID, and a license expiry. They are shaped from the adapter in
-  `packages/win` and are not verified against a real Store purchase yet.
+  `packages/win`, whose example app has bought free add-ons from the Store.
 - **`IapStore` gains `Microsoft`, `Stripe`, and `Paddle`.** A store this
   repository ships has a case, so `store` tags `PurchaseWindows` and
   `PurchaseWeb`; any other payment provider is `unknown` with its own
@@ -103,13 +103,13 @@ React Native's Nitro bridge carries store platforms only, so its
 
 ## Phases
 
-| Phase | Work                                                           | Gate                                             | State                |
-| ----- | -------------------------------------------------------------- | ------------------------------------------------ | -------------------- |
-| 0     | Client Protocol change: the `Web` and `Windows` platform types | Public Contract Design Gate, draft PR            | done in this branch  |
-| 1     | Publish the hosted-checkout client and server as an alpha      | Phase 0 released; the release switches below     | builds and packs     |
-| 2     | Framework SDKs, starting with the Tauri plugin                 | Phase 1                                          | not started          |
-| 3     | Publish the Microsoft Store crate                              | A Store install and purchase verified on Windows | waiting on the Store |
-| 4     | IAPKit verifies and grants a checkout with no store            | IAPKit `/v1` review (`integrationId`)            | done in this branch  |
+| Phase | Work                                                           | Gate                                             | State                 |
+| ----- | -------------------------------------------------------------- | ------------------------------------------------ | --------------------- |
+| 0     | Client Protocol change: the `Web` and `Windows` platform types | Public Contract Design Gate, draft PR            | done in this branch   |
+| 1     | Publish the hosted-checkout client and server as an alpha      | Phase 0 released; the release switches below     | builds and packs      |
+| 2     | Framework SDKs, starting with the Tauri plugin                 | Phase 1                                          | not started           |
+| 3     | Publish the Microsoft Store crate                              | A Store install and purchase verified on Windows | free add-ons verified |
+| 4     | IAPKit verifies and grants a checkout with no store            | IAPKit `/v1` review (`integrationId`)            | done in this branch   |
 
 ## Release stage
 
@@ -126,21 +126,18 @@ the same provider interface as Stripe.
 It is still an alpha, not a beta, because:
 
 - the Client Protocol change is not reviewed or released;
-- a Microsoft Store purchase has not been run; only the Stripe-backed web,
-  Windows, and Linux flows have;
-- the Paddle provider has unit tests only and has not met a Paddle sandbox;
+- no live payment has been taken: Stripe and Paddle ran in their sandboxes, and
+  the Microsoft Store only with free add-ons;
 - no framework SDK uses the package yet.
 
 Beta needs all of these:
 
 1. A Client Protocol release that contains the web types.
-2. Paddle run end to end against its sandbox, or shipped marked experimental.
-3. One framework integration (phase 2).
-4. No change to [`CONTRACT.md`](CONTRACT.md) for one alpha release.
+2. One framework integration (phase 2).
+3. No change to [`CONTRACT.md`](CONTRACT.md) for one alpha release.
 
-The Microsoft Store crate stays unpublished until a Store purchase is verified
-on Windows. The repository has no crates.io release lane yet, so that needs its
-own design.
+The Microsoft Store crate stays unpublished: the repository has no crates.io
+release lane yet, so that needs its own design.
 
 ## Release switches
 
@@ -170,7 +167,6 @@ needs maintainer approval:
   registry entries; that needs Commerce store facts and a capability column
   for each.
 - Whether the desktop SDK is one Tauri plugin or per-framework packages.
-- Whether Paddle's `chargeback_warning` should revoke, as it does now.
 - IAPKit's direct checkout loses the "unverified Stripe event" signal that a
   store checkout reports as `action_required`; decide whether to surface it
   another way.
