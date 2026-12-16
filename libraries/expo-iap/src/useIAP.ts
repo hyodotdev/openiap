@@ -803,6 +803,8 @@ export function useIAP(options?: UseIAPOptions): UseIap {
           return;
         }
         setConnected(result);
+        // An overlapping attempt that failed may have removed the shared listeners.
+        if (result) registerListeners();
         if (!result) {
           ExpoIapConsole.warn(
             '[useIAP] Connection failed, cleaning up listeners...',
@@ -841,7 +843,9 @@ export function useIAP(options?: UseIAPOptions): UseIap {
     try {
       const result = await initConnection(config);
       setConnected(result);
-      if (!result) removePurchaseListeners();
+      // An overlapping attempt that failed may have removed the shared listeners.
+      if (result) registerListeners();
+      else removePurchaseListeners();
 
       return result;
     } catch (error) {

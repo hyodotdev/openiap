@@ -753,6 +753,44 @@ describe('useIAP lifecycle', () => {
     );
   });
 
+  it('keeps listening when a reconnect outlives a failed first connect', async () => {
+    let failFirst: (error: Error) => void = () => {};
+    let finishReconnect: (connected: boolean) => void = () => {};
+    jest
+      .mocked(ExpoIapModule.initConnection)
+      .mockImplementationOnce(
+        () => new Promise((_, reject) => (failFirst = reject)),
+      )
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (finishReconnect = resolve)),
+      );
+    let hook: Hook | undefined;
+    await mount(
+      <Harness
+        options={{onError: jest.fn()}}
+        onHook={(value) => (hook = value)}
+      />,
+    );
+
+    let reconnected: Promise<boolean> | undefined;
+    await React.act(async () => {
+      reconnected = hook!.reconnect();
+    });
+    // The first connect fails while the reconnect still waits, removing the shared listener.
+    await React.act(async () => {
+      failFirst(new Error('store unavailable'));
+    });
+    expect(purchaseListenerRemovals[0]).toHaveBeenCalledTimes(1);
+
+    await React.act(async () => {
+      finishReconnect(true);
+      await expect(reconnected).resolves.toBe(true);
+    });
+
+    expect(IAP.purchaseUpdatedListener).toHaveBeenCalledTimes(2);
+    expect(hook!.connected).toBe(true);
+  });
+
   it('drops the listeners it restored when a reconnect returns false', async () => {
     jest
       .mocked(ExpoIapModule.initConnection)
