@@ -11,7 +11,10 @@ import {
 } from "../src/operations";
 import { VIEW_MIME_TYPE, VIEW_SCRIPT, VIEW_URI } from "../src/views";
 
-async function connect() {
+async function connect(): Promise<{
+  client: Client;
+  close: () => Promise<void>;
+}> {
   const server = createIapKitMcpServer({ kitBaseUrl: "https://kit.test" });
   const client = new Client({ name: "test", version: "1" });
   const [serverTransport, clientTransport] =

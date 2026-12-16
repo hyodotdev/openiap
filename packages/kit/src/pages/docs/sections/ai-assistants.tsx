@@ -195,9 +195,10 @@ export default function AiAssistantsPage() {
         answer as a chart or table under the reply. Its buttons run the same
         tools the assistant would: open a user&apos;s timeline, re-sync a
         purchase from the store, resend a webhook, or preview a store sync as a
-        dry run. All but the timeline need <strong>Also allow changes</strong>{" "}
-        and your approval in the chat. Clients that cannot show these views,
-        such as Codex and Claude Code, get the same data as text.
+        dry run. All but the timeline need <strong>Also allow changes</strong>.
+        The view asks once more before a re-sync or resend; whether the chat
+        also asks first depends on the client. Clients that cannot show these
+        views, such as Codex and Claude Code, get the same data as text.
       </p>
 
       <h2 className="mt-10 text-2xl font-semibold">Use the CLI</h2>

@@ -29,7 +29,7 @@ export function toolViewMeta(
   return { ui: { resourceUri: VIEW_URI }, "ui/resourceUri": VIEW_URI };
 }
 
-export function registerViewResource(server: McpServer) {
+export function registerViewResource(server: McpServer): void {
   server.registerResource(
     "IAPKit view",
     VIEW_URI,
@@ -53,6 +53,8 @@ var root = document.getElementById("app");
 var nextId = 1;
 var pending = new Map();
 var stack = [];
+// Bumped by each new tool result; late replies from an older view are dropped.
+var generation = 0;
 
 function send(message) {
   message.jsonrpc = "2.0";
@@ -148,7 +150,10 @@ function h(tag, attrs) {
   return el;
 }
 function show(render, reset) {
-  if (reset) stack = [];
+  if (reset) {
+    stack = [];
+    generation++;
+  }
   stack.push(render);
   draw();
 }
@@ -204,7 +209,11 @@ function confirmButton(label, confirmLabel, run) {
       button.className = "";
       button.textContent = text;
     }, function (e) {
-      button.textContent = "Failed: " + e.message;
+      // Let the user retry: a declined approval or a passing error is common.
+      armed = false;
+      button.disabled = false;
+      button.className = "";
+      button.textContent = "Failed, retry " + label.toLowerCase() + ": " + e.message;
     });
   });
   return button;
@@ -228,6 +237,9 @@ function revenueView(data) {
     h("h2", { text: "Revenue " + data.range.fromDay + " to " + data.range.toDay }),
     h("p", { class: "muted", text: data.environment + " · list price before store fees" }));
   if (data.dataState !== "ready") wrap.appendChild(notice("Analytics data: " + data.dataState));
+  if (data.truncated) {
+    wrap.appendChild(notice("The range was too long to read in full: older days are missing from the totals and the chart."));
+  }
   if (currencies.length === 0) {
     wrap.appendChild(notice("No revenue in this range."));
     return wrap;
@@ -252,12 +264,16 @@ function revenueView(data) {
 function currencyPanel(data, currency) {
   var t = data.totalsByCurrency[currency];
   var trials = t.trialConversions == null ? "-" : String(t.trialConversions);
+  var coverage = t.trialSplitCoverage;
+  var trialsLabel = coverage && coverage.excludedRows > 0 && coverage.fromDay
+    ? "Trial conversions since " + coverage.fromDay
+    : "Trial conversions";
   var cards = h("div", { class: "cards" },
     card("Revenue", money(t.revenueMicros, currency)),
     card("Net of refunds", money(t.netRevenueMicros, currency)),
     card("New subscriptions", String(t.newSubs)),
     card("Renewals", String(t.renewals)),
-    card("Trial conversions", trials),
+    card(trialsLabel, trials),
     card("Refunds", String(t.refunds)));
   return h("div", null, cards, barChart(dailySeries(data, currency), currency));
 }
@@ -335,10 +351,11 @@ function issuesView(data) {
   var rows = data.issues.map(function (issue) {
     var user = issue.appUserId
       ? h("button", { class: "link", text: issue.appUserId, onclick: function () {
+          var started = generation;
           callTool("iapkit_user_timeline", { userId: issue.appUserId }).then(function (t) {
-            show(function () { return timelineView(t); });
+            if (started === generation) show(function () { return timelineView(t); });
           }, function (e) {
-            show(function () { return notice(e.message, "danger"); });
+            if (started === generation) show(function () { return notice(e.message, "danger"); });
           });
         } })
       : "-";
@@ -386,30 +403,36 @@ function productsView(data) {
 
 function previewButton(platform, label, out) {
   return h("button", { text: label, onclick: function () {
-    out.replaceChildren(notice("Starting a dry run..."));
+    // Only the latest preview may write to the shared result area.
+    var run = (out.previewRun || 0) + 1;
+    out.previewRun = run;
+    var render = function (node) {
+      if (out.previewRun === run) out.replaceChildren(node);
+    };
+    render(notice("Starting a dry run..."));
     callTool("iapkit_sync_products", { platform: platform, direction: "both", dryRun: true })
-      .then(function (job) { return pollSync(job.jobId, out, 0); })
-      .catch(function (e) { out.replaceChildren(notice(e.message, "danger")); });
+      .then(function (job) { return pollSync(job.jobId, render, 0); })
+      .catch(function (e) { render(notice(e.message, "danger")); });
   } });
 }
 
-function pollSync(jobId, out, tries) {
+function pollSync(jobId, render, tries) {
   return callTool("iapkit_sync_status", { jobId: jobId }).then(function (job) {
     if (job.status === "queued" || job.status === "running") {
-      out.replaceChildren(notice("Dry run " + job.status + ": " + job.progress.phase));
+      render(notice("Dry run " + job.status + ": " + job.progress.phase));
       if (tries >= 30) {
-        out.replaceChildren(notice("The dry run is still " + job.status + ". Ask for sync status " + jobId + " later."));
+        render(notice("The dry run is still " + job.status + ". Ask for sync status " + jobId + " later."));
         return;
       }
       return new Promise(function (resolve) { setTimeout(resolve, 2000); })
-        .then(function () { return pollSync(jobId, out, tries + 1); });
+        .then(function () { return pollSync(jobId, render, tries + 1); });
     }
     var r = job.result || { failures: [] };
     var planned = (r.plannedWrites || []).map(function (w) { return [w.productId, w.step, w.detail || ""]; });
     var failures = r.failures.map(function (f) { return [f.productId, f.reason]; });
     var manual = (r.manualActions || []).map(function (a) { return [a.productId, a.message]; });
     var truncated = r.plannedWritesTruncated || r.failuresTruncated || r.manualActionsTruncated;
-    out.replaceChildren(h("div", null,
+    render(h("div", null,
       notice("Dry run " + job.status + ": " + planned.length + " planned change(s)", job.status === "failed" ? "danger" : ""),
       job.error ? notice(job.error, "danger") : null,
       planned.length ? table(["Product", "Step", "Detail"], planned) : null,
