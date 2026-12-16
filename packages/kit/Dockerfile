@@ -58,6 +58,10 @@ ENV VITE_KIT_CONVEX_URL=${VITE_KIT_CONVEX_URL}
 # a build arg instead of committing to the repo so it rotates cleanly.
 ARG VITE_KIT_SENTRY_DSN
 ENV VITE_KIT_SENTRY_DSN=${VITE_KIT_SENTRY_DSN}
+# Optional: a self-hosted dashboard's hostnames, comma-separated, so its own
+# Sentry DSN and Mixpanel token run there.
+ARG VITE_KIT_TELEMETRY_HOSTS=
+ENV VITE_KIT_TELEMETRY_HOSTS=${VITE_KIT_TELEMETRY_HOSTS}
 # Mixpanel project token is public by design and baked into the SPA when set,
 # but pass it via BuildKit secret so Docker does not flag TOKEN-named ARG/ENV.
 # BuildKit secret values are not part of the layer cache key, so a non-secret

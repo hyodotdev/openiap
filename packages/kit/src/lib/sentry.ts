@@ -1,6 +1,7 @@
 import * as Sentry from "@sentry/react";
 
 import { applySentryEventFilters } from "./sentryFilters";
+import { isTelemetryHost } from "./telemetry-hosts";
 
 // Client-side Sentry init for the SPA. Kept separate from the server
 // init at `server/sentry.ts` — both point at distinct Sentry projects
@@ -28,13 +29,11 @@ const tracesSampleRate =
       // regardless, this only affects success-path traces.
       0.05;
 
-// Origin guard — forks self-hosting IAPKit must not ship their users'
-// errors into the OpenIAP-managed Sentry project. A fork that wants
-// its own error reporting should swap in its own VITE_KIT_SENTRY_DSN
-// AND extend this list.
-const ALLOWED_HOSTS = new Set(["kit.openiap.dev", "localhost", "127.0.0.1"]);
+// A self-hosted build reports with its own VITE_KIT_SENTRY_DSN once its host
+// is in VITE_KIT_TELEMETRY_HOSTS; see telemetry-hosts.ts.
 const onAllowedHost =
-  typeof window !== "undefined" && ALLOWED_HOSTS.has(window.location.hostname);
+  typeof window !== "undefined" &&
+  isTelemetryHost(window.location.hostname, import.meta.env);
 
 if (typeof dsn === "string" && dsn.length > 0 && onAllowedHost) {
   Sentry.init({

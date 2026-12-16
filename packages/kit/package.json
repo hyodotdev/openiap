@@ -34,7 +34,7 @@
   "dependencies": {
     "@apple/app-store-server-library": "^1.6.0",
     "@auth/core": "^0.41.3",
-    "@convex-dev/auth": "^0.0.98",
+    "@convex-dev/auth": "^0.0.100",
     "@convex-dev/migrations": "0.3.9",
     "@convex-dev/rate-limiter": "^0.4.2",
     "@hono/standard-validator": "^0.4.1",
