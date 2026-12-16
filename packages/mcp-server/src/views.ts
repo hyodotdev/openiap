@@ -55,6 +55,9 @@ var pending = new Map();
 var stack = [];
 // Bumped by each new tool result; late replies from an older view are dropped.
 var generation = 0;
+// A button calls tools with the session's own key, so a result read with an
+// explicit key or kit URL could belong to another project: show no actions.
+var actionsAllowed = true;
 
 function send(message) {
   message.jsonrpc = "2.0";
@@ -92,7 +95,10 @@ window.addEventListener("message", function (event) {
     else p.resolve(m.result);
     return;
   }
-  if (m.method === "ui/notifications/tool-result") {
+  if (m.method === "ui/notifications/tool-input") {
+    var input = (m.params && m.params.arguments) || {};
+    actionsAllowed = !input.apiKey && !input.baseUrl;
+  } else if (m.method === "ui/notifications/tool-result") {
     show(function () { return renderResult(m.params); }, true);
   } else if (m.method === "ui/notifications/host-context-changed") {
     applyContext(m.params);
@@ -194,6 +200,7 @@ function table(headers, rows) {
 }
 // A button that asks once before it runs a write.
 function confirmButton(label, confirmLabel, run) {
+  if (!actionsAllowed) return "";
   var armed = false;
   var button = h("button", { text: label });
   button.addEventListener("click", function () {
@@ -272,8 +279,9 @@ function currencyPanel(data, currency) {
   var t = data.totalsByCurrency[currency];
   var trials = t.trialConversions == null ? "-" : String(t.trialConversions);
   var coverage = t.trialSplitCoverage;
-  var trialsLabel = coverage && coverage.excludedRows > 0 && coverage.fromDay
-    ? "Trial conversions since " + coverage.fromDay
+  var trialsLabel = coverage && coverage.excludedRows > 0
+    ? "Trial conversions, subtotal of " + coverage.includedRows + " rows (" +
+      coverage.excludedRows + " without trial data)"
     : "Trial conversions";
   var cards = h("div", { class: "cards" },
     card("Revenue", money(t.revenueMicros, currency)),
@@ -290,10 +298,11 @@ function card(label, value) {
 
 // One entry per day of the range; days without rows chart as zero.
 function dailySeries(data, currency) {
+  var rows = (data.daily || []).filter(function (d) { return d.currency === currency; });
+  // A truncated read lost days; chart only what it has instead of zeros.
+  if (data.truncated) return rows;
   var byDay = {};
-  (data.daily || []).forEach(function (d) {
-    if (d.currency === currency) byDay[d.day] = d;
-  });
+  rows.forEach(function (d) { byDay[d.day] = d; });
   var days = [];
   var end = Date.parse(data.range.toDay + "T00:00:00Z");
   for (var t = Date.parse(data.range.fromDay + "T00:00:00Z"); t <= end && days.length < 366; t += 86400000) {
@@ -356,7 +365,7 @@ function timelineView(data) {
 
 function issuesView(data) {
   var rows = data.issues.map(function (issue) {
-    var user = issue.appUserId
+    var user = issue.appUserId && actionsAllowed
       ? h("button", { class: "link", text: issue.appUserId, onclick: function () {
           var started = generation;
           callTool("iapkit_user_timeline", { userId: issue.appUserId }).then(function (t) {
@@ -365,7 +374,7 @@ function issuesView(data) {
             if (started === generation) show(function () { return notice(e.message, "danger"); });
           });
         } })
-      : "-";
+      : issue.appUserId || "-";
     return [issue.cause, issue.store, issue.productId || "-", user, String(issue.count), when(issue.lastSeenAt)];
   });
   return h("section", null,
@@ -397,7 +406,7 @@ function productsView(data) {
     return [p.productId, p.platform, p.type, p.title, p.state, price];
   });
   var result = h("div");
-  var preview = h("div", { class: "tabs" },
+  var preview = !actionsAllowed ? null : h("div", { class: "tabs" },
     previewButton("IOS", "Preview App Store sync", result),
     previewButton("Android", "Preview Play sync", result));
   return h("section", null,
@@ -445,7 +454,7 @@ function pollSync(jobId, render, tries) {
       planned.length ? table(["Product", "Step", "Detail"], planned) : null,
       manual.length ? table(["Product", "Needs you to"], manual) : null,
       failures.length ? table(["Product", "Failure"], failures) : null,
-      truncated ? notice("Some lists were cut short; ask for sync status " + jobId + " for the rest.") : null));
+      truncated ? notice("Some lists were cut short, so this preview does not show the full plan.", "danger") : null));
   });
 }
 `;

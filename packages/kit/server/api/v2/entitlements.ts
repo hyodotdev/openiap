@@ -38,7 +38,8 @@ import {
 const entitlements = new Hono<{
   Variables: { apiKey: string; apiKeyHash?: string };
 }>();
-const MAX_BODY_BYTES = 16 * 1024;
+// Covers 100 product ids of 256 characters plus a description.
+const MAX_BODY_BYTES = 64 * 1024;
 
 entitlements.use(
   "*",

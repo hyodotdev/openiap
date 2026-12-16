@@ -5,6 +5,7 @@ import { assertCliScope } from "../cli/scope";
 import { resolveOperatorProject } from "../projects/helpers";
 import { MAX_ENTITLEMENT_GROUPS } from "./logic";
 import {
+  activeGrants,
   assertValidUserId,
   entitlementGroupShape,
   grantShape,
@@ -44,14 +45,24 @@ export const listPromotionalGrants = query({
     await assertCliScope(ctx, "read");
     const project = await resolveOperatorProject(ctx, args, "read");
     assertValidUserId(args.userId);
-    const grants = await ctx.db
-      .query("promotionalGrants")
-      .withIndex("by_project_and_user", (q) =>
-        q.eq("projectId", project._id).eq("userId", args.userId),
-      )
-      .order("desc")
-      .take(200);
     const now = Date.now();
+    // Every active grant, then recent history, so a grant that still gives
+    // access never falls off the list behind newer revoked ones.
+    const [active, recent] = await Promise.all([
+      activeGrants(ctx, project._id, args.userId, now),
+      ctx.db
+        .query("promotionalGrants")
+        .withIndex("by_project_and_user", (q) =>
+          q.eq("projectId", project._id).eq("userId", args.userId),
+        )
+        .order("desc")
+        .take(200),
+    ]);
+    const seen = new Set(active.map((grant) => grant._id));
+    const grants = [
+      ...active,
+      ...recent.filter((grant) => !seen.has(grant._id)),
+    ];
     return {
       userId: args.userId,
       grants: grants.map((grant) => shapeGrant(grant, now)),

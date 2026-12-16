@@ -32,7 +32,7 @@ const run = <A, R>(
   fn: { _handler: (ctx: never, args: A) => R },
   args: Record<string, unknown>,
 ) => fn._handler(ctx(), args as A);
-const code = (error: unknown) =>
+const code = (error: unknown): string | undefined =>
   (error as { data?: { code?: string } }).data?.code;
 
 async function seedSecretKey(): Promise<string> {
@@ -228,7 +228,8 @@ describe("promotional grants", () => {
         projectId: "projects_1",
         userId: "u1",
         entitlement: "pro",
-        expiresAt: i < 250 ? 1 : future,
+        // The active grants are the oldest, behind 250 newer expired ones.
+        expiresAt: i < 50 ? future : 1,
         createdAt: 1,
       });
     }
@@ -242,9 +243,31 @@ describe("promotional grants", () => {
       (error) => code(error) === "INVALID_INPUT",
     );
     const { grants } = await run(listGrants, { ...project, userId: "u1" });
+    expect(grants.filter((g) => g.active)).toHaveLength(50);
     const active = grants.find((g) => g.active);
     await run(revoke, { ...project, grantId: active?.id });
     await expect(run(grant, args)).resolves.toMatchObject({ active: true });
+  });
+
+  it("refuses a grant for a user whose erasure was requested", async () => {
+    await run(setGroup, { ...project, identifier: "pro", productIds: ["p"] });
+    await db.insert("subscriptionUserErasureJobs", {
+      projectId: "projects_1",
+      userIdHash: await sha256Hex("erased-user"),
+      status: "completed",
+      subscriptionsErased: 0,
+      commerceEventsErased: 0,
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    await expect(
+      run(grant, {
+        ...project,
+        userId: "erased-user",
+        entitlement: "pro",
+        expiresAt: Date.now() + DAY,
+      }),
+    ).rejects.toSatisfy((error) => code(error) === "NOT_FOUND");
   });
 
   it("cannot revoke another project's grant", async () => {

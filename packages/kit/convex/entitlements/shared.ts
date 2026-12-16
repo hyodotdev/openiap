@@ -1,4 +1,4 @@
-import { ConvexError, v } from "convex/values";
+import { ConvexError, v, type Infer } from "convex/values";
 
 import type { Doc } from "../_generated/dataModel";
 import type { Id } from "../_generated/dataModel";
@@ -36,7 +36,7 @@ export function shapeGroup(
     Doc<"entitlementGroups">,
     "identifier" | "productIds" | "description" | "updatedAt"
   >,
-) {
+): Infer<typeof entitlementGroupShape> {
   return {
     identifier: group.identifier,
     productIds: group.productIds,
@@ -47,7 +47,10 @@ export function shapeGroup(
   };
 }
 
-export function shapeGrant(grant: Doc<"promotionalGrants">, now: number) {
+export function shapeGrant(
+  grant: Doc<"promotionalGrants">,
+  now: number,
+): Infer<typeof grantShape> {
   return {
     id: grant._id,
     entitlement: grant.entitlement,
@@ -77,7 +80,7 @@ export async function activeGrants(
   projectId: Id<"projects">,
   userId: string,
   now: number,
-) {
+): Promise<Array<Doc<"promotionalGrants">>> {
   return await ctx.db
     .query("promotionalGrants")
     .withIndex("by_project_and_user_and_expires", (q) =>
@@ -93,7 +96,10 @@ export async function userEntitlements(
   userId: string,
   activeProductIds: ReadonlySet<string>,
   now: number,
-) {
+): Promise<{
+  entitlements: string[];
+  grants: Array<Infer<typeof grantShape>>;
+}> {
   const [groups, grants] = await Promise.all([
     ctx.db
       .query("entitlementGroups")

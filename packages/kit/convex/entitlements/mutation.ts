@@ -3,6 +3,7 @@ import { ConvexError, v } from "convex/values";
 import { mutation } from "../_generated/server";
 import { assertCliScope } from "../cli/scope";
 import { resolveOperatorProject } from "../projects/helpers";
+import { isUserErasureRequested } from "../subscriptions/erasure";
 import {
   grantActive,
   invalidInput,
@@ -134,6 +135,13 @@ export const grantEntitlement = mutation({
     const project = await resolveOperatorProject(ctx, args, "write");
     assertValidUserId(args.userId);
     assertIdentifier(args.entitlement);
+    // An erased user must not come back through a grant.
+    if (await isUserErasureRequested(ctx, project, args.userId)) {
+      throw new ConvexError({
+        code: "NOT_FOUND",
+        message: "This user was erased and cannot receive grants",
+      });
+    }
     const now = Date.now();
     if (
       !Number.isFinite(args.expiresAt) ||
