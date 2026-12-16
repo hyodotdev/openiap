@@ -389,10 +389,10 @@ export default function AnalyticsPage() {
         daily, and the MCP <code>iapkit_revenue_analytics</code> tool adds{" "}
         <code>usdEstimate</code>, the range&apos;s revenue summed in USD. A
         currency the ECB does not publish is left out and listed in{" "}
-        <code>unconvertedCurrencies</code>, so the sum is then a subtotal;
-        before the first rates are saved, <code>usdRates</code> is absent and
-        the estimate is <code>null</code>. It is an estimate at reference rates,
-        not what a store paid out.
+        <code>unconvertedCurrencies</code>, so the sum is then a subtotal. The
+        estimate is <code>null</code> when no revenue currency has a rate, and
+        before the first rates are saved, when <code>usdRates</code> is absent
+        too. It is an estimate at reference rates, not what a store paid out.
       </p>
 
       <h2 className="mt-10 text-2xl font-semibold">Limitations</h2>
