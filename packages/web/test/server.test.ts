@@ -120,12 +120,58 @@ describe("sample server edges", () => {
       expect([host, await status({ host })]).toEqual([host, 200]);
     // A tunnel keeps its own host name, or rewrites it and names the caller.
     expect(await status({ host: "shop.example" })).toBe(401);
-    expect(
-      await status({
-        host: "localhost:8787",
-        "x-forwarded-for": "203.0.113.7",
-      }),
-    ).toBe(401);
+    for (const header of [
+      "forwarded",
+      "via",
+      "x-forwarded-for",
+      "x-forwarded-host",
+      "x-real-ip",
+    ])
+      expect([
+        header,
+        await status({ host: "localhost:8787", [header]: "203.0.113.7" }),
+      ]).toEqual([header, 401]);
+  });
+
+  it("gives a tunnel a port that answers webhooks and nothing else", async () => {
+    const running = await startServer();
+    const webhooks = await listen(running.app, 0, "127.0.0.1", {
+      webhooksOnly: true,
+    });
+    try {
+      // `fetch` would resolve the dot segments itself.
+      const status = (path: string, method = "GET") =>
+        new Promise<number | undefined>((resolve, reject) => {
+          const request = httpRequest(
+            {
+              host: "127.0.0.1",
+              port: webhooks.port,
+              path,
+              method,
+              headers: ACCOUNT_A,
+            },
+            (response) => {
+              response.resume();
+              resolve(response.statusCode);
+            },
+          );
+          request.on("error", reject);
+          request.end();
+        });
+      for (const path of [
+        "/",
+        "/v1/products",
+        "/v1/entitlements",
+        "/v1/webhooks/../entitlements",
+        "/v1/webhooks/%2e%2e/entitlements",
+      ])
+        expect([path, await status(path)]).toEqual([path, 404]);
+      expect(await status("/v1/webhooks/stub", "POST")).toBe(200);
+    } finally {
+      webhooks.server.closeAllConnections();
+      webhooks.server.close();
+      await running.close();
+    }
   });
 
   it("acts for the account the app's own authenticate hook names", async () => {

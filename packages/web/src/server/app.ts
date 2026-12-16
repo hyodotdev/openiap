@@ -65,9 +65,19 @@ const ACCOUNT_PATTERN = /^[\w.-]{1,64}$/;
 /** Stripe's largest events are far below this. */
 const MAX_BODY_BYTES = 1_000_000;
 
-/** Development only: trusts the account named in `x-openiap-account` on a request made to this computer, not one a tunnel or proxy brought. A deployed server reads its own session instead. */
+/** Any of these says a tunnel or proxy brought the request. */
+const FORWARDED_HEADERS = [
+  "forwarded",
+  "via",
+  "x-forwarded-for",
+  "x-forwarded-host",
+  "x-real-ip",
+];
+
+/** Development only: trusts the account named in `x-openiap-account` on a request made to this computer. A proxy that hides itself cannot be told apart, so give it a `webhooksOnly` port. A deployed server reads its own session instead. */
 export const devAccountHeader: Authenticate = (headers) => {
-  if (headers["x-forwarded-for"] || !isLoopbackHost(headers.host)) return null;
+  if (FORWARDED_HEADERS.some((name) => headers[name])) return null;
+  if (!isLoopbackHost(headers.host)) return null;
   const accountId = headers[ACCOUNT_HEADER];
   return accountId && ACCOUNT_PATTERN.test(accountId) ? accountId : null;
 };
@@ -817,10 +827,12 @@ export async function listen(
   app: CheckoutServer,
   port: number,
   host = "127.0.0.1",
+  /** `webhooksOnly` is for a tunnel or proxy: the port answers the signed webhook routes and nothing else. */
+  { webhooksOnly = false }: { webhooksOnly?: boolean } = {},
 ): Promise<{ server: Server; port: number }> {
   let bound = port;
   const server = createServer((request, response) => {
-    void serve(app, bound, request, response);
+    void serve(app, bound, webhooksOnly, request, response);
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
@@ -836,7 +848,7 @@ export async function listen(
 const LOOPBACK_NAMES = ["localhost", "127.0.0.1", "[::1]"];
 
 /** True without a Host header too: the in-process `handle` has none, and `listen` refuses such a request itself. */
-function isLoopbackHost(host: string | undefined): boolean {
+export function isLoopbackHost(host: string | undefined): boolean {
   return (
     host === undefined ||
     LOOPBACK_NAMES.includes(host.trim().toLowerCase().replace(/:\d+$/, ""))
@@ -860,6 +872,7 @@ export function isAllowedHost(
 async function serve(
   app: CheckoutServer,
   port: number,
+  webhooksOnly: boolean,
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<void> {
@@ -881,25 +894,28 @@ async function serve(
   }
   const url = parseUrl(request.url ?? "/");
   // A DNS-rebound page reaches this port under its own host name; webhooks are signed and may come through a tunnel.
+  const webhook = url?.pathname.startsWith("/v1/webhooks/") ?? false;
   const foreignHost =
-    !url?.pathname.startsWith("/v1/webhooks/") &&
-    !isAllowedHost(headers.host, app.publicUrl, port);
-  const result = foreignHost
-    ? failure(
-        421,
-        "developer-error",
-        "the Host header does not name this server",
-      )
-    : !url
-      ? failure(400, "developer-error", "the request target is not a URL")
-      : size > MAX_BODY_BYTES
-        ? failure(413, "developer-error", "the request body is too large")
-        : await app.handle(
-            request.method ?? "GET",
-            url,
-            headers,
-            Buffer.concat(chunks).toString("utf8"),
-          );
+    !webhook && !isAllowedHost(headers.host, app.publicUrl, port);
+  const result =
+    webhooksOnly && !webhook
+      ? failure(404, "developer-error", "this port takes webhooks only")
+      : foreignHost
+        ? failure(
+            421,
+            "developer-error",
+            "the Host header does not name this server",
+          )
+        : !url
+          ? failure(400, "developer-error", "the request target is not a URL")
+          : size > MAX_BODY_BYTES
+            ? failure(413, "developer-error", "the request body is too large")
+            : await app.handle(
+                request.method ?? "GET",
+                url,
+                headers,
+                Buffer.concat(chunks).toString("utf8"),
+              );
   response.writeHead(result.status, {
     "cache-control": "no-store",
     ...result.headers,

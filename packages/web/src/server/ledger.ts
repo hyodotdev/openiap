@@ -120,7 +120,7 @@ export interface LedgerStore {
   save(state: LedgerState): void;
 }
 
-/** `ledger.json` in a directory, replaced atomically on every change. */
+/** `ledger.json` in a directory, replaced atomically on every change. On Windows a power loss may bring back the previous file, whole: use a database where that must not happen. */
 export function fileLedgerStore(dataDir: string): LedgerStore {
   mkdirSync(dataDir, { recursive: true });
   const file = path.join(dataDir, "ledger.json");
@@ -142,7 +142,7 @@ export function fileLedgerStore(dataDir: string): LedgerStore {
   };
 }
 
-/** Makes a rename survive a power loss. Windows cannot flush a directory; NTFS journals the rename. */
+/** Makes a rename survive a power loss. Node has no call that does so on Windows. */
 function syncDirectory(directory: string): void {
   if (process.platform === "win32") return;
   const handle = openSync(directory, "r");

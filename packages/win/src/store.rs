@@ -109,6 +109,7 @@ impl MicrosoftStore {
         Ok(products)
     }
 
+    /// Blocks until the sheet closes, so call it off the UI thread. Microsoft asks for `RequestPurchaseAsync` on the UI thread; with the owner window set in `new`, purchases also completed from a worker thread.
     pub fn request_purchase(&self, store_id: &str) -> PurchaseResult {
         if let Err(error) = self.require_association() {
             return PurchaseResult {

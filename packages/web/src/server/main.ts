@@ -1,6 +1,11 @@
 import path from "node:path";
 
-import { CheckoutServer, devAccountHeader, listen } from "./app.ts";
+import {
+  CheckoutServer,
+  devAccountHeader,
+  isLoopbackHost,
+  listen,
+} from "./app.ts";
 import { SAMPLE_CATALOG } from "./catalog.ts";
 import { fileLedgerStore } from "./ledger.ts";
 import {
@@ -13,9 +18,13 @@ import { loadWebAssets } from "./web-assets.ts";
 const port = Number(process.env.PORT ?? 8787);
 const publicUrl = process.env.PUBLIC_URL ?? `http://localhost:${port}`;
 const host = process.env.HOST ?? "127.0.0.1";
-// The development account header below names any account, so only this computer may reach the server.
+// The development account header below names any account, so only this computer may reach its routes.
 if (!["127.0.0.1", "localhost", "::1"].includes(host))
   throw new Error("HOST must be a loopback address: the sample has no sign-in");
+if (!isLoopbackHost(new URL(publicUrl).host))
+  throw new Error(
+    "PUBLIC_URL must be a loopback address: the sample has no sign-in. Point a tunnel for webhooks at WEBHOOK_PORT",
+  );
 const assets = loadWebAssets();
 
 // PROVIDER picks the sandbox provider, Stripe unless it says paddle; keys come from .env.local or the environment.
@@ -86,6 +95,12 @@ const app = new CheckoutServer({
   log: (line) => console.log(`[server] ${line}`),
 });
 await listen(app, port, host);
+// A tunnel or proxy gets this port, which has no account routes.
+const webhookPort = Number(process.env.WEBHOOK_PORT ?? 0);
+if (webhookPort) {
+  await listen(app, webhookPort, host, { webhooksOnly: true });
+  console.log(`[server] webhooks only on port ${webhookPort}`);
+}
 console.log(
   `[server] ${provider.storeId} checkout ready at ${publicUrl} (data: ${dataDir})`,
 );
