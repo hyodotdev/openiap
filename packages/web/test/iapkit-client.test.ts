@@ -5,6 +5,8 @@ import {
   defaultMethod,
   isMissingCommand,
   loadIapkitConfig,
+  saveMethod,
+  savedMethod,
   verifyWithIapkit,
   type IapkitEvidence,
 } from "../src/clients/web/iapkit.ts";
@@ -106,6 +108,44 @@ describe("loadIapkitConfig", () => {
     });
   });
 
+  it("stays quiet when neither the shell nor the server knows IAPKit", async () => {
+    serveIapkitJson(null);
+    const shell = fakeShell(() =>
+      Promise.reject("Command iapkit_config not found"),
+    );
+    expect(await loadIapkitConfig(shell)).toEqual({
+      config: {},
+      problem: null,
+    });
+  });
+
+  it("stays quiet when no server answers, or the Store build answers with its own page", async () => {
+    vi.stubGlobal("fetch", () => Promise.reject(new TypeError("offline")));
+    expect(await loadIapkitConfig(null)).toEqual({ config: {}, problem: null });
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(
+        new Response("<!doctype html>", {
+          headers: { "content-type": "text/html" },
+        }),
+      ),
+    );
+    expect(await loadIapkitConfig(null)).toEqual({ config: {}, problem: null });
+  });
+
+  it("reports a server that fails or answers something else than JSON", async () => {
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(new Response("{}", { status: 500 })),
+    );
+    expect(await loadIapkitConfig(null)).toEqual({
+      config: {},
+      problem: "the server's /iapkit.json: HTTP 500",
+    });
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response("{ not json")));
+    const setup = await loadIapkitConfig(null);
+    expect(setup.config).toEqual({});
+    expect(setup.problem).toMatch(/^the server's \/iapkit\.json: .*JSON/);
+  });
+
   it("refuses a secret key and reports it as the problem", async () => {
     serveIapkitJson(null);
     const shell = fakeShell(() =>
@@ -185,6 +225,28 @@ describe("verification methods", () => {
       expect(availableMethods(config)).toEqual(methods);
       expect(defaultMethod(config)).toBe(methods[0]);
     }
+  });
+
+  it("remembers the picked one while it is available", () => {
+    const storage = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => void storage.set(key, value),
+    });
+    expect(savedMethod({ apiKey: PK })).toBe("iapkit");
+    saveMethod("ignore");
+    expect(savedMethod({ apiKey: PK })).toBe("ignore");
+    saveMethod("iapkit-localhost");
+    expect(savedMethod({ apiKey: PK })).toBe("iapkit");
+  });
+
+  it("falls back to the default in a page the browser denies storage", () => {
+    const denied = (): never => {
+      throw new DOMException("denied", "SecurityError");
+    };
+    vi.stubGlobal("localStorage", { getItem: denied, setItem: denied });
+    expect(() => saveMethod("ignore")).not.toThrow();
+    expect(savedMethod({ apiKey: PK })).toBe("iapkit");
   });
 });
 

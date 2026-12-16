@@ -66,6 +66,9 @@ export class Wake {
   }
 }
 
+/** `setTimeout` fires a longer delay at once. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 /** A URL the client may hand to a browser: https, or http on a loopback host such as the sample server's own Paddle checkout page. */
@@ -187,9 +190,13 @@ export class HostedCheckoutClient {
     return attempt;
   }
 
-  getAttempt(attemptId: string): Promise<PurchaseAttempt> {
+  getAttempt(
+    attemptId: string,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<PurchaseAttempt> {
     return this.#request<PurchaseAttempt>(
       `/v1/purchase-attempts/${encodeURIComponent(attemptId)}`,
+      { signal: options.signal },
     );
   }
 
@@ -288,38 +295,51 @@ export class HostedCheckoutClient {
     await this.#options.openUrl(requireOpenableUrl(url));
   }
 
-  /** Re-queries the server with backoff until the attempt is terminal; never trusts a return URL. */
+  /**
+   * Re-queries the server with backoff until the attempt is terminal; never trusts a return URL.
+   * A failed or cancelled attempt is returned, not thrown. `timeoutMs` and `signal` also stop the request in flight:
+   * the latest attempt read is then returned, or a `network-error` thrown when there is none.
+   */
   async waitForAttempt(
     attemptId: string,
     options: WaitOptions = {},
   ): Promise<PurchaseAttempt> {
+    const { signal } = options;
     const wake = options.wake ?? new Wake();
-    const deadline = Date.now() + (options.timeoutMs ?? 5 * 60_000);
     const maxDelay = options.maxDelayMs ?? 10_000;
     let delay = options.initialDelayMs ?? 1_000;
     let last: PurchaseAttempt | null = null;
-    for (;;) {
-      try {
-        const attempt = await this.getAttempt(attemptId);
-        if (attempt.status !== last?.status) options.onUpdate?.(attempt);
-        last = attempt;
-        if (TERMINAL_STATUSES.has(attempt.status)) return attempt;
-      } catch (error) {
-        // Network and server hiccups are retried; anything else (e.g. a foreign attempt) is final.
-        const transient =
-          error instanceof PurchaseError &&
-          (error.code === "network-error" || error.code === "service-error");
-        const stopping = options.signal?.aborted || Date.now() >= deadline;
-        if (!transient || (stopping && !last)) throw error;
+    const stop = new AbortController();
+    const leave = (): void => stop.abort(signal?.reason);
+    const deadline = setTimeout(
+      () => stop.abort(new Error("the server did not answer in time")),
+      Math.min(options.timeoutMs ?? 5 * 60_000, MAX_TIMER_MS),
+    );
+    signal?.addEventListener("abort", leave);
+    if (signal?.aborted) leave();
+    try {
+      for (;;) {
+        try {
+          const attempt = await this.getAttempt(attemptId, {
+            signal: stop.signal,
+          });
+          if (attempt.status !== last?.status) options.onUpdate?.(attempt);
+          last = attempt;
+          if (TERMINAL_STATUSES.has(attempt.status)) return attempt;
+        } catch (error) {
+          // Network and server hiccups are retried; anything else (e.g. a foreign attempt) is final.
+          const transient =
+            error instanceof PurchaseError &&
+            (error.code === "network-error" || error.code === "service-error");
+          if (!transient || (stop.signal.aborted && !last)) throw error;
+        }
+        if (last && stop.signal.aborted) return last;
+        await wake.wait(delay, stop.signal);
+        delay = Math.min(delay * 2, maxDelay);
       }
-      if (last && (options.signal?.aborted || Date.now() >= deadline)) {
-        return last;
-      }
-      await wake.wait(
-        Math.min(delay, Math.max(0, deadline - Date.now())),
-        options.signal,
-      );
-      delay = Math.min(delay * 2, maxDelay);
+    } finally {
+      clearTimeout(deadline);
+      signal?.removeEventListener("abort", leave);
     }
   }
 
@@ -337,7 +357,11 @@ export class HostedCheckoutClient {
     } catch (error) {
       throw new PurchaseError("network-error", String(error));
     }
-    const body: unknown = await response.json().catch(() => null);
+    const body: unknown = await response.json().catch((error: unknown) => {
+      // Only an error answer may come without a JSON body.
+      if (response.ok) throw new PurchaseError("network-error", String(error));
+      return null;
+    });
     if (response.ok) return body as T;
     const failure = (body ?? {}) as { code?: unknown; message?: unknown };
     const message =

@@ -79,15 +79,21 @@ export async function loadIapkitConfig(
     }
   }
   let config: IapkitConfig = {};
-  try {
-    const response = await fetch("/iapkit.json");
+  const source = "the server's /iapkit.json";
+  const response = await fetch("/iapkit.json").catch(() => null);
+  // A page without the sample server has no /iapkit.json: a 404, or in the Store build Tauri's fallback to the page itself.
+  const absent =
+    !response ||
+    response.status === 404 ||
+    response.headers.get("content-type")?.startsWith("text/html");
+  if (response && !absent) {
     if (response.ok)
-      config = read(
-        (await response.json()) as IapkitConfig,
-        "the server's /iapkit.json",
-      );
-  } catch {
-    // A page without the sample server (the Store build) has no /iapkit.json.
+      try {
+        config = read((await response.json()) as IapkitConfig, source);
+      } catch (error) {
+        problems.push(`${source}: ${describe(error)}`);
+      }
+    else problems.push(`${source}: HTTP ${response.status}`);
   }
   return {
     config,
@@ -115,6 +121,30 @@ export function availableMethods(config: IapkitConfig): VerificationMethod[] {
 /** Local (IAPKit) with both values, hosted IAPKit with only the key, otherwise None. */
 export function defaultMethod(config: IapkitConfig): VerificationMethod {
   return availableMethods(config)[0];
+}
+
+const METHOD_KEY = "openiap.verificationMethod";
+
+/** The method picked on an earlier launch while it is still available, otherwise the default. */
+export function savedMethod(config: IapkitConfig): VerificationMethod {
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem(METHOD_KEY);
+  } catch {
+    // The browser denies the page storage.
+  }
+  return (
+    availableMethods(config).find((method) => method === saved) ??
+    defaultMethod(config)
+  );
+}
+
+export function saveMethod(method: VerificationMethod): void {
+  try {
+    localStorage.setItem(METHOD_KEY, method);
+  } catch {
+    // Without storage the choice lasts until the page closes.
+  }
 }
 
 /** Service tickets IAPKit issues so the Microsoft Store client can make Store ID keys for it. */

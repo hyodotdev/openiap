@@ -58,8 +58,8 @@ the server's `authenticate` hook turns those headers into an account id or
 refuses with `401`. A caller only ever reads or changes its own account: another
 account's attempt or purchase answers `404`.
 
-`devAccountHeader` trusts an `x-openiap-account` header. It is for local
-development only.
+`devAccountHeader` trusts an `x-openiap-account` header, and only on a request
+made to a loopback `Host`. It is for local development only.
 
 ## Errors
 
@@ -92,8 +92,10 @@ due, unpaid, or paused) names its state in `message` and points to the
 management page; the client shows that message as it is.
 
 The client reports a code it does not know as `service-error`, with the
-server's code at the start of the message. It raises `purchase-error` itself
-when an attempt ends `failed`.
+server's code at the start of the message. `waitForAttempt` does not throw for
+an attempt that ended `failed` or `cancelled`: it returns the attempt, so the
+caller checks `attempt.status`. The example page's adapter
+(`src/clients/web/shops.ts`) turns `failed` into `purchase-error`.
 
 Every `POST` carries `content-type: application/json`, also when it has no
 body. A browser cannot send that type from a cross-site form, so a server whose
@@ -158,7 +160,8 @@ grant and the finish finds it there and finishes it.
 - A payment that arrives for a checkout the server could not close is still
   confirmed and granted.
 - A repeated `Idempotency-Key` for the same product returns the same attempt
-  and opens no second checkout.
+  and opens no second checkout, also when the key's first request was answered
+  with an attempt that was already open.
 - An account has at most one open checkout per product, and one across all
   subscription plans. Asking again for the same product at the same price
   returns the open attempt, with `returnUrl` replaced by the new request's.
@@ -168,13 +171,14 @@ grant and the finish finds it there and finishes it.
   catalog change does not strand a checkout that is already open.
 - A refund or a dispute takes the purchase back: it leaves
   `GET /v1/purchases` and `GET /v1/entitlements`, and a refunded non-consumable
-  can be bought again. A payment taken back before the server confirmed it is
-  never granted: its attempt ends `failed`.
+  can be bought again. A payment refunded before the server confirmed it is
+  never granted: its attempt ends `failed`. A one-time payment disputed before
+  then keeps its attempt `processing`, and is granted only if the seller wins.
 - A payment the server refuses to grant (an amount, currency, or subscription
   that does not match the attempt) ends the attempt `failed`; the server logs
   `REFUND NEEDED` with the session, since the provider still holds the money.
-- An attempt whose payment is still `processing` seven days after it was
-  created ends `failed`.
+- An attempt whose payment has not settled seven days after it was created ends
+  `failed`.
 
 ## Not part of this contract
 

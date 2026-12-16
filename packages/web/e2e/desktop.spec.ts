@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
@@ -10,6 +10,12 @@ const DESKTOP = fileURLToPath(
   new URL("../src/clients/desktop/main.ts", import.meta.url),
 );
 const SERVER = "http://localhost:8789";
+
+const children = new Set<ChildProcess>();
+test.afterEach(() => {
+  for (const child of children) child.kill();
+  children.clear();
+});
 
 interface DesktopRun {
   /** The hosted checkout URL the process asked the system browser to open. */
@@ -24,6 +30,7 @@ function runDesktop(account: string, ...args: string[]): DesktopRun {
     [DESKTOP, "--server", SERVER, "--account", account, ...args],
     { stdio: ["ignore", "pipe", "pipe"] },
   );
+  children.add(child);
   let output = "";
   let opened: (url: string) => void = () => {};
   const checkoutUrl = new Promise<string>((resolve) => (opened = resolve));
@@ -35,8 +42,12 @@ function runDesktop(account: string, ...args: string[]): DesktopRun {
   child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
     output += chunk;
   });
-  const exit = new Promise<{ code: number | null; output: string }>((resolve) =>
-    child.on("exit", (code) => resolve({ code, output })),
+  const exit = new Promise<{ code: number | null; output: string }>(
+    (resolve, reject) => {
+      child.on("error", reject);
+      // "close" comes after the output ended, "exit" may come before.
+      child.on("close", (code) => resolve({ code, output }));
+    },
   );
   return { checkoutUrl, exit };
 }
@@ -48,22 +59,25 @@ test("desktop: a native process pays in the browser, wakes on the loopback retur
   const before = await runDesktop(account, "available-purchases").exit;
   expect(before.code).toBe(3);
 
-  // A 60 s first poll leaves the loopback return as the only thing that can wake the process in time.
+  // The first poll comes after the test's own timeout, so only the loopback return can wake the process.
   const buy = runDesktop(
     account,
     "purchase-flow",
     "--open",
     "print",
     "--poll",
-    "60",
+    "600",
     "--timeout",
-    "110",
+    "600",
   );
   await page.goto(await buy.checkoutUrl);
   await payWithCard(page, CARD_SUCCESS);
-  await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/return\?.*result=success/, {
-    timeout: 60_000,
-  });
+  await expect(page).toHaveURL(
+    /127\.0\.0\.1:\d+\/return\/[0-9a-f-]+\?.*result=success/,
+    {
+      timeout: 60_000,
+    },
+  );
 
   const bought = await buy.exit;
   expect(bought.output).toMatch(/return signal[\s\S]*succeeded/);
@@ -133,7 +147,9 @@ test("desktop: leaving checkout makes the process cancel the attempt at the serv
   );
   await page.goto(await buy.checkoutUrl);
   await page.locator('a[href*="result=cancel"]').first().click();
-  await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/return\?.*result=cancel/);
+  await expect(page).toHaveURL(
+    /127\.0\.0\.1:\d+\/return\/[0-9a-f-]+\?.*result=cancel/,
+  );
 
   const cancelled = await buy.exit;
   expect(cancelled.output).toMatch(/attempt pa_\w+ cancelled/);

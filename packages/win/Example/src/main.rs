@@ -109,7 +109,8 @@ pub struct StoreOwnershipDto {
 #[serde(rename_all = "camelCase")]
 pub struct StoreIdKeysDto {
     collections_key: String,
-    purchase_key: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    purchase_key: Option<String>,
 }
 
 /// IAPKit settings for purchase verification; the key is a publishable one, safe in an app.
@@ -140,6 +141,14 @@ const RETURN_WAIT: Duration = Duration::from_secs(30 * 60);
 const RETURN_PAGE: &str =
     "<!doctype html><title>Return to the app</title><p>Return to the app. You can close this tab.</p>";
 
+/// The `checkout-return` event: `return_url` tells one checkout's return from an earlier one's.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CheckoutReturn {
+    return_url: String,
+    result: &'static str,
+}
+
 /// One-shot loopback for the checkout return, at `/return/<token>`; the hit tells the page how checkout ended so it re-queries the server.
 #[tauri::command]
 fn checkout_return_url(app: AppHandle, launch: State<'_, Launch>) -> Result<String, BridgeError> {
@@ -148,13 +157,14 @@ fn checkout_return_url(app: AppHandle, launch: State<'_, Launch>) -> Result<Stri
     listener.set_nonblocking(true)?;
     let port = listener.local_addr()?.port();
     let url = format!("http://127.0.0.1:{port}{path}");
+    let return_url = url.clone();
     std::thread::spawn(move || {
         let deadline = Instant::now() + RETURN_WAIT;
         while Instant::now() < deadline {
             match listener.accept() {
                 Ok((stream, _)) => {
                     if let Some(result) = answer(stream, &path) {
-                        let _ = app.emit("checkout-return", result);
+                        let _ = app.emit("checkout-return", CheckoutReturn { return_url, result });
                         return;
                     }
                 }
@@ -165,17 +175,34 @@ fn checkout_return_url(app: AppHandle, launch: State<'_, Launch>) -> Result<Stri
     Ok(url)
 }
 
+/// A whole request head arrives within this time, or the connection is dropped.
+const HEAD_WAIT: Duration = Duration::from_secs(5);
+const MAX_HEAD: usize = 64 * 1024;
+
+/// The request up to the blank line after its headers; None for an idle, cut off or oversized one.
+fn read_head(stream: &mut TcpStream) -> Option<Vec<u8>> {
+    let deadline = Instant::now() + HEAD_WAIT;
+    let mut head = Vec::new();
+    let mut chunk = [0u8; 2048];
+    while !head.windows(4).any(|end| end == b"\r\n\r\n") {
+        let left = deadline.saturating_duration_since(Instant::now());
+        // A zero timeout is refused, so this also ends the wait at the deadline.
+        stream.set_read_timeout(Some(left)).ok()?;
+        let read = stream.read(&mut chunk).ok()?;
+        if read == 0 || head.len() + read > MAX_HEAD {
+            return None;
+        }
+        head.extend_from_slice(&chunk[..read]);
+    }
+    Some(head)
+}
+
 /// Answers one request; the checkout result only for the return path (browsers also ask for /favicon.ico).
 fn answer(mut stream: TcpStream, path: &str) -> Option<&'static str> {
     let _ = stream.set_nonblocking(false);
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
-    let mut head = [0u8; 2048];
-    let read = stream.read(&mut head).unwrap_or(0);
     // A browser's idle preconnect sends nothing; answering it would make the browser's later reuse fail.
-    if read == 0 {
-        return None;
-    }
-    let result = checkout_result(&head[..read], path);
+    let head = read_head(&mut stream)?;
+    let result = checkout_result(&head, path);
     let (status, body) = match result {
         Some(_) => ("200 OK", RETURN_PAGE),
         None => ("404 Not Found", ""),
@@ -303,12 +330,12 @@ async fn store_app_license(window: WebviewWindow) -> Result<String, BridgeError>
     store::app_license(window).await
 }
 
-/// Keys for the signed-in Store account from IAPKit's service tickets, so IAPKit can read its purchases.
+/// Keys for the signed-in Store account from IAPKit's service tickets, so IAPKit can read its purchases; `purchase_ticket` only for a subscription.
 #[tauri::command]
 async fn store_id_keys(
     window: WebviewWindow,
     collections_ticket: String,
-    purchase_ticket: String,
+    purchase_ticket: Option<String>,
 ) -> Result<StoreIdKeysDto, BridgeError> {
     store::id_keys(window, collections_ticket, purchase_ticket).await
 }
@@ -556,6 +583,60 @@ mod tests {
         assert_eq!(token.len(), 32);
         assert!(token.bytes().all(|byte| byte.is_ascii_hexdigit()));
         assert_ne!(token, random_token());
+    }
+
+    /// What `answer` returns and sends back for a request written in these parts.
+    fn answered(parts: &[&str], path: &str) -> (Option<&'static str>, String) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (stream, _) = listener.accept().unwrap();
+        std::thread::scope(|scope| {
+            let server = scope.spawn(move || answer(stream, path));
+            for part in parts {
+                client.write_all(part.as_bytes()).unwrap();
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            client.shutdown(std::net::Shutdown::Write).unwrap();
+            let mut response = String::new();
+            let _ = client.read_to_string(&mut response);
+            (server.join().unwrap(), response)
+        })
+    }
+
+    #[test]
+    fn a_request_is_answered_once_its_head_is_complete() {
+        let (result, response) = answered(
+            &[
+                "GET /return/a?res",
+                "ult=cancel HTTP/1.1\r\nHost: x\r\n",
+                "\r\n",
+            ],
+            "/return/a",
+        );
+        assert_eq!(result, Some("cancel"));
+        assert!(response.starts_with("HTTP/1.1 200 OK\r\n"), "{response}");
+        let (result, response) = answered(&["GET /favicon.ico HTTP/1.1\r\n\r\n"], "/return/a");
+        assert_eq!(result, None);
+        assert!(response.starts_with("HTTP/1.1 404 "), "{response}");
+        // An idle preconnect and a cut-off request get no answer.
+        for parts in [&[][..], &["GET /return/a?result=can"]] {
+            assert_eq!(answered(parts, "/return/a"), (None, String::new()));
+        }
+    }
+
+    #[test]
+    fn the_checkout_return_names_its_url() {
+        let event = CheckoutReturn {
+            return_url: "http://127.0.0.1:5000/return/a".into(),
+            result: "cancel",
+        };
+        assert_eq!(
+            serde_json::to_value(event).unwrap(),
+            serde_json::json!({
+                "returnUrl": "http://127.0.0.1:5000/return/a",
+                "result": "cancel"
+            })
+        );
     }
 
     #[test]

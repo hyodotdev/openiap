@@ -1,6 +1,6 @@
 //! `Windows.Services.Store` calls behind one narrow type; everything else is Store-independent.
 
-use windows::core::{Interface, Result as WinResult, GUID, HSTRING};
+use windows::core::{Interface, Result as WinResult, RuntimeType, GUID, HSTRING};
 use windows::Services::Store::{StoreContext, StoreProduct};
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND};
 use windows::Win32::Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY};
@@ -8,7 +8,7 @@ use windows::Win32::System::Console::GetConsoleWindow;
 use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 use windows::Win32::UI::Shell::IInitializeWithWindow;
 use windows::Win32::UI::WindowsAndMessaging::{GetAncestor, IsWindow, GA_ROOT};
-use windows_collections::IIterable;
+use windows_collections::{IIterable, IIterator};
 
 use crate::mapping::{
     expiry_ms, map_balance, map_consumable_manager, map_fulfillment, map_hresult, map_kind,
@@ -34,7 +34,8 @@ pub struct MicrosoftStore {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoreIdKeys {
     pub collections_key: String,
-    pub purchase_key: String,
+    /// Only subscriptions need it; None when no purchase ticket was given.
+    pub purchase_key: Option<String>,
 }
 
 impl MicrosoftStore {
@@ -101,7 +102,8 @@ impl MicrosoftStore {
             .map_err(winrt_error)?;
         check(result.ExtendedError().map_err(winrt_error)?.0)?;
         let mut products = Vec::new();
-        for pair in result.Products().map_err(winrt_error)? {
+        let found = result.Products().and_then(|found| drain(found.First()?));
+        for pair in found.map_err(winrt_error)? {
             products.push(product_of(&pair.Value().map_err(winrt_error)?).map_err(winrt_error)?);
         }
         Ok(products)
@@ -164,7 +166,8 @@ impl MicrosoftStore {
             .map_err(winrt_error)?;
         check(result.ExtendedError().map_err(winrt_error)?.0)?;
         let mut unfulfilled = Vec::new();
-        for pair in result.Products().map_err(winrt_error)? {
+        let owned = result.Products().and_then(|owned| drain(owned.First()?));
+        for pair in owned.map_err(winrt_error)? {
             let product = pair.Value().map_err(winrt_error)?;
             let store_id = product.StoreId().map_err(winrt_error)?;
             let kind = product.ProductKind().map_err(winrt_error)?.to_string();
@@ -207,7 +210,10 @@ impl MicrosoftStore {
             .and_then(|operation| operation.join())
             .map_err(winrt_error)?;
         let mut owned = Vec::new();
-        for pair in license.AddOnLicenses().map_err(winrt_error)? {
+        let licenses = license
+            .AddOnLicenses()
+            .and_then(|licenses| drain(licenses.First()?));
+        for pair in licenses.map_err(winrt_error)? {
             let add_on = pair.Value().map_err(winrt_error)?;
             owned.push(StoreOwnership {
                 product_id: add_on.InAppOfferToken().map_err(winrt_error)?.to_string(),
@@ -220,14 +226,17 @@ impl MicrosoftStore {
     }
 
     /// Store ID keys for a verification service such as IAPKit, from the Azure AD tickets it issued; each lasts 90 days.
+    /// Pass the purchase ticket only for a subscription: the collections key alone proves any other add-on.
     pub fn store_id_keys(
         &self,
         collections_ticket: &str,
-        purchase_ticket: &str,
+        purchase_ticket: Option<&str>,
         publisher_user_id: &str,
     ) -> Result<StoreIdKeys, PurchaseError> {
         let collections_ticket = require_text("collections_ticket", collections_ticket)?;
-        let purchase_ticket = require_text("purchase_ticket", purchase_ticket)?;
+        let purchase_ticket = purchase_ticket
+            .map(|ticket| require_text("purchase_ticket", ticket))
+            .transpose()?;
         let user = publisher_user(publisher_user_id)?;
         if !has_package_identity() {
             return Err(developer_error(UNPACKAGED));
@@ -237,22 +246,17 @@ impl MicrosoftStore {
             .context
             .GetCustomerCollectionsIdAsync(&HSTRING::from(collections_ticket), &user)
             .and_then(|operation| operation.join())
-            .map_err(winrt_error)?
-            .to_string();
-        let purchase_key = self
-            .context
-            .GetCustomerPurchaseIdAsync(&HSTRING::from(purchase_ticket), &user)
-            .and_then(|operation| operation.join())
-            .map_err(winrt_error)?
-            .to_string();
-        // The Store answers an empty key when no Microsoft account is signed in.
-        if collections_key.is_empty() || purchase_key.is_empty() {
-            return Err(PurchaseError {
-                code: ErrorCode::ServiceError,
-                message: "the Store issued no Store ID key; sign in to the Microsoft Store".into(),
-                hresult: None,
-            });
-        }
+            .map_err(winrt_error)
+            .and_then(issued_key)?;
+        let purchase_key = purchase_ticket
+            .map(|ticket| {
+                self.context
+                    .GetCustomerPurchaseIdAsync(&HSTRING::from(ticket), &user)
+                    .and_then(|operation| operation.join())
+                    .map_err(winrt_error)
+                    .and_then(issued_key)
+            })
+            .transpose()?;
         Ok(StoreIdKeys {
             collections_key,
             purchase_key,
@@ -285,10 +289,33 @@ impl MicrosoftStore {
 const UNPACKAGED: &str =
     "this process has no package identity; Store licenses need the Store-installed MSIX package";
 
+/// Every item, or the Store's error: the projection's own `for` loop ends quietly when a step fails.
+fn drain<T: RuntimeType + 'static>(items: IIterator<T>) -> WinResult<Vec<T>> {
+    let mut all = Vec::new();
+    let mut more = items.HasCurrent()?;
+    while more {
+        all.push(items.Current()?);
+        more = items.MoveNext()?;
+    }
+    Ok(all)
+}
+
+/// The Store answers an empty key when no Microsoft account is signed in.
+fn issued_key(key: HSTRING) -> Result<String, PurchaseError> {
+    if key.is_empty() {
+        return Err(PurchaseError {
+            code: ErrorCode::ServiceError,
+            message: "the Store issued no Store ID key; sign in to the Microsoft Store".into(),
+            hresult: None,
+        });
+    }
+    Ok(key.to_string())
+}
+
 fn product_of(product: &StoreProduct) -> WinResult<Product> {
     let price = product.Price()?;
     let mut period = None;
-    for sku in product.Skus()? {
+    for sku in drain(product.Skus()?.First()?)? {
         if sku.IsSubscription()? {
             let info = sku.SubscriptionInfo()?;
             period = Some(map_period(
@@ -394,6 +421,46 @@ pub fn is_elevated() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use windows::core::{implement, Error, HRESULT};
+    use windows_collections::IIterator_Impl;
+
+    /// Yields one item, then fails the way a dropped Store connection does.
+    #[implement(IIterator<i32>)]
+    struct Failing;
+
+    impl IIterator_Impl<i32> for Failing_Impl {
+        fn Current(&self) -> WinResult<i32> {
+            Ok(1)
+        }
+        fn HasCurrent(&self) -> WinResult<bool> {
+            Ok(true)
+        }
+        fn MoveNext(&self) -> WinResult<bool> {
+            Err(Error::from_hresult(HRESULT(0x8007_2EE7_u32 as i32)))
+        }
+        fn GetMany(&self, _: &mut [i32]) -> WinResult<u32> {
+            Ok(0)
+        }
+    }
+
+    #[test]
+    fn a_failed_enumeration_is_an_error_not_a_shorter_list() {
+        for items in [vec![], vec![1], vec![1, 2, 3]] {
+            let listed = IIterable::<i32>::from(items.clone()).First().unwrap();
+            assert_eq!(drain(listed).unwrap(), items);
+        }
+        let error = drain(IIterator::<i32>::from(Failing)).unwrap_err();
+        assert_eq!(winrt_error(error).code, ErrorCode::NetworkError);
+    }
+
+    #[test]
+    fn an_empty_store_id_key_is_a_service_error() {
+        assert_eq!(issued_key(HSTRING::from("key")).unwrap(), "key");
+        assert_eq!(
+            issued_key(HSTRING::new()).unwrap_err().code,
+            ErrorCode::ServiceError
+        );
+    }
 
     #[test]
     fn an_empty_publisher_user_id_is_a_developer_error() {

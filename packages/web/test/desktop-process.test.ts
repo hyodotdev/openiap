@@ -1,39 +1,56 @@
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
+import { createServer, type RequestListener } from "node:http";
+import type { AddressInfo } from "node:net";
+import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
 import { afterEach, expect, it } from "vitest";
 
-import { PRODUCT, sessionOf, startServer, type Running } from "./harness.ts";
+import { SAMPLE_CATALOG } from "../src/server/catalog.ts";
+import { toCheckoutProduct } from "../src/server/wire.ts";
+import {
+  MONTHLY,
+  PRODUCT,
+  sessionOf,
+  startServer,
+  type Running,
+} from "./harness.ts";
 
 const DESKTOP = fileURLToPath(
   new URL("../src/clients/desktop/main.ts", import.meta.url),
 );
 
-let running: Running | undefined;
+let running: { close: () => Promise<void> } | undefined;
+const children = new Set<ChildProcess>();
 afterEach(async () => {
+  for (const child of children) child.kill();
+  children.clear();
   await running?.close();
   running = undefined;
 });
 
-/** Runs the desktop sample as its own OS process; `onLine` sees each stdout line. */
+/** Runs the desktop sample as its own OS process; `onLine` sees each stdout line, and its failure ends the run. */
 function runDesktop(
   args: string[],
-  onLine: (line: string) => void = () => {},
+  onLine: (line: string) => void | Promise<void> = () => {},
 ): Promise<{ code: number | null; output: string }> {
   const child = spawn(process.execPath, [DESKTOP, ...args], {
     stdio: ["ignore", "pipe", "pipe"],
   });
+  children.add(child);
   let output = "";
-  child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
-    output += chunk;
-    chunk.split("\n").filter(Boolean).forEach(onLine);
-  });
   child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
     output += chunk;
   });
-  return new Promise((resolve) =>
-    child.on("exit", (code) => resolve({ code, output })),
-  );
+  return new Promise((resolve, reject) => {
+    createInterface({ input: child.stdout }).on("line", (line) => {
+      output += `${line}\n`;
+      Promise.resolve(onLine(line)).catch(reject);
+    });
+    child.on("error", reject);
+    // "close" comes after the output ended, "exit" may come before.
+    child.on("close", (code) => resolve({ code, output }));
+  });
 }
 
 /** Runs purchase-flow until its first poll, then sends the browser's return through the server to the app's loopback. */
@@ -44,9 +61,8 @@ async function buyAndReturn(
   beforeReturn: (attemptId: string) => void = () => {},
 ): Promise<{ code: number | null; output: string }> {
   let attemptLines = 0;
-  let returned: Promise<void> | undefined;
   // A 60 s first poll leaves the loopback return as the only thing that can wake the client in time.
-  const buy = await runDesktop(
+  return runDesktop(
     [
       ...common,
       "purchase-flow",
@@ -57,34 +73,65 @@ async function buyAndReturn(
       "--timeout",
       "120",
     ],
-    (line) => {
+    async (line) => {
       const attemptId = line.match(/ attempt (pa_\w+)/)?.[1];
       // The second attempt line is the first poll's result; the client now sleeps until woken.
-      if (attemptId && ++attemptLines === 2) {
-        returned = (async () => {
-          beforeReturn(attemptId);
-          const toApp = await fetch(
-            `${server.url}/checkout/return?attempt=${attemptId}&result=${result}`,
-            { redirect: "manual" },
-          );
-          await fetch(toApp.headers.get("location") ?? "");
-        })();
-      }
+      if (!attemptId || ++attemptLines !== 2) return;
+      beforeReturn(attemptId);
+      const toApp = await fetch(
+        `${server.url}/checkout/return?attempt=${attemptId}&result=${result}`,
+        { redirect: "manual" },
+      );
+      expect(toApp.status).toBe(303);
+      const location = toApp.headers.get("location") ?? "";
+      expect(location).toMatch(
+        /^http:\/\/127\.0\.0\.1:\d+\/return\/[0-9a-f-]{36}\?/,
+      );
+      // Only the path this checkout gave out ends it.
+      const stray = new URL(location);
+      stray.pathname = "/return";
+      stray.searchParams.set("result", "cancel");
+      expect((await fetch(stray)).status).toBe(404);
+      expect((await fetch(location)).status).toBe(200);
     },
   );
-  await returned;
-  return buy;
 }
 
 /** The desktop sample returns to its own loopback listener, so the server has to allow that. */
 async function start(): Promise<{ server: Running; common: string[] }> {
-  running = await startServer(undefined, undefined, {
+  const server = await startServer(undefined, undefined, {
     allowLoopbackReturn: true,
   });
+  running = server;
   return {
-    server: running,
-    common: ["--server", running.url, "--account", "desktop-a"],
+    server,
+    common: ["--server", server.url, "--account", "desktop-a"],
   };
+}
+
+/** A stand-in for the sample server that serves the catalog and leaves the rest to `handle`. */
+async function startFake(handle: RequestListener): Promise<string> {
+  const server = createServer((request, response) => {
+    if (request.url !== "/v1/products") return handle(request, response);
+    response.end(
+      JSON.stringify({
+        storeId: "stripe",
+        products: SAMPLE_CATALOG.map((product) => toCheckoutProduct(product)),
+        sandboxRenewal: false,
+      }),
+    );
+  });
+  await new Promise<void>((resolve) =>
+    server.listen(0, "127.0.0.1", () => resolve()),
+  );
+  running = {
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.closeAllConnections();
+        server.close(() => resolve());
+      }),
+  };
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }
 
 it("buys from a desktop process, wakes on the return signal, and a restarted process re-reads the grant", async () => {
@@ -100,6 +147,110 @@ it("buys from a desktop process, wakes on the return signal, and a restarted pro
   expect(restarted.output).toContain(`entitlements: ${PRODUCT.id}`);
   expect(restarted.output).toMatch(/purchase pa_\w+ .* finished=true/);
   expect(restarted.code).toBe(0);
+}, 30_000);
+
+it("sends the cancel request when the buyer leaves before the first poll is answered", async () => {
+  const attempt = {
+    id: "pa_1",
+    productId: PRODUCT.id,
+    status: "pending",
+    checkoutUrl: "https://checkout.example/pay",
+  };
+  const requests: string[] = [];
+  const url = await startFake(async (request, response) => {
+    const call = `${request.method} ${request.url}`;
+    requests.push(call);
+    if (call === "POST /v1/purchase-attempts/pa_1/cancel")
+      response.end(JSON.stringify({ ...attempt, status: "cancelled" }));
+    if (call === "POST /v1/purchase-attempts") {
+      let body = "";
+      for await (const chunk of request) body += chunk;
+      response.end(JSON.stringify(attempt));
+      const { returnUrl } = JSON.parse(body) as { returnUrl: string };
+      await fetch(`${returnUrl}?attempt=pa_1&result=cancel`);
+    }
+    // The poll of the attempt is never answered.
+  });
+  const buy = await runDesktop([
+    "--server",
+    url,
+    "purchase-flow",
+    "--open",
+    "print",
+  ]);
+
+  expect(requests.at(-1)).toBe("POST /v1/purchase-attempts/pa_1/cancel");
+  expect(buy.output).toContain("attempt pa_1 cancelled");
+  expect(buy.code).toBe(2);
+}, 30_000);
+
+it("refuses a wait that could never end", async () => {
+  // No server: the options are checked before anything is requested.
+  for (const [name, value] of [
+    ["--timeout", "soon"],
+    ["--timeout", "0"],
+    ["--poll", "-1"],
+    ["--poll", "Infinity"],
+    ["--timeout", "2147484"],
+  ] as const) {
+    const run = await runDesktop([
+      "--server",
+      "http://127.0.0.1:9",
+      "purchase-flow",
+      `${name}=${value}`,
+    ]);
+    expect(run.output).toContain(`${name} must be a positive number`);
+    expect(run.code).toBe(64);
+  }
+}, 30_000);
+
+it("refuses a subscription action it does not have and a one-time product to subscribe to", async () => {
+  const { common } = await start();
+  const inherited = await runDesktop([
+    ...common,
+    "subscription-flow",
+    "constructor",
+  ]);
+  expect(inherited.output).toContain("subscription-flow status|subscribe|");
+  expect(inherited.code).toBe(64);
+
+  const oneTime = await runDesktop([
+    ...common,
+    "subscription-flow",
+    "subscribe",
+    "--product",
+    PRODUCT.id,
+  ]);
+  expect(oneTime.output).toContain("is not a subscription; use purchase-flow");
+  expect(oneTime.code).toBe(64);
+
+  const subscription = await runDesktop([
+    ...common,
+    "purchase-flow",
+    "--product",
+    MONTHLY.id,
+  ]);
+  expect(subscription.code).toBe(64);
+}, 30_000);
+
+it("lists a purchase whose product left the catalog", async () => {
+  const answers: Record<string, unknown> = {
+    "/v1/entitlements": {
+      userId: "dev-account",
+      productIds: ["retired"],
+      subscriptions: [],
+    },
+    "/v1/purchases": [
+      { id: "pa_1", productId: "retired", isFinishedWeb: true },
+    ],
+    "/v1/subscriptions": [],
+  };
+  const url = await startFake((request, response) =>
+    response.end(JSON.stringify(answers[request.url ?? ""] ?? null)),
+  );
+  const run = await runDesktop(["--server", url, "available-purchases"]);
+  expect(run.output).toContain("purchase pa_1 retired unknown finished=true");
+  expect(run.code).toBe(3);
 }, 30_000);
 
 it("cancels the attempt at the server when the buyer leaves checkout, instead of waiting out the timeout", async () => {

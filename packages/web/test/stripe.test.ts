@@ -128,6 +128,18 @@ describe("StripeCheckoutProvider", () => {
     );
   });
 
+  it("refuses a catalog in which two ids map to one Stripe product", () => {
+    const catalog = ["app.gold", "app_gold"].map((id) => ({ ...PRODUCT, id }));
+    expect(
+      () =>
+        new StripeCheckoutProvider({
+          secretKey: KEY,
+          webhookSecret: WHSEC,
+          catalog,
+        }),
+    ).toThrow(/app\.gold and app_gold/);
+  });
+
   it("creates a payment-mode session bound to the attempt, account, and product", async () => {
     const calls: Call[] = [];
     const stripe = stripeWith(
@@ -371,6 +383,68 @@ describe("StripeCheckoutProvider", () => {
     expect(phases?.form).not.toHaveProperty("phases[1][iterations]");
   });
 
+  it("replaces a scheduled change in its own schedule, and drops it only after an upgrade went through", async () => {
+    const scheduled = (product: typeof MONTHLY) =>
+      subscriptionObject({
+        items: {
+          data: [
+            {
+              id: "si_1",
+              price: { id: "price_now", product: stripeProductId(product.id) },
+            },
+          ],
+        },
+        schedule: {
+          id: "sub_sched_1",
+          status: "active",
+          current_phase: { start_date: 10, end_date: 20 },
+          phases: [
+            { start_date: 1, end_date: 10, items: [] },
+            { start_date: 10, end_date: 20, items: [] },
+            { start_date: 20, end_date: null, items: [] },
+          ],
+        },
+      });
+    const posts = (calls: Call[]) =>
+      calls
+        .filter((call) => call.method === "POST")
+        .map((call) => call.url.replace("https://api.stripe.com/v1", ""));
+
+    const replaced: Call[] = [];
+    await stripeWith(() => scheduled(YEARLY), replaced).changeSubscription(
+      "sub_1",
+      MONTHLY,
+      "renewal",
+    );
+    expect(posts(replaced)).toEqual(["/subscription_schedules/sub_sched_1"]);
+    expect(replaced.at(-1)?.form).toMatchObject({
+      "phases[0][start_date]": "10",
+      "phases[0][end_date]": "20",
+      "phases[1][items][0][price_data][product]": stripeProductId(MONTHLY.id),
+    });
+
+    const upgraded: Call[] = [];
+    await stripeWith(() => scheduled(MONTHLY), upgraded).changeSubscription(
+      "sub_1",
+      YEARLY,
+      "now",
+    );
+    expect(posts(upgraded)).toEqual([
+      "/subscriptions/sub_1",
+      "/subscription_schedules/sub_sched_1/release",
+    ]);
+
+    const dropped: Call[] = [];
+    await stripeWith(() => scheduled(YEARLY), dropped).changeSubscription(
+      "sub_1",
+      YEARLY,
+      "renewal",
+    );
+    expect(posts(dropped)).toEqual([
+      "/subscription_schedules/sub_sched_1/release",
+    ]);
+  });
+
   it("renews now by ending the period, switching to the scheduled plan, and collecting the renewal invoice", async () => {
     const future = Math.floor(Date.now() / 1000) + 86_400;
     const scheduled = subscriptionObject({
@@ -393,6 +467,7 @@ describe("StripeCheckoutProvider", () => {
       },
     });
     const calls: Call[] = [];
+    let polls = 0;
     const renewing = new StripeCheckoutProvider({
       secretKey: KEY,
       webhookSecret: WHSEC,
@@ -409,13 +484,16 @@ describe("StripeCheckoutProvider", () => {
             new URLSearchParams(String(init.body ?? "")),
           ),
         });
-        const body = url.includes("expand[]=latest_invoice")
+        const polled = url.includes("expand[]=latest_invoice");
+        if (polled) polls += 1;
+        const body = polled
           ? subscriptionObject({
               latest_invoice: {
-                id: "in_cycle",
+                // The first read still shows the previous period's invoice.
+                id: polls === 1 ? "in_old" : "in_cycle",
                 status: "draft",
                 billing_reason: "subscription_cycle",
-                created: future,
+                created: polls === 1 ? 1 : future,
               },
             })
           : url.includes("/invoices/")
@@ -437,13 +515,12 @@ describe("StripeCheckoutProvider", () => {
       "metadata[productId]": YEARLY.id,
     });
     expect(Number(update?.form.trial_end)).toBeGreaterThan(Date.now() / 1000);
-    expect(calls.map((c) => `${c.method} ${c.url.split("?")[0]}`)).toEqual(
-      expect.arrayContaining([
-        "POST https://api.stripe.com/v1/subscription_schedules/sub_sched_1/release",
-        "POST https://api.stripe.com/v1/invoices/in_cycle/finalize",
-        "POST https://api.stripe.com/v1/invoices/in_cycle/pay",
-      ]),
-    );
+    expect(calls.filter((c) => c.method === "POST").map((c) => c.url)).toEqual([
+      "https://api.stripe.com/v1/subscription_schedules/sub_sched_1/release",
+      "https://api.stripe.com/v1/subscriptions/sub_1",
+      "https://api.stripe.com/v1/invoices/in_cycle/finalize",
+      "https://api.stripe.com/v1/invoices/in_cycle/pay",
+    ]);
   });
 
   it("verifies Stripe-Signature and returns only the event and the id to re-read", () => {
@@ -566,7 +643,12 @@ describe("StripeCheckoutProvider", () => {
 });
 
 describe("StripeCheckoutProvider reversals", () => {
-  const intent = (charge: { refunded: boolean; disputed: boolean }) => ({
+  const intent = (charge: {
+    refunded: boolean;
+    disputed: boolean;
+    amount?: number;
+    amount_refunded?: number;
+  }) => ({
     id: "pi_1",
     livemode: false,
     latest_charge: charge,
@@ -605,12 +687,19 @@ describe("StripeCheckoutProvider reversals", () => {
   });
 
   it("reports no reversal for a partial refund or a settled charge", async () => {
-    const stripe = routed({
-      "/payment_intents/pi_1": intent({ refunded: false, disputed: false }),
-      "/invoice_payments": { data: [] },
-      "/checkout/sessions": { data: [{ id: "cs_test_1" }] },
-    });
-    expect((await stripe.retrievePayment("pi_1")).reversal).toBe("none");
+    for (const amount_refunded of [100, 0]) {
+      const stripe = routed({
+        "/payment_intents/pi_1": intent({
+          refunded: false,
+          disputed: false,
+          amount: 499,
+          amount_refunded,
+        }),
+        "/invoice_payments": { data: [] },
+        "/checkout/sessions": { data: [{ id: "cs_test_1" }] },
+      });
+      expect((await stripe.retrievePayment("pi_1")).reversal).toBe("none");
+    }
   });
 
   it("refuses a live-mode payment", async () => {

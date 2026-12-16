@@ -208,11 +208,12 @@ describe("FulfillmentLog", () => {
     const newId = ids();
     const log = new FulfillmentLog(storage, newId);
     const trackingId = log.forNewPurchase("9STORE");
-    expect(log.send("9STORE", trackingId)).toBe(false);
-    // A restarted app finds the same id for the unfulfilled consumable, and knows it was sent.
+    log.send("9STORE", trackingId);
+    // A restarted app finds the same id for the unfulfilled consumable.
     const restarted = new FulfillmentLog(storage, newId);
     expect(restarted.forUnfulfilled("9STORE")).toBe(trackingId);
-    expect(restarted.send("9STORE", trackingId)).toBe(true);
+    restarted.send("9STORE", trackingId);
+    expect(restarted.forUnfulfilled("9STORE")).toBe(trackingId);
     restarted.done("9STORE");
     expect(restarted.forUnfulfilled("9STORE")).toBe("id-2");
   });

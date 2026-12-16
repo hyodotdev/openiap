@@ -159,7 +159,10 @@ describe("Paddle signature", () => {
   const now = 1_800_000_000;
   it("signs ts:body and accepts it inside the tolerance", () => {
     const header = paddleSignature.sign("s", "{}", now);
-    expect(header).toMatch(/^ts=1800000000;h1=[0-9a-f]{64}$/);
+    // HMAC-SHA256 of `1800000000:{}` with key `s`, computed outside this package.
+    expect(header).toBe(
+      "ts=1800000000;h1=d46c0bf1cb6911b0a7d89d4ee64bbb5051df87dd901ffa54b5b87e16777fe3b9",
+    );
     expect(paddleSignature.isValid(header, "{}", "s", now + 299)).toBe(true);
   });
   it("accepts a second h1 while a secret rotates", () => {
@@ -363,6 +366,17 @@ describe("PaddleCheckoutProvider", () => {
       }),
     ).retrieveSession("txn_1");
     expect(doubled).toMatchObject({ productId: null, amountMinor: 998 });
+    const heldByBuyer = await paddleWith(() =>
+      transactionObject({
+        custom_data: {
+          attemptId: "pa_1",
+          accountId: "account-a",
+          productId: PRODUCT.id,
+          heldUntil: "2099-01-01T00:00:00Z",
+        },
+      }),
+    ).retrieveSession("txn_1");
+    expect(heldByBuyer.productId).toBeNull();
     const foreign = await paddleWith(() =>
       transactionObject({ custom_data: null }),
     ).retrieveSession("txn_1");
@@ -583,7 +597,7 @@ describe("PaddleCheckoutProvider", () => {
       custom_data: {
         productId: YEARLY.id,
         heldProductId: null,
-        heldUntil: null,
+        heldUntil: PERIOD_END,
       },
       items: [{ price: { custom_data: { productId: YEARLY.id } } }],
     });
@@ -614,6 +628,74 @@ describe("PaddleCheckoutProvider", () => {
         [{ price: { custom_data: { productId: MONTHLY.id } } }],
       ],
     ]);
+  });
+
+  it("puts the paid-through date back on a retry when the second update failed, without changing the plan again", async () => {
+    const RESTARTED = new Date(Date.now() + 30 * 86_400_000).toISOString();
+    /** Paddle restarts the period for a new interval, and refuses the next `failures` updates that carry only a date. */
+    const paddleThatMoves = (subscription: Record<string, unknown>) => {
+      const state = { subscription, failures: 1 };
+      const calls: Call[] = [];
+      const provider = new PaddleCheckoutProvider({
+        ...options,
+        fetch: async (input, init = {}) => {
+          const body = init.body
+            ? (JSON.parse(String(init.body)) as Record<string, unknown>)
+            : null;
+          const method = init.method ?? "GET";
+          calls.push({ method, url: String(input), headers: {}, body });
+          if (method === "PATCH" && body) {
+            if (!body.items && state.failures > 0) {
+              state.failures -= 1;
+              return new Response("{}", { status: 503 });
+            }
+            const date = body.items ? RESTARTED : String(body.next_billed_at);
+            state.subscription = {
+              ...state.subscription,
+              ...(body.items
+                ? { items: body.items, custom_data: body.custom_data }
+                : {}),
+              next_billed_at: date,
+              current_billing_period: {
+                starts_at: "2026-11-01T00:00:00Z",
+                ends_at: date,
+              },
+            };
+          }
+          return new Response(JSON.stringify({ data: state.subscription }));
+        },
+      });
+      return { provider, state, calls };
+    };
+    const yearly = subscriptionObject({
+      custom_data: { accountId: "account-a", productId: YEARLY.id },
+      items: [item(YEARLY)],
+    });
+
+    // Scheduling a downgrade, and dropping one again, fail the same way and recover the same way.
+    for (const [start, to, plan] of [
+      [yearly, MONTHLY, MONTHLY.id],
+      [heldSubscription(), YEARLY, YEARLY.id],
+    ] as const) {
+      const { provider, state, calls } = paddleThatMoves(start);
+      const change = () => provider.changeSubscription("sub_1", to, "renewal");
+      await expect(change()).rejects.toThrow(/503/);
+      expect(state.subscription.next_billed_at).toBe(RESTARTED);
+      await change();
+      expect(state.subscription.next_billed_at).toBe(PERIOD_END);
+      expect(patches(calls).filter((call) => call.body?.items)).toHaveLength(1);
+      expect(state.subscription).toMatchObject({
+        items: [{ price: { custom_data: { productId: plan } } }],
+      });
+    }
+
+    // A cancel after such a failure ends the subscription at the paid-through date, not at the moved one.
+    const cancelled = paddleThatMoves(yearly);
+    await expect(
+      cancelled.provider.changeSubscription("sub_1", MONTHLY, "renewal"),
+    ).rejects.toThrow(/503/);
+    await cancelled.provider.setWillRenew("sub_1", false);
+    expect(cancelled.state.subscription.next_billed_at).toBe(PERIOD_END);
   });
 
   it("refuses to hold a change next to a scheduled cancel, and to change a subscription with no period", async () => {
@@ -683,7 +765,7 @@ describe("PaddleCheckoutProvider", () => {
       custom_data: {
         productId: YEARLY.id,
         heldProductId: null,
-        heldUntil: null,
+        heldUntil: PERIOD_END,
       },
       items: [{ price: { custom_data: { productId: YEARLY.id } } }],
     });
@@ -833,34 +915,24 @@ describe("PaddleCheckoutProvider", () => {
         ],
         "none",
       ],
-      // An earlier win does not cover a later chargeback.
+    ];
+    const dated = (action: string, day: string, status = "approved") =>
+      adjustment(action, status, "full", "499", `2026-12-${day}T00:00:00Z`);
+    // The newest decision counts, in whatever order Paddle lists them.
+    for (const [adjustments, expected] of [
       [
         [
-          adjustment(
-            "chargeback",
-            "approved",
-            "full",
-            "499",
-            "2026-12-03T00:00:00Z",
-          ),
-          adjustment(
-            "chargeback_reverse",
-            "approved",
-            "full",
-            "499",
-            "2026-12-02T00:00:00Z",
-          ),
-          adjustment(
-            "chargeback",
-            "reversed",
-            "full",
-            "499",
-            "2026-12-01T00:00:00Z",
-          ),
+          dated("chargeback", "03"),
+          dated("chargeback_reverse", "02"),
+          dated("chargeback", "01", "reversed"),
         ],
         "disputed",
       ],
-    ];
+      [[dated("chargeback_reverse", "03"), dated("chargeback", "02")], "none"],
+    ] as const) {
+      cases.push([[...adjustments], expected]);
+      cases.push([[...adjustments].reverse(), expected]);
+    }
     for (const [adjustments, expected] of cases) {
       const calls: Call[] = [];
       const evidence = await paddleWith(
@@ -880,6 +952,42 @@ describe("PaddleCheckoutProvider", () => {
         `${API}/adjustments?transaction_id=txn_1&per_page=50`,
       ]);
     }
+  });
+
+  it("sums refunds over every page of adjustments", async () => {
+    const refund = (id: string) => ({
+      id,
+      action: "refund",
+      type: "partial",
+      status: "approved",
+      totals: { total: "250" },
+    });
+    const urls: string[] = [];
+    const paddle = new PaddleCheckoutProvider({
+      ...options,
+      fetch: async (input) => {
+        const url = String(input);
+        urls.push(url.replace(API, ""));
+        const body = !url.includes("/adjustments")
+          ? { data: transactionObject({ status: "completed" }) }
+          : url.includes("after=adj_1")
+            ? {
+                data: [refund("adj_2")],
+                meta: { pagination: { has_more: false } },
+              }
+            : {
+                data: [refund("adj_1")],
+                meta: { pagination: { has_more: true } },
+              };
+        return new Response(JSON.stringify(body));
+      },
+    });
+    expect((await paddle.retrievePayment("txn_1")).reversal).toBe("refunded");
+    expect(urls).toEqual([
+      "/transactions/txn_1",
+      "/adjustments?transaction_id=txn_1&per_page=50",
+      "/adjustments?transaction_id=txn_1&per_page=50&after=adj_1",
+    ]);
   });
 
   it("names the subscription only for its latest billed transaction", async () => {
@@ -1136,13 +1244,15 @@ describe("PaddleCheckoutProvider behind the server", () => {
     expect(await paddle.deliver({ event_id: "evt_1", ...completed })).toEqual({
       received: true,
     });
+    // Read from the ledger, since a GET would confirm the attempt itself.
+    expect(paddle.app.ledger.attempt(String(attempt.id))?.status).toBe(
+      "succeeded",
+    );
+    expect(paddle.app.ledger.grants("account-a")).toHaveLength(1);
     expect(await paddle.deliver({ event_id: "evt_1", ...completed })).toEqual({
       duplicate: true,
     });
-    expect(
-      await paddle.read(`/v1/purchase-attempts/${attempt.id}`),
-    ).toMatchObject({ status: "succeeded" });
-    expect(paddle.app.ledger.grant("account-a", PRODUCT.id)).toBeDefined();
+    expect(paddle.app.ledger.grants("account-a")).toHaveLength(1);
 
     paddle.state.adjustments.push({
       id: "adj_1",
@@ -1176,14 +1286,16 @@ describe("PaddleCheckoutProvider behind the server", () => {
     const paddle = serverWithFakePaddle();
     const attempt = await paddle.buy(MONTHLY);
     paddle.state.transaction.status = "paid";
-    await paddle.deliver({
-      event_id: "evt_1",
-      event_type: "transaction.paid",
-      data: { id: "txn_1", origin: "api" },
-    });
     expect(
-      await paddle.read(`/v1/purchase-attempts/${attempt.id}`),
-    ).toMatchObject({ status: "processing" });
+      await paddle.deliver({
+        event_id: "evt_1",
+        event_type: "transaction.paid",
+        data: { id: "txn_1", origin: "api" },
+      }),
+    ).toEqual({ received: true });
+    expect(paddle.app.ledger.attempt(String(attempt.id))?.status).toBe(
+      "processing",
+    );
 
     paddle.state.subscription = subscriptionObject({
       custom_data: paddle.state.transaction.custom_data,

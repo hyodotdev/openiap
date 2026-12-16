@@ -1,4 +1,4 @@
-﻿import { randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 
 import { expect, test, type APIRequestContext } from "@playwright/test";
 
@@ -64,9 +64,25 @@ test("dispute: a disputed payment is revoked", async ({ page, request }) => {
   await expect(page).toHaveURL(/^https:\/\/checkout\.stripe\.com\//, {
     timeout: 30_000,
   });
+  const returned = page.waitForRequest(/\/checkout\/return\?/, {
+    timeout: 60_000,
+  });
   await payWithCard(page, CARD_DISPUTED);
-  await expect(page).toHaveURL(/localhost:8789/, { timeout: 60_000 });
-  // The payment succeeds first; the dispute Stripe opens right after takes the grant back.
+  const attempt = new URL((await returned).url()).searchParams.get("attempt");
+  // Paid by now: granted, or held as `processing` when the dispute Stripe opens at once came first.
+  await expect
+    .poll(
+      async () =>
+        (
+          (await (
+            await request.get(`/v1/purchase-attempts/${attempt}`, {
+              headers: { "x-openiap-account": account },
+            })
+          ).json()) as { status: string }
+        ).status,
+      { timeout: 60_000 },
+    )
+    .toMatch(/^(succeeded|processing)$/);
   await expect
     .poll(
       async () =>

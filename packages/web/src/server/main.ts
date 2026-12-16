@@ -1,4 +1,4 @@
-﻿import path from "node:path";
+import path from "node:path";
 
 import { CheckoutServer, devAccountHeader, listen } from "./app.ts";
 import { SAMPLE_CATALOG } from "./catalog.ts";
@@ -12,13 +12,25 @@ import { loadWebAssets } from "./web-assets.ts";
 
 const port = Number(process.env.PORT ?? 8787);
 const publicUrl = process.env.PUBLIC_URL ?? `http://localhost:${port}`;
-const dataDir = path.resolve(process.env.DATA_DIR ?? ".data");
+const host = process.env.HOST ?? "127.0.0.1";
+// The development account header below names any account, so only this computer may reach the server.
+if (!["127.0.0.1", "localhost", "::1"].includes(host))
+  throw new Error("HOST must be a loopback address: the sample has no sign-in");
 const assets = loadWebAssets();
 
 // PROVIDER picks the sandbox provider, Stripe unless it says paddle; keys come from .env.local or the environment.
 const providerName = process.env.PROVIDER ?? "stripe";
 if (providerName !== "stripe" && providerName !== "paddle")
   throw new Error("PROVIDER must be stripe or paddle");
+const dataDir = path.resolve(
+  process.env.DATA_DIR ?? path.join(".data", providerName),
+);
+const store = fileLedgerStore(dataDir);
+const kept = Object.values(store.load().attempts ?? {});
+if (kept.some((attempt) => attempt.storeId !== providerName))
+  throw new Error(
+    `${dataDir} holds another provider's ledger: use a DATA_DIR of its own for ${providerName}`,
+  );
 const paddle =
   providerName === "paddle"
     ? new PaddleCheckoutProvider({
@@ -56,7 +68,7 @@ const provider =
 // The sample signs in with a development header; a deployed server passes its own `authenticate`.
 const app = new CheckoutServer({
   publicUrl,
-  store: fileLedgerStore(dataDir),
+  store,
   catalog: SAMPLE_CATALOG,
   provider,
   authenticate: devAccountHeader,
@@ -73,7 +85,7 @@ const app = new CheckoutServer({
     ),
   log: (line) => console.log(`[server] ${line}`),
 });
-await listen(app, port, process.env.HOST ?? "127.0.0.1");
+await listen(app, port, host);
 console.log(
   `[server] ${provider.storeId} checkout ready at ${publicUrl} (data: ${dataDir})`,
 );

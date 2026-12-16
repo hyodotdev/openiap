@@ -115,6 +115,17 @@ const catalog: CatalogProduct[] = [
     subscriptionPeriod: 'month',
     subscriptionTier: 1,
   },
+  {
+    id: 'premium_yearly',
+    title: 'Premium (yearly)',
+    description: 'Premium features, billed every year.',
+    type: 'subscription',
+    displayPrice: '$49.99',
+    currency: 'USD',
+    priceMinor: 4999,
+    subscriptionPeriod: 'year',
+    subscriptionTier: 2,
+  },
 ];
 
 const app = new CheckoutServer({
@@ -128,9 +139,9 @@ const app = new CheckoutServer({
   }),
   // Name the account from your own session; null refuses the request.
   authenticate: (headers) => accountFromSession(headers.authorization),
-  // A refund or dispute took the purchase back. Must be idempotent.
-  onPurchaseRevoked: (purchase) =>
-    takeBack(purchase.accountId, purchase.productId),
+  // A failed hook runs again, so key your records by purchase.id.
+  onPurchaseRevoked: (purchase) => takeBack(purchase), // refund or dispute
+  onPurchaseRestored: (purchase) => giveBack(purchase), // dispute won
 });
 
 // Listens on 127.0.0.1 unless you pass a host.
@@ -207,7 +218,8 @@ if (attemptId) {
     const purchases = await client.getAvailablePurchases();
     const purchase = purchases.find((item) => item.id === attempt.id);
     if (purchase) {
-      await deliver(purchase.productId);
+      // Records purchase.id with the credit, so a second call adds nothing.
+      await deliverOnce(purchase.id, purchase.productId);
       // Consumes a consumable; acknowledges anything else.
       await client.finishTransaction({ purchase });
     }
@@ -416,6 +428,13 @@ export default function WebDesktop() {
         </p>
         <CodeBlock language="typescript" children={RETURN_EXAMPLE} />
         <p>
+          <code>deliverOnce</code> is your own call. If finishing fails, the
+          purchase stays unfinished and this code runs again on the next load,
+          so save <code>purchase.id</code> and the credit in one database
+          transaction. Do not key it by product id: a consumable can be bought
+          again.
+        </p>
+        <p>
           After a reload or on another device,{' '}
           <code>getAvailablePurchases</code> reads the account’s purchases from
           the server again: owned non-consumables, unfinished consumables, and
@@ -526,8 +545,9 @@ export default function WebDesktop() {
           SDKs, <code>confirmWithIapkit</code> refuses these purchases with{' '}
           <code>FeatureNotSupported</code>, and a direct{' '}
           <code>verifyPurchaseWithProvider</code> call with these payloads is
-          not supported; it fails with a developer error. The IAPKit deployment
-          needs each store’s credentials; see the{' '}
+          not supported and fails; the error code depends on the SDK and
+          platform. The IAPKit deployment needs each store’s credentials; see
+          the{' '}
           <a href="https://kit.openiap.dev/docs/api">IAPKit API reference</a>.
         </p>
         <p>

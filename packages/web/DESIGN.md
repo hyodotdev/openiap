@@ -167,6 +167,3 @@ needs maintainer approval:
   registry entries; that needs Commerce store facts and a capability column
   for each.
 - Whether the desktop SDK is one Tauri plugin or per-framework packages.
-- IAPKit's direct checkout loses the "unverified Stripe event" signal that a
-  store checkout reports as `action_required`; decide whether to surface it
-  another way.

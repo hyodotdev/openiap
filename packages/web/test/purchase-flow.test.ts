@@ -4,10 +4,16 @@ import type { VerificationMethod } from "../src/clients/web/iapkit.ts";
 import {
   PurchaseFlow,
   UNOBSERVED,
+  newestRead,
+  resumeReturned,
   type Progress,
   type StepState,
 } from "../src/clients/web/purchase-flow.ts";
-import type { Shop, ShopPurchase } from "../src/clients/web/shops.ts";
+import type {
+  PurchaseOutcome,
+  Shop,
+  ShopPurchase,
+} from "../src/clients/web/shops.ts";
 import { PurchaseError } from "../src/core/types.ts";
 
 // Verify, finish, recovery, and the purchase lock behind the example screens, against a fake Shop.
@@ -207,6 +213,50 @@ describe("verifyAndFinish", () => {
   });
 });
 
+describe("newestRead", () => {
+  it("drops an older read's answer once a newer read began", () => {
+    const begin = newestRead();
+    const first = begin();
+    expect(first()).toBe(true);
+    const second = begin();
+    expect(first()).toBe(false);
+    expect(second()).toBe(true);
+    expect(newestRead()()()).toBe(true);
+  });
+});
+
+describe("resumeReturned", () => {
+  it.each<[string, PurchaseOutcome, boolean]>([
+    [
+      "purchased",
+      { kind: "purchased", purchase: BULBS, verifiedBy: "server" },
+      true,
+    ],
+    ["cancelled", { kind: "cancelled" }, true],
+    ["pending", { kind: "pending" }, false],
+  ])("after a %s attempt", async (_kind, outcome, settles) => {
+    const settled = vi.fn();
+    await expect(
+      resumeReturned(() => Promise.resolve(outcome), settled),
+    ).resolves.toBe(outcome);
+    expect(settled).toHaveBeenCalledTimes(settles ? 1 : 0);
+  });
+
+  it.each([
+    ["purchase-error", true],
+    ["developer-error", true],
+    ["network-error", false],
+    ["service-error", false],
+  ] as const)("after a %s", async (code, settles) => {
+    const settled = vi.fn();
+    const error = new PurchaseError(code, "x");
+    await expect(
+      resumeReturned(() => Promise.reject(error), settled),
+    ).rejects.toBe(error);
+    expect(settled).toHaveBeenCalledTimes(settles ? 1 : 0);
+  });
+});
+
 describe("the purchase lock", () => {
   it("refuses a second purchase as purchase-in-progress until the first ends", async () => {
     const flow = flowFor(fakeShop());
@@ -216,14 +266,14 @@ describe("the purchase lock", () => {
         new Promise<string>((resolve) => (release = () => resolve("first"))),
     );
     expect(flow.running).toBe(true);
-    await expect(
-      flow.exclusive(() => Promise.resolve("second")),
-    ).rejects.toEqual(
+    const second = vi.fn(() => Promise.resolve("second"));
+    await expect(flow.exclusive(second)).rejects.toEqual(
       new PurchaseError(
         "purchase-in-progress",
         "another purchase is still being processed; try again when it finishes",
       ),
     );
+    expect(second).not.toHaveBeenCalled();
     release();
     expect(await first).toBe("first");
     expect(flow.running).toBe(false);
@@ -247,7 +297,9 @@ describe("recovery", () => {
     const shop = fakeShop({ unfinishedPurchases: unfinished });
     const flow = flowFor(shop);
     const report = vi.fn();
-    await flow.exclusive(() => flow.recoverUnfinished(report));
+    await expect(
+      flow.exclusive(() => flow.recoverUnfinished(report)),
+    ).resolves.toBe("busy");
     expect(report).not.toHaveBeenCalled();
     expect(unfinished).not.toHaveBeenCalled();
     expect(shop.finished).toEqual([]);
@@ -255,13 +307,17 @@ describe("recovery", () => {
 
   it("finishes unfinished purchases and reports only when there were some", async () => {
     const report = vi.fn();
-    await flowFor(fakeShop()).recoverUnfinished(report);
+    await expect(flowFor(fakeShop()).recoverUnfinished(report)).resolves.toBe(
+      "completed",
+    );
     expect(report).not.toHaveBeenCalled();
 
     const shop = fakeShop({
       unfinishedPurchases: () => Promise.resolve([BULBS]),
     });
-    await flowFor(shop).recoverUnfinished(report);
+    await expect(flowFor(shop).recoverUnfinished(report)).resolves.toBe(
+      "completed",
+    );
     expect(report).toHaveBeenCalledWith(
       "Unfinished purchases:\nFinished 10 Bulbs.",
       "ok",
@@ -276,10 +332,20 @@ describe("recovery", () => {
       finish: () =>
         Promise.reject(new PurchaseError("network-error", "offline")),
     });
-    await flowFor(shop).recoverUnfinished(report);
+    await expect(flowFor(shop).recoverUnfinished(report)).resolves.toBe(
+      "failed",
+    );
     expect(report).toHaveBeenCalledWith(
       "Unfinished purchases:\n10 Bulbs: Finishing failed: network-error: offline",
       "error",
+    );
+
+    const offline = fakeShop({
+      unfinishedPurchases: () =>
+        Promise.reject(new PurchaseError("network-error", "offline")),
+    });
+    await expect(flowFor(offline).recoverUnfinished(report)).resolves.toBe(
+      "failed",
     );
   });
 

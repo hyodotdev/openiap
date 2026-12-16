@@ -7,7 +7,7 @@ import {
   type IapkitConfig,
   type VerificationMethod,
 } from "./iapkit.ts";
-import type { Shop, ShopPurchase } from "./shops.ts";
+import type { PurchaseOutcome, Shop, ShopPurchase } from "./shops.ts";
 
 // Verify, finish, and recovery behind the screens: it works on a Shop and touches no DOM.
 
@@ -45,6 +45,32 @@ export function isCode(
   code: PurchaseError["code"],
 ): error is PurchaseError {
   return error instanceof PurchaseError && error.code === code;
+}
+
+/** Numbers overlapping reads: the returned check says whether a read is still the newest one, so an older answer never replaces a newer one. */
+export function newestRead(): () => () => boolean {
+  let newest = 0;
+  return () => {
+    const read = ++newest;
+    return () => read === newest;
+  };
+}
+
+/** Picks up a returned checkout and calls `settled` once its attempt is terminal; after any other end a reload can try again. */
+export async function resumeReturned(
+  resume: () => Promise<PurchaseOutcome>,
+  settled: () => void,
+): Promise<PurchaseOutcome> {
+  try {
+    const outcome = await resume();
+    if (outcome.kind === "purchased" || outcome.kind === "cancelled") settled();
+    return outcome;
+  } catch (error) {
+    // The payment failed, or the server does not know the attempt.
+    if (isCode(error, "purchase-error") || isCode(error, "developer-error"))
+      settled();
+    throw error;
+  }
 }
 
 export interface PurchaseFlowOptions {
@@ -161,9 +187,11 @@ export class PurchaseFlow {
     return { lines, failed };
   }
 
-  /** Recovers unfinished purchases when nothing else is running; reports only when there was something to finish. */
-  async recoverUnfinished(report: Report): Promise<void> {
-    if (this.#running) return;
+  /** Recovers unfinished purchases when nothing else is running ("busy" otherwise); reports only when there was something to finish. */
+  async recoverUnfinished(
+    report: Report,
+  ): Promise<"completed" | "failed" | "busy"> {
+    if (this.#running) return "busy";
     try {
       const { lines, failed } = await this.exclusive(() =>
         this.recoverLocked(),
@@ -173,11 +201,13 @@ export class PurchaseFlow {
           `Unfinished purchases:\n${lines.join("\n")}`,
           failed ? "error" : "ok",
         );
+      return failed ? "failed" : "completed";
     } catch (error) {
       report(
         `Checking unfinished purchases failed: ${errorText(error)}`,
         "error",
       );
+      return "failed";
     }
   }
 

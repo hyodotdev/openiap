@@ -169,10 +169,14 @@ pub async fn ownership(window: WebviewWindow) -> Result<Vec<StoreOwnershipDto>, 
 pub async fn id_keys(
     window: WebviewWindow,
     collections_ticket: String,
-    purchase_ticket: String,
+    purchase_ticket: Option<String>,
 ) -> Result<StoreIdKeysDto, BridgeError> {
     with_store(window, move |store| {
-        let keys = store.store_id_keys(&collections_ticket, &purchase_ticket, PUBLISHER_USER_ID)?;
+        let keys = store.store_id_keys(
+            &collections_ticket,
+            purchase_ticket.as_deref(),
+            PUBLISHER_USER_ID,
+        )?;
         Ok(StoreIdKeysDto {
             collections_key: keys.collections_key,
             purchase_key: keys.purchase_key,

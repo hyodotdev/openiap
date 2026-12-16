@@ -43,7 +43,17 @@ const log = (line: string): void =>
     `[desktop ${process.pid}] ${line.replace(/\r/g, "").replace(/\n/g, "")}`,
   );
 
-function openInSystemBrowser(candidate: string): void {
+/** A polling option in milliseconds; refused here, as a NaN or overflowing timer would never end the wait. */
+function milliseconds(name: "timeout" | "poll"): number {
+  const ms = Number(values[name]) * 1000;
+  if (ms > 0 && ms < 2 ** 31) return ms;
+  log(`--${name} must be a positive number of seconds, not ${values[name]}`);
+  process.exit(64);
+}
+const timeoutMs = milliseconds("timeout");
+const pollMs = milliseconds("poll");
+
+async function openInSystemBrowser(candidate: string): Promise<void> {
   // The client already refuses other URLs; checked again because rundll32 and xdg-open run anything they are given.
   const url = requireOpenableUrl(candidate);
   if (values.open === "print") {
@@ -57,7 +67,16 @@ function openInSystemBrowser(candidate: string): void {
       : process.platform === "darwin"
         ? ["open", [url]]
         : ["xdg-open", [url]];
-  spawn(file, args, { detached: true, stdio: "ignore" }).unref();
+  const opener = spawn(file, args, { detached: true, stdio: "ignore" });
+  await new Promise<void>((resolve, reject) => {
+    opener.once("spawn", resolve);
+    opener.once("error", (error) =>
+      reject(
+        new PurchaseError("service-error", `${file} did not start: ${error}`),
+      ),
+    );
+  });
+  opener.unref();
   log(`opened system browser (${file})`);
 }
 
@@ -86,10 +105,13 @@ function describeError(error: unknown): string {
 async function availablePurchases(): Promise<number> {
   const owned = await client.getEntitlements();
   log(`entitlements: ${owned.length ? owned.join(", ") : "(none)"}`);
-  for (const purchase of await client.getAvailablePurchases())
+  for (const purchase of await client.getAvailablePurchases()) {
+    // The server still lists a purchase whose product left the catalog.
+    const product = products.find((entry) => entry.id === purchase.productId);
     log(
-      `purchase ${purchase.id} ${purchase.productId} ${kindOf(productOf(purchase.productId))} finished=${purchase.isFinishedWeb}`,
+      `purchase ${purchase.id} ${purchase.productId} ${product ? kindOf(product) : "unknown"} finished=${purchase.isFinishedWeb}`,
     );
+  }
   for (const subscription of await client.getActiveSubscriptions())
     log(
       `subscription ${subscription.productId} ${subscription.isActive ? "Active" : "Inactive"} expires ${new Date(subscription.expirationDateWeb ?? 0).toISOString()} willRenew=${subscription.willRenewWeb}${subscription.pendingProductIdWeb ? ` then ${subscription.pendingProductIdWeb}` : ""}`,
@@ -101,9 +123,11 @@ async function availablePurchases(): Promise<number> {
 async function buy(product: CheckoutProduct): Promise<number> {
   const wake = new Wake();
   const left = new AbortController();
+  // Only the browser this checkout sent out knows the path, so no other local request can end it.
+  const returnPath = `/return/${randomUUID()}`;
   const loopback = createServer((request, response) => {
-    // Browsers also ask for /favicon.ico; only the return path wakes the app.
-    if (!request.url?.startsWith("/return")) {
+    const [path, query] = (request.url ?? "").split("?");
+    if (path !== returnPath) {
       response.writeHead(404).end();
       return;
     }
@@ -112,26 +136,32 @@ async function buy(product: CheckoutProduct): Promise<number> {
     response.end(
       "<!doctype html><title>Return to the app</title><p>Return to the app. You can close this tab.</p>",
     );
-    if (request.url.includes("result=cancel")) left.abort();
+    if (new URLSearchParams(query).get("result") === "cancel") left.abort();
     wake.wake();
   });
   await new Promise<void>((resolve) =>
     loopback.listen(0, "127.0.0.1", resolve),
   );
-  const returnUrl = `http://127.0.0.1:${(loopback.address() as AddressInfo).port}/return`;
+  const returnUrl = `http://127.0.0.1:${(loopback.address() as AddressInfo).port}${returnPath}`;
   try {
     const attempt = await client.requestPurchase(product.id, {
       returnUrl,
       idempotencyKey: randomUUID(),
     });
     log(`attempt ${attempt.id} ${attempt.status}`);
-    const waited = await client.waitForAttempt(attempt.id, {
-      wake,
-      signal: left.signal,
-      timeoutMs: Number(values.timeout) * 1000,
-      initialDelayMs: Number(values.poll) * 1000,
-      onUpdate: (update) => log(`attempt ${update.id} ${update.status}`),
-    });
+    const waited = await client
+      .waitForAttempt(attempt.id, {
+        wake,
+        signal: left.signal,
+        timeoutMs,
+        initialDelayMs: pollMs,
+        onUpdate: (update) => log(`attempt ${update.id} ${update.status}`),
+      })
+      .catch((error: unknown) => {
+        // The buyer can leave before the first read succeeds; the cancel request below still goes out.
+        if (left.signal.aborted) return attempt;
+        throw error;
+      });
     // The server closes the checkout the buyer left, or answers with the payment if one got in first.
     const final = left.signal.aborted
       ? await client.cancelAttempt(attempt.id)
@@ -167,40 +197,52 @@ async function purchaseFlow(): Promise<number> {
   return product.isConsumableWeb ? 0 : availablePurchases();
 }
 
-const SUBSCRIPTION_ACTIONS: Record<string, () => Promise<number>> = {
-  status: availablePurchases,
-  subscribe: async () => {
-    const code = await buy(productOf(values.product));
-    return code === 0 ? availablePurchases() : code;
-  },
-  change: async () => {
-    const updated = await client.changeSubscription(values.product);
-    log(
-      `plan ${updated.productId}${updated.pendingProductIdWeb ? ` -> ${updated.pendingProductIdWeb} on ${new Date(updated.expirationDateWeb ?? 0).toISOString()}` : ""}`,
-    );
-    return 0;
-  },
-  cancel: async () => {
-    const updated = await client.setAutoRenew(false);
-    log(`willRenew=${updated.willRenewWeb}`);
-    return 0;
-  },
-  reactivate: async () => {
-    const updated = await client.setAutoRenew(true);
-    log(`willRenew=${updated.willRenewWeb}`);
-    return 0;
-  },
-  manage: async () => {
-    await client.deepLinkToSubscriptions();
-    return 0;
-  },
-};
+async function setAutoRenew(willRenew: boolean): Promise<number> {
+  const updated = await client.setAutoRenew(willRenew);
+  log(`willRenew=${updated.willRenewWeb}`);
+  return 0;
+}
+
+const SUBSCRIPTION_ACTIONS = new Map<string, () => Promise<number>>([
+  ["status", availablePurchases],
+  [
+    "subscribe",
+    async () => {
+      const product = productOf(values.product);
+      if (product.type !== "subs") {
+        log(`${product.id} is not a subscription; use purchase-flow`);
+        return 64;
+      }
+      const code = await buy(product);
+      return code === 0 ? availablePurchases() : code;
+    },
+  ],
+  [
+    "change",
+    async () => {
+      const updated = await client.changeSubscription(values.product);
+      log(
+        `plan ${updated.productId}${updated.pendingProductIdWeb ? ` -> ${updated.pendingProductIdWeb} on ${new Date(updated.expirationDateWeb ?? 0).toISOString()}` : ""}`,
+      );
+      return 0;
+    },
+  ],
+  ["cancel", () => setAutoRenew(false)],
+  ["reactivate", () => setAutoRenew(true)],
+  [
+    "manage",
+    async () => {
+      await client.deepLinkToSubscriptions();
+      return 0;
+    },
+  ],
+]);
 
 async function subscriptionFlow(): Promise<number> {
-  const run = SUBSCRIPTION_ACTIONS[action ?? "status"];
+  const run = SUBSCRIPTION_ACTIONS.get(action ?? "status");
   if (!run) {
     log(
-      `subscription-flow ${Object.keys(SUBSCRIPTION_ACTIONS).join("|")} [--product id]`,
+      `subscription-flow ${[...SUBSCRIPTION_ACTIONS.keys()].join("|")} [--product id]`,
     );
     return 64;
   }

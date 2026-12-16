@@ -18,9 +18,22 @@ describe.each([
   const source = readFileSync(path.resolve(root, script), "utf8");
 
   it("forwards exactly the webhook events the Stripe provider handles", () => {
-    const lists = [...source.matchAll(/--events'?,?\s+'?([a-z0-9_.,]+)/g)].map(
-      ([, list]) => list,
-    );
+    // The whole argument up to its delimiter, so a list cut or extended by a stray character fails.
+    const argument = script.endsWith(".ps1")
+      ? /'--events', '([^']*)'/g
+      : /--events (\S+) \\\n/g;
+    const lists = [...source.matchAll(argument)].map(([, list]) => list);
     expect(lists).toEqual([STRIPE_WEBHOOK_EVENTS.join(",")]);
+  });
+
+  it("refuses an occupied port instead of stopping whatever listens on it", () => {
+    expect(source).not.toMatch(/Stop-Process|fuser|lsof/);
+    expect(source).toMatch(/Port \$port is in use/);
+  });
+
+  it("takes the port from .env.local and gives the server the same one", () => {
+    expect(source).not.toMatch(/port ?= ?\d/);
+    expect(source).toContain("process.env.PORT || 8787");
+    expect(source).toMatch(/PUBLIC_URL ?= ?"http:\/\/localhost:\$port"/);
   });
 });

@@ -33,6 +33,8 @@ export class StubProvider implements CheckoutProvider {
   chargedMinor: number | null = null;
   /** Set to model a provider whose amount unit for a currency is not ISO 4217's. */
   minorDigits?: (currency: string) => number | undefined;
+  /** Awaited after a read took its answer and before it returns it, so a test can order overlapping reads. */
+  hold?: () => Promise<void>;
   readonly #payments = new Map<string, PaymentEvidence>();
   readonly #sessions = new Map<
     string,
@@ -56,6 +58,7 @@ export class StubProvider implements CheckoutProvider {
     const session = this.#sessions.get(sessionId);
     if (!session) throw new Error(`unknown session ${sessionId}`);
     const { request, status } = session;
+    await this.hold?.();
     return {
       sessionId,
       attemptId: request.attemptId,
@@ -86,14 +89,18 @@ export class StubProvider implements CheckoutProvider {
     const subscription = this.#subscriptions.get(subscriptionId);
     if (!subscription)
       throw new Error(`unknown subscription ${subscriptionId}`);
-    return { ...subscription };
+    const report = { ...subscription };
+    await this.hold?.();
+    return report;
   }
 
   async retrievePayment(paymentId: string): Promise<PaymentEvidence> {
     if (this.readFails) throw new Error("provider down");
     const payment = this.#payments.get(paymentId);
     if (!payment) throw new Error(`unknown payment ${paymentId}`);
-    return { ...payment };
+    const report = { ...payment };
+    await this.hold?.();
+    return report;
   }
 
   async cancelSubscription(subscriptionId: string): Promise<void> {
@@ -123,7 +130,7 @@ export class StubProvider implements CheckoutProvider {
   ): Promise<void> {
     const subscription = this.#require(subscriptionId);
     this.changes.push({ subscriptionId, to: to.id, when });
-    if (when === "now") {
+    if (when === "now" || to.id === subscription.productId) {
       subscription.productId = to.id;
       subscription.pendingProductId = null;
       subscription.pendingAt = null;

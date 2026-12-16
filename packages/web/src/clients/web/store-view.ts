@@ -276,14 +276,11 @@ export class FulfillmentLog {
     return this.#read()[storeId]?.trackingId ?? this.#start(storeId);
   }
 
-  /** Records that the id goes to the Store now; true when it went before, so this call is a retry. */
-  send(storeId: string, trackingId: string): boolean {
+  /** Records that the id goes to the Store now. */
+  send(storeId: string, trackingId: string): void {
     const entries = this.#read();
-    const retry =
-      entries[storeId]?.trackingId === trackingId && entries[storeId].sent;
     entries[storeId] = { trackingId, sent: true };
     this.#write(entries);
-    return retry;
   }
 
   /** The Store confirmed the fulfilment. */

@@ -455,6 +455,13 @@ function webShop(accountId: string): Shop {
   );
 }
 
+/** What the shells emit when the browser hits a `checkout_return_url` listener. */
+interface CheckoutReturn {
+  /** The URL that command gave out; it tells one checkout's return from another's. */
+  returnUrl: string;
+  result: "success" | "cancel";
+}
+
 /** Direct download build: checkout in the system browser, a loopback return only wakes the re-query. */
 function directShop(shell: ShellBridge, accountId: string): Shop {
   return hostedShop(
@@ -478,10 +485,12 @@ function directShop(shell: ShellBridge, accountId: string): Shop {
         const wake = new Wake();
         const left = new AbortController();
         const returnUrl = await shell.invoke<string>("checkout_return_url");
-        const unlisten = await shell.listen<string>(
+        const unlisten = await shell.listen<CheckoutReturn>(
           "checkout-return",
-          (result) => {
-            if (result === "cancel") left.abort();
+          (event) => {
+            // An earlier checkout's listener can still report its own return.
+            if (event.returnUrl !== returnUrl) return;
+            if (event.result === "cancel") left.abort();
             wake.wake();
           },
         );
@@ -491,12 +500,18 @@ function directShop(shell: ShellBridge, accountId: string): Shop {
             idempotencyKey: crypto.randomUUID(),
           });
           onStatus(attempt.status);
-          const waited = await client.waitForAttempt(attempt.id, {
-            wake,
-            signal: left.signal,
-            timeoutMs: 30 * 60_000,
-            onUpdate: (update) => onStatus(update.status),
-          });
+          const waited = await client
+            .waitForAttempt(attempt.id, {
+              wake,
+              signal: left.signal,
+              timeoutMs: 30 * 60_000,
+              onUpdate: (update) => onStatus(update.status),
+            })
+            .catch((error: unknown) => {
+              // The buyer can leave before the first read succeeds; the cancel request below still goes out.
+              if (left.signal.aborted) return attempt;
+              throw error;
+            });
           // The server closes the checkout the buyer left, or answers with the payment if one got in first.
           return left.signal.aborted
             ? await cancelOutcome(connected, attempt.id)
@@ -581,9 +596,8 @@ function storeShop(shell: ShellBridge): Shop {
   // A Store-managed consumable can sell several units at once; the sheet does not say how many, the balance does.
   const boughtQuantity = async (productId: string): Promise<number> => {
     if ((await catalog()).managedBy.get(productId) !== "store") return 1;
-    const pending = await shell
-      .invoke<BridgeUnfulfilled[]>("store_unfulfilled")
-      .catch(() => []);
+    const pending =
+      await shell.invoke<BridgeUnfulfilled[]>("store_unfulfilled");
     return (
       pending.find((entry) => entry.productId === productId)?.quantity || 1
     );
@@ -648,7 +662,8 @@ function storeShop(shell: ShellBridge): Shop {
             product,
             id,
             Date.now(),
-            await boughtQuantity(productId),
+            // 0 is a balance not read yet; finish reads it again before reporting anything.
+            await boughtQuantity(productId).catch(() => 0),
           ),
         ),
         verifiedBy: "store",
@@ -659,24 +674,14 @@ function storeShop(shell: ShellBridge): Shop {
       if (!isConsumable(product)) return;
       const storeId = product.storeProductIdWindows;
       const trackingId = purchase.id;
-      const retry = fulfillment.send(storeId, trackingId);
-      try {
-        await shell.invoke<void>("store_fulfill", {
-          storeId,
-          quantity: purchase.quantity,
-          trackingId,
-        });
-      } catch (error) {
-        // The Store has nothing left to fulfil for a tracking id it already fulfilled: an earlier try got through.
-        if (
-          !(
-            retry &&
-            error instanceof PurchaseError &&
-            error.code === "item-not-owned"
-          )
-        )
-          throw error;
-      }
+      const quantity = purchase.quantity || (await boughtQuantity(product.id));
+      // The Store answers a tracking id it already fulfilled with success, so any refusal means nothing was fulfilled.
+      fulfillment.send(storeId, trackingId);
+      await shell.invoke<void>("store_fulfill", {
+        storeId,
+        quantity,
+        trackingId,
+      });
       fulfillment.done(storeId);
     },
     // Each subscription add-on is a separate Store subscription; the Microsoft account page cancels or renews it, as the Store has no plan-change API for an app.
@@ -702,10 +707,15 @@ function storeShop(shell: ShellBridge): Shop {
           "IAPKit reports ready-to-consume only for developer-managed consumables, and this add-on is Store-managed",
         );
       }
+      const { collectionsTicket, purchaseTicket } = await tickets();
+      // IAPKit needs the purchase key only for a subscription's recurrence.
       const keys = await shell.invoke<{
         collectionsKey: string;
-        purchaseKey: string;
-      }>("store_id_keys", await tickets());
+        purchaseKey?: string;
+      }>("store_id_keys", {
+        collectionsTicket,
+        ...(product.type === "subs" ? { purchaseTicket } : {}),
+      });
       return {
         microsoft: {
           productId: product.id,

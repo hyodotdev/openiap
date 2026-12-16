@@ -28,6 +28,117 @@ async function start(dataDir?: string): Promise<Running> {
   return running;
 }
 
+describe("waitForAttempt with a server that stops answering", () => {
+  const PENDING = { id: "pa_1", status: "pending" };
+
+  /** Never answers, and fails like fetch does once the request is aborted. */
+  const stalled: typeof fetch = (_input, init) =>
+    new Promise((_resolve, reject) => {
+      const signal = init?.signal;
+      if (signal?.aborted) reject(signal.reason);
+      signal?.addEventListener("abort", () => reject(signal.reason));
+    });
+
+  /** Sends the headers, then neither the body nor an end. */
+  const stalledBody: typeof fetch = async (_input, init) => {
+    init?.signal?.throwIfAborted();
+    return new Response(
+      new ReadableStream({
+        start: (controller) =>
+          init?.signal?.addEventListener("abort", () =>
+            controller.error(init.signal?.reason),
+          ),
+      }),
+    );
+  };
+
+  const answer: typeof fetch = async () =>
+    new Response(JSON.stringify(PENDING));
+
+  /** A client whose requests are answered by `steps` in turn, the last one repeating. */
+  function clientOf(...steps: Array<typeof fetch>): HostedCheckoutClient {
+    let calls = 0;
+    return new HostedCheckoutClient({
+      serverUrl: "http://server.test",
+      headers: () => ({}),
+      channel: "web",
+      storeId: "stripe",
+      openUrl: () => {},
+      fetch: (input, init) =>
+        steps[Math.min(calls++, steps.length - 1)]!(input, init),
+    });
+  }
+
+  it.each([
+    ["request", stalled],
+    ["body", stalledBody],
+  ])(
+    "ends a stalled first %s at the timeout or the signal",
+    async (_part, stall) => {
+      await expect(
+        clientOf(stall).waitForAttempt("pa_1", { timeoutMs: 20 }),
+      ).rejects.toMatchObject({
+        code: "network-error",
+        message: expect.stringContaining("did not answer in time"),
+      });
+      const left = new AbortController();
+      const waiting = clientOf(stall).waitForAttempt("pa_1", {
+        signal: left.signal,
+      });
+      setTimeout(() => left.abort(), 20);
+      await expect(waiting).rejects.toMatchObject({ code: "network-error" });
+    },
+  );
+
+  it.each([
+    ["request", stalled],
+    ["body", stalledBody],
+  ])(
+    "returns the latest attempt when a later %s stalls",
+    async (_part, stall) => {
+      await expect(
+        clientOf(answer, stall).waitForAttempt("pa_1", {
+          initialDelayMs: 1,
+          timeoutMs: 50,
+        }),
+      ).resolves.toEqual(PENDING);
+      const left = new AbortController();
+      await expect(
+        clientOf(answer, (input, init) => {
+          setTimeout(() => left.abort(), 20);
+          return stall(input, init);
+        }).waitForAttempt("pa_1", { initialDelayMs: 1, signal: left.signal }),
+      ).resolves.toEqual(PENDING);
+    },
+  );
+
+  it("does not read at all for a buyer who already left", async () => {
+    await expect(
+      clientOf(stalled).waitForAttempt("pa_1", { signal: AbortSignal.abort() }),
+    ).rejects.toMatchObject({ code: "network-error" });
+  });
+
+  it("waits with a timeout longer than a timer can hold", async () => {
+    const succeeded: typeof fetch = async () =>
+      new Response(JSON.stringify({ ...PENDING, status: "succeeded" }));
+    await expect(
+      clientOf(answer, succeeded).waitForAttempt("pa_1", {
+        initialDelayMs: 10,
+        timeoutMs: Infinity,
+      }),
+    ).resolves.toMatchObject({ status: "succeeded" });
+  });
+
+  it("returns a failed attempt rather than throwing", async () => {
+    const failed = { ...PENDING, status: "failed" };
+    await expect(
+      clientOf(async () => new Response(JSON.stringify(failed))).waitForAttempt(
+        "pa_1",
+      ),
+    ).resolves.toEqual(failed);
+  });
+});
+
 describe("hosted checkout client against the sample server", () => {
   it("opens the checkout URL and sees the grant once the provider reports paid", async () => {
     const server = await start();
@@ -95,13 +206,18 @@ describe("hosted checkout client against the sample server", () => {
 
     const wake = new Wake();
     const seen: string[] = [];
+    let firstRead: () => void = () => {};
+    const polled = new Promise<void>((resolve) => (firstRead = resolve));
     const waiting = client.waitForAttempt(attempt.id, {
       wake,
       initialDelayMs: 60_000,
       timeoutMs: 120_000,
-      onUpdate: (update) => seen.push(update.status),
+      onUpdate: (update) => {
+        seen.push(update.status);
+        firstRead();
+      },
     });
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await polled;
     expect(await client.getEntitlements()).toEqual([]);
 
     server.provider.setStatus(sessionId, "paid");
@@ -112,7 +228,7 @@ describe("hosted checkout client against the sample server", () => {
     expect(await client.getEntitlements()).toEqual([PRODUCT.id]);
   });
 
-  it("opens one checkout for concurrent requests that share an idempotency key", async () => {
+  it("gives concurrent requests that share an idempotency key one attempt at the server", async () => {
     const server = await start();
     const { client, opened } = clientFor(server);
     const [first, second] = await Promise.all([
@@ -121,10 +237,12 @@ describe("hosted checkout client against the sample server", () => {
     ]);
 
     expect(second.id).toBe(first.id);
+    expect(second.checkoutUrl).toBe(first.checkoutUrl);
     expect(server.app.ledger.openAttempts("account-a", PRODUCT)).toHaveLength(
       1,
     );
-    expect(new Set(opened).size).toBe(1);
+    // Each call opens the page it was asked to open, and both lead to the one checkout.
+    expect(opened).toEqual([first.checkoutUrl, first.checkoutUrl]);
   });
 
   it("closes the checkout the buyer left, and reports a payment that got in first instead", async () => {

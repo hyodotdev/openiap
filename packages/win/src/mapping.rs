@@ -291,12 +291,12 @@ pub fn map_period(count: u32, unit: i32) -> BillingPeriod {
 
 /// 100 ns ticks between 1601-01-01 (Windows `DateTime`) and 1970-01-01.
 const UNIX_EPOCH_TICKS: i64 = 116_444_736_000_000_000;
-/// Licenses that never expire report a date near the year 10000; anything after 9000-01-01 counts as none.
-const NEVER_TICKS: i64 = 2_524_908_384_000_000_000 + UNIX_EPOCH_TICKS;
+/// 9000-01-01. Licenses that never expire report a date near the year 10000; anything from here on counts as none.
+const NEVER_TICKS: i64 = 2_218_453_920_000_000_000 + UNIX_EPOCH_TICKS;
 
 /// `DateTime.UniversalTime` to Unix epoch ms; None for "never expires".
 pub fn expiry_ms(universal_time: i64) -> Option<i64> {
-    (universal_time < NEVER_TICKS).then(|| (universal_time - UNIX_EPOCH_TICKS) / 10_000)
+    (universal_time < NEVER_TICKS).then(|| universal_time.saturating_sub(UNIX_EPOCH_TICKS) / 10_000)
 }
 
 /// `Windows.Services.Store.StoreConsumableStatus` values (the API spells the second one InsufficentQuantity).
@@ -665,8 +665,15 @@ mod tests {
             expiry_ms(unix_ms * 10_000 + UNIX_EPOCH_TICKS),
             Some(unix_ms)
         );
+        assert_eq!(expiry_ms(UNIX_EPOCH_TICKS), Some(0));
         // 9999-12-31, what a durable license reports.
-        assert_eq!(expiry_ms(3_155_378_975_999_999_999), None);
+        assert_eq!(expiry_ms(2_650_467_743_999_999_999), None);
+        // 9000-01-01T00:00:00Z and the tick before it.
+        let cutoff = 221_845_392_000_000 * 10_000 + UNIX_EPOCH_TICKS;
+        assert_eq!(expiry_ms(cutoff), None);
+        assert_eq!(expiry_ms(cutoff - 1), Some(221_845_391_999_999));
+        // A date no license has still must not overflow.
+        assert!(expiry_ms(i64::MIN).is_some_and(|ms| ms < 0));
     }
 
     #[test]

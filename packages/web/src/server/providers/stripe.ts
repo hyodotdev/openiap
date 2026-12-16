@@ -22,6 +22,8 @@ const SESSION_EVENTS = [
   "checkout.session.async_payment_failed",
   "checkout.session.expired",
 ];
+/** How long renewNow waits for Stripe's scheduler. */
+const RENEWAL_LIMIT_MS = 10 * 60 * 1000;
 /** Events that only say "re-read this subscription". */
 const SUBSCRIPTION_EVENTS = [
   "customer.subscription.created",
@@ -166,6 +168,16 @@ export class StripeCheckoutProvider implements CheckoutProvider {
     }
     this.#secretKey = options.secretKey;
     this.#webhookSecret = options.webhookSecret;
+    const taken = new Map<string, string>();
+    for (const { id } of options.catalog) {
+      const other = taken.get(stripeProductId(id));
+      if (other !== undefined && other !== id) {
+        throw new Error(
+          `catalog ids ${other} and ${id} are the same Stripe product id ${stripeProductId(id)}`,
+        );
+      }
+      taken.set(stripeProductId(id), id);
+    }
     this.#catalog = options.catalog;
     this.#fetch = options.fetch ?? globalThis.fetch.bind(globalThis);
     const pollMs = options.pollMs ?? 10_000;
@@ -357,12 +369,15 @@ export class StripeCheckoutProvider implements CheckoutProvider {
     when: "now" | "renewal",
   ): Promise<void> {
     await this.#ensureProduct(to);
-    // A switch replaces any earlier scheduled change.
-    const subscription = await this.#releaseSchedule(subscriptionId);
+    const subscription = await this.#withSchedule(subscriptionId);
+    const scheduled = openScheduleOf(subscription);
     const item = subscription.items.data[0];
     if (!item) throw new Error(`subscription ${subscriptionId} has no item`);
     // Choosing the current plan again only drops the scheduled change.
-    if (this.#catalogId(item.price) === to.id) return;
+    if (this.#catalogId(item.price) === to.id) {
+      if (scheduled) await this.#release(scheduled);
+      return;
+    }
     if (when === "now") {
       await this.#call("POST", `/subscriptions/${subscriptionId}`, {
         body: new URLSearchParams({
@@ -372,17 +387,20 @@ export class StripeCheckoutProvider implements CheckoutProvider {
           "metadata[productId]": to.id,
         }),
       });
+      // Dropped only once the switch went through, so a refused one leaves the scheduled change in place.
+      if (scheduled) await this.#release(scheduled);
       return;
     }
-    const created = await this.#call<StripeSchedule>(
-      "POST",
-      "/subscription_schedules",
-      { body: new URLSearchParams({ from_subscription: subscriptionId }) },
-    );
-    const current = created.phases[0];
+    // An earlier scheduled change is replaced in its own schedule, so it stays until the new one is accepted.
+    const schedule =
+      scheduled ??
+      (await this.#call<StripeSchedule>("POST", "/subscription_schedules", {
+        body: new URLSearchParams({ from_subscription: subscriptionId }),
+      }));
+    const current = schedule.current_phase ?? schedule.phases[0];
     if (!current?.end_date)
       throw new Error("the subscription has no current period to keep");
-    await this.#call("POST", `/subscription_schedules/${created.id}`, {
+    await this.#call("POST", `/subscription_schedules/${schedule.id}`, {
       body: new URLSearchParams({
         end_behavior: "release",
         proration_behavior: "none",
@@ -413,20 +431,21 @@ export class StripeCheckoutProvider implements CheckoutProvider {
     });
   }
 
-  /** Releases the subscription's open schedule, if any, and returns the subscription. */
-  async #releaseSchedule(subscriptionId: string): Promise<StripeSubscription> {
-    const subscription = await this.#call<StripeSubscription>(
+  /** Releases the subscription's open schedule, if any. */
+  async #releaseSchedule(subscriptionId: string): Promise<void> {
+    const schedule = openScheduleOf(await this.#withSchedule(subscriptionId));
+    if (schedule) await this.#release(schedule);
+  }
+
+  #withSchedule(subscriptionId: string): Promise<StripeSubscription> {
+    return this.#call<StripeSubscription>(
       "GET",
       `/subscriptions/${encodeURIComponent(subscriptionId)}?expand[]=schedule`,
     );
-    const schedule = openScheduleOf(subscription);
-    if (schedule) {
-      await this.#call(
-        "POST",
-        `/subscription_schedules/${schedule.id}/release`,
-      );
-    }
-    return subscription;
+  }
+
+  async #release(schedule: StripeSchedule): Promise<void> {
+    await this.#call("POST", `/subscription_schedules/${schedule.id}/release`);
   }
 
   /** Moves the period end to now; Stripe's own scheduler then renews (on the scheduled plan if any) or ends the subscription. */
@@ -456,12 +475,14 @@ export class StripeCheckoutProvider implements CheckoutProvider {
           : {}),
       }),
     });
-    // Stripe's scheduler takes from one to several minutes; sixty reads at the default 10s cover ten.
-    for (let tries = 0; tries < 60; tries += 1) {
+    // Stripe's scheduler takes from one to several minutes; one deadline covers the waits and the calls.
+    const signal = AbortSignal.timeout(RENEWAL_LIMIT_MS);
+    while (!signal.aborted) {
       await new Promise((resolve) => setTimeout(resolve, pollMs));
       const now = await this.#call<StripeSubscription>(
         "GET",
         `${path}?expand[]=latest_invoice`,
+        { signal },
       );
       if (now.status === "canceled") return;
       const invoice =
@@ -473,9 +494,9 @@ export class StripeCheckoutProvider implements CheckoutProvider {
         // Stripe keeps a renewal invoice in draft for about an hour; collect it now as it would then.
         const invoicePath = `/invoices/${invoice.id}`;
         if (invoice.status === "draft")
-          await this.#call("POST", `${invoicePath}/finalize`);
+          await this.#call("POST", `${invoicePath}/finalize`, { signal });
         if (invoice.status !== "paid")
-          await this.#call("POST", `${invoicePath}/pay`);
+          await this.#call("POST", `${invoicePath}/pay`, { signal });
         return;
       }
     }
@@ -613,7 +634,11 @@ export class StripeCheckoutProvider implements CheckoutProvider {
   async #call<T>(
     method: "GET" | "POST" | "DELETE",
     path: string,
-    options: { body?: URLSearchParams; idempotencyKey?: string } = {},
+    options: {
+      body?: URLSearchParams;
+      idempotencyKey?: string;
+      signal?: AbortSignal;
+    } = {},
   ): Promise<T> {
     const response = await this.#fetch(`${API}${path}`, {
       method,
@@ -628,6 +653,7 @@ export class StripeCheckoutProvider implements CheckoutProvider {
           : {}),
       },
       body: options.body,
+      signal: options.signal,
     });
     const body = (await response.json()) as T & {
       error?: { type?: string; code?: string; message?: string };

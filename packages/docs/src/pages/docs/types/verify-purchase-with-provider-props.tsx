@@ -242,8 +242,9 @@ function VerifyPurchaseWithProviderProps() {
           hold a web or Windows purchase. Their <code>confirmWithIapkit</code>{' '}
           refuses one with <code>FeatureNotSupported</code>, and a direct{' '}
           <code>verifyPurchaseWithProvider</code> call with these payloads is
-          not supported; it fails with a developer error. Verify those purchases
-          with <code>verifyPurchaseWithProvider</code> from{' '}
+          not supported and fails; the error code depends on the SDK and
+          platform. Verify those purchases with{' '}
+          <code>verifyPurchaseWithProvider</code> from{' '}
           <code>@hyodotdev/openiap-web</code>, or from your server with
           IAPKit&apos;s REST API. The{' '}
           <Link to="/docs/guides/web-desktop#verify-with-iapkit">

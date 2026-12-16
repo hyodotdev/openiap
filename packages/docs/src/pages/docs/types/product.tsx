@@ -156,15 +156,6 @@ function Product() {
               </td>
               <td>Debug-friendly description (optional)</td>
             </tr>
-            <tr>
-              <td>
-                <code>store</code>
-              </td>
-              <td>
-                Store discriminator: <code>"apple"</code>, <code>"google"</code>
-                , or <code>"horizon"</code>
-              </td>
-            </tr>
           </tbody>
         </table>
 

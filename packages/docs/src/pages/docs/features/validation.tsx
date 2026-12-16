@@ -795,9 +795,9 @@ if (
             Stripe, Paddle, and Microsoft Store purchases with{' '}
             <code>FeatureNotSupported</code>. A direct{' '}
             <code>verifyPurchaseWithProvider</code> call with those payloads is
-            not supported on mobile and framework SDKs; it fails with a
-            developer error. Verify web and Windows purchases with{' '}
-            <code>verifyPurchaseWithProvider</code> from{' '}
+            not supported on mobile and framework SDKs and fails; the error code
+            depends on the SDK and platform. Verify web and Windows purchases
+            with <code>verifyPurchaseWithProvider</code> from{' '}
             <code>@hyodotdev/openiap-web</code> or from your server; the{' '}
             <Link to="/docs/guides/web-desktop#verify-with-iapkit">
               Web and desktop guide

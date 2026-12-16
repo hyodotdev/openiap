@@ -1,13 +1,14 @@
 import { request as httpRequest } from "node:http";
 
 import { operationsSchema } from "@hyodotdev/openiap-commerce-protocol";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { HttpResult } from "../src/server/http.ts";
 import {
   CheckoutServer,
   devAccountHeader,
   isAllowedHost,
+  listen,
   type CheckoutServerOptions,
 } from "../src/server/app.ts";
 import { fileLedgerStore, snapshotOf } from "../src/server/ledger.ts";
@@ -105,6 +106,26 @@ describe("sample server edges", () => {
     expect((await call("GET", "/v1/products", { headers: {} })).status).toBe(
       200,
     );
+  });
+
+  it("trusts the development header only on a request made to this computer", async () => {
+    const { call } = setup();
+    const status = async (headers: Record<string, string>) =>
+      (
+        await call("GET", "/v1/entitlements", {
+          headers: { ...ACCOUNT_A, ...headers },
+        })
+      ).status;
+    for (const host of ["localhost:8787", "127.0.0.1:8787", "[::1]:8787"])
+      expect([host, await status({ host })]).toEqual([host, 200]);
+    // A tunnel keeps its own host name, or rewrites it and names the caller.
+    expect(await status({ host: "shop.example" })).toBe(401);
+    expect(
+      await status({
+        host: "localhost:8787",
+        "x-forwarded-for": "203.0.113.7",
+      }),
+    ).toBe(401);
   });
 
   it("acts for the account the app's own authenticate hook names", async () => {
@@ -349,6 +370,38 @@ describe("sample server edges", () => {
     }
   });
 
+  it("answers a request target that is no URL, and keeps serving", async () => {
+    const running = await startServer();
+    const port = Number(new URL(running.url).port);
+    const status = (path: string) =>
+      new Promise<number | undefined>((resolve, reject) => {
+        const request = httpRequest({ host: "127.0.0.1", port, path });
+        request.on("response", (response) => {
+          response.resume();
+          resolve(response.statusCode);
+        });
+        request.on("error", reject);
+        request.end();
+      });
+    try {
+      expect(await status("//")).toBe(400);
+      expect(await status("/v1/products")).toBe(200);
+    } finally {
+      await running.close();
+    }
+  });
+
+  it("rejects when its port is taken", async () => {
+    const running = await startServer();
+    try {
+      await expect(
+        listen(setup().server, Number(new URL(running.url).port)),
+      ).rejects.toMatchObject({ code: "EADDRINUSE" });
+    } finally {
+      await running.close();
+    }
+  });
+
   it("matches the Host against the public URL and the bound port", () => {
     expect(isAllowedHost("shop.example", "https://shop.example/", 8787)).toBe(
       true,
@@ -456,12 +509,26 @@ describe("sample server edges", () => {
   });
 
   it("grants once for a duplicate event and once when a provider read and a webhook overlap", async () => {
-    const { server, provider, call, buy } = setup();
+    const logs: string[] = [];
+    const { server, provider, call, buy } = setup({
+      log: (line) => logs.push(line),
+    });
     const { id, sessionId } = await buy();
     provider.setStatus(sessionId, "paid");
-    expect((await call("GET", `/v1/purchase-attempts/${id}`)).json.status).toBe(
-      "succeeded",
+    provider.notice = { eventId: "evt_overlap", sessionId };
+    const held: Array<() => void> = [];
+    provider.hold = () => new Promise((resolve) => held.push(resolve));
+    const read = call("GET", `/v1/purchase-attempts/${id}`);
+    const webhook = call("POST", "/v1/webhooks/stub", { body: "{}" });
+    await vi.waitFor(() => expect(held).toHaveLength(2));
+    expect(server.ledger.attempt(id)?.status).toBe("pending");
+    for (const release of held) release();
+    expect((await read).json.status).toBe("succeeded");
+    expect((await webhook).json).toEqual({ received: true });
+    expect(logs.filter((line) => line.includes("granted=true"))).toHaveLength(
+      1,
     );
+    provider.hold = undefined;
 
     provider.notice = { eventId: "evt_late", sessionId };
     for (const expected of [{ received: true }, { duplicate: true }]) {
@@ -470,9 +537,6 @@ describe("sample server edges", () => {
       ).toEqual(expected);
     }
     expect(server.ledger.grants("account-a")).toHaveLength(1);
-    expect(server.ledger.grant("account-a", PRODUCT.id)?.confirmedBy).toBe(
-      "provider-api",
-    );
   });
 
   it("acknowledges ignored events, refuses bad signatures, and 404s another store's path", async () => {
@@ -618,6 +682,26 @@ describe("open checkouts", () => {
     // Another account and another one-time product each get their own.
     expect((await request(context, CONSUMABLE.id, ACCOUNT_B)).status).toBe(201);
     expect((await request(context, PRODUCT.id)).status).toBe(201);
+  });
+
+  it("answers a repeat of a later request's idempotency key with the checkout that request was given", async () => {
+    const context = setup();
+    const keyed = (key: string) =>
+      context.call("POST", "/v1/purchase-attempts", {
+        headers: { ...ACCOUNT_A, "idempotency-key": key },
+        body: BUY,
+      });
+    const { id } = (await keyed("k1")).json;
+    expect((await keyed("k2")).json.id).toBe(id);
+    context.provider.setStatus(
+      context.server.ledger.attempt(String(id))!.sessionId,
+      "paid",
+    );
+    for (const key of ["k2", "k1"])
+      expect((await keyed(key)).json).toMatchObject({
+        id,
+        status: "succeeded",
+      });
   });
 
   it("opens one checkout for concurrent requests without an idempotency key", async () => {
@@ -837,10 +921,54 @@ describe("consumables and subscriptions", () => {
       productId: YEARLY.id,
       pendingProductIdWeb: MONTHLY.id,
     });
+    const kept = (await change(YEARLY.id)).json;
+    expect(kept).toMatchObject({ productId: YEARLY.id, isActive: true });
+    expect(kept).not.toHaveProperty("pendingProductIdWeb");
+    expect(context.server.ledger.subscriptions("account-a")).toMatchObject([
+      { productId: YEARLY.id, pendingProductId: null, pendingAt: null },
+    ]);
     expect(context.provider.changes.map((c) => c.when)).toEqual([
       "now",
       "renewal",
+      "renewal",
     ]);
+  });
+
+  it("keeps a change when a provider read that began before it ends after it", async () => {
+    const context = setup();
+    await paid(context, YEARLY.id);
+    let release = (): void => {};
+    context.provider.hold = () =>
+      new Promise((resolve) => {
+        release = resolve;
+        context.provider.hold = undefined;
+      });
+    const early = list(context, "/v1/subscriptions");
+    await vi.waitFor(() => expect(context.provider.hold).toBeUndefined());
+    const cancelled = await context.call(
+      "POST",
+      "/v1/subscriptions/auto-renew",
+      { body: JSON.stringify({ willRenew: false }) },
+    );
+    expect(cancelled.json).toMatchObject({ willRenewWeb: false });
+    release();
+    expect(await early).toMatchObject([{ willRenewWeb: false }]);
+    expect(
+      context.server.ledger.subscriptions("account-a")[0]?.cancelAtPeriodEnd,
+    ).toBe(true);
+  });
+
+  it("drops a subscription that expired while the provider was read", async () => {
+    const context = setup();
+    const { sessionId } = await paid(context, MONTHLY.id);
+    const expiry = Date.now() + 20;
+    context.provider.updateSubscription(
+      context.provider.subscriptionOf(sessionId),
+      { currentPeriodEnd: expiry },
+    );
+    context.provider.hold = () =>
+      vi.waitUntil(() => Date.now() > expiry).then(() => {});
+    expect(await list(context, "/v1/subscriptions")).toEqual([]);
   });
 
   it("cancels at the period end and reactivates, still entitled until it expires", async () => {
@@ -999,6 +1127,64 @@ describe("consumables and subscriptions", () => {
     });
     expect(taken).toEqual([`${id} refunded`]);
     expect(context.server.ledger.grants("account-a")).toEqual([]);
+  });
+
+  it("handles two notices of one payment in turn, and another payment beside them", async () => {
+    const done: string[] = [];
+    let release: (() => void) | undefined;
+    const context = setup({
+      onPurchaseRevoked: async (purchase) => {
+        if (purchase.productId === PRODUCT.id)
+          await new Promise<void>((resolve) => (release = resolve));
+        done.push(`revoked ${purchase.productId}`);
+      },
+      onPurchaseRestored: (purchase) =>
+        void done.push(`restored ${purchase.productId}`),
+    });
+    const first = await paid(context, PRODUCT.id);
+    const other = await paid(context, CONSUMABLE.id);
+    context.provider.setPayment(
+      "pi_1",
+      { sessionId: first.sessionId },
+      "disputed",
+    );
+    const revoking = reverse(context, "evt_1", "pi_1");
+    await vi.waitFor(() => expect(release).toBeDefined());
+    context.provider.setPayment("pi_1", { sessionId: first.sessionId }, "none");
+    const restoring = reverse(context, "evt_2", "pi_1");
+    context.provider.setPayment(
+      "pi_2",
+      { sessionId: other.sessionId },
+      "refunded",
+    );
+    await reverse(context, "evt_3", "pi_2");
+    expect(done).toEqual([`revoked ${CONSUMABLE.id}`]);
+
+    release?.();
+    await Promise.all([revoking, restoring]);
+    expect(done.slice(1)).toEqual([
+      `revoked ${PRODUCT.id}`,
+      `restored ${PRODUCT.id}`,
+    ]);
+    expect(context.server.ledger.grants("account-a")).toHaveLength(1);
+  });
+
+  it("grants a payment disputed before it was confirmed once the dispute is won, without another payment notice", async () => {
+    const context = setup();
+    const { id, sessionId } = await context.buy();
+    context.provider.setStatus(sessionId, "paid");
+    context.provider.setPayment("pi_1", { sessionId }, "disputed");
+    await reverse(context, "evt_dispute_1", "pi_1");
+    expect(
+      (await context.call("GET", `/v1/purchase-attempts/${id}`)).json.status,
+    ).toBe("processing");
+    expect(context.server.ledger.grants("account-a")).toEqual([]);
+
+    context.provider.setPayment("pi_1", { sessionId }, "none");
+    await reverse(context, "evt_dispute_2", "pi_1");
+    expect(context.server.ledger.attempt(id)?.status).toBe("succeeded");
+    expect(context.server.ledger.grants("account-a")).toHaveLength(1);
+    expect(context.hooks).toEqual([]);
   });
 
   it("refuses to grant a payment that was refunded before it was confirmed", async () => {

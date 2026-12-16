@@ -274,8 +274,13 @@ export class PaddleCheckoutProvider implements CheckoutProvider {
       sessionId: transaction.id,
       attemptId: text(custom.attemptId),
       accountId: text(custom.accountId),
-      // A checkout whose items were edited in the browser no longer matches its binding and names no product.
-      productId: itemProductId === custom.productId ? itemProductId : null,
+      // A checkout edited in the browser, in its items or with a hold this adapter puts only on subscriptions, names no product.
+      productId:
+        itemProductId === custom.productId &&
+        !custom.heldProductId &&
+        !custom.heldUntil
+          ? itemProductId
+          : null,
       // The inline price is tax-inclusive, so the total charged is the catalog price in every country.
       amountMinor: totals ? Number(totals.total) : null,
       currency: totals?.currency_code ?? transaction.currency_code,
@@ -308,10 +313,7 @@ export class PaddleCheckoutProvider implements CheckoutProvider {
       "GET",
       `/transactions/${id}`,
     );
-    const adjustments = await this.#call<PaddleAdjustment[]>(
-      "GET",
-      `/adjustments?transaction_id=${id}&per_page=50`,
-    );
+    const adjustments = await this.#adjustments(id);
     const reversal: Reversal = isFullyRefunded(transaction, adjustments)
       ? "refunded"
       : isChargedBack(adjustments)
@@ -330,6 +332,19 @@ export class PaddleCheckoutProvider implements CheckoutProvider {
         : null,
       reversal,
     };
+  }
+
+  /** Every adjustment of a transaction: Paddle lists at most 50 at a time, and refunds are summed. */
+  async #adjustments(transactionId: string): Promise<PaddleAdjustment[]> {
+    const all: PaddleAdjustment[] = [];
+    let path = `/adjustments?transaction_id=${transactionId}&per_page=50`;
+    for (;;) {
+      const page = await this.#page<PaddleAdjustment[]>("GET", path);
+      all.push(...page.data);
+      const last = page.data.at(-1);
+      if (!page.hasMore || !last) return all;
+      path = `/adjustments?transaction_id=${transactionId}&per_page=50&after=${encodeURIComponent(last.id)}`;
+    }
   }
 
   /** Whether this transaction is the newest one the subscription billed; an earlier period's is not. */
@@ -367,12 +382,19 @@ export class PaddleCheckoutProvider implements CheckoutProvider {
   ): Promise<void> {
     let subscription = await this.#subscription(subscriptionId);
     const held = this.#held(subscription);
-    // Choosing the waiting plan again changes nothing.
-    if (held && when === "renewal" && this.#billedPlan(subscription) === to.id)
+    // Choosing the waiting plan again changes nothing, but finishes a change whose date was not put back.
+    if (
+      held &&
+      when === "renewal" &&
+      this.#billedPlan(subscription) === to.id
+    ) {
+      await this.#keepDate(subscription);
       return;
+    }
     // A switch replaces any earlier change that waits for the renewal.
-    if (held)
-      subscription = await this.#replacePlan(subscription, held.product, null);
+    subscription = held
+      ? await this.#replacePlan(subscription, held.product, null)
+      : await this.#keepDate(subscription);
     const current = this.#billedPlan(subscription);
     // Choosing the current plan again only drops the waiting change.
     if (current === to.id) return;
@@ -386,7 +408,12 @@ export class PaddleCheckoutProvider implements CheckoutProvider {
     await this.#call("PATCH", pathOf(subscriptionId), {
       items: [inlineItem(to)],
       proration_billing_mode: "prorated_immediately",
-      custom_data: { ...subscription.custom_data, productId: to.id },
+      // The charge starts a period of its own, so the date kept for an earlier change no longer counts.
+      custom_data: {
+        ...subscription.custom_data,
+        productId: to.id,
+        heldUntil: null,
+      },
     });
   }
 
@@ -402,35 +429,44 @@ export class PaddleCheckoutProvider implements CheckoutProvider {
         `subscription ${subscription.id} has a scheduled ${subscription.scheduled_change.action}; Paddle cannot also hold a plan change for the renewal`,
       );
     }
-    const paidThrough = subscription.current_billing_period?.ends_at;
+    const paidThrough =
+      keptDate(subscription) ?? subscription.current_billing_period?.ends_at;
     if (!paidThrough)
       throw new Error("the subscription has no current period to keep");
-    const keepDate = {
-      next_billed_at: paidThrough,
-      proration_billing_mode: "do_not_bill",
-    };
     const updated = await this.#call<PaddleSubscription>(
       "PATCH",
       pathOf(subscription.id),
       {
-        ...keepDate,
+        next_billed_at: paidThrough,
+        proration_billing_mode: "do_not_bill",
         items: [inlineItem(to)],
-        // Explicit nulls clear the markers whether Paddle merges or replaces custom data.
+        // An explicit null clears the marker whether Paddle merges or replaces custom data; the date stays so a retry can put it back.
         custom_data: {
           ...subscription.custom_data,
           productId: to.id,
           heldProductId,
-          heldUntil: heldProductId ? paidThrough : null,
+          heldUntil: paidThrough,
         },
       },
     );
-    if (toMs(updated.next_billed_at) === toMs(paidThrough)) return updated;
-    // A new billing interval restarts the period from now; a second update puts the paid-through date back.
-    return this.#call<PaddleSubscription>(
-      "PATCH",
-      pathOf(subscription.id),
-      keepDate,
-    );
+    return this.#keepDate(updated, paidThrough);
+  }
+
+  /** A new billing interval restarts the period from now; a second update puts the paid-through date back, at once or when a failed one is tried again. */
+  async #keepDate(
+    subscription: PaddleSubscription,
+    paidThrough = keptDate(subscription),
+  ): Promise<PaddleSubscription> {
+    if (
+      !paidThrough ||
+      subscription.scheduled_change ||
+      toMs(subscription.next_billed_at) === toMs(paidThrough)
+    )
+      return subscription;
+    return this.#call<PaddleSubscription>("PATCH", pathOf(subscription.id), {
+      next_billed_at: paidThrough,
+      proration_billing_mode: "do_not_bill",
+    });
   }
 
   async setWillRenew(
@@ -450,6 +486,7 @@ export class PaddleCheckoutProvider implements CheckoutProvider {
     // Like Stripe, cancelling drops a change waiting for the renewal: the buyer keeps the held plan until the end.
     const held = this.#held(subscription);
     if (held) await this.#replacePlan(subscription, held.product, null);
+    else await this.#keepDate(subscription);
     await this.#call("POST", `${pathOf(subscriptionId)}/cancel`, {
       effective_from: "next_billing_period",
     });
@@ -543,13 +580,11 @@ export class PaddleCheckoutProvider implements CheckoutProvider {
     subscription: PaddleSubscription,
   ): { product: CatalogProduct; until: number } | null {
     const custom = subscription.custom_data ?? {};
-    const until = toMs(text(custom.heldUntil));
+    const until = toMs(keptDate(subscription));
     const product = this.#catalog.find(
       (entry) => entry.id === custom.heldProductId,
     );
-    return product && until !== null && Date.now() < until
-      ? { product, until }
-      : null;
+    return product && until !== null ? { product, until } : null;
   }
 
   #catalogId(price: PaddlePrice): string | null {
@@ -562,6 +597,14 @@ export class PaddleCheckoutProvider implements CheckoutProvider {
     path: string,
     body?: unknown,
   ): Promise<T> {
+    return (await this.#page<T>(method, path, body)).data;
+  }
+
+  async #page<T>(
+    method: "GET" | "POST" | "PATCH",
+    path: string,
+    body?: unknown,
+  ): Promise<{ data: T; hasMore: boolean }> {
     const response = await this.#fetch(`${API}${path}`, {
       method,
       headers: {
@@ -573,6 +616,7 @@ export class PaddleCheckoutProvider implements CheckoutProvider {
     });
     const payload = (await response.json()) as {
       data?: T;
+      meta?: { pagination?: { has_more?: boolean } };
       error?: { type?: string; code?: string; detail?: string };
     };
     if (!response.ok || payload.data === undefined) {
@@ -581,7 +625,10 @@ export class PaddleCheckoutProvider implements CheckoutProvider {
         `Paddle ${method} ${path.split("?")[0]} failed: ${response.status} ${error.type ?? ""} ${error.code ?? ""} ${error.detail ?? ""}`.trim(),
       );
     }
-    return payload.data;
+    return {
+      data: payload.data,
+      hasMore: payload.meta?.pagination?.has_more === true,
+    };
   }
 }
 
@@ -619,6 +666,12 @@ function pathOf(subscriptionId: string): string {
 
 function text(value: unknown): string | null {
   return typeof value === "string" ? value : null;
+}
+
+/** The paid-through date `#replacePlan` wrote down, while it is still ahead; the billing date can be wrong when an update failed halfway. */
+function keptDate(subscription: PaddleSubscription): string | null {
+  const until = text(subscription.custom_data?.heldUntil);
+  return Date.now() < (toMs(until) ?? 0) ? until : null;
 }
 
 function toMs(value: string | null | undefined): number | null {

@@ -3,7 +3,6 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $web = Join-Path (Split-Path $root) 'web'
 $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
-$port = 8787
 # The Stripe sandbox's project name (packages/web/README.md "Stripe sandbox").
 $stripeProject = if ($env:STRIPE_PROJECT_NAME) { $env:STRIPE_PROJECT_NAME } else { 'openiap-poc' }
 $logs = Join-Path $root 'Example\target\logs'
@@ -11,6 +10,10 @@ $logs = Join-Path $root 'Example\target\logs'
 if (-not (Test-Path (Join-Path $web '.env.local'))) { throw 'packages/web/.env.local is missing; see packages/web/README.md "Stripe sandbox".' }
 $missing = 'node', 'stripe', 'cargo' | Where-Object { -not (Get-Command $_ -ErrorAction SilentlyContinue) }
 if ($missing) { throw "Not on PATH: $($missing -join ', '). See README `"Run it`"." }
+# The server and everything pointed at it use one port, also when .env.local changes it.
+$port = & node "--env-file-if-exists=$web\.env.local" -p 'process.env.PORT || 8787'
+$owner = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($owner) { throw "Port $port is in use by process $($owner.OwningProcess); stop it, or set another PORT in packages/web/.env.local." }
 # Store add-on IDs and IAPKit settings for the app; values are loaded, never printed.
 $envFile = Join-Path $root '.env.local'
 if (Test-Path $envFile) {
@@ -32,10 +35,8 @@ if ($registered -and $registered.LastWriteTime -lt $exe.LastWriteTime) {
 }
 
 New-Item -ItemType Directory -Force $logs | Out-Null
-Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue |
-  ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
-
 $started = @()
+$savedPort, $savedPublicUrl = $env:PORT, $env:PUBLIC_URL
 try {
   Write-Host "Starting stripe listen (log: $logs\stripe.log)..."
   $started += Start-Process (Get-Command stripe).Source -PassThru -WindowStyle Hidden `
@@ -44,20 +45,26 @@ try {
 
   Write-Host "Starting the web package's sample server on http://localhost:$port ..."
   $env:SANDBOX_RENEWAL = '1'
+  $env:PORT = $port
+  $env:PUBLIC_URL = "http://localhost:$port"
   $server = Start-Process (Get-Command node).Source -PassThru -NoNewWindow -WorkingDirectory $web `
     -ArgumentList '--env-file-if-exists=.env.local', 'src/server/main.ts'
   $started += $server
+  $ready = $false
   $deadline = (Get-Date).AddSeconds(30)
-  while ((Get-Date) -lt $deadline) {
-    try { Invoke-WebRequest "http://localhost:$port/v1/products" -UseBasicParsing -TimeoutSec 2 | Out-Null; break } catch { Start-Sleep -Milliseconds 500 }
+  # Windows tries localhost's IPv6 address for about 2 s first, so a shorter timeout would never see the server.
+  while (-not $ready -and -not $server.HasExited -and (Get-Date) -lt $deadline) {
+    try { Invoke-WebRequest "http://localhost:$port/v1/products" -UseBasicParsing -TimeoutSec 5 | Out-Null; $ready = $true } catch { Start-Sleep -Milliseconds 500 }
   }
-  if ($server.HasExited) { throw 'The sample server exited; see the output above.' }
+  if (-not $ready) { throw "The sample server did not answer on port $port; see the output above." }
 
   $env:SERVER_URL = "http://localhost:$port"
   Write-Host 'Opening the Windows example. Close its window to stop.'
   Start-Process $exe.FullName -Wait
 } finally {
   $ErrorActionPreference = 'Continue'
+  $env:PORT = $savedPort
+  $env:PUBLIC_URL = $savedPublicUrl
   foreach ($process in $started | Where-Object { -not $_.HasExited }) { & taskkill.exe /PID $process.Id /T /F | Out-Null }
   Write-Host 'Stopped stripe listen and the sample server.'
 }

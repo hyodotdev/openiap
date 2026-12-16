@@ -143,20 +143,31 @@ describe("Ledger.confirm", () => {
   });
 
   it("never moves a terminal attempt again, and asks for a refund of a payment made after it ended", () => {
-    for (const [first, later, kind] of [
-      ["paid", "expired", "unchanged"],
-      ["paid", "open", "unchanged"],
-      ["paid", "paid", "unchanged"],
-      ["expired", "paid", "refused"],
-      ["failed", "paid", "refused"],
+    for (const later of ["expired", "open", "paid"] as const) {
+      const ledger = seeded();
+      ledger.confirm(evidence("paid"), "webhook");
+      const grant = ledger.grant("account-a", PRODUCT.id);
+      expect(grant).toMatchObject({ attemptId: "pa_1" });
+      expect(ledger.confirm(evidence(later), "provider-api")).toMatchObject({
+        kind: "unchanged",
+      });
+      expect(ledger.attempt("pa_1")?.status).toBe("succeeded");
+      expect(ledger.grant("account-a", PRODUCT.id)).toEqual(grant);
+    }
+    for (const [first, status] of [
+      ["expired", "cancelled"],
+      ["failed", "failed"],
     ] as const) {
       const ledger = seeded();
       ledger.confirm(evidence(first), "webhook");
-      const status = ledger.attempt("pa_1")?.status;
-      expect(ledger.confirm(evidence(later), "webhook")).toMatchObject({
-        kind,
+      expect(ledger.attempt("pa_1")?.status).toBe(status);
+      expect(ledger.confirm(evidence("paid"), "webhook")).toMatchObject({
+        kind: "refused",
+        reason: `paid after the attempt ended ${status}`,
       });
       expect(ledger.attempt("pa_1")?.status).toBe(status);
+      expect(ledger.grants("account-a")).toEqual([]);
+      expect(ledger.purchases("account-a")).toEqual([]);
     }
   });
 
@@ -286,23 +297,41 @@ describe("Ledger.confirm", () => {
 });
 
 describe("Ledger reversals before the purchase exists", () => {
-  it.each(["refunded", "disputed"] as const)(
-    "fails the attempt of a payment that was %s before it was confirmed",
-    (reversal) => {
-      const ledger = seeded();
-      ledger.reversePayment(ledger.attempt("pa_1")!, reversal);
-      expect(ledger.confirm(evidence("processing"), "webhook")).toMatchObject({
-        kind: "updated",
-      });
-      expect(ledger.confirm(evidence("paid"), "webhook")).toMatchObject({
-        kind: "updated",
-        granted: false,
-      });
-      expect(ledger.attempt("pa_1")?.status).toBe("failed");
-      expect(ledger.grants("account-a")).toEqual([]);
-      expect(ledger.purchases("account-a")).toEqual([]);
-    },
-  );
+  it("fails the attempt of a payment that was refunded before it was confirmed", () => {
+    const ledger = seeded();
+    ledger.reversePayment(ledger.attempt("pa_1")!, "refunded");
+    expect(ledger.confirm(evidence("processing"), "webhook")).toMatchObject({
+      kind: "updated",
+    });
+    expect(ledger.confirm(evidence("paid"), "webhook")).toMatchObject({
+      kind: "updated",
+      granted: false,
+    });
+    expect(ledger.attempt("pa_1")?.status).toBe("failed");
+    expect(ledger.grants("account-a")).toEqual([]);
+    expect(ledger.purchases("account-a")).toEqual([]);
+  });
+
+  it("keeps a payment disputed before it was confirmed waiting, without blocking a new checkout, until the dispute is won", () => {
+    const ledger = seeded({ createdAt: Date.now() - PROCESSING_LIMIT_MS - 1 });
+    ledger.reversePayment(ledger.attempt("pa_1")!, "disputed");
+    expect(ledger.confirm(evidence("paid"), "webhook")).toMatchObject({
+      kind: "updated",
+      granted: false,
+    });
+    expect(ledger.confirm(evidence("paid"), "provider-api")).toMatchObject({
+      kind: "unchanged",
+    });
+    expect(ledger.attempt("pa_1")?.status).toBe("processing");
+    expect(ledger.grants("account-a")).toEqual([]);
+    expect(ledger.openAttempts("account-a", PRODUCT)).toEqual([]);
+
+    ledger.reversePayment(ledger.attempt("pa_1")!, "none");
+    expect(ledger.confirm(evidence("paid"), "webhook")).toMatchObject({
+      granted: true,
+    });
+    expect(ledger.grants("account-a")).toHaveLength(1);
+  });
 
   it("grants once a dispute opened before confirmation was won, but never after a refund", () => {
     const won = seeded();
@@ -371,6 +400,26 @@ describe("Ledger.updateSubscription", () => {
     expect(ledger.purchase("pa_1")?.productId).toBe(YEARLY.id);
   });
 
+  it("has the purchase renew only while its subscription does", () => {
+    const { ledger } = subscribed();
+    const renews = () => ledger.purchase("pa_1")?.isAutoRenewing;
+    expect(renews()).toBe(true);
+    ledger.updateSubscription({ ...SUBSCRIPTION, cancelAtPeriodEnd: true });
+    expect(renews()).toBe(false);
+    ledger.updateSubscription(SUBSCRIPTION);
+    expect(renews()).toBe(true);
+    ledger.reverseSubscription("sub_1", "refunded");
+    expect(renews()).toBe(false);
+
+    const cancelled = seeded({
+      productId: MONTHLY.id,
+      productType: MONTHLY.type,
+      priceMinor: MONTHLY.priceMinor,
+    });
+    cancelled.confirm(paidSubscription({ cancelAtPeriodEnd: true }), "webhook");
+    expect(cancelled.purchase("pa_1")?.isAutoRenewing).toBe(false);
+  });
+
   it("counts a past-due subscription as open and an ended or revoked one as not", () => {
     const { ledger } = subscribed();
     ledger.updateSubscription({ ...SUBSCRIPTION, status: "past_due" });
@@ -406,6 +455,48 @@ describe("Ledger.updateSubscription", () => {
 });
 
 describe("Ledger persistence", () => {
+  it("answers with nothing a failed save did not keep, so each change can be made again", () => {
+    const inner = fileLedgerStore(newDataDir());
+    let full = false;
+    const ledger = new Ledger({
+      load: () => inner.load(),
+      save: (state) => {
+        if (full) throw new Error("disk full");
+        inner.save(state);
+      },
+    });
+    const retried = <T>(change: () => unknown, read: () => T): T => {
+      const before = structuredClone(read());
+      full = true;
+      expect(change).toThrow("disk full");
+      expect(read()).toEqual(before);
+      full = false;
+      change();
+      expect(read()).not.toEqual(before);
+      return read();
+    };
+    const attempt = () => ledger.attempt("pa_1");
+    const purchase = () => ledger.purchase("pa_1");
+    const grants = () => ledger.grants("account-a");
+
+    retried(() => ledger.addAttempt(ATTEMPT), attempt);
+    retried(() => ledger.reuseAttempt(attempt()!, "http://x/", "k2"), attempt);
+    retried(
+      () => ledger.confirm(evidence("paid"), "webhook"),
+      () => [attempt(), purchase(), grants()],
+    );
+    retried(() => ledger.finish("account-a", "pa_1"), purchase);
+    retried(
+      () => ledger.reversePayment(attempt()!, "refunded"),
+      () => [purchase(), grants()],
+    );
+    retried(
+      () => ledger.recordEvent("stripe", "evt_1"),
+      () => ledger.isEventProcessed("stripe", "evt_1"),
+    );
+    expect(new Ledger(inner).purchase("pa_1")).toEqual(purchase());
+  });
+
   it("reloads attempts, grants, held reversals, and processed events from disk", () => {
     const dir = newDataDir();
     const first = seeded({ idempotencyKey: "k" }, fileLedgerStore(dir));

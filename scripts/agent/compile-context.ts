@@ -257,8 +257,10 @@ store, and payloads must never contain secrets. Follow
 https://kit.openiap.dev/docs/products for cache, locale and schema handling.
 
 For web, Windows or Linux sales through hosted checkout (Stripe, Paddle) or the
-Microsoft Store, read https://openiap.dev/docs/guides/web-desktop. That route is an
-alpha with sandbox keys only; state what its status table leaves unverified.
+Microsoft Store, read https://openiap.dev/docs/guides/web-desktop. These routes are
+experimental. Stripe and Paddle run in test mode and reject live keys. For the Microsoft
+Store, paid add-ons and automatic subscription renewal or lapse are unverified. State
+what the guide's status table leaves unverified.
 
 For a community store provider, read https://openiap.dev/docs/guides/store-providers.
 Its source walkthrough, actual example screens and acceptance brief reference

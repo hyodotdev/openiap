@@ -14,7 +14,8 @@ app store adapter here.
 
 ## What was verified, and how
 
-Experimental. Verified on 2026-12-15 for this version:
+Experimental. Ran on 2026-12-15; for this version the Paddle purchases, the
+restart, and the upgrade ran again on 2026-12-17:
 
 | Channel             | Status                            | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | ------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -24,9 +25,9 @@ Experimental. Verified on 2026-12-15 for this version:
 
 `channel` always returns `desktop-direct`. `open_external` opens hosted
 checkout with `xdg-open`; `checkout_return_url` starts a one-shot loopback
-whose hit emits `checkout-return` with how checkout ended; the page then
-re-queries the server, or asks it to close the attempt the buyer left. The
-window loads `SERVER_URL` (default `http://localhost:8787`) with
+whose hit emits `checkout-return` with `{ returnUrl, result }`, the URL it gave
+out and how checkout ended; the page then re-queries the server, or asks it to
+close the attempt the buyer left. The window loads `SERVER_URL` (default `http://localhost:8787`) with
 `?account=APP_ACCOUNT`. Only `http://localhost:<port>` and
 `http://127.0.0.1:<port>` are accepted; anything else exits with a message on
 stderr. The app has no page of its own.
@@ -66,9 +67,9 @@ Needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-dev` and the other
 [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)), Rust,
 Node 22.18+, `curl`, the [Stripe CLI](https://docs.stripe.com/stripe-cli), and
 `packages/web/.env.local` (see [`packages/web`](../web/README.md#1-stripe-sandbox)).
-The script frees port 8787 from an earlier run with `fuser` or `lsof`, and
-runs `stripe listen` for the project `STRIPE_PROJECT_NAME` (default
-`openiap-poc`).
+The script uses the `PORT` in that file (default 8787) and stops with an error
+when the port is in use. It runs `stripe listen` for the project
+`STRIPE_PROJECT_NAME` (default `openiap-poc`).
 
 Run `bun install` at the repository root once: the sample server it starts
 imports `typescript`.

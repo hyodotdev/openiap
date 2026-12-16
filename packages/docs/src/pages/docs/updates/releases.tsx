@@ -1506,9 +1506,7 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
             <li>
               <strong>openiap-apple 5.0.0 and openiap-google 5.0.0</strong>:
               carry the web and Windows types. StoreKit, Google Play, Meta
-              Horizon, and Amazon never return one. The release is a major
-              because an exhaustive <code>switch</code> or <code>when</code>{' '}
-              over these types or <code>IapStore</code> needs the new cases.
+              Horizon, and Amazon never return one.
             </li>
           </ul>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Framework libraries</h5>
@@ -1527,8 +1525,8 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
               refuses a Stripe, Paddle, or Microsoft Store purchase with{' '}
               <code>FeatureNotSupported</code>; no store call on iOS or Android
               returns one. A direct <code>verifyPurchaseWithProvider</code> call
-              with those payloads is not supported on these SDKs and fails with
-              a developer error. A web or Windows app verifies those with{' '}
+              with those payloads is not supported on these SDKs and fails. A
+              web or Windows app verifies those with{' '}
               <code>@hyodotdev/openiap-web</code> or from its server.
             </li>
             <li>
@@ -1547,17 +1545,11 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Integration notes</h5>
           <ul>
             <li>
-              Swift, Kotlin, and Dart: an exhaustive <code>switch</code> or{' '}
-              <code>when</code> over <code>Product</code>,{' '}
-              <code>ProductSubscription</code>, <code>Purchase</code>, or{' '}
-              <code>IapPlatform</code> stops compiling until it has a web case
-              and a Windows case, or a default. One over <code>IapStore</code>{' '}
-              needs <code>Microsoft</code>, <code>Stripe</code>, and{' '}
-              <code>Paddle</code>.{' '}
+              Swift, Kotlin, and Dart:{' '}
               <Link to="/docs/updates/migration#client-protocol-2">
-                Add the new cases
+                add the new cases
               </Link>{' '}
-              shows each language.
+              to every exhaustive match when you upgrade.
             </li>
             <li>
               Kotlin: <code>RequestVerifyPurchaseWithIapkitProps</code> keeps

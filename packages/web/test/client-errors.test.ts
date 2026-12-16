@@ -22,11 +22,14 @@ describe("bridge errors", () => {
     );
     expect(
       toPurchaseError({
-        code: "service-error",
+        code: "network-error",
         message: "the Store refused the request",
         hresult: -2147024891,
-      }).message,
-    ).toBe("the Store refused the request (HRESULT 0x80070005)");
+      }),
+    ).toMatchObject({
+      code: "network-error",
+      message: "the Store refused the request (HRESULT 0x80070005)",
+    });
   });
 
   it("keeps an unknown code and a Tauri refusal as service errors", () => {

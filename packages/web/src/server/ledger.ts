@@ -1,4 +1,12 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  fsyncSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 
 import {
@@ -26,6 +34,8 @@ export interface AttemptRecord extends PurchaseAttempt {
   sessionId: string;
   returnUrl: string | null;
   idempotencyKey: string | null;
+  /** Keys of later requests that were answered with this attempt. */
+  laterIdempotencyKeys?: string[];
   /** What the checkout sells, as the catalog had it when the attempt was created; the payment is checked against this. */
   productType: CatalogProductType;
   priceMinor: number;
@@ -125,16 +135,28 @@ export function fileLedgerStore(dataDir: string): LedgerStore {
     },
     save(state) {
       const temp = `${file}.tmp`;
-      writeFileSync(temp, JSON.stringify(state, null, 2));
+      writeFileSync(temp, JSON.stringify(state, null, 2), { flush: true });
       renameSync(temp, file);
+      syncDirectory(dataDir);
     },
   };
 }
 
-/** Single owner of attempts, grants, purchases, subscriptions, and processed events; persisted so restarts re-read them. */
+/** Makes a rename survive a power loss. Windows cannot flush a directory; NTFS journals the rename. */
+function syncDirectory(directory: string): void {
+  if (process.platform === "win32") return;
+  const handle = openSync(directory, "r");
+  try {
+    fsyncSync(handle);
+  } finally {
+    closeSync(handle);
+  }
+}
+
+/** Single owner of attempts, grants, purchases, subscriptions, and processed events. Records are replaced, never edited, and a change is seen only once it is saved. */
 export class Ledger {
   readonly #store: LedgerStore;
-  readonly #state: LedgerState;
+  #state: LedgerState;
 
   constructor(store: LedgerStore) {
     this.#store = store;
@@ -165,16 +187,19 @@ export class Ledger {
   ): AttemptRecord | undefined {
     return Object.values(this.#state.attempts).find(
       (attempt) =>
-        attempt.accountId === accountId && attempt.idempotencyKey === key,
+        attempt.accountId === accountId &&
+        (attempt.idempotencyKey === key ||
+          attempt.laterIdempotencyKeys?.includes(key)),
     );
   }
 
-  /** The account's unfinished attempts a new one for `product` would compete with: the same product, or any plan for a subscription. */
+  /** The account's unfinished attempts a new one for `product` would compete with: the same product, or any plan for a subscription. One paid but held by a dispute does not. */
   openAttempts(accountId: string, product: CatalogProduct): AttemptRecord[] {
     return Object.values(this.#state.attempts).filter(
       (attempt) =>
         attempt.accountId === accountId &&
         !TERMINAL_STATUSES.has(attempt.status) &&
+        this.#state.reversals[attempt.sessionId] !== "disputed" &&
         (attempt.productId === product.id ||
           (product.type === "subscription" &&
             attempt.productType === "subscription")),
@@ -205,11 +230,12 @@ export class Ledger {
   finish(accountId: string, purchaseId: string): PurchaseRecord | undefined {
     const purchase = this.#state.purchases[purchaseId];
     if (!purchase || purchase.accountId !== accountId) return undefined;
-    if (!purchase.isFinished) {
-      purchase.isFinished = true;
-      this.#save();
-    }
-    return purchase;
+    if (purchase.isFinished) return purchase;
+    const finished = { ...purchase, isFinished: true };
+    this.#commit({
+      purchases: { ...this.#state.purchases, [purchaseId]: finished },
+    });
+    return finished;
   }
 
   subscription(id: string): SubscriptionRecord | undefined {
@@ -230,16 +256,26 @@ export class Ledger {
   }
 
   addAttempt(attempt: AttemptRecord): void {
-    this.#state.attempts[attempt.id] = attempt;
-    this.#save();
+    this.#commit({
+      attempts: { ...this.#state.attempts, [attempt.id]: attempt },
+    });
   }
 
-  /** Points an open attempt's return at the window or process that asked for it again. */
-  setReturnUrl(attemptId: string, returnUrl: string | null): void {
-    const attempt = this.#state.attempts[attemptId];
-    if (!attempt || attempt.returnUrl === returnUrl) return;
-    attempt.returnUrl = returnUrl;
-    this.#save();
+  /** Gives an open attempt to a later request: its return goes to the window or process that asked again, and that request's key finds it too. */
+  reuseAttempt(
+    attempt: AttemptRecord,
+    returnUrl: string | null,
+    idempotencyKey: string | undefined,
+  ): void {
+    const later = attempt.laterIdempotencyKeys ?? [];
+    if (attempt.returnUrl === returnUrl && !idempotencyKey) return;
+    this.addAttempt({
+      ...attempt,
+      returnUrl,
+      ...(idempotencyKey
+        ? { laterIdempotencyKeys: [...later, idempotencyKey] }
+        : {}),
+    });
   }
 
   isEventProcessed(storeId: string, eventId: string): boolean {
@@ -248,8 +284,9 @@ export class Ledger {
 
   /** Recorded only after processing succeeds, so a failed delivery can be retried. */
   recordEvent(storeId: string, eventId: string): void {
-    this.#state.events[`${storeId}:${eventId}`] = Date.now();
-    this.#save();
+    this.#commit({
+      events: { ...this.#state.events, [`${storeId}:${eventId}`]: Date.now() },
+    });
   }
 
   /** The only path that moves an attempt or grants; webhook and provider-API reads both land here. */
@@ -280,26 +317,27 @@ export class Ledger {
         : undefined);
     const refusal = paid && held ? null : refusalOf(attempt, evidence);
     if (refusal) {
-      if (!TERMINAL_STATUSES.has(attempt.status)) {
-        attempt.status = "failed";
-        attempt.updatedAt = Date.now();
-        this.#save();
-      }
-      return { kind: "refused", attempt, reason: refusal };
+      if (TERMINAL_STATUSES.has(attempt.status))
+        return { kind: "refused", attempt, reason: refusal };
+      const failed = moved(attempt, "failed");
+      this.addAttempt(failed);
+      return { kind: "refused", attempt: failed, reason: refusal };
     }
-    // A payment already taken back grants nothing: its attempt fails instead.
     const next = nextStatus(
       attempt.status,
-      paid && held ? "failed" : evidence.paymentStatus,
+      paid && held ? heldStatus(attempt, held) : evidence.paymentStatus,
     );
     if (next === attempt.status) return { kind: "unchanged", attempt };
-    attempt.status = next;
-    attempt.updatedAt = Date.now();
+    const updated = moved(attempt, next);
     const granted =
-      next === "succeeded" &&
-      this.#grantOnce(attempt, subscription, confirmedBy);
-    this.#save();
-    return { kind: "updated", attempt, granted };
+      next === "succeeded"
+        ? this.#grantOnce(updated, subscription, confirmedBy)
+        : null;
+    this.#commit({
+      attempts: { ...this.#state.attempts, [updated.id]: updated },
+      ...granted,
+    });
+    return { kind: "updated", attempt: updated, granted: granted !== null };
   }
 
   /** A re-read of a subscription this ledger already holds; an unknown subscription is never adopted. */
@@ -317,10 +355,7 @@ export class Ledger {
       ([field, value]) => Reflect.get(record, field) === value,
     );
     if (unchanged) return true;
-    Object.assign(record, reported, { updatedAt: Date.now() });
-    const purchase = this.#state.purchases[record.transactionId];
-    if (purchase) purchase.productId = record.productId;
-    this.#save();
+    this.#replaceSubscription({ ...record, ...reported });
     return true;
   }
 
@@ -330,49 +365,76 @@ export class Ledger {
     const next = purchase && reversed(purchase, reversal);
     if (!next) this.holdReversal(attempt.sessionId, reversal);
     if (!next || next === purchase) return;
-    this.#state.purchases[attempt.id] = next;
     const key = grantKey(next.accountId, next.productId);
+    const grants = { ...this.#state.grants };
     if (next.revocation) {
-      if (this.#state.grants[key]?.attemptId === attempt.id) {
-        delete this.#state.grants[key];
-      }
+      if (grants[key]?.attemptId === attempt.id) delete grants[key];
     } else if (next.productType === "non-consumable") {
-      this.#state.grants[key] ??= grantOf(attempt, "provider-api");
+      grants[key] ??= grantOf(attempt, "provider-api");
     }
-    this.#save();
+    this.#commit({
+      purchases: { ...this.#state.purchases, [attempt.id]: next },
+      grants,
+    });
   }
 
-  /** Remembers a payment taken back before its purchase or subscription existed, so `confirm` fails its attempt; a dispute won before then lifts the hold. */
+  /** Remembers a payment taken back before its purchase or subscription existed, so `confirm` grants nothing for it; a dispute won later lifts the hold. */
   holdReversal(id: string, reversal: Reversal): void {
     const held = this.#state.reversals[id];
     if (held === "refunded" || (held ?? "none") === reversal) return;
-    if (reversal === "none") delete this.#state.reversals[id];
-    else this.#state.reversals[id] = reversal;
-    this.#save();
+    const reversals = { ...this.#state.reversals };
+    if (reversal === "none") delete reversals[id];
+    else reversals[id] = reversal;
+    this.#commit({ reversals });
   }
 
   /** Marks a subscription this ledger holds as taken back; the first reason stays. */
   reverseSubscription(subscriptionId: string, revocation: Revocation): void {
     const record = this.#state.subscriptions[subscriptionId];
     if (!record || record.revocation) return;
-    record.revocation = revocation;
-    record.updatedAt = Date.now();
-    this.#save();
+    this.#replaceSubscription({ ...record, revocation });
   }
 
+  /** Saves a changed subscription and what its purchase repeats of it: the plan and whether it renews. */
+  #replaceSubscription(changed: SubscriptionRecord): void {
+    const record = { ...changed, updatedAt: Date.now() };
+    const purchase = this.#state.purchases[record.transactionId];
+    this.#commit({
+      subscriptions: { ...this.#state.subscriptions, [record.id]: record },
+      ...(purchase
+        ? {
+            purchases: {
+              ...this.#state.purchases,
+              [purchase.id]: {
+                ...purchase,
+                productId: record.productId,
+                isAutoRenewing: snapshotOf(record).willRenew,
+              },
+            },
+          }
+        : {}),
+    });
+  }
+
+  /** What a confirmed attempt adds; null when the account already owns the product. */
   #grantOnce(
     attempt: AttemptRecord,
     subscription: SubscriptionEvidence | null,
     confirmedBy: Grant["confirmedBy"],
-  ): boolean {
+  ): Partial<LedgerState> | null {
     const { productType } = attempt;
+    const added: Partial<LedgerState> = {};
     if (productType === "non-consumable") {
       const key = grantKey(attempt.accountId, attempt.productId);
-      if (this.#state.grants[key]) return false;
-      this.#state.grants[key] = grantOf(attempt, confirmedBy);
+      if (this.#state.grants[key]) return null;
+      added.grants = {
+        ...this.#state.grants,
+        [key]: grantOf(attempt, confirmedBy),
+      };
     }
+    let isAutoRenewing = false;
     if (productType === "subscription" && subscription) {
-      this.#state.subscriptions[subscription.subscriptionId] = {
+      const record: SubscriptionRecord = {
         id: subscription.subscriptionId,
         accountId: attempt.accountId,
         productId: attempt.productId,
@@ -381,8 +443,13 @@ export class Ledger {
         storeId: attempt.storeId,
         updatedAt: attempt.updatedAt,
       };
+      isAutoRenewing = snapshotOf(record).willRenew;
+      added.subscriptions = {
+        ...this.#state.subscriptions,
+        [record.id]: record,
+      };
     }
-    this.#state.purchases[attempt.id] = {
+    const purchase: PurchaseRecord = {
       id: attempt.id,
       accountId: attempt.accountId,
       productId: attempt.productId,
@@ -392,14 +459,35 @@ export class Ledger {
       purchaseState: "purchased",
       quantity: 1,
       isFinished: false,
-      isAutoRenewing: productType === "subscription",
+      isAutoRenewing,
     };
-    return true;
+    added.purchases = { ...this.#state.purchases, [purchase.id]: purchase };
+    return added;
   }
 
-  #save(): void {
-    this.#store.save(this.#state);
+  /** Saves the change first: a failed save leaves what the ledger answers as it was, so a retry does all of it again. */
+  #commit(change: Partial<LedgerState>): void {
+    const next = { ...this.#state, ...change };
+    this.#store.save(next);
+    this.#state = next;
   }
+}
+
+function moved(
+  attempt: AttemptRecord,
+  status: PurchaseAttemptStatus,
+): AttemptRecord {
+  return { ...attempt, status, updatedAt: Date.now() };
+}
+
+/** A payment taken back before it was confirmed fails its attempt, but a one-time payment in dispute waits: the seller can still win it. */
+function heldStatus(
+  attempt: AttemptRecord,
+  held: Revocation,
+): ProviderEvidence["paymentStatus"] {
+  return held === "disputed" && attempt.productType !== "subscription"
+    ? "processing"
+    : "failed";
 }
 
 /** A one-time purchase as the provider's report of its payment leaves it: a refund is final, a dispute can be won back. */

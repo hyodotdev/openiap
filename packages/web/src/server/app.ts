@@ -65,8 +65,9 @@ const ACCOUNT_PATTERN = /^[\w.-]{1,64}$/;
 /** Stripe's largest events are far below this. */
 const MAX_BODY_BYTES = 1_000_000;
 
-/** Development only: trusts the account named in `x-openiap-account`. A deployed server reads its own session instead. */
+/** Development only: trusts the account named in `x-openiap-account` on a request made to this computer, not one a tunnel or proxy brought. A deployed server reads its own session instead. */
 export const devAccountHeader: Authenticate = (headers) => {
+  if (headers["x-forwarded-for"] || !isLoopbackHost(headers.host)) return null;
   const accountId = headers[ACCOUNT_HEADER];
   return accountId && ACCOUNT_PATTERN.test(accountId) ? accountId : null;
 };
@@ -76,8 +77,11 @@ export class CheckoutServer {
   readonly ledger: Ledger;
   readonly #options: CheckoutServerOptions;
   readonly #log: (line: string) => void;
-  /** The newest attempt request of each account that still runs. */
-  readonly #creating = new Map<string, Promise<HttpResult>>();
+  /** The newest run of each key that has not finished. */
+  readonly #turns = new Map<string, Promise<unknown>>();
+  /** Subscription reads begun, and the number of the newest one recorded for each subscription. */
+  #reads = 0;
+  readonly #recordedReads = new Map<string, number>();
 
   constructor(options: CheckoutServerOptions) {
     this.#options = options;
@@ -200,7 +204,7 @@ export class CheckoutServer {
     type Input = Record<string, unknown>;
     const withBody: Record<string, (input: Input) => Promise<HttpResult>> = {
       "/v1/purchase-attempts": (input) =>
-        this.#inTurn(accountId, () =>
+        this.#inTurn(`account ${accountId}`, () =>
           this.#createAttempt(accountId, headers["idempotency-key"], input),
         ),
       "/v1/subscriptions/change": (input) =>
@@ -218,19 +222,12 @@ export class CheckoutServer {
       : failure(400, "developer-error", "the body must be a JSON object");
   }
 
-  /** One account's attempt requests run one after another, so a second press finds the first one's attempt. */
-  #inTurn(
-    accountId: string,
-    run: () => Promise<HttpResult>,
-  ): Promise<HttpResult> {
-    const turn = (this.#creating.get(accountId) ?? Promise.resolve()).then(
-      run,
-      run,
-    );
-    this.#creating.set(accountId, turn);
+  /** Runs with the same key go one after another: a second press finds the first one's attempt, and a later notice of a payment sees what the earlier one did. */
+  #inTurn<T>(key: string, run: () => Promise<T>): Promise<T> {
+    const turn = (this.#turns.get(key) ?? Promise.resolve()).then(run, run);
+    this.#turns.set(key, turn);
     const done = (): void => {
-      if (this.#creating.get(accountId) === turn)
-        this.#creating.delete(accountId);
+      if (this.#turns.get(key) === turn) this.#turns.delete(key);
     };
     turn.then(done, done);
     return turn;
@@ -299,9 +296,7 @@ export class CheckoutServer {
     await Promise.all(
       this.ledger.openSubscriptions(accountId).map(async (record) => {
         try {
-          this.ledger.updateSubscription(
-            await this.#options.provider.retrieveSubscription(record.id),
-          );
+          await this.#rereadSubscription(record.id);
         } catch (error) {
           this.#log(
             `subscription read failed for ${record.id}: ${String(error)}`,
@@ -312,13 +307,23 @@ export class CheckoutServer {
     return this.ledger.openSubscriptions(accountId);
   }
 
+  /** Records the subscription as the provider reports it, unless a read that began later was recorded first; false when this ledger never sold it. */
+  async #rereadSubscription(id: string): Promise<boolean> {
+    this.#reads += 1;
+    const read = this.#reads;
+    const evidence = await this.#options.provider.retrieveSubscription(id);
+    if ((this.#recordedReads.get(id) ?? 0) > read) return true;
+    const known = this.ledger.updateSubscription(evidence);
+    if (known) this.#recordedReads.set(id, read);
+    return known;
+  }
+
   /** getActiveSubscriptions: the re-read subscriptions that entitle now. */
   async #activeSubscriptions(
     accountId: string,
   ): Promise<SubscriptionSnapshot[]> {
-    const now = Date.now();
     return (await this.#openSubscriptions(accountId))
-      .map((record) => snapshotOf(record, now))
+      .map((record) => snapshotOf(record))
       .filter((snapshot) => snapshot.active);
   }
 
@@ -328,9 +333,8 @@ export class CheckoutServer {
   ): Promise<
     { record: SubscriptionRecord; snapshot: SubscriptionSnapshot } | undefined
   > {
-    const now = Date.now();
     return (await this.#openSubscriptions(accountId))
-      .map((record) => ({ record, snapshot: snapshotOf(record, now) }))
+      .map((record) => ({ record, snapshot: snapshotOf(record) }))
       .sort(
         (a, b) =>
           Number(b.snapshot.active) - Number(a.snapshot.active) ||
@@ -349,14 +353,15 @@ export class CheckoutServer {
   ): Promise<HttpResult> {
     try {
       await change();
-      this.ledger.updateSubscription(
-        await this.#options.provider.retrieveSubscription(record.id),
-      );
+      await this.#rereadSubscription(record.id);
     } catch (error) {
       this.#log(`${refusal} (${record.id}): ${String(error)}`);
       return failure(502, "service-error", refusal);
     }
-    return json(200, answer(snapshotOf(record)));
+    return json(
+      200,
+      answer(snapshotOf(this.ledger.subscription(record.id) ?? record)),
+    );
   }
 
   /** Upgrades switch now with a prorated charge; downgrades wait for the renewal date, like the stores. */
@@ -519,7 +524,7 @@ export class CheckoutServer {
         earlier.priceMinor === product.priceMinor &&
         earlier.currency === product.currency;
       if (earlier.status === "pending" && sameOffer) {
-        this.ledger.setReturnUrl(earlier.id, returnUrl);
+        this.ledger.reuseAttempt(earlier, returnUrl, idempotencyKey);
         return json(200, publicAttempt(earlier));
       }
       if (earlier.status === "pending") earlier = await this.#close(earlier);
@@ -640,7 +645,7 @@ export class CheckoutServer {
     } catch (error) {
       this.#log(`provider read failed for ${attempt.id}: ${String(error)}`);
     }
-    return attempt;
+    return this.ledger.attempt(attempt.id) ?? attempt;
   }
 
   #confirm(
@@ -691,12 +696,16 @@ export class CheckoutServer {
     }
     let answer;
     try {
-      answer =
-        "subscriptionId" in notice
-          ? await this.#subscriptionNotice(eventId, notice.subscriptionId)
-          : "paymentId" in notice
-            ? await this.#paymentNotice(eventId, notice.paymentId)
-            : await this.#sessionNotice(eventId, notice.sessionId);
+      if ("subscriptionId" in notice) {
+        answer = await this.#subscriptionNotice(eventId, notice.subscriptionId);
+      } else if ("paymentId" in notice) {
+        const { paymentId } = notice;
+        answer = await this.#inTurn(`payment ${paymentId}`, () =>
+          this.#paymentNotice(eventId, paymentId),
+        );
+      } else {
+        answer = await this.#sessionNotice(eventId, notice.sessionId);
+      }
     } catch (error) {
       // The event stays unrecorded, so the provider's retry runs all of it again.
       this.#log(`webhook ${eventId} failed: ${String(error)}`);
@@ -727,11 +736,11 @@ export class CheckoutServer {
     eventId: string,
     subscriptionId: string,
   ): Promise<object> {
-    const evidence =
-      await this.#options.provider.retrieveSubscription(subscriptionId);
-    if (!this.ledger.updateSubscription(evidence)) return { ignored: true };
+    if (!(await this.#rereadSubscription(subscriptionId)))
+      return { ignored: true };
+    const record = this.ledger.subscription(subscriptionId);
     this.#log(
-      `subscription ${subscriptionId} ${evidence.productId} ${evidence.status} (webhook ${eventId}, renews=${!evidence.cancelAtPeriodEnd})`,
+      `subscription ${subscriptionId} ${record?.productId} ${record?.status} (webhook ${eventId}, renews=${!record?.cancelAtPeriodEnd})`,
     );
     return { received: true };
   }
@@ -772,6 +781,14 @@ export class CheckoutServer {
       this.#log(`purchase ${after.id} restored (webhook ${eventId})`);
     }
     this.ledger.reversePayment(attempt, reversal);
+    // A dispute won before the payment was confirmed: the attempt waited for this.
+    if (reversal === "none" && !TERMINAL_STATUSES.has(attempt.status)) {
+      this.#confirm(
+        await provider.retrieveSession(attempt.sessionId),
+        "webhook",
+        `webhook ${eventId}`,
+      );
+    }
     return { received: true };
   }
 
@@ -805,12 +822,26 @@ export async function listen(
   const server = createServer((request, response) => {
     void serve(app, bound, request, response);
   });
-  await new Promise<void>((resolve) => server.listen(port, host, resolve));
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, host, () => {
+      server.off("error", reject);
+      resolve();
+    });
+  });
   bound = (server.address() as AddressInfo).port;
   return { server, port: bound };
 }
 
 const LOOPBACK_NAMES = ["localhost", "127.0.0.1", "[::1]"];
+
+/** True without a Host header too: the in-process `handle` has none, and `listen` refuses such a request itself. */
+function isLoopbackHost(host: string | undefined): boolean {
+  return (
+    host === undefined ||
+    LOOPBACK_NAMES.includes(host.trim().toLowerCase().replace(/:\d+$/, ""))
+  );
+}
 
 /** The Host header names this server: the public URL's host, or a loopback name with the port it listens on. */
 export function isAllowedHost(
@@ -848,10 +879,10 @@ async function serve(
   for (const [key, value] of Object.entries(request.headers)) {
     headers[key] = Array.isArray(value) ? value.join(",") : value;
   }
-  const url = new URL(request.url ?? "/", "http://localhost");
+  const url = parseUrl(request.url ?? "/");
   // A DNS-rebound page reaches this port under its own host name; webhooks are signed and may come through a tunnel.
   const foreignHost =
-    !url.pathname.startsWith("/v1/webhooks/") &&
+    !url?.pathname.startsWith("/v1/webhooks/") &&
     !isAllowedHost(headers.host, app.publicUrl, port);
   const result = foreignHost
     ? failure(
@@ -859,19 +890,30 @@ async function serve(
         "developer-error",
         "the Host header does not name this server",
       )
-    : size > MAX_BODY_BYTES
-      ? failure(413, "developer-error", "the request body is too large")
-      : await app.handle(
-          request.method ?? "GET",
-          url,
-          headers,
-          Buffer.concat(chunks).toString("utf8"),
-        );
+    : !url
+      ? failure(400, "developer-error", "the request target is not a URL")
+      : size > MAX_BODY_BYTES
+        ? failure(413, "developer-error", "the request body is too large")
+        : await app.handle(
+            request.method ?? "GET",
+            url,
+            headers,
+            Buffer.concat(chunks).toString("utf8"),
+          );
   response.writeHead(result.status, {
     "cache-control": "no-store",
     ...result.headers,
   });
   response.end(result.body);
+}
+
+/** Null for a target such as `//`, which `new URL` throws on. */
+function parseUrl(target: string): URL | null {
+  try {
+    return new URL(target, "http://localhost");
+  } catch {
+    return null;
+  }
 }
 
 function publicAttempt(attempt: AttemptRecord): PurchaseAttempt {
@@ -931,6 +973,6 @@ export function isAllowedReturnUrl(
   return (
     allowLoopback &&
     url.protocol === "http:" &&
-    ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)
+    LOOPBACK_NAMES.includes(url.hostname)
   );
 }

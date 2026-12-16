@@ -176,7 +176,7 @@ describe("Microsoft Store shop", () => {
     ).toEqual([consumable.id]);
   });
 
-  it("treats item-not-owned from the Store as fulfilled only when the tracking id was sent before", async () => {
+  it("keeps the tracking id through every refusal, also on a retry, until the Store reports success", async () => {
     const refusals: unknown[] = [];
     const shell = fakeShell(
       store([], [], () => {
@@ -185,49 +185,28 @@ describe("Microsoft Store shop", () => {
       }),
     );
     const shop = await openShop("unused");
-    const alreadyFulfilled = {
-      code: "item-not-owned",
-      message: "the Store already fulfilled this tracking id",
-    };
-
-    // A first try is never a retry, so the refusal is real.
-    const first = await bought(shop, BULBS);
-    refusals.push(alreadyFulfilled);
-    await expect(shop.finish(first)).rejects.toMatchObject({
-      code: "item-not-owned",
-    });
-
-    // A retry that the Store refuses as already fulfilled means an earlier try got through.
-    const second = await bought(shop, BULBS);
-    expect(second.id).not.toBe(first.id);
-    refusals.push({ code: "service-error", message: "the Store timed out" });
-    await expect(shop.finish(second)).rejects.toMatchObject({
-      code: "service-error",
-    });
-    refusals.push(alreadyFulfilled);
-    await expect(shop.finish(second)).resolves.toBeUndefined();
-    expect(
-      JSON.parse(shell.storage.get("openiap.storeFulfillment") ?? "{}"),
-    ).toEqual({});
-
-    // Any other refusal of a retry still fails.
-    const third = await bought(shop, BULBS);
-    refusals.push({ code: "service-error", message: "the Store timed out" });
-    await expect(shop.finish(third)).rejects.toMatchObject({
-      code: "service-error",
-    });
-    refusals.push({ code: "network-error", message: "offline" });
-    await expect(shop.finish(third)).rejects.toMatchObject({
-      code: "network-error",
-    });
+    const log = (): unknown =>
+      JSON.parse(shell.storage.get("openiap.storeFulfillment") ?? "{}");
+    const purchase = await bought(shop, BULBS);
+    // item-not-owned is a balance the Store does not have: nothing was fulfilled.
+    for (const code of ["service-error", "item-not-owned", "network-error"]) {
+      refusals.push({ code, message: "refused" });
+      await expect(shop.finish(purchase)).rejects.toMatchObject({ code });
+      expect(log()).toEqual({
+        "9TESTCONS001": { trackingId: purchase.id, sent: true },
+      });
+    }
+    await expect(shop.finish(purchase)).resolves.toBeUndefined();
+    expect(log()).toEqual({});
     expect(
       shell.calls
         .filter(([command]) => command === "store_fulfill")
         .map(([, args]) => args?.trackingId),
-    ).toEqual([first.id, second.id, second.id, third.id, third.id]);
+    ).toEqual(Array(4).fill(purchase.id));
+    expect((await bought(shop, BULBS)).id).not.toBe(purchase.id);
   });
 
-  it("fulfils every unit a Store-managed consumable sold, and one when its balance cannot be read", async () => {
+  it("fulfils every unit a Store-managed consumable sold, and none while its balance cannot be read", async () => {
     const pack = { productId: PACK, storeId: "9TESTPACK001", quantity: 5 };
     const handlers = store([], [pack]);
     const shell = fakeShell(handlers);
@@ -240,10 +219,64 @@ describe("Microsoft Store shop", () => {
       { storeId: "9TESTPACK001", quantity: 5, trackingId: purchase.id },
     ]);
 
+    const balance = handlers.store_unfulfilled!;
     handlers.store_unfulfilled = () => {
       throw { code: "network-error", message: "offline" };
     };
-    expect((await bought(shop, PACK)).quantity).toBe(1);
+    const unread = await bought(shop, PACK);
+    const reports = shell.calls.length;
+    await expect(shop.finish(unread)).rejects.toMatchObject({
+      code: "network-error",
+    });
+    expect(shell.calls.slice(reports).map(([command]) => command)).toEqual([
+      "store_unfulfilled",
+    ]);
+    handlers.store_unfulfilled = balance;
+    await shop.finish(unread);
+    expect(shell.calls.at(-1)).toEqual([
+      "store_fulfill",
+      { storeId: "9TESTPACK001", quantity: 5, trackingId: unread.id },
+    ]);
+  });
+
+  it("asks for a purchase key only for a subscription's IAPKit evidence", async () => {
+    const shell = fakeShell({
+      ...store([CERTIFIED, PREMIUM]),
+      store_id_keys: (args) => ({
+        collectionsKey: "collections-key",
+        ...(args?.purchaseTicket ? { purchaseKey: "purchase-key" } : {}),
+      }),
+    });
+    const shop = await openShop("unused");
+    const tickets = () =>
+      Promise.resolve({
+        collectionsTicket: "collections-ticket",
+        purchaseTicket: "purchase-ticket",
+      });
+    await expect(
+      shop.iapkitEvidence(await bought(shop, CERTIFIED), tickets),
+    ).resolves.toEqual({
+      microsoft: {
+        productId: CERTIFIED,
+        storeProductId: "9TESTDURA001",
+        collectionsKey: "collections-key",
+      },
+    });
+    await expect(
+      shop.iapkitEvidence(await bought(shop, PREMIUM), tickets),
+    ).resolves.toMatchObject({ microsoft: { purchaseKey: "purchase-key" } });
+    expect(
+      shell.calls.filter(([command]) => command === "store_id_keys"),
+    ).toEqual([
+      ["store_id_keys", { collectionsTicket: "collections-ticket" }],
+      [
+        "store_id_keys",
+        {
+          collectionsTicket: "collections-ticket",
+          purchaseTicket: "purchase-ticket",
+        },
+      ],
+    ]);
   });
 
   it("finishes a durable without reporting anything to the Store", async () => {
@@ -269,10 +302,12 @@ describe("hosted shop in the direct desktop build", () => {
   };
 
   /** Answers the client's requests by `METHOD /path`; anything else is a 404. */
-  function server(routes: Record<string, () => [number, unknown]>) {
+  function server(
+    routes: Record<string, () => [number, unknown] | Promise<never>>,
+  ) {
     const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
       const key = `${init?.method ?? "GET"} ${new URL(String(input)).pathname}`;
-      const [status, body] = routes[key]?.() ?? [
+      const [status, body] = (await routes[key]?.()) ?? [
         404,
         { code: "developer-error", message: `no route ${key}` },
       ];
@@ -292,12 +327,17 @@ describe("hosted shop in the direct desktop build", () => {
     },
   ];
 
-  /** A desktop shell whose system browser comes straight back from checkout with `result`. */
-  function directShell(result: "success" | "cancel"): FakeShell {
+  const RETURN_URL = "http://127.0.0.1:5000/return/token";
+
+  /** A desktop shell whose system browser comes straight back from checkout with `result`, at `returnUrl`. */
+  function directShell(
+    result: "success" | "cancel",
+    returnUrl = RETURN_URL,
+  ): FakeShell {
     const shell: FakeShell = fakeShell({
       channel: () => "desktop-direct",
-      checkout_return_url: () => "http://127.0.0.1:5000/return",
-      open_external: () => shell.emit("checkout-return", result),
+      checkout_return_url: () => RETURN_URL,
+      open_external: () => shell.emit("checkout-return", { returnUrl, result }),
     });
     return shell;
   }
@@ -330,6 +370,44 @@ describe("hosted shop in the direct desktop build", () => {
           `${init?.method ?? "GET"} ${new URL(String(input)).pathname}`,
       ),
     ).toContain("POST /v1/purchase-attempts/pa_1/cancel");
+  });
+
+  it("ignores the return of an earlier checkout", async () => {
+    server({
+      "GET /v1/products": catalog,
+      "POST /v1/purchase-attempts": () => [201, ATTEMPT],
+      "GET /v1/purchase-attempts/pa_1": () => [
+        200,
+        { ...ATTEMPT, status: "failed" },
+      ],
+      "POST /v1/purchase-attempts/pa_1/cancel": () => [
+        200,
+        { ...ATTEMPT, status: "cancelled" },
+      ],
+    });
+    directShell("cancel", "http://127.0.0.1:4999/return/token");
+    // Read, not cancelled: the attempt's own end is what the buyer sees.
+    await expect(
+      (await openShop("acct")).purchase(CERTIFIED, () => {}),
+    ).rejects.toMatchObject({ code: "purchase-error" });
+  });
+
+  it("still asks the server to close a left checkout whose first read failed", async () => {
+    const fetchMock = server({
+      "GET /v1/products": catalog,
+      "POST /v1/purchase-attempts": () => [201, ATTEMPT],
+      "GET /v1/purchase-attempts/pa_1": () =>
+        Promise.reject(new TypeError("offline")),
+      "POST /v1/purchase-attempts/pa_1/cancel": () => [
+        200,
+        { ...ATTEMPT, status: "cancelled" },
+      ],
+    });
+    directShell("cancel");
+    await expect(
+      (await openShop("acct")).purchase(CERTIFIED, () => {}),
+    ).resolves.toEqual({ kind: "cancelled" });
+    expect(fetchMock.mock.lastCall?.[1]?.method).toBe("POST");
   });
 
   it("reports a left checkout the server closed as cancelled", async () => {

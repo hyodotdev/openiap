@@ -1,7 +1,8 @@
-import { mkdtempSync } from "node:fs";
-import { createServer, type Server } from "node:net";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+
+import { afterAll } from "vitest";
 
 import { HostedCheckoutClient } from "../src/core/hosted-checkout-client.ts";
 import { devAccountHeaders } from "../src/core/example-flows.ts";
@@ -35,16 +36,17 @@ export interface Running {
   close: () => Promise<void>;
 }
 
-export function newDataDir(): string {
-  return mkdtempSync(path.join(tmpdir(), "openiap-web-"));
-}
+const dataDirs: string[] = [];
+afterAll(() => {
+  for (const dir of dataDirs.splice(0))
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+});
 
-async function freePort(): Promise<number> {
-  const probe: Server = createServer();
-  await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve));
-  const { port } = probe.address() as { port: number };
-  await new Promise<void>((resolve) => probe.close(() => resolve()));
-  return port;
+/** A fresh directory, removed after the test file. */
+export function newDataDir(): string {
+  const dir = mkdtempSync(path.join(tmpdir(), "openiap-web-"));
+  dataDirs.push(dir);
+  return dir;
 }
 
 export async function startServer(
@@ -52,17 +54,19 @@ export async function startServer(
   provider = new StubProvider(),
   options: Partial<CheckoutServerOptions> = {},
 ): Promise<Running> {
-  const port = await freePort();
-  const url = `http://127.0.0.1:${port}`;
-  const app = new CheckoutServer({
-    publicUrl: url,
+  // The server picks its port when it binds; the app reads `publicUrl` only when a request comes in.
+  const settings: CheckoutServerOptions = {
+    publicUrl: "http://127.0.0.1",
     store: fileLedgerStore(dataDir),
     authenticate: devAccountHeader,
     catalog: SAMPLE_CATALOG,
     provider,
     ...options,
-  });
-  const { server } = await listen(app, port);
+  };
+  const app = new CheckoutServer(settings);
+  const { server, port } = await listen(app, 0);
+  const url = `http://127.0.0.1:${port}`;
+  settings.publicUrl = options.publicUrl ?? url;
   return {
     url,
     app,

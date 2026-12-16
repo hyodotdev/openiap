@@ -7,8 +7,9 @@ import {
 import {
   METHOD_LABEL,
   availableMethods,
-  defaultMethod,
   loadIapkitConfig,
+  saveMethod,
+  savedMethod,
   type VerificationMethod,
 } from "./iapkit.ts";
 import {
@@ -16,6 +17,8 @@ import {
   UNOBSERVED,
   errorText,
   isCode,
+  newestRead,
+  resumeReturned,
   type Progress,
   type Report,
   type StepState,
@@ -45,14 +48,7 @@ const shop = await openShop(accountId).catch((error: unknown) => {
 const hosted = shop.descriptor.capabilities.purchaseUi === "hosted-checkout";
 const iapkit = await loadIapkitConfig(ShellBridge.detect());
 const iapkitConfig = iapkit.config;
-const METHOD_KEY = "openiap.verificationMethod";
-let verificationMethod: VerificationMethod = ((): VerificationMethod => {
-  const saved = localStorage.getItem(METHOD_KEY);
-  return (
-    availableMethods(iapkitConfig).find((method) => method === saved) ??
-    defaultMethod(iapkitConfig)
-  );
-})();
+let verificationMethod = savedMethod(iapkitConfig);
 const VERIFIED = "Purchase verified. Access granted.";
 const STOREFRONT = hosted
   ? {
@@ -275,7 +271,7 @@ function purchaseDetails(purchase: ShopPurchase): void {
           : "—",
       ],
       ["State", purchase.purchaseState],
-      ["Quantity", String(purchase.quantity)],
+      ["Quantity", purchase.quantity ? String(purchase.quantity) : "Unknown"],
       ["Finished", String(purchase.isFinished)],
       ["Auto Renew", String(purchase.isAutoRenewing)],
     ]),
@@ -684,7 +680,7 @@ function verificationPicker(): HTMLElement {
   ) as HTMLSelectElement;
   select.addEventListener("change", () => {
     verificationMethod = select.value as VerificationMethod;
-    localStorage.setItem(METHOD_KEY, verificationMethod);
+    saveMethod(verificationMethod);
   });
   return h(
     "label",
@@ -749,17 +745,19 @@ function takeReturningAttempt():
   | null {
   const attemptId = returningAttempt;
   returningAttempt = null;
-  if (attemptId) {
-    history.replaceState(
-      null,
-      "",
-      `/?account=${encodeURIComponent(accountId)}${location.hash}`,
-    );
-  }
   const resume = shop.resume?.bind(shop);
-  return attemptId && resume
-    ? (onStatus) => resume(attemptId, onStatus, leftCheckout)
-    : null;
+  if (!attemptId || !resume) return null;
+  return (onStatus) =>
+    resumeReturned(
+      () => resume(attemptId, onStatus, leftCheckout),
+      // Until the attempt settles, the parameters stay so that a reload resumes it.
+      () =>
+        history.replaceState(
+          null,
+          "",
+          `/?account=${encodeURIComponent(accountId)}${location.hash}`,
+        ),
+    );
 }
 
 // ---- Screens ----
@@ -948,12 +946,15 @@ function purchaseFlow(): HTMLElement[] {
     );
   };
 
+  const beginRead = newestRead();
   const refresh = async (): Promise<void> => {
+    const isNewest = beginRead();
     try {
       const [ids, purchases] = await Promise.all([
         shop.owned(),
         shop.availablePurchases(),
       ]);
+      if (!isNewest()) return;
       owned = new Set(ids);
       const oneTime = purchases.filter((p) => p.productType !== "subscription");
       purchaseCount.textContent = oneTime.length
@@ -975,6 +976,7 @@ function purchaseFlow(): HTMLElement[] {
             ]),
       );
     } catch (error) {
+      if (!isNewest()) return;
       activity.status(`Refresh failed: ${errorText(error)}`, "error");
     }
     renderProducts();
@@ -1047,7 +1049,6 @@ function subscriptionFlow(): HTMLElement[] {
   );
   const canChange = Boolean(shop.changeSubscription);
   let busy = false;
-  let checking = false;
   let loaded = false;
   let loadError: unknown = null;
   let active: ShopSubscription[] = [];
@@ -1409,23 +1410,25 @@ function subscriptionFlow(): HTMLElement[] {
     }
   };
 
+  const beginRead = newestRead();
+  // A read started before a change must not hide it, so every call reads again and only the newest answer counts.
   const refresh = async (): Promise<void> => {
-    if (checking) return;
-    checking = true;
+    const isNewest = beginRead();
     headerRefresh.disabled = true;
     headerRefresh.textContent = "…";
     try {
-      active = await shop.activeSubscriptions();
+      const subscriptions = await shop.activeSubscriptions();
+      if (!isNewest()) return;
+      active = subscriptions;
     } catch (error) {
+      if (!isNewest()) return;
       activity.status(
         `Subscription status check failed: ${errorText(error)}`,
         "error",
       );
-    } finally {
-      checking = false;
-      headerRefresh.disabled = false;
-      headerRefresh.textContent = "🔄";
     }
+    headerRefresh.disabled = false;
+    headerRefresh.textContent = "🔄";
     renderStatus();
     renderList();
   };
@@ -1571,6 +1574,7 @@ function availablePurchases(): HTMLElement[] {
   const activeSection = h("div", { id: "active-subscriptions" });
   const purchasesSection = h("div", { id: "available-list" });
   const empty = h("div", { id: "purchase-status" });
+  const loadStatus = h("p", { id: "load-status", class: "muted" });
   const restoreStatus = h("p", { id: "restore-status", class: "muted" });
   const recoveryStatus = h("p", {
     id: "recovery-status",
@@ -1583,11 +1587,19 @@ function availablePurchases(): HTMLElement[] {
     recoveryStatus.dataset.tone = tone ?? "";
   };
 
+  const beginRead = newestRead();
   const load = async (): Promise<void> => {
+    const isNewest = beginRead();
     const [subscriptions, purchases] = await Promise.all([
       shop.activeSubscriptions(),
       shop.availablePurchases(),
-    ]);
+    ]).catch((error: unknown) => {
+      if (isNewest())
+        loadStatus.textContent = `Failed to load purchase data: ${errorText(error)}`;
+      throw error;
+    });
+    if (!isNewest()) return;
+    loadStatus.textContent = "";
     const shown = latestPerProduct(purchases);
     const now = Date.now();
     activeSection.replaceChildren(
@@ -1675,11 +1687,8 @@ function availablePurchases(): HTMLElement[] {
     );
   };
 
-  const refresh = (): void => {
-    load().catch((error: unknown) => {
-      restoreStatus.textContent = `Failed to load purchase data: ${errorText(error)}`;
-    });
-  };
+  // A failed load reports itself.
+  const refresh = (): void => void load().catch(() => {});
 
   const restore = button(
     "Restore Purchases",
@@ -1690,8 +1699,15 @@ function availablePurchases(): HTMLElement[] {
       // Restore re-queries the owner of the purchases (the server, or the Store's licenses) and finishes what is unfinished.
       flow
         .recoverUnfinished(report)
-        .then(load)
-        .then(() => (restoreStatus.textContent = "Purchases restored."))
+        .then(async (recovery) => {
+          await load();
+          restoreStatus.textContent = {
+            completed: "Purchases restored.",
+            failed:
+              "Restore incomplete: not every unfinished purchase was recovered.",
+            busy: "Restore incomplete: another purchase is still being processed; try again when it finishes.",
+          }[recovery];
+        })
         .catch((error: unknown) => {
           restoreStatus.textContent = `Restore failed: ${errorText(error)}`;
         })
@@ -1706,6 +1722,7 @@ function availablePurchases(): HTMLElement[] {
       { class: "primary", id: "refresh" },
       refresh,
     ),
+    loadStatus,
     restore,
     restoreStatus,
     recoveryStatus,

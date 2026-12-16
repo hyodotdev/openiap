@@ -4,24 +4,24 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 web="$root/../web"
 export PATH="$HOME/.cargo/bin:$PATH"
-port=8787
 # The Stripe sandbox's project name (packages/web/README.md "Stripe sandbox").
 stripe_project="${STRIPE_PROJECT_NAME:-openiap-poc}"
 logs="$root/Example/target/logs"
 
 [ -f "$web/.env.local" ] || { echo 'packages/web/.env.local is missing; see packages/web/README.md "Stripe sandbox".'; exit 1; }
 for tool in node stripe cargo curl; do command -v "$tool" >/dev/null || { echo "Not on PATH: $tool. See README \"Run it\"."; exit 1; }; done
+# The server and everything pointed at it use one port, also when .env.local changes it.
+port="$(node "--env-file-if-exists=$web/.env.local" -p 'process.env.PORT || 8787')"
+export PORT="$port" PUBLIC_URL="http://localhost:$port"
+if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
+  echo "Port $port is in use; stop the process that listens on it, or set another PORT in packages/web/.env.local."
+  exit 1
+fi
 
 echo 'Building the example app...'
 cargo build --manifest-path "$root/Example/Cargo.toml"
 
 mkdir -p "$logs"
-# Frees the port from an earlier run without fetching anything.
-if command -v fuser >/dev/null; then
-  fuser -k "$port/tcp" >/dev/null 2>&1 || true
-elif command -v lsof >/dev/null; then
-  lsof -ti "tcp:$port" -sTCP:LISTEN | xargs -r kill 2>/dev/null || true
-fi
 pids=()
 cleanup() { kill "${pids[@]}" 2>/dev/null || true; echo 'Stopped stripe listen and the sample server.'; }
 trap cleanup EXIT
@@ -33,8 +33,13 @@ stripe listen --project-name "$stripe_project" --forward-to "localhost:$port/v1/
 
 echo "Starting the web package's sample server on http://localhost:$port ..."
 (cd "$web" && SANDBOX_RENEWAL=1 exec node --env-file-if-exists=.env.local src/server/main.ts) & server=$!; pids+=("$server")
-for _ in $(seq 60); do curl -fs -m 2 "http://localhost:$port/v1/products" >/dev/null && break; sleep 0.5; done
-kill -0 "$server" 2>/dev/null || { echo 'The sample server exited; see the output above.'; exit 1; }
+ready=
+for _ in $(seq 60); do
+  kill -0 "$server" 2>/dev/null || break
+  if curl -fs -m 2 "http://localhost:$port/v1/products" >/dev/null; then ready=1; break; fi
+  sleep 0.5
+done
+[ -n "$ready" ] || { echo "The sample server did not answer on port $port; see the output above."; exit 1; }
 
 echo 'Opening the Linux example. Close its window to stop.'
 # WebKitGTK under WSLg renders blank without the DMA-BUF switch.
