@@ -98,6 +98,11 @@ void main() {
           platform,
         );
         expect(error.code, types.ErrorCode.Unknown);
+        final withoutPlatform = errors.PurchaseError.fromPlatformError(
+          {'code': 11, 'message': 'x'},
+          platform,
+        );
+        expect(withoutPlatform.code, types.ErrorCode.Unknown);
       }
     });
 

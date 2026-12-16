@@ -70,6 +70,7 @@ const COMPATIBLE_INPUT_DATA_CLASS_SHAPES: Record<string, CompatibleDataClassShap
     extraFields: ['sandbox'],
   },
   RequestVerifyPurchaseWithIapkitProps: {
+    preserveExtraValues: true,
     primaryFields: ['amazon', 'apiKey', 'apple', 'baseUrl', 'google'],
     extraFields: ['includeClientPayload', 'horizon', 'stripe', 'paddle', 'microsoft'],
     legacyExtraFieldCounts: [1, 2],

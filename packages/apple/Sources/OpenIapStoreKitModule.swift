@@ -152,6 +152,19 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
         return environment
     }
 
+    static func requireSingleIapkitPayload(in props: RequestVerifyPurchaseWithIapkitProps) throws {
+        let payloadCount = [
+            props.apple != nil,
+            props.google != nil,
+            props.horizon != nil,
+            props.amazon != nil,
+        ].filter { $0 }.count
+        // StoreKit never returns a web or Windows purchase, so those payloads are always refused.
+        guard payloadCount == 1, props.stripe == nil, props.paddle == nil, props.microsoft == nil else {
+            throw PurchaseError.make(code: .developerError, message: "IAPKit verification requires exactly one store payload")
+        }
+    }
+
     static func iapkitAmazonPayload(
         from amazon: RequestVerifyPurchaseWithIapkitAmazonProps,
         includeClientPayload: Bool?
@@ -923,15 +936,7 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
         func buildIapkitPayload(props: RequestVerifyPurchaseWithIapkitProps) throws -> (store: IapStore, body: Data) {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.withoutEscapingSlashes]
-            let payloadCount = [
-                props.apple != nil,
-                props.google != nil,
-                props.horizon != nil,
-                props.amazon != nil,
-            ].filter { $0 }.count
-            guard payloadCount == 1 else {
-                throw PurchaseError.make(code: .developerError, message: "IAPKit verification requires exactly one store payload")
-            }
+            try Self.requireSingleIapkitPayload(in: props)
 
             if let apple = props.apple {
                 let jws = apple.jws.trimmingCharacters(in: .whitespacesAndNewlines)

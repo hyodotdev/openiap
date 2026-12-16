@@ -490,7 +490,7 @@ export interface WrongOwner {
       kotlin.indexOf('public data class RequestVerifyPurchaseWithIapkitAppleProps('),
     );
     const iapkitProps = kotlin.slice(
-      kotlin.indexOf('public data class RequestVerifyPurchaseWithIapkitProps('),
+      kotlin.indexOf('public class RequestVerifyPurchaseWithIapkitProps('),
       kotlin.indexOf('public data class SubscriptionProductReplacementParamsAndroid('),
     );
     const withoutDocComments = (value: string) => value.replace(/\/\*\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
@@ -530,7 +530,7 @@ export interface WrongOwner {
     );
     expect(iapkitAmazonProps).toContain('if (receiptId == null) return null');
     expect(iapkitPropsPrimary).toContain(
-      'public data class RequestVerifyPurchaseWithIapkitProps( val amazon: RequestVerifyPurchaseWithIapkitAmazonProps? = null, val apiKey: String? = null, val apple: RequestVerifyPurchaseWithIapkitAppleProps? = null, val baseUrl: String? = null, val google: RequestVerifyPurchaseWithIapkitGoogleProps? = null ) {',
+      'public class RequestVerifyPurchaseWithIapkitProps( val amazon: RequestVerifyPurchaseWithIapkitAmazonProps? = null, val apiKey: String? = null, val apple: RequestVerifyPurchaseWithIapkitAppleProps? = null, val baseUrl: String? = null, val google: RequestVerifyPurchaseWithIapkitGoogleProps? = null ) {',
     );
     expect(iapkitProps).toContain('var includeClientPayload: Boolean? = null');
     expect(iapkitProps).toContain('var horizon: RequestVerifyPurchaseWithIapkitHorizonProps? = null');
@@ -551,6 +551,10 @@ export interface WrongOwner {
     expect(iapkitProps).toContain('private set');
     expect(iapkitPropsPrimary).not.toContain('includeClientPayload');
     expect(iapkitPropsPrimary).not.toContain('horizon');
+    for (const payload of ['stripe', 'paddle', 'microsoft']) {
+      expect(iapkitProps).toContain(`        ${payload} = this.${payload},`);
+      expect(iapkitProps).toContain(`${payload} == other.${payload}`);
+    }
   });
 
   it('preserves the Kotlin ownership constructor and copies nested Apple options', () => {
@@ -574,7 +578,7 @@ export interface WrongOwner {
     const kotlin = generated('Types.kt');
     const horizon = kotlin.slice(
       kotlin.indexOf('public class RequestVerifyPurchaseWithIapkitHorizonProps('),
-      kotlin.indexOf('public data class RequestVerifyPurchaseWithIapkitProps('),
+      kotlin.indexOf('public class RequestVerifyPurchaseWithIapkitProps('),
     );
     const primary = horizon.slice(0, horizon.indexOf(') {')).replace(/\/\*\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
 

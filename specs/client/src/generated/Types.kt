@@ -6426,7 +6426,7 @@ public data class RequestVerifyPurchaseWithIapkitPaddleProps(
  * - paddle: Verifies a Paddle transaction (Client Protocol 2.0.0)
  * - microsoft: Verifies a Microsoft Store add-on (Client Protocol 2.0.0)
  */
-public data class RequestVerifyPurchaseWithIapkitProps(
+public class RequestVerifyPurchaseWithIapkitProps(
     /**
      * Amazon Appstore verification parameters.
      */
@@ -6549,6 +6549,49 @@ public data class RequestVerifyPurchaseWithIapkitProps(
         this.paddle = paddle
         this.microsoft = microsoft
     }
+
+    operator fun component1(): RequestVerifyPurchaseWithIapkitAmazonProps? = amazon
+    operator fun component2(): String? = apiKey
+    operator fun component3(): RequestVerifyPurchaseWithIapkitAppleProps? = apple
+    operator fun component4(): String? = baseUrl
+    operator fun component5(): RequestVerifyPurchaseWithIapkitGoogleProps? = google
+
+    fun copy(
+        amazon: RequestVerifyPurchaseWithIapkitAmazonProps? = this.amazon,
+        apiKey: String? = this.apiKey,
+        apple: RequestVerifyPurchaseWithIapkitAppleProps? = this.apple,
+        baseUrl: String? = this.baseUrl,
+        google: RequestVerifyPurchaseWithIapkitGoogleProps? = this.google,
+    ): RequestVerifyPurchaseWithIapkitProps = RequestVerifyPurchaseWithIapkitProps(
+        amazon = amazon,
+        apiKey = apiKey,
+        apple = apple,
+        baseUrl = baseUrl,
+        google = google,
+        includeClientPayload = this.includeClientPayload,
+        horizon = this.horizon,
+        stripe = this.stripe,
+        paddle = this.paddle,
+        microsoft = this.microsoft,
+    )
+
+    override fun equals(other: Any?): Boolean = other is RequestVerifyPurchaseWithIapkitProps &&
+        amazon == other.amazon && apiKey == other.apiKey && apple == other.apple && baseUrl == other.baseUrl && google == other.google && includeClientPayload == other.includeClientPayload && horizon == other.horizon && stripe == other.stripe && paddle == other.paddle && microsoft == other.microsoft
+    override fun hashCode(): Int {
+        var result = 1
+        result = 31 * result + (amazon?.hashCode() ?: 0)
+        result = 31 * result + (apiKey?.hashCode() ?: 0)
+        result = 31 * result + (apple?.hashCode() ?: 0)
+        result = 31 * result + (baseUrl?.hashCode() ?: 0)
+        result = 31 * result + (google?.hashCode() ?: 0)
+        result = 31 * result + (includeClientPayload?.hashCode() ?: 0)
+        result = 31 * result + (horizon?.hashCode() ?: 0)
+        result = 31 * result + (stripe?.hashCode() ?: 0)
+        result = 31 * result + (paddle?.hashCode() ?: 0)
+        result = 31 * result + (microsoft?.hashCode() ?: 0)
+        return result
+    }
+    override fun toString(): String = "RequestVerifyPurchaseWithIapkitProps(amazon=$amazon, apiKey=$apiKey, apple=$apple, baseUrl=$baseUrl, google=$google, includeClientPayload=$includeClientPayload, horizon=$horizon, stripe=$stripe, paddle=$paddle, microsoft=$microsoft)"
 
     companion object {
         fun fromJson(json: Map<String, Any?>): RequestVerifyPurchaseWithIapkitProps {

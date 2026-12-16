@@ -1014,7 +1014,15 @@ internal class InAppPurchaseIOS : KmpInAppPurchase {
                 message = "IAPKit options are required for iOS verification"
             )
         )
-        val payloadCount = listOfNotNull(iapkit.apple, iapkit.google, iapkit.amazon).size
+        val payloadCount = listOfNotNull(
+            iapkit.apple,
+            iapkit.google,
+            iapkit.horizon,
+            iapkit.amazon,
+            iapkit.stripe,
+            iapkit.paddle,
+            iapkit.microsoft
+        ).size
         if (payloadCount != 1 || iapkit.apple == null) {
             throw PurchaseException(
                 PurchaseError(
