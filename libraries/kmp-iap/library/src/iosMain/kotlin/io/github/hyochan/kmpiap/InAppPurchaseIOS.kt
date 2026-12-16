@@ -24,6 +24,10 @@ internal fun errorCodeFromRawValue(
 ): ErrorCode =
     raw?.let { runCatching { ErrorCode.fromJson(it) }.getOrNull() } ?: fallback
 
+/** Every field of a native purchase-error event; an unknown code becomes Unknown. */
+internal fun purchaseErrorFromNative(map: Map<String, Any?>): PurchaseError =
+    PurchaseError.fromJson(map + ("code" to errorCodeFromRawValue(map["code"] as? String).toJson()))
+
 internal fun requireStorefront(value: String?): String =
     value?.takeIf { it.isNotBlank() }
         ?: throw PurchaseException(
@@ -159,13 +163,7 @@ internal class InAppPurchaseIOS : KmpInAppPurchase {
         // Purchase error listener
         errorSubscription = openIapModule.addPurchaseErrorListener { dictionary ->
             val map = (dictionary as? Map<*, *>)?.mapKeys { it.key.toString() } ?: return@addPurchaseErrorListener
-            val errorCode = errorCodeFromRawValue(map["code"] as? String)
-            val error = PurchaseError(
-                code = errorCode,
-                message = map["message"] as? String ?: "",
-                productId = map["productId"] as? String,
-                debugMessage = map["debugMessage"] as? String,
-            )
+            val error = purchaseErrorFromNative(map)
             coroutineScope.launch {
                 _purchaseErrorFlow.emit(error)
             }

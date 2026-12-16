@@ -1079,6 +1079,14 @@ function Releases() {
               ).
             </li>
             <li>
+              <strong>kmp-iap 4.5.3</strong>: <code>purchaseErrorListener</code>{' '}
+              keeps every field of the native error. On iOS it had dropped{' '}
+              <code>productIds</code>, <code>productType</code>,{' '}
+              <code>isEmptyProductList</code> and <code>responseCode</code>; on
+              Android a failed store verification dropped{' '}
+              <code>subResponseCodeAndroid</code>.
+            </li>
+            <li>
               <strong>godot-iap 4.6.3</strong>: <code>init_connection</code>{' '}
               still returns <code>false</code>; the code reaches{' '}
               <code>purchase_error</code> with <code>method</code> set to{' '}

@@ -842,7 +842,8 @@ class OpenIapDelegateTest {
         val failures = listOf<Exception>(
             IllegalArgumentException("IAPKit Horizon verification requires sku and userId"),
             OpenIapError.PurchaseVerificationFailed("Unable to resolve the logged-in Horizon user"),
-            OpenIapError.DeveloperError("IAPKit baseUrl must be a valid HTTP(S) origin"),
+            OpenIapError.DeveloperError("IAPKit baseUrl must be a valid HTTP(S) origin")
+                .withSubResponseCode(dev.hyo.openiap.SubResponseCodeAndroid.PaymentDeclinedDueToInsufficientFunds),
         )
         var next = 0
         val verify: dev.hyo.openiap.MutationVerifyPurchaseWithProviderHandler = { throw failures[next++] }
@@ -877,6 +878,9 @@ class OpenIapDelegateTest {
             messages,
         )
         assertEquals(requests.size, events.size)
+        // Replacing the code keeps the rest of the native error, sub-response code included.
+        assertEquals(ErrorCode.PurchaseVerificationFailed, events[2].code)
+        assertEquals(SubResponseCodeAndroid.PaymentDeclinedDueToInsufficientFunds, events[2].subResponseCodeAndroid)
         collector.cancel()
     }
 

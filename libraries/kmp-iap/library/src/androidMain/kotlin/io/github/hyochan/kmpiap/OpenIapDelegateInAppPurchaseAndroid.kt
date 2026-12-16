@@ -678,7 +678,7 @@ internal class OpenIapDelegateInAppPurchaseAndroid(
             throw error
         } catch (error: AndroidOpenIapError) {
             // Keeps the cause openiap-google puts in debugMessage.
-            failWith(error.toKmpPurchaseError().copy(code = ErrorCode.PurchaseVerificationFailed))
+            failWith(error.toKmpPurchaseError(code = ErrorCode.PurchaseVerificationFailed))
         } catch (error: Exception) {
             failWith(
                 PurchaseError(
@@ -703,12 +703,13 @@ internal class OpenIapDelegateInAppPurchaseAndroid(
         failWith(PurchaseError(code = ErrorCode.FeatureNotSupported, message = message))
 }
 
-internal fun AndroidOpenIapError.toKmpPurchaseError(): PurchaseError {
+internal fun AndroidOpenIapError.toKmpPurchaseError(code: ErrorCode? = null): PurchaseError {
     // Preserve native product IDs and request diagnostics. The specific cause in debugMessage beats a
     // code's fixed text, but not a message openiap-google already built around it.
+    // A replacement code goes through the JSON too: copy() would drop subResponseCodeAndroid.
     val payload = toJSON() + mapOf(
         "message" to (debugMessage?.takeIf { it.isNotBlank() && it !in message } ?: message),
-    )
+    ) + (code?.let { mapOf("code" to it.toJson()) } ?: emptyMap())
     return PurchaseError.fromJson(payload)
 }
 

@@ -10,6 +10,36 @@ import platform.Foundation.NSNull
 
 class IosErrorMappingTest {
     @Test
+    fun testPurchaseErrorEventKeepsEveryField() {
+        val error = purchaseErrorFromNative(
+            mapOf(
+                "code" to "query-product",
+                "message" to "Query failed",
+                "productId" to "premium_monthly",
+                "productIds" to listOf("premium_monthly", "premium_yearly"),
+                "productType" to "subs",
+                "isEmptyProductList" to true,
+                "responseCode" to 7,
+                "debugMessage" to "StoreKit said no",
+            )
+        )
+
+        assertEquals(ErrorCode.QueryProduct, error.code)
+        assertEquals("Query failed", error.message)
+        assertEquals("premium_monthly", error.productId)
+        assertEquals(listOf("premium_monthly", "premium_yearly"), error.productIds)
+        assertEquals("subs", error.productType)
+        assertEquals(true, error.isEmptyProductList)
+        assertEquals(7, error.responseCode)
+        assertEquals("StoreKit said no", error.debugMessage)
+    }
+
+    @Test
+    fun testPurchaseErrorEventWithUnknownCode() {
+        assertEquals(ErrorCode.Unknown, purchaseErrorFromNative(mapOf("code" to "not-a-code")).code)
+    }
+
+    @Test
     fun testNSErrorUserInfoMapsToPurchaseException() {
         val error = NSError.errorWithDomain(
             domain = "OpenIAP",
