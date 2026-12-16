@@ -596,6 +596,9 @@ describe('Public API (index.ts)', () => {
       expect(delivered.stack).toEqual(expect.any(String));
       expect(delivered).toMatchObject(err);
       expect(delivered.name).toBe('[expo-iap]: PurchaseError');
+      // The message survives spreads and JSON, as the plain event's did.
+      expect({...delivered}.message).toBe('m');
+      expect(JSON.parse(JSON.stringify(delivered)).message).toBe('m');
     });
 
     it('delivers canonical codes for native purchase-error events', () => {

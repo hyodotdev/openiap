@@ -166,6 +166,14 @@ class ExpoIapModule : Module() {
 
                 scope.launch {
                     connectionMutex.withLock {
+                        // A config that fails to parse never reaches the store, so a live connection stays ready.
+                        val parsedConfig = try {
+                            config?.let { InitConnectionConfig.fromJson(it) }
+                        } catch (e: Exception) {
+                            ExpoIapLog.failure("initConnection", e)
+                            ExpoIapHelper.rejectWithErrorEnvelope(promise, e, OpenIapError.InitConnection.CODE)
+                            return@withLock
+                        }
                         try {
                             // Set the Activity before initConnection: the Horizon SDK needs it to
                             // initialize OVRPlatform with the proper returnComponent.
@@ -195,8 +203,6 @@ class ExpoIapModule : Module() {
                                     )
                             }
 
-                            // Parse config from Map to InitConnectionConfig
-                            val parsedConfig = config?.let { InitConnectionConfig.fromJson(it) }
                             val ok = openIap.initConnection.invoke(parsedConfig)
 
                             if (!ok) throw OpenIapError.InitConnection.forProvider(context)

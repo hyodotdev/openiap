@@ -834,15 +834,14 @@ export function useIAP(options?: UseIAPOptions): UseIap {
   );
 
   const reconnect = useCallback(async (): Promise<boolean> => {
+    // Register listeners before initConnection, as the first connect does.
+    registerListeners();
     const config = buildConnectionConfig();
 
     try {
       const result = await initConnection(config);
       setConnected(result);
-
-      if (result) {
-        registerListeners();
-      }
+      if (!result) removePurchaseListeners();
 
       return result;
     } catch (error) {

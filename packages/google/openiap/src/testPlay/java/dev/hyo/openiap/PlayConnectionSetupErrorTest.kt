@@ -5,9 +5,10 @@ import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClient.BillingResponseCode
 import com.android.billingclient.api.BillingResult
 import com.android.billingclient.api.PendingPurchasesParams
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.InternalForInheritanceCoroutinesApi
 import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -117,10 +118,11 @@ class PlayConnectionSetupErrorTest {
     private fun joinThenFailSetup(config: InitConnectionConfig?): Result<Boolean> = runBlocking {
         val module = module()
         val client = billingClient()
-        val attempt = ownedAttempt(module, client)
+        val completion = WatchedCompletion()
+        val attempt = ownedAttempt(module, client, completion)
         val joiner = async(Dispatchers.IO) { runCatching { module.initConnection(config) } }
-        // Let the joiner reach the running attempt before setup answers.
-        delay(500)
+        // Setup answers only once the joiner waits on the running attempt.
+        withTimeout(20_000) { completion.waited.await() }
         module.handleBillingSetupFinished(attempt, client, result(BillingResponseCode.BILLING_UNAVAILABLE))
         withTimeout(20_000) { joiner.await() }
     }
@@ -138,15 +140,38 @@ class PlayConnectionSetupErrorTest {
             .build()
 
     /** The state initConnection leaves while it waits for Play's setup answer. */
-    private fun ownedAttempt(module: OpenIapModule, client: BillingClient): OpenIapModule.ConnectionAttempt {
+    private fun ownedAttempt(
+        module: OpenIapModule,
+        client: BillingClient,
+        completion: CompletableDeferred<Boolean> = CompletableDeferred(),
+    ): OpenIapModule.ConnectionAttempt {
         val attempt = OpenIapModule.ConnectionAttempt(
             generation = field(module, "connectionGeneration") as Long,
             configuration = playConnectionConfiguration(emptySet(), null),
             pendingPrograms = emptySet(),
+            completion = completion,
         )
         setField(module, "billingClient", client)
         setField(module, "connectionAttempt", attempt)
         return attempt
+    }
+
+    /** Signals when a joiner starts waiting, in place of a sleep. */
+    @OptIn(InternalForInheritanceCoroutinesApi::class)
+    private class WatchedCompletion(
+        private val inner: CompletableDeferred<Boolean> = CompletableDeferred(),
+    ) : CompletableDeferred<Boolean> by inner {
+        val waited = CompletableDeferred<Unit>()
+
+        override suspend fun await(): Boolean {
+            waited.complete(Unit)
+            return inner.await()
+        }
+
+        override suspend fun join() {
+            waited.complete(Unit)
+            inner.join()
+        }
     }
 
     private fun field(module: OpenIapModule, name: String): Any? =

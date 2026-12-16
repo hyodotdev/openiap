@@ -671,6 +671,13 @@ describe('useIAP lifecycle', () => {
     );
     expect(purchaseListenerRemovals[0]).toHaveBeenCalledTimes(1);
 
+    // The listener is back before the store connects, so no early event is lost.
+    jest
+      .mocked(ExpoIapModule.initConnection)
+      .mockImplementationOnce(async () => {
+        expect(IAP.purchaseUpdatedListener).toHaveBeenCalledTimes(2);
+        return true;
+      });
     await React.act(async () => {
       await expect(hook!.reconnect()).resolves.toBe(true);
     });
@@ -744,6 +751,27 @@ describe('useIAP lifecycle', () => {
     expect(onError).toHaveBeenCalledWith(
       expect.objectContaining({code: 'billing-unavailable'}),
     );
+  });
+
+  it('drops the listeners it restored when a reconnect returns false', async () => {
+    jest
+      .mocked(ExpoIapModule.initConnection)
+      .mockRejectedValueOnce(new Error('store unavailable'))
+      .mockResolvedValueOnce(false);
+    let hook: Hook | undefined;
+    await mount(
+      <Harness
+        options={{onError: jest.fn()}}
+        onHook={(value) => (hook = value)}
+      />,
+    );
+
+    await React.act(async () => {
+      await expect(hook!.reconnect()).resolves.toBe(false);
+    });
+
+    expect(hook!.connected).toBe(false);
+    expect(purchaseListenerRemovals[1]).toHaveBeenCalledTimes(1);
   });
 
   describe('purchaseFlow', () => {

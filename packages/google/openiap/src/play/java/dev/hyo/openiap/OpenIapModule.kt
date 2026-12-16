@@ -887,6 +887,12 @@ class OpenIapModule(
                     OpenIapError.ServiceDisconnected("Billing connection failed")
                 }
             }.orEmpty()
+            // Completed under the lock, so no later non-owner finish can answer first.
+            // A setup failure rejects initConnection, and every caller that joined it, with its code.
+            if (owns) {
+                if (setupError != null) attempt.completion.completeExceptionally(setupError)
+                else attempt.completion.complete(connected)
+            }
             Triple(owns, close, failures)
         }
         operationFailures.forEach { it() }
@@ -899,13 +905,8 @@ class OpenIapModule(
             )
             closingClient.endConnection()
         }
-        if (!ownsAttempt) {
-            attempt.completion.complete(false)
-            return
-        }
-        // A setup failure rejects initConnection, and every caller that joined it, with its code.
-        if (setupError != null) attempt.completion.completeExceptionally(setupError)
-        else attempt.completion.complete(connected)
+        // Not the owner: the attempt was superseded, or its owner already completed it.
+        if (!ownsAttempt) attempt.completion.complete(false)
     }
 
     private data class UnfetchedStatus(

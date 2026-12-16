@@ -177,10 +177,16 @@ function InitConnection() {
         Throws
       </AnchorLink>
       <p>
-        When the platform billing client fails to initialize. The native Android
-        module resolves <code>false</code> instead, and react-native-iap on iOS
-        resolves <code>false</code> after sending the error to the purchase
-        error listener, so check the result too. On iOS, kmp-iap throws{' '}
+        When the platform billing client fails to initialize. On Google Play and
+        Meta Horizon a failed setup throws the error for the store&apos;s
+        response code, such as <code>billing-unavailable</code>. Other Android
+        failures, such as <code>DEVELOPER_ERROR</code> or no setup answer within
+        15 seconds, resolve <code>false</code> in the native module, which
+        react-native-iap and expo-iap reject as <code>init-connection</code>;
+        godot-iap returns <code>false</code> and reports the code through{' '}
+        <code>purchase_error</code>. react-native-iap on iOS resolves{' '}
+        <code>false</code> after sending the error to the purchase error
+        listener, so check the result too. On iOS, kmp-iap throws{' '}
         <code>ServiceTimeout</code> when the App Store connection does not
         answer within 15 seconds.
       </p>

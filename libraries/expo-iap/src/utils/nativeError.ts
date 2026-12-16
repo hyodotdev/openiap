@@ -94,21 +94,34 @@ const withoutEnvelope = (text: string | undefined): string | undefined =>
   text?.includes(OPENIAP_ERROR_ENVELOPE_PREFIX) ? undefined : text;
 
 /**
- * Rebuild a canonical PurchaseError from an Expo Modules Promise rejection,
- * read from the message envelope (see OPENIAP_ERROR_ENVELOPE_PREFIX). Direct
- * fields are accepted too, for the Vega/Onside adapters and older native builds.
- */
-/**
  * A native purchase-error event as the Error its listener type declares, so
  * reporters such as Sentry accept it. Every field stays; the code is canonical.
  */
 export const purchaseErrorFromEvent = (
   event: PurchaseErrorProps,
-): PurchaseError =>
-  Object.assign(createPurchaseError({message: event.message}), event, {
-    code: normalizeErrorCodeFromNative(event.code),
+): PurchaseError => {
+  const error = Object.assign(
+    createPurchaseError({message: event.message}),
+    event,
+    {
+      code: normalizeErrorCodeFromNative(event.code),
+    },
+  );
+  // The event's message was a plain field; keep it in spreads and JSON.
+  Object.defineProperty(error, 'message', {
+    value: error.message,
+    enumerable: true,
+    writable: true,
+    configurable: true,
   });
+  return error;
+};
 
+/**
+ * Rebuild a canonical PurchaseError from an Expo Modules Promise rejection,
+ * read from the message envelope (see OPENIAP_ERROR_ENVELOPE_PREFIX). Direct
+ * fields are accepted too, for the Vega/Onside adapters and older native builds.
+ */
 export const createPurchaseErrorFromNativeException = (
   error: unknown,
   platform: IapPlatform,
