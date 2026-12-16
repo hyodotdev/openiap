@@ -82,6 +82,7 @@ describe("v2 entitlement routes", () => {
           entitlement: "pro",
           expiresAt: 2_000_000_000_000,
           reason: "support",
+          requestId: "ticket-42",
         })
       ).status,
     ).toBe(201);
@@ -102,6 +103,7 @@ describe("v2 entitlement routes", () => {
           entitlement: "pro",
           expiresAt: 2_000_000_000_000,
           reason: "support",
+          requestId: "ticket-42",
         },
       ],
     ]);

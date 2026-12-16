@@ -80,6 +80,19 @@ export const TOOL_OPERATIONS = {
 
 export type ToolName = keyof typeof TOOL_OPERATIONS;
 
+/** Tools a connector consent page described only from consent version 2. */
+export const CONSENT_V2_TOOLS: readonly ToolName[] = [
+  "list_entitlements",
+  "set_entitlement",
+  "remove_entitlement",
+  "list_grants",
+  "grant_entitlement",
+  "revoke_grant",
+  "list_offerings",
+  "set_offering",
+  "remove_offering",
+];
+
 /** The strongest effect among the tool's commands. */
 export function toolEffect(operation: ToolOperation): OperationEffect {
   if ("local" in operation) return operation.local;

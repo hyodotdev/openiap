@@ -15,6 +15,7 @@ import {
   MAX_GRANT_DURATION_MS,
   MAX_GRANT_REASON_LENGTH,
   MAX_PRODUCT_ID_LENGTH,
+  MAX_REQUEST_ID_LENGTH,
 } from "./logic";
 import {
   assertValidUserId,
@@ -128,6 +129,9 @@ export const grantEntitlement = mutation({
     entitlement: v.string(),
     expiresAt: v.number(),
     reason: v.optional(v.string()),
+    // Makes retries safe: a request id already used returns that grant, even
+    // after it was revoked, instead of giving access again.
+    requestId: v.optional(v.string()),
   },
   returns: grantShape,
   handler: async (ctx, args) => {
@@ -171,6 +175,28 @@ export const grantEntitlement = mutation({
         message: `No entitlement named ${args.entitlement}. Define it first.`,
       });
     }
+    if (args.requestId !== undefined) {
+      if (!args.requestId || args.requestId.length > MAX_REQUEST_ID_LENGTH) {
+        invalidInput(
+          `requestId must be 1 to ${MAX_REQUEST_ID_LENGTH} characters`,
+        );
+      }
+      const earlier = await ctx.db
+        .query("promotionalGrants")
+        .withIndex("by_project_and_request", (q) =>
+          q.eq("projectId", project._id).eq("requestId", args.requestId),
+        )
+        .first();
+      if (earlier) {
+        if (
+          earlier.userId !== args.userId ||
+          earlier.entitlement !== args.entitlement
+        ) {
+          invalidInput("requestId was already used for a different grant");
+        }
+        return shapeGrant(earlier, now);
+      }
+    }
     const active = await activeGrants(ctx, project._id, args.userId, now);
     // A retried request returns the grant it already made, so revoking that
     // one id withdraws the access.
@@ -191,6 +217,7 @@ export const grantEntitlement = mutation({
       entitlement: args.entitlement,
       expiresAt: args.expiresAt,
       reason: args.reason,
+      requestId: args.requestId,
       createdAt: now,
     });
     return shapeGrant((await ctx.db.get(id))!, now);

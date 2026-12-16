@@ -27,7 +27,12 @@ async function connect(
       headers: { "content-type": "application/json" },
     });
   });
-  const server = createIapKitMcpServer({ kitBaseUrl: "https://kit.test" });
+  // View tools take no apiKey argument; they run as the operator's key.
+  vi.stubEnv("IAPKIT_API_KEY", SECRET);
+  const server = createIapKitMcpServer({
+    kitBaseUrl: "https://kit.test",
+    allowEnvApiKey: true,
+  });
   const client = new Client({ name: "test", version: "1" });
   const [serverTransport, clientTransport] =
     InMemoryTransport.createLinkedPair();
@@ -50,6 +55,7 @@ function payload(result: Awaited<ReturnType<Client["callTool"]>>): unknown {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe("operations tools", () => {
@@ -305,43 +311,6 @@ describe("operations tools", () => {
     } finally {
       vi.unstubAllEnvs();
       await client.close();
-      await server.close();
-    }
-  });
-
-  it("tells the view to hide actions on a result read with an explicit key", async () => {
-    const { client, close } = await connect(() => ({
-      products: [],
-      hasMore: false,
-    }));
-    try {
-      const explicit = await client.callTool({
-        name: "iapkit_list_products",
-        arguments: { apiKey: SECRET },
-      });
-      expect(explicit._meta).toEqual({ "iapkit/viewActions": false });
-    } finally {
-      await close();
-    }
-    vi.stubEnv("IAPKIT_API_KEY", SECRET);
-    const server = createIapKitMcpServer({
-      kitBaseUrl: "https://kit.test",
-      allowEnvApiKey: true,
-    });
-    const own = new Client({ name: "test", version: "1" });
-    const [serverTransport, clientTransport] =
-      InMemoryTransport.createLinkedPair();
-    await server.connect(serverTransport);
-    await own.connect(clientTransport);
-    try {
-      const session = await own.callTool({
-        name: "iapkit_list_products",
-        arguments: {},
-      });
-      expect(session._meta).toBeUndefined();
-    } finally {
-      vi.unstubAllEnvs();
-      await own.close();
       await server.close();
     }
   });

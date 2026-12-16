@@ -104,6 +104,7 @@ export const authenticate = query({
       grantId: grant._id,
       projectId: grant.projectId,
       scope: grant.scope,
+      consentVersion: grant.consentVersion ?? 1,
       // The server then calls `markUsed`; a query cannot write.
       recordUse: now - grant.lastUsedAt >= USE_RECORD_INTERVAL_MS,
     };

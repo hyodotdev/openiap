@@ -185,6 +185,8 @@ const schema = defineSchema({
     clientId: v.string(),
     clientName: v.string(),
     scope: oauthScopeValidator,
+    // The consent text the user approved; unset means version 1.
+    consentVersion: v.optional(v.number()),
     accessTokenHash: v.string(),
     accessExpiresAt: v.number(),
     // Named in every refresh token the grant issues.
@@ -970,10 +972,13 @@ const schema = defineSchema({
     entitlement: v.string(),
     expiresAt: v.number(),
     reason: v.optional(v.string()),
+    // The caller's id for this grant request, so a retry finds it.
+    requestId: v.optional(v.string()),
     createdAt: v.number(),
     revokedAt: v.optional(v.number()),
   })
     .index("by_project", ["projectId"])
+    .index("by_project_and_request", ["projectId", "requestId"])
     .index("by_project_and_user", ["projectId", "userId"])
     .index("by_project_and_user_and_expires", [
       "projectId",

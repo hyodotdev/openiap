@@ -35,11 +35,7 @@ import {
   toolAnnotations,
   type ToolName,
 } from "./operations.js";
-import {
-  registerViewResource,
-  toolViewMeta,
-  VIEW_WITHOUT_ACTIONS,
-} from "./views.js";
+import { registerViewResource, toolViewMeta } from "./views.js";
 
 // MCP server for IAPKit. Every tool funnels through `withClient`, so key
 // resolution and the kit endpoint are decided in one place, and errors surface
@@ -131,6 +127,8 @@ export interface IapKitMcpServerOptions {
   allowEnvApiKey?: boolean;
   /** Leave write tools out: the caller's credential only reads. */
   readOnly?: boolean;
+  /** Leave these tools out, such as ones a connector's approval predates. */
+  omitTools?: readonly ToolName[];
   /**
    * Run tools only as the session's own credential: no `apiKey` argument, and
    * no tool that takes another key. For OAuth connectors, approved for one project.
@@ -279,6 +277,7 @@ interface ToolHost {
   mcp: McpServer;
   readOnly: boolean;
   sessionKeyOnly: boolean;
+  omitTools: ReadonlySet<ToolName>;
 }
 
 /** A connector's read-only grant; a secret key carries no such scope. */
@@ -297,35 +296,34 @@ function registerTool<Args extends z.ZodRawShape>(
   const annotations = toolAnnotations(TOOL_OPERATIONS[localName]);
   const writes = annotations.readOnlyHint !== true;
   if (writes && server.readOnly) return;
+  if (server.omitTools.has(localName)) return;
   // A connector acts only as its grant, so a tool that takes another key is left out.
   if (server.sessionKeyOnly && "publishableKey" in schema) return;
   // A session lists tools once, so a write tool also checks each caller.
-  const run = handler as (args: unknown, extra: ToolExtra) => Promise<object>;
-  const guarded = (async (args: unknown, extra: ToolExtra) => {
-    if (writes && isReadOnlyCaller(extra)) {
-      return err(new Error(READ_ONLY_GRANT_MESSAGE));
-    }
-    const result = await run(args, extra);
-    // A view's buttons call tools with the session key, so a result read
-    // with another key or kit cannot offer them.
-    const called = args as KeyedArgs;
-    return called.apiKey !== undefined || called.baseUrl !== undefined
-      ? { ...result, _meta: VIEW_WITHOUT_ACTIONS }
-      : result;
-  }) as ToolCallback<Args>;
+  const guarded = (async (args: unknown, extra: ToolExtra) =>
+    writes && isReadOnlyCaller(extra)
+      ? err(new Error(READ_ONLY_GRANT_MESSAGE))
+      : (handler as (args: unknown, extra: ToolExtra) => unknown)(
+          args,
+          extra,
+        )) as ToolCallback<Args>;
   // Zod drops arguments a schema does not name, so a key sent anyway never reaches the handler.
-  const shape = server.sessionKeyOnly
-    ? (Object.fromEntries(
-        Object.entries(schema).filter(([name]) => name !== "apiKey"),
-      ) as Args)
-    : schema;
+  // A tool with a view takes no key either: hosts may forward its arguments
+  // into the page, and its buttons act as the session.
+  const viewMeta = toolViewMeta(localName);
+  const shape =
+    server.sessionKeyOnly || viewMeta
+      ? (Object.fromEntries(
+          Object.entries(schema).filter(([name]) => name !== "apiKey"),
+        ) as Args)
+      : schema;
   server.mcp.registerTool(
     `${IAPKIT_TOOL_PREFIX}_${localName}`,
     {
       description,
       inputSchema: shape,
       annotations,
-      _meta: toolViewMeta(localName),
+      _meta: viewMeta,
     },
     guarded,
   );
@@ -362,6 +360,7 @@ export function createIapKitMcpServer(
       mcp: server,
       readOnly: options.readOnly === true,
       sessionKeyOnly: options.sessionKeyOnly === true,
+      omitTools: new Set(options.omitTools),
     },
     createKitAccess(options),
   );
@@ -1495,6 +1494,11 @@ function registerIapKitTools(
         "When access ends, ISO 8601 with offset. At most 100 years ahead.",
       ),
       reason: z.string().max(500).optional(),
+      requestId: kitTextParam("requestId", 128)
+        .optional()
+        .describe(
+          "Your id for this grant. Reuse it when retrying, so a retry never gives access twice or after a revoke.",
+        ),
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
@@ -1506,6 +1510,9 @@ function registerIapKitTools(
             entitlement: args.entitlement,
             expiresAt: Date.parse(args.expiresAt),
             ...(args.reason === undefined ? {} : { reason: args.reason }),
+            ...(args.requestId === undefined
+              ? {}
+              : { requestId: args.requestId }),
           }),
         );
       } catch (error) {

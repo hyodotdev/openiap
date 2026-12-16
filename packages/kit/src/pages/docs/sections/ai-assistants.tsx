@@ -163,6 +163,11 @@ export default function AiAssistantsPage() {
           plugin&apos;s settings afterwards.
         </li>
         <li>
+          A connection approved before December 16, 2026 does not get the
+          entitlement, grant and offering tools, because its approval did not
+          name them. Disconnect and connect again to add them.
+        </li>
+        <li>
           Deleting the plugin in ChatGPT does not end the IAPKit connection;
           disconnect it under <strong>Connected apps</strong> too.
         </li>

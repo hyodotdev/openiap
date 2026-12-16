@@ -3038,6 +3038,12 @@
             "type": "string"
           },
           "optional": true
+        },
+        "requestId": {
+          "fieldType": {
+            "type": "string"
+          },
+          "optional": true
         }
       }
     }

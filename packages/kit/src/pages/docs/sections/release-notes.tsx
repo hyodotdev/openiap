@@ -48,7 +48,7 @@ const RELEASES: ReleaseEntry[] = [
       {
         kind: "feature",
         topic: "Entitlements",
-        text: "Promotional grants give one user an entitlement without a purchase until a date you choose, for support credits, testers or access owed after an outage. They appear in the entitlements read, send no webhook, and are deleted by user erasure.",
+        text: "Promotional grants give one user an entitlement without a purchase until a date you choose, for support credits, testers or access owed after an outage. They appear in the entitlements read, send no webhook, and are deleted by user erasure. A requestId makes retries safe. Claude and ChatGPT connections approved earlier get these tools after reconnecting.",
       },
       {
         kind: "feature",

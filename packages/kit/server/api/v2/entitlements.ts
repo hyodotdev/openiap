@@ -180,6 +180,13 @@ entitlements.post(
               entitlement: { type: "string", minLength: 1, maxLength: 64 },
               expiresAt: { type: "integer" },
               reason: { type: "string", maxLength: 500 },
+              requestId: {
+                type: "string",
+                minLength: 1,
+                maxLength: 128,
+                description:
+                  "Your id for this request. A retry with the same id returns the grant already made, even if it was revoked since.",
+              },
             },
             additionalProperties: false,
           },
@@ -199,11 +206,13 @@ entitlements.post(
     const body = await readObject(c);
     if (body instanceof Response) return body;
     const reason = optionalString(body.reason);
+    const requestId = optionalString(body.requestId);
     if (
       typeof body.userId !== "string" ||
       typeof body.entitlement !== "string" ||
       typeof body.expiresAt !== "number" ||
-      reason === false
+      reason === false ||
+      requestId === false
     ) {
       return invalidInput(
         c,
@@ -219,6 +228,7 @@ entitlements.post(
           entitlement: body.entitlement,
           expiresAt: body.expiresAt,
           ...(reason === undefined ? {} : { reason }),
+          ...(requestId === undefined ? {} : { requestId }),
         },
       );
       return c.json(grant, 201);

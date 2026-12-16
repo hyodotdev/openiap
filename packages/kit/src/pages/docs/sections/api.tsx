@@ -447,11 +447,13 @@ export default function ApiReferencePage() {
         or access you owe after a store outage.{" "}
         <code>POST /v2/entitlements/grants</code> takes <code>userId</code>,{" "}
         <code>entitlement</code>, <code>expiresAt</code> (epoch milliseconds, at
-        most 100 years ahead) and an optional <code>reason</code>. Revoking a
-        grant ends its access at once. Grants apply in every{" "}
-        <code>environment</code> scope, send no webhook, stay out of the
-        Commerce Protocol endpoint and revenue analytics, and are deleted by
-        user erasure. The CLI (<code>openiap kit entitlements</code>,{" "}
+        most 100 years ahead) and an optional <code>reason</code>. Pass a{" "}
+        <code>requestId</code> of your own and reuse it when retrying: a retry
+        returns the grant already made, even one revoked since, instead of
+        giving access again. Revoking a grant ends its access at once. Grants
+        apply in every <code>environment</code> scope, send no webhook, stay out
+        of the Commerce Protocol endpoint and revenue analytics, and are deleted
+        by user erasure. The CLI (<code>openiap kit entitlements</code>,{" "}
         <code>openiap kit grants</code>) and the MCP tools do the same.
       </p>
       <h3 id="offerings" className="mt-8 text-xl font-semibold">
@@ -701,9 +703,9 @@ export default function ApiReferencePage() {
                 Lists one user&apos;s promotional grants (<code>?userId=</code>
                 ): <code>active</code> holds every grant giving access now and{" "}
                 <code>grants</code> the history, paged by <code>cursor</code>.
-                Also gives one (a retry with the same entitlement and expiry
-                returns the same grant) or revokes one. A user holds at most 50
-                active grants.
+                Also gives one (a retry with the same <code>requestId</code>, or
+                the same entitlement and expiry, returns the same grant) or
+                revokes one. A user holds at most 50 active grants.
               </td>
             </tr>
             <tr>

@@ -88,7 +88,10 @@ describe("MCP Apps view", () => {
         "iapkit_user_timeline",
       ]);
       for (const name of withView) {
-        const meta = tools.find((tool) => tool.name === name)?._meta;
+        // Hosts may hand a view's arguments to the page, so it takes no key.
+        const tool = tools.find((candidate) => candidate.name === name);
+        expect(tool?.inputSchema.properties).not.toHaveProperty("apiKey");
+        const meta = tool?._meta;
         expect(meta).toEqual({
           ui: { resourceUri: VIEW_URI },
           "ui/resourceUri": VIEW_URI,

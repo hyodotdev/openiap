@@ -9,8 +9,6 @@ import type { ToolName } from "./operations.js";
 // Hosts without MCP Apps ignore the metadata and show the JSON text.
 
 export const VIEW_URI = "ui://iapkit/view.html";
-/** Result metadata telling the view to show data without action buttons. */
-export const VIEW_WITHOUT_ACTIONS = { "iapkit/viewActions": false };
 export const VIEW_MIME_TYPE = "text/html;profile=mcp-app";
 const MCP_APPS_PROTOCOL_VERSION = "2026-01-26";
 
@@ -57,9 +55,6 @@ var pending = new Map();
 var stack = [];
 // Bumped by each new tool result; late replies from an older view are dropped.
 var generation = 0;
-// The server marks a result read with an explicit key or kit URL; its
-// buttons would act on the session's own project, so they are hidden.
-var actionsAllowed = true;
 
 function send(message) {
   message.jsonrpc = "2.0";
@@ -98,7 +93,6 @@ window.addEventListener("message", function (event) {
     return;
   }
   if (m.method === "ui/notifications/tool-result") {
-    actionsAllowed = !(m.params && m.params._meta && m.params._meta["iapkit/viewActions"] === false);
     show(function () { return renderResult(m.params); }, true);
   } else if (m.method === "ui/notifications/host-context-changed") {
     applyContext(m.params);
@@ -200,7 +194,6 @@ function table(headers, rows) {
 }
 // A button that asks once before it runs a write.
 function confirmButton(label, confirmLabel, run) {
-  if (!actionsAllowed) return "";
   var armed = false;
   var button = h("button", { text: label });
   button.addEventListener("click", function () {
@@ -365,7 +358,7 @@ function timelineView(data) {
 
 function issuesView(data) {
   var rows = data.issues.map(function (issue) {
-    var user = issue.appUserId && actionsAllowed
+    var user = issue.appUserId
       ? h("button", { class: "link", text: issue.appUserId, onclick: function () {
           var started = generation;
           callTool("iapkit_user_timeline", { userId: issue.appUserId }).then(function (t) {
@@ -374,7 +367,7 @@ function issuesView(data) {
             if (started === generation) show(function () { return notice(e.message, "danger"); });
           });
         } })
-      : issue.appUserId || "-";
+      : "-";
     return [issue.cause, issue.store, issue.productId || "-", user, String(issue.count), when(issue.lastSeenAt)];
   });
   return h("section", null,
@@ -406,7 +399,7 @@ function productsView(data) {
     return [p.productId, p.platform, p.type, p.title, p.state, price];
   });
   var result = h("div");
-  var preview = !actionsAllowed ? null : h("div", { class: "tabs" },
+  var preview = h("div", { class: "tabs" },
     previewButton("IOS", "Preview App Store sync", result),
     previewButton("Android", "Preview Play sync", result));
   return h("section", null,

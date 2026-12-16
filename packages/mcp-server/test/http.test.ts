@@ -271,7 +271,7 @@ describe("remote MCP HTTP server", () => {
       const payload = await callTool<{
         ok: false;
         error: { message: string };
-      }>(baseUrl, sessionId, "iapkit_list_products", {
+      }>(baseUrl, sessionId, "iapkit_view_subscribers", {
         apiKey,
       });
 
@@ -420,18 +420,18 @@ describe("remote MCP HTTP server", () => {
       const refused = await callTool<{ ok: false; error: { message: string } }>(
         baseUrl,
         sessionId,
-        "iapkit_list_products",
+        "iapkit_view_subscribers",
         { baseUrl: attackerUrl },
       );
       expect(refused.error.message).toContain("baseUrl cannot redirect");
       expect(attackerAuth).toEqual([]);
 
       // The configured kit still works, and so does a key the call passes itself.
-      await callTool(baseUrl, sessionId, "iapkit_list_products", {
+      await callTool(baseUrl, sessionId, "iapkit_view_subscribers", {
         baseUrl: process.env.IAPKIT_BASE_URL,
       });
       expect(kitAuth).toEqual([`Bearer ${sessionKey}`]);
-      await callTool(baseUrl, sessionId, "iapkit_list_products", {
+      await callTool(baseUrl, sessionId, "iapkit_view_subscribers", {
         baseUrl: attackerUrl,
         apiKey: "openiap-kit_sk_explicit",
       });

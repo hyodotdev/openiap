@@ -821,6 +821,7 @@ export function kitClient({ baseUrl, apiKey }: KitClientOptions) {
       entitlement: string;
       expiresAt: number;
       reason?: string;
+      requestId?: string;
     }) =>
       adminCall<KitPromotionalGrant>("/v2/entitlements/grants", {
         method: "POST",

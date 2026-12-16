@@ -271,6 +271,31 @@ describe("promotional grants", () => {
     await expect(run(grant, args)).resolves.toMatchObject({ active: true });
   });
 
+  it("returns the same grant for a reused request id, even after a revoke", async () => {
+    await run(setGroup, { ...project, identifier: "pro", productIds: ["p"] });
+    const args = {
+      ...project,
+      userId: "u1",
+      entitlement: "pro",
+      expiresAt: Date.now() + DAY,
+      requestId: "ticket-42",
+    };
+    const first = await run(grant, args);
+    await run(revoke, { ...project, grantId: first.id });
+    const retried = await run(grant, args);
+    expect(retried).toMatchObject({ id: first.id, active: false });
+    await expect(run(grant, { ...args, userId: "u2" })).rejects.toSatisfy(
+      (error) => code(error) === "INVALID_INPUT",
+    );
+    await expect(run(grant, { ...args, requestId: "" })).rejects.toSatisfy(
+      (error) => code(error) === "INVALID_INPUT",
+    );
+    // A new request id is an intentional regrant.
+    const again = await run(grant, { ...args, requestId: "ticket-43" });
+    expect(again).toMatchObject({ active: true });
+    expect(again.id).not.toBe(first.id);
+  });
+
   it("refuses a grant for a user whose erasure was requested", async () => {
     await run(setGroup, { ...project, identifier: "pro", productIds: ["p"] });
     await db.insert("subscriptionUserErasureJobs", {

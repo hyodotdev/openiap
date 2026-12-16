@@ -7,6 +7,7 @@ export const MAX_ENTITLEMENT_GROUPS = 50;
 export const MAX_ENTITLEMENT_PRODUCTS = 100;
 export const MAX_ACTIVE_GRANTS_PER_USER = 50;
 export const MAX_GRANT_REASON_LENGTH = 500;
+export const MAX_REQUEST_ID_LENGTH = 128;
 export const MAX_ENTITLEMENT_DESCRIPTION_LENGTH = 500;
 // Long enough for "lifetime" access, short enough to stay a real date.
 export const MAX_GRANT_DURATION_MS = 100 * 365 * 24 * 60 * 60 * 1000;
