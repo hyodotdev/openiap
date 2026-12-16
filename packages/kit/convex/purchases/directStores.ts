@@ -125,6 +125,8 @@ export async function requestProviderJson(
       try {
         const response = await fetch(input, {
           ...init,
+          // Every request carries a credential; never replay one to a redirect's host.
+          redirect: "error",
           signal: controller.signal,
         });
         if (!response.ok) {

@@ -270,10 +270,83 @@ describe("savePurchaseInternal — idempotency regression guard", () => {
     });
   });
 
+  describe.each([
+    ["stripe", { store: "stripe", checkoutSessionId: "cs_test_fixture0001" }],
+    ["paddle", { store: "paddle", transactionId: "txn_fixture" }],
+    [
+      "microsoft",
+      {
+        store: "microsoft",
+        productId: "premium",
+        storeProductId: "9TESTFIXTURE",
+      },
+    ],
+  ] as const)("overlapping %s verifications", (store, requestData) => {
+    const save = (
+      state: HarmonizedPurchaseState,
+      verificationStartedAt: number,
+      persistIfChanged = false,
+    ) =>
+      savePurchaseInternal({
+        ctx,
+        ...buildArgs({ remoteId: "purchase_fixture" }),
+        store,
+        requestData,
+        state,
+        isValid: state === HarmonizedPurchaseState.ENTITLED,
+        verificationStartedAt,
+        persistIfChanged,
+      });
+    const stored = async () => {
+      const rows = await db.query("purchases").collect();
+      expect(rows).toHaveLength(1);
+      return rows[0];
+    };
+
+    it("drops the answer of the verification that began first", async () => {
+      await save(HarmonizedPurchaseState.CANCELED, 2);
+      await save(HarmonizedPurchaseState.ENTITLED, 1);
+      expect(await stored()).toMatchObject({
+        state: "CANCELED",
+        isValid: false,
+      });
+      expect(await readPurchaseStats(ctx, PROJECT_ID as never)).toMatchObject({
+        total: 1,
+        valid: 0,
+        invalid: 1,
+      });
+    });
+
+    it("lets a later renewal or reversal restore a canceled purchase", async () => {
+      await save(HarmonizedPurchaseState.ENTITLED, 1);
+      await save(HarmonizedPurchaseState.CANCELED, 2);
+      await save(HarmonizedPurchaseState.ENTITLED, 3);
+      expect(await stored()).toMatchObject({
+        state: "ENTITLED",
+        isValid: true,
+      });
+    });
+
+    it("counts an unchanged recheck as the latest answer", async () => {
+      await save(HarmonizedPurchaseState.CANCELED, 1);
+      await save(HarmonizedPurchaseState.CANCELED, 3, true);
+      await save(HarmonizedPurchaseState.ENTITLED, 2);
+      expect(await stored()).toMatchObject({
+        state: "CANCELED",
+        verificationStartedAt: 3,
+      });
+    });
+  });
+
   describe("a checkout saved before its subscription existed", () => {
     const EARLY = "cs_test_fixture0001";
-    const save = (remoteId: string, entitled: boolean) =>
+    const save = (
+      remoteId: string,
+      entitled: boolean,
+      verificationStartedAt?: number,
+    ) =>
       savePurchaseInternal({
+        verificationStartedAt,
         ctx,
         ...buildArgs({ remoteId }),
         store: "stripe",
@@ -321,6 +394,37 @@ describe("savePurchaseInternal — idempotency regression guard", () => {
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({ appUserId: "user-1" });
       expect(await stats()).toMatchObject({ total: 1, stripe: 1, invalid: 0 });
+    });
+
+    it.each([
+      ["moved to", true],
+      ["was first saved under", false],
+    ])(
+      "drops a delayed unpaid answer once the row %s the subscription",
+      async (_name, savedEarly) => {
+        if (savedEarly) await save(EARLY, false, 1);
+        const row = await save("sub_fixture", true, 3);
+        expect(await save(EARLY, false, 2)).toBe(row);
+        const rows = await db.query("purchases").collect();
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toMatchObject({
+          remoteId: "sub_fixture",
+          state: "ENTITLED",
+        });
+        expect(await stats()).toMatchObject({ total: 1, valid: 1, invalid: 0 });
+      },
+    );
+
+    it("applies a newer answer without the subscription to its row", async () => {
+      const row = await save("sub_fixture", true, 1);
+      expect(await save(EARLY, false, 2)).toBe(row);
+      const rows = await db.query("purchases").collect();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        remoteId: "sub_fixture",
+        state: "PENDING",
+        isValid: false,
+      });
     });
 
     it("keeps two rows that belong to two users", async () => {

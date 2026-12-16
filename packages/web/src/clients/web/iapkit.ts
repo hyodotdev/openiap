@@ -2,6 +2,7 @@ import type { RequestVerifyPurchaseWithIapkitProps } from "@hyodotdev/openiap-cl
 
 import {
   iapkitError,
+  iapkitOrigin,
   publishableKey,
   verifyPurchaseWithProvider,
 } from "../../core/iapkit-verification.ts";
@@ -155,13 +156,12 @@ export async function microsoftServiceTickets(
   const apiKey = publishableKey(config.apiKey);
   if (!apiKey)
     throw new PurchaseError("developer-error", "no IAPKit API key is set");
-  const response = await fetch(
-    `${originOf(method, config)}/v1/microsoft/service-tickets`,
-    {
-      method: "POST",
-      headers: { authorization: `Bearer ${apiKey}` },
-    },
-  ).catch((error: unknown) => {
+  const origin = iapkitOrigin(baseUrlOf(method, config));
+  const response = await fetch(`${origin}/v1/microsoft/service-tickets`, {
+    method: "POST",
+    redirect: "error",
+    headers: { authorization: `Bearer ${apiKey}` },
+  }).catch((error: unknown) => {
     throw new PurchaseError("network-error", String(error));
   });
   const body: unknown = await response.json().catch(() => null);
@@ -213,7 +213,7 @@ export async function verifyWithIapkit(
     provider: "iapkit",
     iapkit: {
       apiKey: config.apiKey,
-      baseUrl: method === "iapkit-localhost" ? config.baseUrl : null,
+      baseUrl: baseUrlOf(method, config),
       ...evidence,
     },
   });
@@ -245,8 +245,10 @@ export async function verifyWithIapkit(
   return iapkit.state;
 }
 
-function originOf(method: VerificationMethod, config: IapkitConfig): string {
-  return method === "iapkit-localhost" && config.baseUrl
-    ? config.baseUrl.replace(/\/+$/, "")
-    : "https://kit.openiap.dev";
+/** Only Local (IAPKit) uses the configured origin; null is the hosted IAPKit. */
+function baseUrlOf(
+  method: VerificationMethod,
+  config: IapkitConfig,
+): string | null {
+  return method === "iapkit-localhost" ? (config.baseUrl ?? null) : null;
 }

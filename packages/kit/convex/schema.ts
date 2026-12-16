@@ -586,6 +586,12 @@ const schema = defineSchema({
     // a lease, so overlapping five-minute cron ticks skip the row.
     nextAmazonReconcileAt: v.optional(v.number()),
     lastAmazonRvsSequence: v.optional(v.number()),
+    // Stripe, Paddle and Microsoft only: when the verification that last wrote
+    // this row began, so one that began earlier cannot overwrite it.
+    verificationStartedAt: v.optional(v.number()),
+    // The checkout or transaction id a Stripe or Paddle subscription was
+    // bought under, so a late answer without the subscription finds this row.
+    earlyRemoteId: v.optional(v.string()),
     // Extracted on write so the list query doesn't re-parse
     // `remoteResponse` for every page item.
     productId: v.optional(v.string()),
@@ -621,6 +627,7 @@ const schema = defineSchema({
     ])
     .index("by_application", ["applicationId"])
     .index("by_project_and_remote", ["projectId", "remoteId"])
+    .index("by_project_and_early_remote", ["projectId", "earlyRemoteId"])
     .index("by_project_and_app_user", ["projectId", "appUserId"])
     .index("by_project_and_app_user_and_updated", [
       "projectId",

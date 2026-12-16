@@ -93,8 +93,8 @@ mod sample {
         }
         let ids = store_ids();
         match title {
-            "All Products" | "Purchase" if ids.is_empty() => {
-                report("  set OPENIAP_MS_STORE_IDS to your add-on Store IDs".into())
+            "Purchase" if ids.is_empty() => {
+                report("  set OPENIAP_MS_STORE_IDS to the Store ID of the add-on to buy".into())
             }
             "All Products" => match store.fetch_products(&ids) {
                 Ok(products) => {

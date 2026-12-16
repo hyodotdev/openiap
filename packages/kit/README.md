@@ -474,7 +474,9 @@ The verify endpoint also has a per-(API key, payload) replay guard for
 the exact same receipt: **30-request burst, ~1/min sustained**, plus a
 5-minute cooldown after the upstream store settles a payload as invalid (a
 response with `finalVerdict: true`; a Google subscription on hold, paused or in
-grace can come back, so it gets no cooldown). A burst returns
+grace can come back, as can a Stripe or Paddle subscription that has not ended,
+a Paddle chargeback and a Microsoft Store add-on, so they get no cooldown). A
+burst returns
 `429 DUPLICATE_PAYLOAD` with `Retry-After`. During the cooldown the same
 payload gets the same verdict again without asking the store; only a verdict
 IAPKit could not keep, such as a malformed one, returns `429 REPEATED_FAILURE`.
@@ -824,8 +826,10 @@ subscription lookup falls back to the collection. IAPKit reads up to 1,000
 collection entries; a larger collection without the add-on is an error, not a
 missing purchase.
 
-Re-verifying the same purchase answers the same verdict, so grant once per
-purchase: with `includeTransactionDetails: true` the response carries the
+Re-verifying a purchase answers its current state, which changes when it is
+renewed, expires, or is refunded, revoked or restored. Grant each purchase
+once, and apply the current state, `expiresAt` and any loss of access every time
+you verify. With `includeTransactionDetails: true` the response carries the
 payment as `transactionId` (Stripe's PaymentIntent, or the Checkout Session for
 a subscription; the Paddle transaction; the Microsoft Store transaction, or the
 recurrence for a subscription). Dedupe on it.
@@ -836,11 +840,11 @@ whoever holds it for 90 days, so anyone holding one gets the same verdict. With
 `includeTransactionDetails: true` the response also carries `appAccountToken`,
 the account the app tied to the purchase, when the store has one:
 
-| Store     | `appAccountToken`                                                                                                                                                                |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Stripe    | The Checkout Session's `client_reference_id`, else `metadata.accountId`. Set them when your server creates the session; a Payment Link takes `client_reference_id` from its URL. |
-| Paddle    | `custom_data.accountId` on the transaction, else on its subscription. The buyer can edit `custom_data` in Paddle.js, so it only rules a purchase out.                            |
-| Microsoft | The `publisherUserId` the app passed to `GetCustomerCollectionsIdAsync`, read from the collections key the Store just accepted. Absent when a `purchaseKey` names another user.  |
+| Store     | `appAccountToken`                                                                                                                                                                  |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stripe    | The Checkout Session's `metadata.accountId`, else its `client_reference_id`. Set it when your server creates the session; a Payment Link takes `client_reference_id` from its URL. |
+| Paddle    | `custom_data.accountId` on the transaction, else on its subscription. The buyer can edit `custom_data` in Paddle.js, so it only rules a purchase out.                              |
+| Microsoft | The `publisherUserId` the app passed to `GetCustomerCollectionsIdAsync`, read from the collections key the Store just accepted. Absent when a `purchaseKey` names another user.    |
 
 Before granting, compare it with the account the request comes from and refuse
 a purchase that names another one or none, then grant once per

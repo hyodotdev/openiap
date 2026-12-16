@@ -168,20 +168,21 @@ export default function ApiReferencePage() {
         never saves it with a purchase. The Microsoft Store has no sandbox, so
         its <code>environment</code> is always <code>Production</code>. Grant
         once per <code>transactionId</code> (sent with{" "}
-        <code>includeTransactionDetails: true</code>), since re-verifying a
-        purchase answers the same verdict, and only to the account{" "}
-        <code>appAccountToken</code> names. Paddle&apos;s value is
-        buyer-editable and can only rule a purchase out, so grant a Paddle
-        purchase from your own record of which account started the transaction
-        (see Transaction identifiers below). A lost chargeback or Stripe
-        dispute, like a full refund, makes a payment <code>CANCELED</code>; an
-        open dispute leaves it as it is. These stores send no notifications yet,
-        so they get no subscription rows or commerce events. Both routes answer
-        browsers (CORS, any origin, no credentials), so a web or WebView app can
-        call them with a publishable key; a secret key sent with an{" "}
-        <code>Origin</code> header is refused with{" "}
-        <code>403 SECRET_KEY_NOT_ALLOWED</code>, and the tickets route takes a
-        publishable key only.
+        <code>includeTransactionDetails: true</code>), and only to the account{" "}
+        <code>appAccountToken</code> names. Re-verifying answers the current
+        state, which changes on a renewal, expiry, refund, revocation or
+        restore, so apply the current state and <code>expiresAt</code> every
+        time. Paddle&apos;s <code>appAccountToken</code> is buyer-editable and
+        can only rule a purchase out, so grant a Paddle purchase from your own
+        record of which account started the transaction (see Transaction
+        identifiers below). A lost chargeback or Stripe dispute, like a full
+        refund, makes a payment <code>CANCELED</code>; an open dispute leaves it
+        as it is. These stores send no notifications yet, so they get no
+        subscription rows or commerce events. Both routes answer browsers (CORS,
+        any origin, no credentials), so a web or WebView app can call them with
+        a publishable key; a secret key sent with an <code>Origin</code> header
+        is refused with <code>403 SECRET_KEY_NOT_ALLOWED</code>, and the tickets
+        route takes a publishable key only.
       </p>
 
       <Callout kind="note" title="Malformed inputs stop at the edge">
@@ -319,8 +320,8 @@ export default function ApiReferencePage() {
           <code>appAccountToken</code> — the account the app tied to the
           purchase. Apple: the <code>appAccountToken</code> the app set when it
           started the purchase, read from the verified transaction. Stripe: the
-          Checkout Session&apos;s <code>client_reference_id</code>, else its{" "}
-          <code>metadata.accountId</code>; set them when your server creates the
+          Checkout Session&apos;s <code>metadata.accountId</code>, else its{" "}
+          <code>client_reference_id</code>; set it when your server creates the
           session, since a Payment Link takes <code>client_reference_id</code>{" "}
           from its URL. Paddle: <code>custom_data.accountId</code> on the
           transaction, else its subscription; the buyer can edit{" "}
@@ -361,10 +362,13 @@ export default function ApiReferencePage() {
           transient <code>UNKNOWN</code> or <code>PENDING</code>; a Google
           subscription on hold, paused, or in grace, which is{" "}
           <code>EXPIRED</code> once its period ends but returns on the same
-          token when the user fixes payment or resumes; and every Horizon
-          rejection: Meta checks current ownership, so the user can buy right
-          after. Apple can still reverse a refund: the same transaction then
-          verifies as valid, and a subscription also gets a commerce event.
+          token when the user fixes payment or resumes; a Stripe or Paddle
+          subscription that has not ended, a Paddle chargeback, which Paddle can
+          reverse, and a Microsoft Store add-on, which the user can buy again;
+          and every Horizon rejection: Meta checks current ownership, so the
+          user can buy right after. Apple can still reverse a refund: the same
+          transaction then verifies as valid, and a subscription also gets a
+          commerce event.
         </li>
       </ul>
       <CodeBlock title="Opt-in transaction identifiers" language="json">

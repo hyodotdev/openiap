@@ -51,6 +51,8 @@ export interface ProviderEvidence {
   paymentStatus: "open" | "processing" | "paid" | "expired" | "failed";
   /** Set for a subscription checkout once the provider created the subscription. */
   subscription: SubscriptionEvidence | null;
+  /** Whether a paid checkout's payment was already taken back, for when its refund or dispute notice was missed. */
+  reversal: Reversal;
 }
 
 /** A payment taken back: refunded in full, or under a dispute that is open or lost. */
@@ -73,6 +75,16 @@ export type WebhookNotice =
 
 export class WebhookSignatureError extends Error {}
 
+/** How long one request to a provider may take. */
+const PROVIDER_TIMEOUT_MS = 30_000;
+
+/** Aborts a provider request after its own limit, or earlier with `signal`. */
+export function requestSignal(signal?: AbortSignal): AbortSignal {
+  const limit = AbortSignal.timeout(PROVIDER_TIMEOUT_MS);
+  return signal ? AbortSignal.any([signal, limit]) : limit;
+}
+
+/** Every call must settle: the server runs an account's purchase requests one after another, so one that hangs blocks the rest. */
 export interface CheckoutProvider {
   readonly storeId: string;
   createSession(request: CheckoutSessionRequest): Promise<CheckoutSession>;

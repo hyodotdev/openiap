@@ -83,6 +83,7 @@ export type StripeSession = valibot.InferOutput<typeof stripeSessionSchema>;
 
 const ACTIVE_SUBSCRIPTION = new Set(["active", "trialing"]);
 const RETRYING_SUBSCRIPTION = new Set(["past_due", "incomplete"]);
+const ENDED_SUBSCRIPTION = new Set(["canceled", "incomplete_expired"]);
 
 /** The one-time payment's charge, when the session expanded it. */
 export function stripeCharge(session: StripeSession) {
@@ -111,9 +112,10 @@ export function stripeVerdict(
   // A plan change rewrites the subscription's productId, not the session's.
   const productId =
     subscription?.metadata?.productId ?? session.metadata?.productId;
-  // The account the checkout was created for; a Payment Link takes client_reference_id from its URL.
+  // Only the server writes metadata, so it wins: client_reference_id may hold
+  // another id, and a Payment Link takes it from its URL.
   const account =
-    session.client_reference_id || session.metadata?.accountId || undefined;
+    session.metadata?.accountId || session.client_reference_id || undefined;
   const base = {
     environment,
     ...(productId ? { productId } : {}),
@@ -142,6 +144,10 @@ export function stripeVerdict(
       transactionId: session.id,
       originalTransactionId: subscription.id,
       ...(expiresAt !== undefined ? { expiresAt } : {}),
+      // A later paid invoice restores a subscription that has not ended.
+      ...(ENDED_SUBSCRIPTION.has(subscription.status)
+        ? {}
+        : { recoverable: true }),
     };
     if (reversed)
       return { ...base, ...ids, state: HarmonizedPurchaseState.CANCELED };

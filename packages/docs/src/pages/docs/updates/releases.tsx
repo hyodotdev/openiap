@@ -1595,7 +1595,8 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
               The{' '}
               <Link to="/docs/guides/web-desktop">Web and desktop guide</Link>{' '}
               shows the hosted-checkout client and server that return the web
-              types, and what the Microsoft Store adapter covers.
+              types, and what the Microsoft Store adapter covers. Stripe and
+              Paddle checkout run in sandbox only: the server refuses live keys.
             </li>
             <li>
               IAPKit can verify a hosted checkout that reports to no store. See

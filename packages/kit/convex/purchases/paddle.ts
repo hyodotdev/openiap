@@ -210,12 +210,14 @@ export function paddleVerdict(
   if (!PAID.has(transaction.status))
     return { ...base, state: HarmonizedPurchaseState.PENDING };
   // A full refund or a standing chargeback takes the payment back; a partial refund keeps it.
-  const refunded =
-    fullyRefunded(payment, adjustments) || chargedBack(adjustments);
+  const returned = fullyRefunded(payment, adjustments);
+  const refunded = returned || chargedBack(adjustments);
 
   if (!transaction.subscription_id)
     return {
       ...base,
+      // Paddle can reverse a chargeback, never a refund.
+      ...(refunded && !returned ? { recoverable: true } : {}),
       state: refunded
         ? HarmonizedPurchaseState.CANCELED
         : HarmonizedPurchaseState.ENTITLED,
@@ -228,6 +230,8 @@ export function paddleVerdict(
   const ids = {
     originalTransactionId: subscription.id,
     ...(Number.isFinite(endsAt) ? { expiresAt: endsAt } : {}),
+    // A later payment, a resume or a reversal restores one that has not ended.
+    ...(subscription.status === "canceled" ? {} : { recoverable: true }),
   };
   if (refunded)
     return { ...base, ...ids, state: HarmonizedPurchaseState.CANCELED };

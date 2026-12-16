@@ -101,6 +101,8 @@ export interface LedgerState {
   events: Record<string, number>;
   /** Payments taken back before their purchase or subscription existed, by session or subscription id. */
   reversals: Record<string, Revocation>;
+  /** One-time purchases whose hook began and whose change is not saved yet, by purchase id. */
+  handoffs: Record<string, true>;
 }
 
 export type ConfirmOutcome =
@@ -136,21 +138,17 @@ export function fileLedgerStore(dataDir: string): LedgerStore {
     save(state) {
       const temp = `${file}.tmp`;
       writeFileSync(temp, JSON.stringify(state, null, 2), { flush: true });
-      renameSync(temp, file);
-      syncDirectory(dataDir);
+      // Syncing the directory makes the rename survive a power loss; Node has no call for that on Windows. Opened first, so a directory that cannot be synced fails before the file is replaced.
+      const directory =
+        process.platform === "win32" ? null : openSync(dataDir, "r");
+      try {
+        renameSync(temp, file);
+        if (directory !== null) fsyncSync(directory);
+      } finally {
+        if (directory !== null) closeSync(directory);
+      }
     },
   };
-}
-
-/** Makes a rename survive a power loss. Node has no call that does so on Windows. */
-function syncDirectory(directory: string): void {
-  if (process.platform === "win32") return;
-  const handle = openSync(directory, "r");
-  try {
-    fsyncSync(handle);
-  } finally {
-    closeSync(handle);
-  }
 }
 
 /** Single owner of attempts, grants, purchases, subscriptions, and processed events. Records are replaced, never edited, and a change is seen only once it is saved. */
@@ -160,15 +158,7 @@ export class Ledger {
 
   constructor(store: LedgerStore) {
     this.#store = store;
-    this.#state = {
-      attempts: {},
-      grants: {},
-      purchases: {},
-      subscriptions: {},
-      events: {},
-      reversals: {},
-      ...store.load(),
-    };
+    this.#state = stateFrom(store.load());
   }
 
   attemptBySession(sessionId: string): AttemptRecord | undefined {
@@ -310,12 +300,19 @@ export class Ledger {
     }
     const subscription = evidence.subscription;
     const paid = evidence.paymentStatus === "paid";
-    const held =
-      this.#state.reversals[evidence.sessionId] ??
-      (subscription
-        ? this.#state.reversals[subscription.subscriptionId]
-        : undefined);
-    const refusal = paid && held ? null : refusalOf(attempt, evidence);
+    const held = this.#heldFor(evidence);
+    if (held && !TERMINAL_STATUSES.has(attempt.status))
+      this.holdReversal(
+        subscription?.subscriptionId ?? attempt.sessionId,
+        held,
+      );
+    const refusal =
+      paid && held
+        ? null
+        : (refusalOf(attempt, evidence) ??
+          (paid && this.#isOwnedThroughAnother(attempt)
+            ? "the account already owns the product"
+            : null));
     if (refusal) {
       if (TERMINAL_STATUSES.has(attempt.status))
         return { kind: "refused", attempt, reason: refusal };
@@ -331,13 +328,49 @@ export class Ledger {
     const updated = moved(attempt, next);
     const granted =
       next === "succeeded"
-        ? this.#grantOnce(updated, subscription, confirmedBy)
+        ? this.#grant(updated, subscription, confirmedBy)
         : null;
     this.#commit({
       attempts: { ...this.#state.attempts, [updated.id]: updated },
       ...granted,
     });
     return { kind: "updated", attempt: updated, granted: granted !== null };
+  }
+
+  /** The subscription of a checkout whose payment was taken back before it was confirmed: it grants nothing, so it must stop billing. Null when the evidence is not this account's and plan's. */
+  takenBackSubscription(evidence: ProviderEvidence): string | null {
+    const attempt = this.#state.attempts[evidence.attemptId ?? ""];
+    const { subscription } = evidence;
+    return attempt &&
+      subscription &&
+      attempt.sessionId === evidence.sessionId &&
+      !TERMINAL_STATUSES.has(attempt.status) &&
+      evidence.paymentStatus === "paid" &&
+      subscription.accountId === attempt.accountId &&
+      subscription.productId === attempt.productId &&
+      this.#heldFor(evidence)
+      ? subscription.subscriptionId
+      : null;
+  }
+
+  /** Why this payment no longer counts, from a notice that came first or from the evidence itself. */
+  #heldFor(evidence: ProviderEvidence): Revocation | undefined {
+    const { reversals } = this.#state;
+    const held =
+      reversals[evidence.sessionId] ??
+      reversals[evidence.subscription?.subscriptionId ?? ""];
+    return held === "refunded" || evidence.reversal === "none"
+      ? held
+      : evidence.reversal;
+  }
+
+  /** Whether an open attempt for a non-consumable is too late: a won dispute gave the product back while it was being paid. */
+  #isOwnedThroughAnother(attempt: AttemptRecord): boolean {
+    return (
+      attempt.productType === "non-consumable" &&
+      !TERMINAL_STATUSES.has(attempt.status) &&
+      this.grant(attempt.accountId, attempt.productId) !== undefined
+    );
   }
 
   /** A re-read of a subscription this ledger already holds; an unknown subscription is never adopted. */
@@ -359,23 +392,42 @@ export class Ledger {
     return true;
   }
 
-  /** Applies the provider's report of a one-time payment; before the purchase exists the report is held instead. */
+  /** Written down before a revoke or restore hook runs: if the change is never saved, the next notice still tells the app where the purchase stands. */
+  beginHandoff(purchaseId: string): void {
+    if (this.isHandoffOpen(purchaseId)) return;
+    this.#commit({ handoffs: { ...this.#state.handoffs, [purchaseId]: true } });
+  }
+
+  isHandoffOpen(purchaseId: string): boolean {
+    return this.#state.handoffs[purchaseId] === true;
+  }
+
+  /** Applies the provider's report of a one-time payment and ends its handoff; before the purchase exists the report is held instead. */
   reversePayment(attempt: AttemptRecord, reversal: Reversal): void {
     const purchase = this.#state.purchases[attempt.id];
     const next = purchase && reversed(purchase, reversal);
     if (!next) this.holdReversal(attempt.sessionId, reversal);
-    if (!next || next === purchase) return;
+    if (!next || (next === purchase && !this.isHandoffOpen(attempt.id))) return;
+    const { [attempt.id]: _done, ...handoffs } = this.#state.handoffs;
+    const purchases = { ...this.#state.purchases, [attempt.id]: next };
     const key = grantKey(next.accountId, next.productId);
     const grants = { ...this.#state.grants };
     if (next.revocation) {
       if (grants[key]?.attemptId === attempt.id) delete grants[key];
-    } else if (next.productType === "non-consumable") {
-      grants[key] ??= grantOf(attempt, "provider-api");
     }
-    this.#commit({
-      purchases: { ...this.#state.purchases, [attempt.id]: next },
-      grants,
-    });
+    if (next.productType === "non-consumable" && !grants[key]) {
+      // A dispute won after the product was bought again leaves two purchases; the other one still entitles.
+      const valid = Object.values(purchases).find(
+        (other) =>
+          !other.revocation &&
+          other.productType === next.productType &&
+          other.accountId === next.accountId &&
+          other.productId === next.productId,
+      );
+      const source = valid && this.#state.attempts[valid.id];
+      if (source) grants[key] = grantOf(source, "provider-api");
+    }
+    this.#commit({ purchases, grants, handoffs });
   }
 
   /** Remembers a payment taken back before its purchase or subscription existed, so `confirm` grants nothing for it; a dispute won later lifts the hold. */
@@ -416,20 +468,21 @@ export class Ledger {
     });
   }
 
-  /** What a confirmed attempt adds; null when the account already owns the product. */
-  #grantOnce(
+  /** What a confirmed attempt adds. */
+  #grant(
     attempt: AttemptRecord,
     subscription: SubscriptionEvidence | null,
     confirmedBy: Grant["confirmedBy"],
-  ): Partial<LedgerState> | null {
+  ): Partial<LedgerState> {
     const { productType } = attempt;
     const added: Partial<LedgerState> = {};
     if (productType === "non-consumable") {
-      const key = grantKey(attempt.accountId, attempt.productId);
-      if (this.#state.grants[key]) return null;
       added.grants = {
         ...this.#state.grants,
-        [key]: grantOf(attempt, confirmedBy),
+        [grantKey(attempt.accountId, attempt.productId)]: grantOf(
+          attempt,
+          confirmedBy,
+        ),
       };
     }
     let isAutoRenewing = false;
@@ -465,12 +518,40 @@ export class Ledger {
     return added;
   }
 
-  /** Saves the change first: a failed save leaves what the ledger answers as it was, so a retry does all of it again. */
+  /** Saves the change first. A failed save leaves the ledger as the store now has it, with or without the change, so a retry does only what is missing. */
   #commit(change: Partial<LedgerState>): void {
     const next = { ...this.#state, ...change };
-    this.#store.save(next);
+    try {
+      this.#store.save(next);
+    } catch (error) {
+      try {
+        this.#state = stateFrom(this.#store.load());
+      } catch {
+        // The store cannot be read either: what was last known to be saved stands.
+      }
+      throw error;
+    }
     this.#state = next;
   }
+}
+
+/** What a store loaded, with the parts an older ledger lacks; anything that is not a ledger is refused rather than written over. */
+function stateFrom(loaded: Partial<LedgerState>): LedgerState {
+  const state: LedgerState = {
+    attempts: {},
+    grants: {},
+    purchases: {},
+    subscriptions: {},
+    events: {},
+    reversals: {},
+    handoffs: {},
+    ...loaded,
+  };
+  for (const part of [loaded, ...Object.values(state)]) {
+    if (typeof part !== "object" || part === null || Array.isArray(part))
+      throw new Error("the store holds something that is not a ledger");
+  }
+  return state;
 }
 
 function moved(

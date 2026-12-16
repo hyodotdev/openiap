@@ -485,16 +485,17 @@ function directShop(shell: ShellBridge, accountId: string): Shop {
         const wake = new Wake();
         const left = new AbortController();
         const returnUrl = await shell.invoke<string>("checkout_return_url");
-        const unlisten = await shell.listen<CheckoutReturn>(
-          "checkout-return",
-          (event) => {
-            // An earlier checkout's listener can still report its own return.
-            if (event.returnUrl !== returnUrl) return;
-            if (event.result === "cancel") left.abort();
-            wake.wake();
-          },
-        );
+        let unlisten = (): void => {};
         try {
+          unlisten = await shell.listen<CheckoutReturn>(
+            "checkout-return",
+            (event) => {
+              // An earlier checkout's listener can still report its own return.
+              if (event.returnUrl !== returnUrl) return;
+              if (event.result === "cancel") left.abort();
+              wake.wake();
+            },
+          );
           const attempt = await client.requestPurchase(productId, {
             returnUrl,
             idempotencyKey: crypto.randomUUID(),
@@ -516,6 +517,12 @@ function directShop(shell: ShellBridge, accountId: string): Shop {
           return left.signal.aborted
             ? await cancelOutcome(connected, attempt.id)
             : await outcomeOf(connected, waited);
+        } catch (error) {
+          // No return is coming; after a payment the browser may still be on its way, so only a failure closes the listener.
+          await shell
+            .invoke<void>("close_checkout_return", { returnUrl })
+            .catch(() => {});
+          throw error;
         } finally {
           unlisten();
         }
@@ -593,14 +600,28 @@ function storeShop(shell: ShellBridge): Shop {
         : [];
     });
   };
+  /** What the Store still holds unfulfilled of a consumable. */
+  const balanceOf = async (productId: string): Promise<number> =>
+    (await shell.invoke<BridgeUnfulfilled[]>("store_unfulfilled")).find(
+      (entry) => entry.productId === productId,
+    )?.quantity ?? 0;
   // A Store-managed consumable can sell several units at once; the sheet does not say how many, the balance does.
-  const boughtQuantity = async (productId: string): Promise<number> => {
-    if ((await catalog()).managedBy.get(productId) !== "store") return 1;
-    const pending =
-      await shell.invoke<BridgeUnfulfilled[]>("store_unfulfilled");
-    return (
-      pending.find((entry) => entry.productId === productId)?.quantity || 1
-    );
+  const boughtQuantity = async (productId: string): Promise<number> =>
+    (await catalog()).managedBy.get(productId) === "store"
+      ? (await balanceOf(productId)) || 1
+      : 1;
+  const fulfill = async (
+    storeId: string,
+    trackingId: string,
+    quantity: number,
+  ): Promise<void> => {
+    fulfillment.send(storeId, trackingId, quantity);
+    await shell.invoke<void>("store_fulfill", {
+      storeId,
+      quantity,
+      trackingId,
+    });
+    fulfillment.done(storeId);
   };
   return {
     descriptor: {
@@ -673,16 +694,25 @@ function storeShop(shell: ShellBridge): Shop {
       const product = await find(purchase.productId);
       if (!isConsumable(product)) return;
       const storeId = product.storeProductIdWindows;
-      const trackingId = purchase.id;
       const quantity = purchase.quantity || (await boughtQuantity(product.id));
-      // The Store answers a tracking id it already fulfilled with success, so any refusal means nothing was fulfilled.
-      fulfillment.send(storeId, trackingId);
-      await shell.invoke<void>("store_fulfill", {
-        storeId,
-        quantity,
-        trackingId,
-      });
-      fulfillment.done(storeId);
+      const unanswered = fulfillment.unanswered(storeId, purchase.id);
+      if (!unanswered) return fulfill(storeId, purchase.id, quantity);
+      // The Store answers a tracking id it already fulfilled with success, whatever it sold since: repeat that report as it was sent, then report what is left under a new id.
+      let refusal: unknown = null;
+      try {
+        await fulfill(storeId, purchase.id, unanswered.quantity ?? quantity);
+      } catch (error) {
+        // item-not-owned: nothing was fulfilled under that id, and the balance changed since.
+        if (
+          !(error instanceof PurchaseError && error.code === "item-not-owned")
+        )
+          throw error;
+        refusal = error;
+      }
+      const left = await balanceOf(product.id);
+      if (left)
+        await fulfill(storeId, fulfillment.forNewPurchase(storeId), left);
+      else if (refusal) throw refusal;
     },
     // Each subscription add-on is a separate Store subscription; the Microsoft account page cancels or renews it, as the Store has no plan-change API for an app.
     manageSubscriptions: () =>

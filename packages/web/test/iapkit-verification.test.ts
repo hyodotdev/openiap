@@ -48,6 +48,7 @@ describe("verifyPurchaseWithProvider", () => {
       },
       body: { store: "stripe", checkoutSessionId: "cs_test_1" },
     });
+    expect(fetchMock.mock.lastCall?.[1]?.redirect).toBe("error");
     expect(result).toEqual({
       provider: "iapkit",
       iapkit: {
@@ -82,8 +83,7 @@ describe("verifyPurchaseWithProvider", () => {
       transactionId: "txn_1",
       expectedProductId: "pro",
     });
-    // An unknown state is never granted.
-    expect(result.iapkit?.state).toBe("unknown");
+    expect(result.iapkit).toMatchObject({ isValid: false, state: "unknown" });
 
     const microsoft = stubFetch(200, {
       store: "microsoft",
@@ -129,19 +129,23 @@ describe("verifyPurchaseWithProvider", () => {
 
   it.each([
     "ftp://kit.test",
-    "http://kit.test/path",
-    "http://kit.test?x=1",
+    "https://kit.test/path",
+    "https://kit.test?x=1",
+    "https://user:pass@kit.test",
+    "http://kit.test",
     "not a url",
   ])("refuses the base URL %s", async (baseUrl) => {
+    const fetchMock = stubFetch(200, {});
     await expect(
       verifyPurchaseWithProvider(
         {
           provider: "iapkit",
           iapkit: { baseUrl, stripe: { checkoutSessionId: "cs_1" } },
         },
-        { fetch: stubFetch(200, {}) },
+        { fetch: fetchMock },
       ),
     ).rejects.toMatchObject({ code: "developer-error" });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("reports IAPKit's error and a mismatched answer as verification failures", async () => {
@@ -186,6 +190,30 @@ describe("verifyPurchaseWithProvider", () => {
       ),
     ).rejects.toMatchObject({ code: "developer-error" });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("sends none of a caller's extra Microsoft fields", async () => {
+    const fetchMock = stubFetch(200, {
+      store: "microsoft",
+      isValid: true,
+      state: "ENTITLED",
+    });
+    const microsoft = {
+      productId: "dev.hyo.martie.premium",
+      storeProductId: "9TESTFIXTURE",
+      collectionsKey: "collections-key",
+      purchaseKey: "purchase-key",
+    };
+    await verifyPurchaseWithProvider(
+      {
+        provider: "iapkit",
+        iapkit: {
+          microsoft: { ...microsoft, ...{ store: "stripe", note: 1 } },
+        },
+      },
+      { fetch: fetchMock },
+    );
+    expect(sent(fetchMock).body).toEqual({ store: "microsoft", ...microsoft });
   });
 
   it("leaves null and missing fields out of the request body", async () => {

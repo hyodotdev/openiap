@@ -8,6 +8,12 @@ export const CARD_DECLINED = "4000 0000 0000 0002";
 /** Pays, then Stripe opens a dispute on the charge at once. */
 export const CARD_DISPUTED = "4000 0000 0000 0259";
 
+/** The first version with `invoice.parent` and /invoice_payments, so the account's default version does not matter. */
+const apiHeaders = (): Record<string, string> => ({
+  authorization: `Bearer ${process.env.STRIPE_SECRET_KEY ?? ""}`,
+  "stripe-version": "2025-03-31.basil",
+});
+
 /** Checkout renders its form in nested iframes; find the frame that holds a field. */
 export async function inFrames(
   page: Page,
@@ -59,11 +65,7 @@ export function sessionIdOf(page: Page): string {
 export async function paidInvoicesOf(accountId: string): Promise<string[]> {
   const response = await fetch(
     "https://api.stripe.com/v1/invoices?status=paid&limit=50",
-    {
-      headers: {
-        authorization: `Bearer ${process.env.STRIPE_SECRET_KEY ?? ""}`,
-      },
-    },
+    { headers: apiHeaders() },
   );
   expect(response.status).toBe(200);
   const { data } = (await response.json()) as {
@@ -89,7 +91,7 @@ async function stripe<T>(
 ): Promise<T> {
   const response = await fetch(`https://api.stripe.com/v1${path}`, {
     method,
-    headers: { authorization: `Bearer ${process.env.STRIPE_SECRET_KEY ?? ""}` },
+    headers: apiHeaders(),
     body: form ? new URLSearchParams(form) : undefined,
   });
   expect(response.status, `${method} ${path.split("?")[0]}`).toBe(200);

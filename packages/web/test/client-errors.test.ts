@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { toPurchaseError } from "../src/clients/web/shell-bridge.ts";
 import {
@@ -50,7 +50,7 @@ describe("bridge errors", () => {
 describe("server errors", () => {
   const client = (status: number, body: unknown) =>
     new HostedCheckoutClient({
-      serverUrl: "http://server.test",
+      serverUrl: "https://server.test",
       headers: () => ({}),
       channel: "web",
       storeId: "stripe",
@@ -73,6 +73,50 @@ describe("server errors", () => {
       new PurchaseError("service-error", "HTTP 502"),
     );
   });
+});
+
+describe("where the session goes", () => {
+  const clientOf = (serverUrl: string) => {
+    const headers = vi.fn(() => ({ authorization: "Bearer session" }));
+    const fetchMock = vi.fn<typeof fetch>(() =>
+      Promise.resolve(new Response("[]")),
+    );
+    const client = new HostedCheckoutClient({
+      serverUrl,
+      headers,
+      channel: "web",
+      storeId: "stripe",
+      openUrl: () => {},
+      fetch: fetchMock,
+    });
+    return { client, headers, fetchMock };
+  };
+
+  it.each([
+    "http://shop.example",
+    "http://localhost.evil.example",
+    "https://user:pass@shop.example",
+    "/api",
+  ])("refuses the server %s before reading it", async (serverUrl) => {
+    const { client, headers, fetchMock } = clientOf(serverUrl);
+    await expect(client.getAvailablePurchases()).rejects.toMatchObject({
+      code: "developer-error",
+    });
+    expect(headers).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each(["https://shop.example", "http://localhost:8787"])(
+    "sends it to %s and follows no redirect",
+    async (serverUrl) => {
+      const { client, fetchMock } = clientOf(serverUrl);
+      await client.getAvailablePurchases();
+      expect(fetchMock.mock.lastCall?.[1]).toMatchObject({
+        redirect: "error",
+        headers: { authorization: "Bearer session" },
+      });
+    },
+  );
 });
 
 describe("URLs the server asks the app to open", () => {
@@ -101,7 +145,7 @@ describe("URLs the server asks the app to open", () => {
   const serving = (body: unknown) => {
     const opened: string[] = [];
     const client = new HostedCheckoutClient({
-      serverUrl: "http://server.test",
+      serverUrl: "https://server.test",
       headers: () => ({}),
       channel: "desktop-direct",
       storeId: "stripe",

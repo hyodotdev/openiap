@@ -7,6 +7,7 @@
     "core:event:default",
     "allow-channel",
     "allow-checkout-return-url",
+    "allow-close-checkout-return",
     "allow-open-external",
     "allow-iapkit-config"
   ]

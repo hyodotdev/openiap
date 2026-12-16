@@ -140,7 +140,7 @@ export const expiresAtSchema = v.pipe(
 export const appAccountTokenSchema = v.pipe(
   v.string(),
   v.description(
-    "The account id the app tied to this purchase, as the store holds it. Apple: the appAccountToken from the verified transaction. Stripe: the Checkout Session's client_reference_id, else its metadata.accountId. Paddle: custom_data.accountId on the transaction, else its subscription; the buyer can edit custom_data in Paddle.js, so a match proves nothing and only a mismatch rules the purchase out; keep your own record of which account started the transaction. Microsoft Store: the publisherUserId the app passed when it made the collections Store ID key, read from the key the Store just accepted. Absent when the purchase carries none. Compare it with the account your server expects before granting, and grant once per transactionId: a Stripe session id or a Store ID key in the wrong hands verifies just the same.",
+    "The account id the app tied to this purchase, as the store holds it. Apple: the appAccountToken from the verified transaction. Stripe: the Checkout Session's metadata.accountId, else its client_reference_id. Paddle: custom_data.accountId on the transaction, else its subscription; the buyer can edit custom_data in Paddle.js, so a match proves nothing and only a mismatch rules the purchase out; keep your own record of which account started the transaction. Microsoft Store: the publisherUserId the app passed when it made the collections Store ID key, read from the key the Store just accepted. Absent when the purchase carries none. Compare it with the account your server expects before granting, and grant once per transactionId: a Stripe session id or a Store ID key in the wrong hands verifies just the same.",
   ),
 );
 
@@ -168,7 +168,7 @@ export const correlationIdSchema = v.pipe(
 export const finalVerdictSchema = v.pipe(
   v.boolean(),
   v.description(
-    "Present only when isValid is false. True when the rejection is settled and a retry of the same evidence returns the same answer: EXPIRED, CANCELED, INAUTHENTIC (including an expectedProductId mismatch), CONSUMED, or a Google token reported revoked. False when it may still change, such as a transient UNKNOWN or PENDING; a Google subscription on hold, paused or in grace, which returns on the same token when the user fixes payment or resumes; and every Horizon rejection: Meta checks current ownership, so the user can buy right after. Apple can still reverse a refund: the same transaction then verifies as valid, and a subscription also gets a commerce event.",
+    "Present only when isValid is false. True when the rejection is settled and a retry of the same evidence returns the same answer: EXPIRED, CANCELED, INAUTHENTIC (including an expectedProductId mismatch), CONSUMED, or a Google token reported revoked. False when it may still change, such as a transient UNKNOWN or PENDING; a Google subscription on hold, paused or in grace, which returns on the same token when the user fixes payment or resumes; a Stripe or Paddle subscription that has not ended, a Paddle chargeback, which Paddle can reverse, and a Microsoft Store add-on, which the user can buy again; and every Horizon rejection: Meta checks current ownership, so the user can buy right after. Apple can still reverse a refund: the same transaction then verifies as valid, and a subscription also gets a commerce event.",
   ),
 );
 

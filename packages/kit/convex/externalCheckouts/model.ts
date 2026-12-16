@@ -70,6 +70,10 @@ export const paymentEvents: Readonly<
   Partial<Record<string, Infer<typeof payment>["kind"]>>
 > = { "payment_intent.succeeded": "payment_intent", "invoice.paid": "invoice" };
 
+// The key of a job a verify call queued, not a Stripe event.
+export const RETRY_KEY = "verify:";
+export const isRetry = (job: { key: string }) => job.key.startsWith(RETRY_KEY);
+
 export const task = v.union(
   v.object({
     kind: v.literal("verify"),

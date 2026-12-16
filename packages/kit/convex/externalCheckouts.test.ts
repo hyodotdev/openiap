@@ -1835,6 +1835,74 @@ describe("external checkout with no store", () => {
     });
   });
 
+  it("retries a listed renewal on the checkout it names after a plan change took the subscription", async () => {
+    const { t, apiKey, create, pay, run } = await fixture();
+    const { start, changeAt, end, stripe, change } = planChange();
+    const extra = subscriptionInvoice(
+      "in_extra",
+      { start, end },
+      { renewal: true, intent: "pi_extra" },
+    );
+    const values = {
+      ...stripe,
+      ...paidWith("pi_extra", "ch_extra", "in_extra", start + 86_400),
+    };
+    // A renewal can't come from a subscription update.
+    vi.stubGlobal(
+      "fetch",
+      stripeFetch({
+        ...values,
+        "/v1/invoices/in_extra": {
+          ...extra,
+          billing_reason: "subscription_update",
+        },
+      }),
+    );
+    const { checkoutId: parentId } = await create("subscription", {
+      ...direct,
+      payment: { ...direct.payment, kind: "invoice", reference: "in_first" },
+    });
+    const status = (checkoutId: typeof parentId) =>
+      t.action(external.get, { apiKey, checkoutId });
+    await pay("in_first", start);
+    await pay("in_extra", start + 86_400);
+    expect(await status(parentId)).toMatchObject({ unverified: ["in_extra"] });
+    const { reporting: _changed, ...upgrade } = change;
+    const { checkoutId } = await create("upgrade", {
+      ...upgrade,
+      integrationId: integration.id,
+      changeOf: parentId,
+    });
+    await pay("in_upgrade", changeAt);
+    vi.stubGlobal(
+      "fetch",
+      stripeFetch({ ...values, "/v1/invoices/in_extra": extra }),
+    );
+
+    await t.action(external.verify, { apiKey, checkoutId: parentId });
+    await run("stripe", ":in_extra");
+
+    const parent = await status(parentId);
+    expect(parent).not.toHaveProperty("unverified");
+    expect(parent.entitlement.active).toBe(false);
+    expect(await status(checkoutId)).toEqual({
+      paymentStatus: "paid",
+      reportingStatus: "not_required",
+      entitlement: { active: true, expiresAt: end * 1000 },
+    });
+    const recorded = await t.run((ctx) =>
+      ctx.db
+        .query("externalCheckoutPayments")
+        .withIndex("by_integration_reference", (q) =>
+          q
+            .eq("integrationId", integration.id)
+            .eq("fact.reference", "in_extra"),
+        )
+        .unique(),
+    );
+    expect(recorded?.checkoutId).toBe(parentId);
+  });
+
   it("grants nothing once its integration belongs to another project", async () => {
     const { t, apiKey, create, jobs, run } = await fixture();
     vi.stubGlobal("fetch", stripeFetch());

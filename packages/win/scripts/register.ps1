@@ -45,7 +45,9 @@ if ($Example) {
   $alias = "openiap-store-sample.exe"
   $description = "OpenIAP Microsoft Store sample"
   $kind = "sample"
-  $cargoArgs = @("build", "--manifest-path", (Join-Path $crate "Cargo.toml"), "--example", "store_sample")
+  $cargoArgs = @("build", "--manifest-path", (Join-Path $crate "Cargo.toml"), "--example", "store_sample",
+    # The package declares no Visual C++ runtime, so the sample carries its own; the Tauri example already does.
+    "--config", "target.$hostTarget.rustflags=['-C', 'target-feature=+crt-static']")
   $exeDir = Join-Path $crate "target\$buildProfile\examples"
 }
 if ($Pack) { $cargoArgs += "--release" }
@@ -64,6 +66,8 @@ if (-not $Pack) {
       throw "The Store-installed $($package.Name) $($package.Version) is not older than -Version $Version, so Windows will refuse this registration. Uninstall it (Settings > Apps, or Remove-AppxPackage $($package.PackageFullName)) or pass a higher -Version."
     }
   }
+  # Removing an earlier loose registration closes its app, which otherwise locks the layout; the same version with other contents is also refused (0x80073CFB).
+  Get-AppxPackage -Name $identity | Where-Object IsDevelopmentMode | Remove-AppxPackage
 }
 
 $layout = Join-Path $crate $(if ($Pack) { "target\appx-pack" } else { "target\appx" })
@@ -136,8 +140,6 @@ if ($Pack) {
   Write-Output "packed $msix ($arch, unsigned; Partner Center signs it)"
   return
 }
-# Same version with other contents is refused (0x80073CFB), so drop an earlier loose registration first.
-Get-AppxPackage -Name $identity | Where-Object IsDevelopmentMode | Remove-AppxPackage
 try {
   Add-AppxPackage -Register (Join-Path $layout "AppxManifest.xml") -ForceApplicationShutdown
 } catch {

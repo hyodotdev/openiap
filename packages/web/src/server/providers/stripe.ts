@@ -2,6 +2,7 @@ import type { StoreIds } from "@hyodotdev/openiap-client-protocol";
 
 import type { CatalogProduct } from "../model.ts";
 import {
+  requestSignal,
   WebhookSignatureError,
   type CheckoutProvider,
   type CheckoutSession,
@@ -54,6 +55,7 @@ export const STRIPE_WEBHOOK_EVENTS: readonly string[] = [
 interface StripePaymentIntent {
   id: string;
   livemode: boolean;
+  status: string;
   latest_charge: { refunded: boolean; disputed: boolean } | string | null;
 }
 
@@ -113,7 +115,7 @@ interface StripeSession {
   currency: string | null;
   client_reference_id: string | null;
   metadata: Record<string, string> | null;
-  payment_intent: { status: string } | string | null;
+  payment_intent: StripePaymentIntent | string | null;
   subscription: StripeSubscription | string | null;
 }
 
@@ -125,6 +127,8 @@ interface StripeEvent {
     object: {
       id: string;
       subscription?: string | null;
+      /** On a schedule, which names no `subscription` once it released it. */
+      released_subscription?: string | null;
       parent?: { subscription_details?: { subscription?: string } } | null;
       /** On a charge and on a dispute. */
       payment_intent?: string | null;
@@ -229,7 +233,7 @@ export class StripeCheckoutProvider implements CheckoutProvider {
   async retrieveSession(sessionId: string): Promise<ProviderEvidence> {
     const session = await this.#call<StripeSession>(
       "GET",
-      `/checkout/sessions/${encodeURIComponent(sessionId)}?expand[]=payment_intent&expand[]=subscription&expand[]=subscription.latest_invoice`,
+      `/checkout/sessions/${encodeURIComponent(sessionId)}?expand[]=payment_intent.latest_charge&expand[]=subscription&expand[]=subscription.latest_invoice`,
     );
     if (session.livemode)
       throw new Error("refusing a live-mode Stripe session");
@@ -239,6 +243,7 @@ export class StripeCheckoutProvider implements CheckoutProvider {
       session.client_reference_id === metadata.attemptId
         ? session.client_reference_id
         : null;
+    const paymentStatus = paymentStatusOf(session);
     return {
       sessionId: session.id,
       attemptId,
@@ -246,12 +251,36 @@ export class StripeCheckoutProvider implements CheckoutProvider {
       productId: metadata.productId ?? null,
       amountMinor: session.amount_total,
       currency: session.currency,
-      paymentStatus: paymentStatusOf(session),
+      paymentStatus,
       subscription:
         typeof session.subscription === "object" && session.subscription
           ? this.#subscriptionEvidence(session.subscription)
           : null,
+      reversal:
+        paymentStatus === "paid"
+          ? await this.#reversalOf(await this.#paymentOf(session))
+          : "none",
     };
+  }
+
+  /** The payment behind a paid session; a subscription's is found through its latest invoice. */
+  async #paymentOf(
+    session: StripeSession,
+  ): Promise<StripePaymentIntent | null> {
+    if (typeof session.payment_intent === "object" && session.payment_intent)
+      return session.payment_intent;
+    const invoiceId =
+      typeof session.subscription === "object"
+        ? idOf(session.subscription?.latest_invoice ?? null)
+        : null;
+    if (!invoiceId) return null;
+    const payments = await this.#call<{
+      data: Array<{ payment: { payment_intent?: StripePaymentIntent | null } }>;
+    }>(
+      "GET",
+      `/invoice_payments?invoice=${encodeURIComponent(invoiceId)}&status=paid&limit=1&expand[]=data.payment.payment_intent.latest_charge`,
+    );
+    return payments.data[0]?.payment.payment_intent ?? null;
   }
 
   /** Stripe refuses to expire a session that is paid or already expired. */
@@ -284,12 +313,7 @@ export class StripeCheckoutProvider implements CheckoutProvider {
       `/payment_intents/${id}?expand[]=latest_charge`,
     );
     if (intent.livemode) throw new Error("refusing a live-mode Stripe payment");
-    const charge =
-      typeof intent.latest_charge === "object" ? intent.latest_charge : null;
-    let reversal: Reversal = charge?.refunded ? "refunded" : "none";
-    if (reversal === "none" && charge?.disputed) {
-      reversal = (await this.#disputeStands(id)) ? "disputed" : "none";
-    }
+    const reversal = await this.#reversalOf(intent);
     // An invoice payment belongs to a subscription, even when a checkout session started it.
     const payments = await this.#call<{ data: Array<{ invoice: string }> }>(
       "GET",
@@ -314,13 +338,23 @@ export class StripeCheckoutProvider implements CheckoutProvider {
     };
   }
 
+  async #reversalOf(intent: StripePaymentIntent | null): Promise<Reversal> {
+    const charge =
+      typeof intent?.latest_charge === "object" ? intent.latest_charge : null;
+    if (!intent || !charge) return "none";
+    if (charge.refunded) return "refunded";
+    return charge.disputed && (await this.#disputeStands(intent.id))
+      ? "disputed"
+      : "none";
+  }
+
   /** False once the merchant won the dispute or an inquiry closed. */
   async #disputeStands(paymentId: string): Promise<boolean> {
     let disputes;
     try {
       disputes = await this.#call<{ data: Array<{ status: string }> }>(
         "GET",
-        `/disputes?payment_intent=${paymentId}&limit=1`,
+        `/disputes?payment_intent=${encodeURIComponent(paymentId)}&limit=1`,
       );
     } catch (error) {
       // A key without dispute access (a claimable sandbox's) cannot see one won, so the charge's own flag stands.
@@ -422,19 +456,59 @@ export class StripeCheckoutProvider implements CheckoutProvider {
     subscriptionId: string,
     willRenew: boolean,
   ): Promise<void> {
-    // Stripe refuses cancel_at_period_end on a scheduled subscription; cancelling drops the scheduled change.
-    if (!willRenew) await this.#releaseSchedule(subscriptionId);
-    await this.#call("POST", `/subscriptions/${subscriptionId}`, {
-      body: new URLSearchParams({
-        cancel_at_period_end: String(!willRenew),
-      }),
-    });
+    const update = () =>
+      this.#call("POST", `/subscriptions/${subscriptionId}`, {
+        body: new URLSearchParams({
+          cancel_at_period_end: String(!willRenew),
+        }),
+      });
+    // Cancelling drops the scheduled change.
+    if (willRenew) await update();
+    else await this.#withoutSchedule(subscriptionId, update);
   }
 
-  /** Releases the subscription's open schedule, if any. */
-  async #releaseSchedule(subscriptionId: string): Promise<void> {
-    const schedule = openScheduleOf(await this.#withSchedule(subscriptionId));
-    if (schedule) await this.#release(schedule);
+  /** Stripe refuses some updates of a scheduled subscription, so its schedule is released first, and made again when the update fails. */
+  async #withoutSchedule(
+    subscriptionId: string,
+    update: (
+      subscription: StripeSubscription,
+      scheduled: CatalogProduct | undefined,
+    ) => Promise<unknown>,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const subscription = await this.#call<StripeSubscription>(
+      "GET",
+      `/subscriptions/${encodeURIComponent(subscriptionId)}?expand[]=schedule.phases.items.price`,
+      { signal },
+    );
+    const schedule = openScheduleOf(subscription);
+    const pending = this.#subscriptionEvidence(subscription).pendingProductId;
+    const scheduled = this.#catalog.find((product) => product.id === pending);
+    if (schedule) await this.#release(schedule, signal);
+    try {
+      await update(subscription, scheduled);
+    } catch (error) {
+      if (scheduled) {
+        try {
+          await this.#scheduleAgain(subscriptionId, scheduled);
+        } catch (lost) {
+          throw new Error(
+            `${String(error)}; the scheduled change to ${scheduled.id} was lost: ${String(lost)}`,
+          );
+        }
+      }
+      throw error;
+    }
+  }
+
+  /** Puts a released change back, unless the update that seemed to fail went through. */
+  async #scheduleAgain(
+    subscriptionId: string,
+    to: CatalogProduct,
+  ): Promise<void> {
+    const now = await this.#withSchedule(subscriptionId);
+    if (!now.cancel_at_period_end && now.status !== "trialing")
+      await this.changeSubscription(subscriptionId, to, "renewal");
   }
 
   #withSchedule(subscriptionId: string): Promise<StripeSubscription> {
@@ -444,39 +518,45 @@ export class StripeCheckoutProvider implements CheckoutProvider {
     );
   }
 
-  async #release(schedule: StripeSchedule): Promise<void> {
-    await this.#call("POST", `/subscription_schedules/${schedule.id}/release`);
+  async #release(
+    schedule: StripeSchedule,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    await this.#call("POST", `/subscription_schedules/${schedule.id}/release`, {
+      signal,
+    });
   }
 
   /** Moves the period end to now; Stripe's own scheduler then renews (on the scheduled plan if any) or ends the subscription. */
   async #renewNow(subscriptionId: string, pollMs: number): Promise<void> {
     const path = `/subscriptions/${encodeURIComponent(subscriptionId)}`;
-    const subscription = await this.#call<StripeSubscription>(
-      "GET",
-      `${path}?expand[]=schedule.phases.items.price`,
-    );
-    const item = subscription.items.data[0];
-    if (!item) throw new Error(`subscription ${subscriptionId} has no item`);
-    const pending = this.#subscriptionEvidence(subscription).pendingProductId;
-    const to = this.#catalog.find((product) => product.id === pending);
-    await this.#releaseSchedule(subscriptionId);
-    const since = Math.floor(Date.now() / 1000);
-    // A trial ending in seconds ends the period without proration; the plan switch rides along, as at a real renewal.
-    await this.#call("POST", path, {
-      body: new URLSearchParams({
-        trial_end: String(since + 5),
-        proration_behavior: "none",
-        ...(to
-          ? {
-              "items[0][id]": item.id,
-              ...priceData("items[0][price_data]", to),
-              "metadata[productId]": to.id,
-            }
-          : {}),
-      }),
-    });
     // Stripe's scheduler takes from one to several minutes; one deadline covers the waits and the calls.
     const signal = AbortSignal.timeout(RENEWAL_LIMIT_MS);
+    const since = Math.floor(Date.now() / 1000);
+    await this.#withoutSchedule(
+      subscriptionId,
+      (subscription, to) => {
+        const item = subscription.items.data[0];
+        if (!item)
+          throw new Error(`subscription ${subscriptionId} has no item`);
+        // A trial ending in seconds ends the period without proration; the plan switch rides along, as at a real renewal.
+        return this.#call("POST", path, {
+          body: new URLSearchParams({
+            trial_end: String(Math.floor(Date.now() / 1000) + 5),
+            proration_behavior: "none",
+            ...(to
+              ? {
+                  "items[0][id]": item.id,
+                  ...priceData("items[0][price_data]", to),
+                  "metadata[productId]": to.id,
+                }
+              : {}),
+          }),
+          signal,
+        });
+      },
+      signal,
+    );
     while (!signal.aborted) {
       await new Promise((resolve) => setTimeout(resolve, pollMs));
       const now = await this.#call<StripeSubscription>(
@@ -563,6 +643,7 @@ export class StripeCheckoutProvider implements CheckoutProvider {
     const subscriptionId = event.type.startsWith("customer.subscription.")
       ? object.id
       : (object.subscription ??
+        object.released_subscription ??
         object.parent?.subscription_details?.subscription ??
         null);
     return subscriptionId ? { eventId: event.id, subscriptionId } : null;
@@ -653,7 +734,7 @@ export class StripeCheckoutProvider implements CheckoutProvider {
           : {}),
       },
       body: options.body,
-      signal: options.signal,
+      signal: requestSignal(options.signal),
     });
     const body = (await response.json()) as T & {
       error?: { type?: string; code?: string; message?: string };

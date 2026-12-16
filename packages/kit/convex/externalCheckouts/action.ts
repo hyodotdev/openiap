@@ -20,6 +20,7 @@ import { MAX_WEBHOOK_BODY_BYTES } from "../webhooks/shared";
 import {
   checkoutInput,
   fail,
+  isRetry,
   paymentEvents,
   storeOf,
   validPrice,
@@ -457,20 +458,31 @@ async function process(
     kind === "invoice" ? await stripe.invoice(work.reference) : undefined;
   if (invoice && invoice.id !== work.reference)
     throw new ExternalJobError("STRIPE_INVOICE_MISMATCH", false);
-  const checkout = await ctx.runQuery(state.paymentTarget, {
+  const target = {
     integrationId: integration.id,
     kind,
     reference: work.reference,
     subscriptionId: invoice?.subscription ?? undefined,
-  });
+  };
+  const retriedFor = isRetry(job) ? job.checkoutId : undefined;
+  const listed =
+    retriedFor &&
+    (await ctx.runQuery(state.paymentTarget, { ...target, retriedFor }));
+  // A retried renewal stays with the checkout it names after a plan change.
+  const checkout =
+    listed && bindsCheckout(invoice?.subscription_details?.metadata, listed)
+      ? listed
+      : await ctx.runQuery(state.paymentTarget, target);
   if (!checkout) return "wait";
   if (configuredIntegration(checkout, project).id !== integration.id)
     throw new ExternalJobError("PROFILE_INTEGRATION_CHANGED", false);
-  await ctx.runMutation(state.bindJob, {
-    jobId: job._id,
-    attempt: job.attempts,
-    checkoutId: checkout._id,
-  });
+  // A retry keeps the checkout that lists it, so finishing clears that entry.
+  if (!retriedFor)
+    await ctx.runMutation(state.bindJob, {
+      jobId: job._id,
+      attempt: job.attempts,
+      checkoutId: checkout._id,
+    });
   // A renewal that names another order belongs to a plan change, which can
   // be registered after its invoice.
   if (

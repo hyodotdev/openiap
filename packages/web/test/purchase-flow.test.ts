@@ -236,10 +236,12 @@ describe("resumeReturned", () => {
     ["pending", { kind: "pending" }, false],
   ])("after a %s attempt", async (_kind, outcome, settles) => {
     const settled = vi.fn();
+    const unsettled = vi.fn();
     await expect(
-      resumeReturned(() => Promise.resolve(outcome), settled),
+      resumeReturned(() => Promise.resolve(outcome), settled, unsettled),
     ).resolves.toBe(outcome);
     expect(settled).toHaveBeenCalledTimes(settles ? 1 : 0);
+    expect(unsettled).toHaveBeenCalledTimes(settles ? 0 : 1);
   });
 
   it.each([
@@ -249,11 +251,13 @@ describe("resumeReturned", () => {
     ["service-error", false],
   ] as const)("after a %s", async (code, settles) => {
     const settled = vi.fn();
+    const unsettled = vi.fn();
     const error = new PurchaseError(code, "x");
     await expect(
-      resumeReturned(() => Promise.reject(error), settled),
+      resumeReturned(() => Promise.reject(error), settled, unsettled),
     ).rejects.toBe(error);
     expect(settled).toHaveBeenCalledTimes(settles ? 1 : 0);
+    expect(unsettled).toHaveBeenCalledTimes(settles ? 0 : 1);
   });
 });
 
@@ -288,6 +292,98 @@ describe("the purchase lock", () => {
       flow.exclusive(() => Promise.reject(new Error("boom"))),
     ).rejects.toThrow("boom");
     expect(flow.running).toBe(false);
+  });
+});
+
+describe("the verification method", () => {
+  it("stays the one picked when the purchase started", async () => {
+    let method: VerificationMethod = "iapkit";
+    const evidence = vi.fn(() =>
+      Promise.reject(new PurchaseError("service-error", "no keys")),
+    );
+    const flow = new PurchaseFlow({
+      shop: fakeShop({ iapkitEvidence: evidence }),
+      hosted: true,
+      iapkitConfig: { apiKey: "openiap-kit_pk_test" },
+      method: () => method,
+      titleOf: (productId) => productId,
+    });
+    const buy = () =>
+      flow.exclusive(async () => {
+        method = "ignore";
+        return flow.verifyAndFinish(BULBS, true, UNOBSERVED);
+      });
+    await expect(buy()).resolves.toMatchObject({ finished: false });
+    expect(evidence).toHaveBeenCalledTimes(1);
+    // The new pick applies to the next purchase.
+    await expect(buy()).resolves.toMatchObject({ finished: true });
+    expect(evidence).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a purchase row's retry", () => {
+  const CERTIFIED: ShopPurchase = {
+    ...BULBS,
+    id: "9TESTDURA001",
+    productId: "dev.hyo.martie.certified",
+    productType: "non-consumable",
+    store: "microsoft",
+    isFinished: true,
+  };
+  const iapkitSays = (state: string) =>
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({ store: "microsoft", isValid: true, state }),
+        ),
+      ),
+    );
+  const shop = () =>
+    fakeShop({
+      iapkitEvidence: () =>
+        Promise.resolve({
+          microsoft: {
+            productId: CERTIFIED.productId,
+            storeProductId: CERTIFIED.id,
+            collectionsKey: "key",
+          },
+        }),
+    });
+
+  it("verifies an owned Store add-on again after a failed verification", async () => {
+    const report = vi.fn();
+    const flow = flowFor(shop(), "iapkit", false);
+    iapkitSays("PENDING");
+    await flow.retry(CERTIFIED, report);
+    expect(report).toHaveBeenLastCalledWith(
+      expect.stringMatching(
+        /^dev\.hyo\.martie\.certified: Verification failed/,
+      ),
+      "error",
+    );
+    iapkitSays("ENTITLED");
+    await flow.retry(CERTIFIED, report);
+    expect(report).toHaveBeenLastCalledWith(
+      "Verified dev.hyo.martie.certified.",
+      "ok",
+    );
+  });
+
+  it("does not call an owned add-on verified while verification is off", async () => {
+    const report = vi.fn();
+    await flowFor(shop(), "ignore", false).retry(CERTIFIED, report);
+    expect(report).toHaveBeenCalledWith(
+      "dev.hyo.martie.certified was not verified. Receipt verification is off.",
+      "error",
+    );
+  });
+
+  it("finishes an unfinished purchase", async () => {
+    const report = vi.fn();
+    const hosted = fakeShop();
+    await flowFor(hosted).retry(BULBS, report);
+    expect(hosted.finished).toEqual([BULBS.id]);
+    expect(report).toHaveBeenCalledWith("Finished 10 Bulbs.", "ok");
   });
 });
 
@@ -344,9 +440,13 @@ describe("recovery", () => {
       unfinishedPurchases: () =>
         Promise.reject(new PurchaseError("network-error", "offline")),
     });
-    await expect(flowFor(offline).recoverUnfinished(report)).resolves.toBe(
-      "failed",
-    );
+    const offlineReport = vi.fn();
+    await expect(
+      flowFor(offline).recoverUnfinished(offlineReport),
+    ).resolves.toBe("failed");
+    expect(offlineReport.mock.calls).toEqual([
+      ["Checking unfinished purchases failed: network-error: offline", "error"],
+    ]);
   });
 
   it("recovers after an already-owned consumable, and only then", async () => {

@@ -1,6 +1,7 @@
 import {
   BILLING_ROUTE_LABEL,
   EXAMPLE_FLOWS,
+  isAccountId,
   unsupportedReason,
   type ExampleFlow,
 } from "../../core/example-flows.ts";
@@ -14,7 +15,6 @@ import {
 } from "./iapkit.ts";
 import {
   PurchaseFlow,
-  UNOBSERVED,
   errorText,
   isCode,
   newestRead,
@@ -39,6 +39,12 @@ const accountId = params.get("account") ?? "dev-account";
 let returningAttempt = params.get("attempt");
 const leftCheckout = params.get("result") === "cancel";
 const screen = document.getElementById("screen")!;
+const ACCOUNT_RULE =
+  "An app account is 1 to 64 letters, digits, dots, hyphens or underscores.";
+if (!isAccountId(accountId)) {
+  screen.textContent = `The account in this page's address is not valid. ${ACCOUNT_RULE}`;
+  throw new Error("invalid account in the address");
+}
 
 // Only the shell's channel is awaited here; each screen loads the catalog itself, so a failed load never blanks the app.
 const shop = await openShop(accountId).catch((error: unknown) => {
@@ -334,10 +340,14 @@ function detailsButton(product: ShopProduct): HTMLButtonElement {
   );
 }
 
-/** A purchase row; an unfinished one also gets "Finish", which verifies and finishes it again. */
+/** A Store license is already finished, so its receipt is verified again from the row; the server confirms hosted purchases itself. */
+const canVerifyOwned =
+  !hosted && availableMethods(iapkitConfig).some((m) => m !== "ignore");
+
+/** A purchase row; an unfinished one also gets "Finish", which verifies and finishes it again, and an owned Store add-on "Verify". */
 function purchaseRow(
   purchase: ShopPurchase,
-  onFinish?: (purchase: ShopPurchase) => Promise<void>,
+  onRetry?: (purchase: ShopPurchase) => Promise<void>,
 ): HTMLElement {
   const row = h(
     "button",
@@ -353,20 +363,23 @@ function purchaseRow(
       : h("span", { class: "badge unfinished" }, "Unfinished"),
   );
   row.addEventListener("click", () => purchaseDetails(purchase));
-  if (purchase.isFinished || !onFinish) return row;
-  const finish = button(
-    "Finish",
-    { class: "outline", "data-action": "finish" },
+  if (!onRetry || (purchase.isFinished && !canVerifyOwned)) return row;
+  const [label, running, action] = purchase.isFinished
+    ? ["Verify", "Verifying...", "verify"]
+    : ["Finish", "Finishing...", "finish"];
+  const retry = button(
+    label,
+    { class: "outline", "data-action": action },
     () => {
-      finish.disabled = true;
-      finish.textContent = "Finishing...";
-      void onFinish(purchase).finally(() => {
-        finish.disabled = false;
-        finish.textContent = "Finish";
+      retry.disabled = true;
+      retry.textContent = running;
+      void onRetry(purchase).finally(() => {
+        retry.disabled = false;
+        retry.textContent = label;
       });
     },
   );
-  return h("div", { class: "purchase-entry" }, row, finish);
+  return h("div", { class: "purchase-entry" }, row, retry);
 }
 
 /** Keeps one purchase per product, the latest, as the framework examples' Available Purchases does. */
@@ -534,27 +547,6 @@ function howToTest(): HTMLElement {
   );
 }
 
-/** The "Finish" action of an unfinished row. */
-async function finishOne(
-  purchase: ShopPurchase,
-  report: Report,
-): Promise<void> {
-  const title = titleOf(purchase.productId);
-  try {
-    const settled = await flow.exclusive(() =>
-      flow.verifyAndFinish(purchase, hosted, UNOBSERVED),
-    );
-    if (settled.finished)
-      report(
-        `Finished ${title}.${settled.skipped ? ` ${settled.skipped}` : ""}`,
-        "ok",
-      );
-    else report(`${title}: ${settled.message}`, "error");
-  } catch (error) {
-    report(`${title}: ${errorText(error)}`, "error");
-  }
-}
-
 /** Runs a store purchase, then verify and finish, reporting each step; the caller holds the purchase lock. */
 async function runPurchase(
   productId: string,
@@ -698,6 +690,7 @@ function accountField(): HTMLElement {
     autocomplete: "off",
     spellcheck: "false",
   }) as HTMLInputElement;
+  input.addEventListener("input", () => input.setCustomValidity(""));
   const form = h(
     "form",
     { class: "row picker" },
@@ -708,7 +701,10 @@ function accountField(): HTMLElement {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const next = input.value.trim();
-    if (next && next !== accountId)
+    if (!isAccountId(next)) {
+      input.setCustomValidity(ACCOUNT_RULE);
+      input.reportValidity();
+    } else if (next !== accountId)
       location.assign(`/?account=${encodeURIComponent(next)}${location.hash}`);
   });
   return form;
@@ -739,14 +735,14 @@ function confirmationSettings(): HTMLElement {
   );
 }
 
-/** Web checkout comes back to the screen with ?attempt=; only the server decides what happened. Returns how to pick the attempt up, once. */
+/** Web checkout comes back to the screen with ?attempt=; only the server decides what happened. Returns how to pick the attempt up, again after an end that did not settle it. */
 function takeReturningAttempt():
   | ((onStatus: (status: string) => void) => Promise<PurchaseOutcome>)
   | null {
   const attemptId = returningAttempt;
-  returningAttempt = null;
   const resume = shop.resume?.bind(shop);
-  if (!attemptId || !resume) return null;
+  if (!attemptId || !resume || flow.running) return null;
+  returningAttempt = null;
   return (onStatus) =>
     resumeReturned(
       () => resume(attemptId, onStatus, leftCheckout),
@@ -757,6 +753,7 @@ function takeReturningAttempt():
           "",
           `/?account=${encodeURIComponent(accountId)}${location.hash}`,
         ),
+      () => (returningAttempt = attemptId),
     );
 }
 
@@ -963,8 +960,8 @@ function purchaseFlow(): HTMLElement[] {
       purchaseList.replaceChildren(
         ...(oneTime.length
           ? oneTime.map((p) =>
-              purchaseRow(p, (unfinished) =>
-                finishOne(unfinished, activity.status).then(refresh),
+              purchaseRow(p, (entry) =>
+                flow.retry(entry, activity.status).then(refresh),
               ),
             )
           : [
@@ -1001,15 +998,18 @@ function purchaseFlow(): HTMLElement[] {
   const refreshButton = button(
     "Refresh available purchases",
     { class: "outline block", id: "refresh-purchases" },
-    () => void refresh(),
+    () => void (resumeReturn() ?? refresh()),
   );
 
-  const returning = takeReturningAttempt();
+  /** Asks again about a checkout that came back unsettled; null when there is none. */
+  const resumeReturn = (): Promise<void> | null => {
+    const returning = takeReturningAttempt();
+    return returning && settle("", returning);
+  };
   renderProducts();
-  void loadCatalog().then(() =>
-    returning
-      ? settle("", returning)
-      : flow.recoverUnfinished(activity.status).then(refresh),
+  void loadCatalog().then(
+    () =>
+      resumeReturn() ?? flow.recoverUnfinished(activity.status).then(refresh),
   );
 
   return [
@@ -1063,7 +1063,7 @@ function subscriptionFlow(): HTMLElement[] {
       id: "header-refresh",
       "aria-label": "Refresh subscription status",
     },
-    () => void refresh(),
+    () => void (resumeReturn() ?? refresh()),
   );
 
   const statusRow = (label: string, value: Child): HTMLElement =>
@@ -1075,6 +1075,10 @@ function subscriptionFlow(): HTMLElement[] {
       return;
     }
     const current = active[0];
+    const mutation = (control: HTMLButtonElement): HTMLButtonElement => {
+      control.disabled = busy;
+      return control;
+    };
     const setAutoRenew = shop.setAutoRenew;
     status.replaceChildren(
       section(
@@ -1144,7 +1148,7 @@ function subscriptionFlow(): HTMLElement[] {
           button(
             "🔄 Refresh Status",
             { class: "outline", id: "refresh-status" },
-            () => void refresh(),
+            () => void (resumeReturn() ?? refresh()),
           ),
           button(
             "⚙️ Manage Subscription",
@@ -1169,10 +1173,12 @@ function subscriptionFlow(): HTMLElement[] {
           ),
           setAutoRenew &&
             current.willRenew === true &&
-            button(
-              "⏹️ Cancel Auto-Renew",
-              { class: "outline", id: "cancel-subscription" },
-              () => void cancel(setAutoRenew, current),
+            mutation(
+              button(
+                "⏹️ Cancel Auto-Renew",
+                { class: "outline", id: "cancel-subscription" },
+                () => void cancel(setAutoRenew, current),
+              ),
             ),
         ),
         shop.renewNow &&
@@ -1185,10 +1191,12 @@ function subscriptionFlow(): HTMLElement[] {
               { class: "muted" },
               `Moves the renewal date to now. ${providerName(shop.descriptor.storeId)} then runs it within a few minutes: a real renewal invoice, a scheduled plan change taking effect, or a cancelled subscription ending.`,
             ),
-            button(
-              "⏩ Renew Now",
-              { class: "outline", id: "renew-now" },
-              () => void renew(),
+            mutation(
+              button(
+                "⏩ Renew Now",
+                { class: "outline", id: "renew-now" },
+                () => void renew(),
+              ),
             ),
           ),
       ),
@@ -1259,7 +1267,7 @@ function subscriptionFlow(): HTMLElement[] {
             button(
               "Check Status",
               { class: "link", id: "check-status" },
-              () => void refresh(),
+              () => void (resumeReturn() ?? refresh()),
             ),
           ]
         : []),
@@ -1433,8 +1441,11 @@ function subscriptionFlow(): HTMLElement[] {
     renderList();
   };
 
+  /** One subscription change at a time: a second one is refused, and every control that starts one is disabled until the first ends. */
   const guard = async (work: () => Promise<void>): Promise<void> => {
+    if (busy) return;
     busy = true;
+    renderStatus();
     renderList();
     try {
       await work();
@@ -1520,12 +1531,15 @@ function subscriptionFlow(): HTMLElement[] {
     );
   };
 
-  const returning = takeReturningAttempt();
+  /** Asks again about a checkout that came back unsettled; null while another change runs or when there is none. */
+  const resumeReturn = (): Promise<void> | null => {
+    const returning = busy ? null : takeReturningAttempt();
+    return returning && subscribe("", returning);
+  };
   renderList();
-  void loadCatalog().then(() =>
-    returning
-      ? subscribe("", returning)
-      : flow.recoverUnfinished(activity.status).then(refresh),
+  void loadCatalog().then(
+    () =>
+      resumeReturn() ?? flow.recoverUnfinished(activity.status).then(refresh),
   );
 
   const features = hosted
@@ -1663,8 +1677,8 @@ function availablePurchases(): HTMLElement[] {
                 "Non-consumed purchases and active transactions (deduplicated)",
               ),
               ...shown.map((purchase) =>
-                purchaseRow(purchase, (unfinished) =>
-                  finishOne(unfinished, report).then(refresh),
+                purchaseRow(purchase, (entry) =>
+                  flow.retry(entry, report).then(refresh),
                 ),
               ),
             ),

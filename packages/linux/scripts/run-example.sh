@@ -29,7 +29,7 @@ trap cleanup EXIT
 echo "Starting stripe listen (log: $logs/stripe.log)..."
 stripe listen --project-name "$stripe_project" --forward-to "localhost:$port/v1/webhooks/stripe" \
   --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired,customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,customer.subscription.paused,customer.subscription.resumed,invoice.paid,invoice.payment_failed,subscription_schedule.updated,subscription_schedule.released,subscription_schedule.completed,subscription_schedule.canceled,charge.refunded,charge.dispute.created,charge.dispute.closed \
-  >"$logs/stripe.log" 2>&1 & pids+=($!)
+  >"$logs/stripe.log" 2>&1 & stripe=$!; pids+=("$stripe")
 
 echo "Starting the web package's sample server on http://localhost:$port ..."
 (cd "$web" && SANDBOX_RENEWAL=1 exec node --env-file-if-exists=.env.local src/server/main.ts) & server=$!; pids+=("$server")
@@ -40,6 +40,14 @@ for _ in $(seq 60); do
   sleep 0.5
 done
 [ -n "$ready" ] || { echo "The sample server did not answer on port $port; see the output above."; exit 1; }
+# Purchases also settle without webhooks, which would hide a missing listener until a refund or dispute.
+listening=
+for _ in $(seq 60); do
+  if grep -q 'Ready!' "$logs/stripe.log"; then listening=1; break; fi
+  kill -0 "$stripe" 2>/dev/null || break
+  sleep 0.5
+done
+[ -n "$listening" ] || { echo "stripe listen did not become ready; see $logs/stripe.log."; exit 1; }
 
 echo 'Opening the Linux example. Close its window to stop.'
 # WebKitGTK under WSLg renders blank without the DMA-BUF switch.

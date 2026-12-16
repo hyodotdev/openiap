@@ -25,6 +25,10 @@ if (!isLoopbackHost(new URL(publicUrl).host))
   throw new Error(
     "PUBLIC_URL must be a loopback address: the sample has no sign-in. Point a tunnel for webhooks at WEBHOOK_PORT",
   );
+// A tunnel or proxy gets this port, which has no account routes.
+const webhookPort = Number(process.env.WEBHOOK_PORT?.trim() || 0);
+if (!Number.isInteger(webhookPort) || webhookPort < 0 || webhookPort > 65_535)
+  throw new Error("WEBHOOK_PORT must be a port number");
 const assets = loadWebAssets();
 
 // PROVIDER picks the sandbox provider, Stripe unless it says paddle; keys come from .env.local or the environment.
@@ -95,8 +99,6 @@ const app = new CheckoutServer({
   log: (line) => console.log(`[server] ${line}`),
 });
 await listen(app, port, host);
-// A tunnel or proxy gets this port, which has no account routes.
-const webhookPort = Number(process.env.WEBHOOK_PORT ?? 0);
 if (webhookPort) {
   await listen(app, webhookPort, host, { webhooksOnly: true });
   console.log(`[server] webhooks only on port ${webhookPort}`);

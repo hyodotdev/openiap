@@ -14,6 +14,7 @@ import {
 } from "./types.ts";
 
 export interface HostedCheckoutClientOptions {
+  /** The server's origin: https, or http on a loopback host. */
   serverUrl: string;
   /** The app's own session credentials, read for every request; the server names the account from them. */
   headers: () => Record<string, string> | Promise<Record<string, string>>;
@@ -43,6 +44,7 @@ export class Wake {
   #pending = false;
 
   wait(ms: number, signal?: AbortSignal): Promise<void> {
+    if (signal?.aborted) return Promise.resolve();
     if (this.#pending) {
       this.#pending = false;
       return Promise.resolve();
@@ -69,9 +71,14 @@ export class Wake {
 /** `setTimeout` fires a longer delay at once. */
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
+/** One request, headers callback and answer included; the server may make several provider calls of up to 30 s each for it. */
+const REQUEST_TIMEOUT_MS = 3 * 60_000;
+/** The server waits up to ten minutes for the provider to run a sandbox renewal. */
+const RENEWAL_TIMEOUT_MS = 12 * 60_000;
+
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-/** A URL the client may hand to a browser: https, or http on a loopback host such as the sample server's own Paddle checkout page. */
+/** https, or http on a loopback host such as the sample server's: a URL the client may hand to a browser, or send credentials to. */
 export function isOpenableUrl(candidate: string): boolean {
   let url: URL;
   try {
@@ -93,6 +100,17 @@ export function requireOpenableUrl(url: unknown): string {
     "service-error",
     "the server sent a page URL that is not https (or http on a loopback host); it was not opened",
   );
+}
+
+/** Settles as `work` does, or rejects once `signal` aborts, so a callback that never settles cannot hold a request. */
+function abortable<T>(work: T | Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const abort = (): void => reject(signal.reason);
+    signal.addEventListener("abort", abort);
+    Promise.resolve(work)
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener("abort", abort));
+  });
 }
 
 /** The subscription after a sandbox renewal; null once it ended. */
@@ -278,9 +296,11 @@ export class HostedCheckoutClient {
 
   /** Sandbox only: the provider renews now, on a scheduled plan if any, or ends a cancelled subscription. */
   renewNow(): Promise<RenewalResult> {
-    return this.#request<RenewalResult>("/v1/subscriptions/renew-now", {
-      method: "POST",
-    });
+    return this.#request<RenewalResult>(
+      "/v1/subscriptions/renew-now",
+      { method: "POST" },
+      RENEWAL_TIMEOUT_MS,
+    );
   }
 
   /** Opens the provider's management page; `returnUrl` is where it sends the buyer back. */
@@ -343,14 +363,49 @@ export class HostedCheckoutClient {
     }
   }
 
-  async #request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  /** Ends as `network-error` at the timeout or the caller's signal; the server may still have done the work, so read its state again. */
+  async #request<T>(
+    path: string,
+    init: RequestInit = {},
+    timeoutMs = REQUEST_TIMEOUT_MS,
+  ): Promise<T> {
+    const { serverUrl } = this.#options;
+    if (!isOpenableUrl(serverUrl)) {
+      throw new PurchaseError(
+        "developer-error",
+        "serverUrl must be https, or http on a loopback host: requests carry the session",
+      );
+    }
+    const deadline = new AbortController();
+    const timer = setTimeout(
+      () => deadline.abort(new Error("the server did not answer in time")),
+      timeoutMs,
+    );
+    const signal = init.signal
+      ? AbortSignal.any([init.signal, deadline.signal])
+      : deadline.signal;
+    try {
+      return await this.#send<T>(new URL(path, serverUrl), { ...init, signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async #send<T>(
+    url: URL,
+    init: RequestInit & { signal: AbortSignal },
+  ): Promise<T> {
     let response: Response;
     try {
-      response = await this.#fetch(new URL(path, this.#options.serverUrl), {
+      init.signal.throwIfAborted();
+      const session = await abortable(this.#options.headers(), init.signal);
+      response = await this.#fetch(url, {
         ...init,
+        // A redirect could carry the session to another host.
+        redirect: "error",
         headers: {
           "content-type": "application/json",
-          ...(await this.#options.headers()),
+          ...session,
           ...init.headers,
         },
       });

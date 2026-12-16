@@ -39,9 +39,10 @@ $started = @()
 $savedPort, $savedPublicUrl = $env:PORT, $env:PUBLIC_URL
 try {
   Write-Host "Starting stripe listen (log: $logs\stripe.log)..."
-  $started += Start-Process (Get-Command stripe).Source -PassThru -WindowStyle Hidden `
+  $stripe = Start-Process (Get-Command stripe).Source -PassThru -WindowStyle Hidden `
     -ArgumentList 'listen', '--project-name', $stripeProject, '--forward-to', "localhost:$port/v1/webhooks/stripe", '--events', 'checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired,customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,customer.subscription.paused,customer.subscription.resumed,invoice.paid,invoice.payment_failed,subscription_schedule.updated,subscription_schedule.released,subscription_schedule.completed,subscription_schedule.canceled,charge.refunded,charge.dispute.created,charge.dispute.closed' `
     -RedirectStandardOutput "$logs\stripe.log" -RedirectStandardError "$logs\stripe.err.log"
+  $started += $stripe
 
   Write-Host "Starting the web package's sample server on http://localhost:$port ..."
   $env:SANDBOX_RENEWAL = '1'
@@ -57,6 +58,14 @@ try {
     try { Invoke-WebRequest "http://localhost:$port/v1/products" -UseBasicParsing -TimeoutSec 5 | Out-Null; $ready = $true } catch { Start-Sleep -Milliseconds 500 }
   }
   if (-not $ready) { throw "The sample server did not answer on port $port; see the output above." }
+  # Purchases also settle without webhooks, which would hide a missing listener until a refund or dispute.
+  $listening = $false
+  $deadline = (Get-Date).AddSeconds(30)
+  while (-not $listening -and -not $stripe.HasExited -and (Get-Date) -lt $deadline) {
+    $listening = [bool](Select-String -Path "$logs\stripe*.log" -Pattern 'Ready!' -SimpleMatch -Quiet)
+    if (-not $listening) { Start-Sleep -Milliseconds 500 }
+  }
+  if (-not $listening) { throw "stripe listen did not become ready; see $logs\stripe.log and stripe.err.log." }
 
   $env:SERVER_URL = "http://localhost:$port"
   Write-Host 'Opening the Windows example. Close its window to stop.'

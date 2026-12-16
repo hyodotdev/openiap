@@ -56,6 +56,7 @@ function evidence(
     currency: "usd",
     paymentStatus,
     subscription: null,
+    reversal: "none",
     ...overrides,
   };
 }
@@ -281,7 +282,7 @@ describe("Ledger.confirm", () => {
     },
   );
 
-  it("grants a product once even when a second attempt for it is paid", () => {
+  it("grants a product once, and asks for a refund of a second attempt paid for it", () => {
     const ledger = seeded();
     ledger.addAttempt({ ...ATTEMPT, id: "pa_2", sessionId: "cs_2" });
     ledger.confirm(evidence("paid"), "webhook");
@@ -290,7 +291,12 @@ describe("Ledger.confirm", () => {
       "webhook",
     );
 
-    expect(second).toMatchObject({ kind: "updated", granted: false });
+    expect(second).toMatchObject({
+      kind: "refused",
+      attempt: { status: "failed" },
+      reason: "the account already owns the product",
+    });
+    expect(ledger.purchases("account-a")).toHaveLength(1);
     expect(ledger.grants("account-a")).toHaveLength(1);
     expect(ledger.grant("account-a", PRODUCT.id)?.attemptId).toBe("pa_1");
   });
@@ -349,19 +355,61 @@ describe("Ledger reversals before the purchase exists", () => {
     });
   });
 
+  it("believes the paid checkout itself when the refund or dispute notice never came", () => {
+    const refunded = seeded();
+    refunded.confirm(evidence("paid", { reversal: "refunded" }), "webhook");
+    expect(refunded.attempt("pa_1")?.status).toBe("failed");
+    expect(refunded.purchases("account-a")).toEqual([]);
+
+    const disputed = seeded();
+    disputed.confirm(evidence("paid", { reversal: "disputed" }), "webhook");
+    expect(disputed.attempt("pa_1")?.status).toBe("processing");
+    expect(disputed.grants("account-a")).toEqual([]);
+    expect(disputed.openAttempts("account-a", PRODUCT)).toEqual([]);
+    disputed.reversePayment(disputed.attempt("pa_1")!, "none");
+    expect(disputed.confirm(evidence("paid"), "webhook")).toMatchObject({
+      granted: true,
+    });
+  });
+
   it("fails a subscription checkout whose first payment was taken back before it was confirmed", () => {
     const ledger = seeded({
       productId: MONTHLY.id,
       productType: MONTHLY.type,
       priceMinor: MONTHLY.priceMinor,
     });
+    expect(ledger.takenBackSubscription(paidSubscription())).toBeNull();
     ledger.holdReversal(SUBSCRIPTION.subscriptionId, "refunded");
+    expect(ledger.takenBackSubscription(paidSubscription())).toBe("sub_1");
+    // Evidence bound to another account or plan never ends a subscription.
+    for (const other of [{ accountId: "account-b" }, { productId: YEARLY.id }])
+      expect(ledger.takenBackSubscription(paidSubscription(other))).toBeNull();
     expect(ledger.confirm(paidSubscription(), "webhook")).toMatchObject({
       kind: "updated",
       granted: false,
     });
     expect(ledger.attempt("pa_1")?.status).toBe("failed");
     expect(ledger.subscriptions("account-a")).toEqual([]);
+  });
+});
+
+describe("Ledger reversals of one of two purchases", () => {
+  it("keeps the product granted while another valid purchase covers it", () => {
+    const ledger = seeded();
+    ledger.confirm(evidence("paid"), "webhook");
+    ledger.reversePayment(ledger.attempt("pa_1")!, "disputed");
+    ledger.addAttempt({ ...ATTEMPT, id: "pa_2", sessionId: "cs_2" });
+    ledger.confirm(
+      evidence("paid", { attemptId: "pa_2", sessionId: "cs_2" }),
+      "webhook",
+    );
+    ledger.reversePayment(ledger.attempt("pa_1")!, "none");
+    expect(ledger.grant("account-a", PRODUCT.id)?.attemptId).toBe("pa_2");
+
+    ledger.reversePayment(ledger.attempt("pa_2")!, "refunded");
+    expect(ledger.grant("account-a", PRODUCT.id)?.attemptId).toBe("pa_1");
+    ledger.reversePayment(ledger.attempt("pa_1")!, "refunded");
+    expect(ledger.grants("account-a")).toEqual([]);
   });
 });
 
@@ -521,9 +569,36 @@ describe("Ledger persistence", () => {
     expect(reloaded.isEventProcessed("other", "evt_1")).toBe(false);
   });
 
+  it("answers with what the store holds when a save fails after it was written", () => {
+    const inner = fileLedgerStore(newDataDir());
+    let syncFails = false;
+    const ledger = seeded(
+      {},
+      {
+        load: () => inner.load(),
+        save: (state) => {
+          inner.save(state);
+          if (syncFails) throw new Error("fsync failed");
+        },
+      },
+    );
+    syncFails = true;
+    expect(() => ledger.confirm(evidence("paid"), "webhook")).toThrow("fsync");
+    expect(ledger.grants("account-a")).toHaveLength(1);
+    expect(new Ledger(inner).grants("account-a")).toHaveLength(1);
+  });
+
   it("refuses to start on a corrupt ledger instead of forgetting grants", () => {
-    const dir = newDataDir();
-    writeFileSync(path.join(dir, "ledger.json"), "{ not json");
-    expect(() => new Ledger(fileLedgerStore(dir))).toThrow();
+    for (const content of [
+      "{ not json",
+      "[]",
+      "null",
+      JSON.stringify({ grants: [] }),
+      JSON.stringify({ attempts: null }),
+    ]) {
+      const dir = newDataDir();
+      writeFileSync(path.join(dir, "ledger.json"), content);
+      expect(() => new Ledger(fileLedgerStore(dir))).toThrow();
+    }
   });
 });

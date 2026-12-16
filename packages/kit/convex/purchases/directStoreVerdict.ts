@@ -24,6 +24,8 @@ export interface DirectStoreVerdict {
   expiresAt?: number;
   /** The app's account id the store holds for this purchase; never saved, only answered. */
   appAccountToken?: string;
+  /** The store can undo a rejection of the same evidence, so one is never final. */
+  recoverable?: boolean;
 }
 
 type DirectStoreRequestData = Extract<
@@ -58,6 +60,7 @@ export async function saveDirectStoreVerdict(
       input.fallbackRemoteId ??
       verdict.transactionId,
     earlyRemoteId: input.fallbackRemoteId,
+    verificationStartedAt: input.verificationStart,
     requestData: input.requestData,
     remoteResponse: JSON.stringify({
       productId: verdict.productId,
@@ -81,9 +84,13 @@ export async function saveDirectStoreVerdict(
     input.expectedProductId !== undefined &&
     verdict.productId !== input.expectedProductId;
   const state = mismatch ? HarmonizedPurchaseState.INAUTHENTIC : verdict.state;
+  const isValid = isValidState(state);
   return {
-    isValid: isValidState(state),
+    isValid,
     state,
+    ...(!isValid && !mismatch && verdict.recoverable
+      ? { stableRejection: false }
+      : {}),
     ...(verdict.productId ? { productId: verdict.productId } : {}),
     environment: verdict.environment,
     transactionDetails: {

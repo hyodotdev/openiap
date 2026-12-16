@@ -810,6 +810,38 @@ describe("open checkouts", () => {
     });
   });
 
+  it("opens a new checkout when the product is sold as another type", async () => {
+    const catalog = [...SAMPLE_CATALOG];
+    const context = setup({ catalog });
+    const { id } = await context.buy();
+    const index = catalog.findIndex((product) => product.id === PRODUCT.id);
+    catalog[index] = { ...PRODUCT, type: "consumable" };
+    expect((await request(context, PRODUCT.id)).status).toBe(201);
+    expect(context.server.ledger.attempt(id)?.status).toBe("cancelled");
+  });
+
+  it("keeps a payment being confirmed when a read that began before it ends after it", async () => {
+    const context = setup();
+    const { id, sessionId } = await context.buy();
+    const read = () => context.call("GET", `/v1/purchase-attempts/${id}`);
+    let release = (): void => {};
+    context.provider.hold = () =>
+      new Promise((resolve) => {
+        release = resolve;
+        context.provider.hold = undefined;
+      });
+    const early = read();
+    await vi.waitFor(() => expect(context.provider.hold).toBeUndefined());
+    context.provider.setStatus(sessionId, "processing");
+    expect((await read()).json.status).toBe("processing");
+    release();
+    expect((await early).json.status).toBe("processing");
+
+    // A payment that really fell back to open is reported by a read that began later.
+    context.provider.setStatus(sessionId, "open");
+    expect((await read()).json.status).toBe("pending");
+  });
+
   it("fails a paid checkout whose charge is not the attempt's price, logs it for a refund, and never serves it again", async () => {
     const logs: string[] = [];
     const context = setup({ log: (line) => logs.push(line) });
@@ -1175,6 +1207,36 @@ describe("consumables and subscriptions", () => {
     expect(context.server.ledger.grants("account-a")).toEqual([]);
   });
 
+  it("gives back what a hook took when the revoke was never saved and the dispute is won", async () => {
+    const inner = fileLedgerStore(newDataDir());
+    let failing = false;
+    const context = setup({
+      store: {
+        load: () => inner.load(),
+        save: (state) => {
+          // The revoke itself cannot be saved; the note that its hook began was saved before.
+          if (
+            failing &&
+            Object.values(state.purchases).some((p) => p.revocation)
+          )
+            throw new Error("disk full");
+          inner.save(state);
+        },
+      },
+    });
+    const { id, sessionId } = await paid(context, CONSUMABLE.id);
+    context.provider.setPayment("pi_1", { sessionId }, "disputed");
+    failing = true;
+    expect((await reverse(context, "evt_1", "pi_1")).status).toBe(502);
+
+    failing = false;
+    context.provider.setPayment("pi_1", { sessionId }, "none");
+    await reverse(context, "evt_1", "pi_1");
+    expect(context.hooks).toEqual([`revoked ${id}`, `restored ${id}`]);
+    await reverse(context, "evt_2", "pi_1");
+    expect(context.hooks).toHaveLength(2);
+  });
+
   it("handles two notices of one payment in turn, and another payment beside them", async () => {
     const done: string[] = [];
     let release: (() => void) | undefined;
@@ -1244,6 +1306,7 @@ describe("consumables and subscriptions", () => {
     context.provider.setStatus(sessionId, "paid");
     context.provider.notice = { eventId: "evt_paid", sessionId };
     await context.call("POST", "/v1/webhooks/stub", { body: "{}" });
+    expect(context.server.ledger.attempt(id)?.status).toBe("failed");
     expect(
       (await context.call("GET", `/v1/purchase-attempts/${id}`)).json.status,
     ).toBe("failed");
@@ -1267,13 +1330,33 @@ describe("consumables and subscriptions", () => {
     await reverse(context, "evt_refund_1", "pi_sub");
 
     context.provider.setStatus(sessionId, "paid");
+    // The attempt fails only once the provider stopped billing.
+    context.provider.cancelFails = true;
+    expect(
+      (await context.call("GET", `/v1/purchase-attempts/${id}`)).json.status,
+    ).toBe("pending");
+    context.provider.cancelFails = false;
     expect(
       (await context.call("GET", `/v1/purchase-attempts/${id}`)).json.status,
     ).toBe("failed");
+    expect(context.provider.cancelled).toEqual([
+      context.provider.subscriptionOf(sessionId),
+    ]);
     expect(await list(context, "/v1/subscriptions")).toEqual([]);
     expect(
       (await context.call("GET", "/v1/entitlements")).json.productIds,
     ).toEqual([]);
+  });
+
+  it("grants nothing for a payment whose refund notice never came", async () => {
+    const context = setup();
+    const { id, sessionId } = await context.buy();
+    context.provider.setStatus(sessionId, "paid");
+    context.provider.sessionReversal = "refunded";
+    expect(
+      (await context.call("GET", `/v1/purchase-attempts/${id}`)).json.status,
+    ).toBe("failed");
+    expect(await list(context, "/v1/purchases")).toEqual([]);
   });
 
   it("keeps access through a past-due grace period and blocks a second subscription", async () => {
@@ -1379,6 +1462,13 @@ describe("consumables and subscriptions", () => {
         headers: ACCOUNT_B,
         body: body && JSON.stringify(body),
       });
+    const { provider } = context;
+    const changes = [
+      vi.spyOn(provider, "changeSubscription"),
+      vi.spyOn(provider, "setWillRenew"),
+      vi.spyOn(provider, "createManagementUrl"),
+      vi.spyOn(provider, "renewNow"),
+    ];
 
     for (const [path, body] of [
       ["/v1/subscriptions/change", { productId: YEARLY.id }],
@@ -1398,9 +1488,39 @@ describe("consumables and subscriptions", () => {
     expect((await asOther("GET", "/v1/entitlements")).json.productIds).toEqual(
       [],
     );
-    expect(context.provider.changes).toEqual([]);
+    for (const change of changes) expect(change).not.toHaveBeenCalled();
     expect(await list(context, "/v1/subscriptions")).toMatchObject([
       { productId: MONTHLY.id, willRenewWeb: true },
+    ]);
+  });
+
+  it("tells a refused change from one it could not read back", async () => {
+    const context = setup();
+    await paid(context, MONTHLY.id);
+    const { provider } = context;
+    const turnOff = () =>
+      context.call("POST", "/v1/subscriptions/auto-renew", {
+        body: JSON.stringify({ willRenew: false }),
+      });
+    const setWillRenew = provider.setWillRenew.bind(provider);
+    const spy = vi.spyOn(provider, "setWillRenew");
+
+    spy.mockRejectedValueOnce(new Error("refused"));
+    expect(await turnOff()).toMatchObject({
+      status: 502,
+      json: { message: "the provider did not update renewal" },
+    });
+
+    spy.mockImplementationOnce(async (id, willRenew) => {
+      await setWillRenew(id, willRenew);
+      provider.readFails = true;
+    });
+    const unread = await turnOff();
+    expect(unread.status).toBe(502);
+    expect(unread.json.message).toMatch(/made the change/);
+    provider.readFails = false;
+    expect(await list(context, "/v1/subscriptions")).toMatchObject([
+      { willRenewWeb: false },
     ]);
   });
 

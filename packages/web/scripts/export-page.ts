@@ -7,7 +7,11 @@ import { loadWebAssets } from "../src/server/web-assets.ts";
 const out = path.resolve(process.argv[2] ?? "dist");
 // The folder is emptied first, so it must not hold the working directory (`.` or a parent).
 const fromOut = path.relative(out, process.cwd());
-if (!fromOut.startsWith("..") && !path.isAbsolute(fromOut)) {
+const outside =
+  fromOut === ".." ||
+  fromOut.startsWith(`..${path.sep}`) ||
+  path.isAbsolute(fromOut);
+if (!outside) {
   throw new Error(
     `refusing to empty ${out}: it contains the working directory`,
   );

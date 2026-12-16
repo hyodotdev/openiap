@@ -14,8 +14,8 @@ app store adapter here.
 
 ## What was verified, and how
 
-Experimental. Ran on 2026-12-15; for this version the Paddle purchases, the
-restart, and the upgrade ran again on 2026-12-17:
+Experimental. Ran on 2026-12-17 for this version, except Paddle's scheduled
+downgrade, closed checkout, and customer portal, which ran on 2026-12-15:
 
 | Channel             | Status                            | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | ------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -51,7 +51,8 @@ The bridge is open to the loaded page only:
 - `checkout_return_url` returns
   `http://127.0.0.1:<port>/return/<token>`, where `<token>` is 128 random bits
   (hex) drawn at startup; the listener answers any other path with 404 and
-  keeps waiting.
+  keeps waiting. `close_checkout_return` takes that URL and closes its
+  listener when checkout fails to start or its status cannot be read.
 
 - `iapkit_config` returns `OPENIAP_IAPKIT_API_KEY` and
   `OPENIAP_IAPKIT_BASE_URL` from the app's environment, as on Windows. When
@@ -69,7 +70,8 @@ Node 22.18+, `curl`, the [Stripe CLI](https://docs.stripe.com/stripe-cli), and
 `packages/web/.env.local` (see [`packages/web`](../web/README.md#1-stripe-sandbox)).
 The script uses the `PORT` in that file (default 8787) and stops with an error
 when the port is in use. It runs `stripe listen` for the project
-`STRIPE_PROJECT_NAME` (default `openiap-poc`).
+`STRIPE_PROJECT_NAME` (default `openiap-poc`) and stops when that is not ready
+within 30 seconds.
 
 Run `bun install` at the repository root once: the sample server it starts
 imports `typescript`.

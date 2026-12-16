@@ -56,20 +56,25 @@ export function newestRead(): () => () => boolean {
   };
 }
 
-/** Picks up a returned checkout and calls `settled` once its attempt is terminal; after any other end a reload can try again. */
+/** Picks up a returned checkout, then calls `settled` when its attempt is terminal, or `unsettled` when it can be picked up again. */
 export async function resumeReturned(
   resume: () => Promise<PurchaseOutcome>,
   settled: () => void,
+  unsettled: () => void,
 ): Promise<PurchaseOutcome> {
+  let terminal = false;
   try {
     const outcome = await resume();
-    if (outcome.kind === "purchased" || outcome.kind === "cancelled") settled();
+    terminal = outcome.kind === "purchased" || outcome.kind === "cancelled";
     return outcome;
   } catch (error) {
     // The payment failed, or the server does not know the attempt.
-    if (isCode(error, "purchase-error") || isCode(error, "developer-error"))
-      settled();
+    terminal =
+      isCode(error, "purchase-error") || isCode(error, "developer-error");
     throw error;
+  } finally {
+    if (terminal) settled();
+    else unsettled();
   }
 }
 
@@ -86,6 +91,8 @@ export interface PurchaseFlowOptions {
 export class PurchaseFlow {
   readonly #options: PurchaseFlowOptions;
   #running = false;
+  /** The method picked when the running purchase or recovery started, so a later pick applies to the next one. */
+  #method: VerificationMethod | null = null;
 
   constructor(options: PurchaseFlowOptions) {
     this.#options = options;
@@ -105,10 +112,12 @@ export class PurchaseFlow {
       );
     }
     this.#running = true;
+    this.#method = this.#options.method();
     try {
       return await work();
     } finally {
       this.#running = false;
+      this.#method = null;
     }
   }
 
@@ -121,7 +130,7 @@ export class PurchaseFlow {
     const { shop, iapkitConfig } = this.#options;
     let verified = confirmedByServer;
     let skipped: string | null = null;
-    const method = this.#options.method();
+    const method = this.#method ?? this.#options.method();
     if (method !== "ignore") {
       steps.set(1, "running");
       steps.note(`Verifying with ${METHOD_LABEL[method]}...`);
@@ -165,6 +174,30 @@ export class PurchaseFlow {
     }
     steps.set(2, "done");
     return { finished: true, verified, skipped };
+  }
+
+  /** A purchase row's action: verifies and finishes an unfinished purchase, or verifies again one the Store already lists as owned. */
+  async retry(purchase: ShopPurchase, report: Report): Promise<void> {
+    const title = this.#options.titleOf(purchase.productId);
+    try {
+      const settled = await this.exclusive(() =>
+        this.verifyAndFinish(purchase, this.#options.hosted, UNOBSERVED),
+      );
+      if (!settled.finished) {
+        report(`${title}: ${settled.message}`, "error");
+        return;
+      }
+      const skipped = settled.skipped ? ` ${settled.skipped}` : "";
+      if (!purchase.isFinished) report(`Finished ${title}.${skipped}`, "ok");
+      else if (settled.verified) report(`Verified ${title}.`, "ok");
+      else
+        report(
+          `${title} was not verified.${skipped || " Receipt verification is off."}`,
+          "error",
+        );
+    } catch (error) {
+      report(`${title}: ${errorText(error)}`, "error");
+    }
   }
 
   /** Verifies and finishes every purchase paid for but not finished; the caller holds the purchase lock. */

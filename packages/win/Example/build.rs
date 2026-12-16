@@ -2,6 +2,7 @@
 const COMMANDS: &[&str] = &[
     "channel",
     "checkout_return_url",
+    "close_checkout_return",
     "open_external",
     "store_products",
     "store_purchase",

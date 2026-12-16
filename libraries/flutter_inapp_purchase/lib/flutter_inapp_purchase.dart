@@ -1684,6 +1684,16 @@ class FlutterInappPurchase with RequestPurchaseBuilderApi {
               throw _connectionRequiredError();
             }
 
+            if (iapkit?.stripe != null ||
+                iapkit?.paddle != null ||
+                iapkit?.microsoft != null) {
+              throw PurchaseError(
+                code: gentype.ErrorCode.FeatureNotSupported,
+                message:
+                    'This SDK cannot verify Stripe, Paddle or Microsoft Store purchases',
+              );
+            }
+
             return _guardNative('verify purchase',
                 code: gentype.ErrorCode.PurchaseVerificationFailed, () async {
               final Map<String, dynamic> args = {'provider': provider.value};

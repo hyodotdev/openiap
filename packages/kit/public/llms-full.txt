@@ -159,12 +159,13 @@ sends `purchaseKey`; the device makes both Store ID keys from the tickets
 `POST /v1/microsoft/service-tickets` returns, and IAPKit never saves them with
 a purchase. The Microsoft Store has no sandbox, so `environment` is always
 `Production`. Grant once per `transactionId` (sent with
-`includeTransactionDetails: true`): re-verifying a purchase answers the same
-verdict. A verdict says the purchase is real, not whose it is: a Checkout
-Session id shows up in success URLs and history, and a Store ID key works for
+`includeTransactionDetails: true`). Re-verifying answers the current state,
+which changes on a renewal, expiry, refund, revocation or restore, so apply the
+current state and `expiresAt` every time. A verdict says the purchase is real,
+not whose it is: a Checkout Session id shows up in success URLs and history, and a Store ID key works for
 whoever holds it for 90 days. With `includeTransactionDetails: true` the
 response carries `appAccountToken` when the store holds an account: Stripe's
-`client_reference_id` (else `metadata.accountId`), Paddle's
+`metadata.accountId` (else `client_reference_id`), Paddle's
 `custom_data.accountId` (buyer-editable in Paddle.js, so it can only rule a
 purchase out), or the `publisherUserId` in the Microsoft collections key the
 Store just accepted. Compare it with your own account before granting, and

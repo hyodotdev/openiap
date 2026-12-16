@@ -247,6 +247,8 @@ interface Fulfillment {
   trackingId: string;
   /** The id went to the Store at least once, so the Store may have recorded it. */
   sent: boolean;
+  /** The quantity it was sent with; an entry an earlier build stored has none. */
+  quantity?: number;
 }
 
 /** Tracking ids of consumables not yet fulfilled, per add-on Store ID, kept across restarts so a retry reuses its id. */
@@ -276,11 +278,20 @@ export class FulfillmentLog {
     return this.#read()[storeId]?.trackingId ?? this.#start(storeId);
   }
 
-  /** Records that the id goes to the Store now. */
-  send(storeId: string, trackingId: string): void {
+  /** Records that the id goes to the Store now, for this quantity. */
+  send(storeId: string, trackingId: string, quantity: number): void {
     const entries = this.#read();
-    entries[storeId] = { trackingId, sent: true };
+    entries[storeId] = { trackingId, sent: true, quantity };
     this.#write(entries);
+  }
+
+  /** A report whose answer never came back; null for an id that was not sent. */
+  unanswered(
+    storeId: string,
+    trackingId: string,
+  ): { quantity?: number } | null {
+    const entry = this.#read()[storeId];
+    return entry?.sent && entry.trackingId === trackingId ? entry : null;
   }
 
   /** The Store confirmed the fulfilment. */

@@ -208,11 +208,11 @@ describe("FulfillmentLog", () => {
     const newId = ids();
     const log = new FulfillmentLog(storage, newId);
     const trackingId = log.forNewPurchase("9STORE");
-    log.send("9STORE", trackingId);
+    log.send("9STORE", trackingId, 5);
     // A restarted app finds the same id for the unfulfilled consumable.
     const restarted = new FulfillmentLog(storage, newId);
     expect(restarted.forUnfulfilled("9STORE")).toBe(trackingId);
-    restarted.send("9STORE", trackingId);
+    restarted.send("9STORE", trackingId, 5);
     expect(restarted.forUnfulfilled("9STORE")).toBe(trackingId);
     restarted.done("9STORE");
     expect(restarted.forUnfulfilled("9STORE")).toBe("id-2");
@@ -222,8 +222,28 @@ describe("FulfillmentLog", () => {
     const log = new FulfillmentLog(memoryStorage(), ids());
     const first = log.forNewPurchase("9STORE");
     expect(log.forNewPurchase("9STORE")).toBe(first);
-    log.send("9STORE", first);
+    log.send("9STORE", first, 1);
     expect(log.forNewPurchase("9STORE")).not.toBe(first);
+  });
+
+  it("remembers a sent report and its quantity until the Store confirms", () => {
+    const storage = memoryStorage();
+    const log = new FulfillmentLog(storage, ids());
+    const trackingId = log.forNewPurchase("9STORE");
+    expect(log.unanswered("9STORE", trackingId)).toBeNull();
+    log.send("9STORE", trackingId, 5);
+    expect(log.unanswered("9STORE", trackingId)).toMatchObject({ quantity: 5 });
+    expect(log.unanswered("9STORE", "other")).toBeNull();
+    log.done("9STORE");
+    expect(log.unanswered("9STORE", trackingId)).toBeNull();
+
+    // An earlier build stored no quantity.
+    storage.setItem(
+      "openiap.storeFulfillment",
+      JSON.stringify({ "9STORE": { trackingId: "old", sent: true } }),
+    );
+    expect(log.forUnfulfilled("9STORE")).toBe("old");
+    expect(log.unanswered("9STORE", "old")?.quantity).toBeUndefined();
   });
 
   it("starts over from a corrupt entry", () => {

@@ -7,6 +7,7 @@ import {
 } from "node:http";
 import type { AddressInfo } from "node:net";
 
+import { isAccountId } from "../core/example-flows.ts";
 import {
   TERMINAL_STATUSES,
   type ActiveSubscription,
@@ -61,7 +62,6 @@ export interface CheckoutServerOptions {
 }
 
 const ACCOUNT_HEADER = "x-openiap-account";
-const ACCOUNT_PATTERN = /^[\w.-]{1,64}$/;
 /** Stripe's largest events are far below this. */
 const MAX_BODY_BYTES = 1_000_000;
 
@@ -79,7 +79,7 @@ export const devAccountHeader: Authenticate = (headers) => {
   if (FORWARDED_HEADERS.some((name) => headers[name])) return null;
   if (!isLoopbackHost(headers.host)) return null;
   const accountId = headers[ACCOUNT_HEADER];
-  return accountId && ACCOUNT_PATTERN.test(accountId) ? accountId : null;
+  return accountId && isAccountId(accountId) ? accountId : null;
 };
 
 /** Hosted-checkout server: creates attempts, confirms with the provider, grants once, revokes on refund or dispute. */
@@ -89,7 +89,7 @@ export class CheckoutServer {
   readonly #log: (line: string) => void;
   /** The newest run of each key that has not finished. */
   readonly #turns = new Map<string, Promise<unknown>>();
-  /** Subscription reads begun, and the number of the newest one recorded for each subscription. */
+  /** Provider reads begun, and the number of the newest one recorded for each subscription and open session. */
   #reads = 0;
   readonly #recordedReads = new Map<string, number>();
 
@@ -322,10 +322,15 @@ export class CheckoutServer {
     this.#reads += 1;
     const read = this.#reads;
     const evidence = await this.#options.provider.retrieveSubscription(id);
-    if ((this.#recordedReads.get(id) ?? 0) > read) return true;
+    if (this.#isOvertaken(id, read)) return true;
     const known = this.ledger.updateSubscription(evidence);
     if (known) this.#recordedReads.set(id, read);
     return known;
+  }
+
+  /** Whether a read of this subscription or session that began later was already recorded. */
+  #isOvertaken(id: string, read: number): boolean {
+    return (this.#recordedReads.get(id) ?? 0) > read;
   }
 
   /** getActiveSubscriptions: the re-read subscriptions that entitle now. */
@@ -363,10 +368,20 @@ export class CheckoutServer {
   ): Promise<HttpResult> {
     try {
       await change();
-      await this.#rereadSubscription(record.id);
     } catch (error) {
       this.#log(`${refusal} (${record.id}): ${String(error)}`);
       return failure(502, "service-error", refusal);
+    }
+    try {
+      if (!(await this.#rereadSubscription(record.id)))
+        throw new Error("the provider names another account");
+    } catch (error) {
+      this.#log(`read after a change failed (${record.id}): ${String(error)}`);
+      return failure(
+        502,
+        "service-error",
+        "the provider made the change, but the subscription could not be read back; read it again before another change",
+      );
     }
     return json(
       200,
@@ -531,6 +546,7 @@ export class CheckoutServer {
       let earlier = await this.#refresh(open);
       const sameOffer =
         earlier.productId === product.id &&
+        earlier.productType === product.type &&
         earlier.priceMinor === product.priceMinor &&
         earlier.currency === product.currency;
       if (earlier.status === "pending" && sameOffer) {
@@ -648,14 +664,42 @@ export class CheckoutServer {
   async #refresh(attempt: AttemptRecord): Promise<AttemptRecord> {
     if (TERMINAL_STATUSES.has(attempt.status)) return attempt;
     try {
-      this.#confirm(
-        await this.#options.provider.retrieveSession(attempt.sessionId),
-        "provider-api",
-      );
+      await this.#confirmSession(attempt.sessionId, "provider-api");
     } catch (error) {
       this.#log(`provider read failed for ${attempt.id}: ${String(error)}`);
     }
     return this.ledger.attempt(attempt.id) ?? attempt;
+  }
+
+  /** Reads a checkout and applies what the provider says; null when a later read was applied first. */
+  async #confirmSession(
+    sessionId: string,
+    confirmedBy: Grant["confirmedBy"],
+    source?: string,
+  ): Promise<ConfirmOutcome | null> {
+    const { provider } = this.#options;
+    this.#reads += 1;
+    const read = this.#reads;
+    const evidence = await provider.retrieveSession(sessionId);
+    // A paid checkout stays paid, so only an older report of an unpaid one can undo anything.
+    if (evidence.paymentStatus !== "paid" && this.#isOvertaken(sessionId, read))
+      return null;
+    const unwanted = this.ledger.takenBackSubscription(evidence);
+    if (unwanted) {
+      // Billing stops before the attempt fails: once it failed, nothing would try this again.
+      await provider.cancelSubscription(unwanted);
+      this.#log(
+        `subscription ${unwanted} ended: its payment was taken back before it was confirmed`,
+      );
+    }
+    const outcome = this.#confirm(evidence, confirmedBy, source);
+    if (
+      outcome.kind === "rejected" ||
+      TERMINAL_STATUSES.has(outcome.attempt.status)
+    )
+      this.#recordedReads.delete(sessionId);
+    else this.#recordedReads.set(sessionId, read);
+    return outcome;
   }
 
   #confirm(
@@ -730,13 +774,13 @@ export class CheckoutServer {
   }
 
   async #sessionNotice(eventId: string, sessionId: string): Promise<object> {
-    const outcome = this.#confirm(
-      await this.#options.provider.retrieveSession(sessionId),
+    const outcome = await this.#confirmSession(
+      sessionId,
       "webhook",
       `webhook ${eventId}`,
     );
     // A binding mismatch or a refused payment is permanent: acknowledge it so the provider stops retrying, but grant nothing.
-    return outcome.kind === "rejected" || outcome.kind === "refused"
+    return outcome?.kind === "rejected" || outcome?.kind === "refused"
       ? { rejected: outcome.reason }
       : { received: true };
   }
@@ -780,21 +824,25 @@ export class CheckoutServer {
     if (!attempt) return { received: true };
     const before = this.ledger.purchase(attempt.id);
     const after = before && reversed(before, reversal);
-    if (after?.revocation && !before?.revocation) {
-      await onPurchaseRevoked?.(after);
-      this.#log(
-        `purchase ${after.id} revoked: ${after.revocation} (webhook ${eventId})`,
+    // A handoff still open had its hook run for a change that was never saved, so the app hears again where the purchase stands.
+    if (
+      after &&
+      (Boolean(after.revocation) !== Boolean(before.revocation) ||
+        this.ledger.isHandoffOpen(after.id))
+    ) {
+      this.ledger.beginHandoff(after.id);
+      await (after.revocation ? onPurchaseRevoked : onPurchaseRestored)?.(
+        after,
       );
-    }
-    if (after && before?.revocation && !after.revocation) {
-      await onPurchaseRestored?.(after);
-      this.#log(`purchase ${after.id} restored (webhook ${eventId})`);
+      this.#log(
+        `purchase ${after.id} ${after.revocation ? `revoked: ${after.revocation}` : "restored"} (webhook ${eventId})`,
+      );
     }
     this.ledger.reversePayment(attempt, reversal);
     // A dispute won before the payment was confirmed: the attempt waited for this.
     if (reversal === "none" && !TERMINAL_STATUSES.has(attempt.status)) {
-      this.#confirm(
-        await provider.retrieveSession(attempt.sessionId),
+      await this.#confirmSession(
+        attempt.sessionId,
         "webhook",
         `webhook ${eventId}`,
       );

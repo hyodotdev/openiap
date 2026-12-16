@@ -112,11 +112,11 @@ describe("stripeVerdict", () => {
         [],
         NOW,
       ).appAccountToken,
-    ).toBe("account-1");
-    expect(
-      stripeVerdict(session({ metadata: { accountId: "account-2" } }), [], NOW)
-        .appAccountToken,
     ).toBe("account-2");
+    expect(
+      stripeVerdict(session({ client_reference_id: "account-1" }), [], NOW)
+        .appAccountToken,
+    ).toBe("account-1");
     expect(stripeVerdict(session(), [], NOW)).not.toHaveProperty(
       "appAccountToken",
     );
@@ -144,6 +144,7 @@ describe("stripeVerdict", () => {
       transactionId: "cs_test_fixture0001",
       originalTransactionId: "sub_fixture",
       expiresAt: NOW + DAY,
+      recoverable: true,
     });
   });
 
@@ -429,6 +430,7 @@ describe("paddleVerdict", () => {
       productId: "dev.hyo.martie.premium",
       originalTransactionId: "sub_fixture",
       expiresAt: NOW + DAY,
+      recoverable: true,
     });
   });
 
@@ -856,6 +858,8 @@ describe("direct store verification actions", () => {
     expect(init?.headers).toMatchObject({
       Authorization: "Bearer sk_test_fixture",
     });
+    // A redirect would replay the key to another host.
+    expect(init?.redirect).toBe("error");
     expect(savedReceipt(ctx)).toMatchObject({
       projectId: PROJECT._id,
       store: "stripe",
@@ -866,6 +870,7 @@ describe("direct store verification actions", () => {
       },
       isValid: true,
       environment: "Sandbox",
+      verificationStartedAt: expect.any(Number),
     });
   });
 
@@ -1002,6 +1007,7 @@ describe("direct store verification actions", () => {
     expect(savedReceipt(ctx)).toMatchObject({
       store: "paddle",
       remoteId: transactionId,
+      verificationStartedAt: expect.any(Number),
     });
   });
 
@@ -1053,6 +1059,9 @@ describe("direct store verification actions", () => {
     });
     // The key is evidence only; IAPKit never stores it.
     expect(JSON.stringify(savedReceipt(ctx))).not.toContain(collectionsKey);
+    expect(savedReceipt(ctx)).toMatchObject({
+      verificationStartedAt: expect.any(Number),
+    });
   });
 
   test("Microsoft answers a rejected Store ID key as malformed evidence", async () => {
@@ -1127,6 +1136,47 @@ describe("direct store verification actions", () => {
     expect(
       JSON.parse(String(savedReceipt(ctx)?.remoteResponse)).productId,
     ).toBe("dev.hyo.martie.cheap");
+  });
+
+  test("Microsoft answers a collection entry that names no product as inauthentic", async () => {
+    microsoftStore([{ ...durable, inAppOfferToken: null }]);
+    expect(
+      await verifyMicrosoft(makeContext(), "dev.hyo.martie.cheap", {
+        purchaseKey: STORE_KEY,
+      }),
+    ).toMatchObject({ isValid: false, state: "INAUTHENTIC" });
+  });
+
+  test("Microsoft fails a subscription lookup that ends before its last page", async () => {
+    const page = (productId: string) => () =>
+      json({
+        items: [{ id: "rec-1", productId, recurrenceState: "Active" }],
+        continuationToken: "more",
+      });
+    microsoftStore([], page("9OTHERFIXTUR"));
+    await expect(
+      verifyMicrosoft(makeContext(), "dev.hyo.martie.sub", {
+        purchaseKey: STORE_KEY,
+      }),
+    ).rejects.toMatchObject({
+      errorCode: "MICROSOFT_STORE_VERIFICATION_ERROR",
+    });
+    microsoftStore([], page("9TESTFIXTURE"));
+    expect(
+      await verifyMicrosoft(makeContext(), "dev.hyo.martie.sub", {
+        purchaseKey: STORE_KEY,
+      }),
+    ).toMatchObject({ isValid: true, state: "ENTITLED" });
+  });
+
+  test("Microsoft never settles a rejection the user can buy past, but settles a product mismatch", async () => {
+    microsoftStore([{ ...durable, status: "Expired" }]);
+    expect(
+      await verifyMicrosoft(makeContext(), "dev.hyo.martie.cheap"),
+    ).toMatchObject({ state: "EXPIRED", stableRejection: false });
+    expect(
+      await verifyMicrosoft(makeContext(), "dev.hyo.martie.expensive"),
+    ).not.toHaveProperty("stableRejection");
   });
 
   test("Microsoft does not take another app's add-on with the same product id", async () => {
@@ -1366,6 +1416,36 @@ describe("direct store verification actions", () => {
     },
   );
 
+  test.each([
+    ["unpaid", false],
+    ["canceled", undefined],
+  ])(
+    "Stripe answers an %s subscription with stableRejection %s",
+    async (status, stableRejection) => {
+      fetchMock.mockImplementation(async (input) =>
+        new URL(urlOf(input)).pathname === "/v1/invoices"
+          ? json({ data: [] })
+          : json({
+              ...stripeSessionBody,
+              mode: "subscription",
+              payment_intent: null,
+              subscription: { id: "sub_fixture", status },
+            }),
+      );
+      const result = await testableFunction(
+        verifyStripeReceiptInternalV1,
+      )._handler(
+        makeContext(),
+        withVerificationSource("stripe", {
+          apiKey: API_KEY,
+          checkoutSessionId: "cs_test_fixture0001",
+        }),
+      );
+      expect(result.state).toBe("EXPIRED");
+      expect(result.stableRejection).toBe(stableRejection);
+    },
+  );
+
   test("Stripe skips the disputes read for an undisputed charge", async () => {
     fetchMock.mockResolvedValue(
       json({
@@ -1476,6 +1556,19 @@ describe("direct store verification actions", () => {
             },
           }),
     );
+  test.each([
+    ["chargeback", false],
+    ["refund", undefined],
+  ])(
+    "Paddle answers a standing %s with stableRejection %s",
+    async (action, stableRejection) => {
+      paddleStore({ data: [{ action, type: "full", status: "approved" }] });
+      const result = await verifyPaddle();
+      expect(result.state).toBe("CANCELED");
+      expect(result.stableRejection).toBe(stableRejection);
+    },
+  );
+
   const verifyPaddle = () =>
     testableFunction(verifyPaddleReceiptInternalV1)._handler(
       makeContext(),

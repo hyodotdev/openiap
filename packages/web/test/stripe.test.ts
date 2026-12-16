@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { SAMPLE_CATALOG } from "../src/server/catalog.ts";
 import { WebhookSignatureError } from "../src/server/provider.ts";
@@ -263,6 +263,8 @@ describe("StripeCheckoutProvider", () => {
       const evidence = await stripeWith(
         () => ({
           ...base,
+          // What the paid invoice's payment lookup answers: none, as for a free first period.
+          data: [],
           mode: "subscription",
           status: "complete",
           payment_status: "unpaid",
@@ -293,6 +295,58 @@ describe("StripeCheckoutProvider", () => {
         "cs_test_1",
       ),
     ).rejects.toThrow(/live-mode/);
+  });
+
+  it("reports a payment that was already taken back with the paid session", async () => {
+    const charge = (fields: object) => ({
+      id: "pi_1",
+      livemode: false,
+      status: "succeeded",
+      latest_charge: { refunded: false, disputed: false, ...fields },
+    });
+    const session = {
+      id: "cs_test_1",
+      livemode: false,
+      status: "complete",
+      payment_status: "paid",
+      metadata: {},
+    };
+    const read = async (fields: object, intent: object) => {
+      const calls: Call[] = [];
+      const evidence = await stripeWith((url) => {
+        if (url.includes("/disputes")) return { data: [{ status: "lost" }] };
+        if (url.includes("/invoice_payments"))
+          return { data: [{ payment: { payment_intent: intent } }] };
+        return { ...session, ...fields };
+      }, calls).retrieveSession("cs_test_1");
+      return { reversal: evidence.reversal, calls };
+    };
+    for (const [fields, reversal] of [
+      [{}, "none"],
+      [{ refunded: true }, "refunded"],
+      [{ disputed: true }, "disputed"],
+    ] as const) {
+      const intent = charge(fields);
+      const once = await read({ payment_intent: intent }, {});
+      expect(once.reversal).toBe(reversal);
+      expect(once.calls[0]?.url).toContain(
+        "expand[]=payment_intent.latest_charge",
+      );
+      const recurring = await read(
+        {
+          mode: "subscription",
+          payment_intent: null,
+          subscription: subscriptionObject({
+            latest_invoice: { id: "in_1", status: "paid" },
+          }),
+        },
+        intent,
+      );
+      expect(recurring.reversal).toBe(reversal);
+      expect(recurring.calls[1]?.url).toContain(
+        "/invoice_payments?invoice=in_1&status=paid",
+      );
+    }
   });
 
   it("reads a subscription, its period end, and a scheduled plan change", async () => {
@@ -523,6 +577,90 @@ describe("StripeCheckoutProvider", () => {
     ]);
   });
 
+  it("makes a released schedule again when the cancel or renewal it was released for fails", async () => {
+    const future = Math.floor(Date.now() / 1000) + 86_400;
+    const phase = { start_date: 1, end_date: future, items: [] };
+    const schedule = {
+      id: "sub_sched_1",
+      status: "active",
+      current_phase: phase,
+      phases: [
+        phase,
+        {
+          start_date: future,
+          end_date: null,
+          items: [
+            { price: { id: "price_y", product: stripeProductId(YEARLY.id) } },
+          ],
+        },
+      ],
+    };
+    for (const [run, wentThrough] of [
+      ["cancel", false],
+      ["cancel", true],
+      ["renew", false],
+    ] as const) {
+      let state = subscriptionObject({ schedule });
+      const posts: string[] = [];
+      const stripe = new StripeCheckoutProvider({
+        secretKey: KEY,
+        webhookSecret: WHSEC,
+        catalog: SAMPLE_CATALOG,
+        sandboxRenewal: true,
+        fetch: async (input, init = {}) => {
+          const path = new URL(String(input)).pathname.replace("/v1", "");
+          if (init.method !== "POST")
+            return new Response(JSON.stringify(state));
+          posts.push(path);
+          if (path === "/subscriptions/sub_1") {
+            if (wentThrough) state = { ...state, cancel_at_period_end: true };
+            return new Response("{}", { status: 500 });
+          }
+          if (path.endsWith("/release")) state = { ...state, schedule: null };
+          return new Response(JSON.stringify({ ...schedule, id: "sched_2" }));
+        },
+      });
+      await expect(
+        run === "cancel"
+          ? stripe.setWillRenew("sub_1", false)
+          : stripe.renewNow?.("sub_1"),
+      ).rejects.toThrow(/500/);
+      expect([run, wentThrough, posts]).toEqual([
+        run,
+        wentThrough,
+        [
+          "/subscription_schedules/sub_sched_1/release",
+          "/subscriptions/sub_1",
+          ...(wentThrough
+            ? []
+            : ["/subscription_schedules", "/subscription_schedules/sched_2"]),
+        ],
+      ]);
+    }
+  });
+
+  it("gives every request a time limit", async () => {
+    const limit = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockReturnValue(AbortSignal.abort(new Error("too slow")));
+    try {
+      const stripe = new StripeCheckoutProvider({
+        secretKey: KEY,
+        webhookSecret: WHSEC,
+        catalog: SAMPLE_CATALOG,
+        fetch: async (_input, init) => {
+          init?.signal?.throwIfAborted();
+          return new Response("{}");
+        },
+      });
+      await expect(stripe.retrieveSubscription("sub_1")).rejects.toThrow(
+        "too slow",
+      );
+    } finally {
+      limit.mockRestore();
+    }
+  });
+
   it("verifies Stripe-Signature and returns only the event and the id to re-read", () => {
     const stripe = stripeWith(() => ({}));
     const session = signed({
@@ -565,6 +703,23 @@ describe("StripeCheckoutProvider", () => {
     });
     expect(stripe.parseWebhook(invoice.body, invoice.headers)).toEqual({
       eventId: "evt_3",
+      subscriptionId: "sub_1",
+    });
+
+    // A released schedule names its subscription only as the one it released.
+    const released = signed({
+      id: "evt_5",
+      type: "subscription_schedule.released",
+      data: {
+        object: {
+          id: "sub_sched_1",
+          subscription: null,
+          released_subscription: "sub_1",
+        },
+      },
+    });
+    expect(stripe.parseWebhook(released.body, released.headers)).toEqual({
+      eventId: "evt_5",
       subscriptionId: "sub_1",
     });
 

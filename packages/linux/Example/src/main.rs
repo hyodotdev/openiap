@@ -1,7 +1,9 @@
 //! Linux example app: the web sample in a Tauri window, with hosted checkout bridged to the system browser.
 
+use std::collections::HashSet;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -13,6 +15,7 @@ const BRIDGE_PERMISSIONS: &[&str] = &[
     "core:event:default",
     "allow-channel",
     "allow-checkout-return-url",
+    "allow-close-checkout-return",
     "allow-open-external",
     "allow-iapkit-config",
 ];
@@ -23,6 +26,29 @@ struct Launch {
     return_token: String,
     /// Origins besides `EXTERNAL_HOSTS` that `open_external` opens: SERVER_URL's and PUBLIC_URL's, which serve the Paddle checkout page.
     checkout_origins: Vec<Url>,
+    /// Return URLs whose listener still waits; removing one ends it.
+    open_returns: OpenReturns,
+}
+
+#[derive(Default)]
+struct OpenReturns(Mutex<HashSet<String>>);
+
+impl OpenReturns {
+    fn open(&self, url: String) {
+        self.lock().insert(url);
+    }
+
+    fn close(&self, url: &str) {
+        self.lock().remove(url);
+    }
+
+    fn contains(&self, url: &str) -> bool {
+        self.lock().contains(url)
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashSet<String>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
 }
 
 /// The `{ code, message }` shape the page turns into a `PurchaseError`.
@@ -54,7 +80,7 @@ fn channel() -> &'static str {
 }
 
 /// The `{ apiKey, baseUrl }` shape the page reads.
-#[derive(Debug, Default, Serialize)]
+#[derive(Debug, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct IapkitConfigDto {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -65,18 +91,31 @@ struct IapkitConfigDto {
 
 /// OPENIAP_IAPKIT_API_KEY and OPENIAP_IAPKIT_BASE_URL, as on Windows; unset lets the page ask the server's /iapkit.json.
 #[tauri::command]
-fn iapkit_config() -> IapkitConfigDto {
+fn iapkit_config() -> Result<IapkitConfigDto, BridgeError> {
+    iapkit_settings(|name| std::env::var(name).ok())
+}
+
+/// Refuses a secret admin key here, so it never reaches the page; the page reports the refusal.
+fn iapkit_settings(read: impl Fn(&str) -> Option<String>) -> Result<IapkitConfigDto, BridgeError> {
     let read = |name: &str| {
-        std::env::var(name)
-            .ok()
+        read(name)
             .map(|value| value.trim().to_owned())
             .filter(|value| !value.is_empty())
     };
-    IapkitConfigDto {
-        // The page refuses a secret admin key and reports it.
-        api_key: read("OPENIAP_IAPKIT_API_KEY"),
-        base_url: read("OPENIAP_IAPKIT_BASE_URL"),
+    let api_key = read("OPENIAP_IAPKIT_API_KEY");
+    if api_key
+        .as_deref()
+        .is_some_and(|key| key.starts_with("openiap-kit_sk_"))
+    {
+        return Err(BridgeError::new(
+            "developer-error",
+            "OPENIAP_IAPKIT_API_KEY is an openiap-kit_sk_ secret key; use an openiap-kit_pk_ publishable key",
+        ));
     }
+    Ok(IapkitConfigDto {
+        api_key,
+        base_url: read("OPENIAP_IAPKIT_BASE_URL"),
+    })
 }
 
 const RETURN_WAIT: Duration = Duration::from_secs(30 * 60);
@@ -100,21 +139,44 @@ fn checkout_return_url(app: AppHandle, launch: State<'_, Launch>) -> Result<Stri
     let port = listener.local_addr()?.port();
     let url = format!("http://127.0.0.1:{port}{path}");
     let return_url = url.clone();
+    launch.open_returns.open(url.clone());
     std::thread::spawn(move || {
-        let deadline = Instant::now() + RETURN_WAIT;
-        while Instant::now() < deadline {
-            match listener.accept() {
-                Ok((stream, _)) => {
-                    if let Some(result) = answer(stream, &path) {
-                        let _ = app.emit("checkout-return", CheckoutReturn { return_url, result });
-                        return;
-                    }
-                }
-                Err(_) => std::thread::sleep(Duration::from_millis(200)),
-            }
+        let launch = app.state::<Launch>();
+        let result = wait_for_return(&listener, &path, || {
+            launch.open_returns.contains(&return_url)
+        });
+        launch.open_returns.close(&return_url);
+        if let Some(result) = result {
+            let _ = app.emit("checkout-return", CheckoutReturn { return_url, result });
         }
     });
     Ok(url)
+}
+
+/// How checkout ended, once the browser returns; None after `RETURN_WAIT` or once `is_open` says no.
+fn wait_for_return(
+    listener: &TcpListener,
+    path: &str,
+    is_open: impl Fn() -> bool,
+) -> Option<&'static str> {
+    let deadline = Instant::now() + RETURN_WAIT;
+    while Instant::now() < deadline && is_open() {
+        match listener.accept() {
+            Ok((stream, _)) => {
+                if let Some(result) = answer(stream, path) {
+                    return Some(result);
+                }
+            }
+            Err(_) => std::thread::sleep(Duration::from_millis(200)),
+        }
+    }
+    None
+}
+
+/// Closes the listener of a checkout that failed, so its port is not held for the rest of `RETURN_WAIT`.
+#[tauri::command]
+fn close_checkout_return(return_url: String, launch: State<'_, Launch>) {
+    launch.open_returns.close(&return_url);
 }
 
 /// A whole request head arrives within this time, or the connection is dropped.
@@ -215,16 +277,36 @@ fn external_url(value: &str, checkout_origins: &[Url]) -> Result<Url, BridgeErro
 }
 
 /// Opens hosted checkout or an account page in the default browser with xdg-open; OPENIAP_OPEN=print logs the URL instead, for automated runs.
-#[tauri::command]
+#[tauri::command(async)]
 fn open_external(url: String, launch: State<'_, Launch>) -> Result<(), BridgeError> {
     let url = external_url(&url, &launch.checkout_origins)?;
     if std::env::var("OPENIAP_OPEN").as_deref() == Ok("print") {
         println!("OPEN_URL {url}");
         return Ok(());
     }
-    std::process::Command::new("xdg-open")
+    let opener = std::process::Command::new("xdg-open")
         .arg(url.as_str())
         .spawn()?;
+    opened(opener, Duration::from_secs(3))
+}
+
+/// Fails when the opener exits unsuccessfully within `wait`; one that still runs may have become the browser itself.
+fn opened(mut opener: std::process::Child, wait: Duration) -> Result<(), BridgeError> {
+    let deadline = Instant::now() + wait;
+    while Instant::now() < deadline {
+        match opener.try_wait()? {
+            Some(status) if status.success() => return Ok(()),
+            Some(status) => {
+                return Err(BridgeError::new(
+                    "service-error",
+                    format!("xdg-open could not open the browser ({status})"),
+                ))
+            }
+            None => std::thread::sleep(Duration::from_millis(50)),
+        }
+    }
+    // Reaps the opener once it ends.
+    std::thread::spawn(move || opener.wait());
     Ok(())
 }
 
@@ -297,12 +379,14 @@ fn main() {
     let launch = Launch {
         return_token: random_token(),
         checkout_origins: checkout_origins(&url, public_url()),
+        open_returns: OpenReturns::default(),
     };
     tauri::Builder::default()
         .manage(launch)
         .invoke_handler(tauri::generate_handler![
             channel,
             checkout_return_url,
+            close_checkout_return,
             open_external,
             iapkit_config
         ])
@@ -416,6 +500,37 @@ mod tests {
     }
 
     #[test]
+    fn a_closed_checkout_return_stops_waiting() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let returns = OpenReturns::default();
+        returns.open("a".into());
+        returns.open("b".into());
+        std::thread::scope(|scope| {
+            let waiting =
+                scope.spawn(|| wait_for_return(&listener, "/return/a", || returns.contains("a")));
+            returns.close("a");
+            assert_eq!(waiting.join().unwrap(), None);
+        });
+        assert!(returns.contains("b"));
+    }
+
+    #[test]
+    fn iapkit_settings_refuse_a_secret_key_without_repeating_it() {
+        let with = |key: &'static str| {
+            iapkit_settings(move |name| (name == "OPENIAP_IAPKIT_API_KEY").then(|| key.into()))
+        };
+        let refusal = with(" openiap-kit_sk_hidden ").unwrap_err();
+        assert_eq!(refusal.code, "developer-error");
+        assert!(!refusal.message.contains("hidden"));
+        assert_eq!(
+            with(" openiap-kit_pk_test ").unwrap().api_key.as_deref(),
+            Some("openiap-kit_pk_test")
+        );
+        assert_eq!(with(" ").unwrap(), IapkitConfigDto::default());
+    }
+
+    #[test]
     fn the_checkout_return_names_its_url() {
         let event = CheckoutReturn {
             return_url: "http://127.0.0.1:5000/return/a".into(),
@@ -461,6 +576,20 @@ mod tests {
         ] {
             assert!(external_url(bad, &origins).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn an_opener_that_fails_is_reported() {
+        let run = |script: &str| {
+            let opener = std::process::Command::new("sh")
+                .args(["-c", script])
+                .spawn()
+                .unwrap();
+            opened(opener, Duration::from_millis(500))
+        };
+        assert!(run("exit 0").is_ok());
+        assert_eq!(run("exit 3").unwrap_err().code, "service-error");
+        assert!(run("sleep 1").is_ok());
     }
 
     #[test]

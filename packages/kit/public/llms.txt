@@ -114,7 +114,7 @@ limits, statuses and fulfillment requirements.
   rows or commerce events.
 - A session id or Store ID key verifies for whoever holds it: with
   `includeTransactionDetails: true`, compare `appAccountToken` (Stripe
-  `client_reference_id` / `metadata.accountId`, Paddle `custom_data.accountId`,
+  `metadata.accountId`, else `client_reference_id`, Paddle `custom_data.accountId`,
   Microsoft `publisherUserId`) with your own account before granting, and grant
   once per `transactionId`. The buyer can edit Paddle's value, so it only rules
   a purchase out: keep your own record of which account started the

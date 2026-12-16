@@ -2,6 +2,7 @@ import type { StoreIds } from "@hyodotdev/openiap-client-protocol";
 
 import type { CatalogProduct } from "../model.ts";
 import {
+  requestSignal,
   WebhookSignatureError,
   type CheckoutProvider,
   type CheckoutSession,
@@ -165,6 +166,15 @@ function isChargedBack(adjustments: PaddleAdjustment[]): boolean {
   return latest !== undefined && CHARGEBACKS.has(latest.action);
 }
 
+/** A refund in full outlasts any chargeback. */
+function reversalOf(
+  transaction: PaddleTransaction,
+  adjustments: PaddleAdjustment[],
+): Reversal {
+  if (isFullyRefunded(transaction, adjustments)) return "refunded";
+  return isChargedBack(adjustments) ? "disputed" : "none";
+}
+
 /** Paddle's `ts=<unix>;h1=<hex hmac of "ts:body">` scheme; its SDKs allow five seconds, this allows five minutes as for Stripe. */
 export const paddleSignature = hmacSignature({
   time: "ts",
@@ -270,6 +280,10 @@ export class PaddleCheckoutProvider implements CheckoutProvider {
       : null;
     const product = this.#catalog.find((entry) => entry.id === itemProductId);
     const totals = transaction.details?.totals;
+    const paymentStatus = paymentStatusOf(
+      transaction,
+      product?.type === "subscription" && !subscription,
+    );
     return {
       sessionId: transaction.id,
       attemptId: text(custom.attemptId),
@@ -284,11 +298,12 @@ export class PaddleCheckoutProvider implements CheckoutProvider {
       // The inline price is tax-inclusive, so the total charged is the catalog price in every country.
       amountMinor: totals ? Number(totals.total) : null,
       currency: totals?.currency_code ?? transaction.currency_code,
-      paymentStatus: paymentStatusOf(
-        transaction,
-        product?.type === "subscription" && !subscription,
-      ),
+      paymentStatus,
       subscription,
+      reversal:
+        paymentStatus === "paid"
+          ? reversalOf(transaction, await this.#adjustments(transaction.id))
+          : "none",
     };
   }
 
@@ -313,12 +328,7 @@ export class PaddleCheckoutProvider implements CheckoutProvider {
       "GET",
       `/transactions/${id}`,
     );
-    const adjustments = await this.#adjustments(id);
-    const reversal: Reversal = isFullyRefunded(transaction, adjustments)
-      ? "refunded"
-      : isChargedBack(adjustments)
-        ? "disputed"
-        : "none";
+    const reversal = reversalOf(transaction, await this.#adjustments(id));
     const subscriptionId = transaction.subscription_id;
     if (!subscriptionId)
       return { sessionId: transaction.id, subscriptionId: null, reversal };
@@ -380,41 +390,64 @@ export class PaddleCheckoutProvider implements CheckoutProvider {
     to: CatalogProduct,
     when: "now" | "renewal",
   ): Promise<void> {
-    let subscription = await this.#subscription(subscriptionId);
+    const subscription = await this.#subscription(subscriptionId);
+    const billed = this.#billedPlan(subscription);
     const held = this.#held(subscription);
-    // Choosing the waiting plan again changes nothing, but finishes a change whose date was not put back.
-    if (
-      held &&
-      when === "renewal" &&
-      this.#billedPlan(subscription) === to.id
-    ) {
-      await this.#keepDate(subscription);
+    const current = held ? held.product.id : billed;
+    // Choosing the current plan again only drops the waiting change.
+    if (current === to.id) {
+      if (held) await this.#replacePlan(subscription, held.product, null);
+      else await this.#keepDate(subscription);
       return;
     }
-    // A switch replaces any earlier change that waits for the renewal.
-    subscription = held
-      ? await this.#replacePlan(subscription, held.product, null)
-      : await this.#keepDate(subscription);
-    const current = this.#billedPlan(subscription);
-    // Choosing the current plan again only drops the waiting change.
-    if (current === to.id) return;
     if (when === "renewal") {
       // Without a catalog plan to keep until the renewal, the swap would take effect now.
       if (!current)
         throw new Error(`subscription ${subscriptionId} bills no catalog plan`);
-      await this.#replacePlan(subscription, to, current);
+      // Choosing the waiting plan again finishes a change whose date was not put back; another plan takes its place in one update.
+      if (held && billed === to.id) await this.#keepDate(subscription);
+      else await this.#replacePlan(subscription, to, current);
       return;
     }
-    await this.#call("PATCH", pathOf(subscriptionId), {
-      items: [inlineItem(to)],
-      proration_billing_mode: "prorated_immediately",
-      // The charge starts a period of its own, so the date kept for an earlier change no longer counts.
-      custom_data: {
-        ...subscription.custom_data,
-        productId: to.id,
-        heldUntil: null,
-      },
-    });
+    // Paddle prorates from the plan it bills, so the plan the buyer paid for comes back first.
+    const paid = held
+      ? await this.#replacePlan(subscription, held.product, null)
+      : await this.#keepDate(subscription);
+    try {
+      await this.#call("PATCH", pathOf(subscriptionId), {
+        items: [inlineItem(to)],
+        proration_billing_mode: "prorated_immediately",
+        // The charge starts a period of its own, so the date kept for an earlier change no longer counts.
+        custom_data: {
+          ...paid.custom_data,
+          productId: to.id,
+          heldUntil: null,
+        },
+      });
+    } catch (error) {
+      const waiting = this.#catalog.find((entry) => entry.id === billed);
+      if (held && waiting) {
+        try {
+          await this.#holdAgain(subscriptionId, held.product, waiting);
+        } catch (lost) {
+          throw new Error(
+            `${String(error)}; the change to ${waiting.id} at the renewal was lost: ${String(lost)}`,
+          );
+        }
+      }
+      throw error;
+    }
+  }
+
+  /** Puts a waiting change back after a refused switch, unless the switch that seemed to fail went through. */
+  async #holdAgain(
+    subscriptionId: string,
+    current: CatalogProduct,
+    waiting: CatalogProduct,
+  ): Promise<void> {
+    const now = await this.#subscription(subscriptionId);
+    if (this.#billedPlan(now) === current.id)
+      await this.#replacePlan(now, waiting, current.id);
   }
 
   /** Paddle schedules no plan change, so this swaps the plan now, unbilled, and keeps the paid-through date; `heldProductId` is the plan the buyer keeps until then. */
@@ -478,15 +511,18 @@ export class PaddleCheckoutProvider implements CheckoutProvider {
     // Already as asked; Paddle refuses a second scheduled change, and a scheduled pause is not this call's to remove.
     if (cancelling === !willRenew) return;
     if (willRenew) {
-      await this.#call("PATCH", pathOf(subscriptionId), {
-        scheduled_change: null,
-      });
+      const renewing = await this.#call<PaddleSubscription>(
+        "PATCH",
+        pathOf(subscriptionId),
+        { scheduled_change: null },
+      );
+      // Like Stripe, cancelling dropped a change waiting for the renewal; Paddle refuses to undo it before the cancel is gone.
+      const held = this.#held(renewing);
+      if (held) await this.#replacePlan(renewing, held.product, null);
       return;
     }
-    // Like Stripe, cancelling drops a change waiting for the renewal: the buyer keeps the held plan until the end.
-    const held = this.#held(subscription);
-    if (held) await this.#replacePlan(subscription, held.product, null);
-    else await this.#keepDate(subscription);
+    // A waiting change stays in place until Paddle took the cancel, and is not reported after that.
+    await this.#keepDate(subscription);
     await this.#call("POST", `${pathOf(subscriptionId)}/cancel`, {
       effective_from: "next_billing_period",
     });
@@ -613,6 +649,7 @@ export class PaddleCheckoutProvider implements CheckoutProvider {
         ...(body === undefined ? {} : { "content-type": "application/json" }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: requestSignal(),
     });
     const payload = (await response.json()) as {
       data?: T;

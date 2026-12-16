@@ -69,7 +69,7 @@ test("dispute: a disputed payment is revoked", async ({ page, request }) => {
   });
   await payWithCard(page, CARD_DISPUTED);
   const attempt = new URL((await returned).url()).searchParams.get("attempt");
-  // Paid by now: granted, or held as `processing` when the dispute Stripe opens at once came first.
+  // Paid by now: held as `processing`, since Stripe opens the dispute at once, or granted when the server read the payment first.
   await expect
     .poll(
       async () =>
@@ -97,8 +97,12 @@ test("dispute: a disputed payment is revoked", async ({ page, request }) => {
     )
     .toBe(0);
   expect(await entitlementsOf(request, account)).toEqual([]);
-  await page.reload();
-  await expect(buyButton(page, CERTIFIED)).toBeEnabled();
+  // Opened again without the returned attempt, the page sells the product anew; the dispute blocks nothing.
+  await page.goto(`/?account=${account}#/purchase-flow`);
+  await buyButton(page, CERTIFIED).click();
+  await expect(page).toHaveURL(/^https:\/\/checkout\.stripe\.com\//, {
+    timeout: 30_000,
+  });
 });
 
 test("refund: refunding a subscription's latest invoice ends it at Stripe and here", async ({

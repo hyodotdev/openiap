@@ -26,6 +26,11 @@ export function periodOf(product: CheckoutProduct): string | undefined {
     : undefined;
 }
 
+/** What the development sign-in accepts as an account id. */
+export function isAccountId(value: string): boolean {
+  return /^[\w.-]{1,64}$/.test(value);
+}
+
 /** The sample server's development sign-in: it trusts this header. A real app sends its own session instead. */
 export function devAccountHeaders(
   accountId: string,

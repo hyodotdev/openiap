@@ -35,6 +35,8 @@ export class StubProvider implements CheckoutProvider {
   minorDigits?: (currency: string) => number | undefined;
   /** Awaited after a read took its answer and before it returns it, so a test can order overlapping reads. */
   hold?: () => Promise<void>;
+  /** What a paid session reports of its own payment, for a refund or dispute whose notice never came. */
+  sessionReversal: Reversal = "none";
   readonly #payments = new Map<string, PaymentEvidence>();
   readonly #sessions = new Map<
     string,
@@ -71,6 +73,7 @@ export class StubProvider implements CheckoutProvider {
         status === "paid" && request.product.type === "subscription"
           ? this.#subscriptionFor(sessionId, request)
           : null,
+      reversal: status === "paid" ? this.sessionReversal : "none",
     };
   }
 

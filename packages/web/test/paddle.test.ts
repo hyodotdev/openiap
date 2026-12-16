@@ -338,8 +338,8 @@ describe("PaddleCheckoutProvider", () => {
       [{ status: "past_due" }, "failed"],
     ];
     for (const [fields, expected] of cases) {
-      const evidence = await paddleWith(() =>
-        transactionObject(fields),
+      const evidence = await paddleWith((url) =>
+        url.includes("/adjustments") ? [] : transactionObject(fields),
       ).retrieveSession("txn_1");
       expect(evidence).toEqual({
         sessionId: "txn_1",
@@ -350,7 +350,22 @@ describe("PaddleCheckoutProvider", () => {
         currency: "USD",
         paymentStatus: expected,
         subscription: null,
+        reversal: "none",
       });
+    }
+  });
+
+  it("reports a payment that was already taken back with the paid transaction", async () => {
+    for (const [action, reversal] of [
+      ["refund", "refunded"],
+      ["chargeback", "disputed"],
+    ]) {
+      const evidence = await paddleWith((url) =>
+        url.includes("/adjustments")
+          ? [{ id: "adj_1", action, type: "full", status: "approved" }]
+          : transactionObject({ status: "completed" }),
+      ).retrieveSession("txn_1");
+      expect(evidence).toMatchObject({ paymentStatus: "paid", reversal });
     }
   });
 
@@ -410,16 +425,19 @@ describe("PaddleCheckoutProvider", () => {
       (url) =>
         url.includes("/subscriptions/")
           ? subscriptionObject()
-          : transactionObject({
-              ...recurring,
-              status: "completed",
-              subscription_id: "sub_1",
-            }),
+          : url.includes("/adjustments")
+            ? []
+            : transactionObject({
+                ...recurring,
+                status: "completed",
+                subscription_id: "sub_1",
+              }),
       calls,
     ).retrieveSession("txn_1");
     expect(calls.map((call) => call.url)).toEqual([
       `${API}/transactions/txn_1`,
       `${API}/subscriptions/sub_1`,
+      `${API}/adjustments?transaction_id=txn_1&per_page=50`,
     ]);
     expect(paid).toMatchObject({
       attemptId: "pa_2",
@@ -630,6 +648,63 @@ describe("PaddleCheckoutProvider", () => {
     ]);
   });
 
+  it("puts another plan in a waiting one's place with a single update", async () => {
+    const other = { ...MONTHLY, id: "dev.hyo.martie.weekly" };
+    const calls: Call[] = [];
+    await new PaddleCheckoutProvider({
+      ...options,
+      catalog: [...SAMPLE_CATALOG, other],
+      fetch: async (input, init = {}) => {
+        const method = init.method ?? "GET";
+        const body = init.body ? JSON.parse(String(init.body)) : null;
+        calls.push({ method, url: String(input), headers: {}, body });
+        return new Response(JSON.stringify({ data: heldSubscription() }));
+      },
+    }).changeSubscription("sub_1", other, "renewal");
+    expect(patches(calls).map((call) => call.body)).toMatchObject([
+      {
+        proration_billing_mode: "do_not_bill",
+        next_billed_at: PERIOD_END,
+        custom_data: { productId: other.id, heldProductId: YEARLY.id },
+        items: [{ price: { custom_data: { productId: other.id } } }],
+      },
+    ]);
+  });
+
+  it("puts a waiting downgrade back when the switch that replaces it is refused, but not when it went through", async () => {
+    const upgrade = { ...YEARLY, id: "dev.hyo.martie.lifetime" };
+    for (const [wentThrough, plan] of [
+      [false, MONTHLY.id],
+      [true, upgrade.id],
+    ] as const) {
+      let state = heldSubscription();
+      const provider = new PaddleCheckoutProvider({
+        ...options,
+        catalog: [...SAMPLE_CATALOG, upgrade],
+        fetch: async (_input, init = {}) => {
+          const body = init.body ? JSON.parse(String(init.body)) : null;
+          const charged =
+            body?.proration_billing_mode === "prorated_immediately";
+          if (body && (!charged || wentThrough)) state = { ...state, ...body };
+          return charged
+            ? new Response("{}", { status: 502 })
+            : new Response(JSON.stringify({ data: state }));
+        },
+      });
+      await expect(
+        provider.changeSubscription("sub_1", upgrade, "now"),
+      ).rejects.toThrow(/502/);
+      expect(state).toMatchObject({
+        items: [{ price: { custom_data: { productId: plan } } }],
+      });
+      expect(await provider.retrieveSubscription("sub_1")).toMatchObject(
+        wentThrough
+          ? { productId: upgrade.id, pendingProductId: null }
+          : { productId: YEARLY.id, pendingProductId: MONTHLY.id },
+      );
+    }
+  });
+
   it("puts the paid-through date back on a retry when the second update failed, without changing the plan again", async () => {
     const RESTARTED = new Date(Date.now() + 30 * 86_400_000).toISOString();
     /** Paddle restarts the period for a new interval, and refuses the next `failures` updates that carry only a date. */
@@ -749,30 +824,42 @@ describe("PaddleCheckoutProvider", () => {
     expect(again.map((call) => call.method)).toEqual(["GET", "GET"]);
   });
 
-  it("drops a downgrade held for the renewal when it cancels, as Stripe does", async () => {
+  it("keeps a waiting downgrade until Paddle took the cancel, and drops it when renewal is turned back on", async () => {
     const calls: Call[] = [];
-    await paddleWith(
-      (_url, method) =>
-        method === "PATCH"
-          ? subscriptionObject({ items: [item(YEARLY)] })
-          : heldSubscription(),
-      calls,
-    ).setWillRenew("sub_1", false);
-    expect(calls.map((call) => call.method)).toEqual(["GET", "PATCH", "POST"]);
-    expect(calls[1]?.body).toMatchObject({
-      proration_billing_mode: "do_not_bill",
-      next_billed_at: PERIOD_END,
-      custom_data: {
-        productId: YEARLY.id,
-        heldProductId: null,
-        heldUntil: PERIOD_END,
-      },
-      items: [{ price: { custom_data: { productId: YEARLY.id } } }],
-    });
-    expect(calls[2]).toMatchObject({
+    await paddleWith(() => heldSubscription(), calls).setWillRenew(
+      "sub_1",
+      false,
+    );
+    expect(calls.map((call) => call.method)).toEqual(["GET", "POST"]);
+    expect(calls[1]).toMatchObject({
       url: `${API}/subscriptions/sub_1/cancel`,
       body: { effective_from: "next_billing_period" },
     });
+
+    const on: Call[] = [];
+    await paddleWith(
+      (_url, method) =>
+        heldSubscription(
+          method === "GET"
+            ? {
+                scheduled_change: {
+                  action: "cancel",
+                  effective_at: PERIOD_END,
+                },
+              }
+            : {},
+        ),
+      on,
+    ).setWillRenew("sub_1", true);
+    expect(patches(on).map((call) => call.body)).toMatchObject([
+      { scheduled_change: null },
+      {
+        proration_billing_mode: "do_not_bill",
+        next_billed_at: PERIOD_END,
+        custom_data: { productId: YEARLY.id, heldProductId: null },
+        items: [{ price: { custom_data: { productId: YEARLY.id } } }],
+      },
+    ]);
 
     // Cancelled in Paddle's portal with the change still held: no renewal plan is reported.
     const portal = await paddleWith(() =>

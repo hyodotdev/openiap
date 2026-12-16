@@ -6,6 +6,7 @@ import type {
   VerifyPurchaseWithProviderResult,
 } from "@hyodotdev/openiap-client-protocol";
 
+import { isOpenableUrl } from "./hosted-checkout-client.ts";
 import { PurchaseError } from "./types.ts";
 
 const DEFAULT_IAPKIT_ORIGIN = "https://kit.openiap.dev";
@@ -37,7 +38,7 @@ export async function verifyPurchaseWithProvider(
     throw new PurchaseError("developer-error", "iapkit options are required");
   }
   const [store, body] = requestBody(iapkit);
-  const endpoint = verifyEndpoint(iapkit.baseUrl);
+  const endpoint = `${iapkitOrigin(iapkit.baseUrl)}/v1/purchase/verify`;
   const apiKey = publishableKey(iapkit.apiKey);
   let response: Response;
   try {
@@ -45,6 +46,8 @@ export async function verifyPurchaseWithProvider(
       endpoint,
       {
         method: "POST",
+        // A redirect could carry the key and the evidence to another host.
+        redirect: "error",
         headers: {
           "content-type": "application/json",
           ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
@@ -112,16 +115,19 @@ function requestBody(
             transactionId: iapkit.paddle?.transactionId,
             expectedProductId: iapkit.paddle?.expectedProductId,
           }
-        : iapkit.microsoft;
+        : {
+            productId: iapkit.microsoft?.productId,
+            storeProductId: iapkit.microsoft?.storeProductId,
+            collectionsKey: iapkit.microsoft?.collectionsKey,
+            purchaseKey: iapkit.microsoft?.purchaseKey,
+          };
   // IAPKit's REST body leaves out a field rather than sending null.
-  const present = Object.entries({ ...fields }).filter(
-    ([, value]) => value != null,
-  );
+  const present = Object.entries(fields).filter(([, value]) => value != null);
   return [store, { store, ...Object.fromEntries(present), ...extra }];
 }
 
-/** The base URL must be a bare HTTP(S) origin, as the native SDKs require. */
-function verifyEndpoint(baseUrl: string | null | undefined): string {
+/** The IAPKit origin, hosted when unset; a base URL must be a bare HTTPS origin, or HTTP on a loopback host, since requests carry the key and the evidence. */
+export function iapkitOrigin(baseUrl: string | null | undefined): string {
   // A loop, not /\/+$/: that regex backtracks polynomially on many slashes.
   let trimmed = baseUrl?.trim() ?? "";
   while (trimmed.endsWith("/")) trimmed = trimmed.slice(0, -1);
@@ -133,9 +139,7 @@ function verifyEndpoint(baseUrl: string | null | undefined): string {
     url = new URL("invalid:");
   }
   if (
-    (url.protocol !== "http:" && url.protocol !== "https:") ||
-    url.username ||
-    url.password ||
+    !isOpenableUrl(url.href) ||
     url.search ||
     url.hash ||
     url.pathname !== "/" ||
@@ -143,10 +147,10 @@ function verifyEndpoint(baseUrl: string | null | undefined): string {
   ) {
     throw new PurchaseError(
       "developer-error",
-      "IAPKit baseUrl must be a valid HTTP(S) origin",
+      "IAPKit baseUrl must be an HTTPS origin, or an HTTP one on a loopback host",
     );
   }
-  return `${origin}/v1/purchase/verify`;
+  return origin;
 }
 
 function readResult(
@@ -174,7 +178,7 @@ function readResult(
   const state = body.state.toLowerCase().replaceAll("_", "-");
   return {
     isValid: body.isValid,
-    // A state this build does not know is never granted.
+    // A state this build does not know leaves isValid as IAPKit sent it, so a caller checks the state before it grants.
     state: STATES.has(state as IapkitPurchaseState)
       ? (state as IapkitPurchaseState)
       : "unknown",

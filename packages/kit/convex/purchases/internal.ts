@@ -74,6 +74,8 @@ export type SavePurchaseArgs = {
   remoteId?: string;
   // The id an unfinished checkout was saved under before its subscription existed.
   earlyRemoteId?: string;
+  // When a direct-store verification began; an older one never overwrites a newer.
+  verificationStartedAt?: number;
   requestData: PurchaseRequestData;
   remoteResponse?: string;
   state: HarmonizedPurchaseState;
@@ -96,6 +98,7 @@ export async function savePurchaseInternal({
   applicationId,
   remoteId,
   earlyRemoteId,
+  verificationStartedAt,
   requestData,
   remoteResponse,
   state,
@@ -162,10 +165,26 @@ export async function savePurchaseInternal({
       earlyRemoteId !== undefined && earlyRemoteId !== remoteId
         ? await rowSavedUnder(earlyRemoteId)
         : null;
+    // An answer without the subscription still belongs to the row that moved to it.
+    const moved =
+      !current && earlyRemoteId === remoteId
+        ? await ctx.db
+            .query("purchases")
+            .withIndex("by_project_and_early_remote", (q) =>
+              q.eq("projectId", projectId).eq("earlyRemoteId", remoteId),
+            )
+            .filter((q) => q.eq(q.field("store"), store))
+            .first()
+        : null;
     // The early row moves to the new id, or folds into the row already there.
-    const existing = current ?? early;
+    const existing = current ?? early ?? moved;
 
     if (existing) {
+      if (
+        verificationStartedAt !== undefined &&
+        (existing.verificationStartedAt ?? 0) > verificationStartedAt
+      )
+        return existing._id;
       if (
         store === "amazon" &&
         amazonRvsSequence !== undefined &&
@@ -182,8 +201,18 @@ export async function savePurchaseInternal({
         (existing.productId ?? null) === productId
       ) {
         // A repeat unrecognized verdict restarts the row's retention window.
-        if (existing.unrecognizedAt !== undefined)
-          await ctx.db.patch(existing._id, { unrecognizedAt: now });
+        if (
+          existing.unrecognizedAt !== undefined ||
+          verificationStartedAt !== undefined
+        )
+          await ctx.db.patch(existing._id, {
+            ...(existing.unrecognizedAt !== undefined
+              ? { unrecognizedAt: now }
+              : {}),
+            ...(verificationStartedAt !== undefined
+              ? { verificationStartedAt }
+              : {}),
+          });
         return existing._id;
       }
       // At most one row may own an orderId per (projectId, applicationId), or
@@ -226,7 +255,12 @@ export async function savePurchaseInternal({
         {
           store,
           applicationId,
-          remoteId,
+          remoteId: moved?.remoteId ?? remoteId,
+          earlyRemoteId:
+            earlyRemoteId === remoteId || (existing.earlyRemoteId && !early)
+              ? undefined
+              : earlyRemoteId,
+          verificationStartedAt,
           requestData,
           remoteResponse,
           state,
@@ -308,6 +342,10 @@ export async function savePurchaseInternal({
     store,
     applicationId,
     remoteId,
+    ...(earlyRemoteId !== undefined && earlyRemoteId !== remoteId
+      ? { earlyRemoteId }
+      : {}),
+    ...(verificationStartedAt !== undefined ? { verificationStartedAt } : {}),
     requestData,
     remoteResponse,
     state,
@@ -353,6 +391,8 @@ type PurchasePatchArgs = {
   store: PurchaseStore;
   applicationId: string;
   remoteId?: string;
+  earlyRemoteId?: string;
+  verificationStartedAt?: number;
   requestData: PurchaseRequestData;
   remoteResponse?: string;
   state: HarmonizedPurchaseState;
@@ -479,6 +519,12 @@ async function patchExistingPurchase(
     store: args.store,
     applicationId: args.applicationId,
     ...(args.remoteId !== undefined ? { remoteId: args.remoteId } : {}),
+    ...(args.earlyRemoteId !== undefined
+      ? { earlyRemoteId: args.earlyRemoteId }
+      : {}),
+    ...(args.verificationStartedAt !== undefined
+      ? { verificationStartedAt: args.verificationStartedAt }
+      : {}),
     requestData: args.requestData,
     remoteResponse: args.remoteResponse,
     state: args.state,
@@ -752,6 +798,7 @@ export const saveReceiptInternal = internalMutation({
     applicationId: v.string(),
     remoteId: v.optional(v.string()),
     earlyRemoteId: v.optional(v.string()),
+    verificationStartedAt: v.optional(v.number()),
     requestData: purchaseRequestDataValidator,
     remoteResponse: v.optional(v.string()),
     state: harmonizedPurchaseStateValidator,
@@ -772,6 +819,7 @@ export const saveReceiptInternal = internalMutation({
       applicationId: args.applicationId,
       remoteId: args.remoteId,
       earlyRemoteId: args.earlyRemoteId,
+      verificationStartedAt: args.verificationStartedAt,
       requestData: args.requestData,
       remoteResponse: args.remoteResponse,
       state: args.state,

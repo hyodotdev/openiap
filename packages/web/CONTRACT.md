@@ -91,6 +91,11 @@ An `already-owned` answer for a subscription that does not entitle now (past
 due, unpaid, or paused) names its state in `message` and points to the
 management page; the client shows that message as it is.
 
+A `502` from `change`, `auto-renew`, or `renew-now` does not prove that nothing
+changed: the provider may have made the change before the answer was lost, or
+the server could not read it back, which the `message` says. Read
+`GET /v1/subscriptions` again before another change.
+
 The client reports a code it does not know as `service-error`, with the
 server's code at the start of the message. `waitForAttempt` does not throw for
 an attempt that ended `failed` or `cancelled`: it returns the attempt, so the
@@ -101,8 +106,13 @@ Every `POST` carries `content-type: application/json`, also when it has no
 body. A browser cannot send that type from a cross-site form, so a server whose
 `authenticate` reads a cookie is not open to forged requests.
 
-The client raises `network-error` itself when the server does not answer. A
-cancelled checkout is not an error: the attempt ends `cancelled`. It raises
+Every request carries the app's session, so the client raises
+`developer-error` without sending anything when `serverUrl` is not `https`, or
+`http` on `localhost`, `127.0.0.1`, or `[::1]`, and it refuses a redirect.
+
+The client raises `network-error` itself when the server does not answer within
+3 minutes (12 for `renew-now`). The server may still have done the work, so ask
+for the attempt or the subscription again. A cancelled checkout is not an error: the attempt ends `cancelled`. It raises
 `service-error` without opening anything when a `checkoutUrl` or a management
 `url` is not `https`, or `http` on `localhost`, `127.0.0.1`, or `[::1]`.
 
@@ -161,7 +171,8 @@ grant and the finish finds it there and finishes it.
   confirmed and granted.
 - A repeated `Idempotency-Key` for the same product returns the same attempt
   and opens no second checkout, also when the key's first request was answered
-  with an attempt that was already open.
+  with an attempt that was already open. It keeps that attempt's `returnUrl`,
+  so a request that needs another return target sends a new key.
 - An account has at most one open checkout per product, and one across all
   subscription plans. Asking again for the same product at the same price
   returns the open attempt, with `returnUrl` replaced by the new request's.
@@ -175,8 +186,9 @@ grant and the finish finds it there and finishes it.
   never granted: its attempt ends `failed`. A one-time payment disputed before
   then keeps its attempt `processing`, and is granted only if the seller wins.
 - A payment the server refuses to grant (an amount, currency, or subscription
-  that does not match the attempt) ends the attempt `failed`; the server logs
-  `REFUND NEEDED` with the session, since the provider still holds the money.
+  that does not match the attempt, or a non-consumable the account owns by
+  then) ends the attempt `failed`; the server logs `REFUND NEEDED` with the
+  session, since the provider still holds the money.
 - An attempt whose payment has not settled seven days after it was created ends
   `failed`.
 

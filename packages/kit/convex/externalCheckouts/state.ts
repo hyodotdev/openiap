@@ -10,11 +10,13 @@ import {
 import {
   disputePrefixes,
   fail,
+  isRetry,
   payment,
   paymentEvents,
   paymentFact,
   price,
   refundFact,
+  RETRY_KEY,
   storeOf,
   total,
 } from "./model";
@@ -104,10 +106,23 @@ async function lineage(ctx: QueryCtx, checkout: Checkout) {
   return checkouts;
 }
 
+// A replaced checkout gives its subscription to the plan change after it.
+async function subscriptionOf(ctx: QueryCtx, checkout: Checkout) {
+  let current: Checkout | null = checkout;
+  while (current && !current.subscriptionId && current.replacedBy)
+    current = await ctx.db.get(current.replacedBy);
+  return current?.subscriptionId;
+}
+
 // Runs a finished job again from its first attempt.
-async function restart(ctx: MutationCtx, job: Job | null) {
+async function restart(
+  ctx: MutationCtx,
+  job: Job | null,
+  checkoutId = job?.checkoutId,
+) {
   if (job && job.dueAt === undefined)
     await ctx.db.patch(job._id, {
+      checkoutId,
       dueAt: Date.now(),
       attempts: 0,
       startedAt: undefined,
@@ -379,9 +394,13 @@ export const verify = internalMutation({
           checkout._id,
         ))
       )
-        await restart(ctx, await findJob(ctx, args.projectId, key));
+        await restart(
+          ctx,
+          await findJob(ctx, args.projectId, key),
+          checkout._id,
+        );
     };
-    const key = `verify:${checkout._id}`;
+    const key = `${RETRY_KEY}${checkout._id}`;
     if (!checkout.initialPaymentId) {
       await run(key, { kind: "verify", checkoutId: checkout._id });
       return;
@@ -479,6 +498,8 @@ export const paymentTarget = internalQuery({
     kind: payment.fields.kind,
     reference: v.string(),
     subscriptionId: v.optional(v.string()),
+    // The checkout whose listed invoice a verify call retries.
+    retriedFor: v.optional(v.id("externalCheckouts")),
   },
   handler: async (ctx, args) => {
     const initial = await checkoutFor(
@@ -488,6 +509,9 @@ export const paymentTarget = internalQuery({
       args.reference,
     );
     if (initial || !args.subscriptionId) return initial;
+    const listed = args.retriedFor && (await ctx.db.get(args.retriedFor));
+    if (listed)
+      return { ...listed, subscriptionId: await subscriptionOf(ctx, listed) };
     return ctx.db
       .query("externalCheckouts")
       .withIndex("by_integration_subscription", (q) =>
@@ -586,7 +610,8 @@ export const applyPayment = internalMutation({
       fail("INVALID_INPUT", "Initial payment is missing");
     if (
       !initial &&
-      (!fact.subscription || fact.subscription.id !== checkout.subscriptionId)
+      (!fact.subscription ||
+        fact.subscription.id !== (await subscriptionOf(ctx, checkout)))
     )
       fail(
         "INVALID_INPUT",
@@ -701,7 +726,7 @@ export const applyPayment = internalMutation({
       await markUnverified(ctx, previous, fact.reference, false);
     }
     await ctx.db.patch(checkoutId, {
-      active: !!checkout.userId,
+      active: !!checkout.userId && !checkout.replacedBy,
       expiresAt,
       latestPaidAt: latest ? fact.paidAt : checkout.latestPaidAt,
       ...(latest ? { paymentStatus: "paid", latestPaymentId: paymentId } : {}),
@@ -964,7 +989,16 @@ export const finish = internalMutation({
           );
         return;
       }
-      if (!failed) return;
+      if (!failed) {
+        // The invoice a verify call retried may belong to a later plan change.
+        const listed =
+          work.kind === "stripe" &&
+          isRetry(job) &&
+          job.checkoutId &&
+          (await ctx.db.get(job.checkoutId));
+        if (listed) await markUnverified(ctx, listed, work.reference, false);
+        return;
+      }
       const kind = work.kind === "stripe" && paymentEvents[work.event];
       const checkout =
         work.kind === "verify"

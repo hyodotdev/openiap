@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   HostedCheckoutClient,
@@ -28,47 +28,46 @@ async function start(dataDir?: string): Promise<Running> {
   return running;
 }
 
+const PENDING = { id: "pa_1", status: "pending" };
+
+/** Never answers, and fails like fetch does once the request is aborted. */
+const stalled: typeof fetch = (_input, init) =>
+  new Promise((_resolve, reject) => {
+    const signal = init?.signal;
+    if (signal?.aborted) reject(signal.reason);
+    signal?.addEventListener("abort", () => reject(signal.reason));
+  });
+
+/** Sends the headers, then neither the body nor an end. */
+const stalledBody: typeof fetch = async (_input, init) => {
+  init?.signal?.throwIfAborted();
+  return new Response(
+    new ReadableStream({
+      start: (controller) =>
+        init?.signal?.addEventListener("abort", () =>
+          controller.error(init.signal?.reason),
+        ),
+    }),
+  );
+};
+
+const answer: typeof fetch = async () => new Response(JSON.stringify(PENDING));
+
+/** A client whose requests are answered by `steps` in turn, the last one repeating. */
+function clientOf(...steps: Array<typeof fetch>): HostedCheckoutClient {
+  let calls = 0;
+  return new HostedCheckoutClient({
+    serverUrl: "https://server.test",
+    headers: () => ({}),
+    channel: "web",
+    storeId: "stripe",
+    openUrl: () => {},
+    fetch: (input, init) =>
+      steps[Math.min(calls++, steps.length - 1)]!(input, init),
+  });
+}
+
 describe("waitForAttempt with a server that stops answering", () => {
-  const PENDING = { id: "pa_1", status: "pending" };
-
-  /** Never answers, and fails like fetch does once the request is aborted. */
-  const stalled: typeof fetch = (_input, init) =>
-    new Promise((_resolve, reject) => {
-      const signal = init?.signal;
-      if (signal?.aborted) reject(signal.reason);
-      signal?.addEventListener("abort", () => reject(signal.reason));
-    });
-
-  /** Sends the headers, then neither the body nor an end. */
-  const stalledBody: typeof fetch = async (_input, init) => {
-    init?.signal?.throwIfAborted();
-    return new Response(
-      new ReadableStream({
-        start: (controller) =>
-          init?.signal?.addEventListener("abort", () =>
-            controller.error(init.signal?.reason),
-          ),
-      }),
-    );
-  };
-
-  const answer: typeof fetch = async () =>
-    new Response(JSON.stringify(PENDING));
-
-  /** A client whose requests are answered by `steps` in turn, the last one repeating. */
-  function clientOf(...steps: Array<typeof fetch>): HostedCheckoutClient {
-    let calls = 0;
-    return new HostedCheckoutClient({
-      serverUrl: "http://server.test",
-      headers: () => ({}),
-      channel: "web",
-      storeId: "stripe",
-      openUrl: () => {},
-      fetch: (input, init) =>
-        steps[Math.min(calls++, steps.length - 1)]!(input, init),
-    });
-  }
-
   it.each([
     ["request", stalled],
     ["body", stalledBody],
@@ -118,6 +117,53 @@ describe("waitForAttempt with a server that stops answering", () => {
     ).rejects.toMatchObject({ code: "network-error" });
   });
 
+  it("ends a wait whose session headers never arrive, keeping the latest attempt", async () => {
+    let stuck = false;
+    const sent = vi.fn(answer);
+    const client = new HostedCheckoutClient({
+      serverUrl: "https://server.test",
+      headers: () => (stuck ? new Promise(() => {}) : {}),
+      channel: "web",
+      storeId: "stripe",
+      openUrl: () => {},
+      fetch: sent,
+    });
+    await expect(
+      client.waitForAttempt("pa_1", {
+        initialDelayMs: 1,
+        timeoutMs: 50,
+        onUpdate: () => (stuck = true),
+      }),
+    ).resolves.toEqual(PENDING);
+    expect(sent).toHaveBeenCalledTimes(1);
+    await expect(
+      client.waitForAttempt("pa_1", { timeoutMs: 20 }),
+    ).rejects.toMatchObject({ code: "network-error" });
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not read the session headers for a buyer who already left", async () => {
+    const headers = vi.fn(() => ({}));
+    const client = new HostedCheckoutClient({
+      serverUrl: "https://server.test",
+      headers,
+      channel: "web",
+      storeId: "stripe",
+      openUrl: () => {},
+      fetch: answer,
+    });
+    await expect(
+      client.getAttempt("pa_1", { signal: AbortSignal.abort() }),
+    ).rejects.toMatchObject({ code: "network-error" });
+    expect(headers).not.toHaveBeenCalled();
+  });
+
+  it("does not wait at all on an aborted signal", async () => {
+    const started = Date.now();
+    await new Wake().wait(10_000, AbortSignal.abort());
+    expect(Date.now() - started).toBeLessThan(1_000);
+  });
+
   it("waits with a timeout longer than a timer can hold", async () => {
     const succeeded: typeof fetch = async () =>
       new Response(JSON.stringify({ ...PENDING, status: "succeeded" }));
@@ -136,6 +182,61 @@ describe("waitForAttempt with a server that stops answering", () => {
         "pa_1",
       ),
     ).resolves.toEqual(failed);
+  });
+});
+
+describe("a request to a server that stops answering", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ["request", stalled],
+    ["body", stalledBody],
+  ])("ends a stalled %s after three minutes", async (_part, stall) => {
+    vi.useFakeTimers();
+    const client = clientOf(stall);
+    const ended = Promise.all(
+      [
+        client.requestPurchase("p"),
+        client.cancelAttempt("pa_1"),
+        client.finishTransaction({ purchase: { id: "pa_1" } }),
+        client.changeSubscription("p"),
+      ].map((request) => request.catch((error: unknown) => error)),
+    );
+    const settled = vi.fn();
+    void ended.then(settled);
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    expect(settled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(settled).toHaveBeenCalled();
+    for (const error of await ended)
+      expect(error).toMatchObject({
+        code: "network-error",
+        message: expect.stringContaining("did not answer in time"),
+      });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("gives a sandbox renewal the ten minutes the server may take", async () => {
+    vi.useFakeTimers();
+    const renewed = clientOf(
+      () =>
+        new Promise((resolve) =>
+          setTimeout(
+            () => resolve(new Response(JSON.stringify({ subscription: null }))),
+            10 * 60_000,
+          ),
+        ),
+    ).renewNow();
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    await expect(renewed).resolves.toEqual({ subscription: null });
+
+    const stuck = clientOf(stalled)
+      .renewNow()
+      .catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(12 * 60_000);
+    expect(await stuck).toMatchObject({ code: "network-error" });
   });
 });
 

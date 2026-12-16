@@ -139,7 +139,7 @@ const app = new CheckoutServer({
   }),
   // Name the account from your own session; null refuses the request.
   authenticate: (headers) => accountFromSession(headers.authorization),
-  // A failed hook runs again, so key your records by purchase.id.
+  // One-time purchases only. A failed hook runs again, so key your records by purchase.id.
   onPurchaseRevoked: (purchase) => takeBack(purchase), // refund or dispute
   onPurchaseRestored: (purchase) => giveBack(purchase), // dispute won
 });
@@ -243,7 +243,13 @@ const attempt = await client.requestPurchase('premium_monthly', { returnUrl });
 const settled = await client.waitForAttempt(attempt.id, {
   wake,
   timeoutMs: 30 * 60_000,
-});`;
+});
+
+if (settled.status === 'succeeded') {
+  // Deliver and finish the purchase, as on the web.
+} else if (settled.status === 'pending' || settled.status === 'processing') {
+  // Not final when the time ran out: keep attempt.id and wait again later.
+}`;
 
 const SUBSCRIPTION_EXAMPLE = `const [subscription] = await client.getActiveSubscriptions();
 subscription?.expirationDateWeb; // paid through, in Unix milliseconds
@@ -402,6 +408,13 @@ export default function WebDesktop() {
             the provider deliver the event again. Make both idempotent.
           </li>
           <li>
+            Both hooks cover one-time purchases only. A subscription that ends,
+            or whose payment is refunded or disputed, calls neither: read{' '}
+            <code>getActiveSubscriptions</code> when the app starts and before
+            you grant access, and turn access off when the plan is no longer
+            listed.
+          </li>
+          <li>
             For Paddle, use <code>PaddleCheckoutProvider</code> and serve its
             checkout page. The{' '}
             <a href={`${REPO}/web#capabilities-by-channel`}>package README</a>{' '}
@@ -456,6 +469,12 @@ export default function WebDesktop() {
           only serves a web page should leave it off.
         </p>
         <CodeBlock language="typescript" children={DESKTOP_EXAMPLE} />
+        <p>
+          <code>waitForAttempt</code> returns the last status it read when the
+          time runs out, which may not be final. Deliver only on{' '}
+          <code>succeeded</code>; for a status that can still change, call{' '}
+          <code>waitForAttempt</code> again with the same id.
+        </p>
         <p>
           The repository has a Tauri example app for{' '}
           <a href={`${REPO}/win`}>Windows</a> and for{' '}

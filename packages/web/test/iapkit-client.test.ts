@@ -5,6 +5,7 @@ import {
   defaultMethod,
   isMissingCommand,
   loadIapkitConfig,
+  microsoftServiceTickets,
   saveMethod,
   savedMethod,
   verifyWithIapkit,
@@ -247,6 +248,36 @@ describe("verification methods", () => {
     vi.stubGlobal("localStorage", { getItem: denied, setItem: denied });
     expect(() => saveMethod("ignore")).not.toThrow();
     expect(savedMethod({ apiKey: PK })).toBe("iapkit");
+  });
+});
+
+describe("microsoftServiceTickets", () => {
+  const tickets = { collectionsTicket: "c", purchaseTicket: "p" };
+
+  it("asks the picked IAPKit, and follows no redirect", async () => {
+    const fetchMock = iapkitAnswers(tickets);
+    const config = { apiKey: PK, baseUrl: "http://localhost:3000/" };
+    await expect(
+      microsoftServiceTickets("iapkit-localhost", config),
+    ).resolves.toEqual(tickets);
+    await microsoftServiceTickets("iapkit", config);
+    expect(
+      fetchMock.mock.calls.map(([url, init]) => [url, init?.redirect]),
+    ).toEqual([
+      ["http://localhost:3000/v1/microsoft/service-tickets", "error"],
+      ["https://kit.openiap.dev/v1/microsoft/service-tickets", "error"],
+    ]);
+  });
+
+  it("sends the key to no plain-http host but a loopback one", async () => {
+    const fetchMock = iapkitAnswers(tickets);
+    await expect(
+      microsoftServiceTickets("iapkit-localhost", {
+        apiKey: PK,
+        baseUrl: "http://kit.example",
+      }),
+    ).rejects.toMatchObject({ code: "developer-error" });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
