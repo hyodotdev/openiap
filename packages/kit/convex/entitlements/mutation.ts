@@ -32,6 +32,8 @@ function assertIdentifier(identifier: string): void {
       "entitlement must be 1 to 64 letters, digits, dots, dashes or underscores, starting with a letter or digit",
     );
   }
+  // /v2/entitlements/grants is the grants route, so no entitlement takes it.
+  if (identifier === "grants") invalidInput("grants is a reserved name");
 }
 
 export const setEntitlementGroup = mutation({
@@ -198,13 +200,15 @@ export const grantEntitlement = mutation({
       }
     }
     const active = await activeGrants(ctx, project._id, args.userId, now);
-    // A retried request returns the grant it already made, so revoking that
-    // one id withdraws the access.
-    const same = active.find(
-      (grant) =>
-        grant.entitlement === args.entitlement &&
-        grant.expiresAt === args.expiresAt,
-    );
+    // Without a request id, a retry is the same entitlement and expiry; with
+    // one, each id is its own grant so a later retry still finds it.
+    const same =
+      args.requestId === undefined &&
+      active.find(
+        (grant) =>
+          grant.entitlement === args.entitlement &&
+          grant.expiresAt === args.expiresAt,
+      );
     if (same) return shapeGrant(same, now);
     if (active.length >= MAX_ACTIVE_GRANTS_PER_USER) {
       invalidInput(

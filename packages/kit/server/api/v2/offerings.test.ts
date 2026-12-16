@@ -102,6 +102,7 @@ describe("offering routes", () => {
   it("answers each field error, success and failure path", async () => {
     for (const body of [
       { packages: ["monthly"] },
+      { packages: [{ identifier: "m", ios: "p", price: 1 }] },
       { packages: [{ identifier: "m" }], description: 1 },
       { packages: [{ identifier: "m" }], current: "yes" },
     ]) {

@@ -703,9 +703,10 @@ export default function ApiReferencePage() {
                 Lists one user&apos;s promotional grants (<code>?userId=</code>
                 ): <code>active</code> holds every grant giving access now and{" "}
                 <code>grants</code> the history, paged by <code>cursor</code>.
-                Also gives one (a retry with the same <code>requestId</code>, or
-                the same entitlement and expiry, returns the same grant) or
-                revokes one. A user holds at most 50 active grants.
+                Also gives one (a retry with the same <code>requestId</code>
+                returns the same grant; without one, the same entitlement and
+                expiry does) or revokes one. A user holds at most 50 active
+                grants.
               </td>
             </tr>
             <tr>

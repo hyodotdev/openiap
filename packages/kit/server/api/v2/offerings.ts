@@ -12,10 +12,6 @@ import {
   sourceRateLimitMiddleware,
 } from "../v1/rate-limit";
 import {
-  JsonBodyTooLargeError,
-  readJsonBodyWithLimit,
-} from "../v1/request-body";
-import {
   entitlementRemovedResponseSchemaV2,
   offeringSchema,
 } from "./route-schemas";
@@ -41,11 +37,14 @@ offerings.use(
 
 type OfferingPackage = { identifier: string; ios?: string; android?: string };
 
+const PACKAGE_KEYS = ["identifier", "ios", "android"];
+
 function isPackage(value: unknown): value is OfferingPackage {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const pkg = value as Record<string, unknown>;
   return (
     typeof pkg.identifier === "string" &&
+    Object.keys(pkg).every((key) => PACKAGE_KEYS.includes(key)) &&
     ["ios", "android"].every(
       (key) => pkg[key] === undefined || typeof pkg[key] === "string",
     )

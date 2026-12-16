@@ -105,6 +105,7 @@ describe("entitlement groups", () => {
   it("rejects bad identifiers and product lists", async () => {
     for (const args of [
       { identifier: "../pro", productIds: ["a"] },
+      { identifier: "grants", productIds: ["a"] },
       { identifier: "pro", productIds: [] },
       { identifier: "pro", productIds: ["  "] },
     ]) {
@@ -294,6 +295,25 @@ describe("promotional grants", () => {
     const again = await run(grant, { ...args, requestId: "ticket-43" });
     expect(again).toMatchObject({ active: true });
     expect(again.id).not.toBe(first.id);
+  });
+
+  it("keeps each request id once a matching grant exists", async () => {
+    await run(setGroup, { ...project, identifier: "pro", productIds: ["p"] });
+    const args = {
+      ...project,
+      userId: "u1",
+      entitlement: "pro",
+      expiresAt: Date.now() + DAY,
+    };
+    const a = await run(grant, { ...args, requestId: "ticket-a" });
+    const b = await run(grant, { ...args, requestId: "ticket-b" });
+    expect(b.id).not.toBe(a.id);
+    await run(revoke, { ...project, grantId: a.id });
+    await run(revoke, { ...project, grantId: b.id });
+    // A late retry of either ticket does not grant access again.
+    await expect(
+      run(grant, { ...args, requestId: "ticket-b" }),
+    ).resolves.toMatchObject({ id: b.id, active: false });
   });
 
   it("refuses a grant for a user whose erasure was requested", async () => {
