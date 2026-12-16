@@ -29,6 +29,14 @@ crons.cron(
   {},
 );
 
+// ECB publishes around 16:00 CET on working days.
+crons.daily(
+  "refresh USD reference rates",
+  { hourUTC: 16, minuteUTC: 30 },
+  internal.fx.rates.refreshUsdRates,
+  {},
+);
+
 crons.monthly(
   "reset monthly request counts",
   {

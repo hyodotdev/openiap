@@ -1,3 +1,4 @@
+import { CONSENT_V2_TOOLS } from "../src/operations";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { MANAGE_PRODUCT_DISABLE_MESSAGE } from "../src/mcp";
@@ -531,7 +532,10 @@ describe("OAuth connectors on the hosted MCP", () => {
 
   // Each token is its own grant unless it names one, as a refreshed token does.
   function createOauthHandler(
-    grants: Record<string, { readOnly: boolean; grant?: string } | undefined>,
+    grants: Record<
+      string,
+      { readOnly: boolean; grant?: string; legacyConsent?: boolean } | undefined
+    >,
   ) {
     const authenticate = vi.fn(async (accessToken: string) => {
       const grant = grants[accessToken];
@@ -540,6 +544,7 @@ describe("OAuth connectors on the hosted MCP", () => {
             apiKey: `${GRANT_KEY}_${grant.grant ?? accessToken}`,
             owner: "projects_1",
             readOnly: grant.readOnly,
+            legacyConsent: grant.legacyConsent,
           }
         : null;
     });
@@ -655,6 +660,18 @@ describe("OAuth connectors on the hosted MCP", () => {
     expect(names).not.toContain("iapkit_sync_products");
   });
 
+  it("keeps tools a connector's approval predates out of its session", async () => {
+    const { handler } = createOauthHandler({
+      [WRITER]: { readOnly: false, legacyConsent: true },
+    });
+    const sessionId = await open(handler, WRITER);
+    const names = await toolNames(handler, sessionId, WRITER);
+    expect(names).toContain("iapkit_list_products");
+    for (const name of CONSENT_V2_TOOLS) {
+      expect(names).not.toContain(`iapkit_${name}`);
+    }
+  });
+
   // Kit's readOnlyGrantGuard lets a read-only credential make only these.
   it("sends a read-only grant's calls as /v1 or /v2 GETs only", async () => {
     const calls: string[] = [];
@@ -679,9 +696,10 @@ describe("OAuth connectors on the hosted MCP", () => {
       get_client_payload_history: { productId: "p", platform: "IOS" },
       sync_status: { jobId: "j" },
       user_timeline: { userId: "u1" },
+      list_grants: { userId: "u1" },
     };
     const names = await toolNames(handler, sessionId, READER);
-    expect(names).toHaveLength(16);
+    expect(names).toHaveLength(19);
     for (const name of names) {
       const response = await handler(
         mcpRequest(

@@ -85,6 +85,10 @@ interface ReleaseChange extends ReleaseMetadata {
   description: React.ReactNode;
 }
 
+const IAPKIT_ENTITLEMENTS_CLI_RELEASES: readonly ReleaseMetadata[] = [
+  { name: '@hyodotdev/openiap', version: '0.6.0', tag: 'openiap-0.6.0' },
+];
+
 const IAPKIT_CLI_RELEASES: readonly ReleaseMetadata[] = [
   { name: '@hyodotdev/openiap', version: '0.3.0', tag: 'openiap-0.3.0' },
 ];
@@ -1005,6 +1009,58 @@ function Releases() {
   }
 
   const allNotes: Note[] = [
+    {
+      id: 'iapkit-entitlements-cli-2026-12-16',
+      date: new Date('2026-12-16'),
+      element: (
+        <div key="iapkit-entitlements-cli-2026-12-16" style={noteCardStyle}>
+          {IAPKIT_ENTITLEMENTS_CLI_RELEASES.map((release) => (
+            <span key={release.tag} id={release.tag} aria-hidden="true" />
+          ))}
+          <AnchorLink id="iapkit-entitlements-cli-2026-12-16" level="h4">
+            December 16, 2026 - Entitlements, promotional grants and offerings
+            in the CLI
+          </AnchorLink>
+          <p>
+            OpenIAP CLI 0.6.0 adds <code>openiap kit entitlements</code> to name
+            access, such as <code>pro</code>, and list the subscription products
+            that unlock it; <code>openiap kit grants</code> to give one user an
+            entitlement until a chosen date without a purchase; and{' '}
+            <code>openiap kit offerings</code> to save the package lists apps
+            read from <code>GET /v1/offerings</code>.{' '}
+            <code>openiap kit subscriptions entitlements</code> now reports the
+            entitlements a user holds and their active grants.
+          </p>
+          <CodeBlock language="bash">{`npx --yes @hyodotdev/openiap kit entitlements set --project PROJECT_ID \\
+  --identifier pro --product-ids '["pro.monthly","pro.yearly"]' --json
+npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
+  --user-id user-42 --entitlement pro --expires-at 1798761600000 --json`}</CodeBlock>
+          <p>
+            The commands need the matching IAPKit server update. See the{' '}
+            <a href="https://kit.openiap.dev/docs/api#entitlements-and-grants">
+              IAPKit API reference
+            </a>{' '}
+            for limits and the{' '}
+            <a href="https://kit.openiap.dev/docs/release-notes#week-2026-12-14">
+              IAPKit weekly history
+            </a>{' '}
+            for the server changes.
+          </p>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
+          <ul>
+            {IAPKIT_ENTITLEMENTS_CLI_RELEASES.map((release) => (
+              <li key={release.tag}>
+                <a
+                  href={`https://github.com/hyodotdev/openiap/releases/tag/${release.tag}`}
+                >
+                  {getReleaseLabel(release)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ),
+    },
     {
       id: 'expo-purchase-settle-2026-12-10',
       date: new Date('2026-12-10'),

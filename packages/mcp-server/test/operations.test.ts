@@ -27,7 +27,12 @@ async function connect(
       headers: { "content-type": "application/json" },
     });
   });
-  const server = createIapKitMcpServer({ kitBaseUrl: "https://kit.test" });
+  // View tools take no apiKey argument; they run as the operator's key.
+  vi.stubEnv("IAPKIT_API_KEY", SECRET);
+  const server = createIapKitMcpServer({
+    kitBaseUrl: "https://kit.test",
+    allowEnvApiKey: true,
+  });
   const client = new Client({ name: "test", version: "1" });
   const [serverTransport, clientTransport] =
     InMemoryTransport.createLinkedPair();
@@ -50,6 +55,7 @@ function payload(result: Awaited<ReturnType<Client["callTool"]>>): unknown {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe("operations tools", () => {
@@ -128,6 +134,107 @@ describe("operations tools", () => {
           auth: `Bearer ${SECRET}`,
         },
       ]);
+    } finally {
+      await close();
+    }
+  });
+
+  it("calls the entitlement and grant routes", async () => {
+    const { client, calls, close } = await connect();
+    const call = (name: string, args: Record<string, unknown>) =>
+      client.callTool({ name, arguments: { apiKey: SECRET, ...args } });
+    try {
+      await call("iapkit_list_entitlements", {});
+      await call("iapkit_set_entitlement", {
+        identifier: "pro",
+        productIds: ["pro.monthly", "pro.yearly"],
+      });
+      await call("iapkit_remove_entitlement", { identifier: "pro" });
+      await call("iapkit_list_grants", { userId: "user a" });
+      await call("iapkit_grant_entitlement", {
+        userId: "user a",
+        entitlement: "pro",
+        expiresAt: "2027-01-01T00:00:00Z",
+        reason: "support credit",
+      });
+      await call("iapkit_revoke_grant", { grantId: "promotionalGrants/1" });
+      const auth = `Bearer ${SECRET}`;
+      expect(calls).toEqual([
+        { method: "GET", path: "/v2/entitlements", auth },
+        {
+          method: "PUT",
+          path: "/v2/entitlements/pro",
+          body: JSON.stringify({ productIds: ["pro.monthly", "pro.yearly"] }),
+          auth,
+        },
+        { method: "DELETE", path: "/v2/entitlements/pro", auth },
+        {
+          method: "GET",
+          path: "/v2/entitlements/grants?userId=user+a",
+          auth,
+        },
+        {
+          method: "POST",
+          path: "/v2/entitlements/grants",
+          body: JSON.stringify({
+            userId: "user a",
+            entitlement: "pro",
+            expiresAt: Date.parse("2027-01-01T00:00:00Z"),
+            reason: "support credit",
+          }),
+          auth,
+        },
+        {
+          method: "DELETE",
+          path: "/v2/entitlements/grants/promotionalGrants%2F1",
+          auth,
+        },
+      ]);
+    } finally {
+      await close();
+    }
+  });
+
+  it("calls the offering routes", async () => {
+    const { client, calls, close } = await connect();
+    const call = (name: string, args: Record<string, unknown>) =>
+      client.callTool({ name, arguments: { apiKey: SECRET, ...args } });
+    try {
+      await call("iapkit_list_offerings", {});
+      await call("iapkit_set_offering", {
+        identifier: "default",
+        packages: [{ identifier: "monthly", ios: "pro.monthly" }],
+        current: true,
+      });
+      await call("iapkit_remove_offering", { identifier: "default" });
+      const auth = `Bearer ${SECRET}`;
+      expect(calls).toEqual([
+        { method: "GET", path: "/v1/offerings", auth },
+        {
+          method: "PUT",
+          path: "/v2/offerings/default",
+          body: JSON.stringify({
+            packages: [{ identifier: "monthly", ios: "pro.monthly" }],
+            current: true,
+          }),
+          auth,
+        },
+        { method: "DELETE", path: "/v2/offerings/default", auth },
+      ]);
+    } finally {
+      await close();
+    }
+  });
+
+  it("rejects a blank entitlement identifier before calling kit", async () => {
+    const { client, calls, close } = await connect();
+    try {
+      const result = await client.callTool({
+        name: "iapkit_set_entitlement",
+        arguments: { apiKey: SECRET, identifier: " ", productIds: ["p"] },
+      });
+      expect(result.isError).toBe(true);
+      expect(calls).toEqual([]);
     } finally {
       await close();
     }

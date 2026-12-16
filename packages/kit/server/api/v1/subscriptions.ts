@@ -283,6 +283,14 @@ async function handleRevenueMetrics(c: Context, apiKey: string) {
   ) {
     return invalidInput(c, "environment must be production or sandbox");
   }
+  const usdRatesParam = c.req.query("usdRates");
+  if (
+    usdRatesParam !== undefined &&
+    usdRatesParam !== "true" &&
+    usdRatesParam !== "false"
+  ) {
+    return invalidInput(c, "usdRates must be true or false");
+  }
   const cohortsParam = c.req.query("cohorts");
   if (
     cohortsParam !== undefined &&
@@ -303,6 +311,7 @@ async function handleRevenueMetrics(c: Context, apiKey: string) {
           ? { environment: "Sandbox" as const }
           : {}),
         ...(cohortsParam === "true" ? { includeCohorts: true } : {}),
+        ...(usdRatesParam === "true" ? { includeUsdRates: true } : {}),
       },
     );
     return c.json(result);

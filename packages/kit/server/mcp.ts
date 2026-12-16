@@ -42,6 +42,9 @@ export const handleIapKitMcpRequest = createIapKitWebMcpHandler({
             apiKey,
             owner: grant.projectId,
             readOnly: grant.scope === "read",
+            // Approved before the consent page named entitlements, grants
+            // and offerings, so those tools stay off until reconnecting.
+            legacyConsent: grant.consentVersion < 2,
           }
         : null;
     },

@@ -222,19 +222,29 @@ describe("account-read authorization", () => {
           const expected: Record<string, unknown> = {};
           const q: Record<string, (field: string, value: unknown) => unknown> =
             {};
+          const above: Record<string, number> = {};
           q.eq = (field, value) => {
             expected[field] = value;
             return q;
           };
+          q.gt = (field, value) => {
+            above[field] = value as number;
+            return q;
+          };
           capture(q);
           const matches = () =>
-            rows.filter((row) =>
-              Object.entries(expected).every(
-                ([field, value]) => row[field] === value,
-              ),
+            rows.filter(
+              (row) =>
+                Object.entries(expected).every(
+                  ([field, value]) => row[field] === value,
+                ) &&
+                Object.entries(above).every(
+                  ([field, value]) => (row[field] as number) > value,
+                ),
             );
           return {
             first: async () => matches()[0] ?? null,
+            take: async (limit: number) => matches().slice(0, limit),
             order: () => ({
               take: async (limit: number) => matches().slice(0, limit),
             }),

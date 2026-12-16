@@ -14,6 +14,7 @@ import {
 } from "./auth.js";
 import { normalizeKitBaseUrl } from "./kit-client.js";
 import { createIapKitMcpServer } from "./mcp.js";
+import { CONSENT_V2_TOOLS } from "./operations.js";
 import {
   buildSessionId,
   currentMachineId,
@@ -46,6 +47,8 @@ interface OauthGrant {
   /** Tenant whose share of sessions it uses. */
   owner: string;
   readOnly: boolean;
+  /** Approved before the consent page named entitlements, grants and offerings. */
+  legacyConsent?: boolean;
 }
 
 export interface IapKitWebMcpHandlerOptions {
@@ -310,6 +313,7 @@ async function handlePost(
     kitBaseUrl,
     readOnly: grant?.readOnly,
     sessionKeyOnly: grant !== undefined,
+    omitTools: grant?.legacyConsent ? CONSENT_V2_TOOLS : undefined,
   });
   try {
     await server.connect(transport);

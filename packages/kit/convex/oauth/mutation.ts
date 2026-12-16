@@ -11,6 +11,7 @@ import {
   oauthResource,
   oauthScopeValidator,
   scopeString,
+  OAUTH_CONSENT_VERSION,
 } from "./clients";
 import {
   ACCESS_TTL_MS,
@@ -186,6 +187,7 @@ export const exchange = mutation({
       clientId: row.clientId,
       clientName: row.clientName,
       scope: row.scope,
+      consentVersion: OAUTH_CONSENT_VERSION,
       createdAt: now,
       lastUsedAt: now,
       ...tokens.stored,

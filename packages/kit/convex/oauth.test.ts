@@ -490,7 +490,11 @@ describe("OAuth connectors", () => {
         projectId: f.projectId,
       }))![0].lastUsedAt;
     const connectedAt = await lastUsedAt();
-    expect(await authenticate()).toMatchObject({ recordUse: false });
+    // A new connection approved the current consent text.
+    expect(await authenticate()).toMatchObject({
+      recordUse: false,
+      consentVersion: 2,
+    });
     vi.advanceTimersByTime(60 * 1000);
     await f.t.mutation(api.oauth.mutation.markUsed, {
       server: await proof(),
