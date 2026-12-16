@@ -393,7 +393,8 @@ export default function WebDesktop() {
           <li>
             <code>fileLedgerStore</code> writes one JSON file and suits one
             server process. Several instances need a <code>LedgerStore</code>{' '}
-            with its own locking.
+            with its own locking. On Windows a power loss may bring back the
+            previous file; use a database where that must not happen.
           </li>
           <li>
             <code>onPurchaseRevoked</code> and <code>onPurchaseRestored</code>{' '}

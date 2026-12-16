@@ -116,11 +116,11 @@ export const PROCESSING_LIMIT_MS = 7 * 24 * 60 * 60 * 1000;
 /** Where the ledger is kept. One server process owns it; several instances need a store with its own locking. */
 export interface LedgerStore {
   load(): Partial<LedgerState>;
-  /** Called after every change; must be durable before it returns. */
+  /** Called after every change; the next `load` must see all of it, also after the process crashes. Whether it survives a power loss is for each store to say. */
   save(state: LedgerState): void;
 }
 
-/** `ledger.json` in a directory, replaced atomically on every change. On Windows a power loss may bring back the previous file, whole: use a database where that must not happen. */
+/** `ledger.json` in a directory, replaced atomically on every change. It survives a power loss except on Windows, where the previous file may come back, whole: use a database where that must not happen. */
 export function fileLedgerStore(dataDir: string): LedgerStore {
   mkdirSync(dataDir, { recursive: true });
   const file = path.join(dataDir, "ledger.json");
