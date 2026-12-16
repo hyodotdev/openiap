@@ -186,6 +186,8 @@ const schema = defineSchema({
     clientId: v.string(),
     clientName: v.string(),
     scope: oauthScopeValidator,
+    // The consent text the user approved; unset means version 1.
+    consentVersion: v.optional(v.number()),
     accessTokenHash: v.string(),
     accessExpiresAt: v.number(),
     // Named in every refresh token the grant issues.
@@ -925,6 +927,64 @@ const schema = defineSchema({
       "projectId",
       "state",
       "productId",
+    ]),
+
+  // Named access a project defines over its products. A user holds it while
+  // any listed product is active, or while a promotional grant covers it.
+  entitlementGroups: defineTable({
+    projectId: v.id("projects"),
+    identifier: v.string(),
+    productIds: v.array(v.string()),
+    description: v.optional(v.string()),
+    updatedAt: v.number(),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_project_and_identifier", ["projectId", "identifier"]),
+
+  // ECB reference rates re-based on USD, one row per publication day.
+  fxRates: defineTable({
+    asOf: v.string(),
+    perUsd: v.record(v.string(), v.number()),
+  }).index("by_as_of", ["asOf"]),
+
+  // Named product lists an app shows, such as a paywall's monthly and annual
+  // packages. One row per project may be current: the default apps read.
+  offerings: defineTable({
+    projectId: v.id("projects"),
+    identifier: v.string(),
+    description: v.optional(v.string()),
+    packages: v.array(
+      v.object({
+        identifier: v.string(),
+        ios: v.optional(v.string()),
+        android: v.optional(v.string()),
+      }),
+    ),
+    current: v.boolean(),
+    updatedAt: v.number(),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_project_and_identifier", ["projectId", "identifier"]),
+
+  // Access an operator gave a user without a purchase, until expiresAt.
+  promotionalGrants: defineTable({
+    projectId: v.id("projects"),
+    userId: v.string(),
+    entitlement: v.string(),
+    expiresAt: v.number(),
+    reason: v.optional(v.string()),
+    // The caller's id for this grant request, so a retry finds it.
+    requestId: v.optional(v.string()),
+    createdAt: v.number(),
+    revokedAt: v.optional(v.number()),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_project_and_request", ["projectId", "requestId"])
+    .index("by_project_and_user", ["projectId", "userId"])
+    .index("by_project_and_user_and_expires", [
+      "projectId",
+      "userId",
+      "expiresAt",
     ]),
 
   // Google replacement tokens form a successor chain. Keeping the chain

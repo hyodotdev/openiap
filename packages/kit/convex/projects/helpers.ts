@@ -334,15 +334,18 @@ export async function deleteProjectWithData(
     return false;
   }
 
-  const externalTables = [
+  const byProjectTables = [
     "externalCheckoutJobs",
     "externalCheckoutRefunds",
     "externalCheckoutPayments",
     "externalCheckoutKeys",
     "externalCheckouts",
     "externalPurchaseTokens",
+    "promotionalGrants",
+    "entitlementGroups",
+    "offerings",
   ] as const;
-  for (const table of externalTables) {
+  for (const table of byProjectTables) {
     const rows = await ctx.db
       .query(table)
       .withIndex("by_project", (q) => q.eq("projectId", projectId))

@@ -427,6 +427,51 @@ export default function ApiReferencePage() {
         parameter preserves legacy mixed reads. Choose test access from your
         authenticated account policy, including approved App Review accounts.
       </p>
+      <h3 id="entitlements-and-grants" className="mt-8 text-xl font-semibold">
+        Entitlements and promotional grants
+      </h3>
+      <p>
+        An entitlement names access, such as <code>pro</code>, and lists the
+        products that unlock it, so an app asks one question instead of tracking
+        product ids. A user holds it while a subscription to any listed product
+        is active; one-time purchases do not count yet. Define one with{" "}
+        <code>PUT /v2/entitlements/pro</code> and the body{" "}
+        <code>{`{ "productIds": ["pro.monthly", "pro.yearly"] }`}</code>. The
+        entitlements read then adds <code>entitlements</code>, the identifiers
+        the user holds, and <code>grants</code>, their active promotional
+        grants.
+      </p>
+      <p>
+        A promotional grant gives one user a defined entitlement without a
+        purchase until <code>expiresAt</code>, for a support credit, a tester,
+        or access you owe after a store outage.{" "}
+        <code>POST /v2/entitlements/grants</code> takes <code>userId</code>,{" "}
+        <code>entitlement</code>, <code>expiresAt</code> (epoch milliseconds, at
+        most 100 years ahead) and an optional <code>reason</code>. Pass a{" "}
+        <code>requestId</code> of your own and reuse it when retrying: a retry
+        returns the grant already made, even one revoked since, instead of
+        giving access again. Revoking a grant ends its access at once. Grants
+        apply in every <code>environment</code> scope, send no webhook, stay out
+        of the Commerce Protocol endpoint and revenue analytics, and are deleted
+        by user erasure. The CLI (<code>openiap kit entitlements</code>,{" "}
+        <code>openiap kit grants</code>) and the MCP tools do the same.
+      </p>
+      <h3 id="offerings" className="mt-8 text-xl font-semibold">
+        Offerings
+      </h3>
+      <p>
+        An offering is a named list of packages an app shows, such as a
+        paywall&apos;s <code>monthly</code> and <code>annual</code>, and each
+        package names the iOS and Android product to sell. The app reads{" "}
+        <code>GET /v1/offerings</code> with the publishable key it ships and
+        shows <code>current</code>, so you can change what it sells without a
+        release. Save one with <code>PUT /v2/offerings/default</code> and{" "}
+        <code>{`{ "packages": [{ "identifier": "monthly", "ios": "pro.monthly", "android": "pro_monthly" }], "current": true }`}</code>
+        . The first offering is current; current moves only when you choose
+        another, so an app always has one to show while any exist. IAPKit stores
+        the list only: which offering a user sees, and the paywall itself, stay
+        in your app.
+      </p>
       <Callout
         kind="warning"
         title="Backend-protected content stays server-authoritative"
@@ -614,7 +659,54 @@ export default function ApiReferencePage() {
               <td className="px-3 py-2">Secret</td>
               <td className="px-3 py-2">
                 Tokenless entitled product ids for one backend-authenticated
-                user. Already filtered to non-expired rows.
+                user, plus held <code>entitlements</code> and active{" "}
+                <code>grants</code>. Already filtered to non-expired rows.
+              </td>
+            </tr>
+            <tr>
+              <td className="px-3 py-2 font-mono text-xs">GET /v1/offerings</td>
+              <td className="px-3 py-2">Publishable or secret</td>
+              <td className="px-3 py-2">
+                The project&apos;s offerings and the <code>current</code> one.
+              </td>
+            </tr>
+            <tr>
+              <td className="px-3 py-2 font-mono text-xs">
+                PUT · DELETE /v2/offerings/&#123;identifier&#125;
+              </td>
+              <td className="px-3 py-2">Secret</td>
+              <td className="px-3 py-2">
+                Saves or removes an offering: up to 50, each with 1 to 20
+                packages.
+              </td>
+            </tr>
+            <tr>
+              <td className="px-3 py-2 font-mono text-xs">
+                GET /v2/entitlements
+                <br />
+                PUT · DELETE /v2/entitlements/&#123;identifier&#125;
+              </td>
+              <td className="px-3 py-2">Secret</td>
+              <td className="px-3 py-2">
+                Lists, saves or removes the project&apos;s entitlements: up to
+                50, each covering 1 to 100 product ids.
+              </td>
+            </tr>
+            <tr>
+              <td className="px-3 py-2 font-mono text-xs">
+                GET · POST /v2/entitlements/grants
+                <br />
+                DELETE /v2/entitlements/grants/&#123;grantId&#125;
+              </td>
+              <td className="px-3 py-2">Secret</td>
+              <td className="px-3 py-2">
+                Lists one user&apos;s promotional grants (<code>?userId=</code>
+                ): <code>active</code> holds every grant giving access now and{" "}
+                <code>grants</code> the history, paged by <code>cursor</code>.
+                Also gives one (a retry with the same <code>requestId</code>
+                returns the same grant; without one, the same entitlement and
+                expiry does) or revokes one. A user holds at most 50 active
+                grants.
               </td>
             </tr>
             <tr>
@@ -624,8 +716,9 @@ export default function ApiReferencePage() {
               <td className="px-3 py-2">Secret</td>
               <td className="px-3 py-2">
                 Schedules durable removal of an app user id from subscription
-                and commerce-event rows. Poll the returned job id. Your backend
-                must separately erase any event copies it already received.
+                and commerce-event rows and deletes their promotional grants.
+                Poll the returned job id. Your backend must separately erase any
+                event copies it already received.
               </td>
             </tr>
             <tr>

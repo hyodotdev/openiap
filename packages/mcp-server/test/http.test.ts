@@ -273,7 +273,7 @@ describe("remote MCP HTTP server", () => {
       const payload = await callTool<{
         ok: false;
         error: { message: string };
-      }>(baseUrl, sessionId, "iapkit_list_products", {
+      }>(baseUrl, sessionId, "iapkit_view_subscribers", {
         apiKey,
       });
 
@@ -422,18 +422,18 @@ describe("remote MCP HTTP server", () => {
       const refused = await callTool<{ ok: false; error: { message: string } }>(
         baseUrl,
         sessionId,
-        "iapkit_list_products",
+        "iapkit_view_subscribers",
         { baseUrl: attackerUrl },
       );
       expect(refused.error.message).toContain("baseUrl cannot redirect");
       expect(attackerAuth).toEqual([]);
 
       // The configured kit still works, and so does a key the call passes itself.
-      await callTool(baseUrl, sessionId, "iapkit_list_products", {
+      await callTool(baseUrl, sessionId, "iapkit_view_subscribers", {
         baseUrl: process.env.IAPKIT_BASE_URL,
       });
       expect(kitAuth).toEqual([`Bearer ${sessionKey}`]);
-      await callTool(baseUrl, sessionId, "iapkit_list_products", {
+      await callTool(baseUrl, sessionId, "iapkit_view_subscribers", {
         baseUrl: attackerUrl,
         apiKey: "openiap-kit_sk_explicit",
       });
@@ -530,7 +530,7 @@ describe("remote MCP HTTP server", () => {
     process.env.IAPKIT_BASE_URL = await startKitApi((req, res) => {
       expect(req.method).toBe("GET");
       expect(req.url).toBe(
-        "/v1/subscriptions/revenue?fromDay=2026-06-01&toDay=2026-06-04",
+        "/v1/subscriptions/revenue?fromDay=2026-06-01&toDay=2026-06-04&usdRates=true",
       );
       expect(req.headers.authorization).toBe(`Bearer ${apiKey}`);
       res.writeHead(200, { "content-type": "application/json" });
@@ -664,6 +664,7 @@ describe("remote MCP HTTP server", () => {
             dataState: "ready",
             trialSplitFromDay: "2026-05-20",
             pendingLateEvents: 0,
+            usdRates: { asOf: "2026-12-15", perUsd: { USD: 1, EUR: 0.8 } },
           }),
         );
       });
@@ -675,6 +676,8 @@ describe("remote MCP HTTP server", () => {
           totalsByCurrency: Record<string, Record<string, unknown>>;
           totalsByProduct: Record<string, Record<string, unknown>>;
           totalsByPlatform: Record<string, Record<string, unknown>>;
+          daily: unknown[];
+          usdEstimate: unknown;
         }>(baseUrl, sessionId, "iapkit_revenue_analytics", {
           period: "custom",
           fromDay: "2026-05-01",
@@ -733,6 +736,36 @@ describe("remote MCP HTTP server", () => {
             renewals: 4,
             revenueMicros: 25_000_000,
           });
+          // 25 USD plus 5 EUR at 0.8 EUR per USD.
+          expect(payload.usdEstimate).toEqual({
+            revenueMicros: 31_250_000,
+            ratesAsOf: "2026-12-15",
+            unconvertedCurrencies: [],
+          });
+          const day = { newSubs: 2, refunds: 1 };
+          expect(payload.daily).toEqual([
+            {
+              ...day,
+              day: "2026-05-01",
+              currency: "USD",
+              revenueMicros: 5_000_000,
+              renewals: 3,
+            },
+            {
+              ...day,
+              day: "2026-05-01",
+              currency: "EUR",
+              revenueMicros: 5_000_000,
+              renewals: 3,
+            },
+            {
+              ...day,
+              day: "2026-05-20",
+              currency: "USD",
+              revenueMicros: 20_000_000,
+              renewals: 1,
+            },
+          ]);
         }
       } finally {
         if (previousBaseUrl === undefined) delete process.env.IAPKIT_BASE_URL;
@@ -746,7 +779,7 @@ describe("remote MCP HTTP server", () => {
     const previousBaseUrl = process.env.IAPKIT_BASE_URL;
     process.env.IAPKIT_BASE_URL = await startKitApi((req, res) => {
       expect(req.url).toBe(
-        "/v1/subscriptions/revenue?fromDay=2026-06-01&toDay=2026-06-04&environment=sandbox&cohorts=true",
+        "/v1/subscriptions/revenue?fromDay=2026-06-01&toDay=2026-06-04&environment=sandbox&cohorts=true&usdRates=true",
       );
       res.writeHead(200, { "content-type": "application/json" });
       res.end(

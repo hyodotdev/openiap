@@ -231,7 +231,7 @@ describe("kitClient", () => {
 
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
-      "https://kit.example/v1/subscriptions/revenue?fromDay=2026-06-01&toDay=2026-06-04",
+      "https://kit.example/v1/subscriptions/revenue?fromDay=2026-06-01&toDay=2026-06-04&usdRates=true",
       expect.objectContaining({
         headers: expect.objectContaining({
           authorization: "Bearer custom-secret",

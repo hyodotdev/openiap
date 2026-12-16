@@ -9,6 +9,12 @@ export const oauthScopeValidator = v.union(
 export type OauthScope = Infer<typeof oauthScopeValidator>;
 
 /**
+ * Bump when the consent page starts describing new access. A grant approved
+ * under an older text keeps only the tools that text described.
+ */
+export const OAUTH_CONSENT_VERSION = 2;
+
+/**
  * Connectors that may sign users in, pinned to the redirect URI each one's
  * Client ID Metadata Document registers, so a code only ever goes there.
  * ChatGPT's per-app documents register the callback with the same id.

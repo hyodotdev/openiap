@@ -3,7 +3,11 @@
 Model Context Protocol server for IAPKit. It exposes `iapkit_*` tools
 (setup snippets, catalog reads/writes, subscription lists, revenue
 analytics, webhook simulation, store sync jobs) to Codex, Claude Code,
-and any other MCP client.
+and any other MCP client. Each tool takes its read/write hints from the
+`openiap` CLI command it runs (`src/operations.ts`). Five tools also point
+to an [MCP Apps](https://modelcontextprotocol.io/community/seps/1865-mcp-apps-interactive-user-interfaces-for-mcp)
+view (`src/views.ts`) that Claude and ChatGPT render as charts and tables;
+other clients show the same JSON.
 
 The hosted deployment lives at `https://kit.openiap.dev/mcp`. This
 package is what you run for local development and unreleased PR

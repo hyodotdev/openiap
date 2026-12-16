@@ -382,8 +382,17 @@ export default function AnalyticsPage() {
       <p>
         Rows are keyed by currency and never summed across currencies. The
         project&apos;s reporting currency drives the headline totals; other
-        currencies stay visible as separate slices. IAPKit does not convert
-        currencies or reconcile payouts.
+        currencies stay visible as separate slices. IAPKit does not reconcile
+        payouts. For a single figure, <code>/v1/subscriptions/revenue</code>{" "}
+        with <code>usdRates=true</code> adds <code>usdRates</code>, the latest
+        European Central Bank reference rates re-based on USD and refreshed
+        daily, and the MCP <code>iapkit_revenue_analytics</code> tool adds{" "}
+        <code>usdEstimate</code>, the range&apos;s revenue summed in USD. A
+        currency the ECB does not publish is left out and listed in{" "}
+        <code>unconvertedCurrencies</code>, so the sum is then a subtotal. The
+        estimate is <code>null</code> when no revenue currency has a rate, and
+        before the first rates are saved, when <code>usdRates</code> is absent
+        too. It is an estimate at reference rates, not what a store paid out.
       </p>
 
       <h2 className="mt-10 text-2xl font-semibold">Limitations</h2>

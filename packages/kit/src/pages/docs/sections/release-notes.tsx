@@ -26,9 +26,9 @@ const RELEASES: ReleaseEntry[] = [
     id: "week-2026-12-14",
     weekStart: "2026-12-14",
     date: "2026-12-15",
-    pullRequests: [660, 668],
+    pullRequests: [660, 668, 669],
     tagline:
-      "Create and update a whole product catalog from one file, from the CLI or a Claude or ChatGPT chat; the dashboard keeps working on translated pages, and IAPKit's sign-in library gets a security update.",
+      "Create and update a whole product catalog from one file, charts and tables for IAPKit inside Claude and ChatGPT, named entitlements, promotional grants, offerings and a USD revenue estimate, a dashboard fix for translated pages, and a security update for IAPKit's sign-in library.",
     items: [
       {
         kind: "feature",
@@ -37,8 +37,38 @@ const RELEASES: ReleaseEntry[] = [
       },
       {
         kind: "feature",
-        topic: "MCP",
+        topic: "MCP server",
         text: "New iapkit_get_catalog and iapkit_apply_catalog tools read the catalog as one file and plan or apply it from a chat. Applying pushes each store that is set up and has pending changes. The catalog read also returns each product's store status, including App Store Connect review states such as WAITING_FOR_REVIEW, which the dashboard now shows under each product's state. iapkit_get_catalog reads the catalog in pages with nextCursor, so a large catalog stays under the MCP response limit, and GET /v1/products/catalog takes the same limit and cursor parameters.",
+      },
+      {
+        kind: "feature",
+        topic: "MCP server",
+        text: "Claude and ChatGPT now show revenue, user timelines, purchase issues, webhook deliveries and the product catalog as charts and tables under the reply. Their buttons open a timeline, re-sync a purchase, resend a webhook or preview a store sync as a dry run, each through the same tool and approval as the chat. Clients without MCP Apps support get the same data as text.",
+      },
+      {
+        kind: "feature",
+        topic: "MCP server",
+        text: "Revenue analytics adds a daily total per currency for charts.",
+      },
+      {
+        kind: "feature",
+        topic: "Entitlements",
+        text: "A project can name its access, such as pro, and list the subscription products that unlock it. The v2 entitlements read now adds the identifiers a user holds, so an app asks one question instead of tracking product ids. Manage them with /v2/entitlements, openiap kit entitlements, or the MCP tools.",
+      },
+      {
+        kind: "feature",
+        topic: "Entitlements",
+        text: "Promotional grants give one user an entitlement without a purchase until a date you choose, for support credits, testers or access owed after an outage. They appear in the entitlements read, send no webhook, and are deleted by user erasure. A requestId makes retries safe. Claude and ChatGPT connections approved earlier get these tools after reconnecting.",
+      },
+      {
+        kind: "feature",
+        topic: "Offerings",
+        text: "Offerings name the packages an app shows, such as monthly and annual, each with an optional iOS product, an optional Android product, or both. Apps read GET /v1/offerings with their publishable key and show the current one, so what they sell changes without a release.",
+      },
+      {
+        kind: "feature",
+        topic: "Analytics",
+        text: "The revenue read can include the latest European Central Bank reference rates re-based on USD (usdRates=true), and the MCP revenue tool adds a USD estimate. Currencies without an ECB rate are left out and listed, and the estimate is empty until the first rates are saved.",
       },
       {
         kind: "fix",

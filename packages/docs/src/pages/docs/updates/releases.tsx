@@ -194,7 +194,7 @@ const REACT_NATIVE_NITRO_CAUSE_RELEASES: readonly ReleaseMetadata[] = [
   },
 ];
 
-const IAPKIT_CATALOG_FILE_RELEASES: readonly ReleaseMetadata[] = [
+const IAPKIT_CATALOG_ENTITLEMENTS_CLI_RELEASES: readonly ReleaseMetadata[] = [
   { name: '@hyodotdev/openiap', version: '0.6.0', tag: 'openiap-0.6.0' },
 ];
 
@@ -1010,15 +1010,22 @@ function Releases() {
 
   const allNotes: Note[] = [
     {
-      id: 'iapkit-catalog-file-2026-12-15',
-      date: new Date('2026-12-15'),
+      id: 'iapkit-catalog-entitlements-cli-2026-12-16',
+      date: new Date('2026-12-16'),
       element: (
-        <div key="iapkit-catalog-file-2026-12-15" style={noteCardStyle}>
-          {IAPKIT_CATALOG_FILE_RELEASES.map((release) => (
+        <div
+          key="iapkit-catalog-entitlements-cli-2026-12-16"
+          style={noteCardStyle}
+        >
+          {IAPKIT_CATALOG_ENTITLEMENTS_CLI_RELEASES.map((release) => (
             <span key={release.tag} id={release.tag} aria-hidden="true" />
           ))}
-          <AnchorLink id="iapkit-catalog-file-2026-12-15" level="h4">
-            December 15, 2026 - Create every in-app product from one file
+          <AnchorLink
+            id="iapkit-catalog-entitlements-cli-2026-12-16"
+            level="h4"
+          >
+            December 16, 2026 - Create every in-app product from one file, and
+            manage entitlements, grants and offerings from the CLI
           </AnchorLink>
           <p>
             Describe your products to an AI chat, save the file it writes, and
@@ -1085,10 +1092,34 @@ function Releases() {
               catalog guide
             </a>{' '}
             and the{' '}
-            <a href="https://kit.openiap.dev/docs/release-notes#week-2026-12-07">
+            <a href="https://kit.openiap.dev/docs/release-notes#week-2026-12-14">
               IAPKit weekly history
             </a>
             .
+          </p>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>
+            Entitlements, grants and offerings
+          </h5>
+          <p>
+            The same CLI release adds <code>openiap kit entitlements</code> to
+            name access, such as <code>pro</code>, and list the subscription
+            products that unlock it; <code>openiap kit grants</code> to give one
+            user an entitlement until a chosen date without a purchase; and{' '}
+            <code>openiap kit offerings</code> to save the package lists apps
+            read from <code>GET /v1/offerings</code>.{' '}
+            <code>openiap kit subscriptions entitlements</code> now reports the
+            entitlements a user holds and their active grants.
+          </p>
+          <CodeBlock language="bash">{`npx --yes @hyodotdev/openiap kit entitlements set --project PROJECT_ID \\
+  --identifier pro --product-ids '["pro.monthly","pro.yearly"]' --json
+npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
+  --user-id user-42 --entitlement pro --expires-at 1798761600000 --json`}</CodeBlock>
+          <p>
+            The commands need the matching IAPKit server update. See the{' '}
+            <a href="https://kit.openiap.dev/docs/api#entitlements-and-grants">
+              IAPKit API reference
+            </a>{' '}
+            for limits.
           </p>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
           <div
@@ -1099,7 +1130,7 @@ function Releases() {
             }}
           >
             <ul style={{ marginBottom: 0, paddingLeft: '1.25rem' }}>
-              {IAPKIT_CATALOG_FILE_RELEASES.map((release) => (
+              {IAPKIT_CATALOG_ENTITLEMENTS_CLI_RELEASES.map((release) => (
                 <li key={release.tag}>
                   <a
                     href={`https://github.com/hyodotdev/openiap/releases/tag/${release.tag}`}
