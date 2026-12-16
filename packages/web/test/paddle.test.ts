@@ -960,6 +960,23 @@ describe("PaddleCheckoutProvider", () => {
     });
   });
 
+  it("keeps a waiting downgrade chosen again after dropping it failed halfway", async () => {
+    let failures = 1;
+    const { provider } = paddleHolding(
+      heldSubscription({
+        scheduled_change: { action: "cancel", effective_at: PERIOD_END },
+      }),
+      (body) => (body.items && failures-- > 0 ? "refused" : false),
+    );
+    await expect(provider.setWillRenew("sub_1", true)).rejects.toThrow(/503/);
+    await provider.changeSubscription("sub_1", MONTHLY, "renewal");
+    await provider.setWillRenew("sub_1", true);
+    expect(await provider.retrieveSubscription("sub_1")).toMatchObject({
+      productId: YEARLY.id,
+      pendingProductId: MONTHLY.id,
+    });
+  });
+
   it("ends a subscription now, and leaves an ended one alone", async () => {
     const calls: Call[] = [];
     await paddleWith(() => subscriptionObject(), calls).cancelSubscription(

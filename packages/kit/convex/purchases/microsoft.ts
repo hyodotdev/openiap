@@ -214,12 +214,17 @@ export function recurrenceVerdict(
         : entry.recurrenceState === "Canceled"
           ? HarmonizedPurchaseState.CANCELED
           : HarmonizedPurchaseState.EXPIRED;
+  // Once the period is over, only the grace window still entitles; access ends with it.
+  const endsAt =
+    state === HarmonizedPurchaseState.ENTITLED && !inTime(expiresAt)
+      ? graceEndsAt
+      : expiresAt;
   return {
     state,
     environment: "Production",
     transactionId: entry.id,
     originalTransactionId: entry.id,
-    ...(Number.isFinite(expiresAt) ? { expiresAt } : {}),
+    ...(Number.isFinite(endsAt) ? { expiresAt: endsAt } : {}),
   };
 }
 

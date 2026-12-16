@@ -649,6 +649,30 @@ describe("recurrenceVerdict", () => {
     ).toBe(state);
   });
 
+  test.each([
+    ["Active", NOW + 2 * DAY, NOW + 2 * DAY],
+    ["InDunning", NOW + 2 * DAY, NOW + 2 * DAY],
+    ["InDunning", null, undefined],
+  ] as const)(
+    "%s in its grace window ends with the window, not with the period behind it",
+    (recurrenceState, grace, expiresAt) => {
+      const verdict = recurrenceVerdict(
+        [
+          recurrence({
+            recurrenceState,
+            expirationTime: new Date(NOW - DAY).toISOString(),
+            expirationTimeWithGrace:
+              grace === null ? null : new Date(grace).toISOString(),
+          }),
+        ],
+        "9TESTFIXTURE",
+        NOW,
+      );
+      expect(verdict?.state).toBe("ENTITLED");
+      expect(verdict?.expiresAt).toBe(expiresAt);
+    },
+  );
+
   test("another add-on's subscription is not this one", () => {
     expect(
       recurrenceVerdict([recurrence()], "9OTHERFIXTUR", NOW),

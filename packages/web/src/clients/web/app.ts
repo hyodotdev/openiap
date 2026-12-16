@@ -1044,10 +1044,10 @@ function purchaseFlow(): HTMLElement[] {
 
 function subscriptionFlow(): HTMLElement[] {
   const steps = purchaseSteps();
-  const latest = latestActivity("Latest Activity");
-  reportSubscription = latest.status;
+  const activity = latestActivity("Latest Activity");
+  reportSubscription = activity.status;
+  // A change reports to the screen open when it ends; this screen's own reads and recovery stay on it.
   const show: Report = (text, tone) => reportSubscription(text, tone);
-  const activity = { ...latest, status: show };
   const status = h("div", { id: "subscription-status" });
   const list = h("div", { id: "available-subscriptions" });
   const listHeader = h(
@@ -1227,12 +1227,12 @@ function subscriptionFlow(): HTMLElement[] {
     await subscriptionChange.run(async () => {
       try {
         const updated = await setAutoRenew(false);
-        activity.status(
+        show(
           `Subscription cancelled. Access lasts until ${formatDate(updated.expiresAt)}.`,
           "ok",
         );
       } catch (error) {
-        activity.status(`Cancellation failed: ${errorText(error)}`, "error");
+        show(`Cancellation failed: ${errorText(error)}`, "error");
       }
     });
   };
@@ -1242,12 +1242,12 @@ function subscriptionFlow(): HTMLElement[] {
     if (!renewNow) return;
     const before = active[0];
     await subscriptionChange.run(async () => {
-      activity.status(
+      show(
         `Waiting for ${providerName(shop.descriptor.storeId)} to renew (up to a few minutes)...`,
       );
       try {
         const { subscription } = await renewNow();
-        activity.status(
+        show(
           !subscription
             ? "The cancelled subscription ended. Access removed."
             : before?.pendingProductId === subscription.productId
@@ -1256,7 +1256,7 @@ function subscriptionFlow(): HTMLElement[] {
           "ok",
         );
       } catch (error) {
-        activity.status(`Renewal failed: ${errorText(error)}`, "error");
+        show(`Renewal failed: ${errorText(error)}`, "error");
       }
     });
   };
@@ -1461,17 +1461,18 @@ function subscriptionFlow(): HTMLElement[] {
     productId: string,
     start: (onStatus: (status: string) => void) => Promise<PurchaseOutcome>,
   ): Promise<void> =>
-    subscriptionChange.run(() =>
-      guardedPurchase(activity, () =>
+    subscriptionChange.run(() => {
+      const forwarded = { ...activity, status: show };
+      return guardedPurchase(forwarded, () =>
         runPurchase(
           productId,
           steps,
-          activity,
+          forwarded,
           start,
           "Subscription verified. Access granted.",
         ),
-      ),
-    );
+      );
+    });
 
   const onPress = async (
     product: ShopProduct,
@@ -1496,9 +1497,9 @@ function subscriptionFlow(): HTMLElement[] {
       await subscriptionChange.run(async () => {
         try {
           await setAutoRenew(true);
-          activity.status("Subscription reactivated. Auto-renew is on.", "ok");
+          show("Subscription reactivated. Auto-renew is on.", "ok");
         } catch (error) {
-          activity.status(`Reactivation failed: ${errorText(error)}`, "error");
+          show(`Reactivation failed: ${errorText(error)}`, "error");
         }
       });
       return;
@@ -1516,14 +1517,14 @@ function subscriptionFlow(): HTMLElement[] {
       await subscriptionChange.run(async () => {
         try {
           const updated = await changeSubscription(product.id);
-          activity.status(
+          show(
             updated.pendingProductId
               ? `Downgrade to ${titleOf(updated.pendingProductId)} scheduled for ${formatDate(updated.expiresAt)}.`
               : `Upgraded to ${titleOf(updated.productId)}. The prorated difference was charged now.`,
             "ok",
           );
         } catch (error) {
-          activity.status(`Plan change failed: ${errorText(error)}`, "error");
+          show(`Plan change failed: ${errorText(error)}`, "error");
         }
       });
       return;

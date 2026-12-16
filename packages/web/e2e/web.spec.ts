@@ -344,6 +344,72 @@ test("subscription: subscribe, upgrade now, schedule a downgrade, cancel at peri
   });
 });
 
+test("subscription screen: reopened while a change runs, it stays locked and shows the result, not an older screen's failed read", async ({
+  page,
+}) => {
+  const account = newAccount();
+  let willRenewWeb = true;
+  let failRead: (() => void) | undefined;
+  let holdRead = false;
+  let finishChange: () => void = () => {};
+  const changing = new Promise<void>((resolve) => (finishChange = resolve));
+  const subscription = () => ({
+    productId: MONTHLY,
+    isActive: true,
+    transactionId: "pa_e2e",
+    transactionDate: Date.now(),
+    purchaseToken: "sub_e2e",
+    expirationDateWeb: Date.now() + 86_400_000,
+    willRenewWeb,
+    environmentWeb: "sandbox",
+  });
+  await page.route("**/v1/subscriptions", async (route) => {
+    if (!holdRead) return route.fulfill({ json: [subscription()] });
+    holdRead = false;
+    await new Promise<void>((resolve) => (failRead = resolve));
+    await route.abort();
+  });
+  await page.route("**/v1/subscriptions/auto-renew", async (route) => {
+    await changing;
+    willRenewWeb = false;
+    await route.fulfill({ json: subscription() });
+  });
+  await page.goto(`/?account=${account}#/subscription-flow`);
+  await expect(page.locator("#auto-renew")).toHaveText("✅ Enabled");
+
+  // The first screen leaves a read unanswered and a cancellation running.
+  holdRead = true;
+  await page.locator("#header-refresh").click();
+  await expect.poll(() => Boolean(failRead)).toBe(true);
+  await page.locator("#cancel-subscription").click();
+  await page.locator("#confirm-ok").click();
+  await expect(page.locator("#cancel-subscription")).toBeDisabled();
+
+  await page.evaluate(() => (location.hash = "#/"));
+  await expect(
+    page.getByRole("heading", { name: "Subscription Flow" }),
+  ).toBeHidden();
+  await page.evaluate(() => (location.hash = "#/subscription-flow"));
+  await expect(page.locator("#auto-renew")).toHaveText("✅ Enabled");
+  await expect(page.locator("#cancel-subscription")).toBeDisabled();
+  await expect(page.locator("#latest-status")).toHaveText(
+    "A subscription change is still running...",
+  );
+
+  finishChange();
+  await expect(page.locator("#latest-status")).toContainText(
+    "Subscription cancelled. Access lasts until",
+  );
+  await expect(page.locator("#auto-renew")).toHaveText("⚠️ Cancelled");
+  const aborted = page.waitForEvent("requestfailed");
+  failRead?.();
+  await aborted;
+  await page.waitForTimeout(500);
+  await expect(page.locator("#latest-status")).toContainText(
+    "Subscription cancelled. Access lasts until",
+  );
+});
+
 test("subscription renewals: Renew Now charges the next period, applies a scheduled downgrade, and ends a cancelled subscription", async ({
   page,
   request,

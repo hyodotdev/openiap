@@ -21,6 +21,7 @@ import {
   startServer,
   YEARLY,
 } from "./harness.ts";
+import type { Reversal } from "../src/server/provider.ts";
 import { StubProvider } from "./stub-provider.ts";
 
 const BASE = "http://localhost:8787";
@@ -1240,6 +1241,46 @@ describe("consumables and subscriptions", () => {
     expect(ledger.isEventProcessed("stub", "evt_1")).toBe(true);
     expect((await reverse(context, "evt_2", "pi_1")).status).toBe(200);
     expect(context.hooks).toHaveLength(2);
+  });
+
+  it("tells the second of two overlapping refunds of one product what the first one left, and holds up no other product", async () => {
+    const OTHER = { ...PRODUCT, id: "dev.hyo.martie.other" };
+    const entitled: string[] = [];
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const context = setup({
+      catalog: [...SAMPLE_CATALOG, OTHER],
+      onPurchaseRevoked: async (purchase, { productIds }) => {
+        entitled.push(`${purchase.id}: ${productIds.join()}`);
+        if (entitled.length === 2) await held;
+      },
+    });
+    const first = await paid(context, PRODUCT.id);
+    const pay = (id: string, sessionId: string, reversal: Reversal) =>
+      context.provider.setPayment(id, { sessionId }, reversal);
+    pay("pi_1", first.sessionId, "disputed");
+    await reverse(context, "evt_1", "pi_1");
+    const second = await paid(context, PRODUCT.id);
+    pay("pi_1", first.sessionId, "none");
+    await reverse(context, "evt_2", "pi_1");
+    const other = await paid(context, OTHER.id);
+    entitled.length = 1;
+
+    pay("pi_1", first.sessionId, "refunded");
+    pay("pi_2", second.sessionId, "refunded");
+    pay("pi_3", other.sessionId, "refunded");
+    const one = reverse(context, "evt_3", "pi_1");
+    await vi.waitFor(() => expect(entitled).toHaveLength(2));
+    const two = reverse(context, "evt_4", "pi_2");
+    await reverse(context, "evt_5", "pi_3");
+    expect(entitled.slice(1)).toEqual([
+      `${first.id}: ${[PRODUCT.id, OTHER.id].join()}`,
+      `${other.id}: ${PRODUCT.id}`,
+    ]);
+    release();
+    await Promise.all([one, two]);
+    expect(entitled.at(-1)).toBe(`${second.id}: `);
+    expect(context.server.ledger.grants("account-a")).toEqual([]);
   });
 
   it("hands each hook the account's entitlements as the change leaves them", async () => {

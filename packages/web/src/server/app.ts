@@ -33,6 +33,7 @@ import {
   WebhookSignatureError,
   type CheckoutProvider,
   type ProviderEvidence,
+  type Reversal,
 } from "./provider.ts";
 import { toActiveSubscription, toCheckoutProduct, toPurchase } from "./wire.ts";
 
@@ -818,7 +819,7 @@ export class CheckoutServer {
 
   /** Refunds and disputes: re-read the payment, then revoke what it paid for, or give back what a won dispute had taken. */
   async #paymentNotice(eventId: string, paymentId: string): Promise<object> {
-    const { provider, onPurchaseRevoked, onPurchaseRestored } = this.#options;
+    const { provider } = this.#options;
     this.#reads += 1;
     const read = this.#reads;
     const { sessionId, subscriptionId, reversal } =
@@ -855,6 +856,20 @@ export class CheckoutServer {
       }
       return { received: true };
     }
+    // Two purchases may grant one product: each hook must be told what the change before it left.
+    await this.#inTurn(
+      `product ${JSON.stringify([attempt.accountId, attempt.productId])}`,
+      () => this.#applyReversal(eventId, attempt, reversal),
+    );
+    return { received: true };
+  }
+
+  async #applyReversal(
+    eventId: string,
+    attempt: AttemptRecord,
+    reversal: Reversal,
+  ): Promise<void> {
+    const { onPurchaseRevoked, onPurchaseRestored } = this.#options;
     const before = this.ledger.purchase(attempt.id);
     const after = before && reversed(before, reversal);
     // A handoff still open had its hook run for a change that was never saved, so the app hears again where the purchase stands.
@@ -877,7 +892,6 @@ export class CheckoutServer {
       );
     }
     this.ledger.reversePayment(attempt, reversal);
-    return { received: true };
   }
 
   /** The browser lands here after checkout; it never changes state, it only routes the app back to re-query. */

@@ -404,8 +404,9 @@ export class PaddleCheckoutProvider implements CheckoutProvider {
       // Without a catalog plan to keep until the renewal, the swap would take effect now.
       if (!current)
         throw new Error(`subscription ${subscriptionId} bills no catalog plan`);
-      // Choosing the waiting plan again finishes a change whose date was not put back; another plan takes its place in one update.
-      if (held && billed === to.id) await this.#keepDate(subscription);
+      // Choosing the waiting plan again finishes a change whose date was not put back; another plan, or one a cancel was dropping, is written anew in one update.
+      if (held && billed === to.id && !subscription.custom_data?.droppingHeld)
+        await this.#keepDate(subscription);
       else await this.#replacePlan(subscription, to, current);
       return;
     }
