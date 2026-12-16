@@ -86,7 +86,7 @@ interface ReleaseChange extends ReleaseMetadata {
 }
 
 const IAPKIT_ENTITLEMENTS_CLI_RELEASES: readonly ReleaseMetadata[] = [
-  { name: '@hyodotdev/openiap', version: '0.6.0', tag: 'openiap-0.6.0' },
+  { name: '@hyodotdev/openiap', version: '0.5.1', tag: 'openiap-0.5.1' },
 ];
 
 const IAPKIT_CLI_RELEASES: readonly ReleaseMetadata[] = [
@@ -1022,7 +1022,7 @@ function Releases() {
             in the CLI
           </AnchorLink>
           <p>
-            OpenIAP CLI 0.6.0 adds <code>openiap kit entitlements</code> to name
+            OpenIAP CLI 0.5.1 adds <code>openiap kit entitlements</code> to name
             access, such as <code>pro</code>, and list the subscription products
             that unlock it; <code>openiap kit grants</code> to give one user an
             entitlement until a chosen date without a purchase; and{' '}
