@@ -45,6 +45,7 @@ const PADDLE_API_BASE = {
 
 const str = valibot.string();
 const customData = valibot.nullish(valibot.record(str, valibot.unknown()));
+const totalsSchema = valibot.nullish(valibot.object({ total: str }));
 const itemSchema = valibot.object({
   price: valibot.nullish(valibot.object({ custom_data: customData })),
   quantity: valibot.optional(valibot.number()),
@@ -55,6 +56,7 @@ export const paddleTransactionSchema = valibot.object({
   custom_data: customData,
   subscription_id: valibot.nullish(str),
   items: valibot.optional(valibot.array(itemSchema)),
+  details: valibot.nullish(valibot.object({ totals: totalsSchema })),
 });
 export const paddleSubscriptionSchema = valibot.object({
   id: str,
@@ -68,6 +70,7 @@ export const paddleAdjustmentSchema = valibot.object({
   type: valibot.nullish(str),
   status: str,
   created_at: valibot.nullish(str),
+  totals: totalsSchema,
 });
 export type PaddleTransaction = valibot.InferOutput<
   typeof paddleTransactionSchema
@@ -93,27 +96,48 @@ function catalogProductId(
 
 const PAID = new Set(["paid", "completed"]);
 
-/** Whether the payment's latest approved chargeback stands, not reversed after it. */
+/** A refund of the whole amount made in Paddle's dashboard is typed `partial`, so the approved refunds are summed too. */
+function fullyRefunded(
+  transaction: PaddleTransaction,
+  adjustments: PaddleAdjustment[],
+): boolean {
+  const refunds = adjustments.filter(
+    (adjustment) =>
+      adjustment.action === "refund" && adjustment.status === "approved",
+  );
+  if (refunds.some((refund) => refund.type === "full")) return true;
+  const paid = Number(transaction.details?.totals?.total ?? 0);
+  const returned = refunds.reduce(
+    (sum, refund) => sum + Number(refund.totals?.total ?? 0),
+    0,
+  );
+  return paid > 0 && returned >= paid;
+}
+
+/** Paddle returns the buyer's money on a warning as on a chargeback. */
+const CHARGEBACKS = new Set(["chargeback", "chargeback_warning"]);
+const CHARGEBACK_REVERSALS = new Set([
+  "chargeback_reverse",
+  "chargeback_warning_reverse",
+]);
+
+/** Whether the payment's latest approved chargeback or warning stands, not reversed after it. */
 function chargedBack(adjustments: PaddleAdjustment[]): boolean {
   let latest: PaddleAdjustment | undefined;
   for (const adjustment of adjustments) {
+    const reversal = CHARGEBACK_REVERSALS.has(adjustment.action);
     if (
       adjustment.status !== "approved" ||
-      (adjustment.action !== "chargeback" &&
-        adjustment.action !== "chargeback_reverse")
+      (!reversal && !CHARGEBACKS.has(adjustment.action))
     )
       continue;
     const at = Date.parse(adjustment.created_at ?? "");
     const latestAt = Date.parse(latest?.created_at ?? "");
     // Without timestamps, a reversal wins a tie; Paddle always sends created_at.
-    if (
-      !latest ||
-      at > latestAt ||
-      (!(at < latestAt) && adjustment.action === "chargeback_reverse")
-    )
+    if (!latest || at > latestAt || (!(at < latestAt) && reversal))
       latest = adjustment;
   }
-  return latest?.action === "chargeback";
+  return latest !== undefined && CHARGEBACKS.has(latest.action);
 }
 
 const accountOf = (data: Record<string, unknown> | null | undefined) =>
@@ -158,12 +182,7 @@ export function paddleVerdict(
     return { ...base, state: HarmonizedPurchaseState.PENDING };
   // A full refund or a standing chargeback takes the payment back; a partial refund keeps it.
   const refunded =
-    adjustments.some(
-      (adjustment) =>
-        adjustment.action === "refund" &&
-        adjustment.type === "full" &&
-        adjustment.status === "approved",
-    ) || chargedBack(adjustments);
+    fullyRefunded(transaction, adjustments) || chargedBack(adjustments);
 
   if (!transaction.subscription_id)
     return {

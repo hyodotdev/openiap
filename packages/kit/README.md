@@ -844,10 +844,12 @@ a purchase that names another one or none, then grant once per
 first time you see its `transactionId`.
 
 States follow the provider: a paid one-time checkout is `ENTITLED` until a full
-refund or a lost chargeback (a Stripe dispute that is `lost`, or a Paddle
-`chargeback` adjustment with no later `chargeback_reverse`) makes it
-`CANCELED`; an open dispute leaves it `ENTITLED`. A Paddle chargeback cancels a
-subscription the same way. A subscription is `ENTITLED` while active or
+refund (for Paddle, approved refunds that add up to the payment, since its
+dashboard types even a whole refund `partial`) or a lost chargeback (a Stripe dispute that is `lost`, or a Paddle
+`chargeback` or `chargeback_warning` adjustment, which both return the money, with no later reversal) makes it
+`CANCELED`; an open dispute leaves it `ENTITLED`. A standing Paddle chargeback cancels a
+subscription the same way. When a seller holds a Paddle plan change for the
+renewal, the verdict already names the plan Paddle bills next. A subscription is `ENTITLED` while active or
 trialing within its period, `PENDING` while past due, and `EXPIRED` after; a
 Stripe subscription follows its own status, not disputes. A developer-managed
 Microsoft Store consumable (`UnmanagedConsumable` in the collection) is

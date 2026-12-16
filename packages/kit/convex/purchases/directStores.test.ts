@@ -261,6 +261,30 @@ describe("paddleVerdict", () => {
     ).toBe("ENTITLED");
   });
 
+  test("partial refunds that return the whole payment cancel it, as a full refund in Paddle's dashboard is typed partial", () => {
+    const paid = transaction({ details: { totals: { total: "499" } } });
+    const refunds = (...totals: string[]) =>
+      totals.map((total) => ({
+        action: "refund",
+        type: "partial",
+        status: "approved",
+        totals: { total },
+      }));
+    const state = (adjustments: ReturnType<typeof refunds>) =>
+      paddleVerdict(paid, adjustments, null, "Sandbox", NOW).state;
+    expect(state(refunds("499"))).toBe("CANCELED");
+    expect(state(refunds("200", "299"))).toBe("CANCELED");
+    expect(state(refunds("498"))).toBe("ENTITLED");
+    expect(
+      state(
+        refunds("499").map((refund) => ({
+          ...refund,
+          status: "pending_approval",
+        })),
+      ),
+    ).toBe("ENTITLED");
+  });
+
   test("an approved chargeback revokes it until a later reversal", () => {
     const at = (offset: number) => new Date(NOW + offset).toISOString();
     const adjustment = (
@@ -292,7 +316,14 @@ describe("paddleVerdict", () => {
     expect(state([adjustment("chargeback", 0, "pending_approval")])).toBe(
       "ENTITLED",
     );
-    expect(state([adjustment("chargeback_warning", 0)])).toBe("ENTITLED");
+    // Paddle returns the money on a warning too.
+    expect(state([adjustment("chargeback_warning", 0)])).toBe("CANCELED");
+    expect(
+      state([
+        adjustment("chargeback_warning", 0),
+        adjustment("chargeback_warning_reverse", 1_000),
+      ]),
+    ).toBe("ENTITLED");
     expect(
       paddleVerdict(
         transaction({ subscription_id: "sub_fixture" }),
