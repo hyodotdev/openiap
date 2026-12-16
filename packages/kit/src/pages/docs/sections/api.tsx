@@ -698,9 +698,9 @@ export default function ApiReferencePage() {
               </td>
               <td className="px-3 py-2">Secret</td>
               <td className="px-3 py-2">
-                Lists one user&apos;s promotional grants (<code>?userId=</code>
-                ), gives one, or revokes one. A user holds at most 50 active
-                grants.
+                Lists one user&apos;s promotional grants (<code>?userId=</code>;
+                active ones first, older history by <code>cursor</code>), gives
+                one, or revokes one. A user holds at most 50 active grants.
               </td>
             </tr>
             <tr>

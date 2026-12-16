@@ -92,6 +92,8 @@ export const entitlementRemovedResponseSchemaV2 = v.object({
 export const promotionalGrantsResponseSchemaV2 = v.object({
   userId: v.string(),
   grants: v.array(promotionalGrantSchemaV2),
+  hasMore: v.boolean(),
+  nextCursor: v.nullable(v.string()),
 });
 
 const userErasureStatusSchema = v.union([

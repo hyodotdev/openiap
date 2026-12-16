@@ -244,6 +244,17 @@ describe("promotional grants", () => {
     );
     const { grants } = await run(listGrants, { ...project, userId: "u1" });
     expect(grants.filter((g) => g.active)).toHaveLength(50);
+    // History beyond the first page is reachable through the cursor.
+    const first = await run(listGrants, { ...project, userId: "u1" });
+    expect(first.hasMore).toBe(true);
+    const second = await run(listGrants, {
+      ...project,
+      userId: "u1",
+      cursor: first.nextCursor,
+    });
+    const ids = new Set([...first.grants, ...second.grants].map((g) => g.id));
+    expect(ids.size).toBe(300);
+    expect(second.hasMore).toBe(false);
     const active = grants.find((g) => g.active);
     await run(revoke, { ...project, grantId: active?.id });
     await expect(run(grant, args)).resolves.toMatchObject({ active: true });

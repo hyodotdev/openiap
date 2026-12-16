@@ -144,6 +144,8 @@ export interface KitEntitlementsResponse {
 export interface KitGrantsResponse {
   userId: string;
   grants: KitPromotionalGrant[];
+  hasMore: boolean;
+  nextCursor: string | null;
 }
 export type EntitlementsResponseV2 = {
   userId: string;
@@ -808,9 +810,9 @@ export function kitClient({ baseUrl, apiKey }: KitClientOptions) {
         `/v2/entitlements/${encodeURIComponent(identifier)}`,
         { method: "DELETE" },
       ),
-    listGrants: (userId: string) =>
+    listGrants: (userId: string, cursor?: string) =>
       adminCall<KitGrantsResponse>(
-        `/v2/entitlements/grants?userId=${encodeURIComponent(userId)}`,
+        withQuery("/v2/entitlements/grants", { userId, cursor }),
       ),
     grantEntitlement: (body: {
       userId: string;

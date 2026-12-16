@@ -1456,15 +1456,18 @@ function registerIapKitTools(
   registerTool(
     server,
     "list_grants",
-    "List one user's promotional grants, newest first, with whether each is still active.",
+    "List one user's promotional grants with whether each is still active. The first page leads with every active grant; pass nextCursor as cursor for older history.",
     {
       userId: USER_ID_PARAM,
+      cursor: kitTextParam("cursor", MAX_PRODUCT_CURSOR_LENGTH).optional(),
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
     async (args, extra) => {
       try {
-        return ok(await withClient(args, extra).listGrants(args.userId));
+        return ok(
+          await withClient(args, extra).listGrants(args.userId, args.cursor),
+        );
       } catch (error) {
         return err(error, resolveApiKey(args, extra));
       }

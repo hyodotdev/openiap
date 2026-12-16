@@ -34,38 +34,54 @@ export const listEntitlementGroups = query({
   },
 });
 
+const GRANT_HISTORY_PAGE = 200;
+
 export const listPromotionalGrants = query({
   args: {
     projectId: v.optional(v.id("projects")),
     apiKey: v.optional(v.string()),
     userId: v.string(),
+    // nextCursor from the previous page of history.
+    cursor: v.optional(v.string()),
   },
-  returns: v.object({ userId: v.string(), grants: v.array(grantShape) }),
+  returns: v.object({
+    userId: v.string(),
+    grants: v.array(grantShape),
+    hasMore: v.boolean(),
+    nextCursor: v.union(v.string(), v.null()),
+  }),
   handler: async (ctx, args) => {
     await assertCliScope(ctx, "read");
     const project = await resolveOperatorProject(ctx, args, "read");
     assertValidUserId(args.userId);
     const now = Date.now();
-    // Every active grant, then recent history, so a grant that still gives
-    // access never falls off the list behind newer revoked ones.
-    const [active, recent] = await Promise.all([
-      activeGrants(ctx, project._id, args.userId, now),
+    // The first page leads with every active grant, so one that still gives
+    // access is never behind a cursor; history follows newest first.
+    const [active, page] = await Promise.all([
+      args.cursor === undefined
+        ? activeGrants(ctx, project._id, args.userId, now)
+        : [],
       ctx.db
         .query("promotionalGrants")
         .withIndex("by_project_and_user", (q) =>
           q.eq("projectId", project._id).eq("userId", args.userId),
         )
         .order("desc")
-        .take(200),
+        .paginate({
+          numItems: GRANT_HISTORY_PAGE,
+          cursor: args.cursor ?? null,
+        }),
     ]);
     const seen = new Set(active.map((grant) => grant._id));
     const grants = [
       ...active,
-      ...recent.filter((grant) => !seen.has(grant._id)),
+      ...page.page.filter((grant) => !seen.has(grant._id)),
     ];
     return {
       userId: args.userId,
       grants: grants.map((grant) => shapeGrant(grant, now)),
+      hasMore: !page.isDone,
+      nextCursor: page.isDone ? null : page.continueCursor,
     };
   },
 });

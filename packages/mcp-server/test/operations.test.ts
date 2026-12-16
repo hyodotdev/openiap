@@ -164,7 +164,7 @@ describe("operations tools", () => {
         { method: "DELETE", path: "/v2/entitlements/pro", auth },
         {
           method: "GET",
-          path: "/v2/entitlements/grants?userId=user%20a",
+          path: "/v2/entitlements/grants?userId=user+a",
           auth,
         },
         {

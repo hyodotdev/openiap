@@ -2984,6 +2984,12 @@
             "type": "string"
           },
           "optional": false
+        },
+        "cursor": {
+          "fieldType": {
+            "type": "string"
+          },
+          "optional": true
         }
       }
     }

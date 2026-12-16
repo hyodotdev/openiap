@@ -38,8 +38,9 @@ import {
 const entitlements = new Hono<{
   Variables: { apiKey: string; apiKeyHash?: string };
 }>();
-// Covers 100 product ids of 256 characters plus a description.
-const MAX_BODY_BYTES = 64 * 1024;
+// Covers the documented maximum in the worst encoding: 100 product ids of
+// 256 characters JSON-escaped at 6 bytes each, plus a description.
+const MAX_BODY_BYTES = 192 * 1024;
 
 entitlements.use(
   "*",
@@ -114,9 +115,18 @@ entitlements.get(
   "/grants",
   describeRoute({
     operationId: "listPromotionalGrantsV2",
-    description: "List one user's promotional grants, newest first.",
+    description:
+      "List one user's promotional grants: the first page leads with every active grant, then history newest first. Pass nextCursor as cursor for older history.",
     security: secretAdminSecurity,
-    parameters: [userIdParameter],
+    parameters: [
+      userIdParameter,
+      {
+        in: "query" as const,
+        name: "cursor",
+        required: false,
+        schema: { type: "string" as const, maxLength: 4096 },
+      },
+    ],
     responses: {
       200: {
         description: "Grants",
@@ -128,11 +138,16 @@ entitlements.get(
   async (c) => {
     const userId = validateUserId(c);
     if (typeof userId !== "string") return userId;
+    const cursor = c.req.query("cursor");
+    if (cursor !== undefined && (cursor === "" || cursor.length > 4096)) {
+      return invalidInput(c, "cursor is invalid");
+    }
     try {
       return c.json(
         await client.query(api.entitlements.query.listPromotionalGrants, {
           apiKey: c.var.apiKey,
           userId,
+          ...(cursor === undefined ? {} : { cursor }),
         }),
       );
     } catch (error) {

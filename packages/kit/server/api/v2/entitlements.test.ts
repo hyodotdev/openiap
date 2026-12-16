@@ -107,6 +107,20 @@ describe("v2 entitlement routes", () => {
     ]);
   });
 
+  it("accepts the documented maximum in multi-byte product ids", async () => {
+    mocks.mutation.mockResolvedValue({});
+    const productIds = Array.from(
+      { length: 100 },
+      (_, i) => "界".repeat(253) + String(i).padStart(3, "0"),
+    );
+    const response = await send("PUT", "/entitlements/pro", {
+      productIds,
+      description: "界".repeat(500),
+    });
+    expect(response.status).toBe(200);
+    expect(mocks.mutation).toHaveBeenCalledTimes(1);
+  });
+
   it("rejects malformed bodies before Convex", async () => {
     for (const [method, path, body] of [
       ["PUT", "/entitlements/pro", { productIds: "pro.monthly" }],
