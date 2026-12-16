@@ -586,61 +586,67 @@ describe("StripeCheckoutProvider", () => {
     ]);
   });
 
-  it("puts a waiting change back as the schedule held it, though the catalog dropped its plan, and keeps a running trial", async () => {
-    const future = Math.floor(Date.now() / 1000) + 86_400;
-    const phase = {
-      start_date: 1,
-      end_date: future,
-      trial_end: future,
-      items: [],
-    };
-    const schedule = {
-      id: "sub_sched_1",
-      status: "active",
-      current_phase: phase,
-      phases: [
-        phase,
-        {
-          start_date: future,
-          end_date: null,
-          items: [{ price: { ...scheduledPrice(YEARLY), unit_amount: 1234 } }],
-          metadata: { productId: YEARLY.id },
+  it.each([1234, 0])(
+    "puts a waiting change priced %i back as the schedule held it, though the catalog dropped its plan, and keeps a running trial",
+    async (unitAmount) => {
+      const future = Math.floor(Date.now() / 1000) + 86_400;
+      const phase = {
+        start_date: 1,
+        end_date: future,
+        trial_end: future,
+        items: [],
+      };
+      const schedule = {
+        id: "sub_sched_1",
+        status: "active",
+        current_phase: phase,
+        phases: [
+          phase,
+          {
+            start_date: future,
+            end_date: null,
+            items: [
+              { price: { ...scheduledPrice(YEARLY), unit_amount: unitAmount } },
+            ],
+            metadata: { productId: YEARLY.id },
+          },
+        ],
+      };
+      let state = subscriptionObject({
+        status: "trialing",
+        trial_end: future,
+        schedule,
+      });
+      const restored: Array<Record<string, string>> = [];
+      const stripe = new StripeCheckoutProvider({
+        secretKey: KEY,
+        webhookSecret: WHSEC,
+        catalog: SAMPLE_CATALOG.filter((product) => product.id !== YEARLY.id),
+        fetch: async (input, init = {}) => {
+          const path = new URL(String(input)).pathname;
+          if (init.method !== "POST")
+            return new Response(JSON.stringify(state));
+          if (path.endsWith("/subscriptions/sub_1"))
+            return new Response("{}", { status: 500 });
+          if (path.endsWith("/release")) state = { ...state, schedule: null };
+          if (path.endsWith("/sched_2"))
+            restored.push(
+              Object.fromEntries(new URLSearchParams(String(init.body))),
+            );
+          return new Response(JSON.stringify({ ...schedule, id: "sched_2" }));
         },
-      ],
-    };
-    let state = subscriptionObject({
-      status: "trialing",
-      trial_end: future,
-      schedule,
-    });
-    const restored: Array<Record<string, string>> = [];
-    const stripe = new StripeCheckoutProvider({
-      secretKey: KEY,
-      webhookSecret: WHSEC,
-      catalog: SAMPLE_CATALOG.filter((product) => product.id !== YEARLY.id),
-      fetch: async (input, init = {}) => {
-        const path = new URL(String(input)).pathname;
-        if (init.method !== "POST") return new Response(JSON.stringify(state));
-        if (path.endsWith("/subscriptions/sub_1"))
-          return new Response("{}", { status: 500 });
-        if (path.endsWith("/release")) state = { ...state, schedule: null };
-        if (path.endsWith("/sched_2"))
-          restored.push(
-            Object.fromEntries(new URLSearchParams(String(init.body))),
-          );
-        return new Response(JSON.stringify({ ...schedule, id: "sched_2" }));
-      },
-    });
-    await expect(stripe.setWillRenew("sub_1", false)).rejects.toThrow(/500$/);
-    expect(restored).toHaveLength(1);
-    expect(restored[0]).toMatchObject({
-      "phases[0][trial_end]": String(future),
-      "phases[1][items][0][price_data][product]": stripeProductId(YEARLY.id),
-      "phases[1][items][0][price_data][unit_amount]": "1234",
-      "phases[1][items][0][price_data][recurring][interval]": "year",
-      "phases[1][metadata][productId]": YEARLY.id,
-    });
-  });
+      });
+      await expect(stripe.setWillRenew("sub_1", false)).rejects.toThrow(/500$/);
+      expect(restored).toHaveLength(1);
+      expect(restored[0]).toMatchObject({
+        "phases[0][trial_end]": String(future),
+        "phases[1][items][0][price_data][product]": stripeProductId(YEARLY.id),
+        "phases[1][items][0][price_data][unit_amount]": String(unitAmount),
+        "phases[1][items][0][price_data][recurring][interval]": "year",
+        "phases[1][metadata][productId]": YEARLY.id,
+      });
+    },
+  );
 
   it("makes a released schedule again when the release's answer is lost or what it was released for fails", async () => {
     const future = Math.floor(Date.now() / 1000) + 86_400;

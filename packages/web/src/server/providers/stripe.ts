@@ -804,7 +804,11 @@ function scheduledPlan(subscription: StripeSubscription): Plan | null {
   const next = nextPhaseOf(subscription);
   const price = next?.items[0]?.price;
   // This server schedules only whole-amount recurring prices.
-  if (typeof price !== "object" || !price.recurring || !price.unit_amount)
+  if (
+    typeof price !== "object" ||
+    !price.recurring ||
+    price.unit_amount === null
+  )
     return null;
   const stripeProduct =
     typeof price.product === "string" ? price.product : price.product.id;
