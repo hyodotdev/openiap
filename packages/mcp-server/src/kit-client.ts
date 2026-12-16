@@ -106,10 +106,36 @@ export interface KitSubscriptionV2 extends Omit<
 > {
   store?: "apple" | "google" | "amazon" | "horizon";
 }
+export interface KitPromotionalGrant {
+  id: string;
+  entitlement: string;
+  expiresAt: number;
+  reason?: string;
+  createdAt: number;
+  revokedAt?: number;
+  active: boolean;
+}
+export interface KitEntitlement {
+  identifier: string;
+  productIds: string[];
+  description?: string;
+  updatedAt: number;
+}
+export interface KitEntitlementsResponse {
+  entitlements: KitEntitlement[];
+}
+export interface KitGrantsResponse {
+  userId: string;
+  grants: KitPromotionalGrant[];
+}
 export type EntitlementsResponseV2 = {
   userId: string;
   productIds: string[];
   subscriptions: KitSubscriptionV2[];
+  /** Entitlement identifiers held through an active product or grant. */
+  entitlements: string[];
+  /** Active promotional grants. */
+  grants: KitPromotionalGrant[];
   environmentScope?: "production" | "sandbox" | "all";
 };
 export type StatusResponseV2 = {
@@ -749,6 +775,40 @@ export function kitClient({ baseUrl, apiKey }: KitClientOptions) {
     userTimeline: (userId: string) =>
       adminCall<KitUserTimelineResponse>(
         `/v1/subscriptions/timeline?userId=${encodeURIComponent(userId)}`,
+      ),
+    listEntitlements: () =>
+      adminCall<KitEntitlementsResponse>("/v2/entitlements"),
+    setEntitlement: (
+      identifier: string,
+      body: { productIds: string[]; description?: string },
+    ) =>
+      adminCall<KitEntitlement>(
+        `/v2/entitlements/${encodeURIComponent(identifier)}`,
+        { method: "PUT", body: JSON.stringify(body) },
+      ),
+    removeEntitlement: (identifier: string) =>
+      adminCall<{ removed: boolean }>(
+        `/v2/entitlements/${encodeURIComponent(identifier)}`,
+        { method: "DELETE" },
+      ),
+    listGrants: (userId: string) =>
+      adminCall<KitGrantsResponse>(
+        `/v2/entitlements/grants?userId=${encodeURIComponent(userId)}`,
+      ),
+    grantEntitlement: (body: {
+      userId: string;
+      entitlement: string;
+      expiresAt: number;
+      reason?: string;
+    }) =>
+      adminCall<KitPromotionalGrant>("/v2/entitlements/grants", {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    revokeGrant: (grantId: string) =>
+      adminCall<KitPromotionalGrant>(
+        `/v2/entitlements/grants/${encodeURIComponent(grantId)}`,
+        { method: "DELETE" },
       ),
     health: () => call<KitHealthResponse>("/health"),
   };

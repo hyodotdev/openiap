@@ -77,6 +77,9 @@ function kitTextParam(name: string, maxLength?: number) {
 
 const PRODUCT_ID_PARAM = kitTextParam("productId", MAX_KIT_ID_LENGTH);
 const USER_ID_PARAM = kitTextParam("userId", MAX_KIT_ID_LENGTH);
+const ENTITLEMENT_PARAM = kitTextParam("entitlement", 64).describe(
+  "Entitlement identifier, such as `pro`.",
+);
 const TITLE_PARAM = kitTextParam("title");
 const ISO_DAY_PARAM = z
   .string()
@@ -1375,6 +1378,140 @@ function registerIapKitTools(
             cursor: args.cursor,
           }),
         );
+      } catch (error) {
+        return err(error, resolveApiKey(args, extra));
+      }
+    },
+  );
+
+  // ---------------------------------------------------------------------------
+  // 28-33. Entitlements and promotional grants.
+  // ---------------------------------------------------------------------------
+  registerTool(
+    server,
+    "list_entitlements",
+    "List the project's entitlements (named access such as `pro`) and the product ids each one covers.",
+    { apiKey: OPTIONAL_API_KEY, baseUrl: OPTIONAL_BASE_URL },
+    async (args, extra) => {
+      try {
+        return ok(await withClient(args, extra).listEntitlements());
+      } catch (error) {
+        return err(error, resolveApiKey(args, extra));
+      }
+    },
+  );
+
+  registerTool(
+    server,
+    "set_entitlement",
+    "Create or replace an entitlement. A user holds it while a subscription to any listed product is active, or while a promotional grant covers it. `troubleshoot` with sampleUserId and `/v2/subscriptions/entitlements` report held entitlements under `entitlements`.",
+    {
+      identifier: ENTITLEMENT_PARAM,
+      productIds: z
+        .array(PRODUCT_ID_PARAM)
+        .min(1)
+        .max(100)
+        .describe("Subscription product ids that unlock this entitlement."),
+      description: z.string().max(500).optional(),
+      apiKey: OPTIONAL_API_KEY,
+      baseUrl: OPTIONAL_BASE_URL,
+    },
+    async (args, extra) => {
+      try {
+        return ok(
+          await withClient(args, extra).setEntitlement(args.identifier, {
+            productIds: args.productIds,
+            ...(args.description === undefined
+              ? {}
+              : { description: args.description }),
+          }),
+        );
+      } catch (error) {
+        return err(error, resolveApiKey(args, extra));
+      }
+    },
+  );
+
+  registerTool(
+    server,
+    "remove_entitlement",
+    "Remove an entitlement definition. Grants already given keep the identifier until they expire or are revoked.",
+    {
+      identifier: ENTITLEMENT_PARAM,
+      apiKey: OPTIONAL_API_KEY,
+      baseUrl: OPTIONAL_BASE_URL,
+    },
+    async (args, extra) => {
+      try {
+        return ok(
+          await withClient(args, extra).removeEntitlement(args.identifier),
+        );
+      } catch (error) {
+        return err(error, resolveApiKey(args, extra));
+      }
+    },
+  );
+
+  registerTool(
+    server,
+    "list_grants",
+    "List one user's promotional grants, newest first, with whether each is still active.",
+    {
+      userId: USER_ID_PARAM,
+      apiKey: OPTIONAL_API_KEY,
+      baseUrl: OPTIONAL_BASE_URL,
+    },
+    async (args, extra) => {
+      try {
+        return ok(await withClient(args, extra).listGrants(args.userId));
+      } catch (error) {
+        return err(error, resolveApiKey(args, extra));
+      }
+    },
+  );
+
+  registerTool(
+    server,
+    "grant_entitlement",
+    "Give a user a defined entitlement without a purchase until expiresAt, for support credits, refunds made good, or testers. It shows in the user's entitlements and sends no webhook.",
+    {
+      userId: USER_ID_PARAM,
+      entitlement: ENTITLEMENT_PARAM,
+      expiresAt: ISO_TIME_PARAM.describe(
+        "When access ends, ISO 8601 with offset. At most 100 years ahead.",
+      ),
+      reason: z.string().max(500).optional(),
+      apiKey: OPTIONAL_API_KEY,
+      baseUrl: OPTIONAL_BASE_URL,
+    },
+    async (args, extra) => {
+      try {
+        return ok(
+          await withClient(args, extra).grantEntitlement({
+            userId: args.userId,
+            entitlement: args.entitlement,
+            expiresAt: Date.parse(args.expiresAt),
+            ...(args.reason === undefined ? {} : { reason: args.reason }),
+          }),
+        );
+      } catch (error) {
+        return err(error, resolveApiKey(args, extra));
+      }
+    },
+  );
+
+  registerTool(
+    server,
+    "revoke_grant",
+    "Revoke a promotional grant by its id from list_grants; its access ends now. Access through a purchase is unaffected.",
+    {
+      grantId: kitTextParam("grantId", MAX_KIT_ID_LENGTH),
+      apiKey: OPTIONAL_API_KEY,
+      baseUrl: OPTIONAL_BASE_URL,
+    },
+    async (args, extra) => {
+      try {
+        return ok(await withClient(args, extra).revokeGrant(args.grantId));
       } catch (error) {
         return err(error, resolveApiKey(args, extra));
       }

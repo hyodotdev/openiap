@@ -2860,6 +2860,213 @@
     }
   },
   {
+    "command": "entitlements list",
+    "target": "entitlements/query:listEntitlementGroups",
+    "kind": "query",
+    "effect": "read",
+    "args": {
+      "type": "object",
+      "value": {
+        "projectId": {
+          "fieldType": {
+            "type": "id",
+            "tableName": "projects"
+          },
+          "optional": true
+        },
+        "apiKey": {
+          "fieldType": {
+            "type": "string"
+          },
+          "optional": true
+        }
+      }
+    }
+  },
+  {
+    "command": "entitlements set",
+    "target": "entitlements/mutation:setEntitlementGroup",
+    "kind": "mutation",
+    "effect": "write",
+    "args": {
+      "type": "object",
+      "value": {
+        "projectId": {
+          "fieldType": {
+            "type": "id",
+            "tableName": "projects"
+          },
+          "optional": true
+        },
+        "apiKey": {
+          "fieldType": {
+            "type": "string"
+          },
+          "optional": true
+        },
+        "identifier": {
+          "fieldType": {
+            "type": "string"
+          },
+          "optional": false
+        },
+        "productIds": {
+          "fieldType": {
+            "type": "array",
+            "value": {
+              "type": "string"
+            }
+          },
+          "optional": false
+        },
+        "description": {
+          "fieldType": {
+            "type": "string"
+          },
+          "optional": true
+        }
+      }
+    }
+  },
+  {
+    "command": "entitlements remove",
+    "target": "entitlements/mutation:removeEntitlementGroup",
+    "kind": "mutation",
+    "effect": "destructive",
+    "args": {
+      "type": "object",
+      "value": {
+        "projectId": {
+          "fieldType": {
+            "type": "id",
+            "tableName": "projects"
+          },
+          "optional": true
+        },
+        "apiKey": {
+          "fieldType": {
+            "type": "string"
+          },
+          "optional": true
+        },
+        "identifier": {
+          "fieldType": {
+            "type": "string"
+          },
+          "optional": false
+        }
+      }
+    }
+  },
+  {
+    "command": "grants list",
+    "target": "entitlements/query:listPromotionalGrants",
+    "kind": "query",
+    "effect": "read",
+    "args": {
+      "type": "object",
+      "value": {
+        "projectId": {
+          "fieldType": {
+            "type": "id",
+            "tableName": "projects"
+          },
+          "optional": true
+        },
+        "apiKey": {
+          "fieldType": {
+            "type": "string"
+          },
+          "optional": true
+        },
+        "userId": {
+          "fieldType": {
+            "type": "string"
+          },
+          "optional": false
+        }
+      }
+    }
+  },
+  {
+    "command": "grants create",
+    "target": "entitlements/mutation:grantEntitlement",
+    "kind": "mutation",
+    "effect": "write",
+    "args": {
+      "type": "object",
+      "value": {
+        "projectId": {
+          "fieldType": {
+            "type": "id",
+            "tableName": "projects"
+          },
+          "optional": true
+        },
+        "apiKey": {
+          "fieldType": {
+            "type": "string"
+          },
+          "optional": true
+        },
+        "userId": {
+          "fieldType": {
+            "type": "string"
+          },
+          "optional": false
+        },
+        "entitlement": {
+          "fieldType": {
+            "type": "string"
+          },
+          "optional": false
+        },
+        "expiresAt": {
+          "fieldType": {
+            "type": "number"
+          },
+          "optional": false
+        },
+        "reason": {
+          "fieldType": {
+            "type": "string"
+          },
+          "optional": true
+        }
+      }
+    }
+  },
+  {
+    "command": "grants revoke",
+    "target": "entitlements/mutation:revokePromotionalGrant",
+    "kind": "mutation",
+    "effect": "destructive",
+    "args": {
+      "type": "object",
+      "value": {
+        "projectId": {
+          "fieldType": {
+            "type": "id",
+            "tableName": "projects"
+          },
+          "optional": true
+        },
+        "apiKey": {
+          "fieldType": {
+            "type": "string"
+          },
+          "optional": true
+        },
+        "grantId": {
+          "fieldType": {
+            "type": "string"
+          },
+          "optional": false
+        }
+      }
+    }
+  },
+  {
     "command": "purchases list",
     "target": "purchases/query:getReceiptsByProject",
     "kind": "query",

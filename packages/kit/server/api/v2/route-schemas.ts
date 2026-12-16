@@ -55,11 +55,43 @@ export const subscriptionStatusResponseSchemaV2 = v.object({
   environmentScope: environmentScopeSchema,
 });
 
+export const promotionalGrantSchemaV2 = v.object({
+  id: v.string(),
+  entitlement: v.string(),
+  expiresAt: v.number(),
+  reason: v.optional(v.string()),
+  createdAt: v.number(),
+  revokedAt: v.optional(v.number()),
+  active: v.boolean(),
+});
+
 export const subscriptionEntitlementsResponseSchemaV2 = v.object({
   userId: v.string(),
   productIds: v.array(v.string()),
   subscriptions: v.array(subscriptionV2Schema),
+  entitlements: v.array(v.string()),
+  grants: v.array(promotionalGrantSchemaV2),
   environmentScope: environmentScopeSchema,
+});
+
+export const entitlementGroupSchemaV2 = v.object({
+  identifier: v.string(),
+  productIds: v.array(v.string()),
+  description: v.optional(v.string()),
+  updatedAt: v.number(),
+});
+
+export const entitlementGroupsResponseSchemaV2 = v.object({
+  entitlements: v.array(entitlementGroupSchemaV2),
+});
+
+export const entitlementRemovedResponseSchemaV2 = v.object({
+  removed: v.boolean(),
+});
+
+export const promotionalGrantsResponseSchemaV2 = v.object({
+  userId: v.string(),
+  grants: v.array(promotionalGrantSchemaV2),
 });
 
 const userErasureStatusSchema = v.union([

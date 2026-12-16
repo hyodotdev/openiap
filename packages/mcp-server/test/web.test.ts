@@ -679,9 +679,10 @@ describe("OAuth connectors on the hosted MCP", () => {
       get_client_payload_history: { productId: "p", platform: "IOS" },
       sync_status: { jobId: "j" },
       user_timeline: { userId: "u1" },
+      list_grants: { userId: "u1" },
     };
     const names = await toolNames(handler, sessionId, READER);
-    expect(names).toHaveLength(16);
+    expect(names).toHaveLength(18);
     for (const name of names) {
       const response = await handler(
         mcpRequest(

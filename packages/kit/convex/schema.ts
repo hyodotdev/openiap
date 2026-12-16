@@ -926,6 +926,36 @@ const schema = defineSchema({
       "productId",
     ]),
 
+  // Named access a project defines over its products. A user holds it while
+  // any listed product is active, or while a promotional grant covers it.
+  entitlementGroups: defineTable({
+    projectId: v.id("projects"),
+    identifier: v.string(),
+    productIds: v.array(v.string()),
+    description: v.optional(v.string()),
+    updatedAt: v.number(),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_project_and_identifier", ["projectId", "identifier"]),
+
+  // Access an operator gave a user without a purchase, until expiresAt.
+  promotionalGrants: defineTable({
+    projectId: v.id("projects"),
+    userId: v.string(),
+    entitlement: v.string(),
+    expiresAt: v.number(),
+    reason: v.optional(v.string()),
+    createdAt: v.number(),
+    revokedAt: v.optional(v.number()),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_project_and_user", ["projectId", "userId"])
+    .index("by_project_and_user_and_expires", [
+      "projectId",
+      "userId",
+      "expiresAt",
+    ]),
+
   // Google replacement tokens form a successor chain. Keeping the chain
   // separate from canonical subscriptions lets late predecessor notifications
   // remain auditable without creating a second logical subscription row.

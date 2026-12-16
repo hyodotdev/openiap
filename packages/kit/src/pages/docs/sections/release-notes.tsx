@@ -28,7 +28,7 @@ const RELEASES: ReleaseEntry[] = [
     date: "2026-12-15",
     pullRequests: [668, 669],
     tagline:
-      "Charts and tables for IAPKit inside Claude and ChatGPT, a dashboard fix for translated pages, and a security update for IAPKit's sign-in library.",
+      "Charts and tables for IAPKit inside Claude and ChatGPT, named entitlements with promotional grants, a dashboard fix for translated pages, and a security update for IAPKit's sign-in library.",
     items: [
       {
         kind: "feature",
@@ -39,6 +39,16 @@ const RELEASES: ReleaseEntry[] = [
         kind: "feature",
         topic: "MCP server",
         text: "Revenue analytics adds a daily total per currency for charts.",
+      },
+      {
+        kind: "feature",
+        topic: "Entitlements",
+        text: "A project can name its access, such as pro, and list the subscription products that unlock it. The v2 entitlements read now adds the identifiers a user holds, so an app asks one question instead of tracking product ids. Manage them with /v2/entitlements, openiap kit entitlements, or the MCP tools.",
+      },
+      {
+        kind: "feature",
+        topic: "Entitlements",
+        text: "Promotional grants give one user an entitlement without a purchase until a date you choose, for support credits, testers or access owed after an outage. They appear in the entitlements read, send no webhook, and are deleted by user erasure.",
       },
       {
         kind: "fix",

@@ -1,3 +1,4 @@
+import { grantShape, userEntitlements } from "../entitlements/shared";
 import { assertCliScope } from "../cli/scope";
 import { SUBSCRIPTION_SCAN_BYTES } from "./accessHistory";
 import { REVENUE_COUNTERS } from "./revenueCounters";
@@ -426,6 +427,8 @@ export const entitlementsV2 = query({
     userId: v.string(),
     productIds: v.array(v.string()),
     subscriptions: v.array(subscriptionV2Shape),
+    entitlements: v.array(v.string()),
+    grants: v.array(grantShape),
     environmentScope: v.optional(environmentScopeValidator),
   }),
   handler: async (ctx, args) => {
@@ -438,10 +441,18 @@ export const entitlementsV2 = query({
         subscriptionInEnvironment(sub, args.environment) &&
         isActive(sub, args.now),
     );
+    const productIds = Array.from(new Set(active.map((sub) => sub.productId)));
     return {
       userId: args.userId,
-      productIds: Array.from(new Set(active.map((sub) => sub.productId))),
+      productIds,
       subscriptions: active.map(shapeSubscriptionV2Row),
+      ...(await userEntitlements(
+        ctx,
+        project._id,
+        args.userId,
+        new Set(productIds),
+        args.now,
+      )),
       ...(args.environment === undefined
         ? {}
         : { environmentScope: args.environment }),

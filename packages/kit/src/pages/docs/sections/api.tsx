@@ -427,6 +427,33 @@ export default function ApiReferencePage() {
         parameter preserves legacy mixed reads. Choose test access from your
         authenticated account policy, including approved App Review accounts.
       </p>
+      <h3 id="entitlements-and-grants" className="mt-8 text-xl font-semibold">
+        Entitlements and promotional grants
+      </h3>
+      <p>
+        An entitlement names access, such as <code>pro</code>, and lists the
+        products that unlock it, so an app asks one question instead of tracking
+        product ids. A user holds it while a subscription to any listed product
+        is active; one-time purchases do not count yet. Define one with{" "}
+        <code>PUT /v2/entitlements/pro</code> and the body{" "}
+        <code>{`{ "productIds": ["pro.monthly", "pro.yearly"] }`}</code>. The
+        entitlements read then adds <code>entitlements</code>, the identifiers
+        the user holds, and <code>grants</code>, their active promotional
+        grants.
+      </p>
+      <p>
+        A promotional grant gives one user a defined entitlement without a
+        purchase until <code>expiresAt</code>, for a support credit, a tester,
+        or access you owe after a store outage.{" "}
+        <code>POST /v2/entitlements/grants</code> takes <code>userId</code>,{" "}
+        <code>entitlement</code>, <code>expiresAt</code> (epoch milliseconds, at
+        most 100 years ahead) and an optional <code>reason</code>. Revoking a
+        grant ends its access at once. Grants apply in every{" "}
+        <code>environment</code> scope, send no webhook, stay out of the
+        Commerce Protocol endpoint and revenue analytics, and are deleted by
+        user erasure. The CLI (<code>openiap kit entitlements</code>,{" "}
+        <code>openiap kit grants</code>) and the MCP tools do the same.
+      </p>
       <Callout
         kind="warning"
         title="Backend-protected content stays server-authoritative"
@@ -614,7 +641,33 @@ export default function ApiReferencePage() {
               <td className="px-3 py-2">Secret</td>
               <td className="px-3 py-2">
                 Tokenless entitled product ids for one backend-authenticated
-                user. Already filtered to non-expired rows.
+                user, plus held <code>entitlements</code> and active{" "}
+                <code>grants</code>. Already filtered to non-expired rows.
+              </td>
+            </tr>
+            <tr>
+              <td className="px-3 py-2 font-mono text-xs">
+                GET /v2/entitlements
+                <br />
+                PUT · DELETE /v2/entitlements/&#123;identifier&#125;
+              </td>
+              <td className="px-3 py-2">Secret</td>
+              <td className="px-3 py-2">
+                Lists, saves or removes the project&apos;s entitlements: up to
+                50, each covering 1 to 100 product ids.
+              </td>
+            </tr>
+            <tr>
+              <td className="px-3 py-2 font-mono text-xs">
+                GET · POST /v2/entitlements/grants
+                <br />
+                DELETE /v2/entitlements/grants/&#123;grantId&#125;
+              </td>
+              <td className="px-3 py-2">Secret</td>
+              <td className="px-3 py-2">
+                Lists one user&apos;s promotional grants (<code>?userId=</code>
+                ), gives one, or revokes one. A user holds at most 50 active
+                grants.
               </td>
             </tr>
             <tr>
@@ -624,8 +677,9 @@ export default function ApiReferencePage() {
               <td className="px-3 py-2">Secret</td>
               <td className="px-3 py-2">
                 Schedules durable removal of an app user id from subscription
-                and commerce-event rows. Poll the returned job id. Your backend
-                must separately erase any event copies it already received.
+                and commerce-event rows and deletes their promotional grants.
+                Poll the returned job id. Your backend must separately erase any
+                event copies it already received.
               </td>
             </tr>
             <tr>

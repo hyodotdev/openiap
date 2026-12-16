@@ -67,6 +67,12 @@ export const TOOL_OPERATIONS = {
   resync_from_store: { cli: ["subscriptions resync"] },
   user_timeline: { cli: ["users timeline"] },
   list_purchase_issues: { cli: ["issues list"] },
+  list_entitlements: { cli: ["entitlements list"] },
+  set_entitlement: { cli: ["entitlements set"] },
+  remove_entitlement: { cli: ["entitlements remove"] },
+  list_grants: { cli: ["grants list"] },
+  grant_entitlement: { cli: ["grants create"] },
+  revoke_grant: { cli: ["grants revoke"] },
 } as const satisfies Record<string, ToolOperation>;
 
 export type ToolName = keyof typeof TOOL_OPERATIONS;

@@ -1,0 +1,265 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const auth = { userId: "users_1" as string | null };
+vi.mock(import("@convex-dev/auth/server"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  getAuthUserId: async () => auth.userId as never,
+}));
+
+const { MemoryDb, seedProject } = await import("../test.memoryDb");
+const { testableFunction } = await import("../test.setup");
+const { sha256Hex } = await import("../utils/sha256");
+const { heldEntitlements } = await import("./logic");
+const queries = await import("./query");
+const mutations = await import("./mutation");
+const { entitlementsV2 } = await import("../subscriptions/query");
+
+type Db = InstanceType<typeof MemoryDb>;
+const setGroup = testableFunction(mutations.setEntitlementGroup);
+const removeGroup = testableFunction(mutations.removeEntitlementGroup);
+const grant = testableFunction(mutations.grantEntitlement);
+const revoke = testableFunction(mutations.revokePromotionalGrant);
+const listGroups = testableFunction(queries.listEntitlementGroups);
+const listGrants = testableFunction(queries.listPromotionalGrants);
+const readEntitlements = testableFunction(entitlementsV2);
+
+const project = { projectId: "projects_1" };
+const DAY = 86_400_000;
+let db: Db;
+const ctx = () => ({ db }) as never;
+// Ids are plain strings in MemoryDb.
+const run = <A, R>(
+  fn: { _handler: (ctx: never, args: A) => R },
+  args: Record<string, unknown>,
+) => fn._handler(ctx(), args as A);
+const code = (error: unknown) =>
+  (error as { data?: { code?: string } }).data?.code;
+
+async function seedSecretKey(): Promise<string> {
+  const key = "openiap-kit_sk_projects_1";
+  db.rows("apiKeys").push({
+    _id: "apiKeys_1",
+    _creationTime: 0,
+    projectId: "projects_1",
+    organizationId: "organizations_1",
+    keyHash: await sha256Hex(key),
+    keyType: "secret",
+    isActive: true,
+  });
+  return key;
+}
+
+beforeEach(() => {
+  auth.userId = "users_1";
+  db = new MemoryDb();
+  seedProject(db, "admin");
+});
+
+describe("heldEntitlements", () => {
+  it("holds a group through any active product or an active grant", () => {
+    const groups = [
+      { identifier: "pro", productIds: ["pro.monthly", "pro.yearly"] },
+      { identifier: "coins", productIds: ["coins_500"] },
+      { identifier: "beta", productIds: ["beta.access"] },
+    ];
+    const grants = [
+      { entitlement: "beta", expiresAt: 200, revokedAt: undefined },
+      { entitlement: "vip", expiresAt: 50, revokedAt: undefined },
+      { entitlement: "staff", expiresAt: 200, revokedAt: 10 },
+    ];
+    expect(
+      heldEntitlements(groups, new Set(["pro.yearly"]), grants, 100),
+    ).toEqual(["beta", "pro"]);
+  });
+});
+
+describe("entitlement groups", () => {
+  it("saves, replaces, lists and removes a group", async () => {
+    await run(setGroup, {
+      ...project,
+      identifier: "pro",
+      productIds: ["a", "a", " b "],
+    });
+    await run(setGroup, {
+      ...project,
+      identifier: "pro",
+      productIds: ["c"],
+      description: "Pro tier",
+    });
+    const { entitlements } = await run(listGroups, project);
+    expect(entitlements).toEqual([
+      expect.objectContaining({
+        identifier: "pro",
+        productIds: ["c"],
+        description: "Pro tier",
+      }),
+    ]);
+    expect(await run(removeGroup, { ...project, identifier: "pro" })).toEqual({
+      removed: true,
+    });
+    expect(await run(removeGroup, { ...project, identifier: "pro" })).toEqual({
+      removed: false,
+    });
+  });
+
+  it("rejects bad identifiers and product lists", async () => {
+    for (const args of [
+      { identifier: "../pro", productIds: ["a"] },
+      { identifier: "pro", productIds: [] },
+      { identifier: "pro", productIds: ["  "] },
+    ]) {
+      await expect(run(setGroup, { ...project, ...args })).rejects.toSatisfy(
+        (error) => code(error) === "INVALID_INPUT",
+      );
+    }
+  });
+
+  it("lets members read but only owners and admins write", async () => {
+    db = new MemoryDb();
+    seedProject(db, "member");
+    await expect(run(listGroups, project)).resolves.toEqual({
+      entitlements: [],
+    });
+    await expect(
+      run(setGroup, { ...project, identifier: "pro", productIds: ["a"] }),
+    ).rejects.toSatisfy((error) => code(error) === "INSUFFICIENT_PERMISSIONS");
+  });
+});
+
+describe("promotional grants", () => {
+  it("grants only a defined entitlement with a future expiry", async () => {
+    const future = Date.now() + DAY;
+    await expect(
+      run(grant, {
+        ...project,
+        userId: "u1",
+        entitlement: "pro",
+        expiresAt: future,
+      }),
+    ).rejects.toSatisfy((error) => code(error) === "NOT_FOUND");
+    await run(setGroup, {
+      ...project,
+      identifier: "pro",
+      productIds: ["pro.monthly"],
+    });
+    await expect(
+      run(grant, {
+        ...project,
+        userId: "u1",
+        entitlement: "pro",
+        expiresAt: Date.now() - 1,
+      }),
+    ).rejects.toSatisfy((error) => code(error) === "INVALID_INPUT");
+    const created = await run(grant, {
+      ...project,
+      userId: "u1",
+      entitlement: "pro",
+      expiresAt: future,
+      reason: "support credit",
+    });
+    expect(created).toMatchObject({
+      entitlement: "pro",
+      active: true,
+      reason: "support credit",
+    });
+    await db.insert("promotionalGrants", {
+      projectId: "projects_1",
+      userId: "u1",
+      entitlement: "pro",
+      expiresAt: Date.now() - 1,
+      createdAt: 1,
+    });
+    const { grants } = await run(listGrants, { ...project, userId: "u1" });
+    expect(grants.map((g) => g.active).sort()).toEqual([false, true]);
+  });
+
+  it("reports grants and product groups in the /v2 entitlements read", async () => {
+    const apiKey = await seedSecretKey();
+    const now = Date.now();
+    await run(setGroup, {
+      ...project,
+      identifier: "pro",
+      productIds: ["pro.monthly"],
+    });
+    await run(setGroup, {
+      ...project,
+      identifier: "beta",
+      productIds: ["beta.access"],
+    });
+    await db.insert("subscriptions", {
+      projectId: "projects_1",
+      purchaseToken: "t1",
+      userId: "u1",
+      productId: "pro.monthly",
+      platform: "IOS",
+      state: "Active",
+      expiresAt: now + DAY,
+      startedAt: 1,
+      updatedAt: 2,
+    });
+    const before = await run(readEntitlements, { apiKey, userId: "u1", now });
+    expect(before).toMatchObject({
+      productIds: ["pro.monthly"],
+      entitlements: ["pro"],
+      grants: [],
+    });
+
+    const created = await run(grant, {
+      ...project,
+      userId: "u1",
+      entitlement: "beta",
+      expiresAt: now + DAY,
+    });
+    const after = await run(readEntitlements, { apiKey, userId: "u1", now });
+    expect(after.entitlements).toEqual(["beta", "pro"]);
+    expect(after.grants.map((g: { id: string }) => g.id)).toEqual([created.id]);
+
+    const revoked = await run(revoke, { ...project, grantId: created.id });
+    expect(revoked).toMatchObject({ active: false });
+    const last = await run(readEntitlements, { apiKey, userId: "u1", now });
+    expect(last).toMatchObject({ entitlements: ["pro"], grants: [] });
+  });
+
+  it("caps active grants per user and frees a slot on revoke", async () => {
+    await run(setGroup, { ...project, identifier: "pro", productIds: ["p"] });
+    const future = Date.now() + DAY;
+    for (let i = 0; i < 300; i++) {
+      await db.insert("promotionalGrants", {
+        projectId: "projects_1",
+        userId: "u1",
+        entitlement: "pro",
+        expiresAt: i < 250 ? 1 : future,
+        createdAt: 1,
+      });
+    }
+    const args = {
+      ...project,
+      userId: "u1",
+      entitlement: "pro",
+      expiresAt: future,
+    };
+    await expect(run(grant, args)).rejects.toSatisfy(
+      (error) => code(error) === "INVALID_INPUT",
+    );
+    const { grants } = await run(listGrants, { ...project, userId: "u1" });
+    const active = grants.find((g) => g.active);
+    await run(revoke, { ...project, grantId: active?.id });
+    await expect(run(grant, args)).resolves.toMatchObject({ active: true });
+  });
+
+  it("cannot revoke another project's grant", async () => {
+    db.seed("projects", {
+      _id: "projects_2",
+      organizationId: "organizations_2",
+    });
+    const id = await db.insert("promotionalGrants", {
+      projectId: "projects_2",
+      userId: "u1",
+      entitlement: "pro",
+      expiresAt: Date.now() + DAY,
+      createdAt: 1,
+    });
+    expect(await run(revoke, { ...project, grantId: id })).toBeNull();
+    expect(await run(revoke, { ...project, grantId: "not-an-id" })).toBeNull();
+  });
+});
