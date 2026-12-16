@@ -3067,6 +3067,131 @@
     }
   },
   {
+    "command": "offerings list",
+    "target": "offerings/query:listOfferings",
+    "kind": "query",
+    "effect": "read",
+    "args": {
+      "type": "object",
+      "value": {
+        "projectId": {
+          "fieldType": {
+            "type": "id",
+            "tableName": "projects"
+          },
+          "optional": true
+        },
+        "apiKey": {
+          "fieldType": {
+            "type": "string"
+          },
+          "optional": true
+        }
+      }
+    }
+  },
+  {
+    "command": "offerings set",
+    "target": "offerings/mutation:setOffering",
+    "kind": "mutation",
+    "effect": "publish",
+    "args": {
+      "type": "object",
+      "value": {
+        "projectId": {
+          "fieldType": {
+            "type": "id",
+            "tableName": "projects"
+          },
+          "optional": true
+        },
+        "apiKey": {
+          "fieldType": {
+            "type": "string"
+          },
+          "optional": true
+        },
+        "identifier": {
+          "fieldType": {
+            "type": "string"
+          },
+          "optional": false
+        },
+        "packages": {
+          "fieldType": {
+            "type": "array",
+            "value": {
+              "type": "object",
+              "value": {
+                "identifier": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                "ios": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": true
+                },
+                "android": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": true
+                }
+              }
+            }
+          },
+          "optional": false
+        },
+        "description": {
+          "fieldType": {
+            "type": "string"
+          },
+          "optional": true
+        },
+        "current": {
+          "fieldType": {
+            "type": "boolean"
+          },
+          "optional": true
+        }
+      }
+    }
+  },
+  {
+    "command": "offerings remove",
+    "target": "offerings/mutation:removeOffering",
+    "kind": "mutation",
+    "effect": "destructive",
+    "args": {
+      "type": "object",
+      "value": {
+        "projectId": {
+          "fieldType": {
+            "type": "id",
+            "tableName": "projects"
+          },
+          "optional": true
+        },
+        "apiKey": {
+          "fieldType": {
+            "type": "string"
+          },
+          "optional": true
+        },
+        "identifier": {
+          "fieldType": {
+            "type": "string"
+          },
+          "optional": false
+        }
+      }
+    }
+  },
+  {
     "command": "purchases list",
     "target": "purchases/query:getReceiptsByProject",
     "kind": "query",

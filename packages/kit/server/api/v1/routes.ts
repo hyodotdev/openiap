@@ -33,6 +33,7 @@ import { validator } from "./validator";
 import { externalCheckoutRoutes } from "./external-checkouts";
 import { webhooksRoutes } from "./webhooks";
 import { subscriptionsRoutes } from "./subscriptions";
+import { offeringsRoutes } from "./offerings";
 import { productsRoutes } from "./products";
 import { operationsRoutes } from "./operations";
 
@@ -674,6 +675,7 @@ app.route("/subscriptions", subscriptionsRoutes);
 // Product catalog: kit's cache shared by the dashboard, MCP server, and SDK
 // helpers.
 app.route("/products", productsRoutes);
+app.route("/offerings", offeringsRoutes);
 
 // Secret-key operations: delivery history and re-send, inbound history, store
 // re-sync, and one user's timeline (see operations.ts).

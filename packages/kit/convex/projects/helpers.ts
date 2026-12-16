@@ -343,6 +343,7 @@ export async function deleteProjectWithData(
     "externalPurchaseTokens",
     "promotionalGrants",
     "entitlementGroups",
+    "offerings",
   ] as const;
   for (const table of byProjectTables) {
     const rows = await ctx.db

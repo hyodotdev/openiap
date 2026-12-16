@@ -1,3 +1,4 @@
+import { latestUsdRates, usdRatesValidator } from "../fx/rates";
 import { grantShape, userEntitlements } from "../entitlements/shared";
 import { assertCliScope } from "../cli/scope";
 import { SUBSCRIPTION_SCAN_BYTES } from "./accessHistory";
@@ -977,6 +978,8 @@ const revenueMetricsResponse = v.object({
   oldestPendingLateDay: v.optional(v.string()),
   cohorts: v.optional(v.array(revenueCohortShape)),
   cohortsComputedAt: v.optional(v.number()),
+  // Latest reference rates, so a caller can sum currencies in USD.
+  usdRates: v.optional(usdRatesValidator),
 });
 
 // `days` returns every row, and a Convex array holds at most 8,192 items: about
@@ -998,162 +1001,178 @@ export const getRevenueMetrics = query({
   },
   returns: revenueMetricsResponse,
   handler: async (ctx, args): Promise<Infer<typeof revenueMetricsResponse>> => {
-    await assertCliScope(ctx, "read");
-    const project = await projectForAdminRead(ctx, args);
-    const environment = args.environment ?? "Production";
-    if (!project) {
-      return {
-        days: [],
-        currencies: [],
-        productIds: [],
-        platforms: [],
-        truncated: false,
-        environment,
-        dataState: "not_collected" as const,
-        pendingLateEvents: 0,
-      };
-    }
-
-    // Cap at the dashboard's longest preset plus the day before it (`RANGES`
-    // in analytics.tsx; change both together) so a client cannot load every
-    // rollup row.
-    const MAX_RANGE_DAYS = 92;
-    if (args.fromDay > args.toDay) {
-      throw new Error(
-        `getRevenueMetrics: fromDay (${args.fromDay}) is after toDay (${args.toDay}).`,
-      );
-    }
-    const fromMs = Date.parse(`${args.fromDay}T00:00:00.000Z`);
-    const toMs = Date.parse(`${args.toDay}T00:00:00.000Z`);
-    if (Number.isNaN(fromMs) || Number.isNaN(toMs)) {
-      throw new Error(
-        `getRevenueMetrics: invalid ISO date(s) fromDay=${args.fromDay} toDay=${args.toDay}.`,
-      );
-    }
-    const spanDays = Math.round((toMs - fromMs) / 86_400_000) + 1;
-    if (spanDays > MAX_RANGE_DAYS) {
-      throw new Error(
-        `getRevenueMetrics: span of ${spanDays} days exceeds MAX_RANGE_DAYS=${MAX_RANGE_DAYS}.`,
-      );
-    }
-
-    // Rows from before the environment split have none and count as
-    // production.
-    const environmentKeys =
-      environment === "Production"
-        ? (["Production", undefined] as const)
-        : (["Sandbox"] as const);
-    // Newest first, so a full window drops its oldest days, and legacy rows,
-    // the oldest of all, go before any current one.
-    const rows: Doc<"revenueMetricsDaily">[] = [];
-    for (const key of environmentKeys) {
-      rows.push(
-        ...(await ctx.db
-          .query("revenueMetricsDaily")
-          .withIndex("by_project_and_environment_and_day", (q) =>
-            q
-              .eq("projectId", project._id)
-              .eq("environment", key)
-              .gte("day", args.fromDay)
-              .lte("day", args.toDay),
-          )
-          .order("desc")
-          .take(REVENUE_SCAN_CAP + 1 - rows.length)),
-      );
-    }
-    const truncated = rows.length > REVENUE_SCAN_CAP;
-    if (truncated) {
-      // The day the cap cut into is partial, which would skew its totals and
-      // churn base, so it goes whole unless it is the only day left.
-      const cutDay = rows[REVENUE_SCAN_CAP].day;
-      const keep = rows.findIndex((row) => row.day <= cutDay);
-      rows.splice(keep > 0 ? keep : REVENUE_SCAN_CAP);
-    }
-    // Return main's day order.
-    rows.sort(
-      (a, b) =>
-        a.day.localeCompare(b.day) ||
-        a.currency.localeCompare(b.currency) ||
-        a._creationTime - b._creationTime,
-    );
-    if (truncated) {
-      console.warn(
-        `[getRevenueMetrics] revenueMetricsDaily scan hit REVENUE_SCAN_CAP=${REVENUE_SCAN_CAP} for project=${project._id} environment=${environment} range=${args.fromDay}..${args.toDay}; the oldest days are missing.`,
-      );
-    }
-
-    const currencies = new Set<string>();
-    const productIds = new Set<string>();
-    const platforms = new Set<"IOS" | "Android">();
-    for (const row of rows) {
-      if (row.currency) currencies.add(row.currency);
-      productIds.add(row.productId);
-      platforms.add(row.platform);
-    }
-
-    const status = await ctx.db
-      .query("revenueMetricsRunStatus")
-      .withIndex("by_project", (q) => q.eq("projectId", project._id))
-      .unique();
-    const dataState = await revenueDataState(ctx, {
-      projectId: project._id,
-      environment,
-      hasRows: rows.some(
-        (row) =>
-          row.activeHistoryUnknown !== 0 ||
-          REVENUE_COUNTERS.some((key) => (row[key] ?? 0) !== 0),
-      ),
-      toDay: args.toDay,
-      status,
-    });
-    const cohorts = args.includeCohorts
-      ? await revenueCohorts(ctx, project._id, environment)
-      : undefined;
-    const trialSplitFromDay = status?.trialSplitFromDay;
-
-    return {
-      days: rows.map((row) => ({
-        day: row.day,
-        currency: row.currency,
-        productId: row.productId,
-        platform: row.platform,
-        activeSubs: row.activeSubs,
-        activeHistoryComplete: row.activeHistoryUnknown === 0,
-        newSubs: row.newSubs,
-        renewals: row.renewals,
-        cancellations: row.cancellations,
-        refunds: row.refunds,
-        revenueMicros: row.revenueMicros,
-        refundedMicros: row.refundedMicros,
-        // These need the free-trial flags notifications carry from
-        // `trialSplitFromDay` on, so earlier days omit them.
-        ...(trialSplitFromDay === undefined || row.day >= trialSplitFromDay
-          ? {
-              activeTrials: row.activeTrials,
-              trialStarts: row.trialStarts,
-              trialConversions: row.trialConversions,
-              directPaidStarts: row.directPaidStarts,
-              expirations: row.expirations,
-            }
-          : {}),
-      })),
-      currencies: Array.from(currencies).sort(),
-      productIds: Array.from(productIds).sort(),
-      platforms: Array.from(platforms).sort(),
-      truncated,
-      environment,
-      dataState,
-      lastRunAt: status?.lastRunAt,
-      definitionsFromDay: status?.definitionsFromDay,
-      trialSplitFromDay,
-      pendingLateEvents: status?.pendingLateEvents ?? 0,
-      oldestPendingLateDay: status?.oldestPendingLateDay,
-      ...(cohorts
-        ? { cohorts, cohortsComputedAt: status?.cohortsComputedAt }
-        : {}),
-    };
+    const metrics = await readRevenueMetrics(ctx, args);
+    const usdRates = await latestUsdRates(ctx);
+    return usdRates ? { ...metrics, usdRates } : metrics;
   },
 });
+
+async function readRevenueMetrics(
+  ctx: QueryCtx,
+  args: {
+    apiKey?: string;
+    projectId?: Id<"projects">;
+    fromDay: string;
+    toDay: string;
+    environment?: Infer<typeof receiptEnvironmentValidator>;
+    includeCohorts?: boolean;
+  },
+): Promise<Infer<typeof revenueMetricsResponse>> {
+  await assertCliScope(ctx, "read");
+  const project = await projectForAdminRead(ctx, args);
+  const environment = args.environment ?? "Production";
+  if (!project) {
+    return {
+      days: [],
+      currencies: [],
+      productIds: [],
+      platforms: [],
+      truncated: false,
+      environment,
+      dataState: "not_collected" as const,
+      pendingLateEvents: 0,
+    };
+  }
+
+  // Cap at the dashboard's longest preset plus the day before it (`RANGES`
+  // in analytics.tsx; change both together) so a client cannot load every
+  // rollup row.
+  const MAX_RANGE_DAYS = 92;
+  if (args.fromDay > args.toDay) {
+    throw new Error(
+      `getRevenueMetrics: fromDay (${args.fromDay}) is after toDay (${args.toDay}).`,
+    );
+  }
+  const fromMs = Date.parse(`${args.fromDay}T00:00:00.000Z`);
+  const toMs = Date.parse(`${args.toDay}T00:00:00.000Z`);
+  if (Number.isNaN(fromMs) || Number.isNaN(toMs)) {
+    throw new Error(
+      `getRevenueMetrics: invalid ISO date(s) fromDay=${args.fromDay} toDay=${args.toDay}.`,
+    );
+  }
+  const spanDays = Math.round((toMs - fromMs) / 86_400_000) + 1;
+  if (spanDays > MAX_RANGE_DAYS) {
+    throw new Error(
+      `getRevenueMetrics: span of ${spanDays} days exceeds MAX_RANGE_DAYS=${MAX_RANGE_DAYS}.`,
+    );
+  }
+
+  // Rows from before the environment split have none and count as
+  // production.
+  const environmentKeys =
+    environment === "Production"
+      ? (["Production", undefined] as const)
+      : (["Sandbox"] as const);
+  // Newest first, so a full window drops its oldest days, and legacy rows,
+  // the oldest of all, go before any current one.
+  const rows: Doc<"revenueMetricsDaily">[] = [];
+  for (const key of environmentKeys) {
+    rows.push(
+      ...(await ctx.db
+        .query("revenueMetricsDaily")
+        .withIndex("by_project_and_environment_and_day", (q) =>
+          q
+            .eq("projectId", project._id)
+            .eq("environment", key)
+            .gte("day", args.fromDay)
+            .lte("day", args.toDay),
+        )
+        .order("desc")
+        .take(REVENUE_SCAN_CAP + 1 - rows.length)),
+    );
+  }
+  const truncated = rows.length > REVENUE_SCAN_CAP;
+  if (truncated) {
+    // The day the cap cut into is partial, which would skew its totals and
+    // churn base, so it goes whole unless it is the only day left.
+    const cutDay = rows[REVENUE_SCAN_CAP].day;
+    const keep = rows.findIndex((row) => row.day <= cutDay);
+    rows.splice(keep > 0 ? keep : REVENUE_SCAN_CAP);
+  }
+  // Return main's day order.
+  rows.sort(
+    (a, b) =>
+      a.day.localeCompare(b.day) ||
+      a.currency.localeCompare(b.currency) ||
+      a._creationTime - b._creationTime,
+  );
+  if (truncated) {
+    console.warn(
+      `[getRevenueMetrics] revenueMetricsDaily scan hit REVENUE_SCAN_CAP=${REVENUE_SCAN_CAP} for project=${project._id} environment=${environment} range=${args.fromDay}..${args.toDay}; the oldest days are missing.`,
+    );
+  }
+
+  const currencies = new Set<string>();
+  const productIds = new Set<string>();
+  const platforms = new Set<"IOS" | "Android">();
+  for (const row of rows) {
+    if (row.currency) currencies.add(row.currency);
+    productIds.add(row.productId);
+    platforms.add(row.platform);
+  }
+
+  const status = await ctx.db
+    .query("revenueMetricsRunStatus")
+    .withIndex("by_project", (q) => q.eq("projectId", project._id))
+    .unique();
+  const dataState = await revenueDataState(ctx, {
+    projectId: project._id,
+    environment,
+    hasRows: rows.some(
+      (row) =>
+        row.activeHistoryUnknown !== 0 ||
+        REVENUE_COUNTERS.some((key) => (row[key] ?? 0) !== 0),
+    ),
+    toDay: args.toDay,
+    status,
+  });
+  const cohorts = args.includeCohorts
+    ? await revenueCohorts(ctx, project._id, environment)
+    : undefined;
+  const trialSplitFromDay = status?.trialSplitFromDay;
+
+  return {
+    days: rows.map((row) => ({
+      day: row.day,
+      currency: row.currency,
+      productId: row.productId,
+      platform: row.platform,
+      activeSubs: row.activeSubs,
+      activeHistoryComplete: row.activeHistoryUnknown === 0,
+      newSubs: row.newSubs,
+      renewals: row.renewals,
+      cancellations: row.cancellations,
+      refunds: row.refunds,
+      revenueMicros: row.revenueMicros,
+      refundedMicros: row.refundedMicros,
+      // These need the free-trial flags notifications carry from
+      // `trialSplitFromDay` on, so earlier days omit them.
+      ...(trialSplitFromDay === undefined || row.day >= trialSplitFromDay
+        ? {
+            activeTrials: row.activeTrials,
+            trialStarts: row.trialStarts,
+            trialConversions: row.trialConversions,
+            directPaidStarts: row.directPaidStarts,
+            expirations: row.expirations,
+          }
+        : {}),
+    })),
+    currencies: Array.from(currencies).sort(),
+    productIds: Array.from(productIds).sort(),
+    platforms: Array.from(platforms).sort(),
+    truncated,
+    environment,
+    dataState,
+    lastRunAt: status?.lastRunAt,
+    definitionsFromDay: status?.definitionsFromDay,
+    trialSplitFromDay,
+    pendingLateEvents: status?.pendingLateEvents ?? 0,
+    oldestPendingLateDay: status?.oldestPendingLateDay,
+    ...(cohorts
+      ? { cohorts, cohortsComputedAt: status?.cohortsComputedAt }
+      : {}),
+  };
+}
 
 // Rows alone never mean collected: a project that only calls verify still gets
 // activeSubs rows, but its event counters would read as real zeros.

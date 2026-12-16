@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { openAPIRouteHandler } from "hono-openapi";
 
 import { entitlementRoutesV2 } from "./entitlements";
+import { offeringRoutesV2 } from "./offerings";
 import { subscriptionsRoutesV2 } from "./subscriptions";
 
 const app = new Hono();
@@ -16,6 +17,7 @@ app.get("", (c) =>
 
 app.route("/subscriptions", subscriptionsRoutesV2);
 app.route("/entitlements", entitlementRoutesV2);
+app.route("/offerings", offeringRoutesV2);
 
 app.get(
   "/openapi",

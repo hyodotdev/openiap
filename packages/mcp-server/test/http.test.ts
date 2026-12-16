@@ -662,6 +662,7 @@ describe("remote MCP HTTP server", () => {
             dataState: "ready",
             trialSplitFromDay: "2026-05-20",
             pendingLateEvents: 0,
+            usdRates: { asOf: "2026-12-15", perUsd: { USD: 1, EUR: 0.8 } },
           }),
         );
       });
@@ -674,6 +675,7 @@ describe("remote MCP HTTP server", () => {
           totalsByProduct: Record<string, Record<string, unknown>>;
           totalsByPlatform: Record<string, Record<string, unknown>>;
           daily: unknown[];
+          usdEstimate: unknown;
         }>(baseUrl, sessionId, "iapkit_revenue_analytics", {
           period: "custom",
           fromDay: "2026-05-01",
@@ -731,6 +733,12 @@ describe("remote MCP HTTP server", () => {
             newSubs: 4,
             renewals: 4,
             revenueMicros: 25_000_000,
+          });
+          // 25 USD plus 5 EUR at 0.8 EUR per USD.
+          expect(payload.usdEstimate).toEqual({
+            revenueMicros: 31_250_000,
+            ratesAsOf: "2026-12-15",
+            unconvertedCurrencies: [],
           });
           const day = { newSubs: 2, refunds: 1 };
           expect(payload.daily).toEqual([

@@ -1018,14 +1018,16 @@ function Releases() {
             <span key={release.tag} id={release.tag} aria-hidden="true" />
           ))}
           <AnchorLink id="iapkit-entitlements-cli-2026-12-16" level="h4">
-            December 16, 2026 - Named entitlements and promotional grants in the
-            CLI
+            December 16, 2026 - Entitlements, promotional grants and offerings
+            in the CLI
           </AnchorLink>
           <p>
             OpenIAP CLI 0.6.0 adds <code>openiap kit entitlements</code> to name
             access, such as <code>pro</code>, and list the subscription products
-            that unlock it, and <code>openiap kit grants</code> to give one user
-            an entitlement until a chosen date without a purchase.{' '}
+            that unlock it; <code>openiap kit grants</code> to give one user an
+            entitlement until a chosen date without a purchase; and{' '}
+            <code>openiap kit offerings</code> to save the package lists apps
+            read from <code>GET /v1/offerings</code>.{' '}
             <code>openiap kit subscriptions entitlements</code> now reports the
             entitlements a user holds and their active grants.
           </p>

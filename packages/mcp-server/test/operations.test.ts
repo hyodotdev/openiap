@@ -189,6 +189,37 @@ describe("operations tools", () => {
     }
   });
 
+  it("calls the offering routes", async () => {
+    const { client, calls, close } = await connect();
+    const call = (name: string, args: Record<string, unknown>) =>
+      client.callTool({ name, arguments: { apiKey: SECRET, ...args } });
+    try {
+      await call("iapkit_list_offerings", {});
+      await call("iapkit_set_offering", {
+        identifier: "default",
+        packages: [{ identifier: "monthly", ios: "pro.monthly" }],
+        current: true,
+      });
+      await call("iapkit_remove_offering", { identifier: "default" });
+      const auth = `Bearer ${SECRET}`;
+      expect(calls).toEqual([
+        { method: "GET", path: "/v1/offerings", auth },
+        {
+          method: "PUT",
+          path: "/v2/offerings/default",
+          body: JSON.stringify({
+            packages: [{ identifier: "monthly", ios: "pro.monthly" }],
+            current: true,
+          }),
+          auth,
+        },
+        { method: "DELETE", path: "/v2/offerings/default", auth },
+      ]);
+    } finally {
+      await close();
+    }
+  });
+
   it("rejects a blank entitlement identifier before calling kit", async () => {
     const { client, calls, close } = await connect();
     try {

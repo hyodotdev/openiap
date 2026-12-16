@@ -237,6 +237,13 @@ function revenueView(data) {
     h("h2", { text: "Revenue " + data.range.fromDay + " to " + data.range.toDay }),
     h("p", { class: "muted", text: data.environment + " · list price before store fees" }));
   if (data.dataState !== "ready") wrap.appendChild(notice("Analytics data: " + data.dataState));
+  if (data.usdEstimate) {
+    var usd = data.usdEstimate;
+    wrap.appendChild(h("div", { class: "cards" }, card(
+      "All currencies in USD, at ECB rates of " + usd.ratesAsOf +
+        (usd.unconvertedCurrencies.length ? " (without " + usd.unconvertedCurrencies.join(", ") + ")" : ""),
+      "≈ " + money(usd.revenueMicros, "USD"))));
+  }
   if (data.truncated) {
     wrap.appendChild(notice("The range was too long to read in full: older days are missing from the totals and the chart."));
   }

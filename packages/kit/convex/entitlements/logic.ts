@@ -1,5 +1,8 @@
+import { ConvexError } from "convex/values";
+
 import type { Doc } from "../_generated/dataModel";
 
+export const MAX_PRODUCT_ID_LENGTH = 256;
 export const MAX_ENTITLEMENT_GROUPS = 50;
 export const MAX_ENTITLEMENT_PRODUCTS = 100;
 export const MAX_ACTIVE_GRANTS_PER_USER = 50;
@@ -9,6 +12,10 @@ export const MAX_ENTITLEMENT_DESCRIPTION_LENGTH = 500;
 export const MAX_GRANT_DURATION_MS = 100 * 365 * 24 * 60 * 60 * 1000;
 
 const IDENTIFIER_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+
+export function invalidInput(message: string): never {
+  throw new ConvexError({ code: "INVALID_INPUT", message });
+}
 
 export function isValidEntitlementIdentifier(identifier: string): boolean {
   return IDENTIFIER_PATTERN.test(identifier);

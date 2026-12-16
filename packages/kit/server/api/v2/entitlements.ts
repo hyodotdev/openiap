@@ -61,7 +61,7 @@ const pathParam = (name: string) => ({
   schema: { type: "string" as const, maxLength: 256 },
 });
 
-async function readObject(
+export async function readObject(
   c: Context,
 ): Promise<Record<string, unknown> | Response> {
   let body: unknown;
@@ -104,7 +104,7 @@ function entitlementRouteError(
   return subscriptionRouteError(c, error, code, fallbackMessage);
 }
 
-function optionalString(value: unknown): string | undefined | false {
+export function optionalString(value: unknown): string | undefined | false {
   if (value === undefined) return undefined;
   return typeof value === "string" ? value : false;
 }

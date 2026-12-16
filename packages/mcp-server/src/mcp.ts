@@ -77,6 +77,7 @@ function kitTextParam(name: string, maxLength?: number) {
 
 const PRODUCT_ID_PARAM = kitTextParam("productId", MAX_KIT_ID_LENGTH);
 const USER_ID_PARAM = kitTextParam("userId", MAX_KIT_ID_LENGTH);
+const OFFERING_PARAM = kitTextParam("identifier", 64);
 const ENTITLEMENT_PARAM = kitTextParam("entitlement", 64).describe(
   "Entitlement identifier, such as `pro`.",
 );
@@ -768,7 +769,7 @@ function registerIapKitTools(
   registerTool(
     server,
     "revenue_analytics",
-    "Summarize IAPKit daily subscription revenue analytics, verified from store notifications, for a UTC date range: paid charges, trials started and converted, direct paid starts, auto-renew turned off vs expirations, and refunds. Optionally return project-wide monthly cohorts with retention and realized LTV. Production only unless environment is sandbox. Revenue is the store list price in each currency, before store fees and refunds; IAPKit never converts currencies. Defaults to the current UTC month.",
+    "Summarize IAPKit daily subscription revenue analytics, verified from store notifications, for a UTC date range: paid charges, trials started and converted, direct paid starts, auto-renew turned off vs expirations, and refunds. Optionally return project-wide monthly cohorts with retention and realized LTV. Production only unless environment is sandbox. Revenue is the store list price in each currency, before store fees and refunds; usdEstimate sums the currencies in USD at the latest ECB reference rates. Defaults to the current UTC month.",
     {
       period: z
         .enum(["this_month", "last_30_days", "last_90_days", "custom"])
@@ -1517,6 +1518,81 @@ function registerIapKitTools(
       }
     },
   );
+
+  // ---------------------------------------------------------------------------
+  // 34-36. Offerings: the product lists apps show.
+  // ---------------------------------------------------------------------------
+  registerTool(
+    server,
+    "list_offerings",
+    "List the project's offerings: named lists of packages (such as monthly and annual), each naming the iOS and Android product to sell. `current` is the default apps read from GET /v1/offerings.",
+    { apiKey: OPTIONAL_API_KEY, baseUrl: OPTIONAL_BASE_URL },
+    async (args, extra) => {
+      try {
+        return ok(await withClient(args, extra).listOfferings());
+      } catch (error) {
+        return err(error, resolveApiKey(args, extra));
+      }
+    },
+  );
+
+  registerTool(
+    server,
+    "set_offering",
+    "Create or replace an offering. Apps read it on their next GET /v1/offerings, so this changes what shipped apps show. Set current to make it the default.",
+    {
+      identifier: OFFERING_PARAM,
+      packages: z
+        .array(
+          z.object({
+            identifier: OFFERING_PARAM,
+            ios: PRODUCT_ID_PARAM.optional(),
+            android: PRODUCT_ID_PARAM.optional(),
+          }),
+        )
+        .min(1)
+        .max(20),
+      description: z.string().max(500).optional(),
+      current: z.boolean().optional(),
+      apiKey: OPTIONAL_API_KEY,
+      baseUrl: OPTIONAL_BASE_URL,
+    },
+    async (args, extra) => {
+      try {
+        return ok(
+          await withClient(args, extra).setOffering(args.identifier, {
+            packages: args.packages,
+            ...(args.description === undefined
+              ? {}
+              : { description: args.description }),
+            ...(args.current === undefined ? {} : { current: args.current }),
+          }),
+        );
+      } catch (error) {
+        return err(error, resolveApiKey(args, extra));
+      }
+    },
+  );
+
+  registerTool(
+    server,
+    "remove_offering",
+    "Remove an offering. Apps stop seeing it on their next read.",
+    {
+      identifier: OFFERING_PARAM,
+      apiKey: OPTIONAL_API_KEY,
+      baseUrl: OPTIONAL_BASE_URL,
+    },
+    async (args, extra) => {
+      try {
+        return ok(
+          await withClient(args, extra).removeOffering(args.identifier),
+        );
+      } catch (error) {
+        return err(error, resolveApiKey(args, extra));
+      }
+    },
+  );
 }
 
 function base64EncodeUtf8(value: string): string {
@@ -1582,7 +1658,7 @@ function addUtcDays(date: Date, days: number): Date {
 const REVENUE_DEFINITIONS = {
   timezone: "UTC days and months.",
   revenue:
-    "revenueMicros: gross store list price of paid charges, before store fees and refunds; IAPKit never converts currencies. Free trials, free offer periods, refund reversals and Google plan changes Play did not charge at once add nothing; billing recoveries count. netRevenueMicros subtracts store-reported refunds. Refunded and net totals are null if any matching row omits refundedMicros. Google reports a base plan's recurring price, so a discounted introductory phase is booked at that list price.",
+    "revenueMicros: gross store list price of paid charges, before store fees and refunds, in its own currency; usdEstimate converts the totals at ECB reference rates, not at what a store paid out. Free trials, free offer periods, refund reversals and Google plan changes Play did not charge at once add nothing; billing recoveries count. netRevenueMicros subtracts store-reported refunds. Refunded and net totals are null if any matching row omits refundedMicros. Google reports a base plan's recurring price, so a discounted introductory phase is booked at that list price.",
   purchaseEvents:
     "Paid charges: paid starts, trial conversions, renewals and billing recoveries. Free trials, free promotional periods and restores are not purchases. An Apple immediate upgrade adds nothing until the next charge. A Google plan change is a renewal only when Play charges it at once (a prepaid top-up, or the CHARGE_FULL_PRICE or CHARGE_PRORATED_PRICE mode), booked at the new plan's list price; otherwise its next renewal is the first charge counted.",
   newSubs:
@@ -1820,6 +1896,7 @@ function summarizeRevenueMetrics(
     pendingLateEvents: metrics.pendingLateEvents,
     rowCount: rows.length,
     totalsByCurrency: Object.fromEntries(totalsByCurrency),
+    usdEstimate: usdEstimate(totalsByCurrency, metrics.usdRates),
     totalsByProduct: Object.fromEntries(totalsByProduct),
     totalsByPlatform: Object.fromEntries(totalsByPlatform),
     // Per day and currency, for charts.
@@ -1832,6 +1909,27 @@ function summarizeRevenueMetrics(
     },
     truncated: metrics.truncated,
     definitions: REVENUE_DEFINITIONS,
+  };
+}
+
+/** Revenue summed in USD at ECB reference rates; null without rates. */
+function usdEstimate(
+  totals: Map<string, { revenueMicros: number }>,
+  rates: KitRevenueMetricsResponse["usdRates"],
+) {
+  if (!rates) return null;
+  let revenueMicros = 0;
+  const unconvertedCurrencies: string[] = [];
+  for (const [currency, total] of totals) {
+    const perUsd = rates.perUsd[currency];
+    if (perUsd) revenueMicros += total.revenueMicros / perUsd;
+    else unconvertedCurrencies.push(currency);
+  }
+  if (unconvertedCurrencies.length === totals.size) return null;
+  return {
+    revenueMicros: Math.round(revenueMicros),
+    ratesAsOf: rates.asOf,
+    unconvertedCurrencies,
   };
 }
 

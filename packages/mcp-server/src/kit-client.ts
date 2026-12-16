@@ -92,6 +92,8 @@ export type KitRevenueMetricsResponse = {
   oldestPendingLateDay?: string;
   cohorts?: KitRevenueCohort[];
   cohortsComputedAt?: number;
+  /** Latest ECB reference rates: units of each currency per 1 USD. */
+  usdRates?: { asOf: string; perUsd: Record<string, number> };
 };
 export interface KitRevenueMetricsParams {
   fromDay: string;
@@ -114,6 +116,21 @@ export interface KitPromotionalGrant {
   createdAt: number;
   revokedAt?: number;
   active: boolean;
+}
+export interface KitOfferingPackage {
+  identifier: string;
+  ios?: string;
+  android?: string;
+}
+export interface KitOffering {
+  identifier: string;
+  description?: string;
+  packages: KitOfferingPackage[];
+  updatedAt: number;
+}
+export interface KitOfferingsResponse {
+  current: string | null;
+  offerings: KitOffering[];
 }
 export interface KitEntitlement {
   identifier: string;
@@ -808,6 +825,27 @@ export function kitClient({ baseUrl, apiKey }: KitClientOptions) {
     revokeGrant: (grantId: string) =>
       adminCall<KitPromotionalGrant>(
         `/v2/entitlements/grants/${encodeURIComponent(grantId)}`,
+        { method: "DELETE" },
+      ),
+    listOfferings: () => adminCall<KitOfferingsResponse>("/v1/offerings"),
+    setOffering: (
+      identifier: string,
+      body: {
+        packages: KitOfferingPackage[];
+        description?: string;
+        current?: boolean;
+      },
+    ) =>
+      adminCall<KitOffering>(
+        `/v2/offerings/${encodeURIComponent(identifier)}`,
+        {
+          method: "PUT",
+          body: JSON.stringify(body),
+        },
+      ),
+    removeOffering: (identifier: string) =>
+      adminCall<{ removed: boolean }>(
+        `/v2/offerings/${encodeURIComponent(identifier)}`,
         { method: "DELETE" },
       ),
     health: () => call<KitHealthResponse>("/health"),

@@ -5,6 +5,7 @@ import { assertCliScope } from "../cli/scope";
 import { resolveOperatorProject } from "../projects/helpers";
 import {
   grantActive,
+  invalidInput,
   isValidEntitlementIdentifier,
   MAX_ACTIVE_GRANTS_PER_USER,
   MAX_ENTITLEMENT_DESCRIPTION_LENGTH,
@@ -12,6 +13,7 @@ import {
   MAX_ENTITLEMENT_PRODUCTS,
   MAX_GRANT_DURATION_MS,
   MAX_GRANT_REASON_LENGTH,
+  MAX_PRODUCT_ID_LENGTH,
 } from "./logic";
 import {
   assertValidUserId,
@@ -22,15 +24,9 @@ import {
   shapeGroup,
 } from "./shared";
 
-const MAX_PRODUCT_ID_LENGTH = 256;
-
-function invalid(message: string): never {
-  throw new ConvexError({ code: "INVALID_INPUT", message });
-}
-
 function assertIdentifier(identifier: string): void {
   if (!isValidEntitlementIdentifier(identifier)) {
-    invalid(
+    invalidInput(
       "entitlement must be 1 to 64 letters, digits, dots, dashes or underscores, starting with a letter or digit",
     );
   }
@@ -55,7 +51,7 @@ export const setEntitlementGroup = mutation({
       productIds.length > MAX_ENTITLEMENT_PRODUCTS ||
       productIds.some((id) => !id || id.length > MAX_PRODUCT_ID_LENGTH)
     ) {
-      invalid(
+      invalidInput(
         `productIds must list 1 to ${MAX_ENTITLEMENT_PRODUCTS} product ids of at most ${MAX_PRODUCT_ID_LENGTH} characters`,
       );
     }
@@ -63,7 +59,7 @@ export const setEntitlementGroup = mutation({
       args.description !== undefined &&
       args.description.length > MAX_ENTITLEMENT_DESCRIPTION_LENGTH
     ) {
-      invalid(
+      invalidInput(
         `description must be at most ${MAX_ENTITLEMENT_DESCRIPTION_LENGTH} characters`,
       );
     }
@@ -88,7 +84,7 @@ export const setEntitlementGroup = mutation({
           .take(MAX_ENTITLEMENT_GROUPS)
       ).length;
       if (count >= MAX_ENTITLEMENT_GROUPS) {
-        invalid(
+        invalidInput(
           `A project can define at most ${MAX_ENTITLEMENT_GROUPS} entitlements`,
         );
       }
@@ -144,13 +140,15 @@ export const grantEntitlement = mutation({
       args.expiresAt <= now ||
       args.expiresAt > now + MAX_GRANT_DURATION_MS
     ) {
-      invalid("expiresAt must be a future time within 100 years");
+      invalidInput("expiresAt must be a future time within 100 years");
     }
     if (
       args.reason !== undefined &&
       args.reason.length > MAX_GRANT_REASON_LENGTH
     ) {
-      invalid(`reason must be at most ${MAX_GRANT_REASON_LENGTH} characters`);
+      invalidInput(
+        `reason must be at most ${MAX_GRANT_REASON_LENGTH} characters`,
+      );
     }
     // A grant names a defined entitlement, so a typo fails here, not in the app.
     const group = await ctx.db
@@ -167,7 +165,7 @@ export const grantEntitlement = mutation({
     }
     const active = await activeGrants(ctx, project._id, args.userId, now);
     if (active.length >= MAX_ACTIVE_GRANTS_PER_USER) {
-      invalid(
+      invalidInput(
         `A user can hold at most ${MAX_ACTIVE_GRANTS_PER_USER} active grants`,
       );
     }

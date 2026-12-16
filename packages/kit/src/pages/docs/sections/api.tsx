@@ -454,6 +454,22 @@ export default function ApiReferencePage() {
         user erasure. The CLI (<code>openiap kit entitlements</code>,{" "}
         <code>openiap kit grants</code>) and the MCP tools do the same.
       </p>
+      <h3 id="offerings" className="mt-8 text-xl font-semibold">
+        Offerings
+      </h3>
+      <p>
+        An offering is a named list of packages an app shows, such as a
+        paywall&apos;s <code>monthly</code> and <code>annual</code>, and each
+        package names the iOS and Android product to sell. The app reads{" "}
+        <code>GET /v1/offerings</code> with the publishable key it ships and
+        shows <code>current</code>, so you can change what it sells without a
+        release. Save one with <code>PUT /v2/offerings/default</code> and{" "}
+        <code>{`{ "packages": [{ "identifier": "monthly", "ios": "pro.monthly", "android": "pro_monthly" }], "current": true }`}</code>
+        . The first offering is current; current moves only when you choose
+        another, so an app always has one to show while any exist. IAPKit stores
+        the list only: which offering a user sees, and the paywall itself, stay
+        in your app.
+      </p>
       <Callout
         kind="warning"
         title="Backend-protected content stays server-authoritative"
@@ -643,6 +659,23 @@ export default function ApiReferencePage() {
                 Tokenless entitled product ids for one backend-authenticated
                 user, plus held <code>entitlements</code> and active{" "}
                 <code>grants</code>. Already filtered to non-expired rows.
+              </td>
+            </tr>
+            <tr>
+              <td className="px-3 py-2 font-mono text-xs">GET /v1/offerings</td>
+              <td className="px-3 py-2">Publishable or secret</td>
+              <td className="px-3 py-2">
+                The project&apos;s offerings and the <code>current</code> one.
+              </td>
+            </tr>
+            <tr>
+              <td className="px-3 py-2 font-mono text-xs">
+                PUT · DELETE /v2/offerings/&#123;identifier&#125;
+              </td>
+              <td className="px-3 py-2">Secret</td>
+              <td className="px-3 py-2">
+                Saves or removes an offering: up to 50, each with 1 to 20
+                packages.
               </td>
             </tr>
             <tr>

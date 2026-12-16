@@ -115,3 +115,21 @@ export const userErasureStatusResponseSchemaV2 = v.object({
   updatedAt: v.number(),
   completedAt: v.optional(v.number()),
 });
+
+const offeringPackageSchema = v.object({
+  identifier: v.string(),
+  ios: v.optional(v.string()),
+  android: v.optional(v.string()),
+});
+
+export const offeringSchema = v.object({
+  identifier: v.string(),
+  description: v.optional(v.string()),
+  packages: v.array(offeringPackageSchema),
+  updatedAt: v.number(),
+});
+
+export const offeringsResponseSchema = v.object({
+  current: v.nullable(v.string()),
+  offerings: v.array(offeringSchema),
+});

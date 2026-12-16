@@ -28,7 +28,7 @@ const RELEASES: ReleaseEntry[] = [
     date: "2026-12-15",
     pullRequests: [668, 669],
     tagline:
-      "Charts and tables for IAPKit inside Claude and ChatGPT, named entitlements with promotional grants, a dashboard fix for translated pages, and a security update for IAPKit's sign-in library.",
+      "Charts and tables for IAPKit inside Claude and ChatGPT, named entitlements, promotional grants, offerings and a USD revenue estimate, a dashboard fix for translated pages, and a security update for IAPKit's sign-in library.",
     items: [
       {
         kind: "feature",
@@ -49,6 +49,16 @@ const RELEASES: ReleaseEntry[] = [
         kind: "feature",
         topic: "Entitlements",
         text: "Promotional grants give one user an entitlement without a purchase until a date you choose, for support credits, testers or access owed after an outage. They appear in the entitlements read, send no webhook, and are deleted by user erasure.",
+      },
+      {
+        kind: "feature",
+        topic: "Offerings",
+        text: "Offerings name the packages an app shows, such as monthly and annual, with the iOS and Android product for each. Apps read GET /v1/offerings with their publishable key and show the current one, so what they sell changes without a release.",
+      },
+      {
+        kind: "feature",
+        topic: "Analytics",
+        text: "The revenue read includes the latest European Central Bank reference rates re-based on USD, and the MCP revenue tool sums every currency into one USD estimate.",
       },
       {
         kind: "fix",

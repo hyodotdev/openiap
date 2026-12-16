@@ -73,6 +73,9 @@ export const TOOL_OPERATIONS = {
   list_grants: { cli: ["grants list"] },
   grant_entitlement: { cli: ["grants create"] },
   revoke_grant: { cli: ["grants revoke"] },
+  list_offerings: { cli: ["offerings list"] },
+  set_offering: { cli: ["offerings set"] },
+  remove_offering: { cli: ["offerings remove"] },
 } as const satisfies Record<string, ToolOperation>;
 
 export type ToolName = keyof typeof TOOL_OPERATIONS;

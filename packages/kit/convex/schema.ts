@@ -938,6 +938,31 @@ const schema = defineSchema({
     .index("by_project", ["projectId"])
     .index("by_project_and_identifier", ["projectId", "identifier"]),
 
+  // ECB reference rates re-based on USD, one row per publication day.
+  fxRates: defineTable({
+    asOf: v.string(),
+    perUsd: v.record(v.string(), v.number()),
+  }).index("by_as_of", ["asOf"]),
+
+  // Named product lists an app shows, such as a paywall's monthly and annual
+  // packages. One row per project may be current: the default apps read.
+  offerings: defineTable({
+    projectId: v.id("projects"),
+    identifier: v.string(),
+    description: v.optional(v.string()),
+    packages: v.array(
+      v.object({
+        identifier: v.string(),
+        ios: v.optional(v.string()),
+        android: v.optional(v.string()),
+      }),
+    ),
+    current: v.boolean(),
+    updatedAt: v.number(),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_project_and_identifier", ["projectId", "identifier"]),
+
   // Access an operator gave a user without a purchase, until expiresAt.
   promotionalGrants: defineTable({
     projectId: v.id("projects"),
