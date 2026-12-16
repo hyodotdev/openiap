@@ -1070,10 +1070,11 @@ function Releases() {
               <code>InitConnectionAsync</code> fails with that code.
             </li>
             <li>
-              <strong>expo-iap 6.7.4</strong>:{' '}
-              <code>purchaseErrorListener</code> and <code>useIAP</code>&apos;s{' '}
-              <code>onPurchaseError</code> receive a real <code>Error</code>, as
-              their type declares, so error reporters such as Sentry accept it (
+              <strong>react-native-iap 17.6.3 and expo-iap 6.7.4</strong>,
+              Amazon Vega builds included: <code>purchaseErrorListener</code>{' '}
+              and <code>useIAP</code>&apos;s <code>onPurchaseError</code>{' '}
+              receive a real <code>Error</code> with every event field, so error
+              reporters such as Sentry accept it (
               <a href="https://github.com/hyodotdev/openiap/issues/667">#667</a>
               ).
             </li>

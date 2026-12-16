@@ -1,9 +1,7 @@
 import type {IapPlatform, SubResponseCodeAndroid} from '../types';
 import {ErrorCode} from '../types';
 import {
-  createPurchaseError,
   createPurchaseErrorFromPlatform,
-  normalizeErrorCodeFromNative,
   type PurchaseError,
   type PurchaseErrorProps,
 } from './errorMapping';
@@ -92,30 +90,6 @@ const parseNativeErrorEnvelope = (
 // The envelope is transport: its raw text never becomes message or debugMessage.
 const withoutEnvelope = (text: string | undefined): string | undefined =>
   text?.includes(OPENIAP_ERROR_ENVELOPE_PREFIX) ? undefined : text;
-
-/**
- * A native purchase-error event as the Error its listener type declares, so
- * reporters such as Sentry accept it. Every field stays; the code is canonical.
- */
-export const purchaseErrorFromEvent = (
-  event: PurchaseErrorProps,
-): PurchaseError => {
-  const error = Object.assign(
-    createPurchaseError({message: event.message}),
-    event,
-    {
-      code: normalizeErrorCodeFromNative(event.code),
-    },
-  );
-  // The event's message was a plain field; keep it in spreads and JSON.
-  Object.defineProperty(error, 'message', {
-    value: error.message,
-    enumerable: true,
-    writable: true,
-    configurable: true,
-  });
-  return error;
-};
 
 /**
  * Rebuild a canonical PurchaseError from an Expo Modules Promise rejection,

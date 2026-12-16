@@ -165,6 +165,33 @@ export const createPurchaseErrorFromPlatform = (
     platform,
   });
 
+/** A native purchase-error event; bridges may send null for absent fields. */
+type PurchaseErrorEvent = {
+  [K in keyof PurchaseErrorProps]?: PurchaseErrorProps[K] | null;
+};
+
+/**
+ * A purchase-error event as the Error its listener receives, so reporters such
+ * as Sentry accept it. Every field stays, the code is canonical, and message
+ * stays enumerable, so spreads and JSON keep it as they did for the plain event.
+ */
+export const purchaseErrorFromEvent = (
+  event: PurchaseErrorEvent,
+): PurchaseError & {code: ErrorCode; message: string} => {
+  const base = createPurchaseError({message: event.message ?? undefined});
+  const {message} = base;
+  const error = Object.assign(base, event, {
+    code: normalizeErrorCodeFromNative(event.code),
+  });
+  Object.defineProperty(error, 'message', {
+    value: message,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
+  return error;
+};
+
 // ---------------------------------------------------------------------------
 // Convenience helpers for interpreting error objects
 // ---------------------------------------------------------------------------

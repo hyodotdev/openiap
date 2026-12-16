@@ -74,6 +74,7 @@ import {normalizePurchaseError} from './utils/native-error';
 import {
   normalizeErrorCodeFromNative,
   createPurchaseError,
+  purchaseErrorFromEvent,
 } from './utils/errorMapping';
 import {RnIapConsole} from './utils/debug';
 import {createFirstPurchaseNotice} from './utils/first-purchase-notice';
@@ -359,45 +360,7 @@ function tryAttachPurchaseUpdateNative(
 
 const purchaseErrorJsListeners = new Set<(error: PurchaseError) => void>();
 let purchaseErrorNativeAttached = false;
-const purchaseErrorNativeHandler: NitroPurchaseErrorListener = (error) => {
-  const normalizedCode = normalizeErrorCodeFromNative(error.code);
-  const normalized: PurchaseError = {
-    code: normalizedCode,
-    message: error.message,
-    responseCode:
-      normalizedCode === ErrorCode.QueryProduct
-        ? error.responseCode
-        : undefined,
-    debugMessage: error.debugMessage,
-    productId: error.productId,
-    productIds: error.productIds,
-    productType: error.productType,
-    isEmptyProductList: error.isEmptyProductList,
-    subResponseCodeAndroid: error.subResponseCodeAndroid,
-  };
-  for (const listener of purchaseErrorJsListeners) {
-    try {
-      listener(normalized);
-    } catch (e) {
-      RnIapConsole.error('[purchaseErrorListener] callback threw:', e);
-    }
-  }
-};
-
-// A malformed event payload reports the same code a failed read throws.
-const emitPurchaseDecodeError = (
-  nitroPurchase: Parameters<NitroPurchaseListener>[0],
-  cause: unknown,
-): void => {
-  const error: PurchaseError = {
-    code: ErrorCode.BillingResponseJsonParseError,
-    message: 'Malformed purchase payload received from the native bridge',
-    productId: nitroPurchase.productId,
-  };
-  RnIapConsole.error(
-    '[purchaseUpdatedListener] failed to decode purchase:',
-    cause,
-  );
+const emitPurchaseError = (error: PurchaseError): void => {
   for (const listener of purchaseErrorJsListeners) {
     try {
       listener(error);
@@ -405,6 +368,37 @@ const emitPurchaseDecodeError = (
       RnIapConsole.error('[purchaseErrorListener] callback threw:', e);
     }
   }
+};
+
+const purchaseErrorNativeHandler: NitroPurchaseErrorListener = (error) => {
+  emitPurchaseError(
+    purchaseErrorFromEvent({
+      ...error,
+      // Only a failed product query reports a meaningful responseCode.
+      responseCode:
+        normalizeErrorCodeFromNative(error.code) === ErrorCode.QueryProduct
+          ? error.responseCode
+          : undefined,
+    }),
+  );
+};
+
+// A malformed event payload reports the same code a failed read throws.
+const emitPurchaseDecodeError = (
+  nitroPurchase: Parameters<NitroPurchaseListener>[0],
+  cause: unknown,
+): void => {
+  RnIapConsole.error(
+    '[purchaseUpdatedListener] failed to decode purchase:',
+    cause,
+  );
+  emitPurchaseError(
+    purchaseErrorFromEvent({
+      code: ErrorCode.BillingResponseJsonParseError,
+      message: 'Malformed purchase payload received from the native bridge',
+      productId: nitroPurchase.productId,
+    }),
+  );
 };
 
 function tryAttachPurchaseErrorNative(): void {

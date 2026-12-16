@@ -28,7 +28,11 @@ import type {
   RequestSubscriptionPropsByPlatforms,
 } from './types';
 import {decodeAndroidPurchases} from './utils/availablePurchases';
-import {createPurchaseError} from './utils/errorMapping';
+import {
+  createPurchaseError,
+  purchaseErrorFromEvent,
+  type PurchaseErrorProps,
+} from './utils/errorMapping';
 
 export * from './types';
 export {isRecoverableError} from './utils/errorMapping';
@@ -160,7 +164,14 @@ export const purchaseErrorListener = (
   listener: (error: PurchaseError) => void,
 ): EventSubscription => {
   return getModule().addListener(OpenIapEvent.PurchaseError, (error) => {
-    listener(error as PurchaseError);
+    const event = error as PurchaseErrorProps;
+    listener(
+      purchaseErrorFromEvent({
+        ...event,
+        code: event.code ?? ErrorCode.ServiceError,
+        message: event.message ?? 'Amazon Vega purchase failed',
+      }),
+    );
   });
 };
 

@@ -61,11 +61,14 @@ import type {
   UserChoiceBillingDetails,
 } from './types';
 import {ErrorCode, resolveStoreId} from './types';
-import {createPurchaseError, type PurchaseError} from './utils/errorMapping';
+import {
+  createPurchaseError,
+  purchaseErrorFromEvent,
+  type PurchaseError,
+} from './utils/errorMapping';
 import {
   createPurchaseErrorFromNativeException,
   invokeNativeWithPurchaseError,
-  purchaseErrorFromEvent,
 } from './utils/nativeError';
 
 export * from './types';

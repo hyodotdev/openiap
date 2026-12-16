@@ -599,6 +599,35 @@ describe('useIAP lifecycle', () => {
     expect(onPurchaseSuccess).not.toHaveBeenCalled();
   });
 
+  it('hands onPurchaseError an Error built from the native event', async () => {
+    const listeners: Record<string, (payload: unknown) => void> = {};
+    jest
+      .mocked(ExpoIapModule.addListener)
+      .mockImplementation(
+        (eventName: string, listener: (payload: unknown) => void) => {
+          listeners[eventName] = listener;
+          return {remove: jest.fn()};
+        },
+      );
+    const onPurchaseError = jest.fn();
+    await mount(<Harness options={{onPurchaseError}} />);
+
+    listeners['purchase-error']?.({
+      code: 'item-unavailable',
+      message: 'gone',
+      productId: 'premium',
+    });
+
+    const delivered = onPurchaseError.mock.calls[0][0];
+    expect(delivered).toBeInstanceOf(Error);
+    expect(delivered.stack).toEqual(expect.any(String));
+    expect(delivered).toMatchObject({
+      code: 'item-unavailable',
+      message: 'gone',
+      productId: 'premium',
+    });
+  });
+
   it('forwards Android billing events to a callback set after mount', async () => {
     Object.assign(Platform, {OS: 'android'});
     const listeners: Record<string, (payload: unknown) => void> = {};

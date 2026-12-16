@@ -1004,6 +1004,11 @@ describe('Public API (src/index.ts)', () => {
       expect(mockIap.addPurchaseErrorListener).toHaveBeenCalledTimes(1);
       const nativeHandler = mockIap.addPurchaseErrorListener.mock.calls[0][0];
       nativeHandler(err);
+      // A real Error, as reporters such as Sentry expect, with every field kept.
+      const delivered = listener.mock.calls[0][0];
+      expect(delivered).toBeInstanceOf(Error);
+      expect(delivered.stack).toEqual(expect.any(String));
+      expect({...delivered}.message).toBe('oops');
       expect(listener).toHaveBeenCalledWith(
         expect.objectContaining({
           code: ErrorCode.QueryProduct,
@@ -1104,9 +1109,13 @@ describe('Public API (src/index.ts)', () => {
       expect(errorListener).toHaveBeenCalledWith(
         expect.objectContaining({
           code: ErrorCode.BillingResponseJsonParseError,
+          message: 'Malformed purchase payload received from the native bridge',
           productId: 'p1',
         }),
       );
+      const delivered = errorListener.mock.calls[0][0];
+      expect(delivered).toBeInstanceOf(Error);
+      expect(delivered.stack).toEqual(expect.any(String));
     });
 
     it('purchaseUpdatedListener reports a missing iOS transactionId instead of throwing', () => {

@@ -5,6 +5,7 @@ import {
   isRecoverableError,
   isUserCancelledError,
   normalizeErrorCodeFromNative,
+  purchaseErrorFromEvent,
 } from '../errorMapping';
 
 // Mirrored into expo-iap with errorMapping.ts by specs/client `bun run sync`.
@@ -75,5 +76,39 @@ describe('shared errorMapping', () => {
     expect(getUserFriendlyErrorMessage({code: 'not-a-code'})).toBe(
       'An unexpected error occurred',
     );
+  });
+
+  it('turns a purchase-error event into an Error that keeps every field', () => {
+    const event = {
+      code: 'E_QUERY_PRODUCT',
+      message: 'query failed',
+      responseCode: 7,
+      debugMessage: 'billing said no',
+      productId: 'sku1',
+      productIds: ['sku1', 'sku2'],
+      productType: 'subs',
+      isEmptyProductList: false,
+      subResponseCodeAndroid: null,
+    };
+
+    const error = purchaseErrorFromEvent(event);
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.stack).toEqual(expect.any(String));
+    expect(error).toMatchObject({...event, code: ErrorCode.QueryProduct});
+    // The message survives spreads and JSON, as the plain event's did.
+    expect({...error}.message).toBe('query failed');
+    expect(JSON.parse(JSON.stringify(error))).toMatchObject({
+      code: ErrorCode.QueryProduct,
+      message: 'query failed',
+    });
+  });
+
+  it('gives a purchase-error event without message or code the defaults', () => {
+    const error = purchaseErrorFromEvent({message: null});
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.code).toBe(ErrorCode.Unknown);
+    expect(error.message).toBe('Unknown error occurred');
   });
 });
