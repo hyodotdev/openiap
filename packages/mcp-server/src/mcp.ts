@@ -35,7 +35,11 @@ import {
   toolAnnotations,
   type ToolName,
 } from "./operations.js";
-import { registerViewResource, toolViewMeta } from "./views.js";
+import {
+  registerViewResource,
+  toolViewMeta,
+  VIEW_WITHOUT_ACTIONS,
+} from "./views.js";
 
 // MCP server for IAPKit. Every tool funnels through `withClient`, so key
 // resolution and the kit endpoint are decided in one place, and errors surface
@@ -296,13 +300,19 @@ function registerTool<Args extends z.ZodRawShape>(
   // A connector acts only as its grant, so a tool that takes another key is left out.
   if (server.sessionKeyOnly && "publishableKey" in schema) return;
   // A session lists tools once, so a write tool also checks each caller.
-  const guarded = (async (args: unknown, extra: ToolExtra) =>
-    writes && isReadOnlyCaller(extra)
-      ? err(new Error(READ_ONLY_GRANT_MESSAGE))
-      : (handler as (args: unknown, extra: ToolExtra) => unknown)(
-          args,
-          extra,
-        )) as ToolCallback<Args>;
+  const run = handler as (args: unknown, extra: ToolExtra) => Promise<object>;
+  const guarded = (async (args: unknown, extra: ToolExtra) => {
+    if (writes && isReadOnlyCaller(extra)) {
+      return err(new Error(READ_ONLY_GRANT_MESSAGE));
+    }
+    const result = await run(args, extra);
+    // A view's buttons call tools with the session key, so a result read
+    // with another key or kit cannot offer them.
+    const called = args as KeyedArgs;
+    return called.apiKey !== undefined || called.baseUrl !== undefined
+      ? { ...result, _meta: VIEW_WITHOUT_ACTIONS }
+      : result;
+  }) as ToolCallback<Args>;
   // Zod drops arguments a schema does not name, so a key sent anyway never reaches the handler.
   const shape = server.sessionKeyOnly
     ? (Object.fromEntries(
@@ -1456,7 +1466,7 @@ function registerIapKitTools(
   registerTool(
     server,
     "list_grants",
-    "List one user's promotional grants with whether each is still active. The first page leads with every active grant; pass nextCursor as cursor for older history.",
+    "List one user's promotional grants: `active` holds every grant giving access now (ids for revoke_grant), and `grants` the history newest first; pass nextCursor as cursor for the next page.",
     {
       userId: USER_ID_PARAM,
       cursor: kitTextParam("cursor", MAX_PRODUCT_CURSOR_LENGTH).optional(),

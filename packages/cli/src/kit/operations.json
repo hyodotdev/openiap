@@ -3837,6 +3837,12 @@
             "type": "boolean"
           },
           "optional": true
+        },
+        "includeUsdRates": {
+          "fieldType": {
+            "type": "boolean"
+          },
+          "optional": true
         }
       }
     }

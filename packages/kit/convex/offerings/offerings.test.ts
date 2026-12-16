@@ -93,6 +93,26 @@ describe("offerings", () => {
     ).rejects.toSatisfy((error) => code(error) === "INSUFFICIENT_SCOPE");
   });
 
+  it("never leaves offerings without a current one", async () => {
+    await expect(
+      run(set, {
+        ...project,
+        identifier: "default",
+        packages: [monthly],
+        current: false,
+      }),
+    ).rejects.toSatisfy((error) => code(error) === "INVALID_INPUT");
+    await run(set, { ...project, identifier: "default", packages: [monthly] });
+    await expect(
+      run(set, {
+        ...project,
+        identifier: "default",
+        packages: [monthly],
+        current: false,
+      }),
+    ).rejects.toSatisfy((error) => code(error) === "INVALID_INPUT");
+  });
+
   it("rejects packages without a product, duplicates and bad names", async () => {
     for (const packages of [
       [],

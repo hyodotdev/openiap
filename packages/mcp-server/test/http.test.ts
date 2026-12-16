@@ -528,7 +528,7 @@ describe("remote MCP HTTP server", () => {
     process.env.IAPKIT_BASE_URL = await startKitApi((req, res) => {
       expect(req.method).toBe("GET");
       expect(req.url).toBe(
-        "/v1/subscriptions/revenue?fromDay=2026-06-01&toDay=2026-06-04",
+        "/v1/subscriptions/revenue?fromDay=2026-06-01&toDay=2026-06-04&usdRates=true",
       );
       expect(req.headers.authorization).toBe(`Bearer ${apiKey}`);
       res.writeHead(200, { "content-type": "application/json" });
@@ -777,7 +777,7 @@ describe("remote MCP HTTP server", () => {
     const previousBaseUrl = process.env.IAPKIT_BASE_URL;
     process.env.IAPKIT_BASE_URL = await startKitApi((req, res) => {
       expect(req.url).toBe(
-        "/v1/subscriptions/revenue?fromDay=2026-06-01&toDay=2026-06-04&environment=sandbox&cohorts=true",
+        "/v1/subscriptions/revenue?fromDay=2026-06-01&toDay=2026-06-04&environment=sandbox&cohorts=true&usdRates=true",
       );
       res.writeHead(200, { "content-type": "application/json" });
       res.end(

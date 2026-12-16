@@ -998,10 +998,13 @@ export const getRevenueMetrics = query({
     // another caller needs narrowing.
     environment: v.optional(receiptEnvironmentValidator),
     includeCohorts: v.optional(v.boolean()),
+    // Opt in to `usdRates`; /v1 responses change shape only on request.
+    includeUsdRates: v.optional(v.boolean()),
   },
   returns: revenueMetricsResponse,
   handler: async (ctx, args): Promise<Infer<typeof revenueMetricsResponse>> => {
     const metrics = await readRevenueMetrics(ctx, args);
+    if (!args.includeUsdRates) return metrics;
     const usdRates = await latestUsdRates(ctx);
     return usdRates ? { ...metrics, usdRates } : metrics;
   },

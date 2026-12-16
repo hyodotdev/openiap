@@ -169,8 +169,18 @@ describe("promotional grants", () => {
       expiresAt: Date.now() - 1,
       createdAt: 1,
     });
-    const { grants } = await run(listGrants, { ...project, userId: "u1" });
-    expect(grants.map((g) => g.active).sort()).toEqual([false, true]);
+    const listed = await run(listGrants, { ...project, userId: "u1" });
+    expect(listed.grants.map((g) => g.active).sort()).toEqual([false, true]);
+    expect(listed.active).toHaveLength(1);
+    // A retried grant returns the one already made.
+    const retried = await run(grant, {
+      ...project,
+      userId: "u1",
+      entitlement: "pro",
+      expiresAt: future,
+      reason: "support credit",
+    });
+    expect(retried.id).toBe(created.id);
   });
 
   it("reports grants and product groups in the /v2 entitlements read", async () => {
@@ -237,26 +247,27 @@ describe("promotional grants", () => {
       ...project,
       userId: "u1",
       entitlement: "pro",
-      expiresAt: future,
+      // A different expiry, so this is a new grant rather than a retry.
+      expiresAt: future + 1000,
     };
     await expect(run(grant, args)).rejects.toSatisfy(
       (error) => code(error) === "INVALID_INPUT",
     );
-    const { grants } = await run(listGrants, { ...project, userId: "u1" });
-    expect(grants.filter((g) => g.active)).toHaveLength(50);
-    // History beyond the first page is reachable through the cursor.
+    // Every active grant is listed though all are behind newer history.
     const first = await run(listGrants, { ...project, userId: "u1" });
+    expect(first.active).toHaveLength(50);
     expect(first.hasMore).toBe(true);
     const second = await run(listGrants, {
       ...project,
       userId: "u1",
       cursor: first.nextCursor,
     });
-    const ids = new Set([...first.grants, ...second.grants].map((g) => g.id));
-    expect(ids.size).toBe(300);
+    // History pages never repeat a grant.
+    const history = [...first.grants, ...second.grants].map((g) => g.id);
+    expect(new Set(history).size).toBe(300);
+    expect(history).toHaveLength(300);
     expect(second.hasMore).toBe(false);
-    const active = grants.find((g) => g.active);
-    await run(revoke, { ...project, grantId: active?.id });
+    await run(revoke, { ...project, grantId: first.active[0].id });
     await expect(run(grant, args)).resolves.toMatchObject({ active: true });
   });
 

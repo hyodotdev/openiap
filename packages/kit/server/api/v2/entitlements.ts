@@ -116,7 +116,7 @@ entitlements.get(
   describeRoute({
     operationId: "listPromotionalGrantsV2",
     description:
-      "List one user's promotional grants: the first page leads with every active grant, then history newest first. Pass nextCursor as cursor for older history.",
+      "List one user's promotional grants: `active` holds every grant giving access now, and `grants` the full history newest first, one page at a time. Pass nextCursor as cursor for the next page.",
     security: secretAdminSecurity,
     parameters: [
       userIdParameter,

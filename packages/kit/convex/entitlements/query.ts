@@ -3,7 +3,7 @@ import { v } from "convex/values";
 import { query } from "../_generated/server";
 import { assertCliScope } from "../cli/scope";
 import { resolveOperatorProject } from "../projects/helpers";
-import { MAX_ENTITLEMENT_GROUPS } from "./logic";
+import { grantActive, MAX_ENTITLEMENT_GROUPS } from "./logic";
 import {
   activeGrants,
   assertValidUserId,
@@ -46,6 +46,9 @@ export const listPromotionalGrants = query({
   },
   returns: v.object({
     userId: v.string(),
+    // Every grant giving access now; the same on every page.
+    active: v.array(grantShape),
+    // Full history, newest first, one page at a time.
     grants: v.array(grantShape),
     hasMore: v.boolean(),
     nextCursor: v.union(v.string(), v.null()),
@@ -55,12 +58,8 @@ export const listPromotionalGrants = query({
     const project = await resolveOperatorProject(ctx, args, "read");
     assertValidUserId(args.userId);
     const now = Date.now();
-    // The first page leads with every active grant, so one that still gives
-    // access is never behind a cursor; history follows newest first.
     const [active, page] = await Promise.all([
-      args.cursor === undefined
-        ? activeGrants(ctx, project._id, args.userId, now)
-        : [],
+      activeGrants(ctx, project._id, args.userId, now),
       ctx.db
         .query("promotionalGrants")
         .withIndex("by_project_and_user", (q) =>
@@ -72,14 +71,12 @@ export const listPromotionalGrants = query({
           cursor: args.cursor ?? null,
         }),
     ]);
-    const seen = new Set(active.map((grant) => grant._id));
-    const grants = [
-      ...active,
-      ...page.page.filter((grant) => !seen.has(grant._id)),
-    ];
     return {
       userId: args.userId,
-      grants: grants.map((grant) => shapeGrant(grant, now)),
+      active: active
+        .filter((grant) => grantActive(grant, now))
+        .map((grant) => shapeGrant(grant, now)),
+      grants: page.page.map((grant) => shapeGrant(grant, now)),
       hasMore: !page.isDone,
       nextCursor: page.isDone ? null : page.continueCursor,
     };

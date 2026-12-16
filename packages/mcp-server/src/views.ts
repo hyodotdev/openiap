@@ -9,6 +9,8 @@ import type { ToolName } from "./operations.js";
 // Hosts without MCP Apps ignore the metadata and show the JSON text.
 
 export const VIEW_URI = "ui://iapkit/view.html";
+/** Result metadata telling the view to show data without action buttons. */
+export const VIEW_WITHOUT_ACTIONS = { "iapkit/viewActions": false };
 export const VIEW_MIME_TYPE = "text/html;profile=mcp-app";
 const MCP_APPS_PROTOCOL_VERSION = "2026-01-26";
 
@@ -55,8 +57,8 @@ var pending = new Map();
 var stack = [];
 // Bumped by each new tool result; late replies from an older view are dropped.
 var generation = 0;
-// A button calls tools with the session's own key, so a result read with an
-// explicit key or kit URL could belong to another project: show no actions.
+// The server marks a result read with an explicit key or kit URL; its
+// buttons would act on the session's own project, so they are hidden.
 var actionsAllowed = true;
 
 function send(message) {
@@ -95,10 +97,8 @@ window.addEventListener("message", function (event) {
     else p.resolve(m.result);
     return;
   }
-  if (m.method === "ui/notifications/tool-input") {
-    var input = (m.params && m.params.arguments) || {};
-    actionsAllowed = !input.apiKey && !input.baseUrl;
-  } else if (m.method === "ui/notifications/tool-result") {
+  if (m.method === "ui/notifications/tool-result") {
+    actionsAllowed = !(m.params && m.params._meta && m.params._meta["iapkit/viewActions"] === false);
     show(function () { return renderResult(m.params); }, true);
   } else if (m.method === "ui/notifications/host-context-changed") {
     applyContext(m.params);

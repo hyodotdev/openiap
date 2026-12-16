@@ -172,6 +172,14 @@ export const grantEntitlement = mutation({
       });
     }
     const active = await activeGrants(ctx, project._id, args.userId, now);
+    // A retried request returns the grant it already made, so revoking that
+    // one id withdraws the access.
+    const same = active.find(
+      (grant) =>
+        grant.entitlement === args.entitlement &&
+        grant.expiresAt === args.expiresAt,
+    );
+    if (same) return shapeGrant(same, now);
     if (active.length >= MAX_ACTIVE_GRANTS_PER_USER) {
       invalidInput(
         `A user can hold at most ${MAX_ACTIVE_GRANTS_PER_USER} active grants`,

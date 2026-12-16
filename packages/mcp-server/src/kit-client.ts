@@ -143,6 +143,7 @@ export interface KitEntitlementsResponse {
 }
 export interface KitGrantsResponse {
   userId: string;
+  active: KitPromotionalGrant[];
   grants: KitPromotionalGrant[];
   hasMore: boolean;
   nextCursor: string | null;
@@ -578,6 +579,7 @@ export function kitClient({ baseUrl, apiKey }: KitClientOptions) {
       });
       if (params.environment) usp.set("environment", params.environment);
       if (params.cohorts) usp.set("cohorts", "true");
+      usp.set("usdRates", "true");
       return adminCall<KitRevenueMetricsResponse>(
         `/v1/subscriptions/revenue?${usp.toString()}`,
       );

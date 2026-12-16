@@ -86,12 +86,15 @@ export const setOffering = mutation({
     }
     // The first offering is current; current only moves, so apps always
     // have one to show while any offering exists.
-    if (existing?.current && args.current === false && rows.length > 1) {
+    const current = args.current ?? existing?.current ?? rows.length === 0;
+    if (
+      !current &&
+      !rows.some((row) => row.current && row.identifier !== args.identifier)
+    ) {
       invalidInput(
         "Make another offering current instead of clearing this one",
       );
     }
-    const current = args.current ?? existing?.current ?? rows.length === 0;
     if (current) {
       for (const row of rows) {
         if (row.current && row.identifier !== args.identifier) {

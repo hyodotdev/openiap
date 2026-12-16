@@ -53,12 +53,12 @@ const RELEASES: ReleaseEntry[] = [
       {
         kind: "feature",
         topic: "Offerings",
-        text: "Offerings name the packages an app shows, such as monthly and annual, with the iOS and Android product for each. Apps read GET /v1/offerings with their publishable key and show the current one, so what they sell changes without a release.",
+        text: "Offerings name the packages an app shows, such as monthly and annual, each with an optional iOS product, an optional Android product, or both. Apps read GET /v1/offerings with their publishable key and show the current one, so what they sell changes without a release.",
       },
       {
         kind: "feature",
         topic: "Analytics",
-        text: "The revenue read includes the latest European Central Bank reference rates re-based on USD, and the MCP revenue tool sums every currency into one USD estimate.",
+        text: "The revenue read can include the latest European Central Bank reference rates re-based on USD (usdRates=true), and the MCP revenue tool adds a USD estimate. Currencies without an ECB rate are left out and listed, and the estimate is empty until the first rates are saved.",
       },
       {
         kind: "fix",

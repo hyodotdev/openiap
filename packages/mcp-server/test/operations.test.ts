@@ -309,6 +309,43 @@ describe("operations tools", () => {
     }
   });
 
+  it("tells the view to hide actions on a result read with an explicit key", async () => {
+    const { client, close } = await connect(() => ({
+      products: [],
+      hasMore: false,
+    }));
+    try {
+      const explicit = await client.callTool({
+        name: "iapkit_list_products",
+        arguments: { apiKey: SECRET },
+      });
+      expect(explicit._meta).toEqual({ "iapkit/viewActions": false });
+    } finally {
+      await close();
+    }
+    vi.stubEnv("IAPKIT_API_KEY", SECRET);
+    const server = createIapKitMcpServer({
+      kitBaseUrl: "https://kit.test",
+      allowEnvApiKey: true,
+    });
+    const own = new Client({ name: "test", version: "1" });
+    const [serverTransport, clientTransport] =
+      InMemoryTransport.createLinkedPair();
+    await server.connect(serverTransport);
+    await own.connect(clientTransport);
+    try {
+      const session = await own.callTool({
+        name: "iapkit_list_products",
+        arguments: {},
+      });
+      expect(session._meta).toBeUndefined();
+    } finally {
+      vi.unstubAllEnvs();
+      await own.close();
+      await server.close();
+    }
+  });
+
   it("returns kit's response unchanged", async () => {
     const { client, close } = await connect(() => ({
       notifications: [{ _id: "webhookEvents_1", status: "applied" }],
