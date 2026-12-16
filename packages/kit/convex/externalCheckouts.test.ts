@@ -1678,8 +1678,8 @@ describe("external checkout with no store", () => {
     expect(reports(await jobs())).toEqual([]);
   });
 
-  it("records a refund it can't read without a reporting status for it", async () => {
-    const { t, checkoutId, status, ingest } = await paid();
+  it("lists a refund it can't read without a reporting status, until a verify call reads it", async () => {
+    const { t, apiKey, checkoutId, status, ingest, jobs, run } = await paid();
     const stripe = stripeFetch();
     vi.stubGlobal(
       "fetch",
@@ -1690,13 +1690,45 @@ describe("external checkout with no store", () => {
       ),
     );
     await ingest("refund.created", "re_part");
-    expect(await status()).toMatchObject({
+    const unread = {
       paymentStatus: "paid",
       reportingStatus: "not_required",
       entitlement: { active: true },
-    });
-    expect(await t.run((ctx) => ctx.db.get(checkoutId))).toMatchObject({
       unverified: ["re_part"],
+    };
+    expect(await status()).toEqual(unread);
+    const retry = async () => {
+      await t.action(external.verify, { apiKey, checkoutId });
+      await run("stripe", ":re_part");
+    };
+    await retry();
+    expect(await status()).toEqual(unread);
+    vi.stubGlobal("fetch", stripe);
+    await retry();
+    expect(await status()).toEqual({
+      paymentStatus: "partially_refunded",
+      reportingStatus: "not_required",
+      entitlement: { active: true },
+    });
+    expect(reports(await jobs())).toEqual([]);
+  });
+
+  it("clears a dispute a verify call finds won", async () => {
+    const { t, apiKey, checkoutId, status, ingest, run } = await paid({
+      "/v1/disputes/du_late": { id: "du_late" },
+    });
+    await ingest("charge.dispute.closed", "du_late");
+    expect(await status()).toMatchObject({ unverified: ["du_late"] });
+    vi.stubGlobal(
+      "fetch",
+      stripeFetch({ "/v1/disputes/du_late": dispute("du_late", "won") }),
+    );
+    await t.action(external.verify, { apiKey, checkoutId });
+    await run("stripe", ":du_late");
+    expect(await status()).toEqual({
+      paymentStatus: "paid",
+      reportingStatus: "not_required",
+      entitlement: { active: true },
     });
   });
 
@@ -1770,8 +1802,8 @@ describe("external checkout with no store", () => {
     expect(reports(await jobs())).toEqual([]);
   });
 
-  it("lists a renewal it can't verify without a reporting status for it", async () => {
-    const { t, checkoutId, status, pay } = await subscribed({
+  it("lists a renewal it can't verify without a reporting status, until a verify call reads it", async () => {
+    const { t, apiKey, checkoutId, status, pay, run } = await subscribed({
       // A renewal can't come from a subscription update.
       "/v1/invoices/in_update": {
         ...renewal("in_update"),
@@ -1783,12 +1815,24 @@ describe("external checkout with no store", () => {
       paymentStatus: "paid",
       reportingStatus: "not_required",
       entitlement: { active: true, expiresAt: end * 1000 },
-    });
-    expect(await t.run((ctx) => ctx.db.get(checkoutId))).toMatchObject({
       unverified: ["in_update"],
     });
     vi.setSystemTime(end * 1000);
     expect(await status()).toMatchObject({ entitlement: { active: false } });
+    vi.stubGlobal(
+      "fetch",
+      stripeFetch({
+        "/v1/invoices/in_update": renewal("in_update", "pi_next"),
+        ...paidWith("pi_next", "ch_next", "in_update", end),
+      }),
+    );
+    await t.action(external.verify, { apiKey, checkoutId });
+    await run("stripe", ":in_update");
+    expect(await status()).toEqual({
+      paymentStatus: "paid",
+      reportingStatus: "not_required",
+      entitlement: { active: true, expiresAt: renewalEnd * 1000 },
+    });
   });
 
   it("grants nothing once its integration belongs to another project", async () => {

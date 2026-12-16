@@ -121,6 +121,7 @@ async function enqueue(
   key: string,
   work: Job["task"],
   dueAt = Date.now(),
+  checkoutId?: Id<"externalCheckouts">,
 ) {
   if (await findJob(ctx, projectId, key)) return false;
   await ctx.db.insert("externalCheckoutJobs", {
@@ -129,6 +130,7 @@ async function enqueue(
     task: work,
     dueAt,
     attempts: 0,
+    checkoutId,
   });
   return true;
 }
@@ -353,21 +355,46 @@ export const get = internalQuery({
   },
 });
 
+// The event that makes a job read a listed reference from Stripe again.
+function eventFor(reference: string) {
+  if (disputePrefixes.some((prefix) => reference.startsWith(prefix)))
+    return "charge.dispute.closed";
+  return reference.startsWith("re_") ? "refund.updated" : "invoice.paid";
+}
+
 export const verify = internalMutation({
   args: { checkoutId: v.id("externalCheckouts"), projectId: v.id("projects") },
   handler: async (ctx, args) => {
     const checkout = await ctx.db.get(args.checkoutId);
     if (!checkout || checkout.projectId !== args.projectId)
       fail("NOT_FOUND", "Checkout not found");
-    if (checkout.initialPaymentId) return;
+    const run = async (key: string, work: Job["task"]) => {
+      if (
+        !(await enqueue(
+          ctx,
+          args.projectId,
+          key,
+          work,
+          Date.now(),
+          checkout._id,
+        ))
+      )
+        await restart(ctx, await findJob(ctx, args.projectId, key));
+    };
     const key = `verify:${checkout._id}`;
-    if (
-      !(await enqueue(ctx, args.projectId, key, {
-        kind: "verify",
-        checkoutId: checkout._id,
-      }))
-    )
-      await restart(ctx, await findJob(ctx, args.projectId, key));
+    if (!checkout.initialPaymentId) {
+      await run(key, { kind: "verify", checkoutId: checkout._id });
+      return;
+    }
+    // A retry could repeat a report the seller already made to a store.
+    if (storeOf(checkout)) return;
+    for (const reference of checkout.unverified ?? [])
+      await run(`${key}:${reference}`, {
+        kind: "stripe",
+        integrationId: checkout.integrationId,
+        event: eventFor(reference),
+        reference,
+      });
   },
 });
 
@@ -485,7 +512,7 @@ function reportStatus(
 }
 
 // Leaves a Stripe invoice or refund IAPKit couldn't verify for a manual
-// report, or clears that once it is verified.
+// report or a verify call, or clears that once it is verified.
 async function markUnverified(
   ctx: MutationCtx,
   checkout: Checkout,
@@ -682,7 +709,8 @@ export const applyPayment = internalMutation({
         ? { initialPaymentId: paymentId, subscriptionId: fact.subscription?.id }
         : {}),
     });
-    await addReport(ctx, checkout, `purchase:${paymentId}`, {
+    const verified = await markUnverified(ctx, checkout, fact.reference, false);
+    await addReport(ctx, verified, `purchase:${paymentId}`, {
       kind: "purchase",
       paymentId,
     });
@@ -910,15 +938,18 @@ export const finish = internalMutation({
       });
     } else if (!pending) {
       const failed = outcome !== "done";
-      if (work.kind === "stripe" && work.charge) {
+      if (
+        work.kind === "stripe" &&
+        !paymentEvents[work.event] &&
+        (work.charge || job.checkoutId)
+      ) {
         // An unverified refund or dispute stays listed until it is verified.
-        const transaction = await paymentFor(
-          ctx,
-          work.integrationId,
-          work.charge,
-        );
-        const checkout =
-          transaction && (await ctx.db.get(transaction.checkoutId));
+        const checkoutId =
+          job.checkoutId ??
+          (work.charge &&
+            (await paymentFor(ctx, work.integrationId, work.charge))
+              ?.checkoutId);
+        const checkout = checkoutId && (await ctx.db.get(checkoutId));
         if (checkout)
           await markUnverified(
             ctx,

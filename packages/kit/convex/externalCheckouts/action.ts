@@ -247,6 +247,7 @@ type Status = {
   paymentStatus: Doc<"externalCheckouts">["paymentStatus"];
   reportingStatus: Doc<"externalCheckouts">["reportingStatus"];
   entitlement: { active: boolean; expiresAt?: number };
+  unverified?: string[];
 };
 
 export const get = action({
@@ -263,6 +264,10 @@ export const get = action({
           (checkout.expiresAt === undefined || checkout.expiresAt > Date.now()),
         expiresAt: checkout.expiresAt,
       },
+      // A store-bound checkout says this with reportingStatus.
+      ...(!storeOf(checkout) && checkout.unverified?.length
+        ? { unverified: checkout.unverified }
+        : {}),
     };
   },
 });

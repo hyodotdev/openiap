@@ -150,9 +150,10 @@ The app sends the product ids from its own catalog and leaves out a field it
 does not have rather than sending `null`. IAPKit reads the purchase with the
 project's own credentials, which the deployment holds in
 `IAPKIT_DIRECT_STORES_CONFIG`. A purchase of another product than
-`expectedProductId` (Stripe, Paddle) or `productId` (Microsoft Store), or a
-Stripe or Paddle purchase that names no product, is `INAUTHENTIC`. The
-Microsoft Store names a subscription only by its Store ID, so that verdict is
+`expectedProductId` (Stripe, Paddle) or `productId` (Microsoft Store) is
+`INAUTHENTIC`. A Stripe or Paddle purchase that names no product is too, but
+only when the request has `expectedProductId`; without it the verdict carries
+no `productId`, so send it. The Microsoft Store names a subscription only by its Store ID, so that verdict is
 bound to `storeProductId` and carries no `productId`. A Microsoft Store subscription also
 sends `purchaseKey`; the device makes both Store ID keys from the tickets
 `POST /v1/microsoft/service-tickets` returns, and IAPKit never saves them with
@@ -166,7 +167,9 @@ response carries `appAccountToken` when the store holds an account: Stripe's
 `client_reference_id` (else `metadata.accountId`), Paddle's
 `custom_data.accountId` (buyer-editable in Paddle.js, so it can only rule a
 purchase out), or the `publisherUserId` in the Microsoft collections key the
-Store just accepted. Compare it with your own account before granting. A full
+Store just accepted. Compare it with your own account before granting, and
+grant a Paddle purchase only from your own record of which account started the
+transaction. A full
 refund, a lost Stripe dispute or a standing Paddle chargeback makes a payment
 `CANCELED`; an open dispute leaves it as it is. These stores send no
 notifications yet: they get purchase rows but no subscription rows or commerce
@@ -329,7 +332,10 @@ request bodies, plan changes, and profile setup.
   or app ID.
 - `POST /v1/external-checkouts/{checkoutId}/verify` — 202 `{ checkoutId }`.
 - `GET /v1/external-checkouts/{checkoutId}` — `{ paymentStatus,
-  reportingStatus, entitlement: { active, expiresAt? } }`.
+  reportingStatus, entitlement: { active, expiresAt? }, unverified? }`.
+  `unverified` lists the Stripe IDs of later invoices, refunds and disputes
+  IAPKit could not verify for a checkout with no store, which `paymentStatus`
+  and `entitlement` may miss; fix the cause and call `verify` to retry them.
 - `POST /v1/webhooks/stripe/{integrationId}` — Stripe's signed events; no API
   key.
 

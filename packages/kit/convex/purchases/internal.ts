@@ -72,6 +72,8 @@ export type SavePurchaseArgs = {
   store: PurchaseStore;
   applicationId: string;
   remoteId?: string;
+  // The id an unfinished checkout was saved under before its subscription existed.
+  earlyRemoteId?: string;
   requestData: PurchaseRequestData;
   remoteResponse?: string;
   state: HarmonizedPurchaseState;
@@ -93,6 +95,7 @@ export async function savePurchaseInternal({
   store,
   applicationId,
   remoteId,
+  earlyRemoteId,
   requestData,
   remoteResponse,
   state,
@@ -146,13 +149,21 @@ export async function savePurchaseInternal({
   // Primary dedup on (projectId, remoteId): most Apple and Horizon flows, and
   // Google replays of the same purchaseToken, stay on one row here.
   if (remoteId) {
-    const existing = await ctx.db
-      .query("purchases")
-      .withIndex("by_project_and_remote", (q) =>
-        q.eq("projectId", projectId).eq("remoteId", remoteId),
-      )
-      .filter((q) => q.eq(q.field("store"), store))
-      .first();
+    const rowSavedUnder = (id: string) =>
+      ctx.db
+        .query("purchases")
+        .withIndex("by_project_and_remote", (q) =>
+          q.eq("projectId", projectId).eq("remoteId", id),
+        )
+        .filter((q) => q.eq(q.field("store"), store))
+        .first();
+    const current = await rowSavedUnder(remoteId);
+    const early =
+      earlyRemoteId !== undefined && earlyRemoteId !== remoteId
+        ? await rowSavedUnder(earlyRemoteId)
+        : null;
+    // The early row moves to the new id, or folds into the row already there.
+    const existing = current ?? early;
 
     if (existing) {
       if (
@@ -164,6 +175,7 @@ export async function savePurchaseInternal({
       // Amazon rechecks also refresh lifecycle metadata, such as auto-renew.
       if (
         persistIfChanged &&
+        !early &&
         store !== "amazon" &&
         existing.state === state &&
         (existing.isValid ?? false) === isValid &&
@@ -180,6 +192,8 @@ export async function savePurchaseInternal({
       // then a T1 replay also resolves to O1.
       let conflictDelta: PurchaseStatsDelta = {};
       let savedOrderId = orderId;
+      if (current && early && !ownedByTwoUsers(current, early))
+        conflictDelta = await collapseDuplicateRow(ctx, early, current);
       if (
         store === "google" &&
         orderId !== null &&
@@ -195,20 +209,12 @@ export async function savePurchaseInternal({
           )
           .first();
         if (conflict && conflict._id !== existing._id) {
-          if (
-            conflict.appUserId &&
-            existing.appUserId &&
-            conflict.appUserId !== existing.appUserId
-          ) {
+          if (ownedByTwoUsers(conflict, existing)) {
             // Two owners: deleting either row would drop a link, so the
             // order stays on the row that holds it.
             savedOrderId = null;
           } else {
-            conflictDelta = await collapseConflictingOrderIdRow(
-              ctx,
-              conflict,
-              existing,
-            );
+            conflictDelta = await collapseDuplicateRow(ctx, conflict, existing);
           }
         }
       }
@@ -362,8 +368,8 @@ type PurchasePatchArgs = {
   correlationId?: string;
 };
 
-/** Stats rollback for the row collapseConflictingOrderIdRow deletes. */
-function deltaForConflictingRowRemoval(
+/** Stats rollback for the row collapseDuplicateRow deletes. */
+function deltaForDuplicateRowRemoval(
   row: Doc<"purchases">,
 ): PurchaseStatsDelta {
   const isValid = row.isValid ?? false;
@@ -379,20 +385,24 @@ function deltaForConflictingRowRemoval(
   );
 }
 
+/** Rows linked to two users are never merged: deleting either would drop a link. */
+function ownedByTwoUsers(a: Doc<"purchases">, b: Doc<"purchases">): boolean {
+  return !!a.appUserId && !!b.appUserId && a.appUserId !== b.appUserId;
+}
+
 /**
- * Delete the row that already owns the orderId being patched onto the
- * primary-dedup hit, which always survives and inherits the deleted row's
- * owner. Returns the stats delta to merge into that patch, so `purchaseStats`
- * is written once.
+ * Delete another row of the same purchase as the primary-dedup hit, which
+ * always survives and inherits the deleted row's owner. Returns the stats
+ * delta to merge into that patch, so `purchaseStats` is written once.
  */
-async function collapseConflictingOrderIdRow(
+async function collapseDuplicateRow(
   ctx: MutationCtx,
   row: Doc<"purchases">,
   survivor: Doc<"purchases">,
 ): Promise<PurchaseStatsDelta> {
   await inheritPurchaseOwner(ctx, survivor, row);
   await ctx.db.delete(row._id);
-  return deltaForConflictingRowRemoval(row);
+  return deltaForDuplicateRowRemoval(row);
 }
 
 /**
@@ -741,6 +751,7 @@ export const saveReceiptInternal = internalMutation({
     store: purchaseStoreValidator,
     applicationId: v.string(),
     remoteId: v.optional(v.string()),
+    earlyRemoteId: v.optional(v.string()),
     requestData: purchaseRequestDataValidator,
     remoteResponse: v.optional(v.string()),
     state: harmonizedPurchaseStateValidator,
@@ -760,6 +771,7 @@ export const saveReceiptInternal = internalMutation({
       store: args.store,
       applicationId: args.applicationId,
       remoteId: args.remoteId,
+      earlyRemoteId: args.earlyRemoteId,
       requestData: args.requestData,
       remoteResponse: args.remoteResponse,
       state: args.state,

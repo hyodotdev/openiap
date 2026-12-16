@@ -78,6 +78,14 @@ const status = v.object({
     active: v.boolean(),
     expiresAt: v.optional(v.number()),
   }),
+  unverified: v.optional(
+    v.pipe(
+      v.array(text),
+      v.description(
+        "Stripe invoice, refund and dispute IDs IAPKit could not verify for a checkout with no store, so paymentStatus and entitlement may miss them. Call verify to retry them.",
+      ),
+    ),
+  ),
 });
 
 function operation(
@@ -267,7 +275,11 @@ secured.post(
 );
 secured.post(
   "/external-checkouts/:checkoutId/verify",
-  operation("Enqueue Stripe payment verification", 202, accepted),
+  operation(
+    "Enqueue Stripe payment verification, or retry what a checkout with no store lists as unverified",
+    202,
+    accepted,
+  ),
   async (c) => {
     try {
       return c.json(

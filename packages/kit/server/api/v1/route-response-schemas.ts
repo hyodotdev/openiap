@@ -140,7 +140,7 @@ export const expiresAtSchema = v.pipe(
 export const appAccountTokenSchema = v.pipe(
   v.string(),
   v.description(
-    "The account id the app tied to this purchase, as the store holds it. Apple: the appAccountToken from the verified transaction. Stripe: the Checkout Session's client_reference_id, else its metadata.accountId. Paddle: custom_data.accountId on the transaction, else its subscription; the buyer can edit custom_data in Paddle.js. Microsoft Store: the publisherUserId the app passed when it made the collections Store ID key, read from the key the Store just accepted. Absent when the purchase carries none. Compare it with the account your server expects before granting, and grant once per transactionId: a Stripe session id or a Store ID key in the wrong hands verifies just the same.",
+    "The account id the app tied to this purchase, as the store holds it. Apple: the appAccountToken from the verified transaction. Stripe: the Checkout Session's client_reference_id, else its metadata.accountId. Paddle: custom_data.accountId on the transaction, else its subscription; the buyer can edit custom_data in Paddle.js, so a match proves nothing and only a mismatch rules the purchase out; keep your own record of which account started the transaction. Microsoft Store: the publisherUserId the app passed when it made the collections Store ID key, read from the key the Store just accepted. Absent when the purchase carries none. Compare it with the account your server expects before granting, and grant once per transactionId: a Stripe session id or a Store ID key in the wrong hands verifies just the same.",
   ),
 );
 

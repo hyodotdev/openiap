@@ -57,6 +57,7 @@ export async function saveDirectStoreVerdict(
       verdict.originalTransactionId ??
       input.fallbackRemoteId ??
       verdict.transactionId,
+    earlyRemoteId: input.fallbackRemoteId,
     requestData: input.requestData,
     remoteResponse: JSON.stringify({
       productId: verdict.productId,

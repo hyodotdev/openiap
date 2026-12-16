@@ -157,9 +157,11 @@ export default function ApiReferencePage() {
         reads the purchase with the project&apos;s own Stripe, Paddle or
         Microsoft Store credentials, so the id only points at it. A purchase of
         another product than <code>expectedProductId</code> (Stripe, Paddle) or{" "}
-        <code>productId</code> (Microsoft Store), or a Stripe or Paddle purchase
-        that names no product, is <code>INAUTHENTIC</code>. The Microsoft Store
-        lists a subscription only by its Store ID, so that verdict is bound to{" "}
+        <code>productId</code> (Microsoft Store) is <code>INAUTHENTIC</code>. A
+        Stripe or Paddle purchase that names no product is too, but only when
+        the request has <code>expectedProductId</code>; without it the verdict
+        carries no <code>productId</code>, so send it. The Microsoft Store lists
+        a subscription only by its Store ID, so that verdict is bound to{" "}
         <code>storeProductId</code> and carries no <code>productId</code>. A
         Microsoft Store ID key is made on the device from the tickets{" "}
         <code>POST /v1/microsoft/service-tickets</code> returns, and IAPKit
@@ -168,13 +170,16 @@ export default function ApiReferencePage() {
         once per <code>transactionId</code> (sent with{" "}
         <code>includeTransactionDetails: true</code>), since re-verifying a
         purchase answers the same verdict, and only to the account{" "}
-        <code>appAccountToken</code> names (see Transaction identifiers below).
-        A lost chargeback or Stripe dispute, like a full refund, makes a payment{" "}
-        <code>CANCELED</code>; an open dispute leaves it as it is. These stores
-        send no notifications yet, so they get no subscription rows or commerce
-        events. Both routes answer browsers (CORS, any origin, no credentials),
-        so a web or WebView app can call them with a publishable key; a secret
-        key sent with an <code>Origin</code> header is refused with{" "}
+        <code>appAccountToken</code> names. Paddle&apos;s value is
+        buyer-editable and can only rule a purchase out, so grant a Paddle
+        purchase from your own record of which account started the transaction
+        (see Transaction identifiers below). A lost chargeback or Stripe
+        dispute, like a full refund, makes a payment <code>CANCELED</code>; an
+        open dispute leaves it as it is. These stores send no notifications yet,
+        so they get no subscription rows or commerce events. Both routes answer
+        browsers (CORS, any origin, no credentials), so a web or WebView app can
+        call them with a publishable key; a secret key sent with an{" "}
+        <code>Origin</code> header is refused with{" "}
         <code>403 SECRET_KEY_NOT_ALLOWED</code>, and the tickets route takes a
         publishable key only.
       </p>
@@ -320,8 +325,9 @@ export default function ApiReferencePage() {
           from its URL. Paddle: <code>custom_data.accountId</code> on the
           transaction, else its subscription; the buyer can edit{" "}
           <code>custom_data</code> in Paddle.js, so it can only rule a purchase
-          out. Microsoft Store: the <code>publisherUserId</code> the app passed
-          to <code>GetCustomerCollectionsIdAsync</code>, read from the
+          out, and your server needs its own record of which account started the
+          transaction. Microsoft Store: the <code>publisherUserId</code> the app
+          passed to <code>GetCustomerCollectionsIdAsync</code>, read from the
           collections key the Store just accepted.
         </li>
         <li>
@@ -881,7 +887,7 @@ export default function ApiReferencePage() {
       <CodeBlock language="text">{`POST /v1/external-purchase-tokens                {profileId, userId, token} → 201 {tokenId}
 POST /v1/external-checkouts                      Idempotency-Key header → 201 {checkoutId}
 POST /v1/external-checkouts/{checkoutId}/verify  → 202 {checkoutId}
-GET  /v1/external-checkouts/{checkoutId}         → {paymentStatus, reportingStatus, entitlement}
+GET  /v1/external-checkouts/{checkoutId}         → {paymentStatus, reportingStatus, entitlement, unverified?}
 POST /v1/webhooks/stripe/{integrationId}         Stripe's signed events; no API key`}</CodeBlock>
       <p>
         <code>entitlement</code> is <code>{"{ active, expiresAt? }"}</code>; use
@@ -898,7 +904,11 @@ POST /v1/webhooks/stripe/{integrationId}         Stripe's signed events; no API 
         instead. IAPKit verifies, grants, and refunds the checkout the same way,
         sends no store report, and returns{" "}
         <code>reportingStatus: &quot;not_required&quot;</code>. Such a project
-        needs no reporting profile or app ID.
+        needs no reporting profile or app ID. When IAPKit cannot verify a later
+        invoice, refund or dispute of such a checkout, the read lists its Stripe
+        ID in <code>unverified</code>, and <code>paymentStatus</code> and{" "}
+        <code>entitlement</code> may miss it; fix the cause, such as a key
+        permission, and call <code>verify</code> to retry.
       </p>
 
       <h2 className="mt-10 text-2xl font-semibold">Response headers</h2>

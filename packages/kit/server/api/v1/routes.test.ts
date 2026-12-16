@@ -535,6 +535,24 @@ describe("apiRoutes", () => {
     },
   );
 
+  it("lets a web page read the retry, limit and correlation headers", async () => {
+    const response = await apiRoutes.request("/purchase/verify", {
+      method: "POST",
+      headers: { Origin: "https://app.example" },
+    });
+    const exposed = response.headers
+      .get("Access-Control-Expose-Headers")
+      ?.split(",");
+    expect(exposed).toEqual(
+      expect.arrayContaining([
+        "Retry-After",
+        "X-Correlation-Id",
+        "X-RateLimit-Scope",
+        "X-Concurrency-Scope",
+      ]),
+    );
+  });
+
   it.each(["/purchase/verify", "/verify-purchase"])(
     "%s refuses a secret key a browser sent, before any Convex call",
     async (path) => {

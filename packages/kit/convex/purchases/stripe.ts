@@ -51,6 +51,12 @@ const chargeSchema = valibot.object({
 });
 export const stripeDisputeSchema = valibot.object({ id: str, status: str });
 export type StripeDispute = valibot.InferOutput<typeof stripeDisputeSchema>;
+export type StripeCharge = valibot.InferOutput<typeof chargeSchema>;
+const invoiceListSchema = valibot.object({
+  data: valibot.array(
+    valibot.object({ charge: valibot.nullish(chargeSchema) }),
+  ),
+});
 const intentSchema = valibot.object({
   id: str,
   status: str,
@@ -87,11 +93,15 @@ export function stripeCharge(session: StripeSession) {
     : null;
 }
 
-/** The Checkout Session, with its charge's disputes, as an IAPKit verdict. */
+/**
+ * The Checkout Session as an IAPKit verdict. `charge` paid it, or paid a
+ * subscription's latest paid invoice; `disputes` are that charge's.
+ */
 export function stripeVerdict(
   session: StripeSession,
   disputes: StripeDispute[] = [],
   now = Date.now(),
+  charge: StripeCharge | null = stripeCharge(session),
 ): DirectStoreVerdict {
   const environment = session.livemode ? "Production" : "Sandbox";
   const subscription =
@@ -117,6 +127,10 @@ export function stripeVerdict(
   if (session.status !== "complete" || session.payment_status === "unpaid")
     return { ...base, state: HarmonizedPurchaseState.PENDING };
 
+  // A full refund or a lost dispute takes the purchase back; a partial refund or an open dispute keeps it.
+  const reversed =
+    charge?.refunded || disputes.some((dispute) => dispute.status === "lost");
+
   if (session.mode === "subscription") {
     if (!subscription)
       return { ...base, state: HarmonizedPurchaseState.UNKNOWN };
@@ -129,6 +143,8 @@ export function stripeVerdict(
       originalTransactionId: subscription.id,
       ...(expiresAt !== undefined ? { expiresAt } : {}),
     };
+    if (reversed)
+      return { ...base, ...ids, state: HarmonizedPurchaseState.CANCELED };
     if (
       ACTIVE_SUBSCRIPTION.has(subscription.status) &&
       (expiresAt === undefined || expiresAt > now)
@@ -145,9 +161,7 @@ export function stripeVerdict(
     return { ...base, ...ids, state: HarmonizedPurchaseState.CANCELED };
   if (intent.status !== "succeeded")
     return { ...base, ...ids, state: HarmonizedPurchaseState.PENDING };
-  const charge = stripeCharge(session);
-  // A full refund or a lost dispute takes the purchase back; a partial refund or an open dispute keeps it.
-  if (charge?.refunded || disputes.some((dispute) => dispute.status === "lost"))
+  if (reversed)
     return { ...base, ...ids, state: HarmonizedPurchaseState.CANCELED };
   return { ...base, ...ids, state: HarmonizedPurchaseState.ENTITLED };
 }
@@ -221,11 +235,24 @@ export async function verifyStripeReceipt(
   if (session.livemode !== (credentials.environment === "production"))
     throw new StripeEnvironmentMismatchError();
 
-  // A disputed one-time charge is read with its disputes; a subscription follows its own status.
-  const charge = stripeCharge(session);
+  let charge = stripeCharge(session);
   let disputes: StripeDispute[] = [];
-  if (session.mode === "payment" && charge?.disputed) {
-    try {
+  try {
+    if (session.mode === "subscription" && session.subscription) {
+      // A trial's or credit-paid invoice has no charge. Later API versions move it to `payments`.
+      const subscriptionId =
+        typeof session.subscription === "string"
+          ? session.subscription
+          : session.subscription.id;
+      const body = await requestProviderJson(
+        `${apiBase}/v1/invoices?${new URLSearchParams({ subscription: subscriptionId, status: "paid", limit: "1", "expand[]": "data.charge" })}`,
+        init,
+      );
+      charge =
+        parseProvider("stripe", invoiceListSchema, body).data[0]?.charge ??
+        null;
+    }
+    if (charge?.disputed) {
       const body = await requestProviderJson(
         `${apiBase}/v1/disputes?${new URLSearchParams({ charge: charge.id, limit: "100" })}`,
         init,
@@ -235,10 +262,10 @@ export async function verifyStripeReceipt(
         valibot.object({ data: valibot.array(stripeDisputeSchema) }),
         body,
       ).data;
-    } catch (error) {
-      if (error instanceof ReceiptVerificationError) throw error;
-      throw providerFailure("stripe", error);
     }
+  } catch (error) {
+    if (error instanceof ReceiptVerificationError) throw error;
+    throw providerFailure("stripe", error);
   }
 
   return saveDirectStoreVerdict(ctx, {
@@ -252,7 +279,7 @@ export async function verifyStripeReceipt(
         : {}),
     },
     fallbackRemoteId: args.checkoutSessionId,
-    verdict: stripeVerdict(session, disputes),
+    verdict: stripeVerdict(session, disputes, Date.now(), charge),
     expectedProductId: args.expectedProductId,
     requestIp: args.requestIp,
     correlationId: args.correlationId,

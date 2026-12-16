@@ -84,17 +84,40 @@ export type PaddleAdjustment = valibot.InferOutput<
 
 /**
  * The product from the catalog price's custom_data, set in the Paddle
- * dashboard; only for exactly one item bought once.
+ * dashboard; only for exactly one item bought once. A prorated plan change
+ * adds a line of quantity -1 for what it credits, which is not a purchase.
  */
 function catalogProductId(
   items: valibot.InferOutput<typeof itemSchema>[] | undefined,
 ): string | undefined {
-  if (items?.length !== 1 || items[0].quantity !== 1) return undefined;
-  const productId = items[0].price?.custom_data?.productId;
+  const bought = items?.filter((item) => !((item.quantity ?? 0) < 0)) ?? [];
+  if (bought.length !== 1 || bought[0].quantity !== 1) return undefined;
+  const productId = bought[0].price?.custom_data?.productId;
   return typeof productId === "string" && productId ? productId : undefined;
 }
 
 const PAID = new Set(["paid", "completed"]);
+/** Transactions that bill the plan: not a one-off charge or a payment-method update. */
+const PLAN_ORIGINS = "api,web,subscription_recurring,subscription_update";
+
+/**
+ * The plan a seller keeps until the renewal while the subscription already
+ * bills the next one. The buyer can edit custom_data at checkout, so the
+ * markers only count for the plan the latest payment bought.
+ */
+function heldProductId(
+  subscription: PaddleSubscription,
+  payment: PaddleTransaction,
+  now: number,
+): string | undefined {
+  const { heldProductId: held, heldUntil } = subscription.custom_data ?? {};
+  const paid = catalogProductId(payment.items);
+  return held === paid &&
+    typeof heldUntil === "string" &&
+    Date.parse(heldUntil) > now
+    ? paid
+    : undefined;
+}
 
 /** A refund of the whole amount made in Paddle's dashboard is typed `partial`, so the approved refunds are summed too. */
 function fullyRefunded(
@@ -145,13 +168,18 @@ const accountOf = (data: Record<string, unknown> | null | undefined) =>
     ? data.accountId
     : undefined;
 
-/** The transaction, its adjustments and its subscription as an IAPKit verdict. */
+/**
+ * The transaction and its subscription as an IAPKit verdict. `payment` is the
+ * subscription's latest paid transaction, so every transaction of one
+ * subscription gets the same answer; `adjustments` are that payment's.
+ */
 export function paddleVerdict(
   transaction: PaddleTransaction,
   adjustments: PaddleAdjustment[],
   subscription: PaddleSubscription | null,
   environment: "Sandbox" | "Production",
   now = Date.now(),
+  payment = transaction,
 ): DirectStoreVerdict {
   const purchased = catalogProductId(transaction.items);
   // The buyer can edit the transaction's custom_data in Paddle.js, so it only
@@ -165,7 +193,8 @@ export function paddleVerdict(
     };
   // A plan change moves the subscription to another price, not the transaction.
   const productId = subscription
-    ? catalogProductId(subscription.items)
+    ? (heldProductId(subscription, payment, now) ??
+      catalogProductId(subscription.items))
     : purchased;
   // Buyer-editable like the productId above, so only a hint the app must check against its own account.
   const account =
@@ -182,7 +211,7 @@ export function paddleVerdict(
     return { ...base, state: HarmonizedPurchaseState.PENDING };
   // A full refund or a standing chargeback takes the payment back; a partial refund keeps it.
   const refunded =
-    fullyRefunded(transaction, adjustments) || chargedBack(adjustments);
+    fullyRefunded(payment, adjustments) || chargedBack(adjustments);
 
   if (!transaction.subscription_id)
     return {
@@ -277,6 +306,26 @@ async function paddleGet<T extends valibot.GenericSchema>(
   };
 }
 
+/** The newest transaction that paid for the subscription's plan. */
+async function latestPayment(
+  credentials: DirectStoreCredentials<"paddle">,
+  subscriptionId: string,
+): Promise<PaddleTransaction | undefined> {
+  const query = new URLSearchParams({
+    subscription_id: subscriptionId,
+    status: [...PAID].join(","),
+    origin: PLAN_ORIGINS,
+    order_by: "billed_at[DESC]",
+    per_page: "1",
+  });
+  const { data } = await paddleGet(
+    credentials,
+    `/transactions?${query}`,
+    valibot.array(paddleTransactionSchema),
+  );
+  return data[0];
+}
+
 export async function verifyPaddleReceipt(
   ctx: ActionCtx,
   args: Infer<typeof paddleVerificationArgs>,
@@ -296,10 +345,15 @@ export async function verifyPaddleReceipt(
     );
     if (transaction.id !== args.transactionId)
       throw providerFailure("paddle", new Error("transaction id mismatch"));
+    // An older transaction must not restore access a newer payment lost.
+    const payment =
+      (transaction.subscription_id && PAID.has(transaction.status)
+        ? await latestPayment(credentials, transaction.subscription_id)
+        : undefined) ?? transaction;
     // Refunds and chargebacks both; a cut-off list must not hide one.
     const adjustments = await paddleGet(
       credentials,
-      `/adjustments?${new URLSearchParams({ transaction_id: transaction.id })}`,
+      `/adjustments?${new URLSearchParams({ transaction_id: payment.id })}`,
       valibot.array(paddleAdjustmentSchema),
     );
     if (adjustments.hasMore)
@@ -321,6 +375,8 @@ export async function verifyPaddleReceipt(
       adjustments.data,
       subscription,
       credentials.environment === "production" ? "Production" : "Sandbox",
+      Date.now(),
+      payment,
     );
   } catch (error) {
     if (error instanceof ProviderHttpError && error.code === 404)

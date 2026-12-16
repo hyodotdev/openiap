@@ -366,8 +366,11 @@ report failures also appear as `reportingStatus: "action_required"` when a
 provider rejects a report permanently or retries expire. Google requires
 reporting within 24 hours.
 Apple programs requiring manual reports still use the App Store Connect
-process. A checkout with no store stays `not_required` in each of these cases,
-so reconcile its unverified invoices and refunds from Stripe.
+process. A checkout with no store stays `not_required` in each of these cases.
+Its `GET` response lists those invoices, refunds, and disputes by Stripe ID in
+`unverified`, and `paymentStatus` and `entitlement` may miss them until they
+are verified. Fix the cause, such as a key permission, then call `verify` to
+retry them; an ID leaves the list once it is verified.
 
 ## Operations
 
@@ -792,16 +795,17 @@ Web pages and Windows apps verify through the same `POST /v1/purchase/verify`.
 The app or page posts the request to IAPKit itself; the Windows crate only makes
 the Store ID keys, and never calls IAPKit.
 
-| Store       | Request                                                                                                                               | What IAPKit reads                                                                   |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `stripe`    | `{ "store": "stripe", "checkoutSessionId": "cs_test_…" }`                                                                             | The Checkout Session, its PaymentIntent and charge, or its Subscription             |
-| `paddle`    | `{ "store": "paddle", "transactionId": "txn_…" }`                                                                                     | The transaction, its refund and chargeback adjustments, and its subscription        |
-| `microsoft` | `{ "store": "microsoft", "productId": "…", "storeProductId": "9…", "collectionsKey": "…" }` (a subscription also sends `purchaseKey`) | The user's add-on collection, and the subscription's recurrence, with Store ID keys |
+| Store       | Request                                                                                                                               | What IAPKit reads                                                                                                   |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `stripe`    | `{ "store": "stripe", "checkoutSessionId": "cs_test_…" }`                                                                             | The Checkout Session, and its PaymentIntent or its Subscription's latest paid invoice, with the charge and disputes |
+| `paddle`    | `{ "store": "paddle", "transactionId": "txn_…" }`                                                                                     | The transaction, its subscription, and the refund and chargeback adjustments of the latest payment                  |
+| `microsoft` | `{ "store": "microsoft", "productId": "…", "storeProductId": "9…", "collectionsKey": "…" }` (a subscription also sends `purchaseKey`) | The user's add-on collection, and the subscription's recurrence, with Store ID keys                                 |
 
 The id the app sends is only a pointer: IAPKit reads the purchase with the
 project's own key, so a forged id finds nothing. When Stripe or Paddle gets an
 `expectedProductId`, a purchase of another product, or one that names no
-product, is `INAUTHENTIC`. Stripe reads the product from the `productId` in the
+product, is `INAUTHENTIC`; without it, a purchase that names no product still
+verifies and carries no `productId`. Stripe reads the product from the `productId` in the
 Checkout Session's metadata; after a plan change the subscription's metadata
 wins. Paddle reads it only from the catalog price's `custom_data.productId`,
 for a transaction of exactly one item with quantity 1, and from the
@@ -840,18 +844,23 @@ the account the app tied to the purchase, when the store has one:
 
 Before granting, compare it with the account the request comes from and refuse
 a purchase that names another one or none, then grant once per
-`transactionId`. Without an account in the purchase, bind it yourself the
-first time you see its `transactionId`.
+`transactionId`. A Paddle match proves nothing, so grant a Paddle purchase only
+from your own record of which account started the transaction. Without an
+account in the purchase, bind it yourself the first time you see its
+`transactionId`.
 
 States follow the provider: a paid one-time checkout is `ENTITLED` until a full
 refund (for Paddle, approved refunds that add up to the payment, since its
 dashboard types even a whole refund `partial`) or a lost chargeback (a Stripe dispute that is `lost`, or a Paddle
 `chargeback` or `chargeback_warning` adjustment, which both return the money, with no later reversal) makes it
-`CANCELED`; an open dispute leaves it `ENTITLED`. A standing Paddle chargeback cancels a
-subscription the same way. When a seller holds a Paddle plan change for the
-renewal, the verdict already names the plan Paddle bills next. A subscription is `ENTITLED` while active or
-trialing within its period, `PENDING` while past due, and `EXPIRED` after; a
-Stripe subscription follows its own status, not disputes. A developer-managed
+`CANCELED`; an open dispute leaves it `ENTITLED`. A Stripe or Paddle subscription
+follows its latest payment the same way, whichever of its transactions the
+request names. A subscription is otherwise `ENTITLED` while active or trialing
+within its period, `PENDING` while past due, and `EXPIRED` after. A seller that
+holds a Paddle plan change for the renewal can write `heldProductId` and
+`heldUntil` (ISO 8601) to the subscription's `custom_data`: until then the
+verdict names the held plan, if the latest payment bought it, rather than the
+plan Paddle bills next. A developer-managed
 Microsoft Store consumable (`UnmanagedConsumable` in the collection) is
 `READY_TO_CONSUME` until the app reports it fulfilled to the Store. IAPKit
 does not verify Store-managed consumables (`Consumable`): the collection query
@@ -901,9 +910,11 @@ A store missing for a project answers `STRIPE_NOT_CONFIGURED`,
 `PADDLE_NOT_CONFIGURED` or `MICROSOFT_STORE_NOT_CONFIGURED`. A malformed value
 reads as not configured and is never echoed. A Stripe session whose mode (test
 or live) differs from the key's `environment` answers
-`STRIPE_ENVIRONMENT_MISMATCH`. Each store also takes an optional base URL
-(`apiBase`, or `loginBase` / `collectionsBase` / `purchaseBase`) for a local
-stub.
+`STRIPE_ENVIRONMENT_MISMATCH`. A restricted Stripe key needs read access to
+Checkout Sessions, PaymentIntents, Charges, Subscriptions, Invoices and
+Disputes. Each store also takes an optional base URL (`apiBase`, or
+`loginBase` / `collectionsBase` / `purchaseBase`) for a local stub; it must be
+`https`, or `http` on `localhost`, `127.0.0.1` or `[::1]`.
 
 See [`convex/purchases/stripe.ts`](convex/purchases/stripe.ts),
 [`convex/purchases/paddle.ts`](convex/purchases/paddle.ts) and
@@ -1013,6 +1024,13 @@ until that deploy finishes. Keep the old callback in the GitHub OAuth App until
 sign-in works on the new domain. To roll back, first make sure the old callback
 is registered in the GitHub OAuth App, then clear both overrides, set the
 production target back to the default URL, and deploy again.
+
+### Rolling back past the direct stores
+
+Once a Stripe, Paddle or Microsoft purchase or a checkout with no store is
+saved, a Convex schema from before them no longer fits those rows, so
+`convex deploy` refuses it. Roll back the functions and the Fly binary, but
+keep the newer schema deployed.
 
 ### Verification source cutover
 

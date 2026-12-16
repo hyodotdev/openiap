@@ -17,7 +17,14 @@ import {
 // IAPKIT_DIRECT_STORES_CONFIG in the Convex deployment's secret environment.
 
 const environment = v.picklist(["sandbox", "production"]);
-const url = v.pipe(v.string(), v.url());
+// The requests carry the credentials, so plain http is only for a stub on this machine.
+const url = v.pipe(
+  v.string(),
+  v.url(),
+  v.regex(
+    /^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$))/i,
+  ),
+);
 
 const projectSchema = v.object({
   projectId: v.string(),

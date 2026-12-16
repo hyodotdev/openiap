@@ -270,6 +270,74 @@ describe("savePurchaseInternal — idempotency regression guard", () => {
     });
   });
 
+  describe("a checkout saved before its subscription existed", () => {
+    const EARLY = "cs_test_fixture0001";
+    const save = (remoteId: string, entitled: boolean) =>
+      savePurchaseInternal({
+        ctx,
+        ...buildArgs({ remoteId }),
+        store: "stripe",
+        requestData: {
+          store: "stripe",
+          checkoutSessionId: EARLY,
+        } as never,
+        earlyRemoteId: EARLY,
+        state: entitled
+          ? HarmonizedPurchaseState.ENTITLED
+          : HarmonizedPurchaseState.PENDING,
+        isValid: entitled,
+        persistIfChanged: true,
+      });
+    const stats = () => readPurchaseStats(ctx, PROJECT_ID as never);
+
+    it("moves to the subscription id and is counted once", async () => {
+      const early = await save(EARLY, false);
+      expect(await save("sub_fixture", true)).toBe(early);
+      await save("sub_fixture", true);
+      const rows = await db.query("purchases").collect();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        remoteId: "sub_fixture",
+        state: "ENTITLED",
+      });
+      expect(await stats()).toMatchObject({
+        total: 1,
+        stripe: 1,
+        valid: 1,
+        invalid: 0,
+      });
+    });
+
+    it("folds into the subscription's row and hands over its owner", async () => {
+      const subscription = await savePurchaseInternal({
+        ctx,
+        ...buildArgs({ remoteId: "sub_fixture" }),
+        store: "stripe",
+      });
+      const early = await save(EARLY, false);
+      await db.patch(early, { appUserId: "user-1" });
+      expect(await save("sub_fixture", true)).toBe(subscription);
+      const rows = await db.query("purchases").collect();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ appUserId: "user-1" });
+      expect(await stats()).toMatchObject({ total: 1, stripe: 1, invalid: 0 });
+    });
+
+    it("keeps two rows that belong to two users", async () => {
+      const subscription = await savePurchaseInternal({
+        ctx,
+        ...buildArgs({ remoteId: "sub_fixture" }),
+        store: "stripe",
+      });
+      const early = await save(EARLY, false);
+      await db.patch(subscription, { appUserId: "user-1" });
+      await db.patch(early, { appUserId: "user-2" });
+      await save("sub_fixture", true);
+      expect(db.purchaseCount()).toBe(2);
+      expect(await stats()).toMatchObject({ total: 2, stripe: 2 });
+    });
+  });
+
   it("keeps the correlation id of the request that last wrote the row", async () => {
     const first = "0f8fad5b-d9cb-469f-a165-70867728950e";
     const second = "7c9e6679-7425-40de-944b-e07fc1f90ae7";

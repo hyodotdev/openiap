@@ -143,8 +143,8 @@ export const externalTables = {
     pendingReports: v.number(),
     retryingReports: v.number(),
     failedReports: v.number(),
-    // Stripe invoices and refunds IAPKit couldn't verify, each left for a
-    // manual report.
+    // Stripe invoices, refunds and disputes IAPKit couldn't verify. Each needs
+    // a manual report, or a verify call when the checkout has no store.
     unverified: v.optional(v.array(v.string())),
   })
     .index("by_project", ["projectId"])
@@ -221,7 +221,7 @@ export const externalTables = {
     dueAt: v.optional(v.number()),
     startedAt: v.optional(v.number()),
     lastError: v.optional(v.string()),
-    // The checkout a Stripe payment event resolved to.
+    // The checkout a Stripe payment event resolved to, or a verify call retries.
     checkoutId: v.optional(v.id("externalCheckouts")),
   })
     .index("by_project", ["projectId"])
@@ -239,7 +239,9 @@ export function storeOf(checkout: {
   profileId?: string;
 }) {
   const { store, profileId } = checkout;
-  return store && profileId ? { store, profileId } : undefined;
+  return store !== undefined && profileId !== undefined
+    ? { store, profileId }
+    : undefined;
 }
 
 export function total(value: Infer<typeof price>): number {

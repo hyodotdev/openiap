@@ -380,6 +380,41 @@ describe("paddleVerdict", () => {
     ).toBe(state);
   });
 
+  test("a held plan stays until its renewal, but never one the latest payment did not buy", () => {
+    const heldUntil = new Date(NOW + DAY).toISOString();
+    const productId = (
+      custom_data: Record<string, unknown>,
+      paid = "dev.hyo.martie.certified",
+      credited: ReturnType<typeof priced> = [],
+    ) => {
+      const first = transaction({ subscription_id: "sub_fixture" });
+      return paddleVerdict(
+        first,
+        [],
+        subscription({ custom_data }),
+        "Sandbox",
+        NOW,
+        { ...first, items: [...priced(paid), ...credited] },
+      ).productId;
+    };
+    const held = { heldProductId: "dev.hyo.martie.certified", heldUntil };
+    const next = "dev.hyo.martie.premium";
+    expect(productId(held)).toBe("dev.hyo.martie.certified");
+    expect(
+      productId({ ...held, heldUntil: new Date(NOW - 1).toISOString() }),
+    ).toBe(next);
+    // The buyer can write these markers at checkout.
+    expect(productId({ ...held, heldProductId: "dev.hyo.martie.max" })).toBe(
+      next,
+    );
+    expect(productId(held, next)).toBe(next);
+    // A prorated upgrade paid for it, with a line that credits the earlier plan.
+    const credit = priced(next).map((item) => ({ ...item, quantity: -1 }));
+    expect(productId(held, held.heldProductId, credit)).toBe(
+      "dev.hyo.martie.certified",
+    );
+  });
+
   test("a subscription keeps the subscription's plan and billing period", () => {
     const verdict = paddleVerdict(
       transaction({ subscription_id: "sub_fixture" }),
@@ -662,6 +697,36 @@ describe("directStoreCredentials", () => {
       expect((error as Error).message).not.toContain("sk_test_fixture");
     },
   );
+
+  test.each([
+    ["https://stripe.example", true],
+    ["http://localhost:8787", true],
+    ["http://127.0.0.1:8787/stub", true],
+    ["http://[::1]:8787", true],
+    ["http://stripe.example", false],
+    ["http://localhost.example", false],
+    ["http://localhost:80@stripe.example", false],
+  ])("a base URL of %s is accepted: %s", (apiBase, accepted) => {
+    const read = () =>
+      directStoreCredentials(
+        "project_a",
+        "stripe",
+        JSON.stringify({
+          projects: [
+            {
+              projectId: "project_a",
+              stripe: {
+                environment: "sandbox",
+                apiKey: "sk_test_fixture",
+                apiBase,
+              },
+            },
+          ],
+        }),
+      );
+    if (accepted) expect(read()).toMatchObject({ apiBase });
+    else expect(read).toThrow(ReceiptVerificationError);
+  });
 });
 
 describe("providerFailure", () => {
@@ -728,20 +793,20 @@ describe("direct store verification actions", () => {
             stripe: {
               environment: "sandbox",
               apiKey: "sk_test_fixture",
-              apiBase: "http://stripe.test",
+              apiBase: "https://stripe.test",
             },
             paddle: {
               environment: "sandbox",
               apiKey: "pdl_fixture",
-              apiBase: "http://paddle.test",
+              apiBase: "https://paddle.test",
             },
             microsoft: {
               tenantId: "tenant",
               clientId: "client-id",
               clientSecret: "client-secret",
-              loginBase: "http://login.test",
-              collectionsBase: "http://collections.test",
-              purchaseBase: "http://purchase.test",
+              loginBase: "https://login.test",
+              collectionsBase: "https://collections.test",
+              purchaseBase: "https://purchase.test",
             },
           },
         ],
@@ -786,7 +851,7 @@ describe("direct store verification actions", () => {
     });
     const [url, init] = fetchMock.mock.calls[0] ?? [];
     expect(urlOf(url)).toMatch(
-      /^http:\/\/stripe\.test\/v1\/checkout\/sessions\/cs_test_fixture0001\?/,
+      /^https:\/\/stripe\.test\/v1\/checkout\/sessions\/cs_test_fixture0001\?/,
     );
     expect(init?.headers).toMatchObject({
       Authorization: "Bearer sk_test_fixture",
@@ -943,7 +1008,7 @@ describe("direct store verification actions", () => {
   test("Microsoft reads the collection with the device's Store ID key", async () => {
     fetchMock.mockImplementation(async (input, init) => {
       const url = urlOf(input);
-      if (url.startsWith("http://login.test/"))
+      if (url.startsWith("https://login.test/"))
         return json({ access_token: "aad-token", expires_on: "1999999999" });
       expect(init?.headers).toMatchObject({
         Authorization: "Bearer aad-token",
@@ -981,7 +1046,7 @@ describe("direct store verification actions", () => {
       environment: "Production",
     });
     const query = fetchMock.mock.calls.find(([input]) =>
-      urlOf(input).startsWith("http://collections.test/"),
+      urlOf(input).startsWith("https://collections.test/"),
     );
     expect(JSON.parse(query?.[1]?.body as string)).toMatchObject({
       beneficiaries: [{ identityType: "b2b", identityValue: collectionsKey }],
@@ -992,7 +1057,7 @@ describe("direct store verification actions", () => {
 
   test("Microsoft answers a rejected Store ID key as malformed evidence", async () => {
     fetchMock.mockImplementation(async (input) =>
-      urlOf(input).startsWith("http://login.test/")
+      urlOf(input).startsWith("https://login.test/")
         ? json({ access_token: "aad-token" })
         : json({}, 401),
     );
@@ -1018,12 +1083,12 @@ describe("direct store verification actions", () => {
   ) =>
     fetchMock.mockImplementation(async (input) => {
       const url = urlOf(input);
-      if (url.startsWith("http://login.test/"))
+      if (url.startsWith("https://login.test/"))
         return json({
           access_token: "aad-token",
           expires_on: String(Math.floor(Date.now() / 1000) + 3600),
         });
-      if (url.startsWith("http://purchase.test/")) return recurrences();
+      if (url.startsWith("https://purchase.test/")) return recurrences();
       return json({ items });
     });
   const durable = {
@@ -1128,7 +1193,7 @@ describe("direct store verification actions", () => {
       withVerificationSource("microsoft", { apiKey: API_KEY }),
     );
     const logins = fetchMock.mock.calls
-      .filter(([input]) => urlOf(input).startsWith("http://login.test/"))
+      .filter(([input]) => urlOf(input).startsWith("https://login.test/"))
       .map(([, init]) =>
         new URLSearchParams(
           typeof init?.body === "string" ? init.body : "",
@@ -1232,6 +1297,75 @@ describe("direct store verification actions", () => {
     },
   );
 
+  test.each([
+    ["a full refund", { refunded: true, amount_refunded: 500 }, "", "CANCELED"],
+    [
+      "a partial refund",
+      { refunded: false, amount_refunded: 100 },
+      "",
+      "ENTITLED",
+    ],
+    [
+      "a lost dispute",
+      { refunded: false, amount_refunded: 0, disputed: true },
+      "lost",
+      "CANCELED",
+    ],
+    [
+      "an open dispute",
+      { refunded: false, amount_refunded: 0, disputed: true },
+      "under_review",
+      "ENTITLED",
+    ],
+    ["no charge, as in a trial", null, "", "ENTITLED"],
+  ])(
+    "Stripe answers an active subscription whose latest paid invoice has %s",
+    async (_name, charge, status, state) => {
+      fetchMock.mockImplementation(async (input) => {
+        const { pathname } = new URL(urlOf(input));
+        if (pathname === "/v1/invoices")
+          return json({
+            data: [{ charge: charge && { id: "ch_renewal", ...charge } }],
+          });
+        if (pathname === "/v1/disputes")
+          return json({ data: [{ id: "du_fixture", status }] });
+        return json({
+          ...stripeSessionBody,
+          mode: "subscription",
+          payment_intent: null,
+          subscription: {
+            id: "sub_fixture",
+            status: "active",
+            current_period_end: Date.now() / 1000 + 3600,
+            metadata: { productId: "dev.hyo.martie.premium_year" },
+          },
+        });
+      });
+      const result = await testableFunction(
+        verifyStripeReceiptInternalV1,
+      )._handler(
+        makeContext(),
+        withVerificationSource("stripe", {
+          apiKey: API_KEY,
+          checkoutSessionId: "cs_test_fixture0001",
+        }),
+      );
+      expect(result).toMatchObject({ state });
+      const urls = fetchMock.mock.calls.map(([input]) => new URL(urlOf(input)));
+      const invoices = urls.find((url) => url.pathname === "/v1/invoices");
+      expect(Object.fromEntries(invoices?.searchParams ?? [])).toEqual({
+        subscription: "sub_fixture",
+        status: "paid",
+        limit: "1",
+        "expand[]": "data.charge",
+      });
+      const disputes = urls.find((url) => url.pathname === "/v1/disputes");
+      expect(disputes?.searchParams.get("charge")).toBe(
+        status ? "ch_renewal" : undefined,
+      );
+    },
+  );
+
   test("Stripe skips the disputes read for an undisputed charge", async () => {
     fetchMock.mockResolvedValue(
       json({
@@ -1253,6 +1387,71 @@ describe("direct store verification actions", () => {
       }),
     );
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  test("Paddle answers every transaction of a subscription from its latest payment", async () => {
+    const older = `txn_${"d".repeat(26)}`;
+    const newer = `txn_${"e".repeat(26)}`;
+    const items = [
+      {
+        price: { custom_data: { productId: "dev.hyo.martie.premium" } },
+        quantity: 1,
+      },
+    ];
+    const bill = (id: string) => ({
+      id,
+      status: "completed",
+      custom_data: null,
+      subscription_id: "sub_fixture",
+      items,
+    });
+    fetchMock.mockImplementation(async (input) => {
+      const url = new URL(urlOf(input));
+      if (url.pathname === "/transactions")
+        return json({ data: [bill(newer)] });
+      if (url.pathname === "/adjustments")
+        return json({
+          data:
+            url.searchParams.get("transaction_id") === newer
+              ? [{ action: "chargeback", type: "full", status: "approved" }]
+              : [],
+        });
+      if (url.pathname.startsWith("/subscriptions/"))
+        return json({
+          data: {
+            id: "sub_fixture",
+            status: "active",
+            current_billing_period: {
+              ends_at: new Date(Date.now() + DAY).toISOString(),
+            },
+            items,
+          },
+        });
+      return json({ data: bill(url.pathname.split("/")[2] ?? "") });
+    });
+    for (const transactionId of [newer, older]) {
+      const ctx = makeContext();
+      const result = await testableFunction(
+        verifyPaddleReceiptInternalV1,
+      )._handler(
+        ctx,
+        withVerificationSource("paddle", { apiKey: API_KEY, transactionId }),
+      );
+      expect(result).toMatchObject({ isValid: false, state: "CANCELED" });
+      expect(savedReceipt(ctx)).toMatchObject({
+        remoteId: "sub_fixture",
+        earlyRemoteId: transactionId,
+        state: "CANCELED",
+      });
+    }
+    const latest = fetchMock.mock.calls
+      .map(([input]) => new URL(urlOf(input)))
+      .find((url) => url.pathname === "/transactions");
+    expect(Object.fromEntries(latest?.searchParams ?? [])).toMatchObject({
+      subscription_id: "sub_fixture",
+      order_by: "billed_at[DESC]",
+      per_page: "1",
+    });
   });
 
   const paddleTransactionId = `txn_${"c".repeat(26)}`;

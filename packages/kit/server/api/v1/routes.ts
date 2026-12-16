@@ -279,9 +279,11 @@ const verifyPurchaseRouteDescription = describeRoute({
     "the transaction ids; Google returns its order id as `transactionId`; " +
     "Stripe, Paddle and Microsoft return the payment (PaymentIntent or " +
     "Checkout Session, Paddle transaction, Store transaction or " +
-    "recurrence), so grant once per `transactionId`, and only to the " +
-    "account `appAccountToken` names: a Stripe session id or a Store ID " +
-    "key verifies for whoever holds it; " +
+    "recurrence), so grant once per `transactionId`. A Stripe session id " +
+    "or a Store ID key verifies for whoever holds it, so grant only to the " +
+    "account `appAccountToken` names. On Paddle the buyer can edit that " +
+    "value, so it can only rule a purchase out: grant from your own record " +
+    "of which account started the transaction; " +
     "`expiresAt` is set for subscriptions only. Without the flag the body " +
     "is unchanged. Raw JWS, tokens and receipts are never returned.\n\n" +
     "Rate limit: each Fly process enforces bounded, in-memory token buckets " +
@@ -739,6 +741,16 @@ const browserCors = cors({
   origin: "*",
   allowMethods: ["POST"],
   allowHeaders: ["Authorization", "Content-Type"],
+  exposeHeaders: [
+    "Retry-After",
+    "X-Correlation-Id",
+    "X-RateLimit-Limit",
+    "X-RateLimit-Remaining",
+    "X-RateLimit-Scope",
+    "X-Concurrency-Limit",
+    "X-Concurrency-Remaining",
+    "X-Concurrency-Scope",
+  ],
   maxAge: 600,
 });
 app.use("/purchase/verify", browserCors);
