@@ -484,8 +484,8 @@ export class StripeCheckoutProvider implements CheckoutProvider {
     const schedule = openScheduleOf(subscription);
     const pending = this.#subscriptionEvidence(subscription).pendingProductId;
     const scheduled = this.#catalog.find((product) => product.id === pending);
-    if (schedule) await this.#release(schedule, signal);
     try {
+      if (schedule) await this.#release(schedule, signal);
       await update(subscription, scheduled);
     } catch (error) {
       if (scheduled) {
@@ -501,13 +501,17 @@ export class StripeCheckoutProvider implements CheckoutProvider {
     }
   }
 
-  /** Puts a released change back, unless the update that seemed to fail went through. */
+  /** Puts a released change back, unless it was never released or the update that seemed to fail went through. */
   async #scheduleAgain(
     subscriptionId: string,
     to: CatalogProduct,
   ): Promise<void> {
     const now = await this.#withSchedule(subscriptionId);
-    if (!now.cancel_at_period_end && now.status !== "trialing")
+    if (
+      !openScheduleOf(now) &&
+      !now.cancel_at_period_end &&
+      now.status !== "trialing"
+    )
       await this.changeSubscription(subscriptionId, to, "renewal");
   }
 

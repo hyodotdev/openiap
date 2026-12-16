@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VerificationMethod } from "../src/clients/web/iapkit.ts";
 import {
   PurchaseFlow,
+  SubscriptionChange,
   UNOBSERVED,
   newestRead,
   resumeReturned,
@@ -292,6 +293,58 @@ describe("the purchase lock", () => {
       flow.exclusive(() => Promise.reject(new Error("boom"))),
     ).rejects.toThrow("boom");
     expect(flow.running).toBe(false);
+  });
+});
+
+it("releases the lock when the picked method cannot be read", async () => {
+  const flow = new PurchaseFlow({
+    shop: fakeShop(),
+    hosted: true,
+    iapkitConfig: {},
+    method: vi
+      .fn<() => VerificationMethod>()
+      .mockImplementationOnce(() => {
+        throw new Error("no settings");
+      })
+      .mockReturnValue("ignore"),
+    titleOf: (productId) => productId,
+  });
+  await expect(flow.exclusive(() => Promise.resolve(1))).rejects.toThrow(
+    "no settings",
+  );
+  await expect(flow.exclusive(() => Promise.resolve(2))).resolves.toBe(2);
+});
+
+describe("a subscription change", () => {
+  it("refuses another one from any screen until it ends, and tells the newest screen", async () => {
+    const change = new SubscriptionChange();
+    const heard: string[] = [];
+    const open = (screen: string) =>
+      change.watch(() => void heard.push(`${screen} ${change.running}`));
+    open("first");
+    let release: () => void = () => {};
+    const running = change.run(
+      () => new Promise<void>((resolve) => (release = resolve)),
+    );
+    await vi.waitFor(() => expect(heard).toEqual(["first true"]));
+    // The buyer leaves the screen and opens it again.
+    open("second");
+    const another = vi.fn(() => Promise.resolve());
+    await change.run(another);
+    expect(another).not.toHaveBeenCalled();
+    release();
+    await running;
+    expect(heard).toEqual(["first true", "second false"]);
+    await change.run(another);
+    expect(another).toHaveBeenCalledTimes(1);
+  });
+
+  it("ends when its work throws", async () => {
+    const change = new SubscriptionChange();
+    await expect(
+      change.run(() => Promise.reject(new Error("boom"))),
+    ).rejects.toThrow("boom");
+    expect(change.running).toBe(false);
   });
 });
 

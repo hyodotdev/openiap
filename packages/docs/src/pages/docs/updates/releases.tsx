@@ -1601,7 +1601,7 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
             <li>
               IAPKit can verify a hosted checkout that reports to no store. See
               the{' '}
-              <a href="https://kit.openiap.dev/docs/release-notes#week-2026-12-07">
+              <a href="https://kit.openiap.dev/docs/release-notes#week-2026-12-14">
                 IAPKit release notes
               </a>
               .

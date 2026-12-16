@@ -66,6 +66,12 @@ type PurchaseStore = Infer<typeof purchaseStoreValidator>;
 type PurchaseRequestData = Infer<typeof purchaseRequestDataValidator>;
 type ReceiptEnvironment = Infer<typeof receiptEnvironmentValidator>;
 
+const providerReadValidator = v.object({
+  startedAt: v.number(),
+  endedAt: v.number(),
+});
+type ProviderRead = Infer<typeof providerReadValidator>;
+
 export type SavePurchaseArgs = {
   ctx: MutationCtx;
   projectId: Id<"projects">;
@@ -74,8 +80,9 @@ export type SavePurchaseArgs = {
   remoteId?: string;
   // The id an unfinished checkout was saved under before its subscription existed.
   earlyRemoteId?: string;
-  // When a direct-store verification began; an older one never overwrites a newer.
-  verificationStartedAt?: number;
+  // When a direct-store verification read the store. Two reads that overlap
+  // have no order, so the save decides nothing between different answers.
+  providerRead?: ProviderRead;
   requestData: PurchaseRequestData;
   remoteResponse?: string;
   state: HarmonizedPurchaseState;
@@ -91,6 +98,7 @@ export type SavePurchaseArgs = {
   correlationId?: string;
 };
 
+/** The row's id, or null when nothing was saved because the store must be read again: see `providerRead`. */
 export async function savePurchaseInternal({
   ctx,
   projectId,
@@ -98,7 +106,7 @@ export async function savePurchaseInternal({
   applicationId,
   remoteId,
   earlyRemoteId,
-  verificationStartedAt,
+  providerRead,
   requestData,
   remoteResponse,
   state,
@@ -110,7 +118,7 @@ export async function savePurchaseInternal({
   amazonRvsSequence,
   amazonNotice,
   correlationId: requestCorrelationId,
-}: SavePurchaseArgs) {
+}: SavePurchaseArgs): Promise<Id<"purchases"> | null> {
   // Verification can outlive the request that resolved its API key. Recheck
   // deletion here so a late write cannot recreate purchases the project or
   // account deletion cascade already drained.
@@ -180,11 +188,15 @@ export async function savePurchaseInternal({
     const existing = current ?? early ?? moved;
 
     if (existing) {
-      if (
-        verificationStartedAt !== undefined &&
-        (existing.verificationStartedAt ?? 0) > verificationStartedAt
-      )
+      const lastReadEndedAt = existing.providerReadEndedAt ?? 0;
+      if (providerRead && lastReadEndedAt > providerRead.startedAt) {
+        if (existing.remoteResponse !== remoteResponse) return null;
+        if (providerRead.endedAt > lastReadEndedAt)
+          await ctx.db.patch(existing._id, {
+            providerReadEndedAt: providerRead.endedAt,
+          });
         return existing._id;
+      }
       if (
         store === "amazon" &&
         amazonRvsSequence !== undefined &&
@@ -201,16 +213,13 @@ export async function savePurchaseInternal({
         (existing.productId ?? null) === productId
       ) {
         // A repeat unrecognized verdict restarts the row's retention window.
-        if (
-          existing.unrecognizedAt !== undefined ||
-          verificationStartedAt !== undefined
-        )
+        if (existing.unrecognizedAt !== undefined || providerRead)
           await ctx.db.patch(existing._id, {
             ...(existing.unrecognizedAt !== undefined
               ? { unrecognizedAt: now }
               : {}),
-            ...(verificationStartedAt !== undefined
-              ? { verificationStartedAt }
+            ...(providerRead
+              ? { providerReadEndedAt: providerRead.endedAt }
               : {}),
           });
         return existing._id;
@@ -260,7 +269,7 @@ export async function savePurchaseInternal({
             earlyRemoteId === remoteId || (existing.earlyRemoteId && !early)
               ? undefined
               : earlyRemoteId,
-          verificationStartedAt,
+          providerRead,
           requestData,
           remoteResponse,
           state,
@@ -345,7 +354,7 @@ export async function savePurchaseInternal({
     ...(earlyRemoteId !== undefined && earlyRemoteId !== remoteId
       ? { earlyRemoteId }
       : {}),
-    ...(verificationStartedAt !== undefined ? { verificationStartedAt } : {}),
+    ...(providerRead ? { providerReadEndedAt: providerRead.endedAt } : {}),
     requestData,
     remoteResponse,
     state,
@@ -392,7 +401,7 @@ type PurchasePatchArgs = {
   applicationId: string;
   remoteId?: string;
   earlyRemoteId?: string;
-  verificationStartedAt?: number;
+  providerRead?: ProviderRead;
   requestData: PurchaseRequestData;
   remoteResponse?: string;
   state: HarmonizedPurchaseState;
@@ -522,8 +531,8 @@ async function patchExistingPurchase(
     ...(args.earlyRemoteId !== undefined
       ? { earlyRemoteId: args.earlyRemoteId }
       : {}),
-    ...(args.verificationStartedAt !== undefined
-      ? { verificationStartedAt: args.verificationStartedAt }
+    ...(args.providerRead
+      ? { providerReadEndedAt: args.providerRead.endedAt }
       : {}),
     requestData: args.requestData,
     remoteResponse: args.remoteResponse,
@@ -654,7 +663,7 @@ export async function saveAmazonVerdictHandler(
     store: "amazon",
     isValid: isValidState(args.state),
   });
-  const row = await ctx.db.get(id);
+  const row = id && (await ctx.db.get(id));
   if (!row) throw new Error("Amazon purchase was not persisted");
   return {
     isValid: row.isValid === true,
@@ -798,7 +807,7 @@ export const saveReceiptInternal = internalMutation({
     applicationId: v.string(),
     remoteId: v.optional(v.string()),
     earlyRemoteId: v.optional(v.string()),
-    verificationStartedAt: v.optional(v.number()),
+    providerRead: v.optional(providerReadValidator),
     requestData: purchaseRequestDataValidator,
     remoteResponse: v.optional(v.string()),
     state: harmonizedPurchaseStateValidator,
@@ -819,7 +828,7 @@ export const saveReceiptInternal = internalMutation({
       applicationId: args.applicationId,
       remoteId: args.remoteId,
       earlyRemoteId: args.earlyRemoteId,
-      verificationStartedAt: args.verificationStartedAt,
+      providerRead: args.providerRead,
       requestData: args.requestData,
       remoteResponse: args.remoteResponse,
       state: args.state,

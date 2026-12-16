@@ -284,7 +284,7 @@ describe("savePurchaseInternal — idempotency regression guard", () => {
   ] as const)("overlapping %s verifications", (store, requestData) => {
     const save = (
       state: HarmonizedPurchaseState,
-      verificationStartedAt: number,
+      [startedAt, endedAt]: [number, number],
       persistIfChanged = false,
     ) =>
       savePurchaseInternal({
@@ -294,7 +294,8 @@ describe("savePurchaseInternal — idempotency regression guard", () => {
         requestData,
         state,
         isValid: state === HarmonizedPurchaseState.ENTITLED,
-        verificationStartedAt,
+        remoteResponse: JSON.stringify({ state }),
+        providerRead: { startedAt, endedAt },
         persistIfChanged,
       });
     const stored = async () => {
@@ -303,13 +304,35 @@ describe("savePurchaseInternal — idempotency regression guard", () => {
       return rows[0];
     };
 
-    it("drops the answer of the verification that began first", async () => {
-      await save(HarmonizedPurchaseState.CANCELED, 2);
-      await save(HarmonizedPurchaseState.ENTITLED, 1);
-      expect(await stored()).toMatchObject({
-        state: "CANCELED",
-        isValid: false,
-      });
+    it.each([
+      ["began first", 1, 4],
+      ["began last", 3, 6],
+    ])(
+      "asks for another read when the one that %s answers differently",
+      async (_name, startedAt, endedAt) => {
+        const { ENTITLED, CANCELED } = HarmonizedPurchaseState;
+        expect(await save(ENTITLED, [2, 5])).not.toBeNull();
+        expect(await save(CANCELED, [startedAt, endedAt])).toBeNull();
+        expect(await stored()).toMatchObject({
+          state: "ENTITLED",
+          providerReadEndedAt: 5,
+        });
+        // The store as it is now, read after both.
+        expect(await save(CANCELED, [6, 7])).not.toBeNull();
+        expect(await stored()).toMatchObject({
+          state: "CANCELED",
+          isValid: false,
+        });
+      },
+    );
+
+    it("takes the same answer from overlapping reads without another read", async () => {
+      const { CANCELED, ENTITLED } = HarmonizedPurchaseState;
+      const first = await save(CANCELED, [1, 3]);
+      expect(await save(CANCELED, [2, 5])).toBe(first);
+      expect(await save(CANCELED, [1, 2])).toBe(first);
+      expect(await stored()).toMatchObject({ providerReadEndedAt: 5 });
+      expect(await save(ENTITLED, [4, 6])).toBeNull();
       expect(await readPurchaseStats(ctx, PROJECT_ID as never)).toMatchObject({
         total: 1,
         valid: 0,
@@ -318,9 +341,9 @@ describe("savePurchaseInternal — idempotency regression guard", () => {
     });
 
     it("lets a later renewal or reversal restore a canceled purchase", async () => {
-      await save(HarmonizedPurchaseState.ENTITLED, 1);
-      await save(HarmonizedPurchaseState.CANCELED, 2);
-      await save(HarmonizedPurchaseState.ENTITLED, 3);
+      await save(HarmonizedPurchaseState.ENTITLED, [1, 2]);
+      await save(HarmonizedPurchaseState.CANCELED, [3, 4]);
+      await save(HarmonizedPurchaseState.ENTITLED, [5, 6]);
       expect(await stored()).toMatchObject({
         state: "ENTITLED",
         isValid: true,
@@ -328,25 +351,23 @@ describe("savePurchaseInternal — idempotency regression guard", () => {
     });
 
     it("counts an unchanged recheck as the latest answer", async () => {
-      await save(HarmonizedPurchaseState.CANCELED, 1);
-      await save(HarmonizedPurchaseState.CANCELED, 3, true);
-      await save(HarmonizedPurchaseState.ENTITLED, 2);
+      await save(HarmonizedPurchaseState.CANCELED, [1, 2]);
+      await save(HarmonizedPurchaseState.CANCELED, [3, 5], true);
+      await save(HarmonizedPurchaseState.ENTITLED, [4, 6]);
       expect(await stored()).toMatchObject({
         state: "CANCELED",
-        verificationStartedAt: 3,
+        providerReadEndedAt: 5,
       });
     });
   });
 
   describe("a checkout saved before its subscription existed", () => {
     const EARLY = "cs_test_fixture0001";
-    const save = (
-      remoteId: string,
-      entitled: boolean,
-      verificationStartedAt?: number,
-    ) =>
+    const save = (remoteId: string, entitled: boolean, readAt?: number) =>
       savePurchaseInternal({
-        verificationStartedAt,
+        ...(readAt === undefined
+          ? {}
+          : { providerRead: { startedAt: readAt, endedAt: readAt + 1 } }),
         ctx,
         ...buildArgs({ remoteId }),
         store: "stripe",
@@ -359,6 +380,7 @@ describe("savePurchaseInternal — idempotency regression guard", () => {
           ? HarmonizedPurchaseState.ENTITLED
           : HarmonizedPurchaseState.PENDING,
         isValid: entitled,
+        remoteResponse: JSON.stringify({ entitled }),
         persistIfChanged: true,
       });
     const stats = () => readPurchaseStats(ctx, PROJECT_ID as never);
@@ -388,7 +410,7 @@ describe("savePurchaseInternal — idempotency regression guard", () => {
         store: "stripe",
       });
       const early = await save(EARLY, false);
-      await db.patch(early, { appUserId: "user-1" });
+      await db.patch(early!, { appUserId: "user-1" });
       expect(await save("sub_fixture", true)).toBe(subscription);
       const rows = await db.query("purchases").collect();
       expect(rows).toHaveLength(1);
@@ -403,8 +425,8 @@ describe("savePurchaseInternal — idempotency regression guard", () => {
       "drops a delayed unpaid answer once the row %s the subscription",
       async (_name, savedEarly) => {
         if (savedEarly) await save(EARLY, false, 1);
-        const row = await save("sub_fixture", true, 3);
-        expect(await save(EARLY, false, 2)).toBe(row);
+        await save("sub_fixture", true, 3);
+        expect(await save(EARLY, false, 2)).toBeNull();
         const rows = await db.query("purchases").collect();
         expect(rows).toHaveLength(1);
         expect(rows[0]).toMatchObject({
@@ -417,7 +439,7 @@ describe("savePurchaseInternal — idempotency regression guard", () => {
 
     it("applies a newer answer without the subscription to its row", async () => {
       const row = await save("sub_fixture", true, 1);
-      expect(await save(EARLY, false, 2)).toBe(row);
+      expect(await save(EARLY, false, 3)).toBe(row);
       const rows = await db.query("purchases").collect();
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({
@@ -434,8 +456,8 @@ describe("savePurchaseInternal — idempotency regression guard", () => {
         store: "stripe",
       });
       const early = await save(EARLY, false);
-      await db.patch(subscription, { appUserId: "user-1" });
-      await db.patch(early, { appUserId: "user-2" });
+      await db.patch(subscription!, { appUserId: "user-1" });
+      await db.patch(early!, { appUserId: "user-2" });
       await save("sub_fixture", true);
       expect(db.purchaseCount()).toBe(2);
       expect(await stats()).toMatchObject({ total: 2, stripe: 2 });
@@ -710,7 +732,7 @@ describe("savePurchaseInternal — idempotency regression guard", () => {
         }),
       }),
     });
-    await db.patch(id, { environment: undefined });
+    await db.patch(id!, { environment: undefined });
 
     await savePurchaseInternal({
       ctx,
@@ -722,7 +744,7 @@ describe("savePurchaseInternal — idempotency regression guard", () => {
       }),
     });
 
-    expect((await db.get(id))?.environment).toBe("Sandbox");
+    expect((await db.get(id!))?.environment).toBe("Sandbox");
   });
 
   it("persists the verified expected item from a multi-item token", async () => {
@@ -1127,7 +1149,7 @@ describe("savePurchaseInternal — idempotency regression guard", () => {
           remoteResponse: ackResponse,
         }),
       });
-      await db.patch(linked, linkedFields);
+      await db.patch(linked!, linkedFields);
       if (initialOwner) {
         const [initial] = (await db.query("purchases").collect()).filter(
           (row) => row.remoteId === "token_initial",

@@ -3,6 +3,7 @@ import type { RequestVerifyPurchaseWithIapkitProps } from "@hyodotdev/openiap-cl
 import {
   iapkitError,
   iapkitOrigin,
+  postToIapkit,
   publishableKey,
   verifyPurchaseWithProvider,
 } from "../../core/iapkit-verification.ts";
@@ -157,14 +158,10 @@ export async function microsoftServiceTickets(
   if (!apiKey)
     throw new PurchaseError("developer-error", "no IAPKit API key is set");
   const origin = iapkitOrigin(baseUrlOf(method, config));
-  const response = await fetch(`${origin}/v1/microsoft/service-tickets`, {
-    method: "POST",
-    redirect: "error",
-    headers: { authorization: `Bearer ${apiKey}` },
-  }).catch((error: unknown) => {
-    throw new PurchaseError("network-error", String(error));
-  });
-  const body: unknown = await response.json().catch(() => null);
+  const { response, parsed: body } = await postToIapkit(
+    `${origin}/v1/microsoft/service-tickets`,
+    { headers: { authorization: `Bearer ${apiKey}` } },
+  );
   if (!response.ok) {
     const { code, message = `HTTP ${response.status}` } = iapkitError(body);
     throw new PurchaseError(

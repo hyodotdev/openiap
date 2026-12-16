@@ -586,9 +586,10 @@ const schema = defineSchema({
     // a lease, so overlapping five-minute cron ticks skip the row.
     nextAmazonReconcileAt: v.optional(v.number()),
     lastAmazonRvsSequence: v.optional(v.number()),
-    // Stripe, Paddle and Microsoft only: when the verification that last wrote
-    // this row began, so one that began earlier cannot overwrite it.
-    verificationStartedAt: v.optional(v.number()),
+    // Stripe, Paddle and Microsoft only: when the store read behind this row
+    // ended. A read that began before that has no order with it, so a different
+    // answer is read again instead of saved.
+    providerReadEndedAt: v.optional(v.number()),
     // The checkout or transaction id a Stripe or Paddle subscription was
     // bought under, so a late answer without the subscription finds this row.
     earlyRemoteId: v.optional(v.string()),

@@ -151,6 +151,37 @@ function heldSubscription(
   });
 }
 
+/** Keeps a subscription and applies each update to it; `fails` names the updates Paddle answers with 503, applied ("lost") or not ("refused"). */
+function paddleHolding(
+  subscription: Record<string, unknown>,
+  fails: (body: Record<string, unknown>) => "lost" | "refused" | false,
+  catalog = SAMPLE_CATALOG,
+) {
+  const state = { subscription };
+  const calls: Call[] = [];
+  const provider = new PaddleCheckoutProvider({
+    ...options,
+    catalog,
+    fetch: async (input, init = {}) => {
+      const body = init.body
+        ? (JSON.parse(String(init.body)) as Record<string, unknown>)
+        : null;
+      const method = init.method ?? "GET";
+      calls.push({ method, url: String(input), headers: {}, body });
+      // As the sandbox answers it.
+      if (body && "scheduled_change" in body && Object.keys(body).length > 1)
+        return new Response("{}", { status: 400 });
+      const failure = body && fails(body);
+      if (body && failure !== "refused")
+        state.subscription = { ...state.subscription, ...body };
+      return failure
+        ? new Response("{}", { status: 503 })
+        : new Response(JSON.stringify({ data: state.subscription }));
+    },
+  });
+  return { provider, state, calls };
+}
+
 function patches(calls: Call[]): Call[] {
   return calls.filter((call) => call.method === "PATCH");
 }
@@ -705,6 +736,26 @@ describe("PaddleCheckoutProvider", () => {
     }
   });
 
+  it("puts a waiting downgrade back when only the answer to the restore before an upgrade was lost", async () => {
+    const upgrade = { ...YEARLY, id: "dev.hyo.martie.lifetime" };
+    let failures = 1;
+    const { provider, calls } = paddleHolding(
+      heldSubscription(),
+      (body) => (body.items && failures-- > 0 ? "lost" : false),
+      [...SAMPLE_CATALOG, upgrade],
+    );
+    await expect(
+      provider.changeSubscription("sub_1", upgrade, "now"),
+    ).rejects.toThrow(/503/);
+    expect(await provider.retrieveSubscription("sub_1")).toMatchObject({
+      productId: YEARLY.id,
+      pendingProductId: MONTHLY.id,
+    });
+    // Nothing was charged on the way.
+    for (const { body } of patches(calls))
+      expect(body?.proration_billing_mode).toBe("do_not_bill");
+  });
+
   it("puts the paid-through date back on a retry when the second update failed, without changing the plan again", async () => {
     const RESTARTED = new Date(Date.now() + 30 * 86_400_000).toISOString();
     /** Paddle restarts the period for a new interval, and refuses the next `failures` updates that carry only a date. */
@@ -852,11 +903,16 @@ describe("PaddleCheckoutProvider", () => {
       on,
     ).setWillRenew("sub_1", true);
     expect(patches(on).map((call) => call.body)).toMatchObject([
+      { custom_data: { heldProductId: YEARLY.id, droppingHeld: true } },
       { scheduled_change: null },
       {
         proration_billing_mode: "do_not_bill",
         next_billed_at: PERIOD_END,
-        custom_data: { productId: YEARLY.id, heldProductId: null },
+        custom_data: {
+          productId: YEARLY.id,
+          heldProductId: null,
+          droppingHeld: null,
+        },
         items: [{ price: { custom_data: { productId: YEARLY.id } } }],
       },
     ]);
@@ -872,6 +928,35 @@ describe("PaddleCheckoutProvider", () => {
       cancelAtPeriodEnd: true,
       pendingProductId: null,
       pendingAt: null,
+    });
+  });
+
+  it("drops the waiting downgrade on a retry when turning renewal back on failed halfway, and leaves one chosen later alone", async () => {
+    let failures = 1;
+    const { provider, calls } = paddleHolding(
+      heldSubscription({
+        scheduled_change: { action: "cancel", effective_at: PERIOD_END },
+      }),
+      (body) => (body.items && failures-- > 0 ? "refused" : false),
+    );
+    await expect(provider.setWillRenew("sub_1", true)).rejects.toThrow(/503/);
+    expect(await provider.retrieveSubscription("sub_1")).toMatchObject({
+      cancelAtPeriodEnd: false,
+      pendingProductId: MONTHLY.id,
+    });
+    await provider.setWillRenew("sub_1", true);
+    expect(await provider.retrieveSubscription("sub_1")).toMatchObject({
+      productId: YEARLY.id,
+      pendingProductId: null,
+    });
+
+    await provider.changeSubscription("sub_1", MONTHLY, "renewal");
+    const updates = patches(calls).length;
+    await provider.setWillRenew("sub_1", true);
+    expect(patches(calls)).toHaveLength(updates);
+    expect(await provider.retrieveSubscription("sub_1")).toMatchObject({
+      productId: YEARLY.id,
+      pendingProductId: MONTHLY.id,
     });
   });
 

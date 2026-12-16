@@ -39,17 +39,25 @@ const stalled: typeof fetch = (_input, init) =>
   });
 
 /** Sends the headers, then neither the body nor an end. */
-const stalledBody: typeof fetch = async (_input, init) => {
-  init?.signal?.throwIfAborted();
-  return new Response(
-    new ReadableStream({
-      start: (controller) =>
-        init?.signal?.addEventListener("abort", () =>
-          controller.error(init.signal?.reason),
-        ),
-    }),
-  );
-};
+const stalledBodyOf =
+  (status: number): typeof fetch =>
+  async (_input, init) => {
+    init?.signal?.throwIfAborted();
+    return new Response(
+      new ReadableStream({
+        start: (controller) =>
+          init?.signal?.addEventListener("abort", () =>
+            controller.error(init.signal?.reason),
+          ),
+      }),
+      { status },
+    );
+  };
+const STALLS = [
+  ["request", stalled],
+  ["body", stalledBodyOf(200)],
+  ["error body", stalledBodyOf(503)],
+] as const;
 
 const answer: typeof fetch = async () => new Response(JSON.stringify(PENDING));
 
@@ -68,10 +76,7 @@ function clientOf(...steps: Array<typeof fetch>): HostedCheckoutClient {
 }
 
 describe("waitForAttempt with a server that stops answering", () => {
-  it.each([
-    ["request", stalled],
-    ["body", stalledBody],
-  ])(
+  it.each(STALLS)(
     "ends a stalled first %s at the timeout or the signal",
     async (_part, stall) => {
       await expect(
@@ -89,10 +94,7 @@ describe("waitForAttempt with a server that stops answering", () => {
     },
   );
 
-  it.each([
-    ["request", stalled],
-    ["body", stalledBody],
-  ])(
+  it.each(STALLS)(
     "returns the latest attempt when a later %s stalls",
     async (_part, stall) => {
       await expect(
@@ -158,6 +160,24 @@ describe("waitForAttempt with a server that stops answering", () => {
     expect(headers).not.toHaveBeenCalled();
   });
 
+  it("ends a request whose headers callback left the checkout and never answers", async () => {
+    const left = new AbortController();
+    const client = new HostedCheckoutClient({
+      serverUrl: "https://server.test",
+      headers: () => {
+        left.abort();
+        return new Promise(() => {});
+      },
+      channel: "web",
+      storeId: "stripe",
+      openUrl: () => {},
+      fetch: answer,
+    });
+    await expect(
+      client.getAttempt("pa_1", { signal: left.signal }),
+    ).rejects.toMatchObject({ code: "network-error" });
+  });
+
   it("does not wait at all on an aborted signal", async () => {
     const started = Date.now();
     await new Wake().wait(10_000, AbortSignal.abort());
@@ -190,33 +210,33 @@ describe("a request to a server that stops answering", () => {
     vi.useRealTimers();
   });
 
-  it.each([
-    ["request", stalled],
-    ["body", stalledBody],
-  ])("ends a stalled %s after three minutes", async (_part, stall) => {
-    vi.useFakeTimers();
-    const client = clientOf(stall);
-    const ended = Promise.all(
-      [
-        client.requestPurchase("p"),
-        client.cancelAttempt("pa_1"),
-        client.finishTransaction({ purchase: { id: "pa_1" } }),
-        client.changeSubscription("p"),
-      ].map((request) => request.catch((error: unknown) => error)),
-    );
-    const settled = vi.fn();
-    void ended.then(settled);
-    await vi.advanceTimersByTimeAsync(2 * 60_000);
-    expect(settled).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(settled).toHaveBeenCalled();
-    for (const error of await ended)
-      expect(error).toMatchObject({
-        code: "network-error",
-        message: expect.stringContaining("did not answer in time"),
-      });
-    expect(vi.getTimerCount()).toBe(0);
-  });
+  it.each(STALLS)(
+    "ends a stalled %s after three minutes",
+    async (_part, stall) => {
+      vi.useFakeTimers();
+      const client = clientOf(stall);
+      const ended = Promise.all(
+        [
+          client.requestPurchase("p"),
+          client.cancelAttempt("pa_1"),
+          client.finishTransaction({ purchase: { id: "pa_1" } }),
+          client.changeSubscription("p"),
+        ].map((request) => request.catch((error: unknown) => error)),
+      );
+      const settled = vi.fn();
+      void ended.then(settled);
+      await vi.advanceTimersByTimeAsync(2 * 60_000);
+      expect(settled).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(settled).toHaveBeenCalled();
+      for (const error of await ended)
+        expect(error).toMatchObject({
+          code: "network-error",
+          message: expect.stringContaining("did not answer in time"),
+        });
+      expect(vi.getTimerCount()).toBe(0);
+    },
+  );
 
   it("gives a sandbox renewal the ten minutes the server may take", async () => {
     vi.useFakeTimers();

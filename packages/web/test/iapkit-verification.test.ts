@@ -131,6 +131,8 @@ describe("verifyPurchaseWithProvider", () => {
     "ftp://kit.test",
     "https://kit.test/path",
     "https://kit.test?x=1",
+    "https://kit.test/?",
+    "https://kit.test/#",
     "https://user:pass@kit.test",
     "http://kit.test",
     "not a url",
@@ -146,6 +148,26 @@ describe("verifyPurchaseWithProvider", () => {
       ),
     ).rejects.toMatchObject({ code: "developer-error" });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["https://kit.test:443", "https://kit.test"],
+    [" HTTPS://Kit.Test/ ", "https://kit.test"],
+    ["http://[::1]:3000", "http://[::1]:3000"],
+  ])("sends to the origin of the base URL %s", async (baseUrl, origin) => {
+    const fetchMock = stubFetch(200, {
+      store: "stripe",
+      isValid: true,
+      state: "ENTITLED",
+    });
+    await verifyPurchaseWithProvider(
+      {
+        provider: "iapkit",
+        iapkit: { baseUrl, stripe: { checkoutSessionId: "cs_1" } },
+      },
+      { fetch: fetchMock },
+    );
+    expect(sent(fetchMock).url).toBe(`${origin}/v1/purchase/verify`);
   });
 
   it("reports IAPKit's error and a mismatched answer as verification failures", async () => {

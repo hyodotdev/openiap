@@ -47,6 +47,34 @@ export function isCode(
   return error instanceof PurchaseError && error.code === code;
 }
 
+/** The one subscription change that may run at a time, whichever screen started it; a screen opened meanwhile watches it, so it shows the change running and hears its end. */
+export class SubscriptionChange {
+  #running = false;
+  #changed: () => void | Promise<void> = () => {};
+
+  get running(): boolean {
+    return this.#running;
+  }
+
+  /** `changed` runs when a change starts and when it ends; the newest screen takes over from the one before. */
+  watch(changed: () => void | Promise<void>): void {
+    this.#changed = changed;
+  }
+
+  /** A second change is refused while one runs. */
+  async run(work: () => Promise<void>): Promise<void> {
+    if (this.#running) return;
+    this.#running = true;
+    try {
+      await this.#changed();
+      await work();
+    } finally {
+      this.#running = false;
+      await this.#changed();
+    }
+  }
+}
+
 /** Numbers overlapping reads: the returned check says whether a read is still the newest one, so an older answer never replaces a newer one. */
 export function newestRead(): () => () => boolean {
   let newest = 0;
@@ -112,8 +140,8 @@ export class PurchaseFlow {
       );
     }
     this.#running = true;
-    this.#method = this.#options.method();
     try {
+      this.#method = this.#options.method();
       return await work();
     } finally {
       this.#running = false;

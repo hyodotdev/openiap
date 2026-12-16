@@ -409,11 +409,11 @@ export class PaddleCheckoutProvider implements CheckoutProvider {
       else await this.#replacePlan(subscription, to, current);
       return;
     }
-    // Paddle prorates from the plan it bills, so the plan the buyer paid for comes back first.
-    const paid = held
-      ? await this.#replacePlan(subscription, held.product, null)
-      : await this.#keepDate(subscription);
     try {
+      // Paddle prorates from the plan it bills, so the plan the buyer paid for comes back first.
+      const paid = held
+        ? await this.#replacePlan(subscription, held.product, null)
+        : await this.#keepDate(subscription);
       await this.#call("PATCH", pathOf(subscriptionId), {
         items: [inlineItem(to)],
         proration_billing_mode: "prorated_immediately",
@@ -479,6 +479,7 @@ export class PaddleCheckoutProvider implements CheckoutProvider {
           productId: to.id,
           heldProductId,
           heldUntil: paidThrough,
+          droppingHeld: null,
         },
       },
     );
@@ -508,19 +509,29 @@ export class PaddleCheckoutProvider implements CheckoutProvider {
   ): Promise<void> {
     const subscription = await this.#subscription(subscriptionId);
     const cancelling = subscription.scheduled_change?.action === "cancel";
-    // Already as asked; Paddle refuses a second scheduled change, and a scheduled pause is not this call's to remove.
-    if (cancelling === !willRenew) return;
     if (willRenew) {
-      const renewing = await this.#call<PaddleSubscription>(
-        "PATCH",
-        pathOf(subscriptionId),
-        { scheduled_change: null },
-      );
-      // Like Stripe, cancelling dropped a change waiting for the renewal; Paddle refuses to undo it before the cancel is gone.
-      const held = this.#held(renewing);
-      if (held) await this.#replacePlan(renewing, held.product, null);
+      const held = this.#held(subscription);
+      const dropping = subscription.custom_data?.droppingHeld;
+      // Like Stripe, cancelling dropped a change waiting for the renewal. Paddle undoes neither it before the cancel is gone nor both in one update, so it is marked first and the next call finishes a drop that fails below.
+      if (held && cancelling && !dropping)
+        await this.#call("PATCH", pathOf(subscriptionId), {
+          custom_data: { ...subscription.custom_data, droppingHeld: true },
+        });
+      // A scheduled pause is not this call's to remove.
+      const renewing = cancelling
+        ? await this.#call<PaddleSubscription>(
+            "PATCH",
+            pathOf(subscriptionId),
+            { scheduled_change: null },
+          )
+        : subscription;
+      if (held && (cancelling || dropping))
+        await this.#replacePlan(renewing, held.product, null);
+      else await this.#keepDate(renewing);
       return;
     }
+    // Paddle refuses a second scheduled change.
+    if (cancelling) return;
     // A waiting change stays in place until Paddle took the cancel, and is not reported after that.
     await this.#keepDate(subscription);
     await this.#call("POST", `${pathOf(subscriptionId)}/cancel`, {

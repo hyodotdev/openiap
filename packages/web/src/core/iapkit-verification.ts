@@ -10,6 +10,8 @@ import { isOpenableUrl } from "./hosted-checkout-client.ts";
 import { PurchaseError } from "./types.ts";
 
 const DEFAULT_IAPKIT_ORIGIN = "https://kit.openiap.dev";
+/** IAPKit reads the store several times for one answer, up to 10 s each, and retries. */
+const REQUEST_TIMEOUT_MS = 2 * 60_000;
 const STATES = new Set<IapkitPurchaseState>([
   "entitled",
   "pending-acknowledgment",
@@ -40,25 +42,17 @@ export async function verifyPurchaseWithProvider(
   const [store, body] = requestBody(iapkit);
   const endpoint = `${iapkitOrigin(iapkit.baseUrl)}/v1/purchase/verify`;
   const apiKey = publishableKey(iapkit.apiKey);
-  let response: Response;
-  try {
-    response = await (options.fetch ?? globalThis.fetch.bind(globalThis))(
-      endpoint,
-      {
-        method: "POST",
-        // A redirect could carry the key and the evidence to another host.
-        redirect: "error",
-        headers: {
-          "content-type": "application/json",
-          ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
-        },
-        body: JSON.stringify(body),
+  const { response, parsed } = await postToIapkit(
+    endpoint,
+    {
+      headers: {
+        "content-type": "application/json",
+        ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
       },
-    );
-  } catch (error) {
-    throw new PurchaseError("network-error", String(error));
-  }
-  const parsed: unknown = await response.json().catch(() => null);
+      body: JSON.stringify(body),
+    },
+    options.fetch,
+  );
   if (!response.ok) {
     throw new PurchaseError(
       "purchase-verification-failed",
@@ -66,6 +60,31 @@ export async function verifyPurchaseWithProvider(
     );
   }
   return { provider: "iapkit", iapkit: readResult(parsed, store) };
+}
+
+/** One request to IAPKit, its body included; `network-error` when it fails or does not end in time. A body that is not JSON is null. */
+export async function postToIapkit(
+  endpoint: string,
+  init: RequestInit,
+  send: typeof fetch = globalThis.fetch.bind(globalThis),
+): Promise<{ response: Response; parsed: unknown }> {
+  const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  try {
+    const response = await send(endpoint, {
+      ...init,
+      method: "POST",
+      // A redirect could carry the key and the evidence to another host.
+      redirect: "error",
+      signal,
+    });
+    const parsed: unknown = await response.json().catch((error: unknown) => {
+      if (signal.aborted) throw error;
+      return null;
+    });
+    return { response, parsed };
+  } catch (error) {
+    throw new PurchaseError("network-error", String(error));
+  }
 }
 
 /** The trimmed key, or undefined; a secret `openiap-kit_sk_` key never leaves the developer's server. */
@@ -128,29 +147,16 @@ function requestBody(
 
 /** The IAPKit origin, hosted when unset; a base URL must be a bare HTTPS origin, or HTTP on a loopback host, since requests carry the key and the evidence. */
 export function iapkitOrigin(baseUrl: string | null | undefined): string {
-  // A loop, not /\/+$/: that regex backtracks polynomially on many slashes.
-  let trimmed = baseUrl?.trim() ?? "";
-  while (trimmed.endsWith("/")) trimmed = trimmed.slice(0, -1);
-  const origin = trimmed || DEFAULT_IAPKIT_ORIGIN;
-  let url: URL;
-  try {
-    url = new URL(origin);
-  } catch {
-    url = new URL("invalid:");
+  const given = baseUrl?.trim() || DEFAULT_IAPKIT_ORIGIN;
+  if (isOpenableUrl(given)) {
+    const { href, origin } = new URL(given);
+    // A path, a query or a fragment, even an empty one, shows in the parsed href.
+    if (href === `${origin}/`) return origin;
   }
-  if (
-    !isOpenableUrl(url.href) ||
-    url.search ||
-    url.hash ||
-    url.pathname !== "/" ||
-    url.href.replace(/\/$/, "") !== origin
-  ) {
-    throw new PurchaseError(
-      "developer-error",
-      "IAPKit baseUrl must be an HTTPS origin, or an HTTP one on a loopback host",
-    );
-  }
-  return origin;
+  throw new PurchaseError(
+    "developer-error",
+    "IAPKit baseUrl must be an HTTPS origin, or an HTTP one on a loopback host",
+  );
 }
 
 function readResult(

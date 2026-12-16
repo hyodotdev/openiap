@@ -15,6 +15,7 @@ import {
 } from "./iapkit.ts";
 import {
   PurchaseFlow,
+  SubscriptionChange,
   errorText,
   isCode,
   newestRead,
@@ -85,6 +86,10 @@ const flow = new PurchaseFlow({
   method: () => verificationMethod,
   titleOf,
 });
+
+/** The running subscription change and where its result shows: the screen open when it ends, not the one that started it. */
+const subscriptionChange = new SubscriptionChange();
+let reportSubscription: Report = () => {};
 
 type Child = Node | string | null | false | undefined;
 
@@ -1039,7 +1044,10 @@ function purchaseFlow(): HTMLElement[] {
 
 function subscriptionFlow(): HTMLElement[] {
   const steps = purchaseSteps();
-  const activity = latestActivity("Latest Activity");
+  const latest = latestActivity("Latest Activity");
+  reportSubscription = latest.status;
+  const show: Report = (text, tone) => reportSubscription(text, tone);
+  const activity = { ...latest, status: show };
   const status = h("div", { id: "subscription-status" });
   const list = h("div", { id: "available-subscriptions" });
   const listHeader = h(
@@ -1048,7 +1056,8 @@ function subscriptionFlow(): HTMLElement[] {
     h("h2", {}, "Available Subscriptions"),
   );
   const canChange = Boolean(shop.changeSubscription);
-  let busy = false;
+  if (subscriptionChange.running)
+    activity.status("A subscription change is still running...");
   let loaded = false;
   let loadError: unknown = null;
   let active: ShopSubscription[] = [];
@@ -1076,7 +1085,7 @@ function subscriptionFlow(): HTMLElement[] {
     }
     const current = active[0];
     const mutation = (control: HTMLButtonElement): HTMLButtonElement => {
-      control.disabled = busy;
+      control.disabled = subscriptionChange.running;
       return control;
     };
     const setAutoRenew = shop.setAutoRenew;
@@ -1215,7 +1224,7 @@ function subscriptionFlow(): HTMLElement[] {
       ))
     )
       return;
-    await guard(async () => {
+    await subscriptionChange.run(async () => {
       try {
         const updated = await setAutoRenew(false);
         activity.status(
@@ -1232,7 +1241,7 @@ function subscriptionFlow(): HTMLElement[] {
     const renewNow = shop.renewNow;
     if (!renewNow) return;
     const before = active[0];
-    await guard(async () => {
+    await subscriptionChange.run(async () => {
       activity.status(
         `Waiting for ${providerName(shop.descriptor.storeId)} to renew (up to a few minutes)...`,
       );
@@ -1304,9 +1313,9 @@ function subscriptionFlow(): HTMLElement[] {
                 : null;
             let label = "Subscribe";
             let tone = "subscribe";
-            let disabled = busy;
+            let disabled = subscriptionChange.running;
             let badge: string | null = null;
-            if (busy) label = "Processing...";
+            if (subscriptionChange.running) label = "Processing...";
             else if (pending) {
               label = "⏳ Scheduled";
               tone = "scheduled";
@@ -1441,25 +1450,18 @@ function subscriptionFlow(): HTMLElement[] {
     renderList();
   };
 
-  /** One subscription change at a time: a second one is refused, and every control that starts one is disabled until the first ends. */
-  const guard = async (work: () => Promise<void>): Promise<void> => {
-    if (busy) return;
-    busy = true;
+  // Every control that starts a change is disabled while one runs; its end re-reads the state.
+  subscriptionChange.watch(() => {
+    if (!subscriptionChange.running) return refresh();
     renderStatus();
     renderList();
-    try {
-      await work();
-    } finally {
-      busy = false;
-      await refresh();
-    }
-  };
+  });
 
   const subscribe = (
     productId: string,
     start: (onStatus: (status: string) => void) => Promise<PurchaseOutcome>,
   ): Promise<void> =>
-    guard(() =>
+    subscriptionChange.run(() =>
       guardedPurchase(activity, () =>
         runPurchase(
           productId,
@@ -1491,7 +1493,7 @@ function subscriptionFlow(): HTMLElement[] {
         ))
       )
         return;
-      await guard(async () => {
+      await subscriptionChange.run(async () => {
         try {
           await setAutoRenew(true);
           activity.status("Subscription reactivated. Auto-renew is on.", "ok");
@@ -1511,7 +1513,7 @@ function subscriptionFlow(): HTMLElement[] {
         upgrade ? "Upgrade Now" : "Downgrade",
       );
       if (!ok) return;
-      await guard(async () => {
+      await subscriptionChange.run(async () => {
         try {
           const updated = await changeSubscription(product.id);
           activity.status(
@@ -1533,7 +1535,9 @@ function subscriptionFlow(): HTMLElement[] {
 
   /** Asks again about a checkout that came back unsettled; null while another change runs or when there is none. */
   const resumeReturn = (): Promise<void> | null => {
-    const returning = busy ? null : takeReturningAttempt();
+    const returning = subscriptionChange.running
+      ? null
+      : takeReturningAttempt();
     return returning && subscribe("", returning);
   };
   renderList();

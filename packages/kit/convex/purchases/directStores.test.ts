@@ -756,7 +756,10 @@ function makeContext() {
   return {
     runQuery: vi.fn(async (_function: unknown, _args: unknown) => PROJECT),
     runMutation: vi.fn(
-      async (_function: unknown, _args: Record<string, unknown>) => null,
+      async (
+        _function: unknown,
+        _args: Record<string, unknown>,
+      ): Promise<string | null> => "purchase_direct",
     ),
     scheduler: { runAfter: vi.fn() },
   };
@@ -870,7 +873,83 @@ describe("direct store verification actions", () => {
       },
       isValid: true,
       environment: "Sandbox",
-      verificationStartedAt: expect.any(Number),
+      providerRead: {
+        startedAt: expect.any(Number),
+        endedAt: expect.any(Number),
+      },
+    });
+  });
+
+  describe("when another verification saved a different answer meanwhile", () => {
+    const PAID = {
+      id: "cs_test_fixture0001",
+      livemode: false,
+      mode: "payment",
+      status: "complete",
+      payment_status: "paid",
+      payment_intent: { id: "pi_fixture", status: "succeeded" },
+    };
+    const verify = (ctx: ReturnType<typeof makeContext>) =>
+      testableFunction(verifyStripeReceiptInternalV1)._handler(
+        ctx,
+        withVerificationSource("stripe", {
+          apiKey: API_KEY,
+          checkoutSessionId: PAID.id,
+        }),
+      );
+    const saves = (ctx: ReturnType<typeof makeContext>) =>
+      ctx.runMutation.mock.calls
+        .map(([, args]) => args)
+        .filter((args) => args && "requestData" in args);
+
+    test("reads the store again and answers with what it says now", async () => {
+      let refunded = false;
+      fetchMock.mockImplementation(async () =>
+        json(
+          refunded
+            ? {
+                ...PAID,
+                payment_intent: {
+                  ...PAID.payment_intent,
+                  latest_charge: {
+                    id: "ch_1",
+                    refunded: true,
+                    amount_refunded: 499,
+                  },
+                },
+              }
+            : PAID,
+        ),
+      );
+      const ctx = makeContext();
+      ctx.runMutation.mockImplementation(async (_function, args) => {
+        if (!args || !("requestData" in args) || refunded) return "purchase";
+        refunded = true;
+        return null;
+      });
+      expect(await verify(ctx)).toMatchObject({
+        isValid: false,
+        state: "CANCELED",
+      });
+      const [first, second] = saves(ctx) as {
+        state: string;
+        providerRead: { startedAt: number; endedAt: number };
+      }[];
+      expect([first?.state, second?.state]).toEqual(["ENTITLED", "CANCELED"]);
+      expect(second?.providerRead.startedAt).toBeGreaterThanOrEqual(
+        first?.providerRead.endedAt ?? Infinity,
+      );
+    });
+
+    test("asks to try again when the answers never settle", async () => {
+      fetchMock.mockImplementation(async () => json(PAID));
+      const ctx = makeContext();
+      ctx.runMutation.mockResolvedValue(null);
+      await expect(verify(ctx)).rejects.toMatchObject({
+        errorCode: "STRIPE_VERIFICATION_ERROR",
+        retryAfterSec: expect.any(Number),
+      });
+      expect(saves(ctx)).toHaveLength(4);
     });
   });
 
@@ -1007,7 +1086,10 @@ describe("direct store verification actions", () => {
     expect(savedReceipt(ctx)).toMatchObject({
       store: "paddle",
       remoteId: transactionId,
-      verificationStartedAt: expect.any(Number),
+      providerRead: {
+        startedAt: expect.any(Number),
+        endedAt: expect.any(Number),
+      },
     });
   });
 
@@ -1060,7 +1142,10 @@ describe("direct store verification actions", () => {
     // The key is evidence only; IAPKit never stores it.
     expect(JSON.stringify(savedReceipt(ctx))).not.toContain(collectionsKey);
     expect(savedReceipt(ctx)).toMatchObject({
-      verificationStartedAt: expect.any(Number),
+      providerRead: {
+        startedAt: expect.any(Number),
+        endedAt: expect.any(Number),
+      },
     });
   });
 

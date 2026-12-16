@@ -610,7 +610,8 @@ function storeShop(shell: ShellBridge): Shop {
     (await catalog()).managedBy.get(productId) === "store"
       ? (await balanceOf(productId)) || 1
       : 1;
-  const fulfill = async (
+  /** Written down before it goes out, so a report whose answer is lost can be repeated as it was sent. */
+  const report = async (
     storeId: string,
     trackingId: string,
     quantity: number,
@@ -621,7 +622,6 @@ function storeShop(shell: ShellBridge): Shop {
       quantity,
       trackingId,
     });
-    fulfillment.done(storeId);
   };
   return {
     descriptor: {
@@ -695,12 +695,20 @@ function storeShop(shell: ShellBridge): Shop {
       if (!isConsumable(product)) return;
       const storeId = product.storeProductIdWindows;
       const quantity = purchase.quantity || (await boughtQuantity(product.id));
-      const unanswered = fulfillment.unanswered(storeId, purchase.id);
-      if (!unanswered) return fulfill(storeId, purchase.id, quantity);
-      // The Store answers a tracking id it already fulfilled with success, whatever it sold since: repeat that report as it was sent, then report what is left under a new id.
+      const outstanding = fulfillment.outstanding(storeId);
+      if (!outstanding) {
+        await report(storeId, purchase.id, quantity);
+        fulfillment.done(storeId);
+        return;
+      }
+      // The Store answers a tracking id it already fulfilled with success, whatever it sold since: repeat that report as it was sent, whichever row asked, then report what is left under a new id.
       let refusal: unknown = null;
       try {
-        await fulfill(storeId, purchase.id, unanswered.quantity ?? quantity);
+        await report(
+          storeId,
+          outstanding.trackingId,
+          outstanding.quantity ?? quantity,
+        );
       } catch (error) {
         // item-not-owned: nothing was fulfilled under that id, and the balance changed since.
         if (
@@ -709,10 +717,12 @@ function storeShop(shell: ShellBridge): Shop {
           throw error;
         refusal = error;
       }
+      // The repeated report stays written down until the balance is read: without it, the next try would take a Store success for the units still left.
       const left = await balanceOf(product.id);
       if (left)
-        await fulfill(storeId, fulfillment.forNewPurchase(storeId), left);
+        await report(storeId, fulfillment.forNewPurchase(storeId), left);
       else if (refusal) throw refusal;
+      fulfillment.done(storeId);
     },
     // Each subscription add-on is a separate Store subscription; the Microsoft account page cancels or renews it, as the Store has no plan-change API for an app.
     manageSubscriptions: () =>

@@ -103,14 +103,22 @@ export function requireOpenableUrl(url: unknown): string {
 }
 
 /** Settles as `work` does, or rejects once `signal` aborts, so a callback that never settles cannot hold a request. */
-function abortable<T>(work: T | Promise<T>, signal: AbortSignal): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const abort = (): void => reject(signal.reason);
-    signal.addEventListener("abort", abort);
-    Promise.resolve(work)
-      .then(resolve, reject)
-      .finally(() => signal.removeEventListener("abort", abort));
+async function abortable<T>(
+  work: T | Promise<T>,
+  signal: AbortSignal,
+): Promise<T> {
+  let abort = (): void => {};
+  const aborted = new Promise<never>((_resolve, reject) => {
+    abort = () => reject(signal.reason);
+    // The call that made `work` may have aborted it already.
+    if (signal.aborted) abort();
+    else signal.addEventListener("abort", abort);
   });
+  try {
+    return await Promise.race([aborted, work]);
+  } finally {
+    signal.removeEventListener("abort", abort);
+  }
 }
 
 /** The subscription after a sandbox renewal; null once it ended. */
@@ -413,8 +421,9 @@ export class HostedCheckoutClient {
       throw new PurchaseError("network-error", String(error));
     }
     const body: unknown = await response.json().catch((error: unknown) => {
-      // Only an error answer may come without a JSON body.
-      if (response.ok) throw new PurchaseError("network-error", String(error));
+      // Only an error answer may come without a JSON body, and only once it ended.
+      if (response.ok || init.signal.aborted)
+        throw new PurchaseError("network-error", String(error));
       return null;
     });
     if (response.ok) return body as T;

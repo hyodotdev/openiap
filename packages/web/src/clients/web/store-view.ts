@@ -285,16 +285,15 @@ export class FulfillmentLog {
     this.#write(entries);
   }
 
-  /** A report whose answer never came back; null for an id that was not sent. */
-  unanswered(
+  /** The add-on's report that went to the Store and is not settled yet, under whatever id; null when there is none. */
+  outstanding(
     storeId: string,
-    trackingId: string,
-  ): { quantity?: number } | null {
+  ): { trackingId: string; quantity?: number } | null {
     const entry = this.#read()[storeId];
-    return entry?.sent && entry.trackingId === trackingId ? entry : null;
+    return entry?.sent ? entry : null;
   }
 
-  /** The Store confirmed the fulfilment. */
+  /** The Store confirmed the fulfilment, and nothing else is left to report. */
   done(storeId: string): void {
     const entries = this.#read();
     delete entries[storeId];

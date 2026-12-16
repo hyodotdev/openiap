@@ -16,7 +16,7 @@ import {
   type DirectStoreCredentials,
 } from "./directStores";
 import {
-  saveDirectStoreVerdict,
+  verifyDirectStorePurchase,
   type DirectStoreVerdict,
 } from "./directStoreVerdict";
 import {
@@ -425,9 +425,7 @@ export async function verifyMicrosoftReceipt(
   const credentials = directStoreCredentials(project._id, "microsoft");
   if (!options.recheck) await assertVerificationAdmission(ctx, project._id);
 
-  let verdict: DirectStoreVerdict | undefined;
-  let subscriptions: Recurrence[] | undefined;
-  try {
+  const read = async (): Promise<DirectStoreVerdict> => {
     const { token } = await accessToken(credentials, AUDIENCE.api);
     const items = await collectionItems(
       credentials,
@@ -435,6 +433,7 @@ export async function verifyMicrosoftReceipt(
       args.collectionsKey,
       args.storeProductId,
     );
+    let subscriptions: Recurrence[] | undefined;
     let recurrenceError: Error | undefined;
     if (args.purchaseKey) {
       try {
@@ -450,27 +449,30 @@ export async function verifyMicrosoftReceipt(
           error instanceof Error ? error : new Error(String(error));
       }
     }
-    verdict = microsoftVerdict(items, subscriptions, args.storeProductId);
-    if (!verdict && recurrenceError) throw recurrenceError;
-  } catch (error) {
-    if (error instanceof ReceiptVerificationError) throw error;
-    throw providerFailure("microsoft", error);
-  }
-  if (!verdict) throw new DirectStorePurchaseNotFoundError("microsoft");
-  // The user can buy or renew the same add-on again under the same keys.
-  verdict = { ...verdict, recoverable: true };
-  // The Store just accepted the collections key; a purchase key naming another user voids the account.
-  const account = storeKeyUserId(args.collectionsKey);
-  if (
-    account &&
-    (!args.purchaseKey || storeKeyUserId(args.purchaseKey) === account)
-  )
-    verdict = { ...verdict, appAccountToken: account };
+    const verdict = microsoftVerdict(items, subscriptions, args.storeProductId);
+    if (!verdict)
+      throw (
+        recurrenceError ?? new DirectStorePurchaseNotFoundError("microsoft")
+      );
+    // The Store just accepted the collections key; a purchase key naming another user voids the account.
+    const account = storeKeyUserId(args.collectionsKey);
+    const isSubscription = subscriptions?.some(
+      (entry) => entry.productId === args.storeProductId,
+    );
+    return {
+      ...verdict,
+      // The user can buy or renew the same add-on again under the same keys.
+      recoverable: true,
+      // A subscription is listed only in recurrences, which name just the Store ID it is matched on.
+      matchedById: isSubscription && verdict.productId === undefined,
+      ...(account &&
+      (!args.purchaseKey || storeKeyUserId(args.purchaseKey) === account)
+        ? { appAccountToken: account }
+        : {}),
+    };
+  };
 
-  const isSubscription = subscriptions?.some(
-    (entry) => entry.productId === args.storeProductId,
-  );
-  return saveDirectStoreVerdict(ctx, {
+  return verifyDirectStorePurchase(ctx, {
     projectId: project._id,
     applicationId: credentials.clientId,
     requestData: {
@@ -478,12 +480,8 @@ export async function verifyMicrosoftReceipt(
       productId: args.productId,
       storeProductId: args.storeProductId,
     },
-    verdict,
-    // The Store's add-on must be the one the app asked about; a subscription is listed only in recurrences, which name just the Store ID it is matched on.
-    expectedProductId:
-      isSubscription && verdict.productId === undefined
-        ? undefined
-        : args.productId,
+    read,
+    expectedProductId: args.productId,
     requestIp: args.requestIp,
     correlationId: args.correlationId,
     verificationStart,

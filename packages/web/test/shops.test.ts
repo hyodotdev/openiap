@@ -318,7 +318,7 @@ describe("Microsoft Store shop", () => {
 
     it("is read from an entry an earlier build stored without a quantity", async () => {
       const { state, handlers } = countingStore(5, ["old"]);
-      fakeShell(
+      const shell = fakeShell(
         handlers,
         new Map([
           [
@@ -333,6 +333,88 @@ describe("Microsoft Store shop", () => {
       const [unfinished] = await shop.unfinishedPurchases();
       expect(unfinished!.id).toBe("old");
       await shop.finish(unfinished!);
+      const sent = reports(shell);
+      expect(sent).toEqual([
+        ["old", 5],
+        [expect.any(String), 5],
+      ]);
+      expect(sent[1]![0]).not.toBe("old");
+      expect(state.balance).toBe(0);
+    });
+
+    it("stays written down until the balance after it is read and reported", async () => {
+      const { state, handlers } = countingStore(3, ["old"]);
+      const balance = handlers.store_unfulfilled!;
+      const shell = fakeShell(
+        handlers,
+        new Map([
+          [
+            STORAGE_KEY,
+            JSON.stringify({
+              "9TESTPACK001": { trackingId: "old", sent: true, quantity: 5 },
+            }),
+          ],
+        ]),
+      );
+      const written = () =>
+        JSON.parse(shell.storage.get(STORAGE_KEY)!)["9TESTPACK001"];
+      const shop = await openShop("unused");
+      const [unfinished] = await shop.unfinishedPurchases();
+      handlers.store_unfulfilled = () => {
+        throw { code: "network-error", message: "offline" };
+      };
+      await expect(shop.finish(unfinished!)).rejects.toMatchObject({
+        code: "network-error",
+      });
+      expect(written()).toMatchObject({ trackingId: "old", quantity: 5 });
+
+      handlers.store_unfulfilled = balance;
+      state.offline = true;
+      const fulfill = handlers.store_fulfill!;
+      handlers.store_fulfill = (args) => {
+        state.offline = args?.trackingId !== "old";
+        return fulfill(args);
+      };
+      await expect(shop.finish(unfinished!)).rejects.toMatchObject({
+        code: "network-error",
+      });
+      // The rest went out under an id of its own, and its answer was lost.
+      const [, , rest] = reports(shell);
+      expect(rest).toEqual([expect.any(String), 3]);
+      expect(written()).toEqual({
+        trackingId: rest![0],
+        sent: true,
+        quantity: 3,
+      });
+      state.offline = false;
+      handlers.store_fulfill = fulfill;
+      await shop.finish(unfinished!);
+      expect(reports(shell).at(-1)).toEqual(rest);
+      expect(state.balance).toBe(0);
+      expect(JSON.parse(shell.storage.get(STORAGE_KEY)!)).toEqual({});
+    });
+
+    it("is repeated before a row listed earlier under another id is finished", async () => {
+      const { state, handlers } = countingStore(5);
+      const shell = fakeShell(handlers);
+      const shop = await openShop("unused");
+      const [stale] = await shop.unfinishedPurchases();
+      await shop.finish(stale!);
+      state.balance = 4;
+      const second = await bought(shop, PACK);
+      state.offline = true;
+      await expect(shop.finish(second)).rejects.toMatchObject({
+        code: "network-error",
+      });
+      state.offline = false;
+      state.balance = 2;
+      await shop.finish(stale!);
+      expect(reports(shell)).toEqual([
+        [stale!.id, 5],
+        [second.id, 4],
+        [second.id, 4],
+        [expect.any(String), 2],
+      ]);
       expect(state.balance).toBe(0);
     });
   });

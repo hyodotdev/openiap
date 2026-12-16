@@ -251,6 +251,47 @@ describe("verification methods", () => {
   });
 });
 
+it.each([200, 503])(
+  "gives up on an IAPKit answer with status %i whose body never ends",
+  async (status) => {
+    const deadline = new AbortController();
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockReturnValue(deadline.signal);
+    vi.stubGlobal("fetch", async (_input: unknown, init: RequestInit) => {
+      const body = new ReadableStream({
+        start: (controller) =>
+          init.signal?.addEventListener("abort", () =>
+            controller.error(init.signal?.reason),
+          ),
+      });
+      setTimeout(() => deadline.abort(new Error("too slow")), 10);
+      return new Response(body, { status });
+    });
+    const late = { code: "network-error", message: "Error: too slow" };
+    try {
+      const config = { apiKey: PK };
+      await expect(
+        Promise.all([
+          expect(
+            microsoftServiceTickets("iapkit", config),
+          ).rejects.toMatchObject(late),
+          expect(
+            verifyWithIapkit(
+              "iapkit",
+              config,
+              { stripe: { checkoutSessionId: "cs_test_1" } },
+              { productId: CERTIFIED, isConsumable: false },
+            ),
+          ).rejects.toMatchObject(late),
+        ]),
+      ).resolves.toBeDefined();
+    } finally {
+      timeout.mockRestore();
+    }
+  },
+);
+
 describe("microsoftServiceTickets", () => {
   const tickets = { collectionsTicket: "c", purchaseTicket: "p" };
 

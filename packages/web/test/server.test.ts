@@ -1228,13 +1228,45 @@ describe("consumables and subscriptions", () => {
     context.provider.setPayment("pi_1", { sessionId }, "disputed");
     failing = true;
     expect((await reverse(context, "evt_1", "pi_1")).status).toBe(502);
+    const { ledger } = context.server;
+    expect(ledger.isHandoffOpen(id)).toBe(true);
+    expect(ledger.isEventProcessed("stub", "evt_1")).toBe(false);
 
     failing = false;
     context.provider.setPayment("pi_1", { sessionId }, "none");
-    await reverse(context, "evt_1", "pi_1");
+    expect((await reverse(context, "evt_1", "pi_1")).status).toBe(200);
     expect(context.hooks).toEqual([`revoked ${id}`, `restored ${id}`]);
-    await reverse(context, "evt_2", "pi_1");
+    expect(ledger.isHandoffOpen(id)).toBe(false);
+    expect(ledger.isEventProcessed("stub", "evt_1")).toBe(true);
+    expect((await reverse(context, "evt_2", "pi_1")).status).toBe(200);
     expect(context.hooks).toHaveLength(2);
+  });
+
+  it("hands each hook the account's entitlements as the change leaves them", async () => {
+    const entitled: string[] = [];
+    const note =
+      (name: string): CheckoutServerOptions["onPurchaseRevoked"] =>
+      (purchase, { productIds }) =>
+        void entitled.push(`${name} ${purchase.id}: ${productIds.join()}`);
+    const context = setup({
+      onPurchaseRevoked: note("revoked"),
+      onPurchaseRestored: note("restored"),
+    });
+    const first = await paid(context, PRODUCT.id);
+    const pay = { sessionId: first.sessionId };
+    context.provider.setPayment("pi_1", pay, "disputed");
+    await reverse(context, "evt_1", "pi_1");
+    // Bought again while the dispute is open, so the account then has two purchases of it.
+    await paid(context, PRODUCT.id);
+    context.provider.setPayment("pi_1", pay, "none");
+    await reverse(context, "evt_2", "pi_1");
+    context.provider.setPayment("pi_1", pay, "refunded");
+    await reverse(context, "evt_3", "pi_1");
+    expect(entitled).toEqual([
+      `revoked ${first.id}: `,
+      `restored ${first.id}: ${PRODUCT.id}`,
+      `revoked ${first.id}: ${PRODUCT.id}`,
+    ]);
   });
 
   it("handles two notices of one payment in turn, and another payment beside them", async () => {
@@ -1282,6 +1314,7 @@ describe("consumables and subscriptions", () => {
     const { id, sessionId } = await context.buy();
     context.provider.setStatus(sessionId, "paid");
     context.provider.setPayment("pi_1", { sessionId }, "disputed");
+    context.provider.sessionReversal = "disputed";
     await reverse(context, "evt_dispute_1", "pi_1");
     expect(
       (await context.call("GET", `/v1/purchase-attempts/${id}`)).json.status,
@@ -1289,10 +1322,34 @@ describe("consumables and subscriptions", () => {
     expect(context.server.ledger.grants("account-a")).toEqual([]);
 
     context.provider.setPayment("pi_1", { sessionId }, "none");
+    context.provider.sessionReversal = "none";
     await reverse(context, "evt_dispute_2", "pi_1");
     expect(context.server.ledger.attempt(id)?.status).toBe("succeeded");
     expect(context.server.ledger.grants("account-a")).toHaveLength(1);
     expect(context.hooks).toEqual([]);
+  });
+
+  it("grants a payment whose dispute was won when only the checkout says so, but not from a read older than the dispute", async () => {
+    const context = setup();
+    const { id, sessionId } = await context.buy();
+    const read = () => context.call("GET", `/v1/purchase-attempts/${id}`);
+    context.provider.setStatus(sessionId, "paid");
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const reading = vi.fn(() => held);
+    context.provider.hold = reading;
+    const older = read();
+    await vi.waitFor(() => expect(reading).toHaveBeenCalled());
+    context.provider.hold = undefined;
+    context.provider.setPayment("pi_1", { sessionId }, "disputed");
+    await reverse(context, "evt_dispute_1", "pi_1");
+    release();
+    expect((await older).json.status).toBe("processing");
+    expect(context.server.ledger.grants("account-a")).toEqual([]);
+
+    // The notice of the win never comes.
+    expect((await read()).json.status).toBe("succeeded");
+    expect(context.server.ledger.grants("account-a")).toHaveLength(1);
   });
 
   it("refuses to grant a payment that was refunded before it was confirmed", async () => {

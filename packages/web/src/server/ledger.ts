@@ -154,11 +154,17 @@ export function fileLedgerStore(dataDir: string): LedgerStore {
 /** Single owner of attempts, grants, purchases, subscriptions, and processed events. Records are replaced, never edited, and a change is seen only once it is saved. */
 export class Ledger {
   readonly #store: LedgerStore;
-  #state: LedgerState;
+  /** What the store is known to hold; null after a failed save, until the store is read again. */
+  #saved: LedgerState | null;
 
   constructor(store: LedgerStore) {
     this.#store = store;
-    this.#state = stateFrom(store.load());
+    this.#saved = stateFrom(store.load());
+  }
+
+  /** Throws while the store cannot be read after a failed save: an answer or a change made from the earlier state could undo what that save wrote. */
+  get #state(): LedgerState {
+    return (this.#saved ??= stateFrom(this.#store.load()));
   }
 
   attemptBySession(sessionId: string): AttemptRecord | undefined {
@@ -409,11 +415,25 @@ export class Ledger {
     if (!next) this.holdReversal(attempt.sessionId, reversal);
     if (!next || (next === purchase && !this.isHandoffOpen(attempt.id))) return;
     const { [attempt.id]: _done, ...handoffs } = this.#state.handoffs;
-    const purchases = { ...this.#state.purchases, [attempt.id]: next };
+    this.#commit({ ...this.#withPurchase(next), handoffs });
+  }
+
+  /** The account's grants as `purchase` would leave them once recorded, for a hook that runs before that. */
+  grantsWith(purchase: PurchaseRecord): Grant[] {
+    return Object.values(this.#withPurchase(purchase).grants).filter(
+      (grant) => grant.accountId === purchase.accountId,
+    );
+  }
+
+  /** The purchases and grants once a revoked or restored one-time purchase is recorded. */
+  #withPurchase(
+    next: PurchaseRecord,
+  ): Pick<LedgerState, "purchases" | "grants"> {
+    const purchases = { ...this.#state.purchases, [next.id]: next };
     const key = grantKey(next.accountId, next.productId);
     const grants = { ...this.#state.grants };
     if (next.revocation) {
-      if (grants[key]?.attemptId === attempt.id) delete grants[key];
+      if (grants[key]?.attemptId === next.id) delete grants[key];
     }
     if (next.productType === "non-consumable" && !grants[key]) {
       // A dispute won after the product was bought again leaves two purchases; the other one still entitles.
@@ -427,7 +447,7 @@ export class Ledger {
       const source = valid && this.#state.attempts[valid.id];
       if (source) grants[key] = grantOf(source, "provider-api");
     }
-    this.#commit({ purchases, grants, handoffs });
+    return { purchases, grants };
   }
 
   /** Remembers a payment taken back before its purchase or subscription existed, so `confirm` grants nothing for it; a dispute won later lifts the hold. */
@@ -521,17 +541,9 @@ export class Ledger {
   /** Saves the change first. A failed save leaves the ledger as the store now has it, with or without the change, so a retry does only what is missing. */
   #commit(change: Partial<LedgerState>): void {
     const next = { ...this.#state, ...change };
-    try {
-      this.#store.save(next);
-    } catch (error) {
-      try {
-        this.#state = stateFrom(this.#store.load());
-      } catch {
-        // The store cannot be read either: what was last known to be saved stands.
-      }
-      throw error;
-    }
-    this.#state = next;
+    this.#saved = null;
+    this.#store.save(next);
+    this.#saved = next;
   }
 }
 

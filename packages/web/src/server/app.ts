@@ -41,8 +41,11 @@ export type Authenticate = (
   headers: Record<string, string | undefined>,
 ) => string | null | Promise<string | null>;
 
-/** Told about one purchase as the change leaves it. Runs before the ledger records the change and again if the delivery is retried, so it must be idempotent. */
-export type PurchaseHook = (purchase: PurchaseRecord) => void | Promise<void>;
+/** Told about one purchase, and the account's entitlements, as the change leaves them; until the hook returns, `GET /v1/entitlements` still answers without the change. Runs before the ledger records the change and again if the delivery is retried, so it must be idempotent. */
+export type PurchaseHook = (
+  purchase: PurchaseRecord,
+  entitlements: EntitlementsResult,
+) => void | Promise<void>;
 
 export interface CheckoutServerOptions {
   publicUrl: string;
@@ -248,10 +251,13 @@ export class CheckoutServer {
     return attempt?.accountId === accountId ? attempt : undefined;
   }
 
-  async #entitlements(accountId: string): Promise<EntitlementsResult> {
+  async #entitlements(
+    accountId: string,
+    grants = this.ledger.grants(accountId),
+  ): Promise<EntitlementsResult> {
     const subscriptions = await this.#activeSubscriptions(accountId);
     const productIds = new Set([
-      ...this.ledger.grants(accountId).map((grant) => grant.productId),
+      ...grants.map((grant) => grant.productId),
       ...subscriptions.map((subscription) => subscription.productId),
     ]);
     return {
@@ -324,8 +330,12 @@ export class CheckoutServer {
     const evidence = await this.#options.provider.retrieveSubscription(id);
     if (this.#isOvertaken(id, read)) return true;
     const known = this.ledger.updateSubscription(evidence);
-    if (known) this.#recordedReads.set(id, read);
+    if (known) this.#recordRead(id, read);
     return known;
+  }
+
+  #recordRead(id: string, read: number): void {
+    if (!this.#isOvertaken(id, read)) this.#recordedReads.set(id, read);
   }
 
   /** Whether a read of this subscription or session that began later was already recorded. */
@@ -684,6 +694,13 @@ export class CheckoutServer {
     // A paid checkout stays paid, so only an older report of an unpaid one can undo anything.
     if (evidence.paymentStatus !== "paid" && this.#isOvertaken(sessionId, read))
       return null;
+    // The dispute that held this payment was won: the read began after the one that reported it.
+    if (
+      evidence.paymentStatus === "paid" &&
+      evidence.reversal === "none" &&
+      !this.#isOvertaken(sessionId, read)
+    )
+      this.ledger.holdReversal(sessionId, "none");
     const unwanted = this.ledger.takenBackSubscription(evidence);
     if (unwanted) {
       // Billing stops before the attempt fails: once it failed, nothing would try this again.
@@ -698,7 +715,7 @@ export class CheckoutServer {
       TERMINAL_STATUSES.has(outcome.attempt.status)
     )
       this.#recordedReads.delete(sessionId);
-    else this.#recordedReads.set(sessionId, read);
+    else this.#recordRead(sessionId, read);
     return outcome;
   }
 
@@ -802,6 +819,8 @@ export class CheckoutServer {
   /** Refunds and disputes: re-read the payment, then revoke what it paid for, or give back what a won dispute had taken. */
   async #paymentNotice(eventId: string, paymentId: string): Promise<object> {
     const { provider, onPurchaseRevoked, onPurchaseRestored } = this.#options;
+    this.#reads += 1;
+    const read = this.#reads;
     const { sessionId, subscriptionId, reversal } =
       await provider.retrievePayment(paymentId);
     const record = subscriptionId
@@ -822,6 +841,20 @@ export class CheckoutServer {
       ? this.ledger.attemptBySession(sessionId)
       : undefined;
     if (!attempt) return { received: true };
+    if (!TERMINAL_STATUSES.has(attempt.status)) {
+      if (reversal === "none") {
+        // A dispute won before the payment was confirmed: the attempt waited for this, and a fresh read of the checkout settles it.
+        await this.#confirmSession(
+          attempt.sessionId,
+          "webhook",
+          `webhook ${eventId}`,
+        );
+      } else {
+        this.ledger.holdReversal(attempt.sessionId, reversal);
+        this.#recordRead(attempt.sessionId, read);
+      }
+      return { received: true };
+    }
     const before = this.ledger.purchase(attempt.id);
     const after = before && reversed(before, reversal);
     // A handoff still open had its hook run for a change that was never saved, so the app hears again where the purchase stands.
@@ -831,22 +864,19 @@ export class CheckoutServer {
         this.ledger.isHandoffOpen(after.id))
     ) {
       this.ledger.beginHandoff(after.id);
-      await (after.revocation ? onPurchaseRevoked : onPurchaseRestored)?.(
+      const hook = after.revocation ? onPurchaseRevoked : onPurchaseRestored;
+      await hook?.(
         after,
+        await this.#entitlements(
+          after.accountId,
+          this.ledger.grantsWith(after),
+        ),
       );
       this.#log(
         `purchase ${after.id} ${after.revocation ? `revoked: ${after.revocation}` : "restored"} (webhook ${eventId})`,
       );
     }
     this.ledger.reversePayment(attempt, reversal);
-    // A dispute won before the payment was confirmed: the attempt waited for this.
-    if (reversal === "none" && !TERMINAL_STATUSES.has(attempt.status)) {
-      await this.#confirmSession(
-        attempt.sessionId,
-        "webhook",
-        `webhook ${eventId}`,
-      );
-    }
     return { received: true };
   }
 

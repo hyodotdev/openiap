@@ -1,6 +1,5 @@
 import { spawnSync } from "node:child_process";
 import {
-  chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
@@ -20,27 +19,70 @@ import { newDataDir } from "./harness.ts";
 const root = path.resolve(import.meta.dirname, "..");
 const windows = process.platform === "win32";
 
-/** Runs a copy of `script` whose .env.local names `port` and whose stripe, cargo and curl only leave a file behind. */
-function launch(script: string, port: number) {
+/** Prints `first`, then runs until the example was opened, as `stripe listen` would until it is stopped. */
+const fakeListener = (first: string, opened: string): string => `
+import { existsSync } from "node:fs";
+console.log(${JSON.stringify(first)});
+if (${JSON.stringify(first)} !== "Ready!") process.exit(1);
+setInterval(() => existsSync(${JSON.stringify(opened)}) && process.exit(), 100);
+setTimeout(() => process.exit(), 30_000);
+`;
+
+const FAKE_SERVER = `
+import { createServer } from "node:http";
+createServer((_request, response) => response.end("{}")).listen(
+  Number(process.env.PORT),
+  "localhost",
+);
+`;
+
+/** Runs a copy of `script` whose .env.local names `port` and whose stripe, cargo and curl only leave a file behind; opening the example leaves `opened`. With `listener`, stripe prints that line first and a fake server answers. */
+function launch(script: string, port: number, listener?: string) {
   const dir = newDataDir();
   const web = path.join(dir, "web");
   const bin = path.join(dir, "bin");
   const copy = path.resolve(web, script);
   const started = path.join(dir, "started");
-  for (const folder of [web, bin, path.dirname(copy)])
+  const opened = path.join(dir, "opened");
+  const listen = path.join(dir, "listen.mjs");
+  const built = path.resolve(copy, "../../Example/target/debug");
+  for (const folder of [
+    web,
+    bin,
+    built,
+    path.dirname(copy),
+    path.join(web, "scripts"),
+    path.join(web, "src/server"),
+  ])
     mkdirSync(folder, { recursive: true });
   copyFileSync(path.resolve(root, script), copy);
   writeFileSync(path.join(web, ".env.local"), `PORT=${port}\n`);
-  for (const tool of ["stripe", "cargo", "curl"]) {
-    const stub = path.join(bin, windows ? `${tool}.cmd` : tool);
-    writeFileSync(
-      stub,
-      windows
-        ? `@echo ${tool}>>"${started}"\r\n`
-        : `#!/bin/sh\necho ${tool} >>"${started}"\n`,
-    );
-    chmodSync(stub, 0o755);
-  }
+  writeFileSync(path.join(web, "package.json"), '{"type":"module"}');
+  writeFileSync(path.join(web, "scripts/export-page.ts"), "");
+  writeFileSync(path.join(web, "src/server/main.ts"), FAKE_SERVER);
+  writeFileSync(listen, fakeListener(listener ?? "", opened));
+  // PowerShell never runs this file: opening it only leaves `opened`, as below.
+  writeFileSync(path.join(built, "openiap-win-example.exe"), "");
+  const leaves = (file: string, tool: string, then = ""): string =>
+    windows
+      ? `@echo ${tool}>>"${file}"\r\n${then}\r\n`
+      : `#!/bin/sh\necho ${tool} >>"${file}"\n${then}\n`;
+  const stubs: Array<[string, string]> = [
+    ["stripe", leaves(started, "stripe", listener && `node "${listen}"`)],
+    ["cargo", leaves(started, "cargo")],
+    ["curl", leaves(started, "curl")],
+    ["xdg-open", leaves(opened, "page")],
+    ["open", leaves(opened, "page")],
+  ];
+  for (const [tool, content] of stubs)
+    writeFileSync(path.join(bin, windows ? `${tool}.cmd` : tool), content, {
+      mode: 0o755,
+    });
+  writeFileSync(
+    path.join(built, "openiap-linux-example"),
+    leaves(opened, "app"),
+    { mode: 0o755 },
+  );
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     HOME: dir,
@@ -55,7 +97,14 @@ function launch(script: string, port: number) {
   const result = windows
     ? spawnSync(
         "powershell",
-        ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", copy],
+        [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          // Opens neither a browser nor the app, and starts anything else as usual.
+          `function Start-Process { if ("$($args[0])" -match '^http|openiap-win-example') { Add-Content '${opened}' $args[0] } else { Microsoft.PowerShell.Management\\Start-Process @args } }; & '${copy}'`,
+        ],
         { env, encoding: "utf8" },
       )
     : spawnSync("bash", [copy], { env, encoding: "utf8" });
@@ -63,7 +112,16 @@ function launch(script: string, port: number) {
     status: result.status,
     output: result.stdout + result.stderr,
     started: existsSync(started) ? readFileSync(started, "utf8") : "",
+    opened: existsSync(opened),
   };
+}
+
+async function freePort(): Promise<number> {
+  const probe = createServer();
+  await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve));
+  const { port } = probe.address() as AddressInfo;
+  await new Promise((resolve) => probe.close(resolve));
+  return port;
 }
 
 describe.each([
@@ -108,16 +166,22 @@ describe.each([
     },
   );
 
-  it("opens the example only once stripe listen is ready", () => {
-    const ready = source.indexOf("Ready!");
-    expect(ready).toBeGreaterThan(0);
-    expect(ready).toBeLessThan(
-      source.search(
-        /Write-Host 'Open|Start-Process "http|xdg-open|echo 'Opening/,
-      ),
-    );
-    expect(source).toContain("stripe listen did not become ready");
-  });
+  it.runIf(script.endsWith(".ps1") === windows)(
+    "opens the example only once stripe listen is ready",
+    { timeout: 120_000 },
+    async () => {
+      const port = await freePort();
+      const refused = launch(script, port, "Not signed in");
+      expect(refused.output).toContain("stripe listen did not become ready");
+      expect(refused.status).not.toBe(0);
+      expect(refused.started).toContain("stripe");
+      expect(refused.opened).toBe(false);
+
+      const ready = launch(script, port, "Ready!");
+      expect(ready.output).not.toContain("did not become ready");
+      expect(ready.opened).toBe(true);
+    },
+  );
 
   it("takes the port from .env.local and gives the server the same one", () => {
     expect(source).not.toMatch(/port ?= ?\d/);

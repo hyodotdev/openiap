@@ -6,6 +6,12 @@ import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import type { ActionCtx } from "../_generated/server";
 import type { purchaseRequestDataValidator } from "../schema";
+import { providerFailure } from "./directStores";
+import {
+  DirectStoreVerificationError,
+  ReceiptVerificationError,
+  STORE_OUTAGE_RETRY_AFTER_SEC,
+} from "./errors";
 import { HarmonizedPurchaseState } from "./purchaseState";
 import {
   isValidState,
@@ -26,62 +32,108 @@ export interface DirectStoreVerdict {
   appAccountToken?: string;
   /** The store can undo a rejection of the same evidence, so one is never final. */
   recoverable?: boolean;
+  /** The store lists this purchase by the id it was asked for and names no product, so there is none to compare. */
+  matchedById?: boolean;
 }
+
+/** Reads of one purchase that overlap and disagree are repeated until one stands alone. */
+const MAX_READS = 4;
 
 type DirectStoreRequestData = Extract<
   Infer<typeof purchaseRequestDataValidator>,
   { store: "stripe" | "paddle" | "microsoft" }
 >;
 
-/** Saves a hosted-checkout or Microsoft Store verdict and answers with it. */
-export async function saveDirectStoreVerdict(
+interface VerificationInput {
+  projectId: Id<"projects">;
+  applicationId: string;
+  requestData: DirectStoreRequestData;
+  /** The row id when the verdict names no subscription. */
+  fallbackRemoteId?: string;
+  read: () => Promise<DirectStoreVerdict>;
+  expectedProductId?: string;
+  requestIp?: string;
+  correlationId?: string;
+  verificationStart: number;
+  options: RecheckOptions;
+}
+
+/**
+ * Reads a hosted-checkout or Microsoft Store purchase, saves the verdict and
+ * answers with it. When another verification read the store at the same time
+ * and saved a different answer, neither is known to be newer, so this one
+ * reads again.
+ */
+export async function verifyDirectStorePurchase(
   ctx: ActionCtx,
-  input: {
-    projectId: Id<"projects">;
-    applicationId: string;
-    requestData: DirectStoreRequestData;
-    /** The row id when the verdict names no subscription. */
-    fallbackRemoteId?: string;
-    verdict: DirectStoreVerdict;
-    expectedProductId?: string;
-    requestIp?: string;
-    correlationId?: string;
-    verificationStart: number;
-    options: RecheckOptions;
-  },
+  input: VerificationInput,
 ): Promise<ReceiptResponse> {
-  const { verdict } = input;
-  await ctx.runMutation(internal.purchases.internal.saveReceiptInternal, {
-    projectId: input.projectId,
-    store: input.requestData.store,
-    applicationId: input.applicationId,
-    remoteId:
-      verdict.originalTransactionId ??
-      input.fallbackRemoteId ??
-      verdict.transactionId,
-    earlyRemoteId: input.fallbackRemoteId,
-    verificationStartedAt: input.verificationStart,
-    requestData: input.requestData,
-    remoteResponse: JSON.stringify({
-      productId: verdict.productId,
-      environment: verdict.environment,
+  for (let reads = 1; reads <= MAX_READS; reads += 1) {
+    const startedAt = Date.now();
+    const verdict = await input.read().catch((error: unknown) => {
+      if (error instanceof ReceiptVerificationError) throw error;
+      throw providerFailure(input.requestData.store, error);
+    });
+    if (await saveVerdict(ctx, input, verdict, startedAt))
+      return answerOf(input, verdict);
+  }
+  throw new DirectStoreVerificationError(
+    input.requestData.store,
+    "the purchase kept changing while it was read",
+    STORE_OUTAGE_RETRY_AFTER_SEC,
+  );
+}
+
+/** False when the store must be read again. */
+async function saveVerdict(
+  ctx: ActionCtx,
+  input: VerificationInput,
+  verdict: DirectStoreVerdict,
+  startedAt: number,
+): Promise<boolean> {
+  const endedAt = Date.now();
+  const saved = await ctx.runMutation(
+    internal.purchases.internal.saveReceiptInternal,
+    {
+      projectId: input.projectId,
+      store: input.requestData.store,
+      applicationId: input.applicationId,
+      remoteId:
+        verdict.originalTransactionId ??
+        input.fallbackRemoteId ??
+        verdict.transactionId,
+      earlyRemoteId: input.fallbackRemoteId,
+      providerRead: { startedAt, endedAt },
+      requestData: input.requestData,
+      remoteResponse: JSON.stringify({
+        productId: verdict.productId,
+        environment: verdict.environment,
+        state: verdict.state,
+        transactionId: verdict.transactionId,
+        originalTransactionId: verdict.originalTransactionId,
+        expiresAt: verdict.expiresAt,
+      }),
       state: verdict.state,
-      transactionId: verdict.transactionId,
-      originalTransactionId: verdict.originalTransactionId,
-      expiresAt: verdict.expiresAt,
-    }),
-    state: verdict.state,
-    isValid: isValidState(verdict.state),
-    environment: verdict.environment,
-    requestIp: input.requestIp,
-    verificationDurationMs: Date.now() - input.verificationStart,
-    persistIfChanged: input.options.recheck,
-    correlationId: input.correlationId,
-  });
+      isValid: isValidState(verdict.state),
+      environment: verdict.environment,
+      requestIp: input.requestIp,
+      verificationDurationMs: endedAt - input.verificationStart,
+      persistIfChanged: input.options.recheck,
+      correlationId: input.correlationId,
+    },
+  );
+  return saved !== null;
+}
+
+function answerOf(
+  input: VerificationInput,
+  verdict: DirectStoreVerdict,
+): ReceiptResponse {
   // Another product than the caller expected, or none the store names, is not
   // this purchase; the saved verdict stays the store's own.
   const mismatch =
     input.expectedProductId !== undefined &&
+    !verdict.matchedById &&
     verdict.productId !== input.expectedProductId;
   const state = mismatch ? HarmonizedPurchaseState.INAUTHENTIC : verdict.state;
   const isValid = isValidState(state);

@@ -88,9 +88,13 @@ const app = new CheckoutServer({
   assets,
   // The desktop example returns to a listener on 127.0.0.1.
   allowLoopbackReturn: true,
-  onPurchaseRevoked: (purchase) =>
+  onPurchaseRevoked: (purchase, { productIds }) =>
     console.log(
-      `[server] take back ${purchase.productId} from ${purchase.accountId}`,
+      `[server] take back ${purchase.productId} from ${purchase.accountId}${
+        productIds.includes(purchase.productId)
+          ? ", who still owns it through another purchase"
+          : ""
+      }`,
     ),
   onPurchaseRestored: (purchase) =>
     console.log(

@@ -140,7 +140,8 @@ const app = new CheckoutServer({
   // Name the account from your own session; null refuses the request.
   authenticate: (headers) => accountFromSession(headers.authorization),
   // One-time purchases only. A failed hook runs again, so key your records by purchase.id.
-  onPurchaseRevoked: (purchase) => takeBack(purchase), // refund or dispute
+  // productIds is what the account is still entitled to: another purchase may cover the same product.
+  onPurchaseRevoked: (purchase, { productIds }) => takeBack(purchase, productIds), // refund or dispute
   onPurchaseRestored: (purchase) => giveBack(purchase), // dispute won
 });
 
@@ -405,7 +406,10 @@ export default function WebDesktop() {
           <li>
             <code>onPurchaseRevoked</code> and <code>onPurchaseRestored</code>{' '}
             can run more than once for one change, because a failed hook makes
-            the provider deliver the event again. Make both idempotent.
+            the provider deliver the event again. Make both idempotent. Their
+            second argument is the account’s entitlements once the change is
+            recorded; until the hook returns, <code>GET /v1/entitlements</code>{' '}
+            still answers without it.
           </li>
           <li>
             Both hooks cover one-time purchases only. A subscription that ends,

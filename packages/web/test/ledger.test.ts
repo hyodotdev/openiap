@@ -588,6 +588,33 @@ describe("Ledger persistence", () => {
     expect(new Ledger(inner).grants("account-a")).toHaveLength(1);
   });
 
+  it("answers nothing while the store can be neither saved nor read, so a later change undoes nothing it wrote", () => {
+    const inner = fileLedgerStore(newDataDir());
+    let down = false;
+    const ledger = seeded(
+      {},
+      {
+        load: () => {
+          if (down) throw new Error("disk gone");
+          return inner.load();
+        },
+        save: (state) => {
+          inner.save(state);
+          if (down) throw new Error("fsync failed");
+        },
+      },
+    );
+    down = true;
+    expect(() => ledger.confirm(evidence("paid"), "webhook")).toThrow("fsync");
+    expect(() => ledger.grants("account-a")).toThrow("disk gone");
+    expect(() => ledger.recordEvent("stripe", "evt_1")).toThrow("disk gone");
+    expect(new Ledger(inner).grants("account-a")).toHaveLength(1);
+
+    down = false;
+    ledger.recordEvent("stripe", "evt_1");
+    expect(new Ledger(inner).grants("account-a")).toHaveLength(1);
+  });
+
   it("refuses to start on a corrupt ledger instead of forgetting grants", () => {
     for (const content of [
       "{ not json",

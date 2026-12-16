@@ -230,12 +230,14 @@ describe("FulfillmentLog", () => {
     const storage = memoryStorage();
     const log = new FulfillmentLog(storage, ids());
     const trackingId = log.forNewPurchase("9STORE");
-    expect(log.unanswered("9STORE", trackingId)).toBeNull();
+    expect(log.outstanding("9STORE")).toBeNull();
     log.send("9STORE", trackingId, 5);
-    expect(log.unanswered("9STORE", trackingId)).toMatchObject({ quantity: 5 });
-    expect(log.unanswered("9STORE", "other")).toBeNull();
+    expect(log.outstanding("9STORE")).toMatchObject({
+      trackingId,
+      quantity: 5,
+    });
     log.done("9STORE");
-    expect(log.unanswered("9STORE", trackingId)).toBeNull();
+    expect(log.outstanding("9STORE")).toBeNull();
 
     // An earlier build stored no quantity.
     storage.setItem(
@@ -243,7 +245,7 @@ describe("FulfillmentLog", () => {
       JSON.stringify({ "9STORE": { trackingId: "old", sent: true } }),
     );
     expect(log.forUnfulfilled("9STORE")).toBe("old");
-    expect(log.unanswered("9STORE", "old")?.quantity).toBeUndefined();
+    expect(log.outstanding("9STORE")?.quantity).toBeUndefined();
   });
 
   it("starts over from a corrupt entry", () => {

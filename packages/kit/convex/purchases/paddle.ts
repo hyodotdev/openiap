@@ -15,13 +15,12 @@ import {
   type DirectStoreCredentials,
 } from "./directStores";
 import {
-  saveDirectStoreVerdict,
+  verifyDirectStorePurchase,
   type DirectStoreVerdict,
 } from "./directStoreVerdict";
 import {
   DirectStorePurchaseNotFoundError,
   DirectStoreVerificationError,
-  ReceiptVerificationError,
 } from "./errors";
 import { HarmonizedPurchaseState } from "./purchaseState";
 import {
@@ -340,8 +339,7 @@ export async function verifyPaddleReceipt(
   const credentials = directStoreCredentials(project._id, "paddle");
   if (!options.recheck) await assertVerificationAdmission(ctx, project._id);
 
-  let verdict: DirectStoreVerdict;
-  try {
+  const read = async (): Promise<DirectStoreVerdict> => {
     const { data: transaction } = await paddleGet(
       credentials,
       `/transactions/${encodeURIComponent(args.transactionId)}`,
@@ -374,7 +372,7 @@ export async function verifyPaddleReceipt(
           )
         ).data
       : null;
-    verdict = paddleVerdict(
+    return paddleVerdict(
       transaction,
       adjustments.data,
       subscription,
@@ -382,14 +380,9 @@ export async function verifyPaddleReceipt(
       Date.now(),
       payment,
     );
-  } catch (error) {
-    if (error instanceof ProviderHttpError && error.code === 404)
-      throw new DirectStorePurchaseNotFoundError("paddle");
-    if (error instanceof ReceiptVerificationError) throw error;
-    throw providerFailure("paddle", error);
-  }
+  };
 
-  return saveDirectStoreVerdict(ctx, {
+  return verifyDirectStorePurchase(ctx, {
     projectId: project._id,
     applicationId: "paddle",
     requestData: {
@@ -400,7 +393,12 @@ export async function verifyPaddleReceipt(
         : {}),
     },
     fallbackRemoteId: args.transactionId,
-    verdict,
+    read: () =>
+      read().catch((error: unknown) => {
+        if (error instanceof ProviderHttpError && error.code === 404)
+          throw new DirectStorePurchaseNotFoundError("paddle");
+        throw error;
+      }),
     expectedProductId: args.expectedProductId,
     requestIp: args.requestIp,
     correlationId: args.correlationId,

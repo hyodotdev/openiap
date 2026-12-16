@@ -577,7 +577,7 @@ describe("StripeCheckoutProvider", () => {
     ]);
   });
 
-  it("makes a released schedule again when the cancel or renewal it was released for fails", async () => {
+  it("makes a released schedule again when the release's answer is lost or what it was released for fails", async () => {
     const future = Math.floor(Date.now() / 1000) + 86_400;
     const phase = { start_date: 1, end_date: future, items: [] };
     const schedule = {
@@ -595,10 +595,13 @@ describe("StripeCheckoutProvider", () => {
         },
       ],
     };
-    for (const [run, wentThrough] of [
-      ["cancel", false],
-      ["cancel", true],
-      ["renew", false],
+    for (const [run, release, wentThrough] of [
+      ["cancel", "answered", false],
+      ["cancel", "answered", true],
+      ["renew", "answered", false],
+      ["cancel", "lost", false],
+      ["renew", "lost", false],
+      ["cancel", "refused", false],
     ] as const) {
       let state = subscriptionObject({ schedule });
       const posts: string[] = [];
@@ -616,7 +619,11 @@ describe("StripeCheckoutProvider", () => {
             if (wentThrough) state = { ...state, cancel_at_period_end: true };
             return new Response("{}", { status: 500 });
           }
-          if (path.endsWith("/release")) state = { ...state, schedule: null };
+          if (path.endsWith("/release")) {
+            if (release !== "refused") state = { ...state, schedule: null };
+            if (release !== "answered")
+              return new Response("{}", { status: 500 });
+          }
           return new Response(JSON.stringify({ ...schedule, id: "sched_2" }));
         },
       });
@@ -625,13 +632,14 @@ describe("StripeCheckoutProvider", () => {
           ? stripe.setWillRenew("sub_1", false)
           : stripe.renewNow?.("sub_1"),
       ).rejects.toThrow(/500/);
-      expect([run, wentThrough, posts]).toEqual([
+      expect([run, release, wentThrough, posts]).toEqual([
         run,
+        release,
         wentThrough,
         [
           "/subscription_schedules/sub_sched_1/release",
-          "/subscriptions/sub_1",
-          ...(wentThrough
+          ...(release === "answered" ? ["/subscriptions/sub_1"] : []),
+          ...(wentThrough || release === "refused"
             ? []
             : ["/subscription_schedules", "/subscription_schedules/sched_2"]),
         ],

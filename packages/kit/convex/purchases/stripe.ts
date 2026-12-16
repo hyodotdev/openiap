@@ -9,17 +9,15 @@ import { verifyRecordingIssues } from "../purchaseIssues/shared";
 import {
   directStoreCredentials,
   parseProvider,
-  providerFailure,
   ProviderHttpError,
   requestProviderJson,
 } from "./directStores";
 import {
-  saveDirectStoreVerdict,
+  verifyDirectStorePurchase,
   type DirectStoreVerdict,
 } from "./directStoreVerdict";
 import {
   DirectStorePurchaseNotFoundError,
-  ReceiptVerificationError,
   StripeEnvironmentMismatchError,
 } from "./errors";
 import { HarmonizedPurchaseState } from "./purchaseState";
@@ -223,27 +221,26 @@ export async function verifyStripeReceipt(
       "Stripe-Version": STRIPE_VERSION,
     },
   };
-  let session: StripeSession;
-  try {
-    const body = await requestProviderJson(
-      `${apiBase}/v1/checkout/sessions/${encodeURIComponent(args.checkoutSessionId)}?expand[]=payment_intent.latest_charge&expand[]=subscription`,
-      init,
+  const read = async (): Promise<DirectStoreVerdict> => {
+    const session = parseProvider(
+      "stripe",
+      stripeSessionSchema,
+      await requestProviderJson(
+        `${apiBase}/v1/checkout/sessions/${encodeURIComponent(args.checkoutSessionId)}?expand[]=payment_intent.latest_charge&expand[]=subscription`,
+        init,
+      ).catch((error: unknown) => {
+        if (error instanceof ProviderHttpError && error.code === 404)
+          throw new DirectStorePurchaseNotFoundError("stripe");
+        throw error;
+      }),
     );
-    session = parseProvider("stripe", stripeSessionSchema, body);
-  } catch (error) {
-    if (error instanceof ProviderHttpError && error.code === 404)
-      throw new DirectStorePurchaseNotFoundError("stripe");
-    if (error instanceof ReceiptVerificationError) throw error;
-    throw providerFailure("stripe", error);
-  }
-  if (session.id !== args.checkoutSessionId)
-    throw providerFailure("stripe", new Error("session id mismatch"));
-  if (session.livemode !== (credentials.environment === "production"))
-    throw new StripeEnvironmentMismatchError();
+    if (session.id !== args.checkoutSessionId)
+      throw new Error("session id mismatch");
+    if (session.livemode !== (credentials.environment === "production"))
+      throw new StripeEnvironmentMismatchError();
 
-  let charge = stripeCharge(session);
-  let disputes: StripeDispute[] = [];
-  try {
+    let charge = stripeCharge(session);
+    let disputes: StripeDispute[] = [];
     if (session.mode === "subscription" && session.subscription) {
       // A trial's or credit-paid invoice has no charge. Later API versions move it to `payments`.
       const subscriptionId =
@@ -269,12 +266,10 @@ export async function verifyStripeReceipt(
         body,
       ).data;
     }
-  } catch (error) {
-    if (error instanceof ReceiptVerificationError) throw error;
-    throw providerFailure("stripe", error);
-  }
+    return stripeVerdict(session, disputes, Date.now(), charge);
+  };
 
-  return saveDirectStoreVerdict(ctx, {
+  return verifyDirectStorePurchase(ctx, {
     projectId: project._id,
     applicationId: "stripe",
     requestData: {
@@ -285,7 +280,7 @@ export async function verifyStripeReceipt(
         : {}),
     },
     fallbackRemoteId: args.checkoutSessionId,
-    verdict: stripeVerdict(session, disputes, Date.now(), charge),
+    read,
     expectedProductId: args.expectedProductId,
     requestIp: args.requestIp,
     correlationId: args.correlationId,
