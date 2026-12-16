@@ -357,6 +357,35 @@ describe("StripeCheckoutProvider", () => {
     }
   });
 
+  it("does not read a paid session without its payment or charge as one never taken back", async () => {
+    const session = {
+      id: "cs_test_1",
+      livemode: false,
+      status: "complete",
+      payment_status: "paid",
+      metadata: {},
+    };
+    const intent = { id: "pi_1", livemode: false, latest_charge: null };
+    for (const [payment_intent, reversal] of [
+      [null, null],
+      ["pi_1", null],
+      [intent, null],
+      [{ ...intent, latest_charge: "ch_1" }, null],
+      [
+        { ...intent, latest_charge: { refunded: false, disputed: false } },
+        "none",
+      ],
+    ])
+      expect(
+        (
+          await stripeWith(() => ({
+            ...session,
+            payment_intent,
+          })).retrieveSession("cs_test_1")
+        ).reversal,
+      ).toBe(reversal);
+  });
+
   it("reads a subscription, its period end, and a scheduled plan change", async () => {
     const future = Math.floor(Date.now() / 1000) + 86_400;
     const evidence = await stripeWith(() =>
@@ -939,6 +968,17 @@ describe("StripeCheckoutProvider reversals", () => {
       });
       expect((await stripe.retrievePayment("pi_1")).reversal).toBe("none");
     }
+  });
+
+  it("fails a payment read without a charge, so the notice is sent again", async () => {
+    const stripe = routed({
+      "/payment_intents/pi_1": {
+        id: "pi_1",
+        livemode: false,
+        latest_charge: null,
+      },
+    });
+    await expect(stripe.retrievePayment("pi_1")).rejects.toThrow(/no charge/);
   });
 
   it("refuses a live-mode payment", async () => {

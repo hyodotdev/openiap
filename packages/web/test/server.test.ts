@@ -1361,6 +1361,12 @@ describe("consumables and subscriptions", () => {
       (await context.call("GET", `/v1/purchase-attempts/${id}`)).json.status,
     ).toBe("processing");
     expect(context.server.ledger.grants("account-a")).toEqual([]);
+    // An answer without the payment says nothing about the dispute.
+    context.provider.sessionReversal = null;
+    expect(
+      (await context.call("GET", `/v1/purchase-attempts/${id}`)).json.status,
+    ).toBe("processing");
+    expect(context.server.ledger.grants("account-a")).toEqual([]);
 
     context.provider.setPayment("pi_1", { sessionId }, "none");
     context.provider.sessionReversal = "none";

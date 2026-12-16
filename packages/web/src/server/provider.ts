@@ -51,8 +51,8 @@ export interface ProviderEvidence {
   paymentStatus: "open" | "processing" | "paid" | "expired" | "failed";
   /** Set for a subscription checkout once the provider created the subscription. */
   subscription: SubscriptionEvidence | null;
-  /** Whether a paid checkout's payment was already taken back, for when its refund or dispute notice was missed. */
-  reversal: Reversal;
+  /** Whether a paid checkout's payment was already taken back, for when its refund or dispute notice was missed; null when the answer named no payment to tell by, which neither takes back nor gives back. */
+  reversal: Reversal | null;
 }
 
 /** A payment taken back: refunded in full, or under a dispute that is open or lost. */

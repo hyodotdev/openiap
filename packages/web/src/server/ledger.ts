@@ -365,7 +365,9 @@ export class Ledger {
     const held =
       reversals[evidence.sessionId] ??
       reversals[evidence.subscription?.subscriptionId ?? ""];
-    return held === "refunded" || evidence.reversal === "none"
+    return held === "refunded" ||
+      !evidence.reversal ||
+      evidence.reversal === "none"
       ? held
       : evidence.reversal;
   }

@@ -330,6 +330,8 @@ export class StripeCheckoutProvider implements CheckoutProvider {
     );
     if (intent.livemode) throw new Error("refusing a live-mode Stripe payment");
     const reversal = await this.#reversalOf(intent);
+    // Refunds and disputes are about a charge, so Stripe has to send this notice again.
+    if (!reversal) throw new Error("the Stripe payment names no charge");
     // An invoice payment belongs to a subscription, even when a checkout session started it.
     const payments = await this.#call<{ data: Array<{ invoice: string }> }>(
       "GET",
@@ -354,10 +356,13 @@ export class StripeCheckoutProvider implements CheckoutProvider {
     };
   }
 
-  async #reversalOf(intent: StripePaymentIntent | null): Promise<Reversal> {
+  /** Null when the answer holds no charge to tell by. */
+  async #reversalOf(
+    intent: StripePaymentIntent | null,
+  ): Promise<Reversal | null> {
     const charge =
       typeof intent?.latest_charge === "object" ? intent.latest_charge : null;
-    if (!intent || !charge) return "none";
+    if (!intent || !charge) return null;
     if (charge.refunded) return "refunded";
     return charge.disputed && (await this.#disputeStands(intent.id))
       ? "disputed"

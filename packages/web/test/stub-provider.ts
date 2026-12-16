@@ -36,7 +36,7 @@ export class StubProvider implements CheckoutProvider {
   /** Awaited after a read took its answer and before it returns it, so a test can order overlapping reads. */
   hold?: () => Promise<void>;
   /** What a paid session reports of its own payment, for a refund or dispute whose notice never came. */
-  sessionReversal: Reversal = "none";
+  sessionReversal: Reversal | null = "none";
   readonly #payments = new Map<string, PaymentEvidence>();
   readonly #sessions = new Map<
     string,
