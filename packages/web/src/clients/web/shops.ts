@@ -578,6 +578,16 @@ function storeShop(shell: ShellBridge): Shop {
         : [];
     });
   };
+  // A Store-managed consumable can sell several units at once; the sheet does not say how many, the balance does.
+  const boughtQuantity = async (productId: string): Promise<number> => {
+    if ((await catalog()).managedBy.get(productId) !== "store") return 1;
+    const pending = await shell
+      .invoke<BridgeUnfulfilled[]>("store_unfulfilled")
+      .catch(() => []);
+    return (
+      pending.find((entry) => entry.productId === productId)?.quantity || 1
+    );
+  };
   return {
     descriptor: {
       storeId: STORE_ID,
@@ -634,7 +644,12 @@ function storeShop(shell: ShellBridge): Shop {
         kind: "purchased",
         purchase: shopPurchase(
           product,
-          sessionPurchase(product, id, Date.now()),
+          sessionPurchase(
+            product,
+            id,
+            Date.now(),
+            await boughtQuantity(productId),
+          ),
         ),
         verifiedBy: "store",
       };

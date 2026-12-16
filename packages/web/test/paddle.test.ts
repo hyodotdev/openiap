@@ -310,6 +310,8 @@ describe("PaddleCheckoutProvider", () => {
     expect(page.body).toContain("https://cdn.paddle.com/paddle/v2/paddle.js");
     expect(page.body).toContain('Paddle.Environment.set("sandbox")');
     expect(page.body).toContain(`token: "${TOKEN}"`);
+    // Paddle.js opens `_ptxn` on Initialize; opening it again stacks a second overlay without the return URL.
+    expect(page.body).not.toContain("Paddle.Checkout.open(");
     expect(page.body).not.toContain(KEY);
     expect(page.body).not.toContain(SECRET);
   });
@@ -763,8 +765,28 @@ describe("PaddleCheckoutProvider", () => {
       action: string,
       status: string,
       type = "full",
-    ): Record<string, unknown> => ({ id: "adj_1", action, status, type });
+      total?: string,
+      createdAt?: string,
+    ): Record<string, unknown> => ({
+      id: "adj_1",
+      action,
+      status,
+      type,
+      ...(total ? { totals: { total } } : {}),
+      ...(createdAt ? { created_at: createdAt } : {}),
+    });
     const cases: Array<[Array<Record<string, unknown>>, string]> = [
+      // Seen in the sandbox: refunding the whole $4.99 in Paddle's dashboard makes a `partial` adjustment.
+      [[adjustment("refund", "approved", "partial", "499")], "refunded"],
+      [[adjustment("refund", "pending_approval", "partial", "499")], "none"],
+      [[adjustment("refund", "approved", "partial", "498")], "none"],
+      [
+        [
+          adjustment("refund", "approved", "partial", "200"),
+          adjustment("refund", "approved", "partial", "299"),
+        ],
+        "refunded",
+      ],
       [[], "none"],
       [[adjustment("refund", "approved")], "refunded"],
       [[adjustment("refund", "pending_approval")], "none"],
@@ -802,6 +824,41 @@ describe("PaddleCheckoutProvider", () => {
           adjustment("refund", "approved"),
         ],
         "refunded",
+      ],
+      // A warning won back has its own reversal action.
+      [
+        [
+          adjustment("chargeback_warning", "approved"),
+          adjustment("chargeback_warning_reverse", "approved"),
+        ],
+        "none",
+      ],
+      // An earlier win does not cover a later chargeback.
+      [
+        [
+          adjustment(
+            "chargeback",
+            "approved",
+            "full",
+            "499",
+            "2026-12-03T00:00:00Z",
+          ),
+          adjustment(
+            "chargeback_reverse",
+            "approved",
+            "full",
+            "499",
+            "2026-12-02T00:00:00Z",
+          ),
+          adjustment(
+            "chargeback",
+            "reversed",
+            "full",
+            "499",
+            "2026-12-01T00:00:00Z",
+          ),
+        ],
+        "disputed",
       ],
     ];
     for (const [adjustments, expected] of cases) {

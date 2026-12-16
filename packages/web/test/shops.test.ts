@@ -18,6 +18,7 @@ afterEach(() => {
 
 const CERTIFIED = "dev.hyo.martie.certified";
 const BULBS = "dev.hyo.martie.10bulbs";
+const PACK = "dev.hyo.martie.5bulbs";
 const PREMIUM = "dev.hyo.martie.premium";
 const YEARLY = "dev.hyo.martie.premium_year";
 
@@ -87,6 +88,13 @@ describe("Microsoft Store shop", () => {
       title: "10 Bulbs",
       type: "consumable",
       consumableManagedBy: "developer",
+    }),
+    product({
+      id: PACK,
+      storeId: "9TESTPACK001",
+      title: "5 Bulbs",
+      type: "consumable",
+      consumableManagedBy: "store",
     }),
     product({
       id: PREMIUM,
@@ -217,6 +225,25 @@ describe("Microsoft Store shop", () => {
         .filter(([command]) => command === "store_fulfill")
         .map(([, args]) => args?.trackingId),
     ).toEqual([first.id, second.id, second.id, third.id, third.id]);
+  });
+
+  it("fulfils every unit a Store-managed consumable sold, and one when its balance cannot be read", async () => {
+    const pack = { productId: PACK, storeId: "9TESTPACK001", quantity: 5 };
+    const handlers = store([], [pack]);
+    const shell = fakeShell(handlers);
+    const shop = await openShop("unused");
+    const purchase = await bought(shop, PACK);
+    expect(purchase.quantity).toBe(5);
+    await shop.finish(purchase);
+    expect(shell.calls.at(-1)).toEqual([
+      "store_fulfill",
+      { storeId: "9TESTPACK001", quantity: 5, trackingId: purchase.id },
+    ]);
+
+    handlers.store_unfulfilled = () => {
+      throw { code: "network-error", message: "offline" };
+    };
+    expect((await bought(shop, PACK)).quantity).toBe(1);
   });
 
   it("finishes a durable without reporting anything to the Store", async () => {

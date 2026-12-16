@@ -104,6 +104,8 @@ interface PaddleAdjustment {
   action: string;
   type: "full" | "partial" | null;
   status: "pending_approval" | "approved" | "rejected" | "reversed";
+  created_at?: string | null;
+  totals?: { total: string } | null;
 }
 
 interface PaddleEvent {
@@ -117,6 +119,50 @@ interface PaddleEvent {
     /** On an adjustment. */
     transaction_id?: string;
   };
+}
+
+/** A refund of the whole amount made in Paddle's dashboard is typed `partial`, so the approved refunds are summed too. */
+function isFullyRefunded(
+  transaction: PaddleTransaction,
+  adjustments: PaddleAdjustment[],
+): boolean {
+  const refunds = adjustments.filter(
+    (adjustment) =>
+      adjustment.action === "refund" && adjustment.status === "approved",
+  );
+  if (refunds.some((refund) => refund.type === "full")) return true;
+  const paid = Number(transaction.details?.totals?.total ?? 0);
+  const returned = refunds.reduce(
+    (sum, refund) => sum + Number(refund.totals?.total ?? 0),
+    0,
+  );
+  return paid > 0 && returned >= paid;
+}
+
+/** Paddle returns the buyer's money on a warning as on a chargeback. */
+const CHARGEBACKS = new Set(["chargeback", "chargeback_warning"]);
+const CHARGEBACK_REVERSALS = new Set([
+  "chargeback_reverse",
+  "chargeback_warning_reverse",
+]);
+
+/** Whether the payment's latest approved chargeback or warning stands, not reversed after it. */
+function isChargedBack(adjustments: PaddleAdjustment[]): boolean {
+  let latest: PaddleAdjustment | undefined;
+  for (const adjustment of adjustments) {
+    const reversal = CHARGEBACK_REVERSALS.has(adjustment.action);
+    if (
+      adjustment.status !== "approved" ||
+      (!reversal && !CHARGEBACKS.has(adjustment.action))
+    )
+      continue;
+    const at = Date.parse(adjustment.created_at ?? "");
+    const latestAt = Date.parse(latest?.created_at ?? "");
+    // Without timestamps, a reversal wins a tie; Paddle always sends created_at.
+    if (!latest || at > latestAt || (!(at < latestAt) && reversal))
+      latest = adjustment;
+  }
+  return latest !== undefined && CHARGEBACKS.has(latest.action);
 }
 
 /** Paddle's `ts=<unix>;h1=<hex hmac of "ts:body">` scheme; its SDKs allow five seconds, this allows five minutes as for Stripe. */
@@ -266,31 +312,11 @@ export class PaddleCheckoutProvider implements CheckoutProvider {
       "GET",
       `/adjustments?transaction_id=${id}&per_page=50`,
     );
-    let reversal: Reversal = adjustments.some(
-      (adjustment) =>
-        adjustment.action === "refund" &&
-        adjustment.type === "full" &&
-        adjustment.status === "approved",
-    )
+    const reversal: Reversal = isFullyRefunded(transaction, adjustments)
       ? "refunded"
-      : "none";
-    // A chargeback warning already returned the money; a chargeback won back is marked reversed or answered by an approved chargeback_reverse.
-    const approved = (action: string): boolean =>
-      adjustments.some(
-        (adjustment) =>
-          adjustment.action === action && adjustment.status === "approved",
-      );
-    if (
-      reversal === "none" &&
-      !approved("chargeback_reverse") &&
-      adjustments.some(
-        (adjustment) =>
-          ["chargeback", "chargeback_warning"].includes(adjustment.action) &&
-          adjustment.status !== "reversed",
-      )
-    ) {
-      reversal = "disputed";
-    }
+      : isChargedBack(adjustments)
+        ? "disputed"
+        : "none";
     const subscriptionId = transaction.subscription_id;
     if (!subscriptionId)
       return { sessionId: transaction.id, subscriptionId: null, reversal };

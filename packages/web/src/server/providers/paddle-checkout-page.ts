@@ -30,21 +30,21 @@ export const PADDLE_CHECKOUT_PAGE = `<!doctype html>
           "This link names no transaction to pay.";
       } else {
         Paddle.Environment.set("sandbox");
+        // Paddle.js opens the _ptxn transaction itself; a Checkout.open call here would stack a second overlay on it.
         Paddle.Initialize({
           token: "__PADDLE_CLIENT_TOKEN__",
+          checkout: {
+            settings: {
+              displayMode: "overlay",
+              showAddDiscounts: false,
+              ...(successUrl ? { successUrl } : {}),
+            },
+          },
           eventCallback: (event) => {
             if (event.name === "checkout.completed") completed = true;
             // Closing the checkout unpaid is the buyer cancelling.
             if (event.name === "checkout.closed" && !completed && cancelUrl)
               location.assign(cancelUrl);
-          },
-        });
-        Paddle.Checkout.open({
-          transactionId,
-          settings: {
-            displayMode: "overlay",
-            showAddDiscounts: false,
-            ...(successUrl ? { successUrl } : {}),
           },
         });
       }

@@ -118,10 +118,11 @@ export function sessionPurchase(
   product: StoreProduct,
   id: string,
   now: number,
+  quantity = 1,
 ): PurchaseWindows {
   return purchaseOf(product, {
     id,
-    quantity: 1,
+    quantity,
     transactionDate: now,
     isFinishedWindows: false,
     expirationDateWindows: null,
