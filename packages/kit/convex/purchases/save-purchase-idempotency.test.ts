@@ -307,6 +307,8 @@ describe("savePurchaseInternal — idempotency regression guard", () => {
     it.each([
       ["began first", 1, 4],
       ["began last", 3, 6],
+      ["began in the same millisecond", 2, 5],
+      ["began in the millisecond the saved one ended", 5, 6],
     ])(
       "asks for another read when the one that %s answers differently",
       async (_name, startedAt, endedAt) => {

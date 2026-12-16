@@ -189,7 +189,8 @@ export async function savePurchaseInternal({
 
     if (existing) {
       const lastReadEndedAt = existing.providerReadEndedAt ?? 0;
-      if (providerRead && lastReadEndedAt > providerRead.startedAt) {
+      // The same millisecond may hide an overlap, so it counts as one.
+      if (providerRead && lastReadEndedAt >= providerRead.startedAt) {
         if (existing.remoteResponse !== remoteResponse) return null;
         if (providerRead.endedAt > lastReadEndedAt)
           await ctx.db.patch(existing._id, {

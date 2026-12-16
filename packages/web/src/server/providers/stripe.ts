@@ -62,6 +62,19 @@ interface StripePaymentIntent {
 interface StripePrice {
   id: string;
   product: string | { id: string };
+  currency: string;
+  unit_amount: number | null;
+  recurring: { interval: "month" | "year" } | null;
+}
+
+/** What an inline price needs, from the catalog or as a schedule holds it. */
+interface Plan {
+  productId: string;
+  stripeProduct: string;
+  currency: string;
+  priceMinor: number;
+  /** Subscriptions only. */
+  period?: "month" | "year";
 }
 
 interface StripeSubscriptionItem {
@@ -73,6 +86,8 @@ interface StripeSubscriptionItem {
 interface StripeSchedulePhase {
   start_date: number;
   end_date: number | null;
+  trial_end?: number | null;
+  metadata?: Record<string, string> | null;
   items: Array<{ price: string | StripePrice }>;
 }
 
@@ -90,6 +105,7 @@ interface StripeSubscription {
   customer: string | { id: string } | null;
   start_date: number | null;
   cancel_at_period_end: boolean;
+  trial_end?: number | null;
   current_period_end?: number;
   metadata: Record<string, string> | null;
   items: { data: StripeSubscriptionItem[] };
@@ -206,7 +222,7 @@ export class StripeCheckoutProvider implements CheckoutProvider {
       cancel_url: request.cancelUrl,
       client_reference_id: request.attemptId,
       "line_items[0][quantity]": "1",
-      ...priceData("line_items[0][price_data]", product),
+      ...priceData("line_items[0][price_data]", planOf(product)),
     });
     // The subscription carries the binding too, so its own events can be matched without the session.
     const carriers = subscription
@@ -416,7 +432,7 @@ export class StripeCheckoutProvider implements CheckoutProvider {
       await this.#call("POST", `/subscriptions/${subscriptionId}`, {
         body: new URLSearchParams({
           "items[0][id]": item.id,
-          ...priceData("items[0][price_data]", to),
+          ...priceData("items[0][price_data]", planOf(to)),
           proration_behavior: "always_invoice",
           "metadata[productId]": to.id,
         }),
@@ -425,15 +441,27 @@ export class StripeCheckoutProvider implements CheckoutProvider {
       if (scheduled) await this.#release(scheduled);
       return;
     }
+    await this.#schedulePlan(subscription, item, planOf(to));
+  }
+
+  /** Puts `plan` on the subscription from its next period on. */
+  async #schedulePlan(
+    subscription: StripeSubscription,
+    item: StripeSubscriptionItem,
+    plan: Plan,
+  ): Promise<void> {
     // An earlier scheduled change is replaced in its own schedule, so it stays until the new one is accepted.
     const schedule =
-      scheduled ??
+      openScheduleOf(subscription) ??
       (await this.#call<StripeSchedule>("POST", "/subscription_schedules", {
-        body: new URLSearchParams({ from_subscription: subscriptionId }),
+        body: new URLSearchParams({ from_subscription: subscription.id }),
       }));
     const current = schedule.current_phase ?? schedule.phases[0];
     if (!current?.end_date)
       throw new Error("the subscription has no current period to keep");
+    const trialEnd = schedule.phases.find(
+      (phase) => phase.start_date === current.start_date,
+    )?.trial_end;
     await this.#call("POST", `/subscription_schedules/${schedule.id}`, {
       body: new URLSearchParams({
         end_behavior: "release",
@@ -442,12 +470,14 @@ export class StripeCheckoutProvider implements CheckoutProvider {
         "phases[0][items][0][quantity]": "1",
         "phases[0][start_date]": String(current.start_date),
         "phases[0][end_date]": String(current.end_date),
-        ...priceData("phases[1][items][0][price_data]", to),
+        // Left out, Stripe would end a running trial.
+        ...(trialEnd ? { "phases[0][trial_end]": String(trialEnd) } : {}),
+        ...priceData("phases[1][items][0][price_data]", plan),
         "phases[1][items][0][quantity]": "1",
         // One period on the new plan, then the schedule releases the subscription to renew as is.
-        "phases[1][duration][interval]": to.subscriptionPeriod ?? "month",
+        "phases[1][duration][interval]": plan.period ?? "month",
         "phases[1][duration][interval_count]": "1",
-        "phases[1][metadata][productId]": to.id,
+        "phases[1][metadata][productId]": plan.productId,
       }),
     });
   }
@@ -472,7 +502,7 @@ export class StripeCheckoutProvider implements CheckoutProvider {
     subscriptionId: string,
     update: (
       subscription: StripeSubscription,
-      scheduled: CatalogProduct | undefined,
+      scheduled: Plan | null,
     ) => Promise<unknown>,
     signal?: AbortSignal,
   ): Promise<void> {
@@ -482,18 +512,18 @@ export class StripeCheckoutProvider implements CheckoutProvider {
       { signal },
     );
     const schedule = openScheduleOf(subscription);
-    const pending = this.#subscriptionEvidence(subscription).pendingProductId;
-    const scheduled = this.#catalog.find((product) => product.id === pending);
+    // As the schedule holds it: the catalog may have dropped or repriced the plan since.
+    const scheduled = scheduledPlan(subscription);
     try {
       if (schedule) await this.#release(schedule, signal);
       await update(subscription, scheduled);
     } catch (error) {
       if (scheduled) {
         try {
-          await this.#scheduleAgain(subscriptionId, scheduled);
+          await this.#scheduleAgain(subscription, scheduled);
         } catch (lost) {
           throw new Error(
-            `${String(error)}; the scheduled change to ${scheduled.id} was lost: ${String(lost)}`,
+            `${String(error)}; the scheduled change to ${scheduled.productId} was lost: ${String(lost)}`,
           );
         }
       }
@@ -502,17 +532,17 @@ export class StripeCheckoutProvider implements CheckoutProvider {
   }
 
   /** Puts a released change back, unless it was never released or the update that seemed to fail went through. */
-  async #scheduleAgain(
-    subscriptionId: string,
-    to: CatalogProduct,
-  ): Promise<void> {
-    const now = await this.#withSchedule(subscriptionId);
+  async #scheduleAgain(before: StripeSubscription, plan: Plan): Promise<void> {
+    const now = await this.#withSchedule(before.id);
+    const [item] = now.items.data;
     if (
+      item &&
       !openScheduleOf(now) &&
       !now.cancel_at_period_end &&
-      now.status !== "trialing"
+      // renewNow moves the trial end; a subscription may also have been on trial before.
+      (now.trial_end ?? null) === (before.trial_end ?? null)
     )
-      await this.changeSubscription(subscriptionId, to, "renewal");
+      await this.#schedulePlan(now, item, plan);
   }
 
   #withSchedule(subscriptionId: string): Promise<StripeSubscription> {
@@ -552,7 +582,7 @@ export class StripeCheckoutProvider implements CheckoutProvider {
               ? {
                   "items[0][id]": item.id,
                   ...priceData("items[0][price_data]", to),
-                  "metadata[productId]": to.id,
+                  "metadata[productId]": to.productId,
                 }
               : {}),
           }),
@@ -681,11 +711,7 @@ export class StripeCheckoutProvider implements CheckoutProvider {
     if (subscription.livemode)
       throw new Error("refusing a live-mode Stripe subscription");
     const item = subscription.items.data[0];
-    const live = openScheduleOf(subscription);
-    // The schedule's own current phase, not the wall clock: a test clock runs ahead of it.
-    const currentEnd =
-      live?.current_phase?.end_date ?? Math.floor(Date.now() / 1000);
-    const next = live?.phases.find((phase) => phase.start_date >= currentEnd);
+    const next = nextPhaseOf(subscription);
     const nextPrice = next?.items[0]?.price;
     const periodEnd =
       item?.current_period_end ?? subscription.current_period_end;
@@ -753,18 +779,51 @@ export class StripeCheckoutProvider implements CheckoutProvider {
   }
 }
 
-/** Inline price for one catalog product; recurring for subscriptions. */
-function priceData(
-  prefix: string,
-  product: CatalogProduct,
-): Record<string, string> {
+function planOf(product: CatalogProduct): Plan {
   return {
-    [`${prefix}[currency]`]: product.currency.toLowerCase(),
-    [`${prefix}[unit_amount]`]: String(product.priceMinor),
-    [`${prefix}[product]`]: stripeProductId(product.id),
-    ...(product.subscriptionPeriod
-      ? { [`${prefix}[recurring][interval]`]: product.subscriptionPeriod }
-      : {}),
+    productId: product.id,
+    stripeProduct: stripeProductId(product.id),
+    currency: product.currency,
+    priceMinor: product.priceMinor,
+    period: product.subscriptionPeriod,
+  };
+}
+
+/** The phase after the schedule's own current one, not after the wall clock: a test clock runs ahead of it. */
+function nextPhaseOf(
+  subscription: StripeSubscription,
+): StripeSchedulePhase | undefined {
+  const schedule = openScheduleOf(subscription);
+  const currentEnd =
+    schedule?.current_phase?.end_date ?? Math.floor(Date.now() / 1000);
+  return schedule?.phases.find((phase) => phase.start_date >= currentEnd);
+}
+
+/** The plan waiting for the renewal; its price must be expanded. */
+function scheduledPlan(subscription: StripeSubscription): Plan | null {
+  const next = nextPhaseOf(subscription);
+  const price = next?.items[0]?.price;
+  // This server schedules only whole-amount recurring prices.
+  if (typeof price !== "object" || !price.recurring || !price.unit_amount)
+    return null;
+  const stripeProduct =
+    typeof price.product === "string" ? price.product : price.product.id;
+  return {
+    productId: next?.metadata?.productId ?? stripeProduct,
+    stripeProduct,
+    currency: price.currency,
+    priceMinor: price.unit_amount,
+    period: price.recurring.interval,
+  };
+}
+
+/** Inline price; recurring for subscriptions. */
+function priceData(prefix: string, plan: Plan): Record<string, string> {
+  return {
+    [`${prefix}[currency]`]: plan.currency.toLowerCase(),
+    [`${prefix}[unit_amount]`]: String(plan.priceMinor),
+    [`${prefix}[product]`]: plan.stripeProduct,
+    ...(plan.period ? { [`${prefix}[recurring][interval]`]: plan.period } : {}),
   };
 }
 

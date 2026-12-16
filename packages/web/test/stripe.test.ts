@@ -61,6 +61,14 @@ const sessionRequest = {
   cancelUrl: "http://localhost/c",
 };
 
+/** The expanded price a schedule phase holds for `product`. */
+const scheduledPrice = (product: (typeof SAMPLE_CATALOG)[number]) => ({
+  id: "price_scheduled",
+  product: stripeProductId(product.id),
+  currency: product.currency.toLowerCase(),
+  unit_amount: product.priceMinor,
+  recurring: { interval: product.subscriptionPeriod },
+});
 function subscriptionObject(
   overrides: Record<string, unknown> = {},
 ): Record<string, unknown> {
@@ -513,9 +521,10 @@ describe("StripeCheckoutProvider", () => {
             end_date: null,
             items: [
               {
-                price: { id: "price_y", product: stripeProductId(YEARLY.id) },
+                price: scheduledPrice(YEARLY),
               },
             ],
+            metadata: { productId: YEARLY.id },
           },
         ],
       },
@@ -577,6 +586,62 @@ describe("StripeCheckoutProvider", () => {
     ]);
   });
 
+  it("puts a waiting change back as the schedule held it, though the catalog dropped its plan, and keeps a running trial", async () => {
+    const future = Math.floor(Date.now() / 1000) + 86_400;
+    const phase = {
+      start_date: 1,
+      end_date: future,
+      trial_end: future,
+      items: [],
+    };
+    const schedule = {
+      id: "sub_sched_1",
+      status: "active",
+      current_phase: phase,
+      phases: [
+        phase,
+        {
+          start_date: future,
+          end_date: null,
+          items: [{ price: { ...scheduledPrice(YEARLY), unit_amount: 1234 } }],
+          metadata: { productId: YEARLY.id },
+        },
+      ],
+    };
+    let state = subscriptionObject({
+      status: "trialing",
+      trial_end: future,
+      schedule,
+    });
+    const restored: Array<Record<string, string>> = [];
+    const stripe = new StripeCheckoutProvider({
+      secretKey: KEY,
+      webhookSecret: WHSEC,
+      catalog: SAMPLE_CATALOG.filter((product) => product.id !== YEARLY.id),
+      fetch: async (input, init = {}) => {
+        const path = new URL(String(input)).pathname;
+        if (init.method !== "POST") return new Response(JSON.stringify(state));
+        if (path.endsWith("/subscriptions/sub_1"))
+          return new Response("{}", { status: 500 });
+        if (path.endsWith("/release")) state = { ...state, schedule: null };
+        if (path.endsWith("/sched_2"))
+          restored.push(
+            Object.fromEntries(new URLSearchParams(String(init.body))),
+          );
+        return new Response(JSON.stringify({ ...schedule, id: "sched_2" }));
+      },
+    });
+    await expect(stripe.setWillRenew("sub_1", false)).rejects.toThrow(/500$/);
+    expect(restored).toHaveLength(1);
+    expect(restored[0]).toMatchObject({
+      "phases[0][trial_end]": String(future),
+      "phases[1][items][0][price_data][product]": stripeProductId(YEARLY.id),
+      "phases[1][items][0][price_data][unit_amount]": "1234",
+      "phases[1][items][0][price_data][recurring][interval]": "year",
+      "phases[1][metadata][productId]": YEARLY.id,
+    });
+  });
+
   it("makes a released schedule again when the release's answer is lost or what it was released for fails", async () => {
     const future = Math.floor(Date.now() / 1000) + 86_400;
     const phase = { start_date: 1, end_date: future, items: [] };
@@ -589,9 +654,7 @@ describe("StripeCheckoutProvider", () => {
         {
           start_date: future,
           end_date: null,
-          items: [
-            { price: { id: "price_y", product: stripeProductId(YEARLY.id) } },
-          ],
+          items: [{ price: scheduledPrice(YEARLY) }],
         },
       ],
     };
@@ -599,6 +662,7 @@ describe("StripeCheckoutProvider", () => {
       ["cancel", "answered", false],
       ["cancel", "answered", true],
       ["renew", "answered", false],
+      ["renew", "answered", true],
       ["cancel", "lost", false],
       ["renew", "lost", false],
       ["cancel", "refused", false],
@@ -616,7 +680,13 @@ describe("StripeCheckoutProvider", () => {
             return new Response(JSON.stringify(state));
           posts.push(path);
           if (path === "/subscriptions/sub_1") {
-            if (wentThrough) state = { ...state, cancel_at_period_end: true };
+            if (wentThrough)
+              state = {
+                ...state,
+                ...(run === "cancel"
+                  ? { cancel_at_period_end: true }
+                  : { trial_end: future }),
+              };
             return new Response("{}", { status: 500 });
           }
           if (path.endsWith("/release")) {
