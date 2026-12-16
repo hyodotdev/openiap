@@ -21,7 +21,7 @@ describe.each([
     // The whole argument up to its delimiter, so a list cut or extended by a stray character fails.
     const argument = script.endsWith(".ps1")
       ? /'--events', '([^']*)'/g
-      : /--events (\S+) \\\n/g;
+      : /--events (\S+) \\\r?\n/g;
     const lists = [...source.matchAll(argument)].map(([, list]) => list);
     expect(lists).toEqual([STRIPE_WEBHOOK_EVENTS.join(",")]);
   });
