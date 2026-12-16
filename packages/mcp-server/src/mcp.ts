@@ -11,7 +11,6 @@ import type { RequestHandlerExtra } from "@modelcontextprotocol/sdk/shared/proto
 import type {
   ServerNotification,
   ServerRequest,
-  ToolAnnotations,
 } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 
@@ -31,6 +30,12 @@ import {
   type KitRevenueDay,
   type KitRevenueMetricsResponse,
 } from "./kit-client.js";
+import {
+  TOOL_OPERATIONS,
+  toolAnnotations,
+  type ToolName,
+} from "./operations.js";
+import { registerViewResource, toolViewMeta } from "./views.js";
 
 // MCP server for IAPKit. Every tool funnels through `withClient`, so key
 // resolution and the kit endpoint are decided in one place, and errors surface
@@ -61,17 +66,6 @@ const MAX_PRODUCT_PAGE_SIZE = 50;
 const MAX_PRODUCT_CURSOR_LENGTH = 4096;
 const MAX_OPERATIONS_PAGE_SIZE = 100;
 const MAX_PRICE_AMOUNT_MICROS = Number.MAX_SAFE_INTEGER;
-const READ_ONLY_TOOL: ToolAnnotations = {
-  readOnlyHint: true,
-  destructiveHint: false,
-  openWorldHint: true,
-};
-const WRITE_TOOL: ToolAnnotations = {
-  readOnlyHint: false,
-  destructiveHint: true,
-  idempotentHint: false,
-  openWorldHint: true,
-};
 
 function kitTextParam(name: string, maxLength?: number) {
   const schema =
@@ -83,6 +77,10 @@ function kitTextParam(name: string, maxLength?: number) {
 
 const PRODUCT_ID_PARAM = kitTextParam("productId", MAX_KIT_ID_LENGTH);
 const USER_ID_PARAM = kitTextParam("userId", MAX_KIT_ID_LENGTH);
+const OFFERING_PARAM = kitTextParam("identifier", 64);
+const ENTITLEMENT_PARAM = kitTextParam("entitlement", 64).describe(
+  "Entitlement identifier, such as `pro`.",
+);
 const TITLE_PARAM = kitTextParam("title");
 const ISO_DAY_PARAM = z
   .string()
@@ -129,6 +127,8 @@ export interface IapKitMcpServerOptions {
   allowEnvApiKey?: boolean;
   /** Leave write tools out: the caller's credential only reads. */
   readOnly?: boolean;
+  /** Leave these tools out, such as ones a connector's approval predates. */
+  omitTools?: readonly ToolName[];
   /**
    * Run tools only as the session's own credential: no `apiKey` argument, and
    * no tool that takes another key. For OAuth connectors, approved for one project.
@@ -277,6 +277,7 @@ interface ToolHost {
   mcp: McpServer;
   readOnly: boolean;
   sessionKeyOnly: boolean;
+  omitTools: ReadonlySet<ToolName>;
 }
 
 /** A connector's read-only grant; a secret key carries no such scope. */
@@ -287,14 +288,15 @@ function isReadOnlyCaller(extra: ToolExtra): boolean {
 
 function registerTool<Args extends z.ZodRawShape>(
   server: ToolHost,
-  localName: string,
+  localName: ToolName,
   description: string,
   schema: Args,
-  annotations: ToolAnnotations,
   handler: ToolCallback<Args>,
 ) {
+  const annotations = toolAnnotations(TOOL_OPERATIONS[localName]);
   const writes = annotations.readOnlyHint !== true;
   if (writes && server.readOnly) return;
+  if (server.omitTools.has(localName)) return;
   // A connector acts only as its grant, so a tool that takes another key is left out.
   if (server.sessionKeyOnly && "publishableKey" in schema) return;
   // A session lists tools once, so a write tool also checks each caller.
@@ -306,16 +308,23 @@ function registerTool<Args extends z.ZodRawShape>(
           extra,
         )) as ToolCallback<Args>;
   // Zod drops arguments a schema does not name, so a key sent anyway never reaches the handler.
-  const shape = server.sessionKeyOnly
-    ? (Object.fromEntries(
-        Object.entries(schema).filter(([name]) => name !== "apiKey"),
-      ) as Args)
-    : schema;
-  server.mcp.tool(
+  // A tool with a view takes no key either: hosts may forward its arguments
+  // into the page, and its buttons act as the session.
+  const viewMeta = toolViewMeta(localName);
+  const shape =
+    server.sessionKeyOnly || viewMeta
+      ? (Object.fromEntries(
+          Object.entries(schema).filter(([name]) => name !== "apiKey"),
+        ) as Args)
+      : schema;
+  server.mcp.registerTool(
     `${IAPKIT_TOOL_PREFIX}_${localName}`,
-    description,
-    shape,
-    annotations,
+    {
+      description,
+      inputSchema: shape,
+      annotations,
+      _meta: viewMeta,
+    },
     guarded,
   );
 }
@@ -345,11 +354,13 @@ export function createIapKitMcpServer(
       },
     ],
   });
+  registerViewResource(server);
   registerIapKitTools(
     {
       mcp: server,
       readOnly: options.readOnly === true,
       sessionKeyOnly: options.sessionKeyOnly === true,
+      omitTools: new Set(options.omitTools),
     },
     createKitAccess(options),
   );
@@ -381,7 +392,6 @@ function registerIapKitTools(
         "Default productId to seed.",
       ),
     },
-    READ_ONLY_TOOL,
     async (args) => {
       return guide({
         ...renderSetupGuide(
@@ -406,7 +416,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         return ok(await withClient(args, extra).status(args.userId));
@@ -430,7 +439,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         const client = withClient(args, extra);
@@ -512,7 +520,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    WRITE_TOOL,
     async (args, extra) => {
       try {
         if (
@@ -565,7 +572,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -607,7 +613,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -635,7 +640,6 @@ function registerIapKitTools(
       productId: PRODUCT_ID_PARAM,
       platform: z.enum(["IOS", "Android"]),
     },
-    READ_ONLY_TOOL,
     async (args) => guide({ steps: simulatePurchaseSteps(args) }),
   );
 
@@ -656,7 +660,6 @@ function registerIapKitTools(
       ),
       baseUrl: OPTIONAL_BASE_URL,
     },
-    WRITE_TOOL,
     async (args) => {
       if (args.platform === "Android") {
         const publishableKey = args.publishableKey ?? args.apiKey;
@@ -741,7 +744,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         const client = withClient(args, extra);
@@ -776,7 +778,7 @@ function registerIapKitTools(
   registerTool(
     server,
     "revenue_analytics",
-    "Summarize IAPKit daily subscription revenue analytics, verified from store notifications, for a UTC date range: paid charges, trials started and converted, direct paid starts, auto-renew turned off vs expirations, and refunds. Optionally return project-wide monthly cohorts with retention and realized LTV. Production only unless environment is sandbox. Revenue is the store list price in each currency, before store fees and refunds; IAPKit never converts currencies. Defaults to the current UTC month.",
+    "Summarize IAPKit daily subscription revenue analytics, verified from store notifications, for a UTC date range: paid charges, trials started and converted, direct paid starts, auto-renew turned off vs expirations, and refunds. Optionally return project-wide monthly cohorts with retention and realized LTV. Production only unless environment is sandbox. Revenue is the store list price in each currency, before store fees and refunds; usdEstimate sums the currencies in USD at the latest ECB reference rates. Defaults to the current UTC month.",
     {
       period: z
         .enum(["this_month", "last_30_days", "last_90_days", "custom"])
@@ -806,7 +808,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         const range = resolveRevenueRange(args);
@@ -844,7 +845,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    WRITE_TOOL,
     async (args, extra) => {
       try {
         // Kept in the schema so existing callers get this message, not a
@@ -877,7 +877,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -917,7 +916,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    WRITE_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -949,7 +947,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    WRITE_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -978,7 +975,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -1019,7 +1015,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    WRITE_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -1064,7 +1059,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    WRITE_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -1096,7 +1090,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         const client = withClient(args, extra);
@@ -1134,7 +1127,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    WRITE_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -1174,7 +1166,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    WRITE_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -1202,7 +1193,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         return ok(await withClient(args, extra).syncJob(args.jobId));
@@ -1234,7 +1224,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -1265,7 +1254,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    WRITE_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -1290,7 +1278,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -1321,7 +1308,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    WRITE_TOOL,
     async (args, extra) => {
       try {
         const target =
@@ -1354,7 +1340,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         return ok(await withClient(args, extra).userTimeline(args.userId));
@@ -1389,7 +1374,6 @@ function registerIapKitTools(
       apiKey: OPTIONAL_API_KEY,
       baseUrl: OPTIONAL_BASE_URL,
     },
-    READ_ONLY_TOOL,
     async (args, extra) => {
       try {
         return ok(
@@ -1403,6 +1387,226 @@ function registerIapKitTools(
             limit: args.limit,
             cursor: args.cursor,
           }),
+        );
+      } catch (error) {
+        return err(error, resolveApiKey(args, extra));
+      }
+    },
+  );
+
+  // ---------------------------------------------------------------------------
+  // 28-33. Entitlements and promotional grants.
+  // ---------------------------------------------------------------------------
+  registerTool(
+    server,
+    "list_entitlements",
+    "List the project's entitlements (named access such as `pro`) and the product ids each one covers.",
+    { apiKey: OPTIONAL_API_KEY, baseUrl: OPTIONAL_BASE_URL },
+    async (args, extra) => {
+      try {
+        return ok(await withClient(args, extra).listEntitlements());
+      } catch (error) {
+        return err(error, resolveApiKey(args, extra));
+      }
+    },
+  );
+
+  registerTool(
+    server,
+    "set_entitlement",
+    "Create or replace an entitlement. A user holds it while a subscription to any listed product is active, or while a promotional grant covers it. `troubleshoot` with sampleUserId and `/v2/subscriptions/entitlements` report held entitlements under `entitlements`.",
+    {
+      identifier: ENTITLEMENT_PARAM,
+      productIds: z
+        .array(PRODUCT_ID_PARAM)
+        .min(1)
+        .max(100)
+        .describe("Subscription product ids that unlock this entitlement."),
+      description: z.string().max(500).optional(),
+      apiKey: OPTIONAL_API_KEY,
+      baseUrl: OPTIONAL_BASE_URL,
+    },
+    async (args, extra) => {
+      try {
+        return ok(
+          await withClient(args, extra).setEntitlement(args.identifier, {
+            productIds: args.productIds,
+            ...(args.description === undefined
+              ? {}
+              : { description: args.description }),
+          }),
+        );
+      } catch (error) {
+        return err(error, resolveApiKey(args, extra));
+      }
+    },
+  );
+
+  registerTool(
+    server,
+    "remove_entitlement",
+    "Remove an entitlement definition. Grants already given keep the identifier until they expire or are revoked.",
+    {
+      identifier: ENTITLEMENT_PARAM,
+      apiKey: OPTIONAL_API_KEY,
+      baseUrl: OPTIONAL_BASE_URL,
+    },
+    async (args, extra) => {
+      try {
+        return ok(
+          await withClient(args, extra).removeEntitlement(args.identifier),
+        );
+      } catch (error) {
+        return err(error, resolveApiKey(args, extra));
+      }
+    },
+  );
+
+  registerTool(
+    server,
+    "list_grants",
+    "List one user's promotional grants: `active` holds every grant giving access now (ids for revoke_grant), and `grants` the history newest first; pass nextCursor as cursor for the next page.",
+    {
+      userId: USER_ID_PARAM,
+      cursor: kitTextParam("cursor", MAX_PRODUCT_CURSOR_LENGTH).optional(),
+      apiKey: OPTIONAL_API_KEY,
+      baseUrl: OPTIONAL_BASE_URL,
+    },
+    async (args, extra) => {
+      try {
+        return ok(
+          await withClient(args, extra).listGrants(args.userId, args.cursor),
+        );
+      } catch (error) {
+        return err(error, resolveApiKey(args, extra));
+      }
+    },
+  );
+
+  registerTool(
+    server,
+    "grant_entitlement",
+    "Give a user a defined entitlement without a purchase until expiresAt, for support credits, refunds made good, or testers. It shows in the user's entitlements and sends no webhook.",
+    {
+      userId: USER_ID_PARAM,
+      entitlement: ENTITLEMENT_PARAM,
+      expiresAt: ISO_TIME_PARAM.describe(
+        "When access ends, ISO 8601 with offset. At most 100 years ahead.",
+      ),
+      reason: z.string().max(500).optional(),
+      requestId: kitTextParam("requestId", 128)
+        .optional()
+        .describe(
+          "Your id for this grant. Reuse it when retrying, so a retry never gives access twice or after a revoke.",
+        ),
+      apiKey: OPTIONAL_API_KEY,
+      baseUrl: OPTIONAL_BASE_URL,
+    },
+    async (args, extra) => {
+      try {
+        return ok(
+          await withClient(args, extra).grantEntitlement({
+            userId: args.userId,
+            entitlement: args.entitlement,
+            expiresAt: Date.parse(args.expiresAt),
+            ...(args.reason === undefined ? {} : { reason: args.reason }),
+            ...(args.requestId === undefined
+              ? {}
+              : { requestId: args.requestId }),
+          }),
+        );
+      } catch (error) {
+        return err(error, resolveApiKey(args, extra));
+      }
+    },
+  );
+
+  registerTool(
+    server,
+    "revoke_grant",
+    "Revoke a promotional grant by its id from list_grants; its access ends now. Access through a purchase is unaffected.",
+    {
+      grantId: kitTextParam("grantId", MAX_KIT_ID_LENGTH),
+      apiKey: OPTIONAL_API_KEY,
+      baseUrl: OPTIONAL_BASE_URL,
+    },
+    async (args, extra) => {
+      try {
+        return ok(await withClient(args, extra).revokeGrant(args.grantId));
+      } catch (error) {
+        return err(error, resolveApiKey(args, extra));
+      }
+    },
+  );
+
+  // ---------------------------------------------------------------------------
+  // 34-36. Offerings: the product lists apps show.
+  // ---------------------------------------------------------------------------
+  registerTool(
+    server,
+    "list_offerings",
+    "List the project's offerings: named lists of packages (such as monthly and annual), each naming the iOS and Android product to sell. `current` is the default apps read from GET /v1/offerings.",
+    { apiKey: OPTIONAL_API_KEY, baseUrl: OPTIONAL_BASE_URL },
+    async (args, extra) => {
+      try {
+        return ok(await withClient(args, extra).listOfferings());
+      } catch (error) {
+        return err(error, resolveApiKey(args, extra));
+      }
+    },
+  );
+
+  registerTool(
+    server,
+    "set_offering",
+    "Create or replace an offering. Apps read it on their next GET /v1/offerings, so this changes what shipped apps show. Set current to make it the default.",
+    {
+      identifier: OFFERING_PARAM,
+      packages: z
+        .array(
+          z.object({
+            identifier: OFFERING_PARAM,
+            ios: PRODUCT_ID_PARAM.optional(),
+            android: PRODUCT_ID_PARAM.optional(),
+          }),
+        )
+        .min(1)
+        .max(20),
+      description: z.string().max(500).optional(),
+      current: z.boolean().optional(),
+      apiKey: OPTIONAL_API_KEY,
+      baseUrl: OPTIONAL_BASE_URL,
+    },
+    async (args, extra) => {
+      try {
+        return ok(
+          await withClient(args, extra).setOffering(args.identifier, {
+            packages: args.packages,
+            ...(args.description === undefined
+              ? {}
+              : { description: args.description }),
+            ...(args.current === undefined ? {} : { current: args.current }),
+          }),
+        );
+      } catch (error) {
+        return err(error, resolveApiKey(args, extra));
+      }
+    },
+  );
+
+  registerTool(
+    server,
+    "remove_offering",
+    "Remove an offering. Apps stop seeing it on their next read.",
+    {
+      identifier: OFFERING_PARAM,
+      apiKey: OPTIONAL_API_KEY,
+      baseUrl: OPTIONAL_BASE_URL,
+    },
+    async (args, extra) => {
+      try {
+        return ok(
+          await withClient(args, extra).removeOffering(args.identifier),
         );
       } catch (error) {
         return err(error, resolveApiKey(args, extra));
@@ -1474,7 +1678,7 @@ function addUtcDays(date: Date, days: number): Date {
 const REVENUE_DEFINITIONS = {
   timezone: "UTC days and months.",
   revenue:
-    "revenueMicros: gross store list price of paid charges, before store fees and refunds; IAPKit never converts currencies. Free trials, free offer periods, refund reversals and Google plan changes Play did not charge at once add nothing; billing recoveries count. netRevenueMicros subtracts store-reported refunds. Refunded and net totals are null if any matching row omits refundedMicros. Google reports a base plan's recurring price, so a discounted introductory phase is booked at that list price.",
+    "revenueMicros: gross store list price of paid charges, before store fees and refunds, in its own currency; usdEstimate converts the totals at ECB reference rates, not at what a store paid out. Free trials, free offer periods, refund reversals and Google plan changes Play did not charge at once add nothing; billing recoveries count. netRevenueMicros subtracts store-reported refunds. Refunded and net totals are null if any matching row omits refundedMicros. Google reports a base plan's recurring price, so a discounted introductory phase is booked at that list price.",
   purchaseEvents:
     "Paid charges: paid starts, trial conversions, renewals and billing recoveries. Free trials, free promotional periods and restores are not purchases. An Apple immediate upgrade adds nothing until the next charge. A Google plan change is a renewal only when Play charges it at once (a prepaid top-up, or the CHARGE_FULL_PRICE or CHARGE_PRORATED_PRICE mode), booked at the new plan's list price; otherwise its next renewal is the first charge counted.",
   newSubs:
@@ -1596,8 +1800,30 @@ function summarizeRevenueMetrics(
   const totalsByCurrency = new Map<string, RevenueTotals>();
   const totalsByProduct = new Map<string, GroupRevenueTotals>();
   const totalsByPlatform = new Map<"IOS" | "Android", GroupRevenueTotals>();
+  const daily = new Map<
+    string,
+    Pick<
+      KitRevenueDay,
+      "day" | "currency" | "revenueMicros" | "newSubs" | "renewals" | "refunds"
+    >
+  >();
 
   for (const row of rows) {
+    const dayKey = `${row.day}|${row.currency}`;
+    const dayTotal = daily.get(dayKey) ?? {
+      day: row.day,
+      currency: row.currency,
+      revenueMicros: 0,
+      newSubs: 0,
+      renewals: 0,
+      refunds: 0,
+    };
+    dayTotal.revenueMicros += row.revenueMicros;
+    dayTotal.newSubs += row.newSubs;
+    dayTotal.renewals += row.renewals;
+    dayTotal.refunds += row.refunds;
+    daily.set(dayKey, dayTotal);
+
     const currencyTotal = totalsByCurrency.get(row.currency) ?? {
       revenueMicros: 0,
       refundedMicros: 0,
@@ -1690,8 +1916,11 @@ function summarizeRevenueMetrics(
     pendingLateEvents: metrics.pendingLateEvents,
     rowCount: rows.length,
     totalsByCurrency: Object.fromEntries(totalsByCurrency),
+    usdEstimate: usdEstimate(totalsByCurrency, metrics.usdRates),
     totalsByProduct: Object.fromEntries(totalsByProduct),
     totalsByPlatform: Object.fromEntries(totalsByPlatform),
+    // Per day and currency, for charts.
+    daily: [...daily.values()].sort((x, y) => x.day.localeCompare(y.day)),
     ...(cohorts ? { cohorts, cohortScope: "project" as const } : {}),
     availableFilters: {
       currencies: metrics.currencies,
@@ -1700,6 +1929,27 @@ function summarizeRevenueMetrics(
     },
     truncated: metrics.truncated,
     definitions: REVENUE_DEFINITIONS,
+  };
+}
+
+/** Revenue summed in USD at ECB reference rates; null without rates. */
+function usdEstimate(
+  totals: Map<string, { revenueMicros: number }>,
+  rates: KitRevenueMetricsResponse["usdRates"],
+) {
+  if (!rates) return null;
+  let revenueMicros = 0;
+  const unconvertedCurrencies: string[] = [];
+  for (const [currency, total] of totals) {
+    const perUsd = rates.perUsd[currency];
+    if (perUsd) revenueMicros += total.revenueMicros / perUsd;
+    else unconvertedCurrencies.push(currency);
+  }
+  if (unconvertedCurrencies.length === totals.size) return null;
+  return {
+    revenueMicros: Math.round(revenueMicros),
+    ratesAsOf: rates.asOf,
+    unconvertedCurrencies,
   };
 }
 

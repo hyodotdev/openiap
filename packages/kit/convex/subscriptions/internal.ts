@@ -1848,6 +1848,7 @@ export async function drainSubscriptionUserErasurePage(
     };
   }
 
+  const erasedUserId = job.userId;
   const now = Date.now();
   await ctx.db.patch(jobId, { status: "running", updatedAt: now });
   const [
@@ -1857,6 +1858,7 @@ export async function drainSubscriptionUserErasurePage(
     issues,
     externalCheckouts,
     externalTokens,
+    grants,
   ] = await Promise.all([
     ctx.db
       .query("subscriptions")
@@ -1894,7 +1896,14 @@ export async function drainSubscriptionUserErasurePage(
         q.eq("projectId", job.projectId).eq("userId", job.userId),
       )
       .take(USER_ERASURE_BATCH_SIZE),
+    ctx.db
+      .query("promotionalGrants")
+      .withIndex("by_project_and_user", (q) =>
+        q.eq("projectId", job.projectId).eq("userId", erasedUserId),
+      )
+      .take(USER_ERASURE_BATCH_SIZE),
   ]);
+  for (const grant of grants) await ctx.db.delete(grant._id);
   for (const checkout of externalCheckouts) {
     await ctx.db.patch(checkout._id, { userId: undefined, active: false });
   }
@@ -1948,6 +1957,7 @@ export async function drainSubscriptionUserErasurePage(
     issues.length < USER_ERASURE_BATCH_SIZE &&
     externalCheckouts.length < USER_ERASURE_BATCH_SIZE &&
     externalTokens.length < USER_ERASURE_BATCH_SIZE &&
+    grants.length < USER_ERASURE_BATCH_SIZE &&
     commerceEvents.length < USER_ERASURE_BATCH_SIZE;
 
   if (done) {

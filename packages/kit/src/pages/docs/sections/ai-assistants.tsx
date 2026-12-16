@@ -163,6 +163,11 @@ export default function AiAssistantsPage() {
           plugin&apos;s settings afterwards.
         </li>
         <li>
+          A connection approved before December 16, 2026 does not get the
+          entitlement, grant and offering tools, because its approval did not
+          name them. Disconnect and connect again to add them.
+        </li>
+        <li>
           Deleting the plugin in ChatGPT does not end the IAPKit connection;
           disconnect it under <strong>Connected apps</strong> too.
         </li>
@@ -185,6 +190,21 @@ export default function AiAssistantsPage() {
           plugin guides.
         </li>
       </ul>
+
+      <h3 id="charts-and-tables" className="mt-8 text-xl font-semibold">
+        Charts and tables in the chat
+      </h3>
+      <p>
+        Ask for revenue, a user&apos;s history, purchase issues, webhook
+        deliveries or the product catalog, and Claude and ChatGPT show the
+        answer as a chart or table under the reply. Its buttons run the same
+        tools the assistant would: open a user&apos;s timeline, re-sync a
+        purchase from the store, resend a webhook, or preview a store sync as a
+        dry run. All but the timeline need <strong>Also allow changes</strong>.
+        The view asks once more before a re-sync or resend; whether the chat
+        also asks first depends on the client. Clients that cannot show these
+        views, such as Codex and Claude Code, get the same data as text.
+      </p>
 
       <h2 className="mt-10 text-2xl font-semibold">Use the CLI</h2>
       <p>

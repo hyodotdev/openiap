@@ -36,8 +36,8 @@ const rateLimit = multiAxisRateLimitMiddleware();
 const sourceRateLimit = sourceRateLimitMiddleware();
 const USER_ID_LIMIT_MESSAGE = `userId must be ≤ ${MAX_SUBSCRIPTION_USER_ID_LENGTH} chars`;
 const MAX_USER_ERASURE_BODY_BYTES = 4 * 1024;
-const secretAdminSecurity = [{ apiKey: [] }];
-const userIdParameter = {
+export const secretAdminSecurity = [{ apiKey: [] }];
+export const userIdParameter = {
   in: "query" as const,
   name: "userId",
   required: true,
@@ -100,7 +100,7 @@ const rateLimitResponseHeaders = {
     schema: { type: "string" as const },
   },
 };
-const commonErrorResponses = {
+export const commonErrorResponses = {
   400: {
     description: "Invalid input or API key",
     content: {
@@ -401,7 +401,7 @@ subscriptions.get(
   },
 );
 
-function validateUserId(c: Context): string | Response {
+export function validateUserId(c: Context): string | Response {
   const userId = c.req.query("userId");
   if (typeof userId !== "string" || userId.trim().length === 0) {
     return invalidInput(c, "userId is required");
@@ -412,11 +412,11 @@ function validateUserId(c: Context): string | Response {
   return userId;
 }
 
-function invalidInput(c: Context, message: string): Response {
+export function invalidInput(c: Context, message: string): Response {
   return c.json({ errors: [{ code: "INVALID_INPUT", message }] }, 400);
 }
 
-function subscriptionRouteError(
+export function subscriptionRouteError(
   c: Context,
   error: unknown,
   code: string,

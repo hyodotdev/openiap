@@ -770,7 +770,7 @@ describe("subscriptionsRoutes", () => {
     });
 
     const response = await app.request(
-      "/subscriptions/revenue/key?fromDay=2026-06-01&toDay=2026-06-04&environment=sandbox&cohorts=true",
+      "/subscriptions/revenue/key?fromDay=2026-06-01&toDay=2026-06-04&environment=sandbox&cohorts=true&usdRates=true",
     );
 
     expect(response.status).toBe(200);
@@ -780,6 +780,7 @@ describe("subscriptionsRoutes", () => {
       toDay: "2026-06-04",
       environment: "Sandbox",
       includeCohorts: true,
+      includeUsdRates: true,
     });
   });
 
@@ -791,6 +792,7 @@ describe("subscriptionsRoutes", () => {
         message: "environment must be production or sandbox",
       },
       { query: "cohorts=yes", message: "cohorts must be true or false" },
+      { query: "usdRates=1", message: "usdRates must be true or false" },
     ];
 
     for (const { query, message } of cases) {

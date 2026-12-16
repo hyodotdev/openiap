@@ -129,6 +129,10 @@ describe("subscription user erasure", () => {
           eventType: "subscription.renewed",
         },
       ],
+      promotionalGrants: [
+        { _id: "promotionalGrants_private", projectId, userId },
+        { _id: "promotionalGrants_other", projectId, userId: "other-user" },
+      ],
       outboundDeliveries: [
         {
           _id: "outboundDeliveries_private",
@@ -183,6 +187,9 @@ describe("subscription user erasure", () => {
     );
     expect(db.tables.outboundDeliveries.map((row) => row._id)).toEqual([
       "outboundDeliveries_other",
+    ]);
+    expect(db.tables.promotionalGrants.map((row) => row._id)).toEqual([
+      "promotionalGrants_other",
     ]);
     expect(db.tables.subscriptionUserErasureJobs[0]).toMatchObject({
       status: "completed",
