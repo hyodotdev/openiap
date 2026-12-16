@@ -793,10 +793,12 @@ describe('useIAP lifecycle', () => {
       .mockImplementationOnce(
         () => new Promise((resolve) => (finishReconnect = resolve)),
       );
+    const onError = jest.fn();
+    const onPurchaseSuccess = jest.fn();
     let hook: Hook | undefined;
     await mount(
       <Harness
-        options={{onError: jest.fn()}}
+        options={{onError, onPurchaseSuccess}}
         onHook={(value) => (hook = value)}
       />,
     );
@@ -805,19 +807,130 @@ describe('useIAP lifecycle', () => {
     await React.act(async () => {
       reconnected = hook!.reconnect();
     });
-    // The first connect fails while the reconnect still waits, removing the shared listener.
+    // The superseded first connect fails while the reconnect still waits.
     await React.act(async () => {
       failFirst(new Error('store unavailable'));
     });
-    expect(purchaseListenerRemovals[0]).toHaveBeenCalledTimes(1);
+    expect(purchaseListenerRemovals[0]).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
 
     await React.act(async () => {
       finishReconnect(true);
       await expect(reconnected).resolves.toBe(true);
     });
 
-    expect(IAP.purchaseUpdatedListener).toHaveBeenCalledTimes(2);
+    expect(IAP.purchaseUpdatedListener).toHaveBeenCalledTimes(1);
     expect(hook!.connected).toBe(true);
+    await React.act(async () => {
+      await purchaseHandler!(purchase());
+    });
+    expect(onPurchaseSuccess).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the newest of two overlapping reconnects own the state', async () => {
+    const onError = jest.fn();
+    let hook: Hook | undefined;
+    await mount(
+      <Harness options={{onError}} onHook={(value) => (hook = value)} />,
+    );
+    let failFirst: (error: Error) => void = () => {};
+    jest
+      .mocked(ExpoIapModule.initConnection)
+      .mockImplementationOnce(
+        () => new Promise((_, reject) => (failFirst = reject)),
+      )
+      .mockResolvedValueOnce(true);
+
+    let first: Promise<boolean> | undefined;
+    await React.act(async () => {
+      first = hook!.reconnect();
+      await expect(hook!.reconnect()).resolves.toBe(true);
+    });
+    await React.act(async () => {
+      failFirst(new Error('store unavailable'));
+      await expect(first).resolves.toBe(false);
+    });
+
+    expect(hook!.connected).toBe(true);
+    expect(onError).not.toHaveBeenCalled();
+    expect(purchaseListenerRemovals[0]).not.toHaveBeenCalled();
+  });
+
+  it('applies a newer reconnect that returns false over an older success', async () => {
+    let hook: Hook | undefined;
+    await mount(
+      <Harness
+        options={{onError: jest.fn()}}
+        onHook={(value) => (hook = value)}
+      />,
+    );
+    let finishFirst: (connected: boolean) => void = () => {};
+    jest
+      .mocked(ExpoIapModule.initConnection)
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (finishFirst = resolve)),
+      )
+      .mockResolvedValueOnce(false);
+
+    let first: Promise<boolean> | undefined;
+    await React.act(async () => {
+      first = hook!.reconnect();
+      await expect(hook!.reconnect()).resolves.toBe(false);
+    });
+    await React.act(async () => {
+      finishFirst(true);
+      await expect(first).resolves.toBe(false);
+    });
+
+    expect(hook!.connected).toBe(false);
+    expect(purchaseListenerRemovals[0]).toHaveBeenCalledTimes(1);
+    expect(IAP.purchaseUpdatedListener).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a reconnect that settles after unmount', async () => {
+    let hook: Hook | undefined;
+    const root = await mount(<Harness onHook={(value) => (hook = value)} />);
+    let finish: (connected: boolean) => void = () => {};
+    jest
+      .mocked(ExpoIapModule.initConnection)
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (finish = resolve)),
+      );
+
+    let reconnected: Promise<boolean> | undefined;
+    await React.act(async () => {
+      reconnected = hook!.reconnect();
+    });
+    await unmount(root);
+    const registrations = jest.mocked(IAP.purchaseUpdatedListener).mock.calls
+      .length;
+
+    finish(true);
+    await expect(reconnected).resolves.toBe(false);
+    expect(IAP.purchaseUpdatedListener).toHaveBeenCalledTimes(registrations);
+  });
+
+  it('keeps the shared connection when a reconnect overlaps the first connect', async () => {
+    let finishFirst: (connected: boolean) => void = () => {};
+    jest
+      .mocked(ExpoIapModule.initConnection)
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (finishFirst = resolve)),
+      );
+    let hook: Hook | undefined;
+    const root = await mount(<Harness onHook={(value) => (hook = value)} />);
+
+    await React.act(async () => {
+      await expect(hook!.reconnect()).resolves.toBe(true);
+    });
+    await React.act(async () => {
+      finishFirst(true);
+    });
+
+    expect(hook!.connected).toBe(true);
+    expect(ExpoIapModule.endConnection).not.toHaveBeenCalled();
+    await unmount(root);
+    expect(ExpoIapModule.endConnection).toHaveBeenCalledTimes(1);
   });
 
   it('drops the listeners it restored when a reconnect returns false', async () => {

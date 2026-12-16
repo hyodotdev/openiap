@@ -1079,6 +1079,13 @@ function Releases() {
               ).
             </li>
             <li>
+              <strong>expo-iap 6.7.4</strong>: <code>useIAP</code>&apos;s{' '}
+              <code>reconnect</code> registers the purchase listeners before it
+              connects, and when connection attempts overlap the newest one
+              decides <code>connected</code> and the listeners, so an older
+              failure no longer removes a listener a newer attempt relies on.
+            </li>
+            <li>
               <strong>kmp-iap 4.5.3</strong>: <code>purchaseErrorListener</code>{' '}
               keeps every field of the native error. On iOS it had dropped{' '}
               <code>productIds</code>, <code>productType</code>,{' '}
