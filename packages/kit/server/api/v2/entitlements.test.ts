@@ -162,4 +162,48 @@ describe("v2 entitlement routes", () => {
       userId: "u1",
     });
   });
+
+  it("answers each route's success, parse and failure paths", async () => {
+    const raw = (method: string, path: string, body: string) =>
+      app().request(path, {
+        method,
+        headers: { ...SECRET, "content-type": "application/json" },
+        body,
+      });
+    expect((await raw("PUT", "/entitlements/pro", "{nope")).status).toBe(400);
+    expect(
+      (await raw("PUT", "/entitlements/pro", "x".repeat(200 * 1024))).status,
+    ).toBe(413);
+    expect(
+      (await send("GET", `/entitlements/grants?userId=u1&cursor=`)).status,
+    ).toBe(400);
+
+    mocks.query.mockResolvedValueOnce({ entitlements: [] });
+    expect((await send("GET", "/entitlements")).status).toBe(200);
+    mocks.mutation.mockResolvedValueOnce({ id: "g1", active: false });
+    expect((await send("DELETE", "/entitlements/grants/g1")).status).toBe(200);
+    mocks.mutation.mockResolvedValueOnce({ removed: true });
+    expect(await (await send("DELETE", "/entitlements/pro")).json()).toEqual({
+      removed: true,
+    });
+
+    // An unexpected failure is a 500 with the route's own code.
+    mocks.query.mockRejectedValue(new Error("boom"));
+    mocks.mutation.mockRejectedValue(new Error("boom"));
+    const failures = await Promise.all([
+      send("GET", "/entitlements"),
+      send("GET", "/entitlements/grants?userId=u1"),
+      send("PUT", "/entitlements/pro", { productIds: ["p"] }),
+      send("DELETE", "/entitlements/pro"),
+      send("DELETE", "/entitlements/grants/g1"),
+      send("POST", "/entitlements/grants", {
+        userId: "u1",
+        entitlement: "pro",
+        expiresAt: 2_000_000_000_000,
+      }),
+    ]);
+    expect(failures.map((response) => response.status)).toEqual([
+      500, 500, 500, 500, 500, 500,
+    ]);
+  });
 });

@@ -98,4 +98,35 @@ describe("offering routes", () => {
       (await request("DELETE", "/v2/offerings/default", SECRET)).status,
     ).toBe(404);
   });
+
+  it("answers each field error, success and failure path", async () => {
+    for (const body of [
+      { packages: ["monthly"] },
+      { packages: [{ identifier: "m" }], description: 1 },
+      { packages: [{ identifier: "m" }], current: "yes" },
+    ]) {
+      expect(
+        (await request("PUT", "/v2/offerings/default", SECRET, body)).status,
+      ).toBe(400);
+    }
+    mocks.mutation.mockResolvedValueOnce({ removed: true });
+    expect(
+      (await request("DELETE", "/v2/offerings/default", SECRET)).status,
+    ).toBe(200);
+    mocks.query.mockRejectedValue(new Error("boom"));
+    mocks.mutation.mockRejectedValue(new Error("boom"));
+    expect((await request("GET", "/v1/offerings", PUBLISHABLE)).status).toBe(
+      500,
+    );
+    expect(
+      (
+        await request("PUT", "/v2/offerings/default", SECRET, {
+          packages: [{ identifier: "m", ios: "p" }],
+        })
+      ).status,
+    ).toBe(500);
+    expect(
+      (await request("DELETE", "/v2/offerings/default", SECRET)).status,
+    ).toBe(500);
+  });
 });
