@@ -3857,7 +3857,8 @@ function checkBillingChoiceFieldBindings() {
     ],
     [
       "libraries/react-native-iap/src/index.ts",
-      ["subResponseCodeAndroid: error.subResponseCodeAndroid"],
+      // The native event is spread whole, so subResponseCodeAndroid comes along.
+      ["purchaseErrorFromEvent({\n      ...error,"],
     ],
     [
       GENERATED_SYNC_MANIFEST.errorMapping.source,

@@ -120,8 +120,13 @@ class ProviderErrorPropagationTest {
         }
     }
 
-    /** Runs initConnection against [init] and returns the code and message of its one rejection. */
-    private fun rejectedInit(init: MutationInitConnectionHandler): Pair<String?, String?> {
+    private data class Rejection(val code: String?, val message: String?, val ready: Boolean)
+
+    /**
+     * Runs initConnection against [init] on a module that was connected and returns its one
+     * rejection, with whether the module still counts itself connected afterwards.
+     */
+    private fun rejectedInit(init: MutationInitConnectionHandler): Rejection {
         val provider =
             Proxy.newProxyInstance(OpenIapProtocol::class.java.classLoader, arrayOf(OpenIapProtocol::class.java)) { _, method, _ ->
                 when (method.name) {
@@ -134,6 +139,11 @@ class ProviderErrorPropagationTest {
             .getDeclaredField("openIapLazy")
             .apply { isAccessible = true }
             .set(module, lazy { provider })
+        val ready = module.javaClass
+            .getDeclaredField("connectionReady")
+            .apply { isAccessible = true }
+            .get(module) as java.util.concurrent.atomic.AtomicBoolean
+        ready.set(true)
         val rejections = mutableListOf<Pair<String?, String?>>()
         val promise =
             object : Promise {
@@ -150,7 +160,8 @@ class ProviderErrorPropagationTest {
                 }
             }
         invoke(module, "initConnection", arrayOf(null), promise)
-        return rejections.single()
+        val (code, message) = rejections.single()
+        return Rejection(code, message, ready.get())
     }
 
     @Test
@@ -159,6 +170,26 @@ class ProviderErrorPropagationTest {
         val (code, message) = rejectedInit { throw error }
         assertEquals(error.code, code)
         assertEquals(error.message, envelope(message).getString("message"))
+    }
+
+    @Test
+    fun `initConnection rejects a Play setup failure with its own code`() {
+        val error = OpenIapError.BillingUnavailable("Billing service unavailable on device.")
+        val (code, message, ready) = rejectedInit { throw error }
+        assertEquals(OpenIapError.BillingUnavailable.CODE, code)
+        assertEquals(OpenIapError.BillingUnavailable.CODE, envelope(message).getString("code"))
+        assertEquals(error.debugMessage, envelope(message).getString("debugMessage"))
+        // The gate stays open, so a purchase error from another hook's call still reaches JS.
+        assertEquals(true, ready)
+    }
+
+    @Test
+    fun `initConnection keeps the live connection when a rebuild is refused`() {
+        val (code, _, ready) = rejectedInit {
+            throw OpenIapError.DeveloperError("initConnection cannot change the billing program")
+        }
+        assertEquals(OpenIapError.DeveloperError.CODE, code)
+        assertEquals(true, ready)
     }
 
     @Test

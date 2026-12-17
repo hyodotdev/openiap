@@ -20,7 +20,10 @@ const mockIap: any = {
   finishTransaction: jest.fn(async () => true),
   addPurchaseUpdatedListener: jest.fn(),
   removePurchaseUpdatedListener: jest.fn(),
-  addPurchaseErrorListener: jest.fn(),
+  // Keeps the native handler across clearAllMocks; index attaches it once per module.
+  addPurchaseErrorListener: jest.fn((handler: unknown) => {
+    mockIap.purchaseErrorHandler = handler;
+  }),
   removePurchaseErrorListener: jest.fn(),
   addPromotedProductListenerIOS: jest.fn(),
   removePromotedProductListenerIOS: jest.fn(),
@@ -1360,6 +1363,38 @@ describe('hooks/useIAP (renderer)', () => {
         holder.current?.(developerError);
       });
       expect(onPurchaseError).toHaveBeenCalledWith(developerError);
+    });
+
+    it('hands onPurchaseError the same Error the native event becomes', async () => {
+      // The real listener this time, so the native event goes through index.
+      jest.mocked(IAP.purchaseErrorListener).mockRestore();
+      const onPurchaseError = jest.fn();
+      const Harness = () => {
+        useIAP({onPurchaseError});
+        return null;
+      };
+
+      await act(async () => {
+        TestRenderer.create(React.createElement(Harness));
+      });
+      await act(async () => {});
+
+      act(() => {
+        mockIap.purchaseErrorHandler({
+          code: 'item-unavailable',
+          message: 'gone',
+          productId: 'premium',
+        });
+      });
+
+      const delivered = onPurchaseError.mock.calls[0][0];
+      expect(delivered).toBeInstanceOf(Error);
+      expect(delivered.stack).toEqual(expect.any(String));
+      expect(delivered).toMatchObject({
+        code: IAP.ErrorCode.ItemUnavailable,
+        message: 'gone',
+        productId: 'premium',
+      });
     });
   });
 

@@ -45,7 +45,11 @@ import {
   validateNitroPurchase,
 } from './utils/type-bridge';
 import {convertAndroidPurchasesOrThrow} from './utils/available-purchases';
-import {createPurchaseError} from './utils/errorMapping';
+import {
+  createPurchaseError,
+  purchaseErrorFromEvent,
+  type PurchaseErrorProps,
+} from './utils/errorMapping';
 
 export * from './types';
 export * from './utils/error';
@@ -289,11 +293,14 @@ export const purchaseUpdatedListener = (
 export const purchaseErrorListener = (
   listener: (error: PurchaseError) => void,
 ): EventSubscription => {
-  const nativeListener = (error: {code?: string; message?: string}) => {
-    listener({
-      code: (error.code ?? 'service-error') as PurchaseError['code'],
-      message: error.message ?? 'Amazon Vega purchase failed',
-    });
+  const nativeListener = (error: PurchaseErrorProps) => {
+    listener(
+      purchaseErrorFromEvent({
+        ...error,
+        code: error.code ?? ErrorCode.ServiceError,
+        message: error.message ?? 'Amazon Vega purchase failed',
+      }),
+    );
   };
 
   getModule().addPurchaseErrorListener(nativeListener);

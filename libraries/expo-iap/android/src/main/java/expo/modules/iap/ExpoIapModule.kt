@@ -166,6 +166,14 @@ class ExpoIapModule : Module() {
 
                 scope.launch {
                     connectionMutex.withLock {
+                        // A config that fails to parse never reaches the store, so a live connection stays ready.
+                        val parsedConfig = try {
+                            config?.let { InitConnectionConfig.fromJson(it) }
+                        } catch (e: Exception) {
+                            ExpoIapLog.failure("initConnection", e)
+                            ExpoIapHelper.rejectWithErrorEnvelope(promise, e, OpenIapError.InitConnection.CODE)
+                            return@withLock
+                        }
                         try {
                             // Set the Activity before initConnection: the Horizon SDK needs it to
                             // initialize OVRPlatform with the proper returnComponent.
@@ -195,15 +203,9 @@ class ExpoIapModule : Module() {
                                     )
                             }
 
-                            // Parse config from Map to InitConnectionConfig
-                            val parsedConfig = config?.let { InitConnectionConfig.fromJson(it) }
                             val ok = openIap.initConnection.invoke(parsedConfig)
 
-                            if (!ok) {
-                                // Clear any buffered events from a failed init
-                                pendingEvents.clear()
-                                throw OpenIapError.InitConnection.forProvider(context)
-                            }
+                            if (!ok) throw OpenIapError.InitConnection.forProvider(context)
 
                             // Mark ready then flush any buffered events
                             connectionReady.set(true)
@@ -217,6 +219,8 @@ class ExpoIapModule : Module() {
                             ExpoIapLog.result("initConnection", true)
                             promise.resolve(true)
                         } catch (e: Exception) {
+                            // Keep the event gate as it was, so errors from calls made after a failed rebuild still reach JS.
+                            pendingEvents.clear()
                             ExpoIapLog.failure("initConnection", e)
                             ExpoIapHelper.rejectWithErrorEnvelope(promise, e, OpenIapError.InitConnection.CODE)
                         }

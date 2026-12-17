@@ -63,7 +63,7 @@ import type {
 import {ErrorCode, resolveStoreId} from './types';
 import {
   createPurchaseError,
-  normalizeErrorCodeFromNative,
+  purchaseErrorFromEvent,
   type PurchaseError,
 } from './utils/errorMapping';
 import {
@@ -343,9 +343,8 @@ export const purchaseUpdatedListener = (
 export const purchaseErrorListener = (
   listener: (error: PurchaseError) => void,
 ) => {
-  // Native events may carry codes outside ErrorCode; deliver canonical codes.
   const wrappedListener = (error: PurchaseError) => {
-    listener({...error, code: normalizeErrorCodeFromNative(error.code)});
+    listener(purchaseErrorFromEvent(error));
   };
   const emitterSubscription = emitter.addListener(
     OpenIapEvent.PurchaseError,

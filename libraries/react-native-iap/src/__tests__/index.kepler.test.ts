@@ -388,11 +388,27 @@ describe('Amazon Vega public API', () => {
     const nativeListener = vegaModule.addPurchaseErrorListener.mock.calls[0][0];
 
     nativeListener({});
+    nativeListener({
+      code: 'item-unavailable',
+      message: 'gone',
+      productId: 'premium',
+      debugMessage: 'not in catalog',
+    });
     subscription.remove();
 
-    expect(listener).toHaveBeenCalledWith({
+    const [[fallback], [full]] = listener.mock.calls;
+    expect(fallback).toBeInstanceOf(Error);
+    expect(fallback.stack).toEqual(expect.any(String));
+    expect(fallback).toMatchObject({
       code: 'service-error',
       message: 'Amazon Vega purchase failed',
+    });
+    expect(full).toBeInstanceOf(Error);
+    expect(full).toMatchObject({
+      code: 'item-unavailable',
+      message: 'gone',
+      productId: 'premium',
+      debugMessage: 'not in catalog',
     });
     expect(vegaModule.removePurchaseErrorListener).toHaveBeenCalledWith(
       nativeListener,

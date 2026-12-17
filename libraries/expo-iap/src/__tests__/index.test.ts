@@ -590,7 +590,15 @@ describe('Public API (index.ts)', () => {
         subResponseCodeAndroid: 'user-ineligible',
       };
       passed(err);
-      expect(fn).toHaveBeenCalledWith(err);
+      const delivered = fn.mock.calls[0][0];
+      // A real Error, as the listener's type declares, with every field kept.
+      expect(delivered).toBeInstanceOf(Error);
+      expect(delivered.stack).toEqual(expect.any(String));
+      expect(delivered).toMatchObject(err);
+      expect(delivered.name).toBe('[expo-iap]: PurchaseError');
+      // The message survives spreads and JSON, as the plain event's did.
+      expect({...delivered}.message).toBe('m');
+      expect(JSON.parse(JSON.stringify(delivered)).message).toBe('m');
     });
 
     it('delivers canonical codes for native purchase-error events', () => {
@@ -601,14 +609,12 @@ describe('Public API (index.ts)', () => {
       passed({code: 'developer-billing-error', message: 'emit failed'});
       passed({code: 'E_USER_CANCELED', message: 'legacy cancel'});
 
-      expect(fn).toHaveBeenNthCalledWith(1, {
-        code: ErrorCode.Unknown,
-        message: 'emit failed',
-      });
-      expect(fn).toHaveBeenNthCalledWith(2, {
-        code: ErrorCode.UserCancelled,
-        message: 'legacy cancel',
-      });
+      expect(
+        fn.mock.calls.map(([error]) => [error.code, error.message]),
+      ).toEqual([
+        [ErrorCode.Unknown, 'emit failed'],
+        [ErrorCode.UserCancelled, 'legacy cancel'],
+      ]);
     });
 
     it('promotedProductListenerIOS warns on non‑iOS, adds on iOS', () => {

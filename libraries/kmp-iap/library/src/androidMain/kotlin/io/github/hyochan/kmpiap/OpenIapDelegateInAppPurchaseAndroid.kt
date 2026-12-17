@@ -167,16 +167,27 @@ internal class OpenIapDelegateInAppPurchaseAndroid(
             withMappedOpenIapError {
                 val openModule = ensureModuleLocked()
                 openModule.setActivity(currentActivity)
-                // A refused change throws, so the live connection and its program stay as they were.
-                openModule.initConnection(config?.toOpenIap()).also { connected ->
-                    isConnected = connected
-                    // Recorded even when the connect fails; openiap-google retries with it.
-                    if (config != null) {
-                        enabledBillingProgram = config.enableBillingProgramAndroid
-                            ?.takeIf { it != BillingProgramAndroid.Unspecified }
-                    }
+                val connected = try {
+                    openModule.initConnection(config?.toOpenIap())
+                } catch (error: AndroidOpenIapError) {
+                    // A refused change keeps the live connection and its program.
+                    if (error is AndroidOpenIapError.DeveloperError) throw error
+                    // A failed setup, such as Play's billing-unavailable, leaves no client.
+                    recordConnection(false, config)
+                    throw error
                 }
+                recordConnection(connected, config)
+                connected
             }
+        }
+    }
+
+    private fun recordConnection(connected: Boolean, config: InitConnectionConfig?) {
+        isConnected = connected
+        // Recorded even when the connect fails; openiap-google retries with it.
+        if (config != null) {
+            enabledBillingProgram = config.enableBillingProgramAndroid
+                ?.takeIf { it != BillingProgramAndroid.Unspecified }
         }
     }
 
@@ -667,7 +678,7 @@ internal class OpenIapDelegateInAppPurchaseAndroid(
             throw error
         } catch (error: AndroidOpenIapError) {
             // Keeps the cause openiap-google puts in debugMessage.
-            failWith(error.toKmpPurchaseError().copy(code = ErrorCode.PurchaseVerificationFailed))
+            failWith(error.toKmpPurchaseError(code = ErrorCode.PurchaseVerificationFailed))
         } catch (error: Exception) {
             failWith(
                 PurchaseError(
@@ -692,12 +703,13 @@ internal class OpenIapDelegateInAppPurchaseAndroid(
         failWith(PurchaseError(code = ErrorCode.FeatureNotSupported, message = message))
 }
 
-internal fun AndroidOpenIapError.toKmpPurchaseError(): PurchaseError {
+internal fun AndroidOpenIapError.toKmpPurchaseError(code: ErrorCode? = null): PurchaseError {
     // Preserve native product IDs and request diagnostics. The specific cause in debugMessage beats a
     // code's fixed text, but not a message openiap-google already built around it.
+    // A replacement code goes through the JSON too: copy() would drop subResponseCodeAndroid.
     val payload = toJSON() + mapOf(
         "message" to (debugMessage?.takeIf { it.isNotBlank() && it !in message } ?: message),
-    )
+    ) + (code?.let { mapOf("code" to it.toJson()) } ?: emptyMap())
     return PurchaseError.fromJson(payload)
 }
 

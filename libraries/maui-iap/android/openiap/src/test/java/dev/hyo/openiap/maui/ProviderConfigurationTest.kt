@@ -5,6 +5,8 @@ import android.os.Bundle
 import android.os.Looper
 import com.google.gson.JsonParser
 import dev.hyo.openiap.MutationFinishTransactionHandler
+import dev.hyo.openiap.MutationInitConnectionHandler
+import dev.hyo.openiap.OpenIapError
 import dev.hyo.openiap.OpenIapProtocol
 import dev.hyo.openiap.OpenIapProvider
 import dev.hyo.openiap.OpenIapProviderFactory
@@ -71,6 +73,14 @@ class ProviderConfigurationTest {
         errors.forEach { assertEquals("developer-error", JsonParser.parseString(it).asJsonObject["code"].asString) }
     }
 
+    @Test fun `a failed store setup keeps its own code`() {
+        val context = contextWith(providerMetaData(BillingUnavailableStoreFactory::class.java))
+        var error: String? = null
+        OpenIapMauiModule(context).initConnection(null) { _, errorJson -> error = errorJson }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("billing-unavailable", JsonParser.parseString(error).asJsonObject["code"].asString)
+    }
+
     @Test fun `a store failure keeps its own code`() {
         val context = contextWith(providerMetaData(ThrowingStoreFactory::class.java))
         var error: String? = null
@@ -107,6 +117,19 @@ class FinishingStoreFactory : OpenIapProviderFactory {
 }
 
 /** A provider whose product query fails inside the store, not in the caller's input. */
+class BillingUnavailableStoreFactory : OpenIapProviderFactory {
+    override val storeId = "test_billing_unavailable_store"
+    override val coreVersion get() = OpenIapProvider.coreVersion
+    override val clientProtocolVersion = io.github.hyochan.openiap.core.BuildConfig.CLIENT_PROTOCOL_VERSION
+
+    override fun create(context: Context): OpenIapProtocol {
+        val init: MutationInitConnectionHandler = { throw OpenIapError.BillingUnavailable("no account") }
+        return Proxy.newProxyInstance(OpenIapProtocol::class.java.classLoader, arrayOf(OpenIapProtocol::class.java)) { _, method, _ ->
+            if (method.name == "getInitConnection") init else null
+        } as OpenIapProtocol
+    }
+}
+
 class ThrowingStoreFactory : OpenIapProviderFactory {
     override val storeId = "test_throwing_store"
     override val coreVersion get() = OpenIapProvider.coreVersion

@@ -202,6 +202,24 @@ const IAPKIT_CATALOG_FILE_RELEASES: readonly ReleaseMetadata[] = [
   { name: '@hyodotdev/openiap', version: '0.6.0', tag: 'openiap-0.6.0' },
 ];
 
+const ANDROID_SETUP_ERROR_RELEASES: readonly ReleaseMetadata[] = [
+  { name: 'openiap-google', version: '4.4.2', tag: 'google-4.4.2' },
+  {
+    name: 'react-native-iap',
+    version: '17.6.3',
+    tag: 'react-native-iap-17.6.3',
+  },
+  { name: 'expo-iap', version: '6.7.4', tag: 'expo-iap-6.7.4' },
+  {
+    name: 'flutter_inapp_purchase',
+    version: '11.7.2',
+    tag: 'flutter-iap-11.7.2',
+  },
+  { name: 'godot-iap', version: '4.6.3', tag: 'godot-iap-4.6.3' },
+  { name: 'kmp-iap', version: '4.5.3', tag: 'kmp-iap-4.5.3' },
+  { name: 'OpenIap.Maui', version: '3.5.3', tag: 'maui-iap-3.5.3' },
+];
+
 const EXPO_PURCHASE_SETTLE_RELEASES: readonly ReleaseMetadata[] = [
   { name: 'expo-iap', version: '6.7.3', tag: 'expo-iap-6.7.3' },
 ];
@@ -1157,6 +1175,107 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
           <ul>
             {IAPKIT_ENTITLEMENTS_CLI_RELEASES.map((release) => (
+              <li key={release.tag}>
+                <a
+                  href={`https://github.com/hyodotdev/openiap/releases/tag/${release.tag}`}
+                >
+                  {getReleaseLabel(release)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ),
+    },
+    {
+      id: 'android-setup-error-2026-12-15',
+      date: new Date('2026-12-15'),
+      element: (
+        <div key="android-setup-error-2026-12-15" style={noteCardStyle}>
+          {ANDROID_SETUP_ERROR_RELEASES.map((release) => (
+            <span key={release.tag} id={release.tag} aria-hidden="true" />
+          ))}
+          <AnchorLink id="android-setup-error-2026-12-15" level="h4">
+            December 15, 2026 - Android initConnection reports why Play Billing
+            setup failed
+          </AnchorLink>
+          <p>
+            When Play Billing or Horizon setup fails,{' '}
+            <code>initConnection</code> now rejects with the error for the
+            store&apos;s response code, such as <code>billing-unavailable</code>{' '}
+            on a device without a Google account, instead of a generic{' '}
+            <code>init-connection</code> or <code>false</code> (
+            <a href="https://github.com/hyodotdev/openiap/issues/665">#665</a>
+            ).
+          </p>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Native packages</h5>
+          <ul>
+            <li>
+              <strong>openiap-google 4.4.2</strong>: <code>initConnection</code>{' '}
+              throws the mapped <code>OpenIapError</code> when setup finishes
+              with a failure code, and <code>OpenIapStore.isConnected</code>{' '}
+              turns <code>false</code>. <code>DEVELOPER_ERROR</code> still
+              returns <code>false</code>, since a thrown{' '}
+              <code>developer-error</code> means a refused rebuild.
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Framework libraries</h5>
+          <ul>
+            <li>
+              <strong>
+                react-native-iap 17.6.3, expo-iap 6.7.4, flutter_inapp_purchase
+                11.7.2 and kmp-iap 4.5.3
+              </strong>
+              : <code>initConnection</code> rejects with that code and the
+              library reports itself disconnected.
+            </li>
+            <li>
+              <strong>OpenIap.Maui 3.5.3</strong>:{' '}
+              <code>InitConnectionAsync</code> fails with that code.
+            </li>
+            <li>
+              <strong>react-native-iap 17.6.3 and expo-iap 6.7.4</strong>,
+              Amazon Vega builds included: <code>purchaseErrorListener</code>{' '}
+              and <code>useIAP</code>&apos;s <code>onPurchaseError</code>{' '}
+              receive a real <code>Error</code> with every event field, so error
+              reporters such as Sentry accept it (
+              <a href="https://github.com/hyodotdev/openiap/issues/667">#667</a>
+              ).
+            </li>
+            <li>
+              <strong>expo-iap 6.7.4</strong>: <code>useIAP</code>&apos;s{' '}
+              <code>reconnect</code> registers the purchase listeners before it
+              connects, and when connection attempts overlap the newest one
+              decides <code>connected</code> and the listeners, so an older
+              failure no longer removes a listener a newer attempt relies on.
+            </li>
+            <li>
+              <strong>kmp-iap 4.5.3</strong>: <code>purchaseErrorListener</code>{' '}
+              keeps every field of the native error. On iOS it had dropped{' '}
+              <code>productIds</code>, <code>productType</code>,{' '}
+              <code>isEmptyProductList</code> and <code>responseCode</code>; on
+              Android a failed store verification dropped{' '}
+              <code>subResponseCodeAndroid</code>.
+            </li>
+            <li>
+              <strong>godot-iap 4.6.3</strong>: <code>init_connection</code>{' '}
+              still returns <code>false</code>; the code reaches{' '}
+              <code>purchase_error</code> with <code>method</code> set to{' '}
+              <code>initConnection</code>.
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Integration notes</h5>
+          <ul>
+            <li>
+              Native Kotlin, kmp-iap and OpenIap.Maui callers that checked for{' '}
+              <code>false</code> catch the error instead. Treat{' '}
+              <code>billing-unavailable</code> as a device without billing, not
+              a store outage.
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
+          <ul>
+            {ANDROID_SETUP_ERROR_RELEASES.map((release) => (
               <li key={release.tag}>
                 <a
                   href={`https://github.com/hyodotdev/openiap/releases/tag/${release.tag}`}

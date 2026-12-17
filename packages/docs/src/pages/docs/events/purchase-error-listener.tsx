@@ -245,7 +245,10 @@ subscription.Dispose();`}</CodeBlock>
       <p>
         The error event delivers a <Link to="/docs/errors">PurchaseError</Link>{' '}
         object with error details. See{' '}
-        <Link to="/docs/errors">Error Codes</Link> for complete reference.
+        <Link to="/docs/errors">Error Codes</Link> for complete reference. In
+        react-native-iap and expo-iap, Amazon Vega included, it is a real{' '}
+        <code>Error</code> with a stack, so error reporters such as Sentry
+        accept it as is.
       </p>
 
       <h3>Error Handling Strategy</h3>

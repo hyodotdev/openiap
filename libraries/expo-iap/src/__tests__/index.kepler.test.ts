@@ -248,8 +248,22 @@ describe('Amazon Vega public API', () => {
     expect(purchaseSub).toBe(subscription);
     expect(errorSub).toBe(subscription);
     purchaseHandler?.({productId: 'premium'});
-    errorHandler?.({code: 'network-error'});
-    expect(listener).toHaveBeenCalledTimes(2);
+    errorHandler?.({code: 'network-error', productId: 'premium'});
+    errorHandler?.({});
+    expect(listener).toHaveBeenCalledTimes(3);
+    const [, [error], [fallback]] = listener.mock.calls;
+    expect(error).toBeInstanceOf(Error);
+    expect(error.stack).toEqual(expect.any(String));
+    expect(error).toMatchObject({
+      code: 'network-error',
+      message: 'Amazon Vega purchase failed',
+      productId: 'premium',
+    });
+    expect(fallback).toBeInstanceOf(Error);
+    expect(fallback).toMatchObject({
+      code: 'service-error',
+      message: 'Amazon Vega purchase failed',
+    });
 
     await expect(Kepler.initConnection()).resolves.toBe(true);
     await expect(Kepler.endConnection()).resolves.toBe(true);

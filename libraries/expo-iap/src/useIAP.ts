@@ -239,6 +239,7 @@ export function useIAP(options?: UseIAPOptions): UseIap {
   const isMountedRef = useRef<boolean>(false);
   const initializationGenerationRef = useRef(0);
   const startedInitializationGenerationRef = useRef(0);
+  const connectAttemptRef = useRef(0);
   const availablePurchasesReads = useRef<ReadOrder>({started: 0, published: 0});
   const activeSubscriptionsReads = useRef<ReadOrder>({
     started: 0,
@@ -774,6 +775,49 @@ export function useIAP(options?: UseIAPOptions): UseIap {
     subscriptionsRef.current = {};
   }, []);
 
+  // One connect path for mount and reconnect; the newest attempt owns the outcome.
+  const connect = useCallback(async (): Promise<boolean> => {
+    // Unmount cleanup has already run; listeners registered now would never be removed.
+    if (!isMountedRef.current) return false;
+    const attempt = ++connectAttemptRef.current;
+    const isCurrent = () =>
+      isMountedRef.current && connectAttemptRef.current === attempt;
+
+    // Register listeners before initConnection; events can fire as soon as it connects.
+    registerListeners();
+
+    try {
+      const result = await initConnection(buildConnectionConfig());
+      if (!isCurrent()) return false;
+      setConnected(result);
+      if (!result) {
+        ExpoIapConsole.warn(
+          '[useIAP] Connection failed, cleaning up listeners...',
+        );
+        removePurchaseListeners();
+      }
+      return result;
+    } catch (error) {
+      if (!isCurrent()) return false;
+      // A refused rebuild keeps the live connection; any other failure, such as
+      // Play's billing-unavailable, leaves no client.
+      if (isRefusedRebuild(error)) {
+        setConnected(true);
+      } else {
+        ExpoIapConsole.error('[useIAP] initConnection failed:', error);
+        removePurchaseListeners();
+        setConnected(false);
+      }
+      invokeOnError(error);
+      return false;
+    }
+  }, [
+    buildConnectionConfig,
+    registerListeners,
+    removePurchaseListeners,
+    invokeOnError,
+  ]);
+
   const initIapWithSubscriptions = useCallback(
     async (generation: number): Promise<void> => {
       if (
@@ -783,76 +827,12 @@ export function useIAP(options?: UseIAPOptions): UseIap {
         return;
       }
       startedInitializationGenerationRef.current = generation;
+      // Released by the effect cleanup.
       connectionOwnerCount += 1;
-
-      // Register listeners before initConnection; events can fire as soon as it connects.
-      registerListeners();
-
-      const config = buildConnectionConfig();
-
-      try {
-        const result = await initConnection(config);
-        if (
-          !isMountedRef.current ||
-          initializationGenerationRef.current !== generation
-        ) {
-          if (startedInitializationGenerationRef.current === generation) {
-            startedInitializationGenerationRef.current = 0;
-            releaseConnection();
-          }
-          return;
-        }
-        setConnected(result);
-        if (!result) {
-          ExpoIapConsole.warn(
-            '[useIAP] Connection failed, cleaning up listeners...',
-          );
-          removePurchaseListeners();
-        }
-      } catch (error) {
-        if (
-          !isMountedRef.current ||
-          initializationGenerationRef.current !== generation
-        ) {
-          return;
-        }
-        invokeOnError(error);
-        if (isRefusedRebuild(error)) {
-          setConnected(true);
-          return;
-        }
-        ExpoIapConsole.error('initConnection failed:', error);
-        removePurchaseListeners();
-      }
+      await connect();
     },
-    [
-      buildConnectionConfig,
-      registerListeners,
-      removePurchaseListeners,
-      invokeOnError,
-    ],
+    [connect],
   );
-
-  const reconnect = useCallback(async (): Promise<boolean> => {
-    const config = buildConnectionConfig();
-
-    try {
-      const result = await initConnection(config);
-      setConnected(result);
-
-      if (result) {
-        registerListeners();
-      }
-
-      return result;
-    } catch (error) {
-      if (!isRefusedRebuild(error)) {
-        ExpoIapConsole.error('[useIAP] reconnect failed:', error);
-      }
-      invokeOnError(error);
-      return false;
-    }
-  }, [buildConnectionConfig, registerListeners, invokeOnError]);
 
   const purchaseFlow = options?.purchaseFlow;
   useEffect(
@@ -913,7 +893,7 @@ export function useIAP(options?: UseIAPOptions): UseIap {
     getPromotedProductIOS,
     getActiveSubscriptions: getActiveSubscriptionsInternal,
     hasActiveSubscriptions: hasActiveSubscriptionsInternal,
-    reconnect,
+    reconnect: connect,
     getBillingChoiceInfoAndroid,
     isBillingProgramAvailableAndroid,
     createBillingProgramReportingDetailsAndroid,

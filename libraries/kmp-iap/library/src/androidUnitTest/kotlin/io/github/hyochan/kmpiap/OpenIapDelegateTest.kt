@@ -495,6 +495,39 @@ class OpenIapDelegateTest {
     }
 
     @Test
+    fun `a failed Play setup throws its own code and leaves the delegate disconnected`() = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        try {
+            var calls = 0
+            val init: MutationInitConnectionHandler = {
+                calls++
+                if (calls > 1) throw OpenIapError.BillingUnavailable("Billing service unavailable on device.")
+                true
+            }
+            val module = fakeModule { method, _ ->
+                when (method) {
+                    "setActivity" -> null
+                    "getInitConnection" -> init
+                    else -> error("Unexpected call: $method")
+                }
+            }
+            val play = delegateFor(Store.PLAY_STORE, module, context = ContextWrapper(null))
+            val externalPayments = InitConnectionConfig(enableBillingProgramAndroid = BillingProgramAndroid.ExternalPayments)
+            assertTrue(play.initConnection(null))
+
+            val failed = assertFailsWith<PurchaseException> { play.initConnection(externalPayments) }
+
+            assertEquals(ErrorCode.BillingUnavailable, failed.error.code)
+            assertEquals(BillingProgramAndroid.ExternalPayments, enabledProgram(play))
+            // Not connected anymore, so a call without a config reaches the store again.
+            assertFailsWith<PurchaseException> { play.initConnection(null) }
+            assertEquals(3, calls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun `a refused program change keeps the live connection, its program, and its listeners`() = runTest {
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
         try {
@@ -809,7 +842,8 @@ class OpenIapDelegateTest {
         val failures = listOf<Exception>(
             IllegalArgumentException("IAPKit Horizon verification requires sku and userId"),
             OpenIapError.PurchaseVerificationFailed("Unable to resolve the logged-in Horizon user"),
-            OpenIapError.DeveloperError("IAPKit baseUrl must be a valid HTTP(S) origin"),
+            OpenIapError.DeveloperError("IAPKit baseUrl must be a valid HTTP(S) origin")
+                .withSubResponseCode(dev.hyo.openiap.SubResponseCodeAndroid.PaymentDeclinedDueToInsufficientFunds),
         )
         var next = 0
         val verify: dev.hyo.openiap.MutationVerifyPurchaseWithProviderHandler = { throw failures[next++] }
@@ -844,6 +878,9 @@ class OpenIapDelegateTest {
             messages,
         )
         assertEquals(requests.size, events.size)
+        // Replacing the code keeps the rest of the native error, sub-response code included.
+        assertEquals(ErrorCode.PurchaseVerificationFailed, events[2].code)
+        assertEquals(SubResponseCodeAndroid.PaymentDeclinedDueToInsufficientFunds, events[2].subResponseCodeAndroid)
         collector.cancel()
     }
 

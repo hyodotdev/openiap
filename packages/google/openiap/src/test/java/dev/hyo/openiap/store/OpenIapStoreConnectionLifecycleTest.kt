@@ -348,6 +348,27 @@ class OpenIapStoreConnectionLifecycleTest {
     }
 
     @Test
+    fun `a failed setup clears isConnected, a refused rebuild keeps it`() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val module = FakeOpenIapProtocol()
+        val store = OpenIapStore(module.protocol)
+
+        try {
+            assertTrue(store.initConnection())
+            module.connectionError = OpenIapError.DeveloperError("purchase in progress")
+            assertTrue(runCatching { store.initConnection() }.exceptionOrNull() is OpenIapError.DeveloperError)
+            assertTrue(store.isConnected.value)
+
+            module.connectionError = OpenIapError.BillingUnavailable("no account")
+            assertTrue(runCatching { store.initConnection() }.exceptionOrNull() is OpenIapError.BillingUnavailable)
+            assertFalse(store.isConnected.value)
+        } finally {
+            store.clear()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun `listeners return after a failed reconnect`() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val module = FakeOpenIapProtocol()
@@ -418,6 +439,7 @@ internal class FakeOpenIapProtocol {
     var availablePurchases: List<Purchase> = emptyList()
     var availablePurchaseRequests = 0
     var connectionResult = true
+    var connectionError: OpenIapError? = null
     var endConnectionError: Exception? = null
     var purchaseResult: RequestPurchaseResult? = null
     var fetchProductsResult: FetchProductsResult = FetchProductsResultProducts(emptyList())
@@ -425,7 +447,7 @@ internal class FakeOpenIapProtocol {
     var storeAcceptsFinish = true
     val finishedTokens = mutableListOf<String>()
 
-    private val initConnection: MutationInitConnectionHandler = { connectionResult }
+    private val initConnection: MutationInitConnectionHandler = { connectionError?.let { throw it } ?: connectionResult }
     private val fetchProducts: QueryFetchProductsHandler = { fetchProductsResult }
     var finishDelayMillis = 0L
     var finishError: Exception? = null

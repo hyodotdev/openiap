@@ -228,6 +228,17 @@ internal fun purchaseAdmissionError(
     else -> null
 }
 
+/**
+ * Play's setup failure mapped to its OpenIAP error, such as `billing-unavailable`. `null` when
+ * connected, and for DEVELOPER_ERROR: a thrown developer-error means a refused rebuild that kept
+ * the live client, so that setup failure stays `false`.
+ */
+internal fun playSetupError(result: BillingResult): OpenIapError? = when (result.responseCode) {
+    BillingClient.BillingResponseCode.OK,
+    BillingClient.BillingResponseCode.DEVELOPER_ERROR -> null
+    else -> result.toOpenIapError()
+}
+
 /** A caller that joined another caller's attempt still needs its own config applied. */
 internal fun reconnectsAfterJoin(
     hasConfig: Boolean,
@@ -298,7 +309,7 @@ class OpenIapModule(
     private var liveConnectionConfiguration: BillingConnectionConfiguration? = null
     private var liveQueuedPrograms: Set<BillingProgramAndroid> = emptySet()
 
-    private data class ConnectionAttempt(
+    internal data class ConnectionAttempt(
         val generation: Long,
         val configuration: BillingConnectionConfiguration,
         val pendingPrograms: Set<BillingProgramAndroid>,
@@ -426,6 +437,22 @@ class OpenIapModule(
         error.withProductId(pending.requestedSkus.singleOrNull())
         pending.errorEventGate.publishOnce(error)
         pending.callback(Result.failure(error))
+    }
+
+    /** Extracted from the BillingClientStateListener so tests can drive a setup answer directly. */
+    internal fun handleBillingSetupFinished(
+        attempt: ConnectionAttempt,
+        client: BillingClient,
+        result: BillingResult,
+    ) {
+        val connected = result.responseCode == BillingClient.BillingResponseCode.OK
+        if (!connected) {
+            OpenIapLog.warn(
+                result.debugMessage.takeIf { it.isNotBlank() } ?: "Billing setup failed",
+                TAG,
+            )
+        }
+        finishConnectionAttempt(attempt, client, connected, setupError = playSetupError(result))
     }
 
     /** Extracted from the BillingClientStateListener so tests can drive a drop directly. */
@@ -662,17 +689,15 @@ class OpenIapModule(
             }
             val attempt = start.attempt
             if (!start.isOwner) {
-                val joined = withTimeoutOrNull(15_000) {
+                // The running attempt carries another caller's config; apply this one next,
+                // whatever that attempt ended with (join() does not rethrow its setup error).
+                if (reconnectsAfterJoin(config != null, attempt.configuration, start.requested)) {
+                    withTimeoutOrNull(15_000) { attempt.completion.join() }
+                    return@withContext initConnection(config)
+                }
+                return@withContext withTimeoutOrNull(15_000) {
                     attempt.completion.await()
                 } ?: false
-                // The running attempt carries another caller's config; apply this one next.
-                return@withContext if (
-                    reconnectsAfterJoin(config != null, attempt.configuration, start.requested)
-                ) {
-                    initConnection(config)
-                } else {
-                    joined
-                }
             }
             val connectionConfiguration = attempt.configuration
 
@@ -734,17 +759,8 @@ class OpenIapModule(
             }
 
             val listener = object : BillingClientStateListener {
-                override fun onBillingSetupFinished(result: BillingResult) {
-                    val connected = result.responseCode == BillingClient.BillingResponseCode.OK
-                    if (!connected) {
-                        OpenIapLog.warn(
-                            result.debugMessage.takeIf { it.isNotBlank() }
-                                ?: "Billing setup failed",
-                            TAG,
-                        )
-                    }
-                    finishConnectionAttempt(attempt, client, connected)
-                }
+                override fun onBillingSetupFinished(result: BillingResult) =
+                    handleBillingSetupFinished(attempt, client, result)
 
                 override fun onBillingServiceDisconnected() =
                     handleBillingServiceDisconnected(
@@ -827,6 +843,7 @@ class OpenIapModule(
         attempt: ConnectionAttempt,
         expectedClient: BillingClient?,
         connected: Boolean,
+        setupError: OpenIapError? = null,
     ) {
         val (ownsAttempt, clientToClose, operationFailures) = synchronized(connectionLifecycleLock) {
             val currentClient = billingClient
@@ -870,6 +887,12 @@ class OpenIapModule(
                     OpenIapError.ServiceDisconnected("Billing connection failed")
                 }
             }.orEmpty()
+            // Completed under the lock, so no later non-owner finish can answer first.
+            // A setup failure rejects initConnection, and every caller that joined it, with its code.
+            if (owns) {
+                if (setupError != null) attempt.completion.completeExceptionally(setupError)
+                else attempt.completion.complete(connected)
+            }
             Triple(owns, close, failures)
         }
         operationFailures.forEach { it() }
@@ -882,11 +905,8 @@ class OpenIapModule(
             )
             closingClient.endConnection()
         }
-        if (!ownsAttempt) {
-            attempt.completion.complete(false)
-            return
-        }
-        attempt.completion.complete(connected)
+        // Not the owner: the attempt was superseded, or its owner already completed it.
+        if (!ownsAttempt) attempt.completion.complete(false)
     }
 
     private data class UnfetchedStatus(

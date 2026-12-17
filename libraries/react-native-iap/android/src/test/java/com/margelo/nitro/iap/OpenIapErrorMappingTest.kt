@@ -58,6 +58,19 @@ class OpenIapErrorMappingTest {
     }
 
     @Test
+    fun `initConnection keeps a failed Play setup's own code`() {
+        val failure = OpenIapError.BillingUnavailable("Billing service unavailable on device.")
+
+        val thrown = nativeInitFailure(failure, null)
+
+        assertEquals(OpenIapError.BillingUnavailable.CODE, thrown.purchaseError.code.rawValue)
+        assertSame(failure, thrown.cause)
+        val readiness = ConnectionReadiness().apply { committed(true) }
+        readiness.failed(thrown)
+        assertFalse(readiness.isInitialized)
+    }
+
+    @Test
     fun `initConnection maps an unexpected failure to init connection`() {
         assertSame(OpenIapError.InitConnection, mapInitConnectionError(IllegalStateException("boom"), null))
     }
