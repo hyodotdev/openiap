@@ -9,6 +9,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalForInheritanceCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -84,6 +86,20 @@ class PlayConnectionSetupErrorTest {
     }
 
     @Test
+    fun `a new client that reports ready still waits for Play's setup answer`() {
+        val module = module()
+        val client = billingClient(autoReconnect = true)
+        // Auto reconnection reports a new client ready before setup has run.
+        assertTrue(client.isReady)
+        val attempt = ownedAttempt(module, client)
+
+        // Robolectric has no Play Store, so Play answers BILLING_UNAVAILABLE as a device without billing does.
+        assertThrows(OpenIapError.BillingUnavailable::class.java) {
+            runBlocking(Dispatchers.IO) { module.startBillingConnection(attempt, client) }
+        }
+    }
+
+    @Test
     fun `DEVELOPER_ERROR and a superseded attempt end false without an error`() {
         val module = module()
         val client = billingClient()
@@ -106,6 +122,28 @@ class PlayConnectionSetupErrorTest {
     }
 
     @Test
+    fun `a caller during setup joins the attempt although the new client reports ready`() {
+        assertThrows(OpenIapError.BillingUnavailable::class.java) {
+            joinThenFailSetup(config = null, autoReconnect = true).getOrThrow()
+        }
+    }
+
+    @Test
+    fun `a cancelled setup wait settles the attempt for callers that joined it`() = runBlocking {
+        val module = module()
+        val client = billingClient()
+        val completion = WatchedCompletion()
+        val attempt = ownedAttempt(module, client, completion)
+        val waiter = launch(Dispatchers.IO) { module.awaitBillingSetup(attempt, client) }
+        withTimeout(20_000) { completion.waited.await() }
+        waiter.cancelAndJoin()
+
+        assertFalse(withTimeout(20_000) { attempt.completion.await() })
+        assertNull(field(module, "connectionAttempt"))
+        assertNull(field(module, "billingClient"))
+    }
+
+    @Test
     fun `a caller that joined with another config still connects with its own`() {
         val externalOffer = InitConnectionConfig(
             enableBillingProgramAndroid = BillingProgramAndroid.ExternalOffer,
@@ -115,9 +153,12 @@ class PlayConnectionSetupErrorTest {
     }
 
     /** Starts initConnection while another attempt waits for setup, then fails that setup. */
-    private fun joinThenFailSetup(config: InitConnectionConfig?): Result<Boolean> = runBlocking {
+    private fun joinThenFailSetup(
+        config: InitConnectionConfig?,
+        autoReconnect: Boolean = false,
+    ): Result<Boolean> = runBlocking {
         val module = module()
-        val client = billingClient()
+        val client = billingClient(autoReconnect)
         val completion = WatchedCompletion()
         val attempt = ownedAttempt(module, client, completion)
         val joiner = async(Dispatchers.IO) { runCatching { module.initConnection(config) } }
@@ -130,13 +171,14 @@ class PlayConnectionSetupErrorTest {
     private fun module(): OpenIapModule =
         OpenIapModule(ApplicationProvider.getApplicationContext<android.content.Context>())
 
-    /** Never started, so nothing reaches Play. */
-    private fun billingClient(): BillingClient =
+    /** Not started unless a test starts it; only startConnection reaches Play. */
+    private fun billingClient(autoReconnect: Boolean = false): BillingClient =
         BillingClient.newBuilder(ApplicationProvider.getApplicationContext())
             .setListener { _, _ -> }
             .enablePendingPurchases(
                 PendingPurchasesParams.newBuilder().enableOneTimeProducts().build()
             )
+            .apply { if (autoReconnect) enableAutoServiceReconnection() }
             .build()
 
     /** The state initConnection leaves while it waits for Play's setup answer. */
