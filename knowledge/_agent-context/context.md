@@ -1,7 +1,7 @@
 # OpenIAP Project Context
 
 > **Auto-generated shared context for AI assistants**
-> Last updated: 2026-12-12T07:43:40.649Z
+> Last updated: 2026-12-17T02:38:33.286Z
 >
 > Canonical file: `knowledge/_agent-context/context.md`
 
@@ -3102,6 +3102,12 @@ the registries to serve the natives that tree pins
 - Godot and KMP: Maven Central only, since their iOS builds take OpenIAP from
   source or the SwiftPM tag.
 - MAUI: no wait, since its NuGet package bundles natives built from source.
+
+A runner that Maven Central rate-limits (HTTP 429) accepts the copy on Google's
+Central mirror as proof of publication. The mirror can lag a new release by a
+day or more, so without a copy there the wait backs off and fails after ten
+limited minutes with `Rate limited, so publication is unconfirmed`: rerun the
+job to get another runner. A 404 from Central always keeps waiting.
 
 ### Godot Asset Library
 

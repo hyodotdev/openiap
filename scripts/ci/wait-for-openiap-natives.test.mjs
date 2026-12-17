@@ -8,6 +8,11 @@ import { main, waitForOpenIapNatives } from "./wait-for-openiap-natives.mjs";
 const MAVEN = "https://repo1.maven.org/maven2/io/github/hyochan/openiap";
 const pom = (artifact, version) =>
   `${MAVEN}/${artifact}/${version}/${artifact}-${version}.pom`;
+const mirrorPom = (artifact, version) =>
+  pom(artifact, version).replace(
+    "https://repo1.maven.org/",
+    "https://maven-central.storage-download.googleapis.com/",
+  );
 const manifest = (version) =>
   `https://raw.githubusercontent.com/hyodotdev/openiap/${version}/Package.swift`;
 const GOOGLE_ARTIFACTS = [
@@ -25,14 +30,16 @@ const googlePoms = (version) =>
 
 // A fake registry on a fake clock that each sleep advances. `served` maps a
 // URL to the round `from` which it answers 200 (Infinity = never; `status` is
-// the error until then); any other URL is a 404. `fetchError` is thrown by
-// every request.
+// the error until then, with an optional `retryAfter`); any other URL is a 404.
+// `fetchError` is thrown by every request.
 function fakeRegistry(served, { fetchError } = {}) {
   let time = 0;
   let round = 0;
   const requests = [];
+  const sleeps = [];
   return {
     requests,
+    sleeps,
     options: {
       fetchImpl: async (url, init) => {
         requests.push({
@@ -43,9 +50,16 @@ function fakeRegistry(served, { fetchError } = {}) {
         if (fetchError !== undefined) throw fetchError;
         const entry = served[url];
         const ok = entry !== undefined && round >= (entry.from ?? 0);
-        return { ok, status: ok ? 200 : (entry?.status ?? 404) };
+        return {
+          ok,
+          status: ok ? 200 : (entry?.status ?? 404),
+          headers: new Headers(
+            !ok && entry?.retryAfter ? { "retry-after": entry.retryAfter } : {},
+          ),
+        };
       },
       sleep: async (ms) => {
+        sleeps.push(ms);
         time += ms;
         round += 1;
       },
@@ -173,6 +187,117 @@ test("reports a network error instead of a missing release", async () => {
     );
     assert.equal(registry.requests.length, 5);
   }
+});
+
+// Every Central POM answers 429 until round `from`.
+const limitedPoms = (version, entry = {}) =>
+  Object.fromEntries(
+    GOOGLE_ARTIFACTS.map((artifact) => [
+      pom(artifact, version),
+      { from: Infinity, status: 429, ...entry },
+    ]),
+  );
+const RATE_LIMITED =
+  /^Error: Rate limited, so publication is unconfirmed; rerun on another runner: .*openiap-google 4\.0\.4 \(HTTP 429\)/u;
+
+test("accepts the mirror's copy when Central answers 429", async () => {
+  const registry = fakeRegistry({
+    ...limitedPoms("4.0.4"),
+    ...Object.fromEntries(
+      GOOGLE_ARTIFACTS.map((artifact) => [mirrorPom(artifact, "4.0.4"), {}]),
+    ),
+  });
+  await waitForOpenIapNatives({ google: "4.0.4" }, registry.options);
+  assert.deepEqual(registry.sleeps, []);
+  assert.deepEqual(
+    registry.requests.map(({ url }) => url),
+    GOOGLE_ARTIFACTS.flatMap((artifact) => [
+      pom(artifact, "4.0.4"),
+      mirrorPom(artifact, "4.0.4"),
+    ]),
+  );
+});
+
+test("never lets the mirror overrule a 404 from Central", async () => {
+  const registry = fakeRegistry({
+    ...googlePoms("4.0.4"),
+    [pom("openiap-google", "4.0.4")]: { from: Infinity },
+    [mirrorPom("openiap-google", "4.0.4")]: {},
+  });
+  await assert.rejects(
+    waitForOpenIapNatives({ google: "4.0.4" }, registry.options),
+    {
+      message:
+        "Still not published: Maven Central openiap-google 4.0.4 (HTTP 404)",
+    },
+  );
+  assert.ok(
+    registry.requests.every(
+      ({ url }) => url !== mirrorPom("openiap-google", "4.0.4"),
+    ),
+  );
+});
+
+test("recovers once Central stops answering 429", async () => {
+  const registry = fakeRegistry(limitedPoms("4.0.4", { from: 2 }));
+  await waitForOpenIapNatives({ google: "4.0.4" }, registry.options);
+  assert.deepEqual(registry.sleeps, [30_000, 60_000]);
+});
+
+test("backs off and fails after ten rate-limited minutes", async () => {
+  const registry = fakeRegistry(limitedPoms("4.0.4"));
+  await assert.rejects(
+    waitForOpenIapNatives({ google: "4.0.4" }, registry.options),
+    RATE_LIMITED,
+  );
+  assert.deepEqual(
+    registry.sleeps,
+    [30_000, 60_000, 120_000, 240_000, 150_000],
+  );
+});
+
+test("waits as long as Retry-After asks, in seconds or as a date", async () => {
+  for (const retryAfter of ["90", new Date(90_000).toUTCString()]) {
+    const registry = fakeRegistry(
+      limitedPoms("4.0.4", { from: 1, retryAfter }),
+    );
+    await waitForOpenIapNatives({ google: "4.0.4" }, registry.options);
+    assert.deepEqual(registry.sleeps, [90_000]);
+  }
+  const unreadable = fakeRegistry(
+    limitedPoms("4.0.4", { from: 1, retryAfter: "soon" }),
+  );
+  await waitForOpenIapNatives({ google: "4.0.4" }, unreadable.options);
+  assert.deepEqual(unreadable.sleeps, [30_000]);
+});
+
+test("fails at once when Retry-After outlasts the rate-limit budget", async () => {
+  const registry = fakeRegistry(limitedPoms("4.0.4", { retryAfter: "3600" }));
+  await assert.rejects(
+    waitForOpenIapNatives({ google: "4.0.4" }, registry.options),
+    RATE_LIMITED,
+  );
+  assert.deepEqual(registry.sleeps, []);
+});
+
+test("keeps the full wait for a 404 after a rate limit lifts", async () => {
+  const google = pom("openiap-google", "4.0.4");
+  const registry = fakeRegistry(googlePoms("4.0.4"));
+  const { fetchImpl } = registry.options;
+  registry.options.fetchImpl = async (url, init) => {
+    if (url !== google) return fetchImpl(url, init);
+    const status = registry.sleeps.length < 2 ? 429 : 404;
+    return { ok: false, status, headers: new Headers() };
+  };
+  await assert.rejects(
+    waitForOpenIapNatives({ google: "4.0.4" }, registry.options),
+    /^Error: Still not published: .*openiap-google 4\.0\.4 \(HTTP 404\)$/u,
+  );
+  assert.deepEqual(
+    registry.sleeps.slice(0, 4),
+    [30_000, 60_000, 30_000, 30_000],
+  );
+  assert.equal(registry.options.now(), 45 * 60 * 1000);
 });
 
 test("main reads each native's pin from --root", async (t) => {

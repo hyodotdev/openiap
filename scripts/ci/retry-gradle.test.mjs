@@ -320,23 +320,25 @@ test("retries a fetch that receives a retryable HTTP status", () => {
   });
 });
 
-for (const { name, cause, delay } of [
+for (const { name, cause, delay, refresh } of [
   {
-    name: "waits the rate-limit delay after a 429",
+    name: "waits the rate-limit delay and refreshes dependencies after a 429",
     cause: "Received status code 429 from server: Too Many Requests",
     delay: "7",
+    refresh: "true",
   },
   {
-    name: "keeps the base delay for other statuses",
+    name: "keeps the base delay and cached dependencies for other statuses",
     cause: "Received status code 503 from server: Service Unavailable",
     delay: "0",
+    refresh: "unset",
   },
 ]) {
   test(name, () => {
     withCounterTest((counter) => {
       const command = incrementScript(
         counter,
-        `if [ "$count" -eq 1 ]; then printf '%s\\n' "Could not HEAD 'https://repo.example/plugin.jar'. ${cause}" >&2; exit 19; fi; printf 'recovered'`,
+        `if [ "$count" -eq 1 ]; then printf '%s\\n' "Could not HEAD 'https://repo.example/plugin.jar'. ${cause}" >&2; exit 19; fi; printf 'refresh=%s' "\${OPENIAP_GRADLE_REFRESH_DEPENDENCIES:-unset}"`,
       );
       const result = runRetry(command, {
         GRADLE_NETWORK_RETRY_RATE_LIMIT_DELAY_SECONDS: "7",
@@ -346,6 +348,7 @@ for (const { name, cause, delay } of [
 
       assert.equal(result.status, 0);
       assert.match(result.stderr, new RegExp(`Retrying in ${delay}s`));
+      assert.match(result.stdout, new RegExp(`refresh=${refresh}$`));
     });
   });
 }
