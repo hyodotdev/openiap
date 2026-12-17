@@ -179,8 +179,8 @@ class ProviderErrorPropagationTest {
         assertEquals(OpenIapError.BillingUnavailable.CODE, code)
         assertEquals(OpenIapError.BillingUnavailable.CODE, envelope(message).getString("code"))
         assertEquals(error.debugMessage, envelope(message).getString("debugMessage"))
-        // No client is left, so events are buffered again until the next connect.
-        assertEquals(false, ready)
+        // The gate stays open, so a purchase error from another hook's call still reaches JS.
+        assertEquals(true, ready)
     }
 
     @Test

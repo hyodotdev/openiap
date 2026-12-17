@@ -219,9 +219,7 @@ class ExpoIapModule : Module() {
                             ExpoIapLog.result("initConnection", true)
                             promise.resolve(true)
                         } catch (e: Exception) {
-                            // A failed init, such as Play's billing-unavailable, leaves no client;
-                            // a refused rebuild keeps the live one.
-                            if (e !is OpenIapError.DeveloperError) connectionReady.set(false)
+                            // Keep the event gate as it was, so errors from calls made after a failed rebuild still reach JS.
                             pendingEvents.clear()
                             ExpoIapLog.failure("initConnection", e)
                             ExpoIapHelper.rejectWithErrorEnvelope(promise, e, OpenIapError.InitConnection.CODE)
