@@ -61,7 +61,7 @@ export function prepareArguments(
     if (args.dryRun === false && !confirmed)
       failure(
         "CONFIRMATION_REQUIRED",
-        "Pass --apply --yes to change the store.",
+        "Pass --apply --yes to apply this change.",
       );
   }
   if ("apiKey" in fields) {

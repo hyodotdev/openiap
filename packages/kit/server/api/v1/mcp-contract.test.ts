@@ -46,6 +46,8 @@ type McpSubscriptionsResponse = Awaited<
 type McpMetricsResponse = Awaited<ReturnType<McpClient["metrics"]>>;
 type McpRevenueResponse = Awaited<ReturnType<McpClient["revenueMetrics"]>>;
 type McpUpsertProductResponse = Awaited<ReturnType<McpClient["upsertProduct"]>>;
+type McpCatalogResponse = Awaited<ReturnType<McpClient["getCatalog"]>>;
+type McpCatalogPlan = Awaited<ReturnType<McpClient["applyCatalog"]>>;
 type McpProductStateResponse = Awaited<
   ReturnType<McpClient["setProductState"]>
 >;
@@ -107,6 +109,12 @@ type ServerMetricsResponse = FunctionReturnType<
 >;
 type ServerRevenueResponse = FunctionReturnType<
   typeof api.subscriptions.query.getRevenueMetrics
+>;
+type ServerCatalogResponse = FunctionReturnType<
+  typeof api.products.query.getCatalog
+>;
+type ServerCatalogPlan = FunctionReturnType<
+  typeof api.products.mutation.applyCatalog
 >;
 type ServerUpsertProductResponse = FunctionReturnType<
   typeof api.products.mutation.upsertProduct
@@ -308,6 +316,12 @@ describe("MCP Kit response contracts", () => {
     expectTypeOf<McpUpsertProductResponse>().toEqualTypeOf<
       NormalizeContract<ServerUpsertProductResponse>
     >();
+    expectTypeOf<McpCatalogResponse>().toEqualTypeOf<ServerCatalogResponse>();
+    expectTypeOf<McpCatalogPlan>().toEqualTypeOf<ServerCatalogPlan>();
+    // Catalog entries are accepted in the shape they are read.
+    expectTypeOf<
+      Parameters<McpClient["applyCatalog"]>[0]["products"]
+    >().toEqualTypeOf<ServerCatalogResponse["products"]>();
     expectTypeOf<McpProductStateResponse>().toEqualTypeOf<
       NormalizeContract<ServerProductStateResponse>
     >();

@@ -72,8 +72,8 @@ any file. Do not report those as passing.
 - Start by reviewing the app's current purchase flow and SDK usage before
   proposing code changes.
 - Use read-only tools first, including `iapkit_inspect_state`,
-  `iapkit_list_products`, `iapkit_revenue_analytics`, `iapkit_check_status`,
-  `iapkit_user_timeline`, `iapkit_list_purchase_issues`,
+  `iapkit_list_products`, `iapkit_get_catalog`, `iapkit_revenue_analytics`,
+  `iapkit_check_status`, `iapkit_user_timeline`, `iapkit_list_purchase_issues`,
   `iapkit_list_deliveries`, `iapkit_list_inbound_notifications`,
   `iapkit_get_client_payload`, `iapkit_get_client_payload_draft`,
   `iapkit_get_client_payload_history`, and `iapkit_setup`.
@@ -82,7 +82,9 @@ any file. Do not report those as passing.
   `iapkit_remove_client_payload`, `iapkit_publish_client_payload`, and
   `iapkit_rollback_client_payload` change what shipped apps receive at once;
   `iapkit_set_client_payload_draft` saves a draft apps do not see.
-- Use `dryRun: true` for store sync previews first.
+- Use `dryRun: true` for store sync previews first. To create or change many
+  products, send them all to `iapkit_apply_catalog` and show its plan before
+  applying it with `dryRun: false`.
 - Do not create products, start non-dry-run sync jobs, simulate webhooks,
   re-send deliveries, re-sync from the store, write, publish, roll back, or
   remove a client payload, or edit app code unless the user explicitly asks

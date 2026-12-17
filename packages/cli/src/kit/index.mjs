@@ -7,7 +7,7 @@ import { kitClient, KitError } from "./client.mjs";
 import { normalizeOrigin, saveSession, removeSession } from "./session.mjs";
 import { localCommands } from "./local-commands.mjs";
 import { uploadFile } from "./upload.mjs";
-import { commandSchema } from "./schema.mjs";
+import { commandSchema, schemaErrors } from "./schema.mjs";
 import { requiresConfirmation } from "./effects.mjs";
 import { redactStoreEvidence } from "./output.mjs";
 import {
@@ -15,7 +15,16 @@ import {
   renderSetupGuide,
   simulatePurchaseSteps,
 } from "./guides.mjs";
-import { readLocalFile } from "./files.mjs";
+import { readLocalFile, readStdin } from "./files.mjs";
+import { waitForSyncJob } from "./sync.mjs";
+import {
+  applyCatalog,
+  catalogPrompt,
+  readCatalog,
+  renderCatalogApply,
+  renderCatalogErrors,
+  renderCatalogStatus,
+} from "./catalog.mjs";
 
 const operations = [
   ...JSON.parse(
@@ -54,6 +63,7 @@ const values = new Set([
   "credential-file",
   "path",
   "output",
+  "push-pending",
 ]);
 const kebab = (name) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 const camel = (name) => name.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
@@ -146,7 +156,60 @@ function convert(value, type) {
   }
 }
 
+// The catalog commands read and write a catalog file rather than one JSON
+// body, so their help says what each does instead of listing schema fields.
+const CATALOG_HELP = {
+  "catalog prompt": `openiap kit catalog prompt
+
+Prints a prompt to paste into an AI chat, which then writes openiap.catalog.json
+from a description of your products.
+
+Options:
+  --json             print the prompt as JSON
+`,
+  "catalog pull": `openiap kit catalog pull --project ID > openiap.catalog.json
+
+Prints the project's products as a catalog file to start from. Each product's
+store status, as of the last sync, goes to stderr so the file stays clean.
+
+Options:
+  --project ID       the IAPKit project (required)
+  --json             print {"ok": true, "data": ...}; data.status holds the store status
+`,
+  "catalog save": `openiap kit catalog save --file openiap.catalog.json [--apply --yes]
+
+Checks a catalog file and, with --apply --yes, saves its products in IAPKit only:
+it uploads no App Review screenshot and pushes nothing to the stores. Use
+catalog apply for that.
+
+Options:
+  --file PATH        the catalog file, or - for stdin
+  --project ID       overrides the file's "project"
+  --apply            save the products; without it this is a dry run
+  --yes              confirms --apply
+  --json             print the plan as JSON
+`,
+  "catalog apply": `openiap kit catalog apply [--file PATH] [--yes]
+
+Shows what a catalog file would change in IAPKit, the App Store and Google Play.
+With --yes it uploads the App Review screenshot, saves the products and pushes
+them to the stores.
+
+Options:
+  --file PATH        the catalog file (default openiap.catalog.json), or - for stdin
+  --project ID       overrides the file's "project"
+  --yes              upload the screenshot, save and push; without it nothing changes
+  --timeout SECONDS  how long to wait for the store pushes (default 300)
+  --push-pending ACTION:PLATFORM:PRODUCT_ID,...
+                     also send these rows waiting in IAPKit outside the file, as
+                     the preview prints them, e.g. delete:IOS:pro.yearly
+  --json             print the plan and result as JSON
+`,
+};
+
 export function kitHelp(operation) {
+  if (operation && Object.hasOwn(CATALOG_HELP, operation.command))
+    return `${CATALOG_HELP[operation.command]}  --base-url URL     use another IAPKit server\n`;
   if (operation) {
     return `openiap kit ${operation.command} [options]\n\n${operation.effect}; ${operation.kind}\n${Object.entries(
       operation.args.value,
@@ -160,13 +223,18 @@ export function kitHelp(operation) {
         "\n",
       )}\n\nUse --project for projectId, --org for organizationId, --file for a JSON body.\nOptions: ${commandSchema(operation).options.join(" ")}\n--json returns JSON; --yes confirms destructive actions, publishing and commands that return secrets.\n`;
   }
-  return `openiap kit login [--no-browser] [--scope read|write|admin]\nopeniap kit logout\nopeniap kit schema [command] --json\n\n${operations.map((op) => `  ${op.command}`).join("\n")}\n\nAll commands accept --base-url and --json. Use --help on a command.\nIAPKIT_TOKEN supplies an automation token. Credentials are stored per origin.\n`;
+  // Commands sharing a first word stay together, in first-seen order.
+  const groups = [...new Set(operations.map((op) => op.command.split(" ")[0]))];
+  const commands = groups.flatMap((group) =>
+    operations.filter((op) => op.command.split(" ")[0] === group),
+  );
+  return `openiap kit login [--no-browser] [--scope read|write|admin]\nopeniap kit logout\nopeniap kit schema [command] --json\n\n${commands.map((op) => `  ${op.command}`).join("\n")}\n\nAll commands accept --base-url and --json. Use --help on a command.\nIAPKIT_TOKEN supplies an automation token. Credentials are stored per origin.\n`;
 }
 
 async function readInput(file) {
   const text =
     file === "-"
-      ? await readStdin()
+      ? await readStdin(512 * 1024)
       : (await readLocalFile(file, 512 * 1024)).toString("utf8");
   if (Buffer.byteLength(text) > 512 * 1024)
     throw new KitError(
@@ -184,15 +252,15 @@ async function readInput(file) {
   return input;
 }
 
-async function readStdin() {
-  process.stdin.setEncoding("utf8");
-  let text = "";
-  for await (const chunk of process.stdin) {
-    text += chunk;
-    if (Buffer.byteLength(text) > 512 * 1024)
-      throw new KitError("INPUT_TOO_LARGE", "Input must be at most 512 KiB.");
-  }
-  return text;
+// `catalog save` takes the file `catalog pull` writes; the screenshot and store
+// pushes belong to `catalog apply`.
+async function catalogBody(file) {
+  const { project, apple, products } = await readCatalog(file);
+  if (apple?.reviewScreenshot !== undefined)
+    process.stderr.write(
+      "catalog save ignores apple.reviewScreenshot; use catalog apply to upload it.\n",
+    );
+  return { ...(project ? { projectId: project } : {}), products };
 }
 
 function openBrowser(url) {
@@ -253,35 +321,6 @@ async function login(client, origin, args, options) {
   );
 }
 
-function matchesSchema(value, schema) {
-  if (Object.hasOwn(schema, "const")) return value === schema.const;
-  if (schema.anyOf)
-    return schema.anyOf.some((option) => matchesSchema(value, option));
-  if (schema.type === "array")
-    return (
-      Array.isArray(value) &&
-      value.every((item) => matchesSchema(item, schema.items))
-    );
-  if (schema.type === "object") {
-    if (typeof value !== "object" || value === null || Array.isArray(value))
-      return false;
-    if (schema.required?.some((key) => !Object.hasOwn(value, key)))
-      return false;
-    return Object.entries(value).every(([key, item]) => {
-      const field = Object.hasOwn(schema.properties ?? {}, key)
-        ? schema.properties[key]
-        : schema.additionalProperties;
-      return field === undefined || field === true
-        ? true
-        : field !== false && matchesSchema(item, field);
-    });
-  }
-  if (schema.type === "null") return value === null;
-  if (schema.type === "number")
-    return typeof value === "number" && Number.isFinite(value);
-  return !schema.type || typeof value === schema.type;
-}
-
 function validate(operation, args) {
   const schema = commandSchema(operation).inputSchema;
   for (const name of schema.required) {
@@ -299,7 +338,7 @@ function validate(operation, args) {
       : undefined;
     if (!field)
       throw new KitError("INVALID_INPUT", `Unknown input field: ${key}`);
-    if (!matchesSchema(args[key], field)) {
+    if (schemaErrors(args[key], field, key).length) {
       const expected = field.anyOf?.every((option) =>
         Object.hasOwn(option, "const"),
       )
@@ -349,20 +388,46 @@ export async function runKit(argv) {
         "UNKNOWN_COMMAND",
         "Use openiap kit --help to find a command.",
       );
+    // Its output is a catalog file, which a single page would cut short.
+    const pullPaging = new KitError(
+      "INVALID_INPUT",
+      "--limit and --cursor are not supported by catalog pull; it always prints the whole catalog.",
+    );
+    if (
+      command === "catalog pull" &&
+      argv.some((arg) => /^--(limit|cursor)(=|$)/.test(arg))
+    )
+      throw pullPaging;
     const { args: flags, options } = parse(argv.slice(words.length), operation);
+    // Catalog commands read a catalog file; elsewhere --file is the JSON body.
     let args = {
-      ...(options.file ? await readInput(options.file) : {}),
+      ...(options.file && command === "catalog save"
+        ? await catalogBody(options.file)
+        : options.file && command !== "catalog apply"
+          ? await readInput(options.file)
+          : {}),
       ...flags,
     };
+    if (
+      command === "catalog pull" &&
+      (args.limit !== undefined || args.cursor !== undefined)
+    )
+      throw pullPaging;
+    if (options.pushPending && command !== "catalog apply")
+      throw new KitError(
+        "INVALID_INPUT",
+        "--push-pending is supported by catalog apply.",
+      );
     if (options.wait && command !== "sync products")
       throw new KitError(
         "INVALID_INPUT",
         "--wait is supported by sync products.",
       );
-    if ((options.apply || options.dryRun) && command !== "sync products")
+    const previews = operation?.effect === "sync" && operation.kind !== "local";
+    if ((options.apply || options.dryRun) && !previews)
       throw new KitError(
         "INVALID_INPUT",
-        "--apply and --dry-run are supported by sync products.",
+        "--apply and --dry-run are supported by sync products and catalog save.",
       );
     const timeout = Number(options.timeout ?? 120);
     if (!Number.isFinite(timeout) || timeout <= 0)
@@ -406,7 +471,7 @@ export async function runKit(argv) {
           cursor: options.cursor ?? null,
         };
       }
-      if (command === "sync products") {
+      if (previews) {
         args.dryRun = !options.apply;
         if (options.apply && options.dryRun)
           throw new KitError("INVALID_INPUT", "Choose --apply or --dry-run.");
@@ -437,6 +502,24 @@ export async function runKit(argv) {
           );
         data = await client.run(command, args, options.yes === true);
       }
+      if (command === "catalog save" && data.errors?.length)
+        throw new KitError(
+          "INVALID_CATALOG",
+          `The catalog has ${data.errors.length} problem${data.errors.length === 1 ? "" : "s"}; nothing was saved.`,
+          { details: { errors: data.errors } },
+        );
+      if (command === "catalog save" && args.dryRun === false && !data.applied)
+        throw new KitError("NOT_APPLIED", "The catalog was not saved.");
+      if (command === "catalog pull") {
+        process.stderr.write(renderCatalogStatus(data.status));
+        // The file holds products only; --json output is not a file, so CI
+        // reading it gets the store status too.
+        data = {
+          project: args.projectId,
+          products: data.products,
+          ...(json && !output ? { status: data.status ?? [] } : {}),
+        };
+      }
       if (data?.success === false)
         throw new KitError(
           data.code ?? "OPERATION_FAILED",
@@ -449,21 +532,12 @@ export async function runKit(argv) {
             "INVALID_RESPONSE",
             "The sync response did not contain a job ID.",
           );
-        const deadline = Date.now() + timeout * 1000;
-        do {
-          data = await client.run("sync status", {
-            projectId: args.projectId,
-            jobId: id,
-          });
-          if (["succeeded", "failed", "cancelled"].includes(data.status)) break;
-          await delay(2000);
-        } while (Date.now() < deadline);
-        if (!["succeeded", "failed", "cancelled"].includes(data.status))
-          throw new KitError(
-            "WAIT_TIMEOUT",
-            `Job ${id} is still running. Use sync status.`,
-            { jobId: id },
-          );
+        data = await waitForSyncJob(
+          client,
+          args.projectId,
+          id,
+          Date.now() + timeout * 1000,
+        );
         const failuresCount = Math.max(
           data.progress?.failuresCount ?? 0,
           data.result?.failures?.length ?? 0,
@@ -500,14 +574,24 @@ export async function runKit(argv) {
         );
       }
     }
+    const text =
+      json || output
+        ? undefined
+        : command === "catalog prompt"
+          ? data.prompt
+          : command === "catalog apply"
+            ? renderCatalogApply(data)
+            : undefined;
     process.stdout.write(
-      `${JSON.stringify(json ? { ok: true, data } : data, null, 2)}\n`,
+      text ?? `${JSON.stringify(json ? { ok: true, data } : data, null, 2)}\n`,
     );
   } catch (error) {
     const code = error.code ?? "CLI_ERROR";
-    const message = ["ENOENT", "EACCES"].includes(code)
-      ? "The input or credential file could not be read."
-      : error.message;
+    // Raw file system errors name no file; a KitError already says which.
+    const message =
+      ["ENOENT", "EACCES"].includes(code) && !(error instanceof KitError)
+        ? "The input or credential file could not be read."
+        : error.message;
     const result = {
       ok: false,
       error: {
@@ -518,7 +602,12 @@ export async function runKit(argv) {
       },
     };
     if (json) process.stdout.write(`${JSON.stringify(result)}\n`);
-    else process.stderr.write(`${code}: ${message}\n`);
+    else {
+      if (error.summary) process.stdout.write(error.summary);
+      process.stderr.write(`${code}: ${message}\n`);
+      if (Array.isArray(error.details?.errors) && !error.summary)
+        process.stderr.write(`${renderCatalogErrors(error.details.errors)}\n`);
+    }
     process.exitCode = [
       "UNAUTHENTICATED",
       "SESSION_EXPIRED",
@@ -541,6 +630,8 @@ export async function runKit(argv) {
 
 async function runLocal(command, client, origin, args, options) {
   if (command === "health") return client.health();
+  if (command === "catalog prompt") return catalogPrompt();
+  if (command === "catalog apply") return applyCatalog(client, args, options);
   if (command === "setup") {
     if (!SETUP_FRAMEWORKS.includes(args.framework))
       throw new KitError(

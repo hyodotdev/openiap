@@ -1,5 +1,7 @@
 import { internalMutation, internalQuery } from "../_generated/server";
 import { v } from "convex/values";
+import { pushScopeValidator, type PushScope } from "../utils/validation";
+export type { PushScope };
 
 import { productLocalizationsValidator } from "./localizations";
 import { productRegionsValidator } from "./regions";
@@ -72,6 +74,39 @@ export function playOfferPhaseId(
   return `${basePlanId}/${offerId}#${phaseIndex}`;
 }
 
+function inScope(
+  row: Pick<Doc<"products">, "productId">,
+  ids: string[] | undefined,
+) {
+  return ids === undefined || ids.includes(row.productId);
+}
+
+/**
+ * Push acts only on kit-authored rows. Store-imported rows are cache state,
+ * not an operator's instruction; legacy rows without `origin` count only
+ * before they have a storeRef.
+ */
+export function isKitAuthored(
+  row: Pick<Doc<"products">, "origin" | "storeRef">,
+): boolean {
+  return row.origin === "kit" || row.storeRef === undefined;
+}
+
+/**
+ * A Ready iOS row that push submits for review again with `screenshotFileId`,
+ * the project's review screenshot (undefined matches any).
+ */
+export function resubmitsForReview(
+  row: Pick<Doc<"products">, "state" | "lastAppleReviewScreenshotFileId">,
+  screenshotFileId: Id<"files"> | undefined,
+): boolean {
+  return (
+    row.state === "Ready" &&
+    (screenshotFileId === undefined ||
+      row.lastAppleReviewScreenshotFileId !== screenshotFileId)
+  );
+}
+
 export function isSafePriceAmountMicros(value: number | undefined): boolean {
   return value === undefined || (Number.isSafeInteger(value) && value >= 0);
 }
@@ -109,6 +144,7 @@ export const upsertFromStore = internalMutation({
     currency: v.optional(v.string()),
     storeRef: v.string(),
     state: stateValidator,
+    storeStatus: v.optional(v.string()),
     // Needed for MRR: without it monthlyMicrosForSub returns 0. Callers coerce
     // store values with coerceBillingPeriod so this stays strict.
     billingPeriod: v.optional(
@@ -174,6 +210,7 @@ export const upsertFromStore = internalMutation({
         currency: args.currency ?? existing.currency,
         storeRef: args.storeRef,
         state: args.state,
+        storeStatus: args.storeStatus ?? null,
         // Overwrite, not coalesce: the store owns subscription metadata,
         // including a group move or a removed free trial.
         billingPeriod: args.billingPeriod,
@@ -208,6 +245,7 @@ export const upsertFromStore = internalMutation({
       currency: args.currency,
       storeRef: args.storeRef,
       state: args.state,
+      storeStatus: args.storeStatus,
       billingPeriod: args.billingPeriod,
       subscriptionGroupId: groupId,
       subscriptionGroupName: groupName,
@@ -245,10 +283,10 @@ export const markStoreRef = internalMutation({
       )
       .unique();
     if (!existing) return null;
+    // A store link is not an edit; markPushed reads updatedAt for those.
     await ctx.db.patch(existing._id, {
       storeRef: args.storeRef,
       syncedAt: Date.now(),
-      updatedAt: Date.now(),
     });
     return existing._id;
   },
@@ -263,6 +301,10 @@ export const markPushed = internalMutation({
     platform: platformValidator,
     storeRef: v.string(),
     reviewScreenshotFileId: v.optional(v.id("files")),
+    // The row's updatedAt when the push read it; a later edit stays Draft.
+    pushedUpdatedAt: v.optional(v.number()),
+    // What the push left in the store; null when unknown until the next pull.
+    storeStatus: v.optional(v.union(v.string(), v.null())),
   },
   returns: v.union(v.id("products"), v.null()),
   handler: async (ctx, args) => {
@@ -277,9 +319,23 @@ export const markPushed = internalMutation({
       )
       .unique();
     if (!existing) return null;
+    const storeStatus =
+      args.storeStatus !== undefined ? { storeStatus: args.storeStatus } : {};
+    // Edited while this push ran: keep the store link, leave it for the next push.
+    if (
+      args.pushedUpdatedAt !== undefined &&
+      existing.updatedAt !== args.pushedUpdatedAt
+    ) {
+      await ctx.db.patch(existing._id, {
+        storeRef: args.storeRef,
+        ...storeStatus,
+      });
+      return existing._id;
+    }
     await ctx.db.patch(existing._id, {
       storeRef: args.storeRef,
       state: "Ready",
+      ...storeStatus,
       ...(args.reviewScreenshotFileId
         ? {
             lastAppleReviewScreenshotFileId: args.reviewScreenshotFileId,
@@ -352,6 +408,7 @@ export const listDraftIosProducts = internalQuery({
     // adds the project screenshot.
     includeReadyForReview: v.optional(v.boolean()),
     reviewScreenshotFileId: v.optional(v.id("files")),
+    scope: v.optional(pushScopeValidator),
   },
   returns: v.array(
     v.object({
@@ -379,6 +436,7 @@ export const listDraftIosProducts = internalQuery({
       subscriptionGroupId: v.optional(v.string()),
       reviewNote: v.optional(v.string()),
       storeRef: v.optional(v.string()),
+      updatedAt: v.number(),
     }),
   ),
   handler: async (ctx, args) => {
@@ -393,15 +451,11 @@ export const listDraftIosProducts = internalQuery({
         (row) =>
           (row.state === "Draft" ||
             (args.includeReadyForReview === true &&
-              row.state === "Ready" &&
-              (args.reviewScreenshotFileId === undefined ||
-                row.lastAppleReviewScreenshotFileId !==
-                  args.reviewScreenshotFileId))) &&
-          // Skip store-imported rows: ASC states like PREPARE_FOR_SUBMISSION
-          // map to Draft and would be re-pushed every sync. Legacy rows without
-          // `origin` pass only without a storeRef; partial kit creates keep
-          // `origin: "kit"`.
-          (row.origin === "kit" || row.storeRef === undefined),
+              resubmitsForReview(row, args.reviewScreenshotFileId))) &&
+          // ASC states like PREPARE_FOR_SUBMISSION map store rows to Draft;
+          // they would be re-pushed every sync.
+          isKitAuthored(row) &&
+          inScope(row, args.scope?.productIds),
       )
       .sort((left, right) => {
         // Resume legacy Ready rows first, then use productId for deterministic
@@ -429,13 +483,14 @@ export const listDraftIosProducts = internalQuery({
         subscriptionGroupId: row.subscriptionGroupId ?? undefined,
         reviewNote: row.reviewNote,
         storeRef: row.storeRef,
+        updatedAt: row.updatedAt,
       }));
   },
 });
 
 // Same for Android — used by the Play push action.
 export const listDraftAndroidProducts = internalQuery({
-  args: { projectId: v.id("projects") },
+  args: { projectId: v.id("projects"), scope: v.optional(pushScopeValidator) },
   returns: v.array(
     v.object({
       productId: v.string(),
@@ -459,6 +514,7 @@ export const listDraftAndroidProducts = internalQuery({
         ),
       ),
       storeRef: v.optional(v.string()),
+      updatedAt: v.number(),
     }),
   ),
   handler: async (ctx, args) => {
@@ -474,8 +530,8 @@ export const listDraftAndroidProducts = internalQuery({
       .filter(
         (row) =>
           row.state === "Draft" &&
-          // Same store-import filter as the iOS query.
-          (row.origin === "kit" || row.storeRef === undefined),
+          isKitAuthored(row) &&
+          inScope(row, args.scope?.productIds),
       )
       .map((row) => ({
         productId: row.productId,
@@ -501,6 +557,7 @@ export const listDraftAndroidProducts = internalQuery({
         currency: row.currency,
         billingPeriod: row.billingPeriod,
         storeRef: row.storeRef,
+        updatedAt: row.updatedAt,
       }));
   },
 });
@@ -519,14 +576,7 @@ function removedProductsForPush(rows: Doc<"products">[]): Array<{
   storeRef?: string;
 }> {
   return rows
-    .filter(
-      (row) =>
-        row.state === "Removed" &&
-        // Only push deletes that were authored in kit. Store-imported
-        // removed/draft-ish rows are cache state, not an operator's
-        // instruction to delete upstream resources.
-        (row.origin === "kit" || row.storeRef === undefined),
-    )
+    .filter((row) => row.state === "Removed" && isKitAuthored(row))
     .map((row) => ({
       productId: row.productId,
       platform: row.platform,
@@ -536,7 +586,7 @@ function removedProductsForPush(rows: Doc<"products">[]): Array<{
 }
 
 export const listRemovedIosProducts = internalQuery({
-  args: { projectId: v.id("projects") },
+  args: { projectId: v.id("projects"), scope: v.optional(pushScopeValidator) },
   returns: v.array(removedProductReturnValidator),
   handler: async (ctx, args) => {
     const all = await ctx.db
@@ -545,12 +595,14 @@ export const listRemovedIosProducts = internalQuery({
         q.eq("projectId", args.projectId).eq("platform", "IOS"),
       )
       .collect();
-    return removedProductsForPush(all);
+    return removedProductsForPush(
+      all.filter((row) => inScope(row, args.scope?.removeProductIds)),
+    );
   },
 });
 
 export const listRemovedAndroidProducts = internalQuery({
-  args: { projectId: v.id("projects") },
+  args: { projectId: v.id("projects"), scope: v.optional(pushScopeValidator) },
   returns: v.array(removedProductReturnValidator),
   handler: async (ctx, args) => {
     const all = await ctx.db
@@ -559,7 +611,9 @@ export const listRemovedAndroidProducts = internalQuery({
         q.eq("projectId", args.projectId).eq("platform", "Android"),
       )
       .collect();
-    return removedProductsForPush(all);
+    return removedProductsForPush(
+      all.filter((row) => inScope(row, args.scope?.removeProductIds)),
+    );
   },
 });
 

@@ -1,13 +1,27 @@
 import { assertCliScope } from "../cli/scope";
 import { productLocalizationsValidator } from "./localizations";
 import { productRegionsValidator } from "./regions";
+import {
+  catalogProductValidator,
+  catalogStatus,
+  catalogStatusValidator,
+  DEFAULT_CATALOG_PAGE_SIZE,
+  exportCatalog,
+  MAX_CATALOG_PAGE_SIZE,
+  MAX_CATALOG_PROJECT_ROWS,
+  pageCatalog,
+} from "./catalog";
 import { playOfferPhaseId } from "./sync";
 import { internalQuery, query, type QueryCtx } from "../_generated/server";
 import { ConvexError, v, type Infer } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 
 import { apiKeyPreview } from "../apiKeys/helpers";
+import { ErrorCode } from "../utils/errors";
 import {
+  calledWithApiKey,
+  callerError,
+  projectNotFoundError,
   resolveProjectByApiKeyFromDb,
   resolveProjectByIdForCurrentUserFromDb,
 } from "../projects/helpers";
@@ -181,6 +195,13 @@ const productShape = v.object({
   offers: v.optional(v.array(offerShape)),
   clientPayload: v.optional(clientPayloadShape),
   updatedAt: v.number(),
+});
+
+// The dashboard's view adds App Store Connect's own state. /v1 products keep
+// the Client Protocol's KitProduct shape, which apps decode.
+const operatorProductShape = v.object({
+  ...productShape.fields,
+  storeStatus: v.optional(v.string()),
 });
 
 type ProductClientPayloadView = Infer<typeof clientPayloadShape>;
@@ -701,13 +722,84 @@ function assertProductPageArgs(args: {
   }
 }
 
+/** A project's products as a catalog file (`openiap kit catalog pull`). */
+const catalogReadValidator = v.object({
+  products: v.array(catalogProductValidator),
+  status: v.array(catalogStatusValidator),
+  // Set on a page only.
+  hasMore: v.optional(v.boolean()),
+  nextCursor: v.optional(v.string()),
+});
+
+export const getCatalog = query({
+  args: {
+    apiKey: v.optional(v.string()),
+    projectId: v.optional(v.id("projects")),
+    // Either one returns a page: the whole catalog can exceed what an MCP
+    // client reads at once. Without both, the whole catalog comes back.
+    cursor: v.optional(v.string()),
+    limit: v.optional(v.number()),
+  },
+  returns: catalogReadValidator,
+  // Typed by the validator, so callers see one shape for a page and the whole.
+  handler: async (ctx, args): Promise<Infer<typeof catalogReadValidator>> => {
+    await assertCliScope(ctx, "read");
+    if (
+      args.limit !== undefined &&
+      (!Number.isInteger(args.limit) ||
+        args.limit < 1 ||
+        args.limit > MAX_CATALOG_PAGE_SIZE)
+    )
+      throw callerError(
+        calledWithApiKey(args),
+        ErrorCode.INVALID_INPUT,
+        `limit must be an integer between 1 and ${MAX_CATALOG_PAGE_SIZE}`,
+      );
+    if (
+      args.cursor !== undefined &&
+      (!args.cursor.trim() || args.cursor.length > 256)
+    )
+      throw callerError(
+        calledWithApiKey(args),
+        ErrorCode.INVALID_INPUT,
+        "cursor must be the nextCursor of an earlier page",
+      );
+    const resolved = args.projectId
+      ? await resolveProjectByIdForCurrentUserFromDb(ctx, args.projectId)
+      : args.apiKey !== undefined
+        ? await resolveProjectByApiKeyFromDb(ctx, args.apiKey, "admin")
+        : null;
+    if (!resolved) throw projectNotFoundError(args);
+    const rows = await ctx.db
+      .query("products")
+      .withIndex("by_project_and_platform_and_product", (q) =>
+        q.eq("projectId", resolved.project._id),
+      )
+      .take(MAX_CATALOG_PROJECT_ROWS + 1);
+    if (rows.length > MAX_CATALOG_PROJECT_ROWS)
+      throw callerError(
+        calledWithApiKey(args),
+        ErrorCode.INVALID_INPUT,
+        `This project has more than ${MAX_CATALOG_PROJECT_ROWS} products; read them page by page with \`openiap kit products list\` or the iapkit_list_products tool.`,
+      );
+    const products = exportCatalog(rows);
+    const status = catalogStatus(rows);
+    if (args.cursor === undefined && args.limit === undefined)
+      return { products, status };
+    return pageCatalog(products, status, {
+      cursor: args.cursor,
+      limit: args.limit ?? DEFAULT_CATALOG_PAGE_SIZE,
+    });
+  },
+});
+
 /** Whole catalog for signed-in project members; API keys use listProductsPage. */
 export const listProducts = query({
   args: {
     projectId: v.optional(v.id("projects")),
     platform: v.optional(platformValidator),
   },
-  returns: v.array(productShape),
+  returns: v.array(operatorProductShape),
   handler: async (ctx, args) => {
     await assertCliScope(ctx, "read");
     const resolved = args.projectId
@@ -730,7 +822,10 @@ export const listProducts = query({
           )
           .collect();
 
-    return rows.map((row) => shape(row));
+    return rows.map((row) => ({
+      ...shape(row),
+      ...(row.storeStatus ? { storeStatus: row.storeStatus } : {}),
+    }));
   },
 });
 
