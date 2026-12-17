@@ -25,7 +25,15 @@ scalar Store
   @definition(schema: "primitives")
   @jsonString(
     pattern: "^[a-z][a-z0-9_]*$"
-    examples: ["apple", "google", "horizon", "amazon"]
+    examples: [
+      "apple"
+      "google"
+      "horizon"
+      "amazon"
+      "stripe"
+      "paddle"
+      "microsoft"
+    ]
   )
 
 """

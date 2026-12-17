@@ -207,7 +207,7 @@ IAPKit can be that server (unreleased). `MicrosoftStore::store_id_keys` turns
 IAPKit's service tickets into the signed-in account's collections key and, for a
 subscription, its purchase key (`GetCustomerCollectionsIdAsync`,
 `GetCustomerPurchaseIdAsync`); an empty key means no Microsoft account is signed in. Microsoft documents each key as
-valid for 90 days. Blank tickets are refused as `developer-error`, and so is an
+valid for 30 days. Blank tickets are refused as `developer-error`, and so is an
 empty `publisher_user_id` (the Store answers `E_INVALIDARG`). A real app must
 pass its own anonymous id for the signed-in user, different per user; the
 example's fixed id is for the demo only. The example app exposes it as

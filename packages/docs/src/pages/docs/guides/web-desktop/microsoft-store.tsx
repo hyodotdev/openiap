@@ -482,7 +482,7 @@ export default function MicrosoftStoreGuide() {
           </li>
         </ol>
         <p>
-          Microsoft documents a key as valid for 90 days. Anyone who holds it
+          Microsoft documents a key as valid for 30 days. Anyone who holds it
           gets the same answer, so treat it as a secret of that user.
         </p>
       </section>

@@ -778,9 +778,18 @@ export default function WebDesktop() {
           <code>FeatureNotSupported</code>, and a direct{' '}
           <code>verifyPurchaseWithProvider</code> call with these payloads is
           not supported and fails; the error code depends on the SDK and
-          platform. The IAPKit deployment needs each store’s credentials; see
-          the{' '}
-          <a href="https://kit.openiap.dev/docs/api">IAPKit API reference</a>.
+          platform.
+        </p>
+        <p>
+          This is in alpha on IAPKit too, and its deployment needs each store’s
+          credentials. IAPKit has a setup page for{' '}
+          <a href="https://kit.openiap.dev/docs/verification/stripe">Stripe</a>,{' '}
+          <a href="https://kit.openiap.dev/docs/verification/paddle">Paddle</a>,
+          and the{' '}
+          <a href="https://kit.openiap.dev/docs/verification/microsoft">
+            Microsoft Store
+          </a>
+          .
         </p>
         <p>
           A hosted-checkout purchase’s <code>purchaseToken</code> is the
@@ -796,7 +805,7 @@ export default function WebDesktop() {
           turns them into the signed-in account’s Store ID keys on the device (
           <code>store_id_keys</code> in the{' '}
           <a href={`${REPO}/win`}>Windows example</a>), and sends them with the
-          add-on’s product id and 12-character Store ID. A Store ID key lasts 90
+          add-on’s product id and 12-character Store ID. A Store ID key lasts 30
           days. A subscription also needs <code>purchaseKey</code>.
         </p>
         <CodeBlock language="typescript" children={VERIFY_MICROSOFT_EXAMPLE} />
@@ -814,6 +823,13 @@ export default function WebDesktop() {
           The answer says that the purchase is real, not whose it is. Before you
           grant from it, your server has to match the purchase to the account
           that asks, and grant it once.
+        </p>
+        <p>
+          A server can also use the{' '}
+          <Link to="/commerce-protocol/client#evidence">Commerce Protocol</Link>
+          : it verifies all three, and links a Stripe or Paddle purchase to your
+          user so that each entitlements read checks it again. A Microsoft Store
+          purchase cannot be linked.
         </p>
       </section>
 

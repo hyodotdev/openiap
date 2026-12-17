@@ -99,7 +99,7 @@ export const purchaseRequestDataValidator = v.union(
     expectedProductId: v.optional(v.string()),
   }),
   // Microsoft Store: the add-on only. The user's Store ID keys are bearer
-  // credentials for 90 days and never kept on a purchase.
+  // credentials for 30 days and never kept on a purchase.
   v.object({
     store: v.literal("microsoft"),
     productId: v.string(),

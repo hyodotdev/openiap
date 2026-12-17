@@ -637,7 +637,7 @@ test('From your app evidence table matches the protocol schema', async () => {
   );
   const documented = {};
   for (const [, store, member] of rows.matchAll(
-    /<code>(apple|google|amazon|horizon)\.(\w+)<\/code>/g
+    /<code>(apple|google|amazon|horizon|stripe|paddle|microsoft)\.(\w+)<\/code>/g
   )) {
     (documented[store] ??= []).push(member);
   }

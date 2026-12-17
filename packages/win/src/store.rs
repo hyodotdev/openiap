@@ -226,7 +226,7 @@ impl MicrosoftStore {
         Ok(owned)
     }
 
-    /// Store ID keys for a verification service such as IAPKit, from the Azure AD tickets it issued; each lasts 90 days.
+    /// Store ID keys for a verification service such as IAPKit, from the Azure AD tickets it issued; each lasts 30 days.
     /// Pass the purchase ticket only for a subscription: the collections key alone proves any other add-on.
     pub fn store_id_keys(
         &self,

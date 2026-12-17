@@ -1592,6 +1592,7 @@ describe("direct store verification actions", () => {
       status: "completed",
       custom_data: null,
       subscription_id: "sub_fixture",
+      origin: id === newer ? "subscription_recurring" : "api",
       items,
     });
     fetchMock.mockImplementation(async (input) => {
@@ -1632,6 +1633,9 @@ describe("direct store verification actions", () => {
         earlyRemoteId: transactionId,
         state: "CANCELED",
       });
+      expect(savedReceipt(ctx)?.laterPayment).toBe(
+        transactionId === newer ? true : undefined,
+      );
     }
     const latest = fetchMock.mock.calls
       .map(([input]) => new URL(urlOf(input)))

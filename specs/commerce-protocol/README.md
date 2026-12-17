@@ -10,7 +10,8 @@ REST and GraphQL bindings, one event envelope, one webhook contract — so a
 backend or an analytics pipeline can verify purchases, read entitlements, and
 handle renewals, refunds, and entitlement changes from Apple, Google, Meta
 Horizon, and Amazon without parsing any store-native payload, and can replace
-the provider behind those calls without rewriting the integration.
+the provider behind those calls without rewriting the integration. Evidence from
+Stripe, Paddle, and the Microsoft Store is in alpha.
 
 Nothing in this contract routes through infrastructure the OpenIAP project
 operates. Two parties exchange events directly, using a secret they share
@@ -67,7 +68,7 @@ The contract sits between the stores and everything downstream of a backend:
 
 ```mermaid
 flowchart TB
-  stores["Apple / Google<br/>/ Meta / Amazon<br/>the stores"]
+  stores["Apple / Google<br/>/ Meta / Amazon<br/>Stripe / Paddle / Microsoft (alpha)<br/>the stores"]
   backend["A backend that<br/>implements this spec<br/>IAPKit, another<br/>provider, or the<br/>adopter's own<br/>— in any language<br/><br/>verify → normalize<br/>→ lifecycle → entitle"]
   app["shipped application<br/>verification role (§5)"]
   server["the adopter's backend<br/>server role (§5)"]

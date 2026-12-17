@@ -84,6 +84,14 @@ function CommerceGettingStarted(): React.JSX.Element {
         <Link to="/commerce-protocol/capabilities">capabilities</Link> say what
         it supports. Choose your store below to follow the matching path.
       </p>
+      <p>
+        Stripe, Paddle, and Microsoft Store purchases are in alpha and not in
+        this walkthrough. See{' '}
+        <Link to="/commerce-protocol/client#evidence">
+          the evidence each store takes
+        </Link>
+        .
+      </p>
       <div id="purchase-flow">
         <CommercePurchaseJourney />
       </div>

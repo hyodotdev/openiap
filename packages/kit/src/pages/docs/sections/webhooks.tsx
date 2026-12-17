@@ -168,7 +168,8 @@ subscription.resumed, entitlement.granted, entitlement.revoked`}</CodeBlock>
         </li>
         <li>
           Meta Horizon sends IAPKit no notifications, so Horizon purchases
-          produce no events.
+          produce no events. Neither do Stripe, Paddle and Microsoft Store
+          purchases (alpha).
         </li>
         <li>
           Amazon events are in beta, and IAPKit also re-checks Amazon receipts

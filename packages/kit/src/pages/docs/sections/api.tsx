@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 
+import { AlphaCallout } from "../components/AlphaCallout";
 import { Callout } from "../components/Callout";
 import { CodeBlock } from "../components/CodeBlock";
 import { DocsPage } from "../components/DocsPage";
@@ -138,8 +139,27 @@ export default function ApiReferencePage() {
       </Callout>
 
       <h3 className="mt-6 text-lg font-semibold">
-        Hosted checkout and Microsoft Store variants
+        Stripe, Paddle and Microsoft Store variants
       </h3>
+      <AlphaCallout />
+      <p>
+        Setup, states and error codes per store:{" "}
+        <Link to="/docs/verification/stripe" className="text-primary underline">
+          Stripe
+        </Link>
+        ,{" "}
+        <Link to="/docs/verification/paddle" className="text-primary underline">
+          Paddle
+        </Link>
+        ,{" "}
+        <Link
+          to="/docs/verification/microsoft"
+          className="text-primary underline"
+        >
+          Microsoft Store
+        </Link>
+        .
+      </p>
       <CodeBlock language="javascript">
         {`{ "store": "stripe", "checkoutSessionId": "cs_test_..." }
 { "store": "paddle", "transactionId": "txn_..." }
@@ -338,7 +358,7 @@ export default function ApiReferencePage() {
           backend expects before granting, so a receipt naming another of your
           users is refused. This matters most for Stripe and Microsoft: a
           Checkout Session id appears in success URLs and history, and a Store
-          ID key works for whoever holds it for 90 days, so the verdict alone
+          ID key works for whoever holds it for 30 days, so the verdict alone
           does not say whose purchase it is. Grant once per{" "}
           <code>transactionId</code>.
         </li>
@@ -855,7 +875,8 @@ export default function ApiReferencePage() {
           <code>not_bindable</code> — known but not linkable: a one-time
           purchase verify did not call valid (refunded, pending, consumed), an
           Amazon subscription token, a user under erasure, or, for Amazon, a
-          user already holding 20 linked Amazon and Horizon purchases.
+          user already holding 20 linked Amazon, Horizon, Stripe and Paddle
+          purchases.
         </li>
       </ul>
       <p>
@@ -1129,6 +1150,27 @@ POST /v1/webhooks/stripe/{integrationId}         Stripe's signed events; no API 
             className="text-primary underline"
           >
             Amazon
+          </Link>
+          , and in alpha{" "}
+          <Link
+            to="/docs/verification/stripe"
+            className="text-primary underline"
+          >
+            Stripe
+          </Link>
+          ,{" "}
+          <Link
+            to="/docs/verification/paddle"
+            className="text-primary underline"
+          >
+            Paddle
+          </Link>{" "}
+          and{" "}
+          <Link
+            to="/docs/verification/microsoft"
+            className="text-primary underline"
+          >
+            Microsoft Store
           </Link>{" "}
           — per-store error codes and edge cases.
         </li>

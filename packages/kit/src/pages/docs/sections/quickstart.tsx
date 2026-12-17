@@ -120,6 +120,29 @@ export default function QuickstartPage() {
             </li>
           ))}
         </ul>
+        <p>
+          <Link
+            to="/docs/verification/stripe"
+            className="text-primary underline"
+          >
+            Stripe
+          </Link>
+          ,{" "}
+          <Link
+            to="/docs/verification/paddle"
+            className="text-primary underline"
+          >
+            Paddle
+          </Link>{" "}
+          and the{" "}
+          <Link
+            to="/docs/verification/microsoft"
+            className="text-primary underline"
+          >
+            Microsoft Store
+          </Link>{" "}
+          are in alpha and set up in the deployment instead of in Settings.
+        </p>
       </Step>
 
       <Step number={4} title="Verify purchases in your app">

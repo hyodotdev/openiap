@@ -27,6 +27,8 @@ export interface DirectStoreVerdict {
   transactionId?: string;
   /** What a subscription is saved under across renewals. */
   originalTransactionId?: string;
+  /** A renewal or plan change, not the payment that started the subscription. */
+  laterPayment?: boolean;
   expiresAt?: number;
   /** The app's account id the store holds for this purchase; never saved, only answered. */
   appAccountToken?: string;
@@ -103,6 +105,7 @@ async function saveVerdict(
         input.fallbackRemoteId ??
         verdict.transactionId,
       earlyRemoteId: input.fallbackRemoteId,
+      laterPayment: verdict.laterPayment,
       providerRead: { startedAt, endedAt },
       requestData: input.requestData,
       remoteResponse: JSON.stringify({

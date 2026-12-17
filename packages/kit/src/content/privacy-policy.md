@@ -21,7 +21,7 @@ This information is required to create and manage your account.
 
 ### 1.2. Transaction and Entitlement Data
 
-Our service processes **transaction and entitlement information** from the Apple App Store, Google Play, Amazon Appstore, and Meta Horizon. Depending on the integration, this data may include:
+Our service processes **transaction and entitlement information** from the Apple App Store, Google Play, Amazon Appstore, and Meta Horizon, and, in alpha, from Stripe, Paddle, and the Microsoft Store. Depending on the integration, this data may include:
 
 - Store or app-scoped user identifiers
 - The user ID your app or backend sends with a purchase, checkout, or entitlement request
@@ -49,7 +49,7 @@ If your organization sponsors OpenIAP on GitHub and we link that sponsorship to 
 
 To verify purchases and sync products for a project, we store:
 
-- Store credentials: the Apple App Store Server API key file, the App Store Connect API key file, the Google service account file, the Amazon Appstore shared secret, and the Meta Horizon app ID and secret
+- Store credentials: the Apple App Store Server API key file, the App Store Connect API key file, the Google service account file, the Amazon Appstore shared secret, and the Meta Horizon app ID and secret. Stripe, Paddle, and Microsoft Store credentials are held in IAPKit's deployment configuration, not in these records
 - One App Review screenshot per project, which we send to App Store Connect when you sync iOS products
 - The webhook destination URLs you register, and the signing secret IAPKit generates for each
 
@@ -121,7 +121,7 @@ We use Mixpanel in the hosted web application to understand adoption and improve
 
 ### Store Platforms (Purchase Verification)
 
-When you ask IAPKit to verify or reconcile a purchase, the relevant transaction identifiers and app configuration are sent only to the applicable platform: Apple, Google, Amazon, or Meta. Those platforms process the request under their own privacy policies.
+When you ask IAPKit to verify or reconcile a purchase, the relevant transaction identifiers and app configuration are sent only to the applicable platform: Apple, Google, Amazon, Meta, Stripe, Paddle, or Microsoft. Those platforms process the request under their own privacy policies.
 
 ### Stripe (External Checkouts)
 

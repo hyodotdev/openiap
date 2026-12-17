@@ -352,6 +352,39 @@ describe("savePurchaseInternal — idempotency regression guard", () => {
       });
     });
 
+    const answer = (
+      body: { productId?: string; expiresAt?: number },
+      [startedAt, endedAt]: [number, number],
+      persistIfChanged = true,
+    ) =>
+      savePurchaseInternal({
+        ctx,
+        ...buildArgs({ remoteId: "purchase_fixture" }),
+        store,
+        requestData,
+        state: HarmonizedPurchaseState.ENTITLED,
+        isValid: true,
+        remoteResponse: JSON.stringify(body),
+        providerRead: { startedAt, endedAt },
+        persistIfChanged,
+      });
+
+    it("drops the old product once the store names none", async () => {
+      await answer({ productId: "premium" }, [1, 2], false);
+      expect(await stored()).toMatchObject({ productId: "premium" });
+      await answer({}, [3, 4]);
+      const row = await stored();
+      expect(row.isValid).toBe(true);
+      expect(row.productId).toBeUndefined();
+    });
+
+    it("takes overlapping rechecks that agree on a renewed period", async () => {
+      const row = await answer({ productId: "premium", expiresAt: 10 }, [1, 2]);
+      const renewed = { productId: "premium", expiresAt: 20 };
+      expect(await answer(renewed, [3, 5])).toBe(row);
+      expect(await answer(renewed, [4, 6])).toBe(row);
+    });
+
     it("counts an unchanged recheck as the latest answer", async () => {
       await save(HarmonizedPurchaseState.CANCELED, [1, 2]);
       await save(HarmonizedPurchaseState.CANCELED, [3, 5], true);
@@ -449,6 +482,27 @@ describe("savePurchaseInternal — idempotency regression guard", () => {
         state: "PENDING",
         isValid: false,
       });
+    });
+
+    it("keeps the starting payment's id when a renewal was verified first", async () => {
+      const pay = (earlyRemoteId: string, laterPayment?: boolean) =>
+        savePurchaseInternal({
+          ctx,
+          ...buildArgs({ remoteId: "sub_fixture" }),
+          store: "paddle",
+          requestData: { store: "paddle", transactionId: earlyRemoteId },
+          earlyRemoteId,
+          laterPayment,
+        });
+      const row = await pay("txn_renewal", true);
+      expect(
+        (await db.query("purchases").collect())[0].earlyRemoteId,
+      ).toBeUndefined();
+      expect(await pay("txn_start")).toBe(row);
+      await pay("txn_renewal", true);
+      const rows = await db.query("purchases").collect();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ earlyRemoteId: "txn_start" });
     });
 
     it("keeps two rows that belong to two users", async () => {

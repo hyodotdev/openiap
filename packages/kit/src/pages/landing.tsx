@@ -152,6 +152,9 @@ function RoleDiagram() {
           </li>
         ))}
       </ul>
+      <p className="mt-2 text-center text-sm text-muted-foreground">
+        {"In alpha: Stripe, Paddle and Microsoft Store"}
+      </p>
     </figure>
   );
 }

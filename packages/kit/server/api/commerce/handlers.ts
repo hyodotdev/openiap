@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import { withVerificationSource } from "../../../convex/purchases/verificationSource";
 // Transport-independent handlers for the OpenIAP Commerce Protocol operation
 // surface. The REST routes and the GraphQL resolvers both call these and only
@@ -17,6 +18,10 @@ import {
   buildAmazonRemoteId,
   buildHorizonRemoteId,
 } from "../../../convex/purchases/identity";
+import {
+  verifyPurchaseInputSchema,
+  type VerificationInput,
+} from "../../../convex/purchases/verificationInput";
 
 export interface ProtocolContext {
   apiKey: string;
@@ -55,6 +60,14 @@ interface StoreEvidenceInput {
   google?: { purchaseToken: string };
   horizon?: { userId: string; sku: string };
   amazon?: { userId: string; receiptId: string; sandbox?: boolean };
+  stripe?: { checkoutSessionId: string };
+  paddle?: { transactionId: string };
+  microsoft?: {
+    productId: string;
+    storeProductId: string;
+    collectionsKey: string;
+    purchaseKey?: string | null;
+  };
 }
 
 // Fixed, safe messages per protocol code. A provider/Convex error message can
@@ -113,6 +126,65 @@ function requireEvidence<T>(
     );
   }
   return member;
+}
+
+type DirectStoreEvidence = Extract<
+  VerificationInput,
+  { store: "stripe" | "paddle" | "microsoft" }
+>;
+
+/**
+ * Stripe, Paddle or Microsoft Store evidence in /v1's shape and under /v1's id
+ * formats, since an id becomes part of a store URL. Null for another store.
+ */
+function directStoreEvidence(
+  input: StoreEvidenceInput,
+): DirectStoreEvidence | null {
+  let evidence: Record<string, unknown>;
+  switch (input.store) {
+    case "stripe":
+      evidence = requireEvidence(input, input.stripe);
+      break;
+    case "paddle":
+      evidence = requireEvidence(input, input.paddle);
+      break;
+    case "microsoft":
+      evidence = requireEvidence(input, input.microsoft);
+      break;
+    default:
+      return null;
+  }
+  const parsed = v.safeParse(verifyPurchaseInputSchema, {
+    ...evidence,
+    store: input.store,
+  });
+  if (!parsed.success) {
+    throw new ProtocolOperationError(
+      "INVALID_REQUEST",
+      `${input.store} evidence is malformed`,
+    );
+  }
+  return parsed.output as DirectStoreEvidence;
+}
+
+const STORE_HAS_NO_SUCH_PURCHASE = new Set([
+  "STRIPE_PURCHASE_NOT_FOUND",
+  "PADDLE_PURCHASE_NOT_FOUND",
+  "MICROSOFT_STORE_PURCHASE_NOT_FOUND",
+]);
+
+// The store said it has no such purchase, which is a verdict (SPEC.md 4.1).
+// Never a settled one: the Microsoft Store can list an add-on a moment later.
+async function directStoreVerdict(
+  verify: Promise<StoreVerdict>,
+): Promise<StoreVerdict> {
+  try {
+    return await verify;
+  } catch (error) {
+    if (STORE_HAS_NO_SUCH_PURCHASE.has(handleConvexError(error)?.code ?? ""))
+      return { isValid: false, state: "INAUTHENTIC", stableRejection: false };
+    throw error;
+  }
 }
 
 // The entitlement decision is not recomputed here: Convex already applied the
@@ -207,6 +279,45 @@ async function verifyPurchaseVerdict(
         }),
       );
     }
+    case "stripe": {
+      const stripe = requireEvidence(input, input.stripe);
+      return await directStoreVerdict(
+        client.action(
+          api.purchases.stripe.verifyStripeReceiptInternalV1,
+          withVerificationSource("stripe", {
+            ...common,
+            checkoutSessionId: stripe.checkoutSessionId,
+          }),
+        ),
+      );
+    }
+    case "paddle": {
+      const paddle = requireEvidence(input, input.paddle);
+      return await directStoreVerdict(
+        client.action(
+          api.purchases.paddle.verifyPaddleReceiptInternalV1,
+          withVerificationSource("paddle", {
+            ...common,
+            transactionId: paddle.transactionId,
+          }),
+        ),
+      );
+    }
+    case "microsoft": {
+      const microsoft = requireEvidence(input, input.microsoft);
+      return await directStoreVerdict(
+        client.action(
+          api.purchases.microsoft.verifyMicrosoftReceiptInternalV1,
+          withVerificationSource("microsoft", {
+            ...common,
+            productId: microsoft.productId,
+            storeProductId: microsoft.storeProductId,
+            collectionsKey: microsoft.collectionsKey,
+            purchaseKey: microsoft.purchaseKey ?? undefined,
+          }),
+        ),
+      );
+    }
     default:
       throw new ProtocolOperationError(
         "UNSUPPORTED_STORE",
@@ -225,6 +336,7 @@ export async function verifyPurchase(
   productId?: string;
   environment?: string;
 }> {
+  directStoreEvidence(input);
   // Admission is shared by both bindings: the replay guard, the process-wide
   // in-flight cap, and the stable-failure cooldown apply before and after the
   // store call, exactly as the /v1 verify pipeline does.
@@ -295,8 +407,8 @@ export async function entitlements(
   subscriptions: SubscriptionStatusSnapshot[];
 }> {
   const userId = requireUserId(input.userId);
-  // This read rechecks bound Amazon and Horizon purchases with the store, so a
-  // store fault is VERIFICATION_FAILED (SPEC.md 4.3). Auth, rate-limit, and
+  // This read rechecks bound purchases with the store, except Apple's and
+  // Google's, so a store fault is VERIFICATION_FAILED (SPEC.md 4.3). Auth, rate-limit, and
   // internal faults keep their own codes.
   let purchases: { productIds: string[] };
   try {
@@ -350,9 +462,19 @@ export async function bindPurchase(
   input: StoreEvidenceInput & { userId: string },
 ): Promise<{ bound: boolean }> {
   const userId = requireUserId(input.userId);
-  if (input.store === "amazon" || input.store === "horizon") {
+  if (
+    input.store === "amazon" ||
+    input.store === "horizon" ||
+    input.store === "stripe" ||
+    input.store === "paddle"
+  ) {
     let remoteId: string;
-    if (input.store === "amazon") {
+    const hosted = directStoreEvidence(input);
+    if (hosted?.store === "stripe") {
+      remoteId = hosted.checkoutSessionId;
+    } else if (hosted?.store === "paddle") {
+      remoteId = hosted.transactionId;
+    } else if (input.store === "amazon") {
       const amazon = requireEvidence(input, input.amazon);
       remoteId = buildAmazonRemoteId({
         ...amazon,

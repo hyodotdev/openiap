@@ -138,7 +138,8 @@ on the wire or changes routing. Missing or mismatched final environments fail
 without granting or finishing. Cloud Sandbox with a Production expectation is
 invalid. GDScript names the option `expected_environment`.
 
-Request (Stripe or Paddle hosted checkout, Microsoft Store):
+Request (Stripe or Paddle hosted checkout, Microsoft Store; alpha, so it may
+change or be removed between releases):
 
 ```json
 { "store": "stripe", "checkoutSessionId": "cs_test_..." }
@@ -163,7 +164,7 @@ a purchase. The Microsoft Store has no sandbox, so `environment` is always
 which changes on a renewal, expiry, refund, revocation or restore, so apply the
 current state and `expiresAt` every time. A verdict says the purchase is real,
 not whose it is: a Checkout Session id shows up in success URLs and history, and a Store ID key works for
-whoever holds it for 90 days. With `includeTransactionDetails: true` the
+whoever holds it for 30 days. With `includeTransactionDetails: true` the
 response carries `appAccountToken` when the store holds an account: Stripe's
 `metadata.accountId` (else `client_reference_id`), Paddle's
 `custom_data.accountId` (buyer-editable in Paddle.js, so it can only rule a
@@ -176,6 +177,17 @@ refund, a lost Stripe dispute or a standing Paddle chargeback makes a payment
 notifications yet: they get purchase rows but no subscription rows or commerce
 events. A secret key sent with an `Origin` header is refused with
 `403 SECRET_KEY_NOT_ALLOWED`; the tickets route takes a publishable key only.
+Errors: `STRIPE_NOT_CONFIGURED`, `PADDLE_NOT_CONFIGURED` or
+`MICROSOFT_STORE_NOT_CONFIGURED`; `STRIPE_ENVIRONMENT_MISMATCH`;
+`STRIPE_PURCHASE_NOT_FOUND`, `PADDLE_PURCHASE_NOT_FOUND` or
+`MICROSOFT_STORE_PURCHASE_NOT_FOUND`; `MICROSOFT_STORE_KEY_REJECTED`;
+`STRIPE_VERIFICATION_ERROR`, `PADDLE_VERIFICATION_ERROR` or
+`MICROSOFT_STORE_VERIFICATION_ERROR`.
+
+The Commerce Protocol endpoint takes the same evidence: `verifyPurchase` for all
+three, and `bindPurchase` for Stripe and Paddle, whose linked purchases every
+entitlements read checks with the store again. A Microsoft Store purchase cannot
+be linked (`UNSUPPORTED_STORE`), because IAPKit keeps no Store ID key.
 
 Active Amazon purchase rows become due for rechecking after 48 hours. That is a
 scheduling cadence, not a completion guarantee: the bounded worker handles at
@@ -603,7 +615,7 @@ automatically reserve capacity; self-host for dedicated operational control.
 
 Oversized fields return `400 INVALID_INPUT`; oversized request bodies return
 `413 PAYLOAD_TOO_LARGE`. Neither path calls the upstream store, so a
-misbehaving client can't burn Apple / Google / Horizon / Amazon quota.
+misbehaving client can't burn the upstream store's quota.
 
 General product-management requests use a 64 KB envelope. Client-payload writes
 use 128 KiB so a fully JSON-escaped body can still reach the separate 16 KiB
@@ -666,7 +678,7 @@ Domains under `convex/` follow a CQRS layout — each has `query.ts`,
 - `projects/` — a single app; holds store credentials (Apple / Google /
   Horizon), owns API keys, owns verify events
 - `apiKeys/` — per-project bearer tokens, stored hashed
-- `purchases/` — receipt validation history (apple, google, horizon, amazon)
+- `purchases/` — receipt validation history (apple, google, horizon, amazon; alpha: stripe, paddle, microsoft)
 - `certificates/` — uploaded `.p8` / service-account JSON blobs
 - `files/` — generic file store used by certificates
 - `migrations/` — one-off schema migrations
@@ -694,6 +706,10 @@ Domains under `convex/` follow a CQRS layout — each has `query.ts`,
 - [/docs/verification/apple](https://kit.openiap.dev/docs/verification/apple)
 - [/docs/verification/google](https://kit.openiap.dev/docs/verification/google)
 - [/docs/verification/horizon](https://kit.openiap.dev/docs/verification/horizon)
+- [/docs/verification/amazon](https://kit.openiap.dev/docs/verification/amazon)
+- [/docs/verification/stripe](https://kit.openiap.dev/docs/verification/stripe) — alpha
+- [/docs/verification/paddle](https://kit.openiap.dev/docs/verification/paddle) — alpha
+- [/docs/verification/microsoft](https://kit.openiap.dev/docs/verification/microsoft) — alpha
 - [/docs/api](https://kit.openiap.dev/docs/api)
 - [/docs/purchase-flow](https://kit.openiap.dev/docs/purchase-flow) — backend-confirmed purchases and a reference backend
 - [/docs/webhooks](https://kit.openiap.dev/docs/webhooks) — store notifications and signed lifecycle events

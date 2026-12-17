@@ -80,6 +80,8 @@ export type SavePurchaseArgs = {
   remoteId?: string;
   // The id an unfinished checkout was saved under before its subscription existed.
   earlyRemoteId?: string;
+  // earlyRemoteId is a later payment of the subscription: it only finds a row to fold, it names none.
+  laterPayment?: boolean;
   // When a direct-store verification read the store. Two reads that overlap
   // have no order, so the save decides nothing between different answers.
   providerRead?: ProviderRead;
@@ -106,6 +108,7 @@ export async function savePurchaseInternal({
   applicationId,
   remoteId,
   earlyRemoteId,
+  laterPayment,
   providerRead,
   requestData,
   remoteResponse,
@@ -220,7 +223,8 @@ export async function savePurchaseInternal({
               ? { unrecognizedAt: now }
               : {}),
             ...(providerRead
-              ? { providerReadEndedAt: providerRead.endedAt }
+              ? // Overlapping reads compare with this answer, so a new period must be in it.
+                { providerReadEndedAt: providerRead.endedAt, remoteResponse }
               : {}),
           });
         return existing._id;
@@ -267,7 +271,9 @@ export async function savePurchaseInternal({
           applicationId,
           remoteId: moved?.remoteId ?? remoteId,
           earlyRemoteId:
-            earlyRemoteId === remoteId || (existing.earlyRemoteId && !early)
+            laterPayment ||
+            earlyRemoteId === remoteId ||
+            (existing.earlyRemoteId && !early)
               ? undefined
               : earlyRemoteId,
           providerRead,
@@ -352,7 +358,9 @@ export async function savePurchaseInternal({
     store,
     applicationId,
     remoteId,
-    ...(earlyRemoteId !== undefined && earlyRemoteId !== remoteId
+    ...(earlyRemoteId !== undefined &&
+    earlyRemoteId !== remoteId &&
+    !laterPayment
       ? { earlyRemoteId }
       : {}),
     ...(providerRead ? { providerReadEndedAt: providerRead.endedAt } : {}),
@@ -551,7 +559,10 @@ async function patchExistingPurchase(
     ...(args.amazonRvsSequence !== undefined
       ? { lastAmazonRvsSequence: args.amazonRvsSequence }
       : {}),
-    ...(args.productId !== null ? { productId: args.productId } : {}),
+    // A direct store that stops naming the product must not leave the old one granted.
+    ...(args.productId !== null || args.providerRead
+      ? { productId: args.productId ?? undefined }
+      : {}),
     ...(args.orderId !== null ? { orderId: args.orderId } : {}),
     ...(args.verificationDurationMs !== undefined
       ? { verificationDurationMs: args.verificationDurationMs }
@@ -808,6 +819,7 @@ export const saveReceiptInternal = internalMutation({
     applicationId: v.string(),
     remoteId: v.optional(v.string()),
     earlyRemoteId: v.optional(v.string()),
+    laterPayment: v.optional(v.boolean()),
     providerRead: v.optional(providerReadValidator),
     requestData: purchaseRequestDataValidator,
     remoteResponse: v.optional(v.string()),
@@ -829,6 +841,7 @@ export const saveReceiptInternal = internalMutation({
       applicationId: args.applicationId,
       remoteId: args.remoteId,
       earlyRemoteId: args.earlyRemoteId,
+      laterPayment: args.laterPayment,
       providerRead: args.providerRead,
       requestData: args.requestData,
       remoteResponse: args.remoteResponse,

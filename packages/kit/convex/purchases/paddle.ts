@@ -54,6 +54,7 @@ export const paddleTransactionSchema = valibot.object({
   status: str,
   custom_data: customData,
   subscription_id: valibot.nullish(str),
+  origin: valibot.nullish(str),
   items: valibot.optional(valibot.array(itemSchema)),
   details: valibot.nullish(valibot.object({ totals: totalsSchema })),
 });
@@ -203,6 +204,10 @@ export function paddleVerdict(
     transactionId: transaction.id,
     ...(productId ? { productId } : {}),
     ...(account ? { appAccountToken: account } : {}),
+    // Paddle bills an existing subscription under a `subscription_*` origin.
+    ...(transaction.origin?.startsWith("subscription_")
+      ? { laterPayment: true }
+      : {}),
   } as const;
   if (transaction.status === "canceled")
     return { ...base, state: HarmonizedPurchaseState.CANCELED };

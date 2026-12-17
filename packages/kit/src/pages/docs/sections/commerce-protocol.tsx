@@ -1,6 +1,7 @@
 import HTTP_BINDING from "@hyodotdev/openiap-commerce-protocol/generated/bindings/http-binding.json";
 import { Link } from "react-router-dom";
 
+import { AlphaCallout } from "../components/AlphaCallout";
 import { Callout } from "../components/Callout";
 import { CodeBlock } from "../components/CodeBlock";
 import { DocsPage } from "../components/DocsPage";
@@ -16,6 +17,27 @@ const KEY_FOR_ROLE: Record<string, string> = {
   verification: "Publishable or secret key",
   server: "Secret key",
 };
+
+const ALPHA_STORES = [
+  {
+    slug: "stripe",
+    name: "Stripe",
+    evidence: ["checkoutSessionId"],
+    link: "Yes",
+  },
+  {
+    slug: "paddle",
+    name: "Paddle",
+    evidence: ["transactionId"],
+    link: "Yes",
+  },
+  {
+    slug: "microsoft",
+    name: "Microsoft Store",
+    evidence: ["productId", "storeProductId", "collectionsKey", "purchaseKey"],
+    link: "No",
+  },
+];
 
 export default function CommerceProtocolPage() {
   return (
@@ -106,6 +128,66 @@ export default function CommerceProtocolPage() {
   -d '{ "store": "google", "google": { "purchaseToken": "<purchaseToken>" } }'`}
       </CodeBlock>
 
+      <h2 id="alpha-stores" className="mt-10 text-2xl font-semibold">
+        Stripe, Paddle and Microsoft Store
+      </h2>
+      <AlphaCallout />
+      <p>
+        <code>verifyPurchase</code> takes all three, with the evidence in a
+        member named after the store. <code>bindPurchase</code> answers{" "}
+        <code>UNSUPPORTED_STORE</code> for a Microsoft Store purchase, because
+        IAPKit keeps no Store ID key to check it with later.
+      </p>
+      <div className="my-4 overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-border text-left">
+              <th className="px-3 py-2">Store</th>
+              <th className="px-3 py-2">Evidence</th>
+              <th className="px-3 py-2">Links to a user</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ALPHA_STORES.map((store) => (
+              <tr key={store.slug} className="border-b border-border">
+                <td className="px-3 py-2">
+                  <Link
+                    to={`/docs/verification/${store.slug}`}
+                    className="text-primary underline"
+                  >
+                    {store.name}
+                  </Link>
+                </td>
+                <td className="px-3 py-2">
+                  <div className="flex flex-wrap gap-1">
+                    {store.evidence.map((member) => (
+                      <code key={member}>{member}</code>
+                    ))}
+                  </div>
+                </td>
+                <td className="px-3 py-2">{store.link}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <CodeBlock title="Verify a Stripe purchase" language="bash">
+        {`curl -X POST ${BASE_URL}${VERIFY_PATH} \\
+  -H "Authorization: Bearer openiap-kit_pk_<your-publishable-key>" \\
+  -H "Content-Type: application/json" \\
+  -d '{ "store": "stripe", "stripe": { "checkoutSessionId": "cs_test_..." } }'`}
+      </CodeBlock>
+      <p>
+        The protocol&apos;s verdict does not say who bought the purchase. Check
+        that the Checkout Session or transaction belongs to the signed-in
+        account on your server before you bind or grant it, or read{" "}
+        <code>appAccountToken</code> from{" "}
+        <Link to="/docs/api" className="text-primary underline">
+          <code>/v1/purchase/verify</code>
+        </Link>
+        .
+      </p>
+
       <h2 className="mt-10 text-2xl font-semibold">
         Protocol endpoint or IAPKit&apos;s own API
       </h2>
@@ -116,11 +198,12 @@ export default function CommerceProtocolPage() {
       <ul className="my-3 list-disc space-y-1 pl-6">
         <li>
           <strong>Protocol endpoint</strong> for a backend you may move to
-          another provider, and to link Amazon and Meta Horizon purchases to
-          your users: <code>bindPurchase</code> accepts their store evidence,
-          which <code>/v1/subscriptions/bind-user</code> cannot resolve. For
-          Apple and Google it links subscriptions only; link their one-time
-          purchases with <code>/v1/subscriptions/bind-user</code>.
+          another provider, and to link Amazon, Meta Horizon, Stripe (alpha) and
+          Paddle (alpha) purchases to your users: <code>bindPurchase</code>{" "}
+          accepts their store evidence, which{" "}
+          <code>/v1/subscriptions/bind-user</code> cannot resolve. For Apple and
+          Google it links subscriptions only; link their one-time purchases with{" "}
+          <code>/v1/subscriptions/bind-user</code>.
         </li>
         <li>
           <strong>

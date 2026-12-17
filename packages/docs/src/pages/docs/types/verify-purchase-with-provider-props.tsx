@@ -584,7 +584,7 @@ function VerifyPurchaseWithProviderProps() {
           <a href="https://github.com/hyodotdev/openiap/tree/main/packages/win">
             Windows example
           </a>
-          ). A Store ID key is valid for 90 days.
+          ). A Store ID key is valid for 30 days.
         </p>
         <table className="doc-table">
           <thead>

@@ -2,6 +2,7 @@ import httpBinding from '@hyodotdev/openiap-commerce-protocol/generated/bindings
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import AnchorLink from '../../components/AnchorLink';
+import Callout from '../../components/Callout';
 import CodeBlock from '../../components/CodeBlock';
 import DataTable from '../../components/DataTable';
 import SEO from '../../components/SEO';
@@ -10,6 +11,7 @@ import { COMMERCE_PROTOCOL_LINKS } from '../../lib/config';
 
 interface EvidenceRow {
   store: string;
+  alpha?: boolean;
   evidence: ReactNode;
   from: ReactNode;
 }
@@ -64,6 +66,46 @@ const EVIDENCE_ROWS: EvidenceRow[] = [
       </>
     ),
   },
+  {
+    store: 'stripe',
+    alpha: true,
+    evidence: <code>stripe.checkoutSessionId</code>,
+    from: (
+      <>
+        <code>purchase.purchaseToken</code> (the Checkout Session id)
+      </>
+    ),
+  },
+  {
+    store: 'paddle',
+    alpha: true,
+    evidence: <code>paddle.transactionId</code>,
+    from: (
+      <>
+        <code>purchase.purchaseToken</code> (the transaction id)
+      </>
+    ),
+  },
+  {
+    store: 'microsoft',
+    alpha: true,
+    evidence: (
+      <>
+        <code>microsoft.productId</code>, <code>microsoft.storeProductId</code>,{' '}
+        <code>microsoft.collectionsKey</code>, and{' '}
+        <code>microsoft.purchaseKey</code> for a subscription
+      </>
+    ),
+    from: (
+      <>
+        Your catalog’s product id and Store ID, and the{' '}
+        <Link to="/docs/guides/web-desktop/microsoft-store#verify">
+          Store ID keys
+        </Link>{' '}
+        the app makes on the device
+      </>
+    ),
+  },
 ];
 
 function CommerceClient() {
@@ -100,11 +142,38 @@ function CommerceClient() {
         rows={EVIDENCE_ROWS}
         rowKey={(row) => row.store}
         columns={[
-          { header: 'store', cell: (row) => <code>{row.store}</code> },
+          {
+            header: 'store',
+            cell: (row) => (
+              <>
+                <code>{row.store}</code>
+                {row.alpha && ' (alpha)'}
+              </>
+            ),
+          },
           { header: 'Evidence', cell: (row) => row.evidence },
           { header: 'From the client', cell: (row) => row.from },
         ]}
       />
+      <Callout
+        kind="important"
+        title="Stripe, Paddle, and Microsoft Store are alpha"
+      >
+        <p>
+          Their evidence may change or be removed in any release. A Microsoft
+          Store purchase can be verified but not bound: binding needs evidence
+          the provider can check again later, and a Store ID key expires. A
+          Stripe or Paddle id does not say who bought, so check that the
+          checkout belongs to the signed-in user before you bind it. IAPKit’s
+          setup pages:{' '}
+          <a href="https://kit.openiap.dev/docs/verification/stripe">Stripe</a>,{' '}
+          <a href="https://kit.openiap.dev/docs/verification/paddle">Paddle</a>,{' '}
+          <a href="https://kit.openiap.dev/docs/verification/microsoft">
+            Microsoft Store
+          </a>
+          .
+        </p>
+      </Callout>
       <p>
         Keep the store's user identifiers separate from your own account id.
         Only your backend chooses the <code>userId</code> it binds a purchase

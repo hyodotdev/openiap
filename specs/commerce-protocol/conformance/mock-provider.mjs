@@ -76,12 +76,17 @@ const CREDENTIALS = Object.freeze({
   verification: "mock-verification-credential",
   server: "mock-server-credential",
 });
-// The stores whose evidence the operation schema defines.
-const KNOWN_STORES = new Set(
-  operationsSchema.$defs.VerifyPurchaseInput.allOf.map(
-    (rule) => rule.if.properties.store.const,
-  ),
-);
+// The stores whose evidence the operation schema defines for each input.
+const storesWithEvidence = (typeName) =>
+  new Set(
+    operationsSchema.$defs[typeName].allOf.map(
+      (rule) => rule.if.properties.store.const,
+    ),
+  );
+const EVIDENCE_STORES = {
+  VerifyPurchaseInput: storesWithEvidence("VerifyPurchaseInput"),
+  BindPurchaseInput: storesWithEvidence("BindPurchaseInput"),
+};
 
 const fullSupport = () => ({ provider: true, implementation: true });
 const mockedSupport = () => ({
@@ -201,8 +206,8 @@ export function createMockProvider({
     }
   };
 
-  const evidenceOf = (input) => {
-    if (!KNOWN_STORES.has(input.store)) {
+  const evidenceOf = (typeName, input) => {
+    if (!EVIDENCE_STORES[typeName].has(input.store)) {
       throw new OperationError(
         "UNSUPPORTED_STORE",
         "This provider does not integrate the named store",
@@ -256,7 +261,7 @@ export function createMockProvider({
     },
     verifyPurchase: (input) => {
       requireInputMembers("VerifyPurchaseInput", input);
-      evidenceOf(input);
+      evidenceOf("VerifyPurchaseInput", input);
       return {
         store: input.store,
         isValid: true,
@@ -267,9 +272,13 @@ export function createMockProvider({
     },
     bindPurchase: (input) => {
       requireInputMembers("BindPurchaseInput", input);
-      const evidence = evidenceOf(input);
+      const evidence = evidenceOf("BindPurchaseInput", input);
       const token =
-        evidence.purchaseToken ?? evidence.jws ?? evidence.receiptId;
+        evidence.purchaseToken ??
+        evidence.jws ??
+        evidence.receiptId ??
+        evidence.checkoutSessionId ??
+        evidence.transactionId;
       const match = subscriptions.find(
         (subscription) => subscription.purchaseToken === token,
       );

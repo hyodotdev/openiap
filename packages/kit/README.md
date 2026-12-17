@@ -11,8 +11,8 @@
 
 Open-source purchase validation and entitlement infrastructure for the OpenIAP
 ecosystem. Managed by [OpenIAP](https://openiap.dev), IAPKit verifies purchases
-from the App Store, Google Play, Amazon Appstore, and Meta Horizon; maintains
-subscription and entitlement state; and provides catalog, analytics, and store
+from the App Store, Google Play, Amazon Appstore, and Meta Horizon, and in
+alpha from Stripe, Paddle, and the Microsoft Store; maintains subscription and entitlement state; and provides catalog, analytics, and store
 management workflows.
 
 For verification that must survive a caller disconnect, the optional
@@ -63,6 +63,8 @@ One package, one binary, one Fly.io app.
 - **Amazon Appstore RVS verification** with explicit sandbox opt-in and bounded
   purchase reconciliation
 - **Meta Horizon entitlement verification** (Graph API)
+- **Stripe, Paddle and Microsoft Store verification (alpha)** for web and desktop
+  apps, with credentials in the deployment
 - **Publishable and secret API keys per project** with server-enforced scopes
   and usage telemetry
 - **Organization + project multi-tenancy** via Convex
@@ -791,7 +793,11 @@ Amazon `subscriptions` rows or claim webhook-style subscription semantics.
 
 See [`convex/purchases/amazon.ts`](convex/purchases/amazon.ts).
 
-### Hosted checkout and Microsoft Store
+### Hosted checkout and Microsoft Store (alpha)
+
+> Alpha: this may change or be removed between releases. It has run against the
+> Stripe and Paddle sandboxes and free Microsoft Store add-ons, not yet against
+> a live payment.
 
 Web pages and Windows apps verify through the same `POST /v1/purchase/verify`.
 The app or page posts the request to IAPKit itself; the Windows crate only makes
@@ -836,7 +842,7 @@ recurrence for a subscription). Dedupe on it.
 
 A verdict says the purchase is real, not whose it is. A Checkout Session id
 shows up in success URLs and browser history, and a Store ID key works for
-whoever holds it for 90 days, so anyone holding one gets the same verdict. With
+whoever holds it for 30 days, so anyone holding one gets the same verdict. With
 `includeTransactionDetails: true` the response also carries `appAccountToken`,
 the account the app tied to the purchase, when the store has one:
 
@@ -876,7 +882,7 @@ A Microsoft Store ID key is made on the device. The app first calls
 refused; ticket requests have their own per-project bucket, 120 burst and 2
 per second, apart from verification) and passes
 `collectionsTicket` to `StoreContext.GetCustomerCollectionsIdAsync` and
-`purchaseTicket` to `GetCustomerPurchaseIdAsync`. Keys last 90 days. IAPKit
+`purchaseTicket` to `GetCustomerPurchaseIdAsync`. Keys last 30 days. IAPKit
 never saves them with a purchase; an async verification job keeps them
 encrypted at rest until the job finishes and clears its payload. IAPKit reuses
 each Entra token, tickets included, until five minutes before it expires. The
@@ -912,13 +918,22 @@ credentials live in the deployment, not in project settings: set
 
 A store missing for a project answers `STRIPE_NOT_CONFIGURED`,
 `PADDLE_NOT_CONFIGURED` or `MICROSOFT_STORE_NOT_CONFIGURED`. A malformed value
-reads as not configured and is never echoed. A Stripe session whose mode (test
-or live) differs from the key's `environment` answers
-`STRIPE_ENVIRONMENT_MISMATCH`. A restricted Stripe key needs read access to
+reads as not configured and is never echoed. A Stripe key finds only sessions of
+its own mode (test or live); another answers `STRIPE_PURCHASE_NOT_FOUND`. An
+`environment` that does not match its key answers `STRIPE_ENVIRONMENT_MISMATCH`. A restricted Stripe key needs read access to
 Checkout Sessions, PaymentIntents, Charges, Subscriptions, Invoices and
 Disputes. Each store also takes an optional base URL (`apiBase`, or
 `loginBase` / `collectionsBase` / `purchaseBase`) for a local stub; it must be
 `https`, or `http` on `localhost`, `127.0.0.1` or `[::1]`.
+
+The Commerce Protocol surface takes the same evidence: `verifyPurchase` for all
+three, and `bindPurchase` for Stripe and Paddle. Each entitlements read checks a
+linked purchase with the store again. A checkout the store no longer has grants
+nothing; any other store fault fails the read. Link with the id that started the
+purchase, since a later Paddle renewal's id is not found, and only products that
+give lasting access, since a one-time payment stays `ENTITLED` after use. A
+Microsoft Store purchase cannot be linked (`UNSUPPORTED_STORE`), because IAPKit
+keeps no Store ID key to check it with.
 
 See [`convex/purchases/stripe.ts`](convex/purchases/stripe.ts),
 [`convex/purchases/paddle.ts`](convex/purchases/paddle.ts) and

@@ -2412,7 +2412,7 @@ describe("the portable conformance runner", () => {
         if (
           args.operation === "bindPurchase" &&
           args.credential === "server" &&
-          (args.input?.store === "google" || args.input?.store === "horizon")
+          ["google", "horizon", "stripe", "paddle"].includes(args.input?.store)
         ) {
           return unsupportedStore;
         }
@@ -2861,6 +2861,9 @@ describe("the portable conformance runner", () => {
   it.each([
     ["horizon", operationVectors.fixtures.horizonUserId],
     ["amazon", operationVectors.fixtures.amazonUserId],
+    ["stripe", operationVectors.fixtures.stripeCheckoutSessionId],
+    ["paddle", operationVectors.fixtures.paddleTransactionId],
+    ["microsoft", operationVectors.fixtures.microsoftCollectionsKey],
   ])(
     "rejects a %s evidence identity echoed in an error",
     async (store, token) => {

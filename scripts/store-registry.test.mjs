@@ -133,7 +133,7 @@ test("registry ids equal the Commerce Protocol store key, except play", () => {
     ),
   );
   const commerceKeys = data.stores
-    .filter((store) => store.tier === "official")
+    .filter((store) => store.tier !== "community")
     .map((store) => store.commerceStore ?? store.id)
     .sort();
   assert.deepEqual(commerceKeys, Object.keys(facts.stores).sort());

@@ -12,6 +12,10 @@ against the operation surface can verify purchases, read entitlements, bind
 purchases to its own users, and erase them — and later replace the provider
 behind those calls without rewriting the integration.
 
+Verification also covers purchases paid through Stripe, Paddle, and the
+Microsoft Store. That part is **experimental (alpha)**; §12 says what may
+change.
+
 For product composition, see the non-normative
 [ecosystem guide](https://openiap.dev/commerce-protocol/ecosystem).
 For a practical entry point, start with the
@@ -124,6 +128,7 @@ is replaceable.
 
 ```text
 Apple / Google / Meta / Amazon        the stores
+Stripe / Paddle / Microsoft (alpha)
         │
         │  store-native notifications and APIs
         ▼
@@ -207,8 +212,9 @@ ship against Google Play, Amazon Appstore, or Meta Horizon — so platform does
 not identify the authority for a purchase.
 
 The store value space is **open**. This version names `apple`, `google`,
-`horizon`, and `amazon`, but the contract MUST NOT be read as closing the set:
-an implementation observing commerce on another platform is free to emit it, and
+`horizon`, and `amazon`, and as experimental (§12) `stripe`, `paddle`, and
+`microsoft`, but the contract MUST NOT be read as closing the set: an
+implementation observing commerce on another platform is free to emit it, and
 a consumer MUST accept and preserve an unrecognised store opaquely rather than
 reject the event. Which stores a given backend integrates is its own business —
 the point is that no release of this document stands between an adopter and a
@@ -411,6 +417,16 @@ the matching evidence member is required, and a provider MUST reject a store
 it does not integrate with `UNSUPPORTED_STORE` rather than failing schema
 validation — a future store is a MINOR addition, not a break.
 
+Stripe and Paddle evidence is the id of a hosted checkout, which the provider
+reads from the payment service with its own credentials. Anyone who learns the
+id can submit it, so a verdict says that the payment stands, never who is
+asking. Microsoft Store evidence is a Store ID key the app makes on the device.
+It answers for the Store user who was signed in there, until it expires, so the
+same limit applies. A provider MUST NOT log one or return it. The Store names a
+subscription only by its Store ID, so a provider cannot compare the evidence's
+`productId` for one: the result then has no `productId`, and a caller MUST grant
+the product that `storeProductId` belongs to, never the `productId` it was sent.
+
 `isValid` is the acceptance gate and the only one: `state` is advisory detail
 in an open token space, and a caller MUST NOT re-derive acceptance from it.
 Store rejection of the evidence is a **successful** operation whose result
@@ -463,7 +479,10 @@ Binding is idempotent and never moves an existing binding. For a store the
 provider integrates, `bound: false` covers every non-binding outcome — unknown
 evidence, evidence bound to a different user — without distinguishing them, so
 the operation cannot probe whether someone else's purchase exists. A store the
-provider does not integrate is `UNSUPPORTED_STORE`, as in §4.1. How a provider
+provider does not integrate is `UNSUPPORTED_STORE`, as in §4.1, and so is a
+store whose purchases it can verify but not bind. `BindPurchaseInput` names no
+Microsoft Store evidence for that reason: the keys expire, so a provider could
+not check a binding again. How a provider
 recovers a purchase bound to the wrong user is management plane, outside this
 contract.
 
@@ -1418,6 +1437,15 @@ member: the protocol major does not move, because moving it would relocate
 every REST path and every `eventVersion` for a change that alters no shape.
 Each such rename is listed below, and none may happen once the package reaches
 `1.0.0`.
+
+### Experimental stores
+
+`stripe`, `paddle`, and `microsoft` are experimental: their evidence types,
+their entries in the store facts and mapping tables, and the rules in this
+document that name them. Any of it may change or be removed in a MINOR version
+while this section lists the store. Nothing else in the contract is affected,
+and a provider that integrates none of them stays conformant. A provider that
+does SHOULD say `alpha` in the `notes` of the capabilities it implements.
 
 ### Renamed members before 1.0.0
 

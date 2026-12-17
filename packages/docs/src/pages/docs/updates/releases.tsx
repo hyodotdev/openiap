@@ -107,6 +107,11 @@ const WEB_PLATFORM_TYPES_RELEASES: readonly ReleaseMetadata[] = [
     version: '2.0.0',
     tag: 'openiap-client-protocol-2.0.0',
   },
+  {
+    name: '@hyodotdev/openiap-commerce-protocol',
+    version: '0.4.0',
+    tag: 'hyodotdev-openiap-commerce-protocol-0.4.0',
+  },
   { name: 'openiap-apple', version: '5.0.0', tag: '5.0.0' },
   { name: 'openiap-google', version: '5.0.0', tag: 'google-5.0.0' },
   {
@@ -1503,6 +1508,18 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
             Protocols and native packages
           </h5>
           <ul>
+            <li>
+              <strong>@hyodotdev/openiap-commerce-protocol 0.4.0</strong>: adds
+              alpha evidence for <code>stripe</code>, <code>paddle</code>, and{' '}
+              <code>microsoft</code> to <code>verifyPurchase</code>, and for{' '}
+              <code>stripe</code> and <code>paddle</code> to{' '}
+              <code>bindPurchase</code>. The wire version stays <code>1.0</code>
+              , and requests for the other stores are unchanged. See{' '}
+              <Link to="/commerce-protocol/client#evidence">
+                the evidence each store takes
+              </Link>
+              .
+            </li>
             <li>
               <strong>openiap-apple 5.0.0 and openiap-google 5.0.0</strong>:
               carry the web and Windows types. StoreKit, Google Play, Meta
