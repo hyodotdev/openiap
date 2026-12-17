@@ -661,7 +661,8 @@ class OpenIapModule(
                     liveConnectionConfiguration,
                     liveQueuedPrograms,
                 )
-                val ready = billingClient?.isReady == true
+                // A client still in setup reports ready under auto reconnection; join the attempt instead.
+                val ready = billingClient?.isReady == true && connectionAttempt == null
                 if (keepsLiveConnection(
                         ready = ready,
                         live = liveConnectionConfiguration,
@@ -794,7 +795,17 @@ class OpenIapModule(
             finishConnectionAttempt(attempt, client, false)
         }
 
-        val connected = withTimeoutOrNull(15_000) { attempt.completion.await() }
+        return awaitBillingSetup(attempt, client)
+    }
+
+    /** Waits for Play's setup answer; a timeout or a cancelled caller settles the attempt as failed. */
+    internal suspend fun awaitBillingSetup(attempt: ConnectionAttempt, client: BillingClient): Boolean {
+        val connected = try {
+            withTimeoutOrNull(15_000) { attempt.completion.await() }
+        } catch (e: CancellationException) {
+            finishConnectionAttempt(attempt, client, false)
+            throw e
+        }
         if (connected == null) finishConnectionAttempt(attempt, client, false)
         return connected ?: false
     }
