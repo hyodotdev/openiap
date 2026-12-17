@@ -753,53 +753,50 @@ class OpenIapModule(
                 replacedClient.endConnection()
             }
 
-            if (client.isReady) {
-                finishConnectionAttempt(attempt, client, true)
-                return@withContext true
-            }
+            // Auto reconnection reports a new client ready before setup; only startConnection gets Play's answer.
+            startBillingConnection(attempt, client)
+        }
+    }
 
-            val listener = object : BillingClientStateListener {
-                override fun onBillingSetupFinished(result: BillingResult) =
-                    handleBillingSetupFinished(attempt, client, result)
+    /** Starts the installed client and waits for Play's setup answer. */
+    internal suspend fun startBillingConnection(attempt: ConnectionAttempt, client: BillingClient): Boolean {
+        val listener = object : BillingClientStateListener {
+            override fun onBillingSetupFinished(result: BillingResult) =
+                handleBillingSetupFinished(attempt, client, result)
 
-                override fun onBillingServiceDisconnected() =
-                    handleBillingServiceDisconnected(
-                        client = client,
-                        ownsAttempt = { connectionAttempt === attempt },
-                        onSetupPending = { finishConnectionAttempt(attempt, client, false) },
-                    )
-            }
-            val startResult = synchronized(connectionLifecycleLock) {
-                if (!isConnectionAttemptCurrent(
-                        currentGeneration = connectionGeneration,
-                        attemptGeneration = attempt.generation,
-                        ownsAttempt = connectionAttempt === attempt,
-                        ownsClient = billingClient === client,
-                    )
-                ) {
-                    null
-                } else {
-                    runCatching { client.startConnection(listener) }
-                }
-            }
-            if (startResult == null) {
-                client.endConnection()
-                attempt.completion.complete(false)
-                return@withContext false
-            }
-            startResult.onFailure { error ->
-                OpenIapLog.warn("Billing startConnection failed: ${error.message}", TAG)
-                finishConnectionAttempt(attempt, client, false)
-            }
-
-            val connected = withTimeoutOrNull(15_000) { attempt.completion.await() }
-            if (connected == null) {
-                finishConnectionAttempt(attempt, client, false)
-                false
+            override fun onBillingServiceDisconnected() =
+                handleBillingServiceDisconnected(
+                    client = client,
+                    ownsAttempt = { connectionAttempt === attempt },
+                    onSetupPending = { finishConnectionAttempt(attempt, client, false) },
+                )
+        }
+        val startResult = synchronized(connectionLifecycleLock) {
+            if (!isConnectionAttemptCurrent(
+                    currentGeneration = connectionGeneration,
+                    attemptGeneration = attempt.generation,
+                    ownsAttempt = connectionAttempt === attempt,
+                    ownsClient = billingClient === client,
+                )
+            ) {
+                null
             } else {
-                connected
+                runCatching { client.startConnection(listener) }
             }
         }
+        if (startResult == null) {
+            client.endConnection()
+            attempt.completion.complete(false)
+            return false
+        }
+        startResult.onFailure { error ->
+            OpenIapLog.warn("Billing startConnection failed: ${error.message}", TAG)
+            finishConnectionAttempt(attempt, client, false)
+        }
+
+        val connected = withTimeoutOrNull(15_000) { attempt.completion.await() }
+        if (connected == null) finishConnectionAttempt(attempt, client, false)
+        return connected ?: false
     }
 
     override val endConnection: MutationEndConnectionHandler = {

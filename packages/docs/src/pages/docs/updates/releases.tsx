@@ -1214,9 +1214,13 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
               <strong>openiap-google 4.4.2</strong>: <code>initConnection</code>{' '}
               throws the mapped <code>OpenIapError</code> when setup finishes
               with a failure code, and <code>OpenIapStore.isConnected</code>{' '}
-              turns <code>false</code>. <code>DEVELOPER_ERROR</code> still
-              returns <code>false</code>, since a thrown{' '}
-              <code>developer-error</code> means a refused rebuild.
+              turns <code>false</code>. It now waits for Play&apos;s setup
+              answer even when Play Billing&apos;s automatic reconnection
+              reports a new client ready, which had made{' '}
+              <code>initConnection</code> succeed on a device without billing.{' '}
+              <code>DEVELOPER_ERROR</code> still returns <code>false</code>,
+              since a thrown <code>developer-error</code> means a refused
+              rebuild.
             </li>
           </ul>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Framework libraries</h5>

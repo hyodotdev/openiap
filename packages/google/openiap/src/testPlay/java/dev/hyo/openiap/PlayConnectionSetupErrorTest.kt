@@ -84,6 +84,20 @@ class PlayConnectionSetupErrorTest {
     }
 
     @Test
+    fun `a new client that reports ready still waits for Play's setup answer`() {
+        val module = module()
+        val client = billingClient(autoReconnect = true)
+        // Auto reconnection reports a new client ready before setup has run.
+        assertTrue(client.isReady)
+        val attempt = ownedAttempt(module, client)
+
+        // Robolectric has no Play Store, so Play answers BILLING_UNAVAILABLE as a device without billing does.
+        assertThrows(OpenIapError.BillingUnavailable::class.java) {
+            runBlocking(Dispatchers.IO) { module.startBillingConnection(attempt, client) }
+        }
+    }
+
+    @Test
     fun `DEVELOPER_ERROR and a superseded attempt end false without an error`() {
         val module = module()
         val client = billingClient()
@@ -130,13 +144,14 @@ class PlayConnectionSetupErrorTest {
     private fun module(): OpenIapModule =
         OpenIapModule(ApplicationProvider.getApplicationContext<android.content.Context>())
 
-    /** Never started, so nothing reaches Play. */
-    private fun billingClient(): BillingClient =
+    /** Not started unless a test starts it; only startConnection reaches Play. */
+    private fun billingClient(autoReconnect: Boolean = false): BillingClient =
         BillingClient.newBuilder(ApplicationProvider.getApplicationContext())
             .setListener { _, _ -> }
             .enablePendingPurchases(
                 PendingPurchasesParams.newBuilder().enableOneTimeProducts().build()
             )
+            .apply { if (autoReconnect) enableAutoServiceReconnection() }
             .build()
 
     /** The state initConnection leaves while it waits for Play's setup answer. */
