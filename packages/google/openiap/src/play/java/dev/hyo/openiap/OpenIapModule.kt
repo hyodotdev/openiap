@@ -661,7 +661,7 @@ class OpenIapModule(
                     liveConnectionConfiguration,
                     liveQueuedPrograms,
                 )
-                // A client still in setup reports ready under auto reconnection; join the attempt instead.
+                // A client still in setup is not live yet; join the running attempt.
                 val ready = billingClient?.isReady == true && connectionAttempt == null
                 if (keepsLiveConnection(
                         ready = ready,
