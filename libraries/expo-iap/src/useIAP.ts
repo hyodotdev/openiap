@@ -777,6 +777,8 @@ export function useIAP(options?: UseIAPOptions): UseIap {
 
   // One connect path for mount and reconnect; the newest attempt owns the outcome.
   const connect = useCallback(async (): Promise<boolean> => {
+    // Unmount cleanup has already run; listeners registered now would never be removed.
+    if (!isMountedRef.current) return false;
     const attempt = ++connectAttemptRef.current;
     const isCurrent = () =>
       isMountedRef.current && connectAttemptRef.current === attempt;

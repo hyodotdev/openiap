@@ -910,6 +910,20 @@ describe('useIAP lifecycle', () => {
     expect(IAP.purchaseUpdatedListener).toHaveBeenCalledTimes(registrations);
   });
 
+  it('does not connect or register listeners when reconnect runs after unmount', async () => {
+    let hook: Hook | undefined;
+    const root = await mount(<Harness onHook={(value) => (hook = value)} />);
+    await unmount(root);
+    const registrations = jest.mocked(IAP.purchaseUpdatedListener).mock.calls
+      .length;
+    const connects = jest.mocked(ExpoIapModule.initConnection).mock.calls
+      .length;
+
+    await expect(hook!.reconnect()).resolves.toBe(false);
+    expect(IAP.purchaseUpdatedListener).toHaveBeenCalledTimes(registrations);
+    expect(ExpoIapModule.initConnection).toHaveBeenCalledTimes(connects);
+  });
+
   it('keeps the shared connection when a reconnect overlaps the first connect', async () => {
     let finishFirst: (connected: boolean) => void = () => {};
     jest
