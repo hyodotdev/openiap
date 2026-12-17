@@ -699,7 +699,7 @@ describe("OAuth connectors on the hosted MCP", () => {
       list_grants: { userId: "u1" },
     };
     const names = await toolNames(handler, sessionId, READER);
-    expect(names).toHaveLength(19);
+    expect(names).toHaveLength(20);
     for (const name of names) {
       const response = await handler(
         mcpRequest(

@@ -198,6 +198,10 @@ const REACT_NATIVE_NITRO_CAUSE_RELEASES: readonly ReleaseMetadata[] = [
   },
 ];
 
+const IAPKIT_CATALOG_FILE_RELEASES: readonly ReleaseMetadata[] = [
+  { name: '@hyodotdev/openiap', version: '0.6.0', tag: 'openiap-0.6.0' },
+];
+
 const ANDROID_SETUP_ERROR_RELEASES: readonly ReleaseMetadata[] = [
   { name: 'openiap-google', version: '4.4.2', tag: 'google-4.4.2' },
   {
@@ -1027,6 +1031,110 @@ function Releases() {
   }
 
   const allNotes: Note[] = [
+    {
+      id: 'iapkit-catalog-file-2026-12-16',
+      date: new Date('2026-12-16'),
+      element: (
+        <div key="iapkit-catalog-file-2026-12-16" style={noteCardStyle}>
+          {IAPKIT_CATALOG_FILE_RELEASES.map((release) => (
+            <span key={release.tag} id={release.tag} aria-hidden="true" />
+          ))}
+          <AnchorLink id="iapkit-catalog-file-2026-12-16" level="h4">
+            December 16, 2026 - Create every in-app product from one file
+          </AnchorLink>
+          <p>
+            Describe your products to an AI chat, save the file it writes, and
+            one command creates them on the App Store and Google Play through
+            IAPKit, with prices, listings in each language and the App Review
+            screenshot. Each product is listed once with the stores it sells on,
+            and the command previews every change before it makes any.
+          </p>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Tools</h5>
+          <ul>
+            <li>
+              <strong>OpenIAP CLI 0.6.0</strong>:{' '}
+              <code>openiap kit catalog prompt</code> prints the prompt to paste
+              into an AI chat.
+            </li>
+            <li>
+              <code>openiap kit catalog apply</code> previews what it would
+              create or update, with prices and every problem in the file.
+            </li>
+            <li>
+              With <code>--yes</code> it uploads the screenshot, saves the
+              products, pushes each store and waits for the result.
+            </li>
+            <li>
+              <code>openiap kit catalog pull</code> prints the current catalog
+              as a file to start from.
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Integration notes</h5>
+          <ul>
+            <li>
+              Products on iOS are priced in USD, because IAPKit sets App Store
+              prices from a USD price point. Google Play converts any currency.
+            </li>
+            <li>
+              Fields left out of the file keep their stored values, and the
+              catalog never removes a product.
+            </li>
+            <li>
+              A product&apos;s optional <code>baseLocale</code> sets the
+              language of its title and description, such as <code>ko-KR</code>,
+              when the product is created.
+            </li>
+            <li>
+              By default a push sends only the file&apos;s products and deletes
+              nothing.
+            </li>
+            <li>
+              <code>--push-pending</code> also sends the waiting rows it names,
+              such as <code>delete:IOS:pro.yearly</code>, so a deletion always
+              has to be named.
+            </li>
+            <li>
+              <code>catalog pull</code> also prints each product&apos;s store
+              status, including App Store review states such as{' '}
+              <code>WAITING_FOR_REVIEW</code>.
+            </li>
+          </ul>
+          <p>
+            Claude and ChatGPT connections can do the same from a chat with the
+            new <code>iapkit_apply_catalog</code> tool, except uploading the App
+            Review screenshot, which takes the CLI or the dashboard; see the{' '}
+            <a href="https://kit.openiap.dev/docs/products#manage-the-catalog-as-one-file">
+              catalog guide
+            </a>{' '}
+            and the{' '}
+            <a href="https://kit.openiap.dev/docs/release-notes#week-2026-12-14">
+              IAPKit weekly history
+            </a>
+            .
+          </p>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
+          <div
+            style={{
+              border: '1px solid var(--border-color)',
+              borderRadius: '0.5rem',
+              padding: '1rem',
+            }}
+          >
+            <ul style={{ marginBottom: 0, paddingLeft: '1.25rem' }}>
+              {IAPKIT_CATALOG_FILE_RELEASES.map((release) => (
+                <li key={release.tag}>
+                  <a
+                    href={`https://github.com/hyodotdev/openiap/releases/tag/${release.tag}`}
+                  >
+                    {getReleaseLabel(release)}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      ),
+    },
     {
       id: 'iapkit-entitlements-cli-2026-12-16',
       date: new Date('2026-12-16'),

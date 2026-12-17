@@ -680,7 +680,8 @@ New administrative integrations send the secret only as
 `Authorization: Bearer openiap-kit_sk_...`. Header-authenticated
 `GET /v1/products` is a client-safe catalog read; catalog writes use
 `POST /v1/products`, `POST /v1/products/state`,
-`DELETE /v1/products/{productId}`, and `/v1/products/sync/*`; subscription
+`DELETE /v1/products/{productId}`, `/v1/products/catalog`, and
+`/v1/products/sync/*`; subscription
 analytics use `/v1/subscriptions/{list|metrics|revenue}`. Account operations
 require canonical header-authenticated routes. Secret keys in any legacy URL
 are rejected with `410 SECRET_API_KEY_IN_URL` and must be rotated.

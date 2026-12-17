@@ -32,6 +32,8 @@ import {
   truncatePlannedWrites,
 } from "./syncResult";
 import { canEditProjects } from "../organizations/roles";
+import type { PushScope } from "../utils/validation";
+import { MAX_CATALOG_PROJECT_ROWS } from "./catalog";
 
 export {
   PRODUCT_SYNC_JOB_DEADLINE_MS,
@@ -204,6 +206,29 @@ async function resolveJobForMutationArgs(
   return { job, project };
 }
 
+// Sorted and de-duplicated, so the same request always dedupes to one job.
+const MAX_SCOPE_ID_LENGTH = 256;
+const MAX_SCOPE_CHARACTERS = 256 * 1024;
+
+function pushScope(args: {
+  productIds?: string[];
+  removeProductIds?: string[];
+}): PushScope | undefined {
+  if (args.productIds === undefined && args.removeProductIds === undefined)
+    return undefined;
+  const ids = (list?: string[]) => [...new Set(list ?? [])].sort();
+  return {
+    productIds: ids(args.productIds),
+    removeProductIds: ids(args.removeProductIds),
+  };
+}
+
+// The scope is a worker detail; job reads keep their published shape.
+function withoutScope(job: Doc<"productSyncJobs">) {
+  const { scope: _scope, ...rest } = job;
+  return rest;
+}
+
 // Latest job (any status) for a project+platform — drives the
 // dashboard's button state, progress, and last-result toast.
 export const getActiveSyncJob = query({
@@ -215,13 +240,14 @@ export const getActiveSyncJob = query({
   handler: async (ctx, args) => {
     await assertCliScope(ctx, "read");
     const project = await resolveProjectForReadArgs(ctx, args);
-    return await ctx.db
+    const job = await ctx.db
       .query("productSyncJobs")
       .withIndex("by_project_platform_created", (q) =>
         q.eq("projectId", project._id).eq("platform", args.platform),
       )
       .order("desc")
       .first();
+    return job && withoutScope(job);
   },
 });
 
@@ -233,7 +259,7 @@ export const getSyncJobById = query({
   handler: async (ctx, args) => {
     await assertCliScope(ctx, "read");
     const { job } = await resolveJobByApiKey(ctx, args.apiKey, args.jobId);
-    return job;
+    return withoutScope(job);
   },
 });
 
@@ -245,6 +271,11 @@ export const enqueueProductSync = mutation({
     platform: platformValidator,
     direction: v.optional(directionValidator),
     dryRun: v.optional(v.boolean()),
+    // Either one scopes a push to those products: `productIds` it may create,
+    // update or submit, `removeProductIds` it may delete. A catalog apply
+    // sends only rows its plan showed this way.
+    productIds: v.optional(v.array(v.string())),
+    removeProductIds: v.optional(v.array(v.string())),
   },
   returns: v.object({
     jobId: v.id("productSyncJobs"),
@@ -254,6 +285,31 @@ export const enqueueProductSync = mutation({
     await assertCliScope(ctx, "write");
     const { project, userId } = await resolveProjectForMutationArgs(ctx, args);
     const direction = args.direction ?? "both";
+    const scope = pushScope(args);
+    // The scope is stored on the job, so it stays the size of a catalog and
+    // well under Convex's 1 MiB document limit.
+    const scopeIds = scope
+      ? [...scope.productIds, ...scope.removeProductIds]
+      : [];
+    if (
+      scope &&
+      (scope.productIds.length > MAX_CATALOG_PROJECT_ROWS ||
+        scope.removeProductIds.length > MAX_CATALOG_PROJECT_ROWS ||
+        scopeIds.some((id) => id.length > MAX_SCOPE_ID_LENGTH) ||
+        scopeIds.reduce((total, id) => total + id.length, 0) >
+          MAX_SCOPE_CHARACTERS)
+    )
+      throw callerError(
+        calledWithApiKey(args),
+        ErrorCode.INVALID_INPUT,
+        `productIds and removeProductIds each take at most ${MAX_CATALOG_PROJECT_ROWS} ids of up to ${MAX_SCOPE_ID_LENGTH} characters, ${MAX_SCOPE_CHARACTERS} characters in all.`,
+      );
+    if (scope && direction !== "push")
+      throw callerError(
+        calledWithApiKey(args),
+        ErrorCode.INVALID_INPUT,
+        "productIds and removeProductIds limit a push; use direction push.",
+      );
     const dryRun = args.dryRun ?? false;
     // Dedup through the project's `activeSyncJobIds` lock: concurrent
     // enqueues all read and patch the project doc, so OCC retries the losers,
@@ -265,8 +321,12 @@ export const enqueueProductSync = mutation({
         lockedJob &&
         (lockedJob.status === "queued" || lockedJob.status === "running")
       ) {
-        if (lockedJob.direction !== direction || lockedJob.dryRun !== dryRun) {
-          const message = `A different sync is already running. Wait for or cancel job ${lockedJob._id} before changing direction or preview/apply mode.`;
+        if (
+          lockedJob.direction !== direction ||
+          lockedJob.dryRun !== dryRun ||
+          JSON.stringify(lockedJob.scope) !== JSON.stringify(scope)
+        ) {
+          const message = `A different sync is already running. Wait for or cancel job ${lockedJob._id} before changing direction, preview/apply mode or products.`;
           throw callerError(
             calledWithApiKey(args),
             ErrorCode.INVALID_INPUT,
@@ -284,6 +344,7 @@ export const enqueueProductSync = mutation({
       platform: args.platform,
       direction,
       dryRun,
+      ...(scope ? { scope } : {}),
       status: "queued",
       progress: { phase: "queued" },
       // A worker that never starts must not hold the slot; the reaper fails it.

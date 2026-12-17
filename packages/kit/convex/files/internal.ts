@@ -211,42 +211,44 @@ export const getAppleP8KeyFile = internalQuery({
     purpose: appleP8PurposeValidator,
     keyId: v.optional(v.string()),
   },
-  handler: async (ctx, args) => {
-    const projectKey = await getProjectAppleP8File(
-      ctx,
-      args.projectId,
-      args.purpose,
-    );
-    if (projectKey) return projectKey;
-    const project = await ctx.db.get(args.projectId);
-    if (!project) return null;
-    let organizationKey: Doc<"files"> | null = null;
-    let oldestKey: Doc<"files"> | null = null;
-    for await (const file of ctx.db
-      .query("files")
-      .withIndex("by_org_and_purpose", (q) =>
-        q
-          .eq("organizationId", project.organizationId)
-          .eq("purpose", args.purpose),
-      )
-      .order("desc")) {
-      oldestKey = file;
-      if (file.projectId === undefined) {
-        organizationKey ??= file;
-      } else if (args.keyId) {
-        const owner = await ctx.db.get(file.projectId);
-        const ownerKeyId =
-          args.purpose === "apple_p8_key"
-            ? owner?.iosAppStoreKeyId
-            : owner?.iosAscKeyId;
-        if (ownerKeyId === args.keyId) {
-          return await getProjectAppleP8File(ctx, file.projectId, args.purpose);
-        }
+  handler: (ctx, args) =>
+    findAppleP8KeyFile(ctx, args.projectId, args.purpose, args.keyId),
+});
+
+export async function findAppleP8KeyFile(
+  ctx: Pick<QueryCtx, "db">,
+  projectId: Id<"projects">,
+  purpose: AppleP8Purpose,
+  keyId: string | undefined,
+): Promise<Doc<"files"> | null> {
+  const projectKey = await getProjectAppleP8File(ctx, projectId, purpose);
+  if (projectKey) return projectKey;
+  const project = await ctx.db.get(projectId);
+  if (!project) return null;
+  let organizationKey: Doc<"files"> | null = null;
+  let oldestKey: Doc<"files"> | null = null;
+  for await (const file of ctx.db
+    .query("files")
+    .withIndex("by_org_and_purpose", (q) =>
+      q.eq("organizationId", project.organizationId).eq("purpose", purpose),
+    )
+    .order("desc")) {
+    oldestKey = file;
+    if (file.projectId === undefined) {
+      organizationKey ??= file;
+    } else if (keyId) {
+      const owner = await ctx.db.get(file.projectId);
+      const ownerKeyId =
+        purpose === "apple_p8_key"
+          ? owner?.iosAppStoreKeyId
+          : owner?.iosAscKeyId;
+      if (ownerKeyId === keyId) {
+        return await getProjectAppleP8File(ctx, file.projectId, purpose);
       }
     }
-    return organizationKey ?? oldestKey;
-  },
-});
+  }
+  return organizationKey ?? oldestKey;
+}
 
 /** The .p8 `getAppleP8KeyFile` selects for `purpose` and `keyId`, or null. */
 export async function readAppleP8Key(

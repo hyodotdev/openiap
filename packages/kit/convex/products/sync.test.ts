@@ -8,7 +8,9 @@ import {
   listDraftAndroidProducts as registeredListDraftAndroidProducts,
   listDraftIosProducts as registeredListDraftIosProducts,
   listRemovedAndroidProducts as registeredListRemovedAndroidProducts,
+  listRemovedIosProducts as registeredListRemovedIosProducts,
   markPushed as registeredMarkPushed,
+  markStoreRef as registeredMarkStoreRef,
   shouldPreserveKitRemovedDuringPull,
   upsertFromStore as registeredUpsertFromStore,
 } from "./sync";
@@ -27,6 +29,10 @@ const listRemovedAndroidProducts = testableFunction(
   registeredListRemovedAndroidProducts,
 );
 const markPushed = testableFunction(registeredMarkPushed);
+const markStoreRef = testableFunction(registeredMarkStoreRef);
+const listRemovedIosProducts = testableFunction(
+  registeredListRemovedIosProducts,
+);
 
 type Row = Record<string, unknown> & { _id: string };
 
@@ -310,6 +316,62 @@ describe("listDraftIosProducts review resumption", () => {
     ]);
   });
 
+  it("limits a push to the rows its scope approves", async () => {
+    const row = (productId: string, platform: string, state: string) => ({
+      _id: `${platform}_${productId}`,
+      projectId: "project_a",
+      platform,
+      productId,
+      state,
+      type: "Consumable",
+      title: "Title",
+      origin: "kit",
+      storeRef: state === "Removed" ? "ref" : undefined,
+      updatedAt: 1,
+    });
+    const db = new TestDb({
+      products: [
+        row("in.file", "IOS", "Draft"),
+        row("other", "IOS", "Draft"),
+        row("in.file", "Android", "Draft"),
+        row("other", "Android", "Draft"),
+        row("gone", "Android", "Removed"),
+        row("approved.gone", "Android", "Removed"),
+        row("gone", "IOS", "Removed"),
+        row("approved.gone", "IOS", "Removed"),
+      ],
+    });
+    const scope = {
+      productIds: ["in.file", "gone"],
+      removeProductIds: ["approved.gone"],
+    };
+    const args = { projectId: "project_a" as never, scope };
+    const ids = (rows: Array<{ productId: string }>) =>
+      rows.map((r) => r.productId);
+    expect(ids(await listDraftIosProducts._handler({ db }, args))).toEqual([
+      "in.file",
+    ]);
+    expect(ids(await listDraftAndroidProducts._handler({ db }, args))).toEqual([
+      "in.file",
+    ]);
+    // A removal needs its own approval, even for a product the push may edit.
+    expect(
+      ids(await listRemovedAndroidProducts._handler({ db }, args)),
+    ).toEqual(["approved.gone"]);
+    expect(ids(await listRemovedIosProducts._handler({ db }, args))).toEqual([
+      "approved.gone",
+    ]);
+    // Without a scope every eligible row is pushed, as before.
+    expect(
+      ids(
+        await listRemovedAndroidProducts._handler(
+          { db },
+          { projectId: "project_a" as never },
+        ),
+      ),
+    ).toEqual(["gone", "approved.gone"]);
+  });
+
   it("uses the persistent file id instead of pull-updated timestamps", async () => {
     const ready = {
       _id: "ready_before_pull",
@@ -402,6 +464,149 @@ describe("listDraftIosProducts review resumption", () => {
         lastAppleReviewScreenshotFileId: "file_current",
       }),
     );
+  });
+});
+
+describe("markPushed after a concurrent edit", () => {
+  it("keeps an edit made while the push ran as Draft", async () => {
+    const product = {
+      _id: "product_a",
+      projectId: "project_a",
+      platform: "Android",
+      productId: "premium",
+      state: "Draft",
+      type: "Consumable",
+      title: "Premium 2",
+      updatedAt: 200,
+    };
+    const db = new TestDb({
+      organizations: [{ _id: "organization_a" }],
+      projects: [{ _id: "project_a", organizationId: "organization_a" }],
+      products: [product],
+    });
+    const mark = (pushedUpdatedAt: number) =>
+      markPushed._handler(
+        { db },
+        {
+          projectId: "project_a" as never,
+          productId: "premium",
+          platform: "Android",
+          storeRef: "premium",
+          pushedUpdatedAt,
+        },
+      );
+
+    // The push read the row at 100; the catalog saved a newer title at 200.
+    await mark(100);
+    expect(product).toMatchObject({
+      state: "Draft",
+      storeRef: "premium",
+      updatedAt: 200,
+    });
+    await mark(200);
+    expect(product.state).toBe("Ready");
+  });
+
+  it("marks a new product Ready after push links it to the store", async () => {
+    const product = {
+      _id: "product_b",
+      projectId: "project_a",
+      platform: "IOS",
+      productId: "fresh",
+      state: "Draft",
+      type: "Consumable",
+      title: "Fresh",
+      updatedAt: 100,
+    };
+    const db = new TestDb({
+      organizations: [{ _id: "organization_a" }],
+      projects: [{ _id: "project_a", organizationId: "organization_a" }],
+      products: [product],
+    });
+    const target = {
+      projectId: "project_a" as never,
+      productId: "fresh",
+      platform: "IOS" as const,
+      storeRef: "iap_9",
+    };
+    await markStoreRef._handler({ db }, target);
+    await markPushed._handler({ db }, { ...target, pushedUpdatedAt: 100 });
+    expect(product).toMatchObject({ state: "Ready", storeRef: "iap_9" });
+  });
+});
+
+describe("store status", () => {
+  function setup(product: Row) {
+    return new TestDb({
+      organizations: [{ _id: "organization_a" }],
+      projects: [{ _id: "project_a", organizationId: "organization_a" }],
+      products: [product],
+    });
+  }
+  const target = {
+    projectId: "project_a" as never,
+    productId: "pro",
+    platform: "IOS" as const,
+    storeRef: "iap_1",
+  };
+
+  it("records what a pull read and clears it when a pull has none", async () => {
+    const product: Row = {
+      _id: "product_a",
+      projectId: "project_a",
+      platform: "IOS",
+      productId: "pro",
+      type: "NonConsumable",
+      title: "Pro",
+      state: "Ready",
+      updatedAt: 1,
+    };
+    const db = setup(product);
+    const pull = (storeStatus?: string) =>
+      upsertFromStore._handler(
+        { db },
+        {
+          ...target,
+          type: "NonConsumable",
+          title: "Pro",
+          state: "Ready",
+          storeStatus,
+        },
+      );
+
+    await pull("WAITING_FOR_REVIEW");
+    expect(product.storeStatus).toBe("WAITING_FOR_REVIEW");
+    await pull();
+    expect(product.storeStatus).toBeNull();
+  });
+
+  it("keeps it unless the push says what it left in the store", async () => {
+    const product: Row = {
+      _id: "product_a",
+      projectId: "project_a",
+      platform: "IOS",
+      productId: "pro",
+      type: "NonConsumable",
+      title: "Pro",
+      state: "Draft",
+      storeStatus: "APPROVED",
+      updatedAt: 100,
+    };
+    const db = setup(product);
+
+    await markPushed._handler({ db }, { ...target, pushedUpdatedAt: 100 });
+    expect(product.storeStatus).toBe("APPROVED");
+    await markPushed._handler(
+      { db },
+      { ...target, storeStatus: "WAITING_FOR_REVIEW" },
+    );
+    expect(product.storeStatus).toBe("WAITING_FOR_REVIEW");
+    // Edited during the push: the row stays as is, but the store changed.
+    await markPushed._handler(
+      { db },
+      { ...target, pushedUpdatedAt: 0, storeStatus: null },
+    );
+    expect(product).toMatchObject({ storeStatus: null, state: "Ready" });
   });
 });
 

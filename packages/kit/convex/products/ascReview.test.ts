@@ -10,6 +10,7 @@ import {
   partitionAscReviewSubmissionItems,
   planAscReviewVersion,
   readAscReviewListings,
+  ascStoreStatus,
   submitAscReviewVersions,
   uploadAscReviewScreenshot,
   upsertAscReviewLocalization,
@@ -62,14 +63,46 @@ describe("readAscReviewListings", () => {
 
     await expect(
       readAscReviewListings({ request, kind: "iap", parentId: "iap-1" }),
-    ).resolves.toEqual([
-      { locale: "ko", title: "문 세이지", description: "전체 해금" },
-      { locale: "ja", title: "ムーンセージ" },
-    ]);
+    ).resolves.toEqual({
+      listings: [
+        { locale: "ko", title: "문 세이지", description: "전체 해금" },
+        { locale: "ja", title: "ムーンセージ" },
+      ],
+      version: {
+        versionId: "version-current",
+        state: "editable",
+        storeState: "PREPARE_FOR_SUBMISSION",
+      },
+    });
     expect(paths).toEqual([
       "/v2/inAppPurchases/iap-1/versions?limit=200",
       "/v1/inAppPurchaseVersions/version-current/localizations?limit=200",
     ]);
+  });
+
+  it("shows an update the reviewer sent back over the approved version", async () => {
+    const request: AscJsonRequest = async <T>(path: string) =>
+      (path.includes("/versions")
+        ? {
+            data: [
+              { id: "version-old", attributes: { state: "APPROVED" } },
+              { id: "version-new", attributes: { state: "REJECTED" } },
+            ],
+          }
+        : { data: [] }) as T;
+    const { version } = await readAscReviewListings({
+      request,
+      kind: "iap",
+      parentId: "iap-1",
+    });
+    // Planning still reuses the approved version; only the shown state moves.
+    expect(version).toEqual({
+      versionId: "version-old",
+      state: "approved",
+      storeState: "APPROVED",
+      rejectedStoreState: "REJECTED",
+    });
+    expect(ascStoreStatus("APPROVED", version)).toBe("REJECTED");
   });
 
   it("returns no listings when the product has no review version", async () => {
@@ -80,7 +113,37 @@ describe("readAscReviewListings", () => {
         kind: "subscription",
         parentId: "sub-1",
       }),
-    ).resolves.toEqual([]);
+    ).resolves.toEqual({ listings: [], version: null });
+  });
+});
+
+describe("ascStoreStatus", () => {
+  const version = (
+    state: "editable" | "attached" | "submitted" | "approved",
+    storeState: string,
+  ) => ({ versionId: "v", state, storeState });
+
+  it("reports an update under review over the approved parent", () => {
+    expect(
+      ascStoreStatus("APPROVED", version("submitted", "WAITING_FOR_REVIEW")),
+    ).toBe("WAITING_FOR_REVIEW");
+    expect(
+      ascStoreStatus("APPROVED", version("editable", "PREPARE_FOR_SUBMISSION")),
+    ).toBe("PREPARE_FOR_SUBMISSION");
+  });
+
+  it("reports the parent state once the latest version is approved", () => {
+    expect(ascStoreStatus("APPROVED", version("approved", "APPROVED"))).toBe(
+      "APPROVED",
+    );
+    expect(
+      ascStoreStatus("APPROVED", {
+        ...version("approved", "APPROVED"),
+        rejectedStoreState: "REJECTED",
+      }),
+    ).toBe("REJECTED");
+    expect(ascStoreStatus("REJECTED", null)).toBe("REJECTED");
+    expect(ascStoreStatus(undefined, null)).toBeUndefined();
   });
 });
 
@@ -1046,7 +1109,11 @@ describe("ASC version and submission workflow", () => {
     expect(
       planAscReviewVersion({
         localState: "Ready",
-        current: { versionId: "approved", state: "approved" },
+        current: {
+          versionId: "approved",
+          state: "approved",
+          storeState: "APPROVED",
+        },
       }),
     ).toEqual({
       action: "reuse",
@@ -1059,13 +1126,21 @@ describe("ASC version and submission workflow", () => {
     expect(
       planAscReviewVersion({
         localState: "Draft",
-        current: { versionId: "approved", state: "approved" },
+        current: {
+          versionId: "approved",
+          state: "approved",
+          storeState: "APPROVED",
+        },
       }),
     ).toMatchObject({ action: "create" });
     expect(
       planAscReviewVersion({
         localState: "Draft",
-        current: { versionId: "attached", state: "attached" },
+        current: {
+          versionId: "attached",
+          state: "attached",
+          storeState: "READY_FOR_REVIEW",
+        },
       }),
     ).toEqual({
       action: "reuse",

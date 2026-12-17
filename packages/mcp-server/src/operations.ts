@@ -61,6 +61,9 @@ export const TOOL_OPERATIONS = {
   rollback_client_payload: { cli: ["payloads rollback"] },
   sync_products: { cli: ["sync products"] },
   sync_status: { cli: ["sync status"] },
+  get_catalog: { cli: ["catalog pull"] },
+  // Saves the catalog, then pushes its products to each set-up store.
+  apply_catalog: { cli: ["catalog save", "sync products"] },
   list_deliveries: { cli: ["webhooks deliveries"] },
   resend_delivery: { cli: ["webhooks resend"] },
   list_inbound_notifications: { cli: ["webhooks notifications"] },

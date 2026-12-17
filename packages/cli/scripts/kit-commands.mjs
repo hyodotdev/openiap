@@ -44,6 +44,8 @@ export const commands = [
   ["products state", "products/mutation:setProductState", "destructive"],
   ["products remove", "products/mutation:removeProduct", "destructive"],
   ["products groups", "products/asc:listSubscriptionGroupsAppleIOS"],
+  ["catalog pull", "products/query:getCatalog"],
+  ["catalog save", "products/mutation:applyCatalog", "sync"],
   ["payloads get", "products/query:getProductClientPayloadEditorState"],
   ["payloads preview", "products/query:getProductClientPayloadSdkPreview"],
   ["payloads set", "products/mutation:upsertProductClientPayload", "publish"],
