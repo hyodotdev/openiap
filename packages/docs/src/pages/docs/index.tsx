@@ -119,7 +119,9 @@ import Versions from './updates/versions';
 import AIAssistants from './guides/ai-assistants';
 import Testing from './guides/testing';
 import StoreProviders from './guides/store-providers';
-import WebDesktop from './guides/web-desktop';
+import WebDesktop from './guides/web-desktop/index';
+import WebDesktopMicrosoftStore from './guides/web-desktop/microsoft-store';
+import WebDesktopReference from './guides/web-desktop/reference';
 import SecurityOverview from './security/overview';
 import SecuritySbom from './security/sbom';
 import SecurityCompliance from './security/compliance';
@@ -594,15 +596,21 @@ function Docs() {
                 Testing & Sandbox
               </NavLink>
             </li>
-            <li>
-              <NavLink
-                to="/docs/guides/web-desktop"
-                className={({ isActive }) => (isActive ? 'active' : '')}
-                onClick={closeSidebar}
-              >
-                Web & Desktop
-              </NavLink>
-            </li>
+            <MenuDropdown
+              title="Web & Desktop"
+              titleTo="/docs/guides/web-desktop"
+              items={[
+                {
+                  to: '/docs/guides/web-desktop/microsoft-store',
+                  label: 'Microsoft Store',
+                },
+                {
+                  to: '/docs/guides/web-desktop/reference',
+                  label: 'Reference',
+                },
+              ]}
+              onItemClick={closeSidebar}
+            />
             <li>
               <NavLink
                 to="/docs/example"
@@ -1179,6 +1187,14 @@ function Docs() {
         <Route path="guides/testing" element={<Testing />} />
         <Route path="guides/store-providers" element={<StoreProviders />} />
         <Route path="guides/web-desktop" element={<WebDesktop />} />
+        <Route
+          path="guides/web-desktop/microsoft-store"
+          element={<WebDesktopMicrosoftStore />}
+        />
+        <Route
+          path="guides/web-desktop/reference"
+          element={<WebDesktopReference />}
+        />
         <Route path="security/overview" element={<SecurityOverview />} />
         <Route path="security/sbom" element={<SecuritySbom />} />
         <Route path="security/compliance" element={<SecurityCompliance />} />

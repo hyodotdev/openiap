@@ -64,6 +64,11 @@ function SetupIndex() {
             ))}
           </tbody>
         </table>
+        <p>
+          Selling on the web, or in a Windows or Linux app? None of these SDKs
+          covers that yet. Follow the experimental{' '}
+          <Link to="/docs/guides/web-desktop">Web and desktop guide</Link>.
+        </p>
       </section>
 
       <section>

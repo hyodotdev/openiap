@@ -22,7 +22,12 @@ function Errors() {
         <h2 id="error-structure">Error Structure</h2>
         <p>
           All purchase errors follow a consistent structure for easy handling.
-          The <code>PurchaseError</code> shape is defined below.
+          The <code>PurchaseError</code> shape is defined below. Web and desktop
+          purchases use the same codes; their guide lists{' '}
+          <Link to="/docs/guides/web-desktop/reference#errors">
+            what causes each one
+          </Link>
+          .
         </p>
         <p>
           React Native IAP rejects with an <code>Error</code> carrying these

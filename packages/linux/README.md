@@ -5,7 +5,8 @@ sample from [`packages/web`](../web) in a Tauri window, the way an app like
 Martie ships its web build to Linux, and sells through hosted checkout in the
 default browser. The page is the same one the browser gets; it is wrapped in a
 WebView only so the example can reuse that page and its server. Linux has no
-app store adapter here.
+app store adapter here. To sell in your own app, read the
+[Web and desktop guide](https://openiap.dev/docs/guides/web-desktop#desktop).
 
 | Path                                | What it is                                                                          |
 | ----------------------------------- | ----------------------------------------------------------------------------------- |

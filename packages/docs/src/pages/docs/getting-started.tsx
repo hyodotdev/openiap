@@ -92,6 +92,11 @@ function GettingStarted() {
               <Link to="/docs/setup/godot">godot-iap</Link> — Godot 4.x
             </li>
           </ul>
+          <p>
+            For a web page or a Windows or Linux app, use the experimental{' '}
+            <Link to="/docs/guides/web-desktop">Web and desktop guide</Link>{' '}
+            instead.
+          </p>
         </section>
 
         <section>

@@ -5,7 +5,8 @@ a Windows example app. The example app wraps the web sample from
 [`packages/web`](../web) in a Tauri window, the way an app like Martie ships
 its web build to Windows, and bridges purchases to native code. The page is
 the same one the browser gets; it is wrapped in a WebView only so the example
-can reuse that page and its server.
+can reuse that page and its server. To use the adapter in your own app, read
+the [Microsoft Store guide](https://openiap.dev/docs/guides/web-desktop/microsoft-store).
 
 The Store types live in [`src/mapping.rs`](src/mapping.rs) and reuse Client
 Protocol names (`ErrorCode` values, `SubscriptionPeriod`, `AppOwnershipStatus`)

@@ -1,10 +1,12 @@
 import { Link } from 'react-router-dom';
-import AnchorLink from '../../../components/AnchorLink';
-import Callout from '../../../components/Callout';
-import CodeBlock from '../../../components/CodeBlock';
-import DataTable, { type DataTableColumn } from '../../../components/DataTable';
-import SEO from '../../../components/SEO';
-import { useScrollToHash } from '../../../hooks/useScrollToHash';
+import AnchorLink from '../../../../components/AnchorLink';
+import Callout from '../../../../components/Callout';
+import CodeBlock from '../../../../components/CodeBlock';
+import DataTable, {
+  type DataTableColumn,
+} from '../../../../components/DataTable';
+import SEO from '../../../../components/SEO';
+import { useScrollToHash } from '../../../../hooks/useScrollToHash';
 
 const REPO = 'https://github.com/hyodotdev/openiap/tree/main/packages';
 
@@ -41,6 +43,97 @@ const ROUTE_COLUMNS: DataTableColumn<Route>[] = [
   { header: 'Route', cell: (row) => row.route },
   { header: 'Payment UI', cell: (row) => row.ui },
   { header: 'Types', cell: (row) => row.types },
+];
+
+interface Capability {
+  capability: string;
+  hosted: string;
+  microsoft: string;
+}
+
+const CAPABILITIES: Capability[] = [
+  {
+    capability: 'Non-consumable',
+    hosted: 'Yes',
+    microsoft: 'Yes, a durable add-on',
+  },
+  {
+    capability: 'Consumable',
+    hosted: 'Yes, consumed when finished',
+    microsoft: 'Yes, fulfilled when finished',
+  },
+  {
+    capability: 'Subscription',
+    hosted: 'Yes',
+    microsoft: 'Yes, a subscription add-on',
+  },
+  {
+    capability: 'Change the plan',
+    hosted: 'Upgrade now, downgrade at renewal',
+    microsoft: 'No. Each plan is a separate add-on',
+  },
+  {
+    capability: 'Manage or cancel',
+    hosted: 'In the app, or on the provider’s page',
+    microsoft: 'On the Microsoft account page',
+  },
+  {
+    capability: 'Restore',
+    hosted: 'Read from your server, by app account',
+    microsoft: 'Read from the Store, by Microsoft account',
+  },
+  {
+    capability: 'Receipt for your server',
+    hosted: 'Not needed: your server confirms the payment',
+    microsoft: 'None. Store ID keys take its place',
+  },
+  {
+    capability: 'Offers, trials, and offer codes',
+    hosted: 'No',
+    microsoft: 'No. Buyers redeem codes in the Store',
+  },
+];
+
+const CAPABILITY_COLUMNS: DataTableColumn<Capability>[] = [
+  { header: 'Capability', cell: (row) => row.capability },
+  { header: 'Hosted checkout', cell: (row) => row.hosted },
+  { header: 'Microsoft Store', cell: (row) => row.microsoft },
+];
+
+interface PaddleDifference {
+  topic: string;
+  paddle: string;
+}
+
+const PADDLE_DIFFERENCES: PaddleDifference[] = [
+  {
+    topic: 'Checkout page',
+    paddle: 'Your server’s own page, which opens Paddle’s overlay',
+  },
+  {
+    topic: 'Downgrade at renewal',
+    paddle:
+      'Paddle lists the new plan at once and bills it at the renewal. Your server grants the paid plan until then. It is refused while a cancel is scheduled',
+  },
+  {
+    topic: 'Cancel while a downgrade waits',
+    paddle:
+      'The downgrade is dropped, and turning renewal back on renews the current plan',
+  },
+  {
+    topic: 'Management page',
+    paddle: 'Paddle’s customer portal, which has no link back to your app',
+  },
+  {
+    topic: 'Unpaid checkout',
+    paddle:
+      'Stays open until it is paid or cancelled; Stripe’s ends after a day',
+  },
+];
+
+const PADDLE_COLUMNS: DataTableColumn<PaddleDifference>[] = [
+  { header: 'Topic', cell: (row) => row.topic },
+  { header: 'With Paddle', cell: (row) => row.paddle },
 ];
 
 interface Evidence {
@@ -146,6 +239,35 @@ const app = new CheckoutServer({
 });
 
 // Listens on 127.0.0.1 unless you pass a host.
+await listen(app, 8787);`;
+
+const PADDLE_EXAMPLE = `import {
+  CheckoutServer,
+  PADDLE_CHECKOUT_PATH,
+  PaddleCheckoutProvider,
+  fileLedgerStore,
+  listen,
+} from '@hyodotdev/openiap-web/server';
+
+const publicUrl = 'https://shop.example.com';
+
+const paddle = new PaddleCheckoutProvider({
+  apiKey: process.env.PADDLE_API_KEY ?? '',
+  webhookSecret: process.env.PADDLE_WEBHOOK_SECRET ?? '',
+  clientToken: process.env.PADDLE_CLIENT_TOKEN ?? '',
+  checkoutUrl: new URL(PADDLE_CHECKOUT_PATH, publicUrl).href,
+  catalog,
+});
+
+const app = new CheckoutServer({
+  publicUrl,
+  store: fileLedgerStore('./data-paddle'), // each provider keeps its own ledger
+  catalog,
+  provider: paddle,
+  authenticate: (headers) => accountFromSession(headers.authorization),
+  assets: new Map([[PADDLE_CHECKOUT_PATH, paddle.checkoutPage()]]),
+});
+
 await listen(app, 8787);`;
 
 const BUILD_EXAMPLE = `git clone https://github.com/hyodotdev/openiap.git
@@ -299,6 +421,25 @@ export default function WebDesktop() {
         adapter is not published either. <a href="#status">What is verified</a>{' '}
         lists the evidence for each part.
       </Callout>
+      <p>This page builds one purchase from start to finish. Beside it:</p>
+      <ul>
+        <li>
+          <Link to="/docs/guides/web-desktop/reference">Reference</Link>: every
+          option, call, status, error code, and webhook event
+        </li>
+        <li>
+          <Link to="/docs/guides/web-desktop/microsoft-store">
+            Microsoft Store
+          </Link>
+          : Partner Center setup and the Rust crate
+        </li>
+        <li>
+          <Link to="/docs/guides/testing#web-desktop-testing">
+            Testing web and desktop
+          </Link>
+          : sandbox accounts, test cards, and the example apps
+        </li>
+      </ul>
 
       <section>
         <AnchorLink id="routes" level="h2">
@@ -320,6 +461,14 @@ export default function WebDesktop() {
           <Link to="/docs/types/active-subscription">Active subscription</Link>{' '}
           pages.
         </p>
+        <AnchorLink id="capabilities" level="h3">
+          What each route supports
+        </AnchorLink>
+        <DataTable
+          columns={CAPABILITY_COLUMNS}
+          rows={CAPABILITIES}
+          rowKey={(row) => row.capability}
+        />
       </section>
 
       <section>
@@ -395,7 +544,18 @@ export default function WebDesktop() {
           </li>
           <li>
             Point the provider’s webhook at <code>/v1/webhooks/stripe</code> or{' '}
-            <code>/v1/webhooks/paddle</code> on your server.
+            <code>/v1/webhooks/paddle</code> on your server, with{' '}
+            <Link to="/docs/guides/web-desktop/reference#webhook-events">
+              these events
+            </Link>
+            . A purchase is confirmed without them, but refunds and disputes
+            reach the server no other way.
+          </li>
+          <li>
+            Pass a <code>log</code> function and watch it for{' '}
+            <code>REFUND NEEDED</code>. That line names a payment the server
+            took but refused to grant, such as one with the wrong amount. Refund
+            it at the provider.
           </li>
           <li>
             <code>fileLedgerStore</code> writes one JSON file and suits one
@@ -418,13 +578,22 @@ export default function WebDesktop() {
             you grant access, and turn access off when the plan is no longer
             listed.
           </li>
-          <li>
-            For Paddle, use <code>PaddleCheckoutProvider</code> and serve its
-            checkout page. The{' '}
-            <a href={`${REPO}/web#capabilities-by-channel`}>package README</a>{' '}
-            lists where Paddle behaves differently from Stripe.
-          </li>
         </ul>
+
+        <AnchorLink id="paddle" level="h3">
+          Use Paddle instead of Stripe
+        </AnchorLink>
+        <p>
+          Paddle has no hosted page of its own. Your server serves one, and it
+          opens Paddle’s overlay for the buyer:
+        </p>
+        <CodeBlock language="typescript" children={PADDLE_EXAMPLE} />
+        <p>The client code does not change. These things differ from Stripe:</p>
+        <DataTable
+          columns={PADDLE_COLUMNS}
+          rows={PADDLE_DIFFERENCES}
+          rowKey={(row) => row.topic}
+        />
       </section>
 
       <section>
@@ -458,6 +627,13 @@ export default function WebDesktop() {
           the server again: owned non-consumables, unfinished consumables, and
           the purchases of live subscriptions.
         </p>
+        <p>
+          A request that fails rejects with a <code>PurchaseError</code>. The{' '}
+          <Link to="/docs/guides/web-desktop/reference#errors">
+            error table
+          </Link>{' '}
+          says what to do for each code.
+        </p>
       </section>
 
       <section>
@@ -483,7 +659,30 @@ export default function WebDesktop() {
           The repository has a Tauri example app for{' '}
           <a href={`${REPO}/win`}>Windows</a> and for{' '}
           <a href={`${REPO}/linux`}>Linux</a>, each with the loopback listener
-          and the browser launch in Rust.
+          and the browser launch in Rust. When you write your own:
+        </p>
+        <ul>
+          <li>
+            Bind the listener to <code>127.0.0.1</code> on a free port, and put
+            a random token in the path so no other page can fake the return.
+          </li>
+          <li>
+            Close the listener after the return, or when the checkout fails to
+            start.
+          </li>
+          <li>
+            Open only <code>https</code> pages of your provider and pages of
+            your own server in the system browser.
+          </li>
+          <li>
+            On return, read <code>result</code> from the query: for{' '}
+            <code>cancel</code>, call <code>cancelAttempt</code> instead of
+            waiting.
+          </li>
+        </ul>
+        <p>
+          Linux has no store adapter, so a Linux app always sells through hosted
+          checkout.
         </p>
       </section>
 
@@ -506,6 +705,13 @@ export default function WebDesktop() {
           to a higher tier switches now with a prorated charge, and moving to a
           lower tier takes effect at the renewal.
         </p>
+        <p>
+          When a renewal payment fails, the subscription stays active while the
+          provider retries, and <code>entitlements()</code> reports its state as{' '}
+          <code>InGracePeriod</code>. Ask the buyer to update the payment method
+          on the management page. Once the retries end, or the subscription is
+          paused, it no longer grants access and is no longer listed.
+        </p>
       </section>
 
       <section>
@@ -513,11 +719,13 @@ export default function WebDesktop() {
           Microsoft Store
         </AnchorLink>
         <p>
-          The <a href={`${REPO}/win`}>Windows package</a> holds a Rust crate,{' '}
-          <code>openiap-microsoft-store</code>, over{' '}
-          <code>Windows.Services.Store</code>. It is not published yet; build it
-          from the repository. The Store differs from the other stores in ways
-          the Windows types record:
+          The Rust crate <code>openiap-microsoft-store</code> sells add-ons
+          through the Store’s purchase sheet. The{' '}
+          <Link to="/docs/guides/web-desktop/microsoft-store">
+            Microsoft Store guide
+          </Link>{' '}
+          covers the setup, the calls, and the errors. The Store differs from
+          the other stores in ways the Windows types record:
         </p>
         <ul>
           <li>
@@ -601,6 +809,11 @@ export default function WebDesktop() {
             VerifyPurchaseWithProviderProps
           </Link>
           .
+        </p>
+        <p>
+          The answer says that the purchase is real, not whose it is. Before you
+          grant from it, your server has to match the purchase to the account
+          that asks, and grant it once.
         </p>
       </section>
 

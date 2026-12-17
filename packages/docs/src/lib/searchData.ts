@@ -674,7 +674,7 @@ export const apiData: ApiItem[] = [
     title: 'Testing & Sandbox',
     category: 'Guides',
     description:
-      'Test purchases with sandbox accounts, StoreKit testing, and license testers',
+      'Test purchases with sandbox accounts, StoreKit testing, license testers, Stripe and Paddle sandboxes, and the Microsoft Store',
     path: '/docs/guides/testing',
   },
   {
@@ -692,6 +692,22 @@ export const apiData: ApiItem[] = [
     description:
       'Sell on the web and in Windows and Linux apps with hosted checkout (Stripe, Paddle) or the Microsoft Store',
     path: '/docs/guides/web-desktop',
+  },
+  {
+    id: 'web-desktop-microsoft-store-page',
+    title: 'Microsoft Store',
+    category: 'Guides',
+    description:
+      'Sell add-ons in a Windows app: Partner Center setup, purchases, fulfillment, and errors',
+    path: '/docs/guides/web-desktop/microsoft-store',
+  },
+  {
+    id: 'web-desktop-reference-page',
+    title: 'Web and Desktop Reference',
+    category: 'Guides',
+    description:
+      'HostedCheckoutClient and CheckoutServer options, calls, statuses, errors, and webhook events',
+    path: '/docs/guides/web-desktop/reference',
   },
   {
     id: 'ecosystem-page',
