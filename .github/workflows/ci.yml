@@ -100,6 +100,7 @@ jobs:
           scripts/generate-sbom.test.mjs
           scripts/generate-third-party-notices.test.mjs
           scripts/xml-document.test.mjs
+          scripts/cocoapods-spec.test.mjs
 
       - name: Audit the release sync script
         run: node scripts/audit-release-sync-script.mjs

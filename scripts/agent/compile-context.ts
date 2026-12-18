@@ -471,7 +471,7 @@ cd ios && pod install
 
 ### Swift (iOS/macOS)
 \`\`\`swift
-// Swift Package Manager (CocoaPods Trunk is read-only: pod 'openiap' stops at 4.4.0)
+// Swift Package Manager; CocoaPods: source 'https://www.openiap.dev/cocoapods' before the CDN
 .package(url: "https://github.com/hyodotdev/openiap.git", from: "${versions.apple}")
 \`\`\`
 

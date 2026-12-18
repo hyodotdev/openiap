@@ -1461,8 +1461,8 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
           </AnchorLink>
           <p>
             CocoaPods Trunk is read-only from December 2, 2026, so OpenIAP for
-            Apple ships through Swift Package Manager alone and{' '}
-            <code>pod &apos;openiap&apos;</code> resolves 4.4.0 at most.{' '}
+            Apple ships through Swift Package Manager and{' '}
+            <code>pod &apos;openiap&apos;</code> on Trunk stops at 4.4.0.{' '}
             <code>flutter_inapp_purchase</code> drops its CocoaPods fallback,
             which breaks iOS and macOS builds of apps on Flutter older than
             3.44, with Swift Package Manager turned off, or embedded as a

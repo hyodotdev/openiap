@@ -466,9 +466,10 @@ workflow predates the tag-ref publisher cannot be repaired safely through
 3. Regenerates the release-derived files staged by
    `scripts/sync-release-generated.sh` so they land in the same version-bump
    commit
-4. Lints `openiap.podspec`, which the tag still carries for git and path
-   installs
-5. Commits the version change to the guarded release branch
+4. Lints `openiap.podspec` and adds its JSON to the pod source in
+   `packages/docs/public/cocoapods`
+5. Commits the version change, pod source included, to the guarded release
+   branch
 6. Creates Git tag `<apple-version>` (bare semver), which is the Swift package
    release
 7. Creates GitHub Release
@@ -479,8 +480,14 @@ workflow predates the tag-ref publisher cannot be repaired safely through
   React Native and Expo add it at the exact pinned version through React
   Native's `spm_dependency`; KMP pins it with Gradle `swiftPMDependencies`;
   Flutter declares it in the plugin's `Package.swift`.
-- CocoaPods: nothing is published. Trunk is read-only from December 2, 2026,
-  so `pod 'openiap'` resolves 4.4.0 at most. Never add a `pod trunk` step or a
+- CocoaPods: Trunk is read-only from December 2, 2026. The version commit adds
+  the release's podspec to the CDN-style pod source in
+  `packages/docs/public/cocoapods` (`scripts/cocoapods-spec.mjs`), served at
+  `https://www.openiap.dev/cocoapods` with every Trunk version up to 4.4.0; apps
+  list it before the CDN. A `version=current` run makes no version commit; if
+  its version is missing from the pod source, add it with
+  `node scripts/cocoapods-spec.mjs` in a direct `main` commit. Never add a
+  `pod trunk` step or a
   `COCOAPODS_TRUNK_TOKEN` reference back; `bun audit:parity` rejects both.
 
 ### Deploying Google Package (Android)
