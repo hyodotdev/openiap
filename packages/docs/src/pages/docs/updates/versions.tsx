@@ -166,9 +166,10 @@ function Versions() {
           OpenIAP Apple Library
         </AnchorLink>
         <p>
-          StoreKit 2 support is distributed via Swift Package Manager. CocoaPods
-          Trunk is read-only from December 2, 2026, so{' '}
-          <code>pod &apos;openiap&apos;</code> resolves 4.4.0 at most.
+          StoreKit 2 support is distributed via Swift Package Manager and, since
+          CocoaPods Trunk became read-only on December 2, 2026, through the pod
+          source at <code>https://www.openiap.dev/cocoapods</code>, listed
+          before the CocoaPods CDN.
         </p>
         <div
           style={{
@@ -209,7 +210,10 @@ function Versions() {
           <li>
             SPM packages are tagged with the same semantic versions as docs.
           </li>
-          <li>The CocoaPods badge stays at 4.4.0, the last pod published.</li>
+          <li>
+            The CocoaPods badge shows Trunk, which stops at 4.4.0; later pods
+            are only in the openiap.dev source.
+          </li>
         </ul>
       </section>
 

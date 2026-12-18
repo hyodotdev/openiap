@@ -157,7 +157,7 @@ const COMPONENTS = {
   apple: {
     sbomName: "openiap",
     type: "library",
-    // CocoaPods Trunk took no version after the last pod; later ones ship as a Swift package only.
+    // Trunk took no version after the last pod, so later ones are identified by their Swift package.
     purl: (version) =>
       compareSemVer(version, LAST_COCOAPODS_APPLE_VERSION) > 0
         ? `pkg:swift/github.com/hyodotdev/openiap@${version}`

@@ -238,12 +238,18 @@ jobs:
           node scripts/release-branch-policy.mjs assert-client-protocol
           ./scripts/sync-release-generated.sh
 
-      # Trunk is read-only: the podspec ships in the tag for git and path installs.
       - name: Validate Podspec
         run: |
           rm -f openiap.podspec
           cp packages/apple/openiap.podspec .
           bundle exec pod lib lint openiap.podspec --allow-warnings
+
+      # Trunk is read-only, so the version commit adds the podspec to the pod source openiap.dev serves.
+      - name: Add the podspec to the CocoaPods source
+        if: steps.version.outputs.skip_version_commit != 'true'
+        run: |
+          bundle exec pod ipc spec openiap.podspec > "$RUNNER_TEMP/openiap.podspec.json"
+          node scripts/cocoapods-spec.mjs "$RUNNER_TEMP/openiap.podspec.json"
 
       - name: Assert verified release head is unchanged
         if: inputs.version != 'current' || steps.check_tag.outputs.exists != 'true'
@@ -271,6 +277,7 @@ jobs:
           git add packages/apple/Sources/OpenIapGeneratedVersion.swift
           git add packages/docs/src/generated/version-metadata.json
           git add packages/docs/package.json packages/google/package.json packages/apple/package.json
+          git add packages/docs/public/cocoapods
 
           if git diff --staged --quiet; then
             echo "No version changes to commit"
