@@ -560,14 +560,12 @@ retry of the release reaches the same step and finds the earlier edit.
 
 Read the step's output (also in the run summary) and report the edit ID and
 URL. The release is already public by then, so a failed submission leaves the
-job green and does not hold later libraries; report it as unfinished work. Fix
-the cause the step log names, such as a missing secret or rejected login, and
-rerun the release with `current` while main's godot-iap version is still the
-failed one. The rerun rebuilds and re-uploads the ZIP, so pass the original
-run's `notarize_macos` value. Once main has moved on, `current` no longer selects it: a newer
-stable release whose own submission succeeded supersedes it; otherwise report
-the unfinished version with its two URLs above so Hyo submits it on the
-website. Never enter or print credentials, and only Hyo sets those secrets.
+job green and does not hold later libraries. Do not rerun the release for it:
+a rerun rebuilds and re-uploads the public ZIP. Report the cause the step log
+names, such as a missing secret or rejected login, with the version and its
+two URLs above so Hyo submits that edit on the website; the next stable release
+submits automatically once the cause is fixed. Never enter or print
+credentials, and only Hyo sets those secrets.
 
 The accepted public version is
 `curl -s https://godotengine.org/asset-library/api/asset/4627 | jq -r .version_string`.
