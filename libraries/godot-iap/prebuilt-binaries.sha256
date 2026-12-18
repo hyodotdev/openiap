@@ -11,8 +11,8 @@
 #
 # Regenerate after an intentional rebuild:
 #   node scripts/audit-godot-binary-digests.mjs --write
-69909cdf02ce22c3cd1681ec83d8850aa5dc1c88e5eb6b49f42bcaf53cb0cffd  addons/godot-iap/android/GodotIap.debug.aar
-f93e279ed64695c093ee173878d8a73b8b0f505ba661557c1fb1e3bba4bedf4c  addons/godot-iap/android/GodotIap.release.aar
+35635d13198e5fc96fb235646b8e4269559904b1533f0a18ed5edaec36c355ce  addons/godot-iap/android/GodotIap.debug.aar
+585dbdf141d4465a610908ece4aa75086337763b7e49d40e6964612485294521  addons/godot-iap/android/GodotIap.release.aar
 7edd3f277659610fd17185a9b55e51479ee65f4ba2c0a23144f4c3b57e5d9340  addons/godot-iap/bin/ios/GodotIap.framework/GodotIap
 335242be996a2d7055ab680fd2489963a5099c713c320708e0e8c9435cba950c  addons/godot-iap/bin/ios/SwiftGodotRuntime.framework/SwiftGodotRuntime
 f9ff41e612cb243b743d433620d2f4ac5f5fc72ce071474e8c495b191d47c25a  addons/godot-iap/bin/macos/GodotIap.framework/GodotIap
