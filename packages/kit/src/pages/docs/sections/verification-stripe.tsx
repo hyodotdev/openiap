@@ -45,9 +45,10 @@ export default function VerificationStripePage() {
         entry={`"stripe": { "environment": "sandbox", "apiKey": "rk_test_..." }`}
       />
       <p>
-        Use <code>&quot;production&quot;</code> with a live key. A key finds
-        only sessions of its own mode, so a test session read with a live key
-        answers <code>STRIPE_PURCHASE_NOT_FOUND</code>.
+        Use <code>&quot;production&quot;</code> with a live key. Live mode has
+        not been run yet: this alpha ran against the Stripe sandbox only. A key
+        finds only sessions of its own mode, so a test session read with a live
+        key answers <code>STRIPE_PURCHASE_NOT_FOUND</code>.
       </p>
 
       <h2 className="mt-10 text-2xl font-semibold">

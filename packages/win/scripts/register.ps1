@@ -1,4 +1,4 @@
-# Registers the Store sample as a loose MSIX layout with the Partner Center identity from .env.local (needs Developer Mode); -Pack builds an MSIX for upload instead, -Example packages the Tauri example app instead of the native sample.
+# Registers the Microsoft Store sample as a loose MSIX layout with the Partner Center identity from .env.local (needs Developer Mode); -Pack builds an MSIX for upload instead, -Example packages the Tauri example app instead of the native sample.
 param([switch]$Pack, [switch]$Example, [string]$Version)
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
@@ -30,7 +30,7 @@ $arch = switch -Regex ($hostTarget) { '^x86_64-' { "x64" } '^aarch64-' { "arm64"
 $crate = $root
 $buildProfile = if ($Pack) { "release" } else { "debug" }
 if ($Example) {
-  # The Store build has no sample server, so the page is embedded in the app; build.rs rebuilds the app when dist changes.
+  # A packaged build started without SERVER_URL has no sample server, so the page is embedded in the app; build.rs rebuilds the app when dist changes.
   node (Join-Path (Split-Path $root) "web\scripts\export-page.ts") (Join-Path $root "Example\dist")
   if ($LASTEXITCODE -ne 0) { throw "exporting the web page failed (run bun install in the repository root first)" }
   $dist = Get-Item (Join-Path $root "Example\dist\index.html")
@@ -88,7 +88,7 @@ foreach ($size in 44, 50, 150) {
 
 $escape = { param($value) [System.Security.SecurityElement]::Escape($value) }
 # The Store rejects a DisplayName other than the reserved app name.
-$displayName = if ($env:OPENIAP_MS_DISPLAY_NAME) { $env:OPENIAP_MS_DISPLAY_NAME } else { "OpenIAP Store sample" }
+$displayName = if ($env:OPENIAP_MS_DISPLAY_NAME) { $env:OPENIAP_MS_DISPLAY_NAME } else { $description }
 $manifest = @"
 <?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"

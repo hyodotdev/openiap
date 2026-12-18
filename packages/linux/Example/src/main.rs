@@ -22,8 +22,6 @@ const BRIDGE_PERMISSIONS: &[&str] = &[
 
 /// What the commands know about this launch.
 struct Launch {
-    /// The secret path segment of the loopback return, so no other local page can fake a checkout return.
-    return_token: String,
     /// Origins besides `EXTERNAL_HOSTS` that `open_external` opens: SERVER_URL's and PUBLIC_URL's, which serve the Paddle checkout page.
     checkout_origins: Vec<Url>,
     /// Return URLs whose listener still waits; removing one ends it.
@@ -73,7 +71,7 @@ impl From<std::io::Error> for BridgeError {
     }
 }
 
-/// Linux has no app store here, so every build sells through hosted checkout.
+/// OpenIAP has no Linux store adapter, so every build is directly distributed and sells through hosted checkout (Stripe or Paddle).
 #[tauri::command]
 fn channel() -> &'static str {
     "desktop-direct"
@@ -130,10 +128,10 @@ struct CheckoutReturn {
     result: &'static str,
 }
 
-/// One-shot loopback for the checkout return, at `/return/<token>`; the hit tells the page how checkout ended so it re-queries the server.
+/// One-shot loopback for the checkout return, at `/return/<token>`; the hit tells the page how checkout ended so it re-queries the server. Each checkout gets its own token, so no other local page, and no earlier checkout's URL, can fake this return.
 #[tauri::command]
 fn checkout_return_url(app: AppHandle, launch: State<'_, Launch>) -> Result<String, BridgeError> {
-    let path = format!("/return/{}", launch.return_token);
+    let path = format!("/return/{}", random_token()?);
     let listener = TcpListener::bind("127.0.0.1:0")?;
     listener.set_nonblocking(true)?;
     let port = listener.local_addr()?.port();
@@ -142,7 +140,7 @@ fn checkout_return_url(app: AppHandle, launch: State<'_, Launch>) -> Result<Stri
     launch.open_returns.open(url.clone());
     std::thread::spawn(move || {
         let launch = app.state::<Launch>();
-        let result = wait_for_return(&listener, &path, || {
+        let result = wait_for_return(&listener, &path, RETURN_WAIT, || {
             launch.open_returns.contains(&return_url)
         });
         launch.open_returns.close(&return_url);
@@ -153,13 +151,14 @@ fn checkout_return_url(app: AppHandle, launch: State<'_, Launch>) -> Result<Stri
     Ok(url)
 }
 
-/// How checkout ended, once the browser returns; None after `RETURN_WAIT` or once `is_open` says no.
+/// How checkout ended, once the browser returns; None after `wait` or once `is_open` says no.
 fn wait_for_return(
     listener: &TcpListener,
     path: &str,
+    wait: Duration,
     is_open: impl Fn() -> bool,
 ) -> Option<&'static str> {
-    let deadline = Instant::now() + RETURN_WAIT;
+    let deadline = Instant::now() + wait;
     while Instant::now() < deadline && is_open() {
         match listener.accept() {
             Ok((stream, _)) => {
@@ -234,11 +233,13 @@ fn checkout_result(head: &[u8], path: &str) -> Option<&'static str> {
     Some(if cancelled { "cancel" } else { "success" })
 }
 
-/// 128 random bits as hex, for the return path.
-fn random_token() -> String {
+/// 128 random bits as hex, for one checkout's return path.
+fn random_token() -> Result<String, BridgeError> {
     let mut bytes = [0u8; 16];
-    getrandom::fill(&mut bytes).expect("the system random source");
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+    getrandom::fill(&mut bytes).map_err(|error| {
+        BridgeError::new("service-error", format!("no random source ({error})"))
+    })?;
+    Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
 /// Hosts `open_external` opens over https: Stripe checkout and billing portal, and Paddle's customer portal.
@@ -377,7 +378,6 @@ fn main() {
         std::process::exit(1)
     });
     let launch = Launch {
-        return_token: random_token(),
         checkout_origins: checkout_origins(&url, public_url()),
         open_returns: OpenReturns::default(),
     };
@@ -456,8 +456,8 @@ mod tests {
         ] {
             assert_eq!(get(other), None, "{other}");
         }
-        assert_eq!(random_token().len(), 32);
-        assert_ne!(random_token(), random_token());
+        assert_eq!(random_token().unwrap().len(), 32);
+        assert_ne!(random_token().unwrap(), random_token().unwrap());
     }
 
     /// What `answer` returns and sends back for a request written in these parts.
@@ -506,12 +506,16 @@ mod tests {
         let returns = OpenReturns::default();
         returns.open("a".into());
         returns.open("b".into());
+        // A wait that ignored the close would run out its 10 s instead of hanging the suite.
+        let wait = Duration::from_secs(10);
+        let started = Instant::now();
         std::thread::scope(|scope| {
-            let waiting =
-                scope.spawn(|| wait_for_return(&listener, "/return/a", || returns.contains("a")));
+            let waiting = scope
+                .spawn(|| wait_for_return(&listener, "/return/a", wait, || returns.contains("a")));
             returns.close("a");
             assert_eq!(waiting.join().unwrap(), None);
         });
+        assert!(started.elapsed() < wait / 2, "{:?}", started.elapsed());
         assert!(returns.contains("b"));
     }
 

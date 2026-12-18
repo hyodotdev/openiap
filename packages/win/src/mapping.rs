@@ -2,10 +2,10 @@
 
 use std::fmt;
 
-/// The Microsoft Store's `storeId` in the Client Protocol store registry.
+/// The Microsoft Store's `storeId` in the Client Protocol store registry; an add-on's own Store ID is `store_id` below.
 pub const STORE_ID: &str = "microsoft";
 
-/// The project is not associated with a Partner Center app (`StoreContext` ExtendedError).
+/// The package is not associated with a Partner Center app (`StoreContext` ExtendedError).
 pub const E_STORE_NOT_ASSOCIATED: i32 = 0x803F_6107_u32 as i32;
 
 /// Subset of the Client Protocol `ErrorCode`, matching the TypeScript `PurchaseErrorCode`.
@@ -154,6 +154,17 @@ pub struct UnfulfilledConsumable {
 /// Drops a `/SKU` suffix: `9NBLGGH4R315/0010` becomes `9NBLGGH4R315`.
 pub fn product_store_id(id: &str) -> &str {
     id.trim().split('/').next().unwrap_or_default().trim()
+}
+
+/// The product Store ID a purchase or fulfillment call takes: a blank one, or a bare `/SKU`, is a developer error.
+pub fn require_store_id(id: &str) -> Result<&str, PurchaseError> {
+    let id = product_store_id(require_text("store_id", id)?);
+    if id.is_empty() {
+        return Err(PurchaseError::developer(
+            "store_id must be a product Store ID like 9NBLGGH4R315",
+        ));
+    }
+    Ok(id)
 }
 
 /// Comma-separated Store IDs (e.g. `OPENIAP_MS_STORE_IDS`), SKU suffixes dropped, blanks and duplicates removed.
@@ -420,7 +431,7 @@ pub fn map_hresult(hresult: i32) -> PurchaseError {
     let (code, message) = match hresult {
         E_STORE_NOT_ASSOCIATED => (
             ErrorCode::DeveloperError,
-            "this app is not associated with a Partner Center app; install the Store-signed build once to get a license",
+            "this package is not associated with a Partner Center app: check that its identity values match the reserved app; a purchase also needs the Store build installed once, which gives the account its license",
         ),
         _ if is_network_hresult(hresult) => (ErrorCode::NetworkError, "the Store could not be reached"),
         _ => (ErrorCode::ServiceError, "the Store call failed"),
@@ -560,6 +571,26 @@ mod tests {
             vec!["9NBLGGH4R315".to_owned(), "9P1234567890".to_owned()]
         );
         assert!(parse_store_ids("").is_empty());
+    }
+
+    #[test]
+    fn a_purchase_needs_a_product_store_id() {
+        assert_eq!(require_store_id(" 9NBLGGH4R315/0010 "), Ok("9NBLGGH4R315"));
+        assert_eq!(require_store_id("9NBLGGH4R315"), Ok("9NBLGGH4R315"));
+        for bad in ["", "  ", "/0010", " / "] {
+            assert_eq!(
+                require_store_id(bad).unwrap_err().code,
+                ErrorCode::DeveloperError,
+                "{bad:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_unassociated_message_names_both_things_to_check() {
+        let message = map_hresult(E_STORE_NOT_ASSOCIATED).message;
+        assert!(message.contains("identity values"), "{message}");
+        assert!(message.contains("installed once"), "{message}");
     }
 
     #[test]

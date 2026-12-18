@@ -8,7 +8,9 @@ import {
 import {
   validateStoreRegistry,
   maintenanceStatus,
+  reservedProviderIds,
   storeBindings,
+  storeIdsOutside,
 } from "../specs/client/store-registry.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -24,6 +26,9 @@ const aliases = android.flatMap((store) =>
   [store.id, ...store.aliases].map((alias) => [alias, store.id]),
 );
 const controls = Object.entries(registry.selectionAliases);
+const otherPlatform = storeIdsOutside(registry, "android");
+const quoted = (ids, quote) =>
+  ids.map((id) => `${quote}${id}${quote}`).join(", ");
 const check = process.argv.includes("--check");
 const drift = [];
 function update(path, transform) {
@@ -45,26 +50,41 @@ function replaceBlock(source, pattern, replacement, label) {
 
 update("packages/google/gradle/openiap-store.gradle", (source) =>
   replaceBlock(
-    source,
-    /ext\.openIapStoreAliases = \[[\s\S]*?\n\]/,
-    `ext.openIapStoreAliases = [\n${[...aliases, ...controls].map(([alias, id]) => `  '${alias}': '${id}',`).join("\n")}\n]`,
-    "Gradle aliases",
+    replaceBlock(
+      source,
+      /ext\.openIapStoreAliases = \[[\s\S]*?\n\]/,
+      `ext.openIapStoreAliases = [\n${[...aliases, ...controls].map(([alias, id]) => `  '${alias}': '${id}',`).join("\n")}\n]`,
+      "Gradle aliases",
+    ),
+    /ext\.openIapOtherPlatformStores = \[[^\n]*\]/,
+    `ext.openIapOtherPlatformStores = [${quoted(otherPlatform, "'")}]`,
+    "Gradle other-platform stores",
   ),
 );
 update("packages/cli/src/checks.mjs", (source) =>
   replaceBlock(
-    source,
-    /export const STORE_ALIASES = \{[\s\S]*?\n\};/,
-    `export const STORE_ALIASES = {\n${[...aliases, ...controls].map(([alias, id]) => `  "${alias}": "${id}",`).join("\n")}\n};`,
-    "doctor aliases",
+    replaceBlock(
+      source,
+      /export const STORE_ALIASES = \{[\s\S]*?\n\};/,
+      `export const STORE_ALIASES = {\n${[...aliases, ...controls].map(([alias, id]) => `  "${alias}": "${id}",`).join("\n")}\n};`,
+      "doctor aliases",
+    ),
+    /export const OTHER_PLATFORM_STORE_IDS = \[[^\n]*\];/,
+    `export const OTHER_PLATFORM_STORE_IDS = [${quoted(otherPlatform, '"')}];`,
+    "doctor other-platform stores",
   ),
 );
 update("libraries/expo-iap/plugin/src/withIAP.ts", (source) =>
   replaceBlock(
-    source,
-    /const ANDROID_STORE_ALIASES: Record<string, string> = \{[\s\S]*?\n\};/,
-    `const ANDROID_STORE_ALIASES: Record<string, string> = {\n${[...aliases, ...controls].map(([alias, id]) => `  "${alias}": "${id}",`).join("\n")}\n};`,
-    "Expo plugin aliases",
+    replaceBlock(
+      source,
+      /const ANDROID_STORE_ALIASES: Record<string, string> = \{[\s\S]*?\n\};/,
+      `const ANDROID_STORE_ALIASES: Record<string, string> = {\n${[...aliases, ...controls].map(([alias, id]) => `  "${alias}": "${id}",`).join("\n")}\n};`,
+      "Expo plugin aliases",
+    ),
+    /const OTHER_PLATFORM_STORE_IDS = \[[^\n]*\];/,
+    `const OTHER_PLATFORM_STORE_IDS = [${quoted(otherPlatform, "'")}];`,
+    "Expo plugin other-platform stores",
   ),
 );
 update(
@@ -88,6 +108,12 @@ update("libraries/godot-iap/addons/godot-iap/android_store.gd", (source) => {
     `const STORES: PackedStringArray = [${stores.map(JSON.stringify).join(", ")}]`,
     "Godot suggestions",
   );
+  source = replaceBlock(
+    source,
+    /const OTHER_PLATFORM_STORES: PackedStringArray = \[[^\n]*\]/,
+    `const OTHER_PLATFORM_STORES: PackedStringArray = [${quoted(otherPlatform, '"')}]`,
+    "Godot other-platform stores",
+  );
   return replaceBlock(
     source,
     /const ALIASES := \{[\s\S]*?\n\}/,
@@ -101,10 +127,35 @@ update(
     replaceBlock(
       source,
       /      <_OpenIapStoreName Include="[^\n]+[\s\S]*?(?=\n    <\/ItemGroup>)/,
-      `      <_OpenIapStoreName Include="auto" Store="auto" />\n${android.map((store) => `      <_OpenIapStoreName Include="${[store.id, ...store.aliases].join(";")}" Store="${store.id}" />`).join("\n")}`,
+      `      <_OpenIapStoreName Include="auto" Store="auto" />\n${android.map((store) => `      <_OpenIapStoreName Include="${[store.id, ...store.aliases].join(";")}" Store="${store.id}" />`).join("\n")}\n      <_OpenIapOtherPlatformStore Include="${otherPlatform.join(";")}" />`,
       "MAUI aliases",
     ),
 );
+for (const [path, platform, declaration] of [
+  [
+    "packages/google/openiap/src/main/java/dev/hyo/openiap/OpenIapProvider.kt",
+    "android",
+    (ids) => `private val reservedStoreIds = setOf(${ids})`,
+  ],
+  [
+    "packages/conformance/android/src/main/kotlin/dev/hyo/openiap/conformance/StoreConformanceSuite.kt",
+    "android",
+    (ids) => `private val reservedStoreIds = setOf(${ids})`,
+  ],
+  [
+    "packages/apple/Sources/OpenIapProvider.swift",
+    "ios",
+    (ids) => `private let reservedStoreIds: Set<String> = [${ids}]`,
+  ],
+])
+  update(path, (source) =>
+    replaceBlock(
+      source,
+      /private (?:val|let) reservedStoreIds[^\n]*/,
+      declaration(quoted(reservedProviderIds(registry, platform), '"')),
+      "reserved provider ids",
+    ),
+  );
 
 const versions = JSON.parse(
   readFileSync(new URL("openiap-versions.json", root), "utf8"),

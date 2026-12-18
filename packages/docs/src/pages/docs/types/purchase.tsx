@@ -109,7 +109,7 @@ function Purchase() {
                 <code>Purchased</code>
               </td>
               <td>Payment successful, needs validation</td>
-              <td>iOS, Android</td>
+              <td>iOS, Android, Web, Windows</td>
             </tr>
             <tr>
               <td>
@@ -133,7 +133,10 @@ function Purchase() {
           <Link to="/docs/updates/releases#spec-1-3-11-google-1-3-21-apple-1-3-9">
             release notes
           </Link>{' '}
-          for details.
+          for details. The experimental hosted-checkout server (<code>web</code>
+          ) and Microsoft Store example (<code>windows</code>) list a purchase
+          only once it is confirmed or owned, so theirs are always{' '}
+          <code>Purchased</code> too.
         </p>
 
         <AnchorLink id="purchase-common" level="h3">
@@ -965,6 +968,14 @@ function Purchase() {
                   Web Fields
                 </AnchorLink>
                 <p>
+                  Experimental. The <code>web</code> platform is the hosted
+                  checkout an app runs itself, with Stripe or Paddle as the
+                  store. It covers a browser, Linux, and a Windows app
+                  distributed directly: <code>platform</code> names the purchase
+                  API, not the operating system, and the store is on the
+                  purchase as <code>store</code> and <code>storeId</code>.
+                </p>
+                <p>
                   <code>PurchaseWeb</code> is a purchase the hosted-checkout
                   server confirmed with the payment provider. Its{' '}
                   <code>store</code> and <code>storeId</code> are{' '}
@@ -1035,6 +1046,14 @@ function Purchase() {
                 <AnchorLink id="purchase-windows" level="h4">
                   Windows Fields
                 </AnchorLink>
+                <p>
+                  Experimental. The <code>windows</code> platform is the
+                  Microsoft Store only, in a Windows app installed from the
+                  Store. A Windows app sold directly uses the <code>web</code>{' '}
+                  platform: <code>platform</code> names the purchase API, not
+                  the operating system, and the store is on the purchase as{' '}
+                  <code>store</code> and <code>storeId</code>.
+                </p>
                 <p>
                   <code>PurchaseWindows</code> is a purchase read from the
                   Microsoft Store on the signed-in Microsoft account. Its{' '}

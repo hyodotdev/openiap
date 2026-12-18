@@ -23,7 +23,14 @@ cargo build --manifest-path "$root/Example/Cargo.toml"
 
 mkdir -p "$logs"
 pids=()
-cleanup() { kill "${pids[@]}" 2>/dev/null || true; echo 'Stopped stripe listen and the sample server.'; }
+cleanup() {
+  kill "${pids[@]}" 2>/dev/null || true
+  # stripe listen prints its webhook signing secret with "Ready!"; the log keeps the line without it.
+  if [ -f "$logs/stripe.log" ]; then
+    sed 's/whsec_[A-Za-z0-9_]*/whsec_***/g' "$logs/stripe.log" >"$logs/stripe.log.tmp" && mv "$logs/stripe.log.tmp" "$logs/stripe.log"
+  fi
+  echo 'Stopped stripe listen and the sample server.'
+}
 trap cleanup EXIT
 
 echo "Starting stripe listen (log: $logs/stripe.log)..."

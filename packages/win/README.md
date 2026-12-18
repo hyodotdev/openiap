@@ -1,4 +1,4 @@
-# Windows purchase adapter (experimental)
+# Microsoft Store adapter and Windows example app (experimental)
 
 This private, unpublished package holds the Microsoft Store adapter (Rust) and
 a Windows example app. The example app wraps the web sample from
@@ -8,10 +8,22 @@ the same one the browser gets; it is wrapped in a WebView only so the example
 can reuse that page and its server. To use the adapter in your own app, read
 the [Microsoft Store guide](https://openiap.dev/docs/guides/web-desktop/microsoft-store).
 
+Three separate things are named here:
+
+- **Store**, who charges the buyer: `microsoft` for the Microsoft Store, or
+  `stripe` / `paddle` behind hosted checkout.
+- **Platform**, which purchase API the app calls: `windows` is the Microsoft
+  Store API (`Windows.Services.Store`) and `web` is hosted checkout. A Windows
+  app sold directly uses `web`.
+- **Distribution**, how the build reaches the user: through the Microsoft
+  Store, or directly (a download). The adapter serves the first, hosted
+  checkout the second.
+
 The Store types live in [`src/mapping.rs`](src/mapping.rs) and reuse Client
 Protocol names (`ErrorCode` values, `SubscriptionPeriod`, `AppOwnershipStatus`)
 where the meaning matches; `STORE_ID` is the registered `storeId`,
-`microsoft`. The Client Protocol's Windows types
+`microsoft`, while a product's `store_id` (`storeId` on the bridge) is that
+add-on's own Store ID. The Client Protocol's Windows types
 ([`type-windows.graphql`](../../specs/client/src/type-windows.graphql)) are
 shaped from this adapter, and the example page maps onto them in
 [`packages/web/src/clients/web/store-view.ts`](../web/src/clients/web/store-view.ts).
@@ -29,33 +41,35 @@ The example app has bought free add-ons from the Store through both.
 
 Experimental. Verified on Windows 11:
 
-| Channel                        | Status                                        | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ------------------------------ | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Example app, direct            | Ran (Stripe and Paddle sandboxes), 2026-12-17 | `packages/web` `e2e/win-example.spec.ts` launches the example exe, attaches to its WebView2 over CDP, buys a non-consumable through the URL the app handed to `open_external`, sees the app's loopback wake the page to a verified, finished purchase, and a restarted app re-reads it; a second run leaves checkout and sees the window cancel the attempt; a third subscribes and upgrades in the window. The same purchases ran by hand against Paddle                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Example app, Store (MSIX)      | Ran (Store, free add-ons)                     | Installed from a hidden Store listing with five free add-ons, builds up to 2026-12-13 bought and fulfilled both developer-managed consumables, bought them again, and bought the durable and the monthly and yearly subscriptions, which still read as owned after an app update. On 2026-12-15 a later build, run inside that installed package, listed all five add-ons, read the three owned licenses and the app license, and made Store ID keys with which IAPKit, run locally, verified each owned add-on; it bought nothing. The yearly subscription was then cancelled through Microsoft's recurrence API, which ends it at once: the app no longer listed it and IAPKit answered `CANCELED`. The same API moved the monthly subscription's end one day later, as a renewal does, and the app showed the new date. On 2026-12-16 that build bought a sixth add-on, a Store-managed consumable of five units, twice: each time the app fulfilled all five and the Store sold it again. A purchase that went through after the app had closed was found and fulfilled at the next start. On 2026-12-17 this version listed all six add-ons, read the two licenses still owned, and made Store ID keys, with and without the purchase key, with which the local IAPKit verified both, also from the **Verify** action of each one; it bought nothing. Purchases are made by hand, since the Store has no sandbox and shows its own sheet. Paid add-ons and a subscription renewing or lapsing by itself have not run |
-| Native sample (`store_sample`) | Ran (Store, read-only flows), 2026-12-17      | `cargo test` passes the crate's 24 unit tests (product kinds, consumable managers, billing periods, consumable fulfillment and balances, license expiry, network HRESULTs, Store ID and tracking id parsing, failed enumerations) and `cargo build --examples` builds the sample. Its `--auto` run inside the installed package read the listing, an add-on, the owned licenses, and the app license; it made no purchase, which the example app above covers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| App and distribution                            | Status                                        | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Example app, direct (Stripe, Paddle)            | Ran (Stripe and Paddle sandboxes), 2026-12-17 | `packages/web` `e2e/win-example.spec.ts` launches the example exe, attaches to its WebView2 over CDP, buys a non-consumable through the URL the app handed to `open_external`, sees the app's loopback wake the page to a verified, finished purchase, and a restarted app re-reads it; a second run leaves checkout and sees the window cancel the attempt; a third subscribes and upgrades in the window. The same purchases ran by hand against Paddle                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Example app, Microsoft Store (MSIX)             | Ran (Store, free add-ons)                     | Installed from a hidden Store listing with five free add-ons, builds up to 2026-12-13 bought and fulfilled both developer-managed consumables, bought them again, and bought the durable and the monthly and yearly subscriptions, which still read as owned after an app update. On 2026-12-15 a later build, run inside that installed package, listed all five add-ons, read the three owned licenses and the app license, and made Store ID keys with which IAPKit, run locally, verified each owned add-on; it bought nothing. The yearly subscription was then cancelled through Microsoft's recurrence API, which ends it at once: the app no longer listed it and IAPKit answered `CANCELED`. The same API moved the monthly subscription's end one day later, as a renewal does, and the app showed the new date. On 2026-12-16 that build bought a sixth add-on, a Store-managed consumable of five units, twice: each time the app fulfilled all five and the Store sold it again. A purchase that went through after the app had closed was found and fulfilled at the next start. On 2026-12-17 this version listed all six add-ons, read the two licenses still owned, and made Store ID keys, with and without the purchase key, with which the local IAPKit verified both, also from the **Verify** action of each one; it bought nothing. Purchases are made by hand, since the Store has no sandbox and shows its own sheet. Paid add-ons and a subscription renewing or lapsing by itself have not run |
+| Native sample (`store_sample`), Microsoft Store | Ran (Store, read-only flows), 2026-12-17      | `cargo test` passes the crate's 27 unit tests (product kinds, consumable managers, billing periods, consumable fulfillment and balances, license expiry, network HRESULTs, Store ID and tracking id parsing, failed enumerations, a null Store object) and `cargo build --examples` builds the sample. Its `--auto` run inside the installed package read the listing, an add-on, the owned licenses, and the app license; it made no purchase, which the example app above covers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ## The example app
 
-| Build                 | `channel` command | Purchase path                                                                                                                                                                                                                                                                                                 |
-| --------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unpackaged exe        | `desktop-direct`  | `open_external` opens hosted checkout in the system browser; `checkout_return_url` starts a one-shot loopback whose hit emits `checkout-return` with `{ returnUrl, result }`, the URL it gave out and how checkout ended; the page then re-queries the server, or asks it to close the attempt the buyer left |
-| With package identity | `microsoft-store` | The `store_*` commands below call the crate on a worker thread, parented to the app's top-level window                                                                                                                                                                                                        |
+| Build                           | `channel` command | Distribution and payment provider | Purchase path                                                                                                                                                                                                                                                                                                 |
+| ------------------------------- | ----------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unpackaged exe                  | `desktop-direct`  | Direct; Stripe or Paddle          | `open_external` opens hosted checkout in the system browser; `checkout_return_url` starts a one-shot loopback whose hit emits `checkout-return` with `{ returnUrl, result }`, the URL it gave out and how checkout ended; the page then re-queries the server, or asks it to close the attempt the buyer left |
+| Packaged (has package identity) | `microsoft-store` | Microsoft Store                   | The `store_*` commands below call the crate on a worker thread, parented to the app's top-level window                                                                                                                                                                                                        |
 
-A packaged process that cannot use the Store (run as administrator, or not
-associated with a Partner Center app) still reports `microsoft-store`; its
-`store_*` commands then fail with `developer-error` and a message naming the
-cause.
+The app only checks for package identity. That is not the same as being
+distributed by the Store: a packaged build that is sideloaded, run as
+administrator, or not associated with a Partner Center app still reports
+`microsoft-store`. Its `store_*` commands then fail with `developer-error`
+and a message naming the cause, and it has no hosted-checkout path, so such a
+build cannot sell. The example has no "packaged and direct" mode.
 
-| Command             | Arguments                                  | Returns                                                                                                                                                                                                                       |
-| ------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `store_products`    | none                                       | `[{ id, storeId, title, description, displayPrice, currency, type, consumableManagedBy?, subscriptionPeriod }]`; `consumableManagedBy` is `"store"` (`Consumable`) or `"developer"` (`UnmanagedConsumable`), consumables only |
-| `store_purchase`    | `storeId`                                  | `{ status: "succeeded" \| "cancelled" \| "failed", error }`; a second call while one is open rejects with `purchase-in-progress`                                                                                              |
-| `store_fulfill`     | `storeId`, `quantity`, `trackingId` (GUID) | nothing; the page creates `trackingId` once per purchase and reuses it on retry, so the Store counts the report once; a malformed GUID is a `developer-error`                                                                 |
-| `store_unfulfilled` | none                                       | `[{ productId, storeId, quantity }]`: consumables the account owns but the app has not fulfilled                                                                                                                              |
-| `store_ownership`   | none                                       | `[{ productId, storeId, isActive, expiresAt }]`: add-on licenses of the signed-in Store account; `storeId` is the license's SKU Store ID (`9NBLGGH4R315/0010`), not the product Store ID                                      |
-| `store_app_license` | none                                       | `Licensed`, `Trial`, `Unlicensed`, or `Unknown`                                                                                                                                                                               |
-| `store_id_keys`     | `collectionsTicket`, `purchaseTicket?`     | `{ collectionsKey, purchaseKey? }`; the purchase ticket and key are for subscriptions only; a blank ticket is a `developer-error`, and an empty key from the Store (no Microsoft account signed in) is a `service-error`      |
+| Command             | Arguments                                  | Returns                                                                                                                                                                                                                             |
+| ------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `store_products`    | none                                       | `[{ id, storeId, title, description, displayPrice, currency, type, consumableManagedBy?, subscriptionPeriod }]`; `consumableManagedBy` is `"store"` (`Consumable`) or `"developer"` (`UnmanagedConsumable`), consumables only       |
+| `store_purchase`    | `storeId`                                  | `{ status: "succeeded" \| "cancelled" \| "failed", error }`; a second call while one is open rejects with `purchase-in-progress`; a blank `storeId` fails with `developer-error`, and a SKU Store ID is cut to its product Store ID |
+| `store_fulfill`     | `storeId`, `quantity`, `trackingId` (GUID) | nothing; the page creates `trackingId` once per purchase and reuses it on retry, so the Store counts the report once; a malformed GUID is a `developer-error`                                                                       |
+| `store_unfulfilled` | none                                       | `[{ productId, storeId, quantity }]`: consumables the account owns but the app has not fulfilled                                                                                                                                    |
+| `store_ownership`   | none                                       | `[{ productId, storeId, isActive, expiresAt }]`: add-on licenses of the signed-in Store account; `storeId` is the license's SKU Store ID (`9NBLGGH4R315/0010`), not the product Store ID                                            |
+| `store_app_license` | none                                       | `Licensed`, `Trial`, `Unlicensed`, or `Unknown`                                                                                                                                                                                     |
+| `store_id_keys`     | `collectionsTicket`, `purchaseTicket?`     | `{ collectionsKey, purchaseKey? }`; the purchase ticket and key are for subscriptions only; a blank ticket is a `developer-error`, and an empty key from the Store (no Microsoft account signed in) is a `service-error`            |
 
 `store_products` and `store_unfulfilled` return the 12-character product
 Store ID (`9NBLGGH4R315`), the ID `store_purchase` and `store_fulfill` take;
@@ -71,10 +85,10 @@ The window loads `SERVER_URL` (default `http://localhost:8787`) with
 `?account=APP_ACCOUNT`. Only `http://localhost:<port>` and
 `http://127.0.0.1:<port>` are accepted; anything else exits with a message (a
 message box in a release build). A packaged build started without
-`SERVER_URL`, as a Store install is, loads the page embedded at build time
+`SERVER_URL`, as a Store-distributed one is, loads the page embedded at build time
 instead (the run and register scripts export it to the gitignored
 `Example/dist`, and `build.rs` rebuilds the app when it changes), since the
-Store path needs no sample server. A release build whose window cannot open,
+Microsoft Store path needs no sample server. A release build whose window cannot open,
 for example without the WebView2 Runtime, shows a message box instead of
 exiting silently.
 
@@ -101,8 +115,10 @@ The bridge is open to the loaded page only:
   it.
 - `checkout_return_url` returns
   `http://127.0.0.1:<port>/return/<token>`, where `<token>` is 128 random bits
-  (hex) drawn at startup; the listener answers any other path with 404 and
-  keeps waiting. `close_checkout_return` takes that URL and closes its
+  (hex) drawn for that checkout, so an earlier checkout's URL cannot end a
+  later one; the listener answers any other path with 404 and keeps waiting
+  for up to 30 minutes, also when the purchase settles before the browser
+  returns. `close_checkout_return` takes that URL and closes its
   listener when checkout fails to start or its status cannot be read.
 
 ## Run it
@@ -123,7 +139,9 @@ bun run store:register -Example # the example app under the Store identity, alia
 `bun run example` runs `stripe listen` for the project `STRIPE_PROJECT_NAME`
 (default `openiap-poc`) and uses the `PORT` in `packages/web/.env.local`
 (default 8787); it stops with an error when that port is in use or when
-`stripe listen` is not ready within 30 seconds. Both scripts
+`stripe listen` is not ready within 30 seconds. While it runs, the
+`stripe listen` log in `Example/target/logs` (gitignored) holds the CLI's
+sandbox webhook signing secret; the script masks it when it stops. Both scripts
 load `OPENIAP_MS_STORE_IDS`, `OPENIAP_IAPKIT_API_KEY`, and
 `OPENIAP_IAPKIT_BASE_URL` from `packages/win/.env.local` without printing
 them. The registration runs its own copy from `target/appx`, so re-run
@@ -176,7 +194,13 @@ takes Store IDs, and the adapter reports each add-on's product ID from
   `AlreadyPurchased` is `AlreadyOwned`, a clean `NotPurchased` is
   `UserCancelled`, `NetworkError` and `ServerError` keep their meaning, and
   `0x803F6107` is a `DeveloperError` that names the missing Partner Center
-  association;
+  association and the two things to check, the identity values and the
+  license;
+- refuses a blank Store ID before a purchase or a fulfillment, and cuts a SKU
+  Store ID to its product Store ID;
+- waits for each Store call without a timeout, so a purchase sheet that never
+  closes holds its thread, and the example's `store_purchase` then answers
+  `purchase-in-progress` until the app restarts;
 - reports app ownership as `Unknown` without package identity, because an
   unpackaged process gets an active license back.
 
@@ -208,9 +232,13 @@ IAPKit's service tickets into the signed-in account's collections key and, for a
 subscription, its purchase key (`GetCustomerCollectionsIdAsync`,
 `GetCustomerPurchaseIdAsync`); an empty key means no Microsoft account is signed in. Microsoft documents each key as
 valid for 30 days. Blank tickets are refused as `developer-error`, and so is an
-empty `publisher_user_id` (the Store answers `E_INVALIDARG`). A real app must
-pass its own anonymous id for the signed-in user, different per user; the
-example's fixed id is for the demo only. The example app exposes it as
+empty `publisher_user_id` (the Store answers `E_INVALIDARG`). The example
+binds every key to one fixed demo user (`PUBLISHER_USER_ID` in
+[`Example/src/store.rs`](Example/src/store.rs)), so a key made on one device
+would verify under any app account. A real app must pass
+`MicrosoftStore::store_id_keys` its own anonymous id for the signed-in user,
+different per user, as `publisher_user_id`, and its server must check that id
+when it reads the key. The example app exposes the call as
 `store_id_keys`, and its page sends the keys with the add-on's product id and
 Store ID to IAPKit when **Receipt verification** is Local (IAPKit) or IAPKit
 (`OPENIAP_IAPKIT_API_KEY`, `OPENIAP_IAPKIT_BASE_URL`; see
@@ -235,8 +263,8 @@ With `-Pack` the script:
    logos, and `AppxManifest.xml` with the identity from `.env.local` and the
    architecture of the Rust host target (`x86_64` is `x64`). Set
    `OPENIAP_MS_DISPLAY_NAME` in `.env.local` to the reserved app name: it
-   becomes the package `DisplayName`, and without it the script writes
-   `OpenIAP Store sample`, which the Store rejects;
+   becomes the package `DisplayName`, and without it the script writes a
+   placeholder name, which the Store rejects;
 4. runs `makeappx pack` from `MAKEAPPX`, or `makeappx.exe` on `PATH` (Windows
    SDK, `C:\Program Files (x86)\Windows Kits\10\bin\<version>\x64`);
 5. writes

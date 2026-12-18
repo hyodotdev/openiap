@@ -439,6 +439,8 @@ export class StripeCheckoutProvider implements CheckoutProvider {
           "items[0][id]": item.id,
           ...priceData("items[0][price_data]", planOf(to)),
           proration_behavior: "always_invoice",
+          // Stripe's default applies the plan and leaves the invoice unpaid when the card declines.
+          payment_behavior: "error_if_incomplete",
           "metadata[productId]": to.id,
         }),
       });

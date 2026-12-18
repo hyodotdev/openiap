@@ -34,6 +34,8 @@ const { values, positionals } = parseArgs({
     open: { type: "string", default: "system" },
     timeout: { type: "string", default: "300" },
     poll: { type: "string", default: "1" },
+    // How long the loopback listener stays for a browser still on its way back after the server confirmed the payment.
+    "return-wait": { type: "string", default: "15" },
   },
 });
 const [command, action] = positionals;
@@ -44,7 +46,7 @@ const log = (line: string): void =>
   );
 
 /** A polling option in milliseconds; refused here, as a NaN or overflowing timer would never end the wait. */
-function milliseconds(name: "timeout" | "poll"): number {
+function milliseconds(name: "timeout" | "poll" | "return-wait"): number {
   const ms = Number(values[name]) * 1000;
   if (ms > 0 && ms < 2 ** 31) return ms;
   log(`--${name} must be a positive number of seconds, not ${values[name]}`);
@@ -52,6 +54,7 @@ function milliseconds(name: "timeout" | "poll"): number {
 }
 const timeoutMs = milliseconds("timeout");
 const pollMs = milliseconds("poll");
+const returnWaitMs = milliseconds("return-wait");
 
 async function openInSystemBrowser(candidate: string): Promise<void> {
   // The client already refuses other URLs; checked again because rundll32 and xdg-open run anything they are given.
@@ -125,6 +128,10 @@ async function buy(product: CheckoutProduct): Promise<number> {
   const left = new AbortController();
   // Only the browser this checkout sent out knows the path, so no other local request can end it.
   const returnPath = `/return/${randomUUID()}`;
+  let arrived = (): void => {};
+  const arrival = new Promise<void>((resolve) => (arrived = resolve));
+  /** The checkout this run opened was paid, so the provider sends the browser back. */
+  let paid = false;
   const loopback = createServer((request, response) => {
     const [path, query] = (request.url ?? "").split("?");
     if (path !== returnPath) {
@@ -138,6 +145,7 @@ async function buy(product: CheckoutProduct): Promise<number> {
     );
     if (new URLSearchParams(query).get("result") === "cancel") left.abort();
     wake.wake();
+    arrived();
   });
   await new Promise<void>((resolve) =>
     loopback.listen(0, "127.0.0.1", resolve),
@@ -170,6 +178,8 @@ async function buy(product: CheckoutProduct): Promise<number> {
       log(`attempt ${final.id} ${final.status}`);
     if (final.status !== "succeeded")
       return final.status === "cancelled" ? 2 : 1;
+    // A replayed attempt that had already ended opened no checkout, so no browser is on its way.
+    paid = attempt.status === "pending";
     // Verified by the server; finishing consumes a consumable and acknowledges anything else.
     const finished = await client.finishTransaction({
       purchase: { id: final.id },
@@ -182,8 +192,22 @@ async function buy(product: CheckoutProduct): Promise<number> {
       ? 0
       : 1;
   } finally {
+    // A poll can see the payment before the provider sends the browser back, which would then find the listener gone.
+    if (paid) await arrivalOr(arrival, returnWaitMs);
     loopback.close();
   }
+}
+
+/** Ends when the browser's return arrived, or after `ms`. */
+async function arrivalOr(arrival: Promise<void>, ms: number): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  await Promise.race([
+    arrival,
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, ms);
+    }),
+  ]);
+  clearTimeout(timer);
 }
 
 async function purchaseFlow(): Promise<number> {

@@ -655,17 +655,18 @@ function Migration() {
 
       <section>
         <AnchorLink id="client-protocol-2" level="h2">
-          Web and Windows types: Client Protocol 2.0.0
+          Hosted-checkout and Microsoft Store types: Client Protocol 2.0.0
         </AnchorLink>
         <p>
-          The December 2026 train adds web and Windows products and purchases
-          (the{' '}
+          The December 2026 train adds experimental products and purchases for
+          hosted checkout (the <code>web</code> platform, with Stripe or Paddle)
+          and the Microsoft Store (the <code>windows</code> platform); the{' '}
           <Link to="/docs/updates/releases#web-platform-types-2026-12-07">
             release card
           </Link>{' '}
-          lists the versions). openiap-apple and openiap-google go to 5.0.0; the
+          lists the versions. openiap-apple and openiap-google go to 5.0.0; the
           framework libraries ship minors that pin them. Nothing is removed, and
-          no iOS or Android store call returns a web or Windows value, but code
+          no iOS or Android store call returns one of the new values, but code
           that matches every case without a default stops compiling.
         </p>
         <table className="doc-table">
@@ -765,7 +766,8 @@ val hosted = when (purchase.store) {
 
 val platform = when (product.platform) {
     IapPlatform.Ios, IapPlatform.Android -> "mobile"
-    IapPlatform.Web, IapPlatform.Windows -> "web or desktop"
+    IapPlatform.Web -> "hosted checkout" // on any operating system
+    IapPlatform.Windows -> "Microsoft Store"
 }`}</CodeBlock>
             ),
             dart: (
@@ -788,7 +790,8 @@ final hosted = switch (purchase.store) {
 
 final platform = switch (product.platform) {
   IapPlatform.IOS || IapPlatform.Android => 'mobile',
-  IapPlatform.Web || IapPlatform.Windows => 'web or desktop',
+  IapPlatform.Web => 'hosted checkout', // on any operating system
+  IapPlatform.Windows => 'Microsoft Store',
 };`}</CodeBlock>
             ),
             typescript: (
@@ -805,7 +808,7 @@ function storeLabel(store: IapStore): string {
     case 'microsoft':
     case 'stripe':
     case 'paddle':
-      return \`\${store} (web or Windows)\`;
+      return \`\${store} (not an iOS or Android store)\`;
     default: {
       const unreachable: never = store;
       return unreachable;
@@ -828,6 +831,28 @@ function storeLabel(store: IapStore): string {
           <code>ActiveSubscription</code> constructor gains the new fields
           between existing ones, so a positional{' '}
           <code>ActiveSubscription(...)</code> call needs named arguments.
+        </p>
+        <AnchorLink id="client-protocol-2-providers" level="h3">
+          Community store providers
+        </AnchorLink>
+        <p>
+          <strong>Who is affected:</strong> authors of an Android or Apple store
+          provider, and apps that select one. The runtime accepts a provider
+          only when its declared core version and Client Protocol version share
+          the runtime&apos;s major, so a provider built for core 4.x and Client
+          Protocol 1.x is refused with a provider configuration error when an
+          app on core 5.0.0 selects it. <strong>What to do:</strong> rebuild the
+          provider against openiap-google or openiap-apple 5.0.0, declare{' '}
+          <code>coreVersion</code> 5.0.0 and <code>clientProtocolVersion</code>{' '}
+          2.0.0, and release it before apps take the new framework minors. The
+          provider interface is unchanged.
+        </p>
+        <p>
+          More ids are reserved: a provider cannot use <code>microsoft</code>,{' '}
+          <code>stripe</code>, <code>paddle</code>, a platform name (
+          <code>ios</code>, <code>android</code>, <code>windows</code>,{' '}
+          <code>web</code>), or the store of another platform as its{' '}
+          <code>storeId</code>. No registered provider uses one.
         </p>
       </section>
 

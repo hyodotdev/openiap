@@ -12,9 +12,9 @@ use windows_collections::{IIterable, IIterator};
 
 use crate::mapping::{
     expiry_ms, map_balance, map_consumable_manager, map_fulfillment, map_hresult, map_kind,
-    map_period, map_purchase, parse_guid, product_store_id, require_text, ConsumableManager,
-    ErrorCode, Product, ProductKind, PurchaseError, PurchaseResult, PurchaseStatus, StoreOwnership,
-    UnfulfilledConsumable, E_STORE_NOT_ASSOCIATED,
+    map_period, map_purchase, parse_guid, product_store_id, require_store_id, require_text,
+    ConsumableManager, ErrorCode, Product, ProductKind, PurchaseError, PurchaseResult,
+    PurchaseStatus, StoreOwnership, UnfulfilledConsumable, E_STORE_NOT_ASSOCIATED,
 };
 
 /// App license verdict, named like the Client Protocol `AppOwnershipStatus`; Unknown is never Unlicensed.
@@ -109,13 +109,19 @@ impl MicrosoftStore {
         Ok(products)
     }
 
-    /// Blocks until the sheet closes, so call it off the UI thread. Microsoft asks for `RequestPurchaseAsync` on the UI thread; with the owner window set in `new`, purchases also completed from a worker thread.
+    /// Blocks until the sheet closes, with no timeout, so call it off the UI thread. Microsoft asks for `RequestPurchaseAsync` on the UI thread; with the owner window set in `new`, purchases also completed from a worker thread.
     pub fn request_purchase(&self, store_id: &str) -> PurchaseResult {
+        let failed = |error| PurchaseResult {
+            status: PurchaseStatus::Failed,
+            error: Some(error),
+        };
+        // A license's SKU form is cut to the product Store ID, as the other calls do.
+        let store_id = match require_store_id(store_id) {
+            Ok(store_id) => store_id,
+            Err(error) => return failed(error),
+        };
         if let Err(error) = self.require_association() {
-            return PurchaseResult {
-                status: PurchaseStatus::Failed,
-                error: Some(error),
-            };
+            return failed(error);
         }
         let outcome = self
             .context
@@ -124,10 +130,7 @@ impl MicrosoftStore {
             .and_then(|result| Ok((result.Status()?.0, result.ExtendedError()?.0)));
         match outcome {
             Ok((status, extended)) => map_purchase(status, extended),
-            Err(error) => PurchaseResult {
-                status: PurchaseStatus::Failed,
-                error: Some(winrt_error(error)),
-            },
+            Err(error) => failed(winrt_error(error)),
         }
     }
 
@@ -138,7 +141,7 @@ impl MicrosoftStore {
         quantity: u32,
         tracking_id: GUID,
     ) -> Result<(), PurchaseError> {
-        let store_id = product_store_id(require_text("store_id", store_id)?);
+        let store_id = require_store_id(store_id)?;
         if quantity == 0 {
             return Err(developer_error("quantity must be at least 1"));
         }
@@ -288,7 +291,7 @@ impl MicrosoftStore {
 }
 
 const UNPACKAGED: &str =
-    "this process has no package identity; Store licenses need the Store-installed MSIX package";
+    "this process has no package identity; Store licenses need a packaged (MSIX) build under the app's Store identity";
 
 /// Every item, or the Store's error: the projection's own `for` loop ends quietly when a step fails.
 fn drain<T: RuntimeType + 'static>(items: IIterator<T>) -> WinResult<Vec<T>> {
@@ -366,6 +369,14 @@ fn check(extended_error: i32) -> Result<(), PurchaseError> {
 }
 
 fn winrt_error(error: windows::core::Error) -> PurchaseError {
+    // The projection reports a null object as an error with code 0, which is no HRESULT to show.
+    if error.code().0 == 0 {
+        return PurchaseError {
+            code: ErrorCode::ServiceError,
+            message: "the Store returned no object".into(),
+            hresult: None,
+        };
+    }
     let mut mapped = map_hresult(error.code().0);
     let message = error.message();
     if mapped.code == ErrorCode::ServiceError && !message.trim().is_empty() {
@@ -388,7 +399,7 @@ fn developer_error(message: &str) -> PurchaseError {
     PurchaseError::developer(message)
 }
 
-/// True when the process runs with MSIX package identity.
+/// True when the process is packaged (has MSIX package identity); that alone does not mean the Store distributed it.
 pub fn has_package_identity() -> bool {
     let mut length = 0u32;
     let status = unsafe {
@@ -452,6 +463,17 @@ mod tests {
         }
         let error = drain(IIterator::<i32>::from(Failing)).unwrap_err();
         assert_eq!(winrt_error(error).code, ErrorCode::NetworkError);
+    }
+
+    #[test]
+    fn a_null_store_object_is_a_service_error_without_an_hresult() {
+        let error = winrt_error(Error::empty());
+        assert_eq!(error.code, ErrorCode::ServiceError);
+        assert_eq!(error.hresult, None);
+        assert_eq!(
+            error.to_string(),
+            "service-error: the Store returned no object"
+        );
     }
 
     #[test]

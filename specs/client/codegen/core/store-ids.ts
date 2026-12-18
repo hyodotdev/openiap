@@ -83,19 +83,17 @@ export function renderStoreIds(
 /** Decode official purchases persisted before storeId became required. */
 export function renderStoreIdentityResolver(language: StoreIdLanguage): string {
   const entries = Object.entries(ENUM_STORE_IDS);
-  // An Unknown store cannot claim an id that an IapStore case owns.
+  // An Unknown store cannot claim a selection word or an id that an IapStore case owns.
+  const owned: readonly string[] = Object.values(ENUM_STORE_IDS);
   const reserved = [
-    "auto",
-    "none",
+    ...Object.keys(registry.selectionAliases),
     "unknown",
-    "apple",
-    "play",
-    "google",
-    "horizon",
-    "amazon",
-    "microsoft",
-    "stripe",
-    "paddle",
+    ...registry.stores
+      .filter((store) => owned.includes(store.id))
+      .flatMap((store) => [
+        store.id,
+        ...("commerceStore" in store ? [store.commerceStore] : []),
+      ]),
   ];
   // Same grammar as the Commerce Protocol store key.
   const pattern = "[a-z][a-z0-9_]*";

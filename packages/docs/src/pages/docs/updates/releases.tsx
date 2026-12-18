@@ -1382,17 +1382,19 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
             <span key={release.tag} id={release.tag} aria-hidden="true" />
           ))}
           <AnchorLink id="web-platform-types-2026-12-07" level="h4">
-            December 7, 2026 - Web and Windows join the product and purchase
-            types
+            December 7, 2026 - Hosted-checkout and Microsoft Store types
+            (experimental)
           </AnchorLink>
           <p>
             An app that takes payment through its own hosted checkout, on the
             web, on Linux, or in a desktop app it distributes itself, had no
             Client Protocol types for what it sells. Neither did a Windows app
             that sells add-ons through the Microsoft Store. Products, purchases,
-            and subscriptions from both routes now have them. No SDK in this
-            release returns a web or Windows value yet; the types come first so
-            every library can carry them.
+            and subscriptions from both routes now have them, as an experimental
+            addition: the <code>web</code> platform is hosted checkout with
+            Stripe or Paddle, and the <code>windows</code> platform is the
+            Microsoft Store. No SDK in this release returns one of these values
+            yet; the types come first so every library can carry them.
           </p>
           <ClientProtocolChange
             version="2.0.0"
@@ -1496,9 +1498,10 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
             <code>microsoft</code> (<code>productId</code>, the 12-character{' '}
             <code>storeProductId</code>, a <code>collectionsKey</code>, and a{' '}
             <code>purchaseKey</code> for a subscription), the payloads IAPKit
-            verifies these purchases with. A web or Windows app sends them with{' '}
-            <code>verifyPurchaseWithProvider</code> from{' '}
-            <code>@hyodotdev/openiap-web</code>, or its server calls IAPKit; see{' '}
+            verifies these purchases with, in alpha. A web page or a Windows or
+            Linux app sends them with <code>verifyPurchaseWithProvider</code>{' '}
+            from <code>@hyodotdev/openiap-web</code>, or its server calls
+            IAPKit; see{' '}
             <Link to="/docs/guides/web-desktop#verify-with-iapkit">
               Verify with IAPKit
             </Link>
@@ -1535,7 +1538,8 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
               </strong>
               : carry the web and Windows types and the three new{' '}
               <code>StoreIds</code>. Each ships openiap-apple and openiap-google
-              5.0.0, and no store call returns a web or Windows value.
+              5.0.0, and no store call returns a Stripe, Paddle, or Microsoft
+              Store value.
             </li>
             <li>
               <strong>All six libraries</strong>: <code>confirmWithIapkit</code>{' '}
@@ -1543,7 +1547,7 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
               <code>FeatureNotSupported</code>; no store call on iOS or Android
               returns one. A direct <code>verifyPurchaseWithProvider</code> call
               with those payloads is not supported on these SDKs and fails. A
-              web or Windows app verifies those with{' '}
+              web page or a Windows or Linux app verifies those with{' '}
               <code>@hyodotdev/openiap-web</code> or from its server.
             </li>
             <li>
@@ -1579,10 +1583,12 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
               TypeScript: <code>product.platform</code> can be{' '}
               <code>&apos;web&apos;</code> or <code>&apos;windows&apos;</code>,
               so code that treats every non-iOS product as Android needs its own
-              branches. <code>purchase.store</code> is{' '}
-              <code>&apos;microsoft&apos;</code> for a Microsoft Store purchase
-              and <code>&apos;stripe&apos;</code> or{' '}
-              <code>&apos;paddle&apos;</code> for a hosted-checkout one. To
+              branches. The platform names the purchase API, not the operating
+              system: <code>&apos;web&apos;</code> is hosted checkout in a
+              browser, on Linux, or in a Windows app distributed directly.{' '}
+              <code>purchase.store</code> is <code>&apos;microsoft&apos;</code>{' '}
+              for a Microsoft Store purchase and <code>&apos;stripe&apos;</code>{' '}
+              or <code>&apos;paddle&apos;</code> for a hosted-checkout one. To
               narrow the type, check for <code>isFinishedWindows</code> or{' '}
               <code>isFinishedWeb</code>.
             </li>
@@ -1616,8 +1622,8 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
               Paddle checkout run in sandbox only: the server refuses live keys.
             </li>
             <li>
-              IAPKit can verify a hosted checkout that reports to no store. See
-              the{' '}
+              Experimental: IAPKit can verify a hosted checkout that reports to
+              no app store. See the{' '}
               <a href="https://kit.openiap.dev/docs/release-notes#week-2026-12-14">
                 IAPKit release notes
               </a>
@@ -2464,7 +2470,8 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
   presentExternalPurchaseLinkIOS(url: String!): ExternalPurchaseLinkResultIOS! @deprecated`}
           >
             Additive. Four iOS calls are deprecated and keep working until
-            client protocol 2.0.0; no value or default changes.
+            client protocol 2.0.0 (later moved to 3.0.0); no value or default
+            changes.
           </ClientProtocolChange>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>
             Protocols and native packages
@@ -2511,8 +2518,8 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
               follows; Play reports it with the external transaction.
             </li>
             <li>
-              Deprecated, removed in client protocol 2.0.0:{' '}
-              <code>canPresentExternalPurchaseNoticeIOS</code> and{' '}
+              Deprecated, removed in client protocol 2.0.0 (later moved to
+              3.0.0): <code>canPresentExternalPurchaseNoticeIOS</code> and{' '}
               <code>isEligibleForExternalPurchaseCustomLinkIOS</code> (use{' '}
               <code>isExternalPurchaseLinkAvailable</code>), and{' '}
               <code>presentExternalPurchaseNoticeSheetIOS</code> and{' '}
@@ -3280,7 +3287,8 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
             source="purchase-flow.ts#L18-L61"
           >
             The low-level confirmers and IAPKit verification types in{' '}
-            <code>/purchase-flow</code> are deprecated for removal in 2.0.
+            <code>/purchase-flow</code> are deprecated for removal in 2.0 (later
+            moved to 3.0).
           </ClientProtocolChange>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Common changes</h5>
           <Callout kind="important" title="Correcting our API design">
@@ -3375,8 +3383,8 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
               names on <code>PurchaseFlow</code>.
             </p>
             <p>
-              Removal is scheduled for Client Protocol 2.0, Expo 7.0, Flutter
-              12.0, Godot 5.0, KMP 5.0 and MAUI 4.0. The{' '}
+              Removal is scheduled for Client Protocol 2.0 (later moved to 3.0),
+              Expo 7.0, Flutter 12.0, Godot 5.0, KMP 5.0 and MAUI 4.0. The{' '}
               <Link to="/docs/updates/migration#next-major">
                 migration table
               </Link>{' '}

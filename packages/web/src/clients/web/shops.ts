@@ -124,9 +124,9 @@ export interface Shop {
   ): Promise<PurchaseOutcome>;
   /** finishTransaction: consumes a consumable, acknowledges anything else. */
   finish(purchase: ShopPurchase): Promise<void>;
-  /** Upgrades now, downgrades at the renewal date; absent where the store has no plan change. */
+  /** Upgrades now, downgrades at the renewal date; absent on the Microsoft Store, which has no plan change for an app. */
   changeSubscription?(productId: string): Promise<ShopSubscription>;
-  /** false cancels at the period end, true reactivates; absent where only the store's page can. */
+  /** false cancels at the period end, true reactivates; absent where only the Microsoft account page can. */
   setAutoRenew?(willRenew: boolean): Promise<ShopSubscription>;
   /** deepLinkToSubscriptions. */
   manageSubscriptions(): Promise<void>;
@@ -252,9 +252,10 @@ async function outcomeOf(
         (entry) => entry.id === attempt.id,
       );
       if (!purchase) {
+        // Finished, refunded, or ended since: the attempt is settled, and there is nothing left to hand over.
         throw new PurchaseError(
-          "service-error",
-          "the server confirmed the payment but lists no purchase for it",
+          "item-not-owned",
+          "the payment was confirmed, but its purchase is no longer listed: it was finished, refunded, or ended",
         );
       }
       return {

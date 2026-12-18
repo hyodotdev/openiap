@@ -167,6 +167,9 @@ export function stripeVerdict(
     return { ...base, ...ids, state: HarmonizedPurchaseState.PENDING };
   if (reversed)
     return { ...base, ...ids, state: HarmonizedPurchaseState.CANCELED };
+  // Without the charge a refund cannot be ruled out, so the payment is not vouched for.
+  if (!charge)
+    return { ...base, ...ids, state: HarmonizedPurchaseState.UNKNOWN };
   return { ...base, ...ids, state: HarmonizedPurchaseState.ENTITLED };
 }
 

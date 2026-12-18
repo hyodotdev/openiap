@@ -58,7 +58,8 @@ function StoreSetup() {
             Fire OS build as <code>openiapStore=amazon</code> does.{' '}
             <code>auto</code> means no pin. The legacy{' '}
             <code>horizonEnabled</code> still pins with a deprecation warning
-            and is removed in the next major release. Only{' '}
+            and is removed in openiap-google 6.0 (react-native-iap 18.0,
+            expo-iap 7.0, and flutter_inapp_purchase 12.0). Only{' '}
             <code>flutter_inapp_purchase</code> accepts{' '}
             <code>openiapStore=none</code> (or the legacy{' '}
             <code>openiapPlatform=none</code>) to build without a store SDK.
@@ -200,8 +201,38 @@ plugins {
                 <Link to="/docs/setup/store/onside">Onside Setup</Link>
               </td>
             </tr>
+            <tr>
+              <td>Microsoft Store (experimental)</td>
+              <td>
+                A Windows app installed from the Store. No framework SDK serves
+                it yet: the app calls the <code>openiap-microsoft-store</code>{' '}
+                Rust crate.
+              </td>
+              <td>
+                <Link to="/docs/guides/web-desktop/microsoft-store">
+                  Microsoft Store guide
+                </Link>
+              </td>
+            </tr>
+            <tr>
+              <td>Stripe or Paddle (experimental)</td>
+              <td>
+                Hosted checkout in a browser, a Linux app, or a Windows app
+                distributed directly. No framework SDK serves it yet: the app
+                uses <code>@hyodotdev/openiap-web</code>.
+              </td>
+              <td>
+                <Link to="/docs/guides/web-desktop">Web and desktop guide</Link>
+              </td>
+            </tr>
           </tbody>
         </table>
+        <p>
+          The first four rows are targets the framework SDKs build for. The
+          Microsoft Store, Stripe, and Paddle are stores on other purchase
+          platforms (<code>windows</code> and <code>web</code>), so no{' '}
+          <code>openiapStore</code> value selects them.
+        </p>
       </section>
 
       <section>

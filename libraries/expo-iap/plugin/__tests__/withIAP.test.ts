@@ -740,15 +740,16 @@ describe('android configuration', () => {
     );
   });
 
+  // google is absent on purpose: it is an alias of play, an Android store.
   it.each([
-    ['apple'],
-    ['none'],
-    ['unknown'],
-    ['microsoft'],
-    ['stripe'],
-    ['paddle'],
+    ['apple', 'the iOS store'],
+    ['microsoft', 'the Windows store'],
+    ['stripe', 'a hosted-checkout payment provider'],
+    ['paddle', 'a hosted-checkout payment provider'],
+    ['none', 'a selection word'],
+    ['unknown', 'the fallback discriminator'],
   ])(
-    'rejects the reserved %s store id',
+    'rejects %s, %s, as an Android store id',
     (store) => {
       expect(() =>
         resolveAndroidStoreSelection({android: {store}}, null),

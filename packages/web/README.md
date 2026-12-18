@@ -17,7 +17,17 @@ The package has three parts:
 
 - **The client** ([`src/index.ts`](src/index.ts)): `HostedCheckoutClient` and
   its types. It runs in a browser and in Node, and its only dependency is the
-  Client Protocol's types.
+  Client Protocol's types. `requestPurchase` is not the Client Protocol
+  operation of that name: it opens checkout and resolves a `PurchaseAttempt`,
+  and the settled `PurchaseWeb` comes from `getAvailablePurchases` once
+  `waitForAttempt` reports `succeeded`. A checkout the buyer left ends as the
+  attempt's `status: "cancelled"`, not as a thrown `user-cancelled`.
+  `fetchProducts` follows the protocol: without a `type` it returns in-app
+  products only, and `type: "all"` returns everything. `serverUrl` is a bare
+  origin, with no path. The entry also exports `isOpenableUrl` and
+  `requireOpenableUrl`, the checks an app's own `openUrl` should repeat, and
+  `devAccountHeaders`, the client half of the server's development-only
+  `devAccountHeader`.
 - **The server** ([`src/server/index.ts`](src/server/index.ts), imported as
   `@hyodotdev/openiap-web/server`): `CheckoutServer`, the Stripe and Paddle
   providers, and the ledger store interface. Node only. The app supplies the
@@ -49,8 +59,10 @@ and licenses onto the Windows types from
 [`CONTRACT.md`](CONTRACT.md) is the HTTP contract
 between the client and a server. What stays this package's own is in
 [`src/core/types.ts`](src/core/types.ts): the purchase attempt and the adapter
-descriptor. The server returns the Commerce Protocol `EntitlementsResult`
-shape unchanged.
+descriptor. The server answers `/v1/entitlements` in the Commerce Protocol
+`EntitlementsResult` shape; the client's types declare the fields the server
+sends, which leaves out the optional `store` and `cancellationReason` of a
+subscription's status.
 
 ## What was verified, and how
 
@@ -85,7 +97,7 @@ refund, and own webhooks, which ran on 2026-12-15:
 | `test/ledger.test.ts`                      | State transitions, a processing attempt returning to pending, terminal states never move, binding/amount/currency rejections against the price stored on the attempt, subscription-binding rejections, one grant per account and product, a second paid attempt for an owned product refused, a payment taken back before it was confirmed, also without a notice, a dispute won before then, two purchases of one product, a failed save changing nothing, also when the store cannot be read back, subscription re-reads (another account, no rewrite when unchanged, the purchase following the plan, which records block a new subscription), persistence, refusing a corrupt ledger                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `bun run test`, CI                     |
 | `test/server.test.ts`                      | Account header, a Host that does not name the server (421, so a DNS-rebound page cannot drive the development header; webhooks exempt), malformed bodies (400), non-JSON POSTs (415), the body size cap (413), the fixed 500, the development header refused through a tunnel or proxy, a webhooks-only port answering nothing else, a request target that is not a URL (400), loopback return URLs only when allowed, idempotency key reuse, also on an attempt that was already open, a late refund notice and an older subscription read never undoing a newer one, provider outage on create and on read, unconfirmed webhooks stay retryable, duplicate and overlapping confirmations, the catalog as Client Protocol web products and a provider's own currency exponent, `EntitlementsResult` and `SubscriptionStatusSnapshot` shape, the cancel route, one open checkout per product and per account's subscriptions, the price stored on the attempt, refunds and disputes revoking and a won dispute restoring with both hooks in order, a failing hook leaving the event to be retried, a hook whose change was never saved, the entitlements each hook is given, also when refunds of one product overlap, a won dispute only the checkout reports, a payment refunded before it was confirmed, a subscription ended before its refunded attempt fails, a change that could not be read back, the `authenticate` hook, consumable finish, plan change moving the purchase, cancel and reactivate, a past-due subscription, other accounts refused on every subscription route, reads that change nothing, sandbox renewal, subscription webhooks, billing portal | `bun run test`, CI                     |
 | `test/client.test.ts`                      | Client backoff and wake through a delayed confirmation, a stalled request, answer body (an error's too), or headers callback ended by the timeout or the signal, a server URL that is neither `https` nor loopback, transient errors, concurrent idempotent requests, cancelling an attempt, `already-owned`, `purchase-in-progress`, cross-account reads, return URLs, restart                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | `bun run test`, CI                     |
-| `test/bridge-contract.test.ts`             | Every command the page invokes is registered, declared in `build.rs`, and granted in the Windows example; the same for the Linux example except `iapkit_config` and `store_*`; no example declares a command the page does not use; both shells emit every event the page listens for (`checkout-return`) and no other                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `bun run test`, CI                     |
+| `test/bridge-contract.test.ts`             | Every command the page invokes is registered, declared in `build.rs`, and granted in the Windows example; the same for the Linux example except `store_*`; no example declares a command the page does not use; both shells emit every event the page listens for (`checkout-return`) and no other                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `bun run test`, CI                     |
 | `test/client-errors.test.ts`               | Bridge errors with an HRESULT, unknown bridge and server error codes as `service-error`; the client opens only an https URL, or http on a loopback host, from the server, and refuses `file:`, `javascript:`, other schemes, and plain-http hosts before opening anything                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `bun run test`, CI                     |
 | `test/desktop-process.test.ts`             | The desktop client as an OS process: loopback wake, then a restarted process re-reads the grant; a cancelled checkout's return makes the process cancel the attempt, also before its first read is answered; options and actions it refuses                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `bun run test`, CI                     |
 | `test/stripe.test.ts`                      | Stripe request shape for payment and subscription sessions, session and subscription mapping, expiring a session, upgrade and scheduled downgrade requests, also with a change already scheduled, a scheduled change put back as it was after a failed release, cancel or renewal, also on a trial or for a plan the catalog dropped, a time limit on every request, catalog ids that would collide, sandbox renewal, refusal of live keys, live events of every handled type, and live sessions, subscriptions, and payments, Stripe-Signature, subscription events, refund and dispute evidence, also when the answer names no payment or charge, the latest-invoice rule for a refunded subscription, the ISK and UGX exponent                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `bun run test`, CI                     |
@@ -108,9 +120,9 @@ delayed-confirmation path is covered there rather than in the sandbox.
 
 ## Capabilities by channel
 
-| Capability           | Web                                                         | Desktop direct (Windows, Linux)       | Microsoft Store                                                                                               |
+| Capability           | Browser, direct                                             | Desktop, direct (Windows, Linux)      | Windows, Microsoft Store                                                                                      |
 | -------------------- | ----------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Billing route        | direct (no store on this channel)                           | direct (no store on this channel)     | store                                                                                                         |
+| Billing route        | direct (no app store on this channel)                       | direct (no app store on this channel) | store                                                                                                         |
 | Payment UI           | Hosted checkout in the page                                 | Hosted checkout in the system browser | Store purchase sheet                                                                                          |
 | Non-consumable       | supported                                                   | supported                             | supported (durable add-on)                                                                                    |
 | Consumable           | supported (consumed on finish)                              | supported (consumed on finish)        | supported (fulfilled on finish)                                                                               |
@@ -124,10 +136,10 @@ delayed-confirmation path is covered there rather than in the sandbox.
 | Unfinished purchases | server's unfinished purchases, finished on open and Restore | same as web                           | `store_unfulfilled` consumables, fulfilled with a tracking id kept until the Store confirms                   |
 | Client receipt       | none                                                        | none                                  | none (the Store has no client receipt API)                                                                    |
 
-The billing route says who takes the payment. A channel with a store uses
-`store`; a channel with no store uses `direct`, the app's own checkout, behind
-the same calls. Alternative billing is a store's approved outside payment, so
-only a `store` route can offer it.
+The billing route says who takes the payment. A channel with an app store uses
+`store`; a channel with no app store uses `direct`, the app's own checkout with
+a payment provider, behind the same calls. Alternative billing is an app
+store's approved outside payment, so only a `store` route can offer it.
 
 The hosted-checkout columns hold for both providers of the sample server,
 except where Paddle works differently:
@@ -193,8 +205,11 @@ subscription, whose metadata names the account and plan. After that, Stripe's
 `customer.subscription.*`, `invoice.*`, and `subscription_schedule.*` events
 only tell the server which subscription to re-read, and only a subscription
 this server sold is updated. A higher tier switches now with
-`proration_behavior=always_invoice`; a lower tier is a subscription schedule
-that starts at the period end. Cancelling sets `cancel_at_period_end` (and
+`proration_behavior=always_invoice` and
+`payment_behavior=error_if_incomplete`, so a declined charge leaves the plan
+as it was; a lower tier is a subscription schedule that starts at the period
+end. A plan change is refused (`409`, `purchase-error`) while the subscription
+is past due. Cancelling sets `cancel_at_period_end` (and
 drops a scheduled change, as Stripe requires), and access lasts until
 `expiresAt`. `GET /v1/entitlements` returns Commerce Protocol
 `SubscriptionStatusSnapshot`s; `GET /v1/subscriptions` returns Client Protocol
@@ -210,8 +225,13 @@ applies what it finds:
 - An open or lost dispute revokes it; a dispute the seller wins restores a
   one-time purchase.
 - A subscription whose latest invoice was refunded or disputed is cancelled at
-  the provider first, then revoked. A refund of an earlier invoice changes
-  nothing.
+  the provider first, then revoked. A refund or dispute of an earlier invoice
+  changes nothing.
+- A paid subscription checkout the server refuses to grant is cancelled at the
+  provider before its attempt fails, so it does not keep billing.
+- A purchase taken back before it was finished cannot be finished
+  (`404`, `item-not-owned`), so an app that credits on finish hands out
+  nothing for it.
 - A refund or dispute that arrives before the server confirmed the payment is
   remembered, and nothing is granted: the attempt ends `failed`. The attempt of
   a one-time payment in dispute stays `processing` instead, without blocking a
@@ -373,6 +393,16 @@ Pay with card `4242 4242 4242 4242`, any future expiry, and any CVC;
 or `http` on `localhost`, `127.0.0.1`, or `[::1]` (the sample server's own
 Paddle checkout page), so a server cannot make the app run a file or a script.
 
+`purchase-flow` exits 0 when the purchase is finished or already owned, 2 when
+the buyer left checkout, and 1 on any other failure. `available-purchases` and
+`subscription-flow status` list what the account has and exit 3 unless it owns
+`--product` (default
+`dev.hyo.martie.certified`), so pass the plan's id to check a subscription.
+After a poll sees the payment, the client keeps its loopback listener for the
+browser still on its way back, for up to `--return-wait` seconds (default 15).
+In the Windows and Linux example apps the window waits for the checkout's
+return for up to 30 minutes and has no control that cancels the wait.
+
 The sample server answers only requests whose `Host` is `PUBLIC_URL`'s host or
 `localhost`, `127.0.0.1`, or `[::1]` with its own port, and refuses anything
 else with `421`: a page that rebinds its own name to `127.0.0.1` cannot use the
@@ -401,7 +431,7 @@ roles:
 - binding a payment to `orderId`, `userId`, and `productId` metadata,
   checking amount and currency, and granting once in one transaction;
 - refunds and disputes;
-- a checkout with no store (unreleased change in this branch): the request
+- a checkout with no app store (unreleased change in this branch): the request
   leaves out `reporting` and names the Stripe integration with
   `integrationId`, and IAPKit verifies and grants without queuing an Apple or
   Google report (`reportingStatus: "not_required"`).
@@ -421,10 +451,15 @@ hand verification and entitlements to IAPKit.
 
 The client also exports `verifyPurchaseWithProvider`, the same call the
 native SDKs make: it posts one purchase to IAPKit's `/v1/purchase/verify` with
-a publishable key and returns `RequestVerifyPurchaseWithIapkitResult`. The
-request carries the key and the evidence, so `baseUrl` must be an `https`
+a publishable key and returns `VerifyPurchaseWithProviderResult`, whose
+`iapkit` field is the `RequestVerifyPurchaseWithIapkitResult` (with
+`clientPayload` when IAPKit sends one). The
+request carries the key and the evidence, so `baseUrl` must be a bare `https`
 origin, or `http` on `localhost`, `127.0.0.1`, or `[::1]`, and a redirect is
-refused.
+refused. A key IAPKit refuses (401, 403) is a `developer-error`, a rate limit
+or an outage (429, 5xx) a `service-error`, and an unreachable IAPKit a
+`network-error`; `purchase-verification-failed` is IAPKit's answer about the
+purchase itself.
 
 | Purchase               | Payload                                                                                           |
 | ---------------------- | ------------------------------------------------------------------------------------------------- |
@@ -437,7 +472,7 @@ For the Microsoft Store, the page asks IAPKit for service tickets
 (`/v1/microsoft/service-tickets`), and the Windows example turns them into the
 signed-in account's Store ID keys (`store_id_keys`). IAPKit needs the store's
 credentials in its deployment (`IAPKIT_DIRECT_STORES_CONFIG`; see the
-[IAPKit README](../kit/README.md#hosted-checkout-and-microsoft-store)) and
+[IAPKit README](../kit/README.md#hosted-checkout-and-microsoft-store-alpha)) and
 answers browsers on these two routes (CORS, any origin, no credentials).
 
 The example page has the framework examples' **Receipt verification**
@@ -446,9 +481,9 @@ setting: **Local (IAPKit)**, **IAPKit**, or **None (Skip)**. Above it, a
 channels the sample server already does (**Your app backend**), and the page
 has an **App account** field that switches the development account (the
 `?account=` parameter); the Store build has no app backend, so receipt
-verification is its only check. The Windows example reads
-`OPENIAP_IAPKIT_API_KEY` and `OPENIAP_IAPKIT_BASE_URL`; when it has no key (or
-the shell has no `iapkit_config`, as on Linux), the page reads the server's
+verification is its only check. The Windows and Linux examples read
+`OPENIAP_IAPKIT_API_KEY` and `OPENIAP_IAPKIT_BASE_URL`; when the shell has no
+key (or no `iapkit_config` command), the page reads the server's
 `/iapkit.json`, which serves `IAPKIT_API_KEY` (a publishable key; the server
 and the page both refuse `openiap-kit_sk_`) and `IAPKIT_BASE_URL`. A shell
 that refuses the command is reported in the screen's activity log rather than
@@ -481,9 +516,20 @@ fulfilled.
 - Stripe's zero-decimal currencies: its list could not be read from its
   documentation, so `price` uses the ISO 4217 exponent except for ISK and UGX,
   which Stripe documents as two-decimal amounts; Paddle uses ISO 4217
-
-- A subscription whose first payment was refunded before the server confirmed
-  it: the attempt fails, but the subscription is not cancelled at the provider
+- A grace period of the server's own: a past-due subscription keeps access
+  until the provider ends its retries or the unpaid period ends, whichever
+  comes first, so the provider account's failed-payment rule must cancel the
+  subscription or mark it unpaid
+- A refund or dispute of any invoice but a subscription's latest, and a
+  one-time payment whose dispute the seller loses: its attempt stays
+  `processing`
+- A read while the provider cannot be reached: it answers from the ledger as
+  last recorded. Every account read asks the provider, with no cache
+- A pinned Stripe API version: the adapter sends no `Stripe-Version`, so it
+  follows the account's default, which must be `2025-03-31.basil` or later
+- A product removed from the catalog while its checkout is open: a payment for
+  it grants nothing and is logged `REFUND NEEDED`
+- Pruning the ledger: handled webhook events and ended attempts are kept
 - Steam
 
 <!-- sponsors:start -->

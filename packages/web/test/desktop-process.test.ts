@@ -184,6 +184,67 @@ it("sends the cancel request when the buyer leaves before the first poll is answ
   expect(buy.code).toBe(2);
 }, 30_000);
 
+it("keeps the loopback listener for a browser that returns after the poll already saw the payment", async () => {
+  const attempt = {
+    id: "pa_1",
+    productId: PRODUCT.id,
+    status: "pending",
+    checkoutUrl: "https://checkout.example/pay",
+  };
+  let returnUrl = "";
+  const answers: Record<string, unknown> = {
+    "GET /v1/purchase-attempts/pa_1": { ...attempt, status: "succeeded" },
+    "POST /v1/purchases/pa_1/finish": {
+      id: "pa_1",
+      productId: PRODUCT.id,
+      isFinishedWeb: true,
+    },
+    "GET /v1/entitlements": {
+      userId: "dev-account",
+      productIds: [PRODUCT.id],
+      subscriptions: [],
+    },
+    "GET /v1/purchases": [],
+    "GET /v1/subscriptions": [],
+  };
+  const url = await startFake(async (request, response) => {
+    const call = `${request.method} ${request.url}`;
+    if (call !== "POST /v1/purchase-attempts") {
+      response.end(JSON.stringify(answers[call] ?? null));
+      return;
+    }
+    let body = "";
+    for await (const chunk of request) body += chunk;
+    ({ returnUrl } = JSON.parse(body) as { returnUrl: string });
+    response.end(JSON.stringify(attempt));
+  });
+  let returned = 0;
+  // A return wait longer than the test's timeout: only the browser's arrival can end the run in time.
+  const buy = await runDesktop(
+    [
+      "--server",
+      url,
+      "purchase-flow",
+      "--open",
+      "print",
+      "--poll",
+      "0.05",
+      "--return-wait",
+      "120",
+    ],
+    async (line) => {
+      if (!line.includes("finished pa_1")) return;
+      // The provider's redirect lands after the server confirmed and the app finished.
+      returned = (await fetch(`${returnUrl}?attempt=pa_1&result=success`))
+        .status;
+    },
+  );
+
+  expect(returned).toBe(200);
+  expect(buy.output).toMatch(/finished pa_1[\s\S]*return signal/);
+  expect(buy.code).toBe(0);
+}, 30_000);
+
 it("refuses a wait that could never end", async () => {
   // No server: the options are checked before anything is requested.
   for (const [name, value] of [

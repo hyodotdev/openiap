@@ -1457,6 +1457,18 @@ export const verifyPurchaseWithProvider: MutationField<
   if (!isStoreRuntime()) {
     throw unsupportedPlatformError();
   }
+  // Same refusal as the other libraries, before any native call.
+  if (
+    options.iapkit?.stripe ||
+    options.iapkit?.paddle ||
+    options.iapkit?.microsoft
+  ) {
+    throw createPurchaseError({
+      code: ErrorCode.FeatureNotSupported,
+      message:
+        'This SDK cannot verify Stripe, Paddle or Microsoft Store purchases',
+    });
+  }
 
   let resolvedOptions = options;
 

@@ -13,6 +13,8 @@ const REPO = 'https://github.com/hyodotdev/openiap/tree/main/packages';
 interface Route {
   channel: string;
   route: string;
+  store: string;
+  sdk: string;
   ui: string;
   types: string;
 }
@@ -21,18 +23,24 @@ const ROUTES: Route[] = [
   {
     channel: 'Web',
     route: 'Hosted checkout',
+    store: 'Stripe or Paddle',
+    sdk: '@hyodotdev/openiap-web',
     ui: 'Checkout page in the same tab',
     types: 'ProductWeb, ProductSubscriptionWeb, PurchaseWeb',
   },
   {
     channel: 'Windows or Linux, direct download',
     route: 'Hosted checkout',
+    store: 'Stripe or Paddle',
+    sdk: '@hyodotdev/openiap-web',
     ui: 'System browser, which returns to a loopback address',
     types: 'ProductWeb, ProductSubscriptionWeb, PurchaseWeb',
   },
   {
     channel: 'Windows, Microsoft Store',
     route: 'Store add-ons',
+    store: 'Microsoft Store',
+    sdk: 'openiap-microsoft-store crate, with the page from @hyodotdev/openiap-web',
     ui: 'Store purchase sheet',
     types: 'ProductWindows, ProductSubscriptionWindows, PurchaseWindows',
   },
@@ -41,6 +49,8 @@ const ROUTES: Route[] = [
 const ROUTE_COLUMNS: DataTableColumn<Route>[] = [
   { header: 'Where the app runs', cell: (row) => row.channel },
   { header: 'Route', cell: (row) => row.route },
+  { header: 'Store', cell: (row) => row.store },
+  { header: 'SDK', cell: (row) => row.sdk },
   { header: 'Payment UI', cell: (row) => row.ui },
   { header: 'Types', cell: (row) => row.types },
 ];
@@ -145,22 +155,22 @@ const EVIDENCE: Evidence[] = [
   {
     part: 'Web client and checkout server',
     status:
-      'Unit tests, type check, and format check pass on Windows 11 and Ubuntu 24.04',
+      'Unit tests pass on Windows 11 and Ubuntu 24.04 (WSL2); the type check and format check ran on Windows 11',
   },
   {
     part: 'Windows and Linux example apps',
     status:
-      'Build and run on Windows 11 (WebView2) and Ubuntu 24.04 (WebKitGTK): each loads the page, reports the desktop-direct channel, issues a loopback return URL, opens a Stripe checkout URL in the system browser, and refuses other URLs',
+      'Build and run on Windows 11 (WebView2) and Ubuntu 24.04 under WSLg (WebKitGTK), not on a native Linux machine: each loads the page, reports the desktop-direct channel, issues a loopback return URL, opens a Stripe checkout URL in the system browser, and refuses other URLs',
   },
   {
     part: 'Hosted checkout with Stripe (experimental)',
     status:
-      'Run end to end in Stripe’s sandbox on the web and in the Windows and Linux example apps: one-time purchases and subscriptions with upgrade, downgrade, and renewal; refunds and disputes on the web. Live keys are refused, so no live payment has been taken',
+      'Run end to end in the Stripe sandbox. On the web: one-time purchases, subscriptions with upgrade, downgrade, and renewal, refunds, and disputes. In the Windows example app: a non-consumable, a checkout the buyer left, and a subscription with an upgrade. In the Linux example app: one-time purchases and a subscription with upgrade, downgrade, and renewal. The checkout server refuses live keys, so no live payment has been taken',
   },
   {
     part: 'Hosted checkout with Paddle (experimental)',
     status:
-      'Run in Paddle’s sandbox on the web and in the Windows and Linux example apps: one-time purchases and subscriptions with upgrade and downgrade; cancel, renewal, and a refund on the web, with webhooks Paddle sent. Live keys are refused. Its sandbox cannot make a chargeback, so that ran with a simulated event',
+      'Run in Paddle’s sandbox on the web and in the Windows and Linux example apps: one-time purchases and subscriptions with upgrade and downgrade; cancel, renewal, and a refund on the web, with webhooks Paddle sent. The checkout server refuses live keys. Its sandbox cannot make a chargeback, so that ran with a simulated event',
   },
   {
     part: 'Microsoft Store adapter (experimental)',
@@ -170,7 +180,7 @@ const EVIDENCE: Evidence[] = [
   {
     part: 'React Native, Expo, Flutter, Godot, KMP, and MAUI SDKs',
     status:
-      'Carry the web and Windows types; none returns a web or Windows value yet',
+      'Carry the web and Windows types from Client Protocol 2.0.0, which is not released; none returns a Stripe, Paddle, or Microsoft Store purchase',
   },
 ];
 
@@ -397,18 +407,19 @@ export default function WebDesktop() {
     <div className="doc-page">
       <SEO
         title="Web and desktop"
-        description="Sell consumables, non-consumables, and subscriptions on the web and in Windows and Linux desktop apps with OpenIAP hosted checkout (Stripe, Paddle) or the Microsoft Store."
+        description="Experimental: sell consumables, non-consumables, and subscriptions on the web and in Windows and Linux desktop apps with OpenIAP hosted checkout (Stripe, Paddle) or the Microsoft Store."
         path="/docs/guides/web-desktop"
         keywords="OpenIAP web, hosted checkout, Stripe, Paddle, Microsoft Store, Windows in-app purchase, Linux, desktop app payments, PurchaseWeb, PurchaseWindows"
       />
       <h1>Web and desktop</h1>
       <p>
         The mobile stores bill through their own SDKs. On the web, and in a
-        desktop app you distribute yourself, there is no store, so the app sells
-        through its own hosted checkout with a payment provider. A Windows app
-        distributed through the Microsoft Store sells add-ons through the Store.
-        Both routes return Client Protocol products and purchases, next to the
-        iOS and Android ones.
+        desktop app you distribute yourself, there is no app store, so the app
+        sells through its own hosted checkout, and the store on each purchase is
+        the payment provider (Stripe or Paddle). A Windows app distributed
+        through the Microsoft Store sells add-ons through the Store. Both routes
+        return Client Protocol products and purchases, next to the iOS and
+        Android ones.
       </p>
       <Callout kind="important" title="Experimental, not published yet">
         Web, Windows, and Linux support is experimental.{' '}
@@ -416,16 +427,19 @@ export default function WebDesktop() {
         an alpha on npm’s <code>next</code> tag; until then,{' '}
         <a href="#install">build it from the repository</a>. Its{' '}
         <a href={`${REPO}/web/CONTRACT.md`}>HTTP contract</a> can change before
-        and between alpha releases. Stripe and Paddle run in test mode only and
-        refuse live keys, so no live payment has been taken. The Microsoft Store
-        adapter is not published either. <a href="#status">What is verified</a>{' '}
-        lists the evidence for each part.
+        and between alpha releases. The checkout server in{' '}
+        <code>@hyodotdev/openiap-web</code> runs Stripe and Paddle in test mode
+        only and refuses live keys, so no live payment has been taken. The
+        Microsoft Store adapter is not published either.{' '}
+        <a href="#status">What is verified</a> lists the evidence for each part.
       </Callout>
       <p>This page builds one purchase from start to finish. Beside it:</p>
       <ul>
         <li>
-          <Link to="/docs/guides/web-desktop/reference">Reference</Link>: every
-          option, call, status, error code, and webhook event
+          <Link to="/docs/guides/web-desktop/reference">
+            Hosted checkout reference
+          </Link>
+          : every option, call, status, error code, and webhook event
         </li>
         <li>
           <Link to="/docs/guides/web-desktop/microsoft-store">
@@ -450,6 +464,14 @@ export default function WebDesktop() {
           rows={ROUTES}
           rowKey={(row) => row.channel}
         />
+        <p>
+          The store is who takes the payment, the platform (<code>web</code> or{' '}
+          <code>windows</code>) is the purchase API the app calls, and neither
+          names the operating system: a Windows app sold directly uses the{' '}
+          <code>web</code> platform with Stripe or Paddle. None of the six
+          framework SDKs (React Native, Expo, Flutter, Godot, KMP, MAUI) serves
+          the web, Windows, or Linux target of its framework yet.
+        </p>
         <p>
           iOS and Android apps keep using the store SDKs through the{' '}
           <Link to="/docs/setup">framework setup guides</Link>. The types are
@@ -681,8 +703,8 @@ export default function WebDesktop() {
           </li>
         </ul>
         <p>
-          Linux has no store adapter, so a Linux app always sells through hosted
-          checkout.
+          OpenIAP has no app-store adapter for Linux, so a Linux app always
+          sells through hosted checkout with Stripe or Paddle.
         </p>
       </section>
 

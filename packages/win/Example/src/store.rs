@@ -1,4 +1,4 @@
-//! Store bridge: the `microsoft-store` crate behind Tauri commands; Store calls block, so they run off the UI thread.
+//! Store bridge: the `openiap-microsoft-store` crate behind Tauri commands; Store calls block, so they run off the UI thread.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -24,7 +24,7 @@ impl From<PurchaseError> for BridgeError {
     }
 }
 
-/// Demo only: a real app passes its own anonymous id for the signed-in user, different per user.
+/// Demo only: this binds every Store ID key to one user. A real app passes `store_id_keys` its own anonymous id for the signed-in user, different per user.
 const PUBLISHER_USER_ID: &str = "openiap-win-example";
 
 /// Add-on Store IDs (not product IDs, `/SKU` suffix dropped) from OPENIAP_MS_STORE_IDS; unset lists every add-on.
@@ -213,7 +213,7 @@ mod tests {
     }
 
     #[test]
-    fn a_second_purchase_waits_for_the_first() {
+    fn a_second_purchase_is_refused_while_the_first_is_open() {
         let first = PurchaseSlot::take().unwrap();
         assert_eq!(
             PurchaseSlot::take().err().unwrap().code,

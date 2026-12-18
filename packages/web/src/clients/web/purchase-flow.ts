@@ -96,9 +96,11 @@ export async function resumeReturned(
     terminal = outcome.kind === "purchased" || outcome.kind === "cancelled";
     return outcome;
   } catch (error) {
-    // The payment failed, or the server does not know the attempt.
+    // The payment failed, the server does not know the attempt, or its purchase is no longer listed.
     terminal =
-      isCode(error, "purchase-error") || isCode(error, "developer-error");
+      isCode(error, "purchase-error") ||
+      isCode(error, "developer-error") ||
+      isCode(error, "item-not-owned");
     throw error;
   } finally {
     if (terminal) settled();

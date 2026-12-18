@@ -245,17 +245,17 @@ with `netMinor` and `taxMinor` of `0`. IAPKit grants access until the trial
 ends, reports the free start to the store, and reports the first paid invoice
 as a renewal; Apple's days of paid service leave out the trial.
 
-### Checkouts with no store
+### Checkouts with no app store (experimental)
 
-A web, Linux, or directly distributed desktop app has no store to report to.
-Leave out `reporting` and send `"integrationId": "stripe-test"`, the ID of the
-project's Stripe integration, instead; a request with both or neither returns
+A web, Linux, or directly distributed desktop app has no app store to report
+to. Leave out `reporting` and send `"integrationId": "stripe-test"`, the ID of
+the project's Stripe integration, instead; a request with both or neither returns
 `400`. IAPKit verifies the payment, grants access, and applies refunds, lost
 disputes, and plan changes the same way, but sends no store report, and
 `reportingStatus` is always `not_required`. The deployment still configures
 the integration as below; the project needs no profile, bundle ID, or package
 name, and `regionCode` can be any two-letter region. A plan change stays
-between checkouts with no store.
+between checkouts with no app store.
 
 Every Stripe integration configured for the project accepts these checkouts,
 and the profile, app ID, and region checks of a reported checkout don't run for
@@ -368,7 +368,8 @@ report failures also appear as `reportingStatus: "action_required"` when a
 provider rejects a report permanently or retries expire. Google requires
 reporting within 24 hours.
 Apple programs requiring manual reports still use the App Store Connect
-process. A checkout with no store stays `not_required` in each of these cases.
+process. A checkout with no app store stays `not_required` in each of these
+cases.
 Its `GET` response lists those invoices, refunds, and disputes by Stripe ID in
 `unverified`, and `paymentStatus` and `entitlement` may miss them until they
 are verified. Fix the cause, such as a key permission, then call `verify` to
@@ -799,7 +800,8 @@ See [`convex/purchases/amazon.ts`](convex/purchases/amazon.ts).
 > Stripe and Paddle sandboxes and free Microsoft Store add-ons, not yet against
 > a live payment.
 
-Web pages and Windows apps verify through the same `POST /v1/purchase/verify`.
+A web page or a Windows or Linux app verifies Stripe, Paddle, and Microsoft
+Store purchases through the same `POST /v1/purchase/verify`.
 The app or page posts the request to IAPKit itself; the Windows crate only makes
 the Store ID keys, and never calls IAPKit.
 
@@ -819,7 +821,9 @@ wins. Paddle reads it only from the catalog price's `custom_data.productId`,
 for a transaction of exactly one item with quantity 1, and from the
 subscription's current price after a plan change. A transaction whose own
 `custom_data.productId` (which the buyer can edit in Paddle.js) names another
-product is `INAUTHENTIC`.
+product is `INAUTHENTIC`. A verdict carries no quantity, and IAPKit does not
+read a Stripe session's line items: sell one unit per Checkout Session, or read
+the quantity from Stripe yourself.
 
 The Microsoft Store is matched on `storeProductId`, the add-on's 12-character
 Store ID, because product ids are only unique within one app. For a durable or
@@ -838,7 +842,10 @@ once, and apply the current state, `expiresAt` and any loss of access every time
 you verify. With `includeTransactionDetails: true` the response carries the
 payment as `transactionId` (Stripe's PaymentIntent, or the Checkout Session for
 a subscription; the Paddle transaction; the Microsoft Store transaction, or the
-recurrence for a subscription). Dedupe on it.
+recurrence for a subscription). Dedupe on it. A Paddle one-off charge or
+payment-method update on a subscription answers with the subscription's latest
+plan payment as `transactionId`, so it grants no second period; a one-off
+charge is not verified as its own product.
 
 A verdict says the purchase is real, not whose it is. A Checkout Session id
 shows up in success URLs and browser history, and a Store ID key works for
@@ -932,6 +939,9 @@ linked purchase with the store again. A checkout the store no longer has grants
 nothing; any other store fault fails the read. Link with the id that started the
 purchase, since a later Paddle renewal's id is not found, and only products that
 give lasting access, since a one-time payment stays `ENTITLED` after use. A
+Checkout Session or transaction id proves no ownership, and IAPKit links it to
+the first user your server names: call `bindPurchase` only for an id your own
+record ties to that account, never for one a client merely sent. A
 Microsoft Store purchase cannot be linked (`UNSUPPORTED_STORE`), because IAPKit
 keeps no Store ID key to check it with.
 
@@ -1046,7 +1056,7 @@ production target back to the default URL, and deploy again.
 
 ### Rolling back past the direct stores
 
-Once a Stripe, Paddle or Microsoft purchase or a checkout with no store is
+Once a Stripe, Paddle or Microsoft purchase or a checkout with no app store is
 saved, a Convex schema from before them no longer fits those rows, so
 `convex deploy` refuses it. Roll back the functions and the Fly binary, but
 keep the newer schema deployed.

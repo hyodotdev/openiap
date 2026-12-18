@@ -154,7 +154,11 @@ function connection(): HTMLElement {
   return h(
     "p",
     { class: "connection" },
-    h("span", { class: "muted" }, "Store Connection: "),
+    h(
+      "span",
+      { class: "muted" },
+      hosted ? "Payment provider connection: " : "Store Connection: ",
+    ),
     h("strong", { class: "ok" }, "✅ Connected"),
     h(
       "span",
@@ -552,7 +556,7 @@ function howToTest(): HTMLElement {
   );
 }
 
-/** Runs a store purchase, then verify and finish, reporting each step; the caller holds the purchase lock. */
+/** Runs a purchase on either billing route, then verify and finish, reporting each step; the caller holds the purchase lock. */
 async function runPurchase(
   productId: string,
   steps: ReturnType<typeof purchaseSteps>,
@@ -563,7 +567,9 @@ async function runPurchase(
   steps.reset();
   steps.set(0, "running");
   steps.note(
-    "Waiting for the store. Opening its sheet does not confirm payment.",
+    hosted
+      ? "Waiting for checkout. Opening the checkout page does not confirm payment."
+      : "Waiting for the store. Opening its sheet does not confirm payment.",
   );
   activity.status(
     productId.length
@@ -583,7 +589,11 @@ async function runPurchase(
       return;
     }
     steps.set(0, "failed");
-    steps.note("The store reported a purchase error.");
+    steps.note(
+      hosted
+        ? "The checkout server reported a purchase error."
+        : "The store reported a purchase error.",
+    );
     activity.status(`Purchase failed: ${errorText(error)}`, "error");
     // An owned consumable is one the app never finished: finish it, then it sells again.
     const recovered = await flow.recoverAlreadyOwned(
@@ -614,11 +624,14 @@ async function runPurchase(
       steps.note("Purchase cancelled. No new payment was confirmed.");
       activity.status("Purchase cancelled by user");
       return;
-    case "pending":
+    case "pending": {
+      // The Store build keeps the framework examples' wording.
+      const pending = `Payment is pending at the ${hosted ? "payment provider" : "store"}.`;
       steps.set(0, "waiting");
-      steps.note("Payment is pending at the store.");
-      activity.status("Payment is pending at the store.");
+      steps.note(pending);
+      activity.status(pending);
       return;
+    }
   }
   const { purchase } = outcome;
   steps.set(0, "done");
@@ -942,7 +955,9 @@ function purchaseFlow(): HTMLElement[] {
               { class: "empty" },
               hidden
                 ? "All available non-consumable products have already been purchased."
-                : "No products available. Please check your app store configuration.",
+                : hosted
+                  ? "No products available. Check the checkout server's catalog."
+                  : "No products available. Please check your app store configuration.",
             ),
           ]),
     );
@@ -1405,7 +1420,9 @@ function subscriptionFlow(): HTMLElement[] {
               h(
                 "p",
                 {},
-                "No subscriptions found. Make sure to configure your subscription IDs in your app store.",
+                hosted
+                  ? "No subscriptions found. Add subscription plans to the checkout server's catalog."
+                  : "No subscriptions found. Make sure to configure your subscription IDs in your app store.",
               ),
               button(
                 "Retry",
@@ -1566,7 +1583,9 @@ function subscriptionFlow(): HTMLElement[] {
   return [
     header(
       "Subscription Flow",
-      "Store billing and offers. App-account access is handled by your backend.",
+      hosted
+        ? "Hosted-checkout billing with a payment provider. App-account access is handled by your backend."
+        : "Store billing and offers. App-account access is handled by your backend.",
       headerRefresh,
       connection(),
     ),

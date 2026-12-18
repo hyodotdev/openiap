@@ -43,7 +43,8 @@ export default function VerificationPaddlePage() {
         entry={`"paddle": { "environment": "sandbox", "apiKey": "pdl_sdbx_apikey_..." }`}
       />
       <p>
-        Use <code>&quot;production&quot;</code> with a live key.
+        Use <code>&quot;production&quot;</code> with a live key. Live mode has
+        not been run yet: this alpha ran against the Paddle sandbox only.
       </p>
 
       <h2 className="mt-10 text-2xl font-semibold">Name the product</h2>

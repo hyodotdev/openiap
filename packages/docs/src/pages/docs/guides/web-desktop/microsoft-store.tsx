@@ -150,7 +150,7 @@ const ERRORS: ErrorRow[] = [
   },
   {
     code: 'developer-error',
-    when: 'The app is not associated with Partner Center, has no package identity, runs as administrator, or passed a wrong argument',
+    when: 'The package is not associated with a Partner Center app, the process has no package identity or runs as administrator, or an argument is wrong, such as a blank Store ID',
     action: 'Fix the cause the message names',
   },
 ];
@@ -293,7 +293,7 @@ export default function MicrosoftStoreGuide() {
     <div className="doc-page">
       <SEO
         title="Microsoft Store"
-        description="Sell durable, consumable, and subscription add-ons in a Windows app from the Microsoft Store with the OpenIAP Rust adapter: Partner Center setup, purchases, fulfillment, ownership, and verification."
+        description="Experimental: sell durable, consumable, and subscription add-ons in a Windows app from the Microsoft Store with the OpenIAP Rust adapter: Partner Center setup, purchases, fulfillment, ownership, and verification."
         path="/docs/guides/web-desktop/microsoft-store"
         keywords="Microsoft Store in-app purchase, Windows.Services.Store, StoreContext, Rust, Tauri, MSIX, add-on, consumable fulfillment, Partner Center, 0x803F6107"
       />

@@ -1,7 +1,7 @@
 # OpenIAP Project Context
 
 > **Auto-generated shared context for AI assistants**
-> Last updated: 2026-12-17T04:14:25.867Z
+> Last updated: 2026-12-18T07:52:58.233Z
 >
 > Canonical file: `knowledge/_agent-context/context.md`
 
@@ -20,6 +20,42 @@ These rules define OpenIAP's development philosophy.
 
 > **Priority: MANDATORY**
 > These rules MUST be followed without exception.
+
+## Store, Platform, and Framework
+
+Three separate axes. A name, option, table column, or list uses one of them
+and never mixes them.
+
+| Axis      | Answers                                      | Values                                                                                            | Lives in                                                                |
+| --------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Store     | Who charges the buyer and issues the receipt | `apple`, `play`, `horizon`, `amazon`, `microsoft`, `stripe`, `paddle`, or a community id          | `IapStore`, `storeId`, registry `id`, IAPKit `store`, verification keys |
+| Platform  | Which purchase API the app calls             | `ios`, `android`, `windows`, `web`                                                                | `IapPlatform`, type and field suffixes, registry `platform`             |
+| Framework | Which SDK the app is written with            | react-native-iap, expo-iap, flutter_inapp_purchase, kmp-iap, maui-iap, godot-iap, native packages | package names and docs language tabs                                    |
+
+A store is a payment provider. `apple`, `play`, `horizon`, `amazon`, and
+`microsoft` are stores a platform owner runs; `stripe` and `paddle` are
+payment providers behind the app's own hosted checkout.
+
+A platform names a purchase API, not the device's operating system:
+
+| Platform  | Purchase API                  | Runs on                                                         | Stores                                        |
+| --------- | ----------------------------- | --------------------------------------------------------------- | --------------------------------------------- |
+| `ios`     | StoreKit                      | iOS, iPadOS, macOS, tvOS, visionOS                              | `apple`                                       |
+| `android` | Each store's Android SDK      | Android, Fire OS, Horizon OS                                    | `play`, `amazon`, `horizon`, community stores |
+| `windows` | Windows.Services.Store        | Windows apps the Microsoft Store distributes                    | `microsoft`                                   |
+| `web`     | The app's own hosted checkout | Browsers, Linux, and Windows or macOS apps distributed directly | `stripe`, `paddle`, another provider's own id |
+
+- The registry (`specs/client/src/store-registry.json`) is the only list of
+  stores and of the platform each one bills on. Code that needs "the stores of
+  other platforms" or "the ids a provider cannot claim" gets a generated block
+  from `bun run stores:generate` (`storeIdsOutside`, `reservedProviderIds`);
+  never write such a list by hand.
+- `google` is not a store id: it is an alias of `play` on Android, the
+  `IapStore` wire value of Play, and Play's Commerce Protocol key.
+- Say "Microsoft Store" for the store and "Windows" for the platform; say
+  "Stripe" or "Paddle" for the provider and "hosted checkout" or "web" for the
+  platform. A Windows app sold directly uses the `web` platform with `stripe`
+  or `paddle`, not `windows`.
 
 ## Platform-Specific Function Naming
 
@@ -124,7 +160,7 @@ input RequestPurchaseAndroidProps {
 
 ### Store-Specific Fields (Amazon / Horizon)
 
-A platform type such as `PurchaseAndroid` can carry data that only one *store*
+A platform type such as `PurchaseAndroid` can carry data that only one _store_
 provides (Google Play, Amazon Appstore, Horizon). Rules:
 
 - The `store: IapStore` discriminator identifies the store; store-exclusive
@@ -201,20 +237,20 @@ getStorefront();
 
 ## Action Prefix Rules
 
-| Prefix         | When to Use                      | Examples                                                      |
-| -------------- | -------------------------------- | ------------------------------------------------------------- |
-| `get`          | Synchronous data retrieval       | `getReceiptDataIOS`, `getPackageName`                         |
-| `fetch`        | Async data retrieval from server | `fetchProducts`                                               |
-| `request`      | User-initiated async operations  | `requestPurchase`                                             |
-| `clear`        | Remove/reset data                | `clearTransactionIOS`                                         |
-| `is/has`       | Boolean checks                   | `isEligibleForIntroOfferIOS`, `hasActiveSubscriptions`        |
+| Prefix         | When to Use                      | Examples                                                              |
+| -------------- | -------------------------------- | --------------------------------------------------------------------- |
+| `get`          | Synchronous data retrieval       | `getReceiptDataIOS`, `getPackageName`                                 |
+| `fetch`        | Async data retrieval from server | `fetchProducts`                                                       |
+| `request`      | User-initiated async operations  | `requestPurchase`                                                     |
+| `clear`        | Remove/reset data                | `clearTransactionIOS`                                                 |
+| `is/has`       | Boolean checks                   | `isEligibleForIntroOfferIOS`, `hasActiveSubscriptions`                |
 | `show/present` | Display UI                       | `showManageSubscriptionsIOS`, `presentExternalPurchaseNoticeSheetIOS` |
-| `begin`        | Start a multi-step process       | `beginRefundRequestIOS`                                       |
-| `finish/end`   | Complete a process               | `finishTransaction`, `endConnection`                          |
-| `init`         | Initialize resources             | `initConnection`                                              |
-| `verify`       | Validate data                    | `verifyPurchase`                                              |
-| `acknowledge`  | Confirm receipt (Android)        | `acknowledgePurchase`                                         |
-| `consume`      | Mark as consumed (Android)       | `consumePurchase`                                             |
+| `begin`        | Start a multi-step process       | `beginRefundRequestIOS`                                               |
+| `finish/end`   | Complete a process               | `finishTransaction`, `endConnection`                                  |
+| `init`         | Initialize resources             | `initConnection`                                                      |
+| `verify`       | Validate data                    | `verifyPurchase`                                                      |
+| `acknowledge`  | Confirm receipt (Android)        | `acknowledgePurchase`                                                 |
+| `consume`      | Mark as consumed (Android)       | `consumePurchase`                                                     |
 
 ## Swift Acronym Rules
 
@@ -394,10 +430,11 @@ Registration is optional. `specs/client/src/store-registry.json` owns ids,
 aliases, tiers, maintainers, repositories, coordinates, and latest conformance
 reports. `experimental` entries have at least one platform binding without a
 passing report; `community` entries carry a passing report for every platform
-binding; `official` entries live in this monorepo. Windows and web bindings
-have no conformance profile yet, so `microsoft`, `stripe`, and `paddle`
-register an id and a monorepo package path only and stay `experimental`, and
-the capability matrix lists the three stores in `UNPROFILED_STORES`.
+binding; `official` entries live in this monorepo. The Microsoft Store
+(`windows`) and hosted-checkout (Stripe and Paddle, `web`) bindings have no
+conformance profile yet, so `microsoft`, `stripe`, and `paddle` register an id
+and a monorepo package path only and stay `experimental`, and the capability
+matrix lists the three stores in `UNPROFILED_STORES`.
 Provider conformance suites
 (`packages/conformance`: Kotlin `ProviderConformanceSuite`, Swift
 `ProviderConformanceSuite`) assert the provider profile behaviors while the JS
@@ -1529,7 +1566,7 @@ on the other stores; they never select anything.
 ```text
 1. explicit  openiapStore=<store>   -P / ORG_GRADLE_PROJECT_openiapStore / gradle.properties,
              or fireOsEnabled=true (legacy horizonEnabled, openiapPlatform=none: still read
-             with a warning until the next major release; `bun audit:deprecations` holds that boundary)
+             with a warning through openiap-google 5.x and removed in 6.0; `bun audit:deprecations` holds that boundary)
 2. variant   a requested task carries a store flavor: assembleHorizonRelease, installAmazonDebug
 3. device    debug tasks only: the adb device ANDROID_SERIAL names, or the single
              attached one -> Quest = horizon, Fire = amazon

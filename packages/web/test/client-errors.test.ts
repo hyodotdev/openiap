@@ -4,6 +4,7 @@ import { toPurchaseError } from "../src/clients/web/shell-bridge.ts";
 import {
   HostedCheckoutClient,
   isOpenableUrl,
+  requireOpenableUrl,
 } from "../src/core/hosted-checkout-client.ts";
 import { PurchaseError } from "../src/core/types.ts";
 
@@ -97,6 +98,10 @@ describe("where the session goes", () => {
     "http://localhost.evil.example",
     "https://user:pass@shop.example",
     "/api",
+    // A path would be dropped when a route is resolved, so the session would go elsewhere on the host.
+    "https://api.example.com/iap/",
+    "https://shop.example/?tenant=1",
+    "https://shop.example/#",
   ])("refuses the server %s before reading it", async (serverUrl) => {
     const { client, headers, fetchMock } = clientOf(serverUrl);
     await expect(client.getAvailablePurchases()).rejects.toMatchObject({
@@ -106,20 +111,73 @@ describe("where the session goes", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it.each(["https://shop.example", "http://localhost:8787"])(
-    "sends it to %s and follows no redirect",
-    async (serverUrl) => {
-      const { client, fetchMock } = clientOf(serverUrl);
-      await client.getAvailablePurchases();
-      expect(fetchMock.mock.lastCall?.[1]).toMatchObject({
-        redirect: "error",
-        headers: { authorization: "Bearer session" },
-      });
+  it.each([
+    "https://shop.example",
+    "https://shop.example/",
+    "http://localhost:8787",
+  ])("sends it to %s and follows no redirect", async (serverUrl) => {
+    const { client, fetchMock } = clientOf(serverUrl);
+    await client.getAvailablePurchases();
+    expect(String(fetchMock.mock.lastCall?.[0])).toBe(
+      `${new URL(serverUrl).origin}/v1/purchases`,
+    );
+    expect(fetchMock.mock.lastCall?.[1]).toMatchObject({
+      redirect: "error",
+      headers: { authorization: "Bearer session" },
+    });
+  });
+});
+
+describe("answers that are not what the contract says", () => {
+  const answering = (body: unknown) =>
+    new HostedCheckoutClient({
+      serverUrl: "https://server.test",
+      headers: () => ({}),
+      channel: "web",
+      storeId: "stripe",
+      openUrl: () => {},
+      fetch: () => Promise.resolve(new Response(JSON.stringify(body))),
+    });
+
+  it.each([
+    [{}],
+    [null],
+    [[]],
+    [{ storeId: "stripe" }],
+    [{ storeId: "stripe", products: [{ title: "no id" }] }],
+  ])("reports the catalog %j as a service error", async (body) => {
+    await expect(answering(body).fetchProducts()).rejects.toEqual(
+      new PurchaseError("service-error", "the server sent a malformed catalog"),
+    );
+  });
+
+  it.each([[{}], [null], [{ id: "pa_1" }], [{ id: "pa_1", status: "paid" }]])(
+    "reports the attempt %j as a service error and opens nothing",
+    async (body) => {
+      const malformed = new PurchaseError(
+        "service-error",
+        "the server sent a malformed purchase attempt",
+      );
+      const client = answering(body);
+      await expect(client.requestPurchase("p")).rejects.toEqual(malformed);
+      await expect(client.getAttempt("pa_1")).rejects.toEqual(malformed);
+      await expect(client.cancelAttempt("pa_1")).rejects.toEqual(malformed);
     },
   );
 });
 
 describe("URLs the server asks the app to open", () => {
+  it.each([
+    ["\thttps://checkout.example/pay ", "https://checkout.example/pay"],
+    ["https://checko\nut.example/pay", "https://checkout.example/pay"],
+    [
+      'https://checkout.example/a b" c',
+      "https://checkout.example/a%20b%22%20c",
+    ],
+  ])("hands an opener %j as the parser reads it", (given, opened) => {
+    expect(requireOpenableUrl(given)).toBe(opened);
+  });
+
   it.each([
     "https://checkout.stripe.com/c/pay/cs_test_1",
     "http://localhost:8787/paddle/checkout?_ptxn=txn_1",

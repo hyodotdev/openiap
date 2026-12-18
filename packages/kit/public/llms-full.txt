@@ -338,7 +338,7 @@ request bodies, plan changes, and profile setup.
 - `POST /v1/external-checkouts` — requires an `Idempotency-Key` header → 201
   `{ checkoutId }`; a conflicting key or order returns
   `409 IDEMPOTENCY_CONFLICT`, and an unknown profile, integration, or checkout
-  `404 NOT_FOUND`. A web or desktop app with no store to report to leaves out
+  `404 NOT_FOUND`. A web or desktop app with no app store to report to leaves out
   `reporting` and sends the Stripe `integrationId` instead: IAPKit verifies,
   grants, and refunds it the same way, sends no store report, and returns
   `reportingStatus: "not_required"`. Such a project needs no reporting profile
@@ -347,7 +347,7 @@ request bodies, plan changes, and profile setup.
 - `GET /v1/external-checkouts/{checkoutId}` — `{ paymentStatus,
   reportingStatus, entitlement: { active, expiresAt? }, unverified? }`.
   `unverified` lists the Stripe IDs of later invoices, refunds and disputes
-  IAPKit could not verify for a checkout with no store, which `paymentStatus`
+  IAPKit could not verify for a checkout with no app store, which `paymentStatus`
   and `entitlement` may miss; fix the cause and call `verify` to retry them.
 - `POST /v1/webhooks/stripe/{integrationId}` — Stripe's signed events; no API
   key.

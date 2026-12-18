@@ -91,6 +91,7 @@ export class CheckoutServer {
   readonly ledger: Ledger;
   readonly #options: CheckoutServerOptions;
   readonly #log: (line: string) => void;
+  readonly #alert: (line: string) => void;
   /** The newest run of each key that has not finished. */
   readonly #turns = new Map<string, Promise<unknown>>();
   /** Provider reads begun, and the number of the newest one recorded for each subscription and open session. */
@@ -101,6 +102,8 @@ export class CheckoutServer {
     this.#options = options;
     this.ledger = new Ledger(options.store);
     this.#log = options.log ?? (() => {});
+    // Money taken with nothing granted must be seen even when no log was given.
+    this.#alert = options.log ?? ((line) => console.error(line));
   }
 
   get publicUrl(): string {
@@ -171,6 +174,12 @@ export class CheckoutServer {
         ? json(200, publicAttempt(await this.#refresh(attempt)))
         : failure(404, "developer-error", "unknown purchase attempt");
     }
+    // Restore: a checkout paid after its window closed is confirmed here when no webhook said so.
+    await Promise.all(
+      this.ledger
+        .unsettledAttempts(accountId)
+        .map((attempt) => this.#refresh(attempt)),
+    );
     switch (pathname) {
       case "/v1/purchases":
         return json(200, await this.#availablePurchases(accountId));
@@ -207,6 +216,14 @@ export class CheckoutServer {
     if (cancel) return this.#cancelAttempt(accountId, cancel[1]);
     const finish = pathname.match(/^\/v1\/purchases\/([\w-]+)\/finish$/);
     if (finish) {
+      const held = this.ledger.purchase(finish[1]);
+      // A client that credits on a successful finish must not hand out goods whose payment was taken back.
+      if (held?.accountId === accountId && held.revocation && !held.isFinished)
+        return failure(
+          404,
+          "item-not-owned",
+          `the purchase is ${held.revocation}, so it cannot be finished`,
+        );
       const purchase = this.ledger.finish(accountId, finish[1]);
       return purchase
         ? json(200, this.#toPurchase(purchase))
@@ -421,6 +438,14 @@ export class CheckoutServer {
         `the subscription to ${record.productId} is ${snapshot.state}; settle it on the management page before changing the plan`,
       );
     }
+    // A renewal the provider still retries is unpaid: a plan change would grant more on the same failing card.
+    if (snapshot.state !== "Active") {
+      return failure(
+        409,
+        "purchase-error",
+        `the subscription to ${record.productId} is ${snapshot.state}; settle its payment on the management page before changing the plan`,
+      );
+    }
     const from = record.productId;
     if (from === to.id && !record.pendingProductId) {
       return failure(409, "already-owned", `already subscribed to ${to.id}`);
@@ -480,6 +505,8 @@ export class CheckoutServer {
     accountId: string,
     input: Record<string, unknown>,
   ): Promise<HttpResult> {
+    if (input.returnUrl != null && typeof input.returnUrl !== "string")
+      return failure(400, "developer-error", "returnUrl must be a string");
     const returnUrl =
       typeof input.returnUrl === "string"
         ? input.returnUrl
@@ -530,8 +557,16 @@ export class CheckoutServer {
   ): Promise<HttpResult> {
     if (typeof input.productId !== "string")
       return failure(400, "developer-error", "productId must be a string");
+    if (idempotencyKey && idempotencyKey.length > 255)
+      return failure(
+        400,
+        "developer-error",
+        "Idempotency-Key is longer than 255 characters",
+      );
     const product = this.#product(input.productId);
     if (!product) return failure(404, "item-unavailable", "unknown product");
+    if (input.returnUrl != null && typeof input.returnUrl !== "string")
+      return failure(400, "developer-error", "returnUrl must be a string");
     const returnUrl =
       typeof input.returnUrl === "string" ? input.returnUrl : null;
     const refused = returnUrl && this.#refuseReturnUrl(returnUrl);
@@ -702,12 +737,15 @@ export class CheckoutServer {
       !this.#isOvertaken(sessionId, read)
     )
       this.ledger.holdReversal(sessionId, "none");
-    const unwanted = this.ledger.takenBackSubscription(evidence);
+    const takenBack = this.ledger.takenBackSubscription(evidence);
+    const unwanted = takenBack ?? this.ledger.refusedSubscription(evidence);
     if (unwanted) {
       // Billing stops before the attempt fails: once it failed, nothing would try this again.
       await provider.cancelSubscription(unwanted);
       this.#log(
-        `subscription ${unwanted} ended: its payment was taken back before it was confirmed`,
+        takenBack
+          ? `subscription ${unwanted} ended: its payment was taken back before it was confirmed`
+          : `subscription ${unwanted} ended: its checkout was paid but grants nothing`,
       );
     }
     const outcome = this.#confirm(evidence, confirmedBy, source);
@@ -727,9 +765,10 @@ export class CheckoutServer {
   ): ConfirmOutcome {
     const outcome = this.ledger.confirm(evidence, confirmedBy);
     if (outcome.kind === "rejected") {
-      this.#log(
-        `session ${evidence.sessionId} rejected (${source}): ${outcome.reason}`,
-      );
+      const line = `session ${evidence.sessionId} rejected (${source}): ${outcome.reason}`;
+      if (evidence.paymentStatus === "paid")
+        this.#alert(`REFUND NEEDED: paid ${line}`);
+      else this.#log(line);
     }
     if (outcome.kind === "updated") {
       this.#log(
@@ -737,7 +776,7 @@ export class CheckoutServer {
       );
     }
     if (outcome.kind === "refused") {
-      this.#log(
+      this.#alert(
         `REFUND NEEDED: session ${evidence.sessionId} (${evidence.paymentStatus}) of attempt ${outcome.attempt.id} grants nothing: ${outcome.reason}; attempt is ${outcome.attempt.status} (${source})`,
       );
     }

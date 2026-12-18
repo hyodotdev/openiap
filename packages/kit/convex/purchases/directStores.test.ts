@@ -87,6 +87,17 @@ describe("stripeVerdict", () => {
       "ENTITLED",
     ],
     [{ payment_intent: { id: "pi_fixture", status: "processing" } }, "PENDING"],
+    // A charge that was not expanded cannot rule out a refund.
+    [
+      {
+        payment_intent: {
+          id: "pi_fixture",
+          status: "succeeded",
+          latest_charge: "ch_fixture",
+        },
+      },
+      "UNKNOWN",
+    ],
   ] as const)("%o maps to %s", (overrides, state) => {
     expect(stripeVerdict(session(overrides), [], NOW).state).toBe(state);
   });
@@ -857,7 +868,15 @@ describe("direct store verification actions", () => {
         status: "complete",
         payment_status: "paid",
         metadata: { productId: "dev.hyo.martie.10bulbs" },
-        payment_intent: { id: "pi_fixture", status: "succeeded" },
+        payment_intent: {
+          id: "pi_fixture",
+          status: "succeeded",
+          latest_charge: {
+            id: "ch_fixture",
+            refunded: false,
+            amount_refunded: 0,
+          },
+        },
         subscription: null,
       }),
     );
@@ -911,7 +930,15 @@ describe("direct store verification actions", () => {
       mode: "payment",
       status: "complete",
       payment_status: "paid",
-      payment_intent: { id: "pi_fixture", status: "succeeded" },
+      payment_intent: {
+        id: "pi_fixture",
+        status: "succeeded",
+        latest_charge: {
+          id: "ch_fixture",
+          refunded: false,
+          amount_refunded: 0,
+        },
+      },
     };
     const verify = (ctx: ReturnType<typeof makeContext>) =>
       testableFunction(verifyStripeReceiptInternalV1)._handler(
@@ -986,7 +1013,15 @@ describe("direct store verification actions", () => {
         status: "complete",
         payment_status: "paid",
         metadata: { productId: "dev.hyo.martie.10bulbs" },
-        payment_intent: { id: "pi_fixture", status: "succeeded" },
+        payment_intent: {
+          id: "pi_fixture",
+          status: "succeeded",
+          latest_charge: {
+            id: "ch_fixture",
+            refunded: false,
+            amount_refunded: 0,
+          },
+        },
       }),
     );
     const result = await testableFunction(
@@ -1011,7 +1046,15 @@ describe("direct store verification actions", () => {
         status: "complete",
         payment_status: "paid",
         metadata: null,
-        payment_intent: { id: "pi_fixture", status: "succeeded" },
+        payment_intent: {
+          id: "pi_fixture",
+          status: "succeeded",
+          latest_charge: {
+            id: "ch_fixture",
+            refunded: false,
+            amount_refunded: 0,
+          },
+        },
       }),
     );
     const verify = (expectedProductId?: string) =>
@@ -1577,6 +1620,52 @@ describe("direct store verification actions", () => {
     );
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  test.each(["subscription_payment_method_change", "subscription_charge"])(
+    "Paddle names the plan's payment for a %s transaction, so it grants no second period",
+    (origin) => {
+      const items = [
+        {
+          price: { custom_data: { productId: "dev.hyo.martie.premium" } },
+          quantity: 1,
+        },
+      ];
+      const subscription = {
+        id: "sub_fixture",
+        status: "active",
+        current_billing_period: {
+          ends_at: new Date(Date.now() + DAY).toISOString(),
+        },
+        items,
+      };
+      const plan = {
+        id: "txn_plan",
+        status: "completed",
+        custom_data: null,
+        subscription_id: "sub_fixture",
+        origin: "subscription_recurring",
+        items,
+      };
+      const verdict = paddleVerdict(
+        { ...plan, id: "txn_other", origin },
+        [],
+        subscription,
+        "Sandbox",
+        Date.now(),
+        plan,
+      );
+      expect(verdict).toMatchObject({
+        state: "ENTITLED",
+        transactionId: "txn_plan",
+        originalTransactionId: "sub_fixture",
+      });
+      // A renewal is a payment of its own.
+      expect(
+        paddleVerdict(plan, [], subscription, "Sandbox", Date.now(), plan)
+          .transactionId,
+      ).toBe("txn_plan");
+    },
+  );
 
   test("Paddle answers every transaction of a subscription from its latest payment", async () => {
     const older = `txn_${"d".repeat(26)}`;

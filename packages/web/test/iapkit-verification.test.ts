@@ -197,6 +197,66 @@ describe("verifyPurchaseWithProvider", () => {
     ).rejects.toMatchObject({ code: "purchase-verification-failed" });
   });
 
+  it.each([
+    [401, "developer-error"],
+    [403, "developer-error"],
+    [429, "service-error"],
+    [500, "service-error"],
+    [503, "service-error"],
+    [404, "purchase-verification-failed"],
+  ] as const)(
+    "reports IAPKit's HTTP %i as %s, so a refused key or an outage does not read as a failed purchase",
+    async (status, code) => {
+      await expect(
+        verifyPurchaseWithProvider(
+          {
+            provider: "iapkit",
+            iapkit: { stripe: { checkoutSessionId: "cs_1" } },
+          },
+          {
+            fetch: stubFetch(status, {
+              errors: [{ code: "SOME_CODE", message: "why" }],
+            }),
+          },
+        ),
+      ).rejects.toEqual(new PurchaseError(code, "why"));
+    },
+  );
+
+  it("returns the client payload IAPKit sends, and none otherwise", async () => {
+    const clientPayload = {
+      body: "{}",
+      format: "json",
+      updatedAt: 1,
+      version: 2,
+    };
+    const verify = (body: Record<string, unknown>) =>
+      verifyPurchaseWithProvider(
+        {
+          provider: "iapkit",
+          iapkit: {
+            includeClientPayload: true,
+            stripe: { checkoutSessionId: "cs_1" },
+          },
+        },
+        {
+          fetch: stubFetch(200, {
+            store: "stripe",
+            isValid: true,
+            state: "ENTITLED",
+            ...body,
+          }),
+        },
+      );
+    expect((await verify({ clientPayload })).iapkit?.clientPayload).toEqual(
+      clientPayload,
+    );
+    expect((await verify({})).iapkit).not.toHaveProperty("clientPayload");
+    expect((await verify({ clientPayload: "no" })).iapkit).not.toHaveProperty(
+      "clientPayload",
+    );
+  });
+
   it("refuses a secret key before sending anything", async () => {
     const fetchMock = stubFetch(200, {});
     await expect(

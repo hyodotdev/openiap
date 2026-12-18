@@ -76,7 +76,7 @@ export default function VerificationMicrosoftPage() {
         ]}
       />
       <p>
-        The OpenIAP Windows packages make both calls; see the{" "}
+        The <code>openiap-microsoft-store</code> crate makes both calls; see the{" "}
         <a
           href="https://openiap.dev/docs/guides/web-desktop/microsoft-store"
           className="text-primary underline"
@@ -127,9 +127,15 @@ export default function VerificationMicrosoftPage() {
             "READY_TO_CONSUME",
             "A developer-managed consumable the app has not yet reported as fulfilled.",
           ],
-          ["PENDING", "The Store is retrying the subscription's payment."],
+          [
+            "PENDING",
+            "The Store still retries the subscription's payment after its grace period ended. During the grace period the state stays ENTITLED.",
+          ],
           ["EXPIRED", "The subscription or the add-on's period ended."],
-          ["CANCELED", "The Store revoked it, for example after a refund."],
+          [
+            "CANCELED",
+            "The Store revoked it, for example after a refund, or the subscription was cancelled.",
+          ],
           [
             "INAUTHENTIC",
             "storeProductId is another add-on than productId. IAPKit cannot compare the two for a subscription.",

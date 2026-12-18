@@ -597,7 +597,7 @@ function Docs() {
               </NavLink>
             </li>
             <MenuDropdown
-              title="Web & Desktop"
+              title="Web & Desktop (experimental)"
               titleTo="/docs/guides/web-desktop"
               items={[
                 {
@@ -606,7 +606,7 @@ function Docs() {
                 },
                 {
                   to: '/docs/guides/web-desktop/reference',
-                  label: 'Reference',
+                  label: 'Hosted checkout reference',
                 },
               ]}
               onItemClick={closeSidebar}

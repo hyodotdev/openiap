@@ -25,10 +25,10 @@ export type {
 /** What a checkout server lists: a one-time product or a subscription plan. */
 export type CheckoutProduct = ProductWeb | ProductSubscriptionWeb;
 
-/** How the app was distributed; selects the adapter, not the operating system. */
+/** Where the app is distributed, which selects the adapter; it is neither the store (`storeId`) nor the platform (`IapPlatform`). */
 export type DistributionChannel = "web" | "desktop-direct" | "microsoft-store";
 
-/** Who takes the payment: the platform's own store, or the app's own checkout where the platform has no store. */
+/** Who takes the payment: `store` is the app store that distributes the app, `direct` the app's own checkout with a payment provider. */
 export type BillingRoute = "store" | "direct";
 
 export type Support = "supported" | "unsupported";
@@ -62,7 +62,7 @@ export type PurchaseAttemptStatus =
   | "pending"
   | "processing"
   | "succeeded"
-  /** The buyer left the checkout: what the Client Protocol reports as `user-cancelled`. */
+  /** The buyer left the checkout. The client returns this status rather than throwing the Client Protocol's `user-cancelled`. */
   | "cancelled"
   | "failed";
 
@@ -89,7 +89,7 @@ export type SubscriptionState =
   | "Refunded"
   | "Unknown";
 
-/** Commerce Protocol `SubscriptionStatusSnapshot` (timestamps in epoch ms). */
+/** The Commerce Protocol `SubscriptionStatusSnapshot` fields the checkout server sends (timestamps in epoch ms); its optional `store` and `cancellationReason` are not among them. */
 export interface SubscriptionStatusSnapshot {
   productId: string;
   state: SubscriptionState;
@@ -101,14 +101,14 @@ export interface SubscriptionStatusSnapshot {
   updatedAt?: number;
 }
 
-/** Commerce Protocol `EntitlementsResult`, returned unchanged by the checkout server. */
+/** Commerce Protocol `EntitlementsResult`, as the checkout server answers it. */
 export interface EntitlementsResult {
   userId: string;
   productIds: string[];
   subscriptions: SubscriptionStatusSnapshot[];
 }
 
-/** The Client Protocol `ErrorCode` values this package produces, as the wire carries them. */
+/** The Client Protocol `ErrorCode` values this package carries, as the wire has them. The hosted-checkout client never throws `user-cancelled` (a left checkout is the attempt's `cancelled` status); it is listed because the Microsoft Store bridge can send it. */
 export const PURCHASE_ERROR_CODES = [
   "user-cancelled",
   "already-owned",

@@ -28,7 +28,7 @@ const RELEASES: ReleaseEntry[] = [
     date: "2026-12-15",
     pullRequests: [660, 664, 668, 669],
     tagline:
-      "Create and update a whole product catalog from one file. Verify accepts Stripe and Paddle hosted checkouts and Microsoft Store add-ons in alpha, through /v1 and the Commerce Protocol, and external checkouts work for web and desktop apps that have no store to report to. Also charts and tables for IAPKit inside Claude and ChatGPT, named entitlements, promotional grants, offerings and a USD revenue estimate, a dashboard fix for translated pages, and a security update for IAPKit's sign-in library.",
+      "Create and update a whole product catalog from one file. Verify accepts Stripe and Paddle hosted checkouts and Microsoft Store add-ons in alpha, through /v1 and the Commerce Protocol, and external checkouts work for web and desktop apps that have no app store to report to. Also charts and tables for IAPKit inside Claude and ChatGPT, named entitlements, promotional grants, offerings and a USD revenue estimate, a dashboard fix for translated pages, and a security update for IAPKit's sign-in library.",
     items: [
       {
         kind: "feature",

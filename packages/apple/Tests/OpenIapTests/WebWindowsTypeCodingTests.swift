@@ -85,6 +85,16 @@ final class WebWindowsTypeCodingTests: XCTestCase {
         }
     }
 
+    func testPurchaseInputReadsAnUntaggedOrUnknownTagAsIOS() throws {
+        let ios: [String: Any] = ["platform": "ios", "transactionId": "txn"]
+        for tag in ["Purchase", NSNull()] as [Any] {
+            let wire = purchase("PurchaseIOS", "apple", ios).merging(["__typename": tag]) { $1 }
+            guard case .purchaseIos = try OpenIapSerialization.purchaseInput(from: wire) else {
+                return XCTFail("Expected the iOS member for tag \(tag)")
+            }
+        }
+    }
+
     func testWebAndWindowsProductsSelectTheirUnionLeaf() throws {
         let web = product("ProductWeb", "web", "in-app", ["isConsumableWeb": true])
         guard case let .productWeb(webProduct) = try decode(Product.self, web) else { return XCTFail("Expected ProductWeb") }

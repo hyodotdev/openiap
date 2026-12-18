@@ -115,6 +115,9 @@ export type ConfirmOutcome =
 /** A checkout lasts at most a day and bank debits settle within days; a payment still unsettled a week after checkout is failed. */
 export const PROCESSING_LIMIT_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** Repeat requests against one open attempt: enough for retries, bounded so a caller cannot grow the ledger. */
+const LATER_KEYS_KEPT = 20;
+
 /** Where the ledger is kept. One server process owns it; several instances need a store with its own locking. */
 export interface LedgerStore {
   load(): Partial<LedgerState>;
@@ -202,6 +205,17 @@ export class Ledger {
     );
   }
 
+  /** The account's attempts a provider read can still settle: unfinished, not held by a dispute, and younger than the limit for an unsettled payment. */
+  unsettledAttempts(accountId: string, now = Date.now()): AttemptRecord[] {
+    return Object.values(this.#state.attempts).filter(
+      (attempt) =>
+        attempt.accountId === accountId &&
+        !TERMINAL_STATUSES.has(attempt.status) &&
+        this.#state.reversals[attempt.sessionId] !== "disputed" &&
+        now - attempt.createdAt <= PROCESSING_LIMIT_MS,
+    );
+  }
+
   grant(accountId: string, productId: string): Grant | undefined {
     return this.#state.grants[grantKey(accountId, productId)];
   }
@@ -264,13 +278,22 @@ export class Ledger {
     idempotencyKey: string | undefined,
   ): void {
     const later = attempt.laterIdempotencyKeys ?? [];
-    if (attempt.returnUrl === returnUrl && !idempotencyKey) return;
+    // A key the attempt already answers to adds nothing, and only the newest ones are kept.
+    const known =
+      !idempotencyKey ||
+      idempotencyKey === attempt.idempotencyKey ||
+      later.includes(idempotencyKey);
+    if (attempt.returnUrl === returnUrl && known) return;
     this.addAttempt({
       ...attempt,
       returnUrl,
-      ...(idempotencyKey
-        ? { laterIdempotencyKeys: [...later, idempotencyKey] }
-        : {}),
+      ...(known
+        ? {}
+        : {
+            laterIdempotencyKeys: [...later, idempotencyKey].slice(
+              -LATER_KEYS_KEPT,
+            ),
+          }),
     });
   }
 
@@ -356,6 +379,21 @@ export class Ledger {
       subscription.productId === attempt.productId &&
       this.#heldFor(evidence)
       ? subscription.subscriptionId
+      : null;
+  }
+
+  /** The subscription of a paid checkout that grants nothing: the ledger never adopts it, so nothing else would stop its billing. */
+  refusedSubscription(evidence: ProviderEvidence): string | null {
+    const attempt = this.#state.attempts[evidence.attemptId ?? ""];
+    const id = evidence.subscription?.subscriptionId;
+    return attempt &&
+      id &&
+      attempt.sessionId === evidence.sessionId &&
+      attempt.accountId === evidence.accountId &&
+      evidence.paymentStatus === "paid" &&
+      !this.#state.subscriptions[id] &&
+      refusalOf(attempt, evidence)
+      ? id
       : null;
   }
 

@@ -10,11 +10,12 @@ import {
   type DistributionChannel,
   type EntitlementsResult,
   type PurchaseAttempt,
+  type PurchaseAttemptStatus,
   type PurchaseWeb,
 } from "./types.ts";
 
 export interface HostedCheckoutClientOptions {
-  /** The server's origin: https, or http on a loopback host. */
+  /** The server's bare origin, with no path: https, or http on a loopback host. */
   serverUrl: string;
   /** The app's own session credentials, read for every request; the server names the account from them. */
   headers: () => Record<string, string> | Promise<Record<string, string>>;
@@ -93,13 +94,72 @@ export function isOpenableUrl(candidate: string): boolean {
   );
 }
 
-/** Throws unless `url` is openable, so a server cannot make the app open a file, a script, or a plain-http page. */
+/** The origin of an openable URL that is nothing but an origin; null for one with a path, a query, or a fragment. */
+export function bareOrigin(candidate: string): string | null {
+  if (!isOpenableUrl(candidate)) return null;
+  const { href, origin } = new URL(candidate);
+  // A path, a query or a fragment, even an empty one, shows in the parsed href.
+  return href === `${origin}/` ? origin : null;
+}
+
+/** The URL as the parser reads it, so an opener gets no stray whitespace, line break, or quote. Throws unless it is openable, so a server cannot make the app open a file, a script, or a plain-http page. */
 export function requireOpenableUrl(url: unknown): string {
-  if (typeof url === "string" && isOpenableUrl(url)) return url;
+  if (typeof url === "string" && isOpenableUrl(url)) return new URL(url).href;
   throw new PurchaseError(
     "service-error",
     "the server sent a page URL that is not https (or http on a loopback host); it was not opened",
   );
+}
+
+const ATTEMPT_STATUSES: ReadonlySet<string> = new Set([
+  "pending",
+  "processing",
+  "succeeded",
+  "cancelled",
+  "failed",
+] satisfies PurchaseAttemptStatus[]);
+
+function malformed(what: string): PurchaseError {
+  return new PurchaseError(
+    "service-error",
+    `the server sent a malformed ${what}`,
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+interface Catalog {
+  storeId: string;
+  products: CheckoutProduct[];
+  sandboxRenewal?: boolean;
+}
+
+/** Checks only what this client reads before it acts: the provider id and a list of products with ids. */
+function catalogOf(body: unknown): Catalog {
+  if (
+    !isRecord(body) ||
+    typeof body.storeId !== "string" ||
+    !Array.isArray(body.products) ||
+    !body.products.every(
+      (product) => isRecord(product) && typeof product.id === "string",
+    )
+  )
+    throw malformed("catalog");
+  return body as unknown as Catalog;
+}
+
+/** Checks only what this client reads before it acts: the id and a status it knows. */
+function attemptOf(body: unknown): PurchaseAttempt {
+  if (
+    !isRecord(body) ||
+    typeof body.id !== "string" ||
+    typeof body.status !== "string" ||
+    !ATTEMPT_STATUSES.has(body.status)
+  )
+    throw malformed("purchase attempt");
+  return body as unknown as PurchaseAttempt;
 }
 
 /** Settles as `work` does, or rejects once `signal` aborts, so a callback that never settles cannot hold a request. */
@@ -172,42 +232,41 @@ export class HostedCheckoutClient {
     };
   }
 
-  /** The server's catalog, narrowed to `request.skus` and `request.type` when given. */
+  /** The server's catalog of `request.type`, in-app products when unset as in the Client Protocol and everything for `all`, narrowed to `request.skus` when it names any. */
   async fetchProducts(
     request?: ProductRequest | null,
   ): Promise<CheckoutProduct[]> {
     const { products } = await this.#catalog();
     const skus = request?.skus?.length ? new Set(request.skus) : null;
-    const type = request?.type;
+    const type = request?.type ?? "in-app";
     return products.filter(
       (product) =>
         (!skus || skus.has(product.id)) &&
-        (!type || type === "all" || product.type === type),
+        (type === "all" || product.type === type),
     );
   }
 
-  #catalog(): Promise<{
-    storeId: string;
-    products: CheckoutProduct[];
-    sandboxRenewal?: boolean;
-  }> {
-    return this.#request("/v1/products");
+  async #catalog(): Promise<Catalog> {
+    return catalogOf(await this.#request<unknown>("/v1/products"));
   }
 
-  /** Creates a server-side attempt bound to this account, then opens its checkout. */
+  /**
+   * Creates a server-side attempt bound to this account, then opens its checkout.
+   * Unlike the Client Protocol operation of this name it resolves once checkout opens, with the attempt: the purchase
+   * comes from `getAvailablePurchases` after `waitForAttempt`, and a checkout the buyer left ends `cancelled`, not as a thrown error.
+   */
   async requestPurchase(
     productId: string,
     options: { returnUrl?: string; idempotencyKey?: string } = {},
   ): Promise<PurchaseAttempt> {
-    const attempt = await this.#request<PurchaseAttempt>(
-      "/v1/purchase-attempts",
-      {
+    const attempt = attemptOf(
+      await this.#request<unknown>("/v1/purchase-attempts", {
         method: "POST",
         body: JSON.stringify({ productId, returnUrl: options.returnUrl }),
         headers: options.idempotencyKey
           ? { "idempotency-key": options.idempotencyKey }
           : {},
-      },
+      }),
     );
     // An idempotent replay can return a finished attempt; only an open one has a checkout to show.
     if (attempt.status === "pending") {
@@ -216,21 +275,25 @@ export class HostedCheckoutClient {
     return attempt;
   }
 
-  getAttempt(
+  async getAttempt(
     attemptId: string,
     options: { signal?: AbortSignal } = {},
   ): Promise<PurchaseAttempt> {
-    return this.#request<PurchaseAttempt>(
-      `/v1/purchase-attempts/${encodeURIComponent(attemptId)}`,
-      { signal: options.signal },
+    return attemptOf(
+      await this.#request<unknown>(
+        `/v1/purchase-attempts/${encodeURIComponent(attemptId)}`,
+        { signal: options.signal },
+      ),
     );
   }
 
   /** Closes an unpaid checkout the buyer left; answers with the confirmed attempt instead if it was paid after all. */
-  cancelAttempt(attemptId: string): Promise<PurchaseAttempt> {
-    return this.#request<PurchaseAttempt>(
-      `/v1/purchase-attempts/${encodeURIComponent(attemptId)}/cancel`,
-      { method: "POST" },
+  async cancelAttempt(attemptId: string): Promise<PurchaseAttempt> {
+    return attemptOf(
+      await this.#request<unknown>(
+        `/v1/purchase-attempts/${encodeURIComponent(attemptId)}/cancel`,
+        { method: "POST" },
+      ),
     );
   }
 
@@ -377,11 +440,12 @@ export class HostedCheckoutClient {
     init: RequestInit = {},
     timeoutMs = REQUEST_TIMEOUT_MS,
   ): Promise<T> {
-    const { serverUrl } = this.#options;
-    if (!isOpenableUrl(serverUrl)) {
+    // A path would be dropped when the route is resolved, sending the session somewhere else on that host.
+    const serverUrl = bareOrigin(this.#options.serverUrl);
+    if (!serverUrl) {
       throw new PurchaseError(
         "developer-error",
-        "serverUrl must be https, or http on a loopback host: requests carry the session",
+        "serverUrl must be a bare https origin, or an http one on a loopback host, with no path: requests carry the session",
       );
     }
     const deadline = new AbortController();

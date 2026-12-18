@@ -1,4 +1,4 @@
-//! Microsoft Store adapter: same product / purchase / error shapes as the hosted-checkout adapter.
+//! Microsoft Store adapter: same product / purchase / error shapes as the Stripe and Paddle (hosted checkout) adapter in `packages/web`.
 
 pub mod mapping;
 

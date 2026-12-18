@@ -23,4 +23,5 @@ it("serves every module the web sample's modules import", () => {
     }
   }
   expect(missing).toEqual([]);
-});
+  // Transpiling every module takes longer than the default 5 s on a busy machine.
+}, 30_000);

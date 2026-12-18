@@ -40,8 +40,8 @@ export function devAccountHeaders(
 
 /** How each billing route reads on the example screens. */
 export const BILLING_ROUTE_LABEL: Record<BillingRoute, string> = {
-  store: "the platform's store",
-  direct: "the app's own checkout (no store on this channel)",
+  store: "the app store that distributes the app",
+  direct: "the app's own checkout (no app store on this channel)",
 };
 
 export interface ExampleFlow {
@@ -115,7 +115,7 @@ export const EXAMPLE_FLOWS: readonly ExampleFlow[] = [
   },
 ];
 
-/** Why a flow does not run, by billing route: the platform's store, or the app's own hosted checkout. */
+/** Why a flow does not run, by billing route. The only `store` route today is the Microsoft Store, so its reasons name it; `direct` is the app's own hosted checkout. */
 const UNSUPPORTED_REASON: Record<
   BillingRoute,
   Record<NonNullable<ExampleFlow["requires"]>, string>
@@ -131,11 +131,11 @@ const UNSUPPORTED_REASON: Record<
   direct: {
     subscription: "This adapter does not sell subscriptions.",
     offerCode:
-      "Hosted checkout has no store offer-code sheet; a provider coupon would be a server-side checkout option.",
+      "Hosted checkout has no app-store offer-code sheet; a payment provider's coupon would be a server-side checkout option.",
     alternativeBilling:
-      "Hosted checkout already is the payment path on this channel; there is no store billing to replace.",
+      "Hosted checkout already is the payment path on this channel; there is no app-store billing to replace.",
     appOwnership:
-      "A web page or a directly distributed app has no store license to verify.",
+      "A web page or a directly distributed app has no app-store license to verify.",
   },
 };
 

@@ -637,6 +637,23 @@ describe("hosted shop in the direct desktop build", () => {
     expect(closed()).toHaveLength(1);
   });
 
+  it("reports a confirmed payment whose purchase is no longer listed as settled, not as a server fault", async () => {
+    server({
+      "GET /v1/products": catalog,
+      "POST /v1/purchase-attempts": () => [201, ATTEMPT],
+      "GET /v1/purchase-attempts/pa_1": () => [
+        200,
+        { ...ATTEMPT, status: "succeeded" },
+      ],
+      // Finished or refunded since: the server lists nothing for the attempt.
+      "GET /v1/purchases": () => [200, []],
+    });
+    directShell("success");
+    await expect(
+      (await openShop("acct")).purchase(CERTIFIED, () => {}),
+    ).rejects.toMatchObject({ code: "item-not-owned" });
+  });
+
   it("reports a left checkout the server closed as cancelled", async () => {
     server({
       "GET /v1/products": catalog,

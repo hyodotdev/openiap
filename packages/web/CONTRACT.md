@@ -108,7 +108,12 @@ body. A browser cannot send that type from a cross-site form, so a server whose
 
 Every request carries the app's session, so the client raises
 `developer-error` without sending anything when `serverUrl` is not `https`, or
-`http` on `localhost`, `127.0.0.1`, or `[::1]`, and it refuses a redirect.
+`http` on `localhost`, `127.0.0.1`, or `[::1]`, or when it has a path, a query,
+or a fragment, and it refuses a redirect. It raises `service-error` when the
+catalog or a purchase attempt is not the shape below.
+
+`fetchProducts` returns in-app products when `type` is unset, as the Client
+Protocol operation does; `type: "all"` returns the whole catalog.
 
 The client raises `network-error` itself when the server does not answer within
 3 minutes (12 for `renew-now`). The server may still have done the work, so ask
@@ -142,16 +147,23 @@ two query parameters added: `attempt`, the attempt's id, and `result`, which is
 `change`, `auto-renew`, `manage`, and `renew-now` act on the account's
 subscription that has not ended, so an account can turn off renewal for one
 that is past due. `GET /v1/subscriptions` lists only the ones that entitle now.
+`change` answers `409` with `purchase-error` while the subscription is past
+due, and `502` when the provider could not charge an upgrade; the plan is then
+unchanged.
 
 A subscription whose renewal payment failed while the provider still retries
 it (`past_due`) is in a grace period: it stays `isActive: true` until the
 period it already moved to ends, and `GET /v1/entitlements` reports its
 `state` as `InGracePeriod`. Once the retries are over (`unpaid`) it is
 `InBillingRetry`; `paused` is `Paused` and `incomplete` is `Unknown`. These
-three do not entitle.
+three do not entitle, so they leave `GET /v1/subscriptions` and
+`GET /v1/entitlements`; the state is named in the message that refuses a
+second subscription or a plan change.
 
 `POST /v1/purchases/:id/finish` is idempotent: finishing a purchase again
-answers `200` with `isFinishedWeb: true`. A consumable stays in
+answers `200` with `isFinishedWeb: true`. A purchase whose payment was
+refunded or is in dispute before it was finished answers `404` with
+`item-not-owned`. A consumable stays in
 `GET /v1/purchases` until it is finished, so a client that stopped between the
 grant and the finish finds it there and finishes it.
 
@@ -179,7 +191,11 @@ grant and the finish finds it there and finishes it.
   Asking for another plan, or after the price changed, closes the open
   checkout first and answers `purchase-in-progress` if it cannot be closed.
 - The payment is checked against the price the attempt was created with, so a
-  catalog change does not strand a checkout that is already open.
+  price change does not strand a checkout that is already open. Removing the
+  product itself does: a payment for it grants nothing.
+- `GET /v1/purchases`, `GET /v1/subscriptions`, and `GET /v1/entitlements`
+  first re-read the account's open checkouts of the last seven days, so a
+  payment made after the client stopped polling is restored without a webhook.
 - A refund or a dispute takes the purchase back: it leaves
   `GET /v1/purchases` and `GET /v1/entitlements`, and a refunded non-consumable
   can be bought again. A payment refunded before the server confirmed it is
@@ -188,7 +204,9 @@ grant and the finish finds it there and finishes it.
 - A payment the server refuses to grant (an amount, currency, or subscription
   that does not match the attempt, or a non-consumable the account owns by
   then) ends the attempt `failed`; the server logs `REFUND NEEDED` with the
-  session, since the provider still holds the money.
+  session, since the provider still holds the money, and to `console.error`
+  when it was given no `log`. A subscription such a checkout started is
+  cancelled at the provider first.
 - An attempt whose payment has not settled seven days after it was created ends
   `failed`.
 

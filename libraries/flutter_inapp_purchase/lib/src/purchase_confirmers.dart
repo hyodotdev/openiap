@@ -204,7 +204,7 @@ VerifyPurchaseWithProviderProps toIapkitVerificationProps(
       message: 'IAPKit cannot verify store ${purchase.store.value}',
     );
   }
-  // This SDK has no transport for web and Windows store evidence.
+  // This SDK has no transport for Stripe, Paddle, or Microsoft Store evidence.
   if (store == IapStore.Stripe ||
       store == IapStore.Paddle ||
       store == IapStore.Microsoft) {

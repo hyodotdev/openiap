@@ -93,10 +93,11 @@ Registration is optional. `specs/client/src/store-registry.json` owns ids,
 aliases, tiers, maintainers, repositories, coordinates, and latest conformance
 reports. `experimental` entries have at least one platform binding without a
 passing report; `community` entries carry a passing report for every platform
-binding; `official` entries live in this monorepo. Windows and web bindings
-have no conformance profile yet, so `microsoft`, `stripe`, and `paddle`
-register an id and a monorepo package path only and stay `experimental`, and
-the capability matrix lists the three stores in `UNPROFILED_STORES`.
+binding; `official` entries live in this monorepo. The Microsoft Store
+(`windows`) and hosted-checkout (Stripe and Paddle, `web`) bindings have no
+conformance profile yet, so `microsoft`, `stripe`, and `paddle` register an id
+and a monorepo package path only and stay `experimental`, and the capability
+matrix lists the three stores in `UNPROFILED_STORES`.
 Provider conformance suites
 (`packages/conformance`: Kotlin `ProviderConformanceSuite`, Swift
 `ProviderConformanceSuite`) assert the provider profile behaviors while the JS

@@ -1,4 +1,5 @@
 import type {
+  IapkitProductClientPayload,
   IapkitPurchaseState,
   RequestVerifyPurchaseWithIapkitProps,
   RequestVerifyPurchaseWithIapkitResult,
@@ -6,7 +7,7 @@ import type {
   VerifyPurchaseWithProviderResult,
 } from "@hyodotdev/openiap-client-protocol";
 
-import { isOpenableUrl } from "./hosted-checkout-client.ts";
+import { bareOrigin } from "./hosted-checkout-client.ts";
 import { PurchaseError } from "./types.ts";
 
 const DEFAULT_IAPKIT_ORIGIN = "https://kit.openiap.dev";
@@ -54,12 +55,21 @@ export async function verifyPurchaseWithProvider(
     options.fetch,
   );
   if (!response.ok) {
-    throw new PurchaseError(
-      "purchase-verification-failed",
+    throw iapkitFailure(
+      response.status,
       iapkitError(parsed).message ?? `HTTP ${response.status}`,
     );
   }
   return { provider: "iapkit", iapkit: readResult(parsed, store) };
+}
+
+/** An IAPKit refusal by cause: a missing or refused key is the developer's to fix, a rate limit or an outage can be retried, and anything else is IAPKit's answer about the purchase. */
+export function iapkitFailure(status: number, message: string): PurchaseError {
+  if (status === 401 || status === 403)
+    return new PurchaseError("developer-error", message);
+  if (status === 429 || status >= 500)
+    return new PurchaseError("service-error", message);
+  return new PurchaseError("purchase-verification-failed", message);
 }
 
 /** One request to IAPKit, its body included; `network-error` when it fails or does not end in time. A body that is not JSON is null. */
@@ -147,12 +157,8 @@ function requestBody(
 
 /** The IAPKit origin, hosted when unset; a base URL must be a bare HTTPS origin, or HTTP on a loopback host, since requests carry the key and the evidence. */
 export function iapkitOrigin(baseUrl: string | null | undefined): string {
-  const given = baseUrl?.trim() || DEFAULT_IAPKIT_ORIGIN;
-  if (isOpenableUrl(given)) {
-    const { href, origin } = new URL(given);
-    // A path, a query or a fragment, even an empty one, shows in the parsed href.
-    if (href === `${origin}/`) return origin;
-  }
+  const origin = bareOrigin(baseUrl?.trim() || DEFAULT_IAPKIT_ORIGIN);
+  if (origin) return origin;
   throw new PurchaseError(
     "developer-error",
     "IAPKit baseUrl must be an HTTPS origin, or an HTTP one on a loopback host",
@@ -195,7 +201,15 @@ function readResult(
       typeof body.environment === "string" && body.environment
         ? body.environment
         : null,
+    // Sent only when the request asked for it and the product has one.
+    ...(isClientPayload(body.clientPayload)
+      ? { clientPayload: body.clientPayload }
+      : {}),
   };
+}
+
+function isClientPayload(value: unknown): value is IapkitProductClientPayload {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** IAPKit's error from `{ errors: [{ code, message }] }`, `{ code, message }` or `{ error }`; empty when it sent none. */

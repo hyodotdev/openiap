@@ -712,11 +712,13 @@ export interface GetBillingChoiceInfoParamsAndroid {
 export type IapEvent = 'purchase-updated' | 'purchase-error' | 'promoted-product-ios' | 'user-choice-billing-android' | 'developer-provided-billing-android' | 'subscription-billing-issue';
 
 /**
- * The purchase API family that produced a value.
+ * The purchase API family that produced a value, not the device's operating
+ * system. Who charged the buyer is the `store`.
  * IOS covers every Apple platform and Android every Android store. Web is the
- * app's own hosted checkout, used where the platform or channel has no store
- * billing: the web, Linux, and directly distributed desktop apps. Windows is the
- * Microsoft Store, for a Windows app the Store distributes.
+ * app's own hosted checkout with a payment provider such as Stripe or Paddle,
+ * used where no app store bills: a browser, Linux, and directly distributed
+ * desktop apps, Windows included. Windows is the Microsoft Store, for a Windows
+ * app the Store distributes.
  * Web and Windows are available in Client Protocol 2.0.0.
  */
 export type IapPlatform = 'ios' | 'android' | 'web' | 'windows';

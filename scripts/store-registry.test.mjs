@@ -5,6 +5,8 @@ import test from "node:test";
 import {
   STORE_ID_PATTERN,
   maintenanceStatus,
+  reservedProviderIds,
+  storeIdsOutside,
   validateProviderReport,
   validateStoreRegistry,
 } from "../specs/client/store-registry.mjs";
@@ -80,6 +82,63 @@ test("a Windows or web entry registers an id and a monorepo package, nothing els
       assert.throws(() => validateStoreRegistry(data), /Invalid unprofiled/);
     }
 });
+test("the stores of other platforms and the reserved provider ids come from the registry", () => {
+  const data = registry();
+  assert.deepEqual(storeIdsOutside(data, "android"), [
+    "apple",
+    "microsoft",
+    "stripe",
+    "paddle",
+  ]);
+  assert.deepEqual(storeIdsOutside(data, "ios"), [
+    "play",
+    "horizon",
+    "amazon",
+    "microsoft",
+    "stripe",
+    "paddle",
+  ]);
+  // google is Play's Commerce key, so no provider may register it as an id.
+  assert.deepEqual(reservedProviderIds(data, "android"), [
+    "auto",
+    "none",
+    "unknown",
+    "google",
+    "apple",
+    "microsoft",
+    "stripe",
+    "paddle",
+    "ios",
+    "android",
+    "windows",
+    "web",
+  ]);
+  data.stores.push(community());
+  assert.ok(!storeIdsOutside(data, "android").includes("community_fixture"));
+  assert.ok(storeIdsOutside(data, "ios").includes("community_fixture"));
+});
+test("a store id is never a platform name, and the first-party web and Windows stores stay registered", () => {
+  for (const platform of ["ios", "android", "windows", "web"]) {
+    const data = registry();
+    data.stores.push({ ...community(), id: platform });
+    assert.throws(() => validateStoreRegistry(data), /platform name/);
+  }
+  for (const id of ["microsoft", "stripe", "paddle"]) {
+    const data = registry();
+    data.stores = data.stores.filter((store) => store.id !== id);
+    assert.throws(
+      () => validateStoreRegistry(data),
+      /Missing first-party store/,
+    );
+  }
+  // A Windows store cannot claim the web package, whatever its repository says.
+  const data = registry();
+  const microsoft = data.stores.find((store) => store.id === "microsoft");
+  microsoft.coordinates.path = "packages/web";
+  microsoft.repo =
+    "https://github.com/hyodotdev/openiap/tree/main/packages/web";
+  assert.throws(() => validateStoreRegistry(data), /Invalid unprofiled/);
+});
 test("only official Play maps to a different Commerce store key", () => {
   const data = registry();
   data.stores.push({ ...community(), commerceStore: "google" });
@@ -132,8 +191,16 @@ test("registry ids equal the Commerce Protocol store key, except play", () => {
       "utf8",
     ),
   );
+  // Commerce names the first-party stores; an independent provider of any tier has no key there.
+  data.stores.push({
+    ...community(),
+    tier: "experimental",
+    latestReport: null,
+  });
   const commerceKeys = data.stores
-    .filter((store) => store.tier !== "community")
+    .filter((store) =>
+      store.repo.startsWith("https://github.com/hyodotdev/openiap/"),
+    )
     .map((store) => store.commerceStore ?? store.id)
     .sort();
   assert.deepEqual(commerceKeys, Object.keys(facts.stores).sort());

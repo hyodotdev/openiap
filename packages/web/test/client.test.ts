@@ -280,13 +280,28 @@ describe("hosted checkout client against the sample server", () => {
     expect(ids(await client.fetchProducts({ skus: [PRODUCT.id] }))).toEqual([
       PRODUCT.id,
     ]);
-    expect(ids(await client.fetchProducts({ skus: [], type: "subs" }))).toEqual(
+    // An unset type is the protocol's default, in-app: a subscription's sku then finds nothing.
+    expect(await client.fetchProducts({ skus: [MONTHLY.id] })).toEqual([]);
+    expect(
+      ids(await client.fetchProducts({ skus: [MONTHLY.id], type: "subs" })),
+    ).toEqual([MONTHLY.id]);
+    expect(
+      ids(await client.fetchProducts({ skus: [MONTHLY.id], type: "all" })),
+    ).toEqual([MONTHLY.id]);
+    const subscriptions = ids(
+      await client.fetchProducts({ skus: [], type: "subs" }),
+    );
+    expect(subscriptions).toEqual(
       expect.arrayContaining([MONTHLY.id, YEARLY.id]),
     );
+    expect(subscriptions).not.toContain(PRODUCT.id);
+    // No skus lists the server's catalog of that type.
+    const inApp = ids(await client.fetchProducts());
+    expect(inApp).toContain(PRODUCT.id);
+    expect(inApp).not.toContain(MONTHLY.id);
     expect(
-      ids(await client.fetchProducts({ skus: [], type: "subs" })),
-    ).not.toContain(PRODUCT.id);
-    expect((await client.fetchProducts()).length).toBeGreaterThan(2);
+      ids(await client.fetchProducts({ skus: [], type: "all" })).sort(),
+    ).toEqual([...inApp, ...subscriptions].sort());
 
     expect(await client.hasActiveSubscriptions()).toBe(false);
     const attempt = await client.requestPurchase(MONTHLY.id);

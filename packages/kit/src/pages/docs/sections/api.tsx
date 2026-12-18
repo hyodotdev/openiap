@@ -924,15 +924,15 @@ POST /v1/webhooks/stripe/{integrationId}         Stripe's signed events; no API 
         <code>503 SERVICE_BUSY</code>.
       </p>
       <p>
-        A web or desktop app with no store to report to leaves out{" "}
-        <code>reporting</code> and sends the Stripe <code>integrationId</code>{" "}
-        instead. IAPKit verifies, grants, and refunds the checkout the same way,
-        sends no store report, and returns{" "}
-        <code>reportingStatus: &quot;not_required&quot;</code>. Such a project
-        needs no reporting profile or app ID. When IAPKit cannot verify a later
-        invoice, refund or dispute of such a checkout, the read lists its Stripe
-        ID in <code>unverified</code>, and <code>paymentStatus</code> and{" "}
-        <code>entitlement</code> may miss it; fix the cause, such as a key
+        Experimental: a web, Linux, or directly distributed desktop app has no
+        app store to report to. It leaves out <code>reporting</code> and sends
+        the Stripe <code>integrationId</code> instead. IAPKit verifies, grants,
+        and refunds the checkout the same way, sends no store report, and
+        returns <code>reportingStatus: &quot;not_required&quot;</code>. Such a
+        project needs no reporting profile or app ID. When IAPKit cannot verify
+        a later invoice, refund or dispute of such a checkout, the read lists
+        its Stripe ID in <code>unverified</code>, and <code>paymentStatus</code>{" "}
+        and <code>entitlement</code> may miss it; fix the cause, such as a key
         permission, and call <code>verify</code> to retry.
       </p>
 

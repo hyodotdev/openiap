@@ -75,5 +75,10 @@ try {
   $env:PORT = $savedPort
   $env:PUBLIC_URL = $savedPublicUrl
   foreach ($process in $started | Where-Object { -not $_.HasExited }) { & taskkill.exe /PID $process.Id /T /F | Out-Null }
+  # stripe listen prints its webhook signing secret with "Ready!"; the log keeps the line without it.
+  foreach ($log in Get-ChildItem "$logs\stripe*.log" -ErrorAction SilentlyContinue) {
+    try { [IO.File]::WriteAllText($log.FullName, ([IO.File]::ReadAllText($log.FullName) -replace 'whsec_\w+', 'whsec_***')) }
+    catch { Write-Warning "$($log.Name) may still hold the webhook signing secret; delete it." }
+  }
   Write-Host 'Stopped stripe listen and the sample server.'
 }

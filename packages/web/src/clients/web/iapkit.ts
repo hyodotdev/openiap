@@ -2,6 +2,7 @@ import type { RequestVerifyPurchaseWithIapkitProps } from "@hyodotdev/openiap-cl
 
 import {
   iapkitError,
+  iapkitFailure,
   iapkitOrigin,
   postToIapkit,
   publishableKey,
@@ -164,8 +165,8 @@ export async function microsoftServiceTickets(
   );
   if (!response.ok) {
     const { code, message = `HTTP ${response.status}` } = iapkitError(body);
-    throw new PurchaseError(
-      "purchase-verification-failed",
+    throw iapkitFailure(
+      response.status,
       `IAPKit issued no Microsoft Store service tickets: ${code ? `${code}: ${message}` : message}`,
     );
   }

@@ -63,6 +63,11 @@ class OpenIapProviderTest {
             Triple("microsoft", "3.6.2", "3.6.2"),
             Triple("stripe", "3.6.2", "3.6.2"),
             Triple("paddle", "3.6.2", "3.6.2"),
+            // A platform name is never a store id.
+            Triple("ios", "3.6.2", "3.6.2"),
+            Triple("android", "3.6.2", "3.6.2"),
+            Triple("windows", "3.6.2", "3.6.2"),
+            Triple("web", "3.6.2", "3.6.2"),
             Triple("Bad Store", "3.6.2", "3.6.2"),
             Triple("fake", "4.0.0", "3.6.2"),
             Triple("fake", "3.7.0", "3.6.2"),

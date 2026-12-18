@@ -774,13 +774,14 @@ if (
           <li>
             It covers the App Store, Google Play, Amazon Appstore (Fire OS and
             Vega OS, through the <code>iapkit.amazon</code> payload), Meta
-            Horizon, web purchases paid in a Stripe or Paddle hosted checkout (
-            <code>iapkit.stripe</code>, <code>iapkit.paddle</code>), and the
-            Microsoft Store (<code>iapkit.microsoft</code>: the add-on&apos;s{' '}
-            <code>productId</code> and 12-character <code>storeProductId</code>,
-            a <code>collectionsKey</code>, and a <code>purchaseKey</code> for a
-            subscription). Stripe, Paddle, and Microsoft Store purchases need
-            the store&apos;s credentials in the IAPKit deployment; see the{' '}
+            Horizon, and, in alpha, purchases paid in a Stripe or Paddle hosted
+            checkout (<code>iapkit.stripe</code>, <code>iapkit.paddle</code>),
+            and the Microsoft Store (<code>iapkit.microsoft</code>: the
+            add-on&apos;s <code>productId</code> and 12-character{' '}
+            <code>storeProductId</code>, a <code>collectionsKey</code>, and a{' '}
+            <code>purchaseKey</code> for a subscription). Stripe, Paddle, and
+            Microsoft Store purchases need the store&apos;s credentials in the
+            IAPKit deployment; see the{' '}
             <a
               href="https://kit.openiap.dev/docs/api"
               target="_blank"
@@ -796,8 +797,9 @@ if (
             <code>FeatureNotSupported</code>. A direct{' '}
             <code>verifyPurchaseWithProvider</code> call with those payloads is
             not supported on mobile and framework SDKs and fails; the error code
-            depends on the SDK and platform. Verify web and Windows purchases
-            with <code>verifyPurchaseWithProvider</code> from{' '}
+            depends on the SDK and platform. Verify Stripe, Paddle, and
+            Microsoft Store purchases with{' '}
+            <code>verifyPurchaseWithProvider</code> from{' '}
             <code>@hyodotdev/openiap-web</code> or from your server; the{' '}
             <Link to="/docs/guides/web-desktop#verify-with-iapkit">
               Web and desktop guide

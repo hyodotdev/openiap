@@ -236,7 +236,7 @@ export function toIapkitVerificationProps<P extends PurchaseFlowPurchase>(
         provider: "iapkit",
         iapkit: { ...base, horizon: { sku: purchase.productId } },
       };
-    // This SDK has no transport for web and Windows store evidence.
+    // This SDK has no transport for Stripe, Paddle, or Microsoft Store evidence.
     case "stripe":
     case "paddle":
     case "microsoft":

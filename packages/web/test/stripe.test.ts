@@ -440,6 +440,8 @@ describe("StripeCheckoutProvider", () => {
       "items[0][id]": "si_1",
       "items[0][price_data][recurring][interval]": "year",
       proration_behavior: "always_invoice",
+      // A declined proration charge must refuse the switch, not leave it applied and unpaid.
+      payment_behavior: "error_if_incomplete",
     });
 
     const downgrade: Call[] = [];

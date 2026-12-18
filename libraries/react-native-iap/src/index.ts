@@ -2199,6 +2199,18 @@ export const verifyPurchase: MutationField<'verifyPurchase'> = async (
 export const verifyPurchaseWithProvider: MutationField<
   'verifyPurchaseWithProvider'
 > = async (options) => {
+  // The native bridge carries no such payload and would verify the request without it.
+  if (
+    options.iapkit?.stripe ||
+    options.iapkit?.paddle ||
+    options.iapkit?.microsoft
+  ) {
+    throw createPurchaseError({
+      code: ErrorCode.FeatureNotSupported,
+      message:
+        'This SDK cannot verify Stripe, Paddle or Microsoft Store purchases',
+    });
+  }
   try {
     const result = await IAP.instance.verifyPurchaseWithProvider({
       provider: options.provider,

@@ -4,9 +4,19 @@ This private, unpublished package holds a Linux example app. It wraps the web
 sample from [`packages/web`](../web) in a Tauri window, the way an app like
 Martie ships its web build to Linux, and sells through hosted checkout in the
 default browser. The page is the same one the browser gets; it is wrapped in a
-WebView only so the example can reuse that page and its server. Linux has no
-app store adapter here. To sell in your own app, read the
+WebView only so the example can reuse that page and its server. OpenIAP has
+no Linux store adapter, so every build is directly distributed and sells
+through hosted checkout (Stripe or Paddle). To sell in your own app, read the
 [Web and desktop guide](https://openiap.dev/docs/guides/web-desktop#desktop).
+
+Three separate things are named here:
+
+- **Store**, who charges the buyer: `stripe` or `paddle`, behind hosted
+  checkout.
+- **Platform**, which purchase API the app calls: `web`, hosted checkout.
+  It names the API, not the operating system, so a Linux app reports `web`.
+- **Distribution**, how the build reaches the user: directly (a download or a
+  package), since there is no store adapter.
 
 | Path                                | What it is                                                                          |
 | ----------------------------------- | ----------------------------------------------------------------------------------- |
@@ -18,9 +28,9 @@ app store adapter here. To sell in your own app, read the
 Experimental. Ran on 2026-12-17 for this version, except Paddle's scheduled
 downgrade, closed checkout, and customer portal, which ran on 2026-12-15:
 
-| Channel             | Status                            | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| ------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Example app, direct | Ran (Stripe and Paddle sandboxes) | Ubuntu 24.04 under WSLg (WebKitGTK 2.52): `tauri-driver` pressed Purchase on the non-consumable, the app opened Stripe checkout with `xdg-open`, the 4242 payment returned to the app's loopback and the page showed it verified and finished, and a restarted app re-read it; a consumable was bought, finished, and stayed for sale; then the app subscribed to the monthly plan, upgraded to the yearly one, scheduled a downgrade, and renewed onto it in the window. Against Paddle the same steps passed up to the scheduled downgrade, closing the checkout cancelled the attempt, and Manage Subscriptions opened the customer portal. Run by hand, not in CI |
+| App and distribution                 | Status                            | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------ | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Example app, direct (Stripe, Paddle) | Ran (Stripe and Paddle sandboxes) | Ubuntu 24.04 under WSLg (WebKitGTK 2.52): `tauri-driver` pressed Purchase on the non-consumable, the app opened Stripe checkout with `xdg-open`, the 4242 payment returned to the app's loopback and the page showed it verified and finished, and a restarted app re-read it; a consumable was bought, finished, and stayed for sale; then the app subscribed to the monthly plan, upgraded to the yearly one, scheduled a downgrade, and renewed onto it in the window. Against Paddle the same steps passed up to the scheduled downgrade, closing the checkout cancelled the attempt, and Manage Subscriptions opened the customer portal. Run by hand, not in CI |
 
 ## The example app
 
@@ -51,8 +61,10 @@ The bridge is open to the loaded page only:
   instead of opening it.
 - `checkout_return_url` returns
   `http://127.0.0.1:<port>/return/<token>`, where `<token>` is 128 random bits
-  (hex) drawn at startup; the listener answers any other path with 404 and
-  keeps waiting. `close_checkout_return` takes that URL and closes its
+  (hex) drawn for that checkout, so an earlier checkout's URL cannot end a
+  later one; the listener answers any other path with 404 and keeps waiting
+  for up to 30 minutes, also when the purchase settles before the browser
+  returns. `close_checkout_return` takes that URL and closes its
   listener when checkout fails to start or its status cannot be read.
 
 - `iapkit_config` returns `OPENIAP_IAPKIT_API_KEY` and
@@ -72,7 +84,9 @@ Node 22.18+, `curl`, the [Stripe CLI](https://docs.stripe.com/stripe-cli), and
 The script uses the `PORT` in that file (default 8787) and stops with an error
 when the port is in use. It runs `stripe listen` for the project
 `STRIPE_PROJECT_NAME` (default `openiap-poc`) and stops when that is not ready
-within 30 seconds.
+within 30 seconds. While it runs, the `stripe listen` log in
+`Example/target/logs` (gitignored) holds the CLI's sandbox webhook signing
+secret; the script masks it when it stops.
 
 Run `bun install` at the repository root once: the sample server it starts
 imports `typescript`.

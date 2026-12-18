@@ -81,6 +81,9 @@ export const STORE_ALIASES = {
   "none": "none",
 };
 
+// Stores that bill on another platform, so never an Android store id.
+export const OTHER_PLATFORM_STORE_IDS = ["apple", "microsoft", "stripe", "paddle"];
+
 /**
  * Reports the store gradle.properties pins (openiapStore or a store flag) and
  * a leftover platform strategy in app/build.gradle that disagrees with it.
@@ -105,7 +108,7 @@ export function androidStoreChecks(root, framework) {
   const providerEntry = properties?.get("openiapProvider");
   const provider = providerEntry?.value.trim() ?? "";
   const validCommunityId = /^[a-z][a-z0-9_]*$/.test(storeValue) &&
-    !["apple", "unknown", "microsoft", "stripe", "paddle"].includes(storeValue);
+    ![...OTHER_PLATFORM_STORE_IDS, "unknown"].includes(storeValue);
   // Recognize the id first so a missing provider reports its own fix.
   const explicit = storeValue === "" ? null : Object.hasOwn(STORE_ALIASES, storeValue)
     ? STORE_ALIASES[storeValue] : validCommunityId ? storeValue : "unknown";

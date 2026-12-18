@@ -29,7 +29,7 @@ mod sample {
         ("Purchase", None),
         (
             "Subscription Flow",
-            Some("subscriptions are out of scope for this adapter"),
+            Some("the Store gives an app no API to change or cancel a plan; buy a subscription add-on through Purchase"),
         ),
         ("Available Purchases", None),
         (
@@ -75,7 +75,9 @@ mod sample {
         let (title, unsupported) = MENU[index];
         report(format!("== {title}"));
         if let Some(reason) = unsupported {
-            report(format!("  unsupported on microsoft-store: {reason}"));
+            report(format!(
+                "  unsupported by the Microsoft Store adapter: {reason}"
+            ));
             return;
         }
         let store = match MicrosoftStore::new(window) {

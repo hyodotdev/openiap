@@ -687,10 +687,10 @@ export const apiData: ApiItem[] = [
   },
   {
     id: 'web-desktop-page',
-    title: 'Web and Desktop',
+    title: 'Web and Desktop (experimental)',
     category: 'Guides',
     description:
-      'Sell on the web and in Windows and Linux apps with hosted checkout (Stripe, Paddle) or the Microsoft Store',
+      'Experimental: sell on the web and in Windows and Linux apps with hosted checkout (Stripe, Paddle) or the Microsoft Store',
     path: '/docs/guides/web-desktop',
   },
   {
@@ -698,15 +698,15 @@ export const apiData: ApiItem[] = [
     title: 'Microsoft Store',
     category: 'Guides',
     description:
-      'Sell add-ons in a Windows app: Partner Center setup, purchases, fulfillment, and errors',
+      'Experimental: sell add-ons in a Windows app: Partner Center setup, purchases, fulfillment, and errors',
     path: '/docs/guides/web-desktop/microsoft-store',
   },
   {
     id: 'web-desktop-reference-page',
-    title: 'Web and Desktop Reference',
+    title: 'Hosted Checkout Reference',
     category: 'Guides',
     description:
-      'HostedCheckoutClient and CheckoutServer options, calls, statuses, errors, and webhook events',
+      'Alpha: HostedCheckoutClient and CheckoutServer options, calls, statuses, errors, and webhook events',
     path: '/docs/guides/web-desktop/reference',
   },
   {

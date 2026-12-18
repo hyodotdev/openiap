@@ -28,7 +28,7 @@ const CLIENT_OPTIONS: Option[] = [
     name: 'serverUrl',
     required: true,
     description:
-      'The checkout server’s origin: https, or http on localhost, 127.0.0.1, or [::1].',
+      'The checkout server’s origin with no path, query, or fragment: https, or http on localhost, 127.0.0.1, or [::1].',
   },
   {
     name: 'headers',
@@ -41,8 +41,9 @@ const CLIENT_OPTIONS: Option[] = [
     required: true,
     description: (
       <>
-        <code>web</code> or <code>desktop-direct</code>. It describes the app in{' '}
-        <code>client.descriptor</code> and changes no request.
+        <code>web</code> or <code>desktop-direct</code>: how the app is
+        distributed, not its operating system or its store. It describes the app
+        in <code>client.descriptor</code> and changes no request.
       </>
     ),
   },
@@ -79,7 +80,8 @@ const METHODS: Method[] = [
   },
   {
     call: 'fetchProducts({ skus, type })',
-    answers: 'The catalog, narrowed by product id and type when given',
+    answers:
+      'The catalog of one type, narrowed by product id when given: in-app products when type is unset, as in the Client Protocol, and everything for all',
     openiap: (
       <Link to="/docs/apis/fetch-products">
         <code>fetchProducts</code>
@@ -607,12 +609,12 @@ export default function WebDesktopReference() {
   return (
     <div className="doc-page">
       <SEO
-        title="Web and desktop reference"
-        description="Options, methods, statuses, error codes, and webhook events of the OpenIAP hosted-checkout client and server for web, Windows, and Linux apps."
+        title="Hosted checkout reference"
+        description="Experimental: options, methods, statuses, error codes, and webhook events of the OpenIAP hosted-checkout client and server for web, Windows, and Linux apps."
         path="/docs/guides/web-desktop/reference"
         keywords="HostedCheckoutClient, CheckoutServer, StripeCheckoutProvider, PaddleCheckoutProvider, waitForAttempt, hosted checkout errors, Stripe webhook events, Paddle webhook events"
       />
-      <h1>Web and desktop reference</h1>
+      <h1>Hosted checkout reference</h1>
       <p>
         Look up the options, calls, and codes of{' '}
         <code>@hyodotdev/openiap-web</code> here. To build a purchase step by

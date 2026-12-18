@@ -248,6 +248,8 @@ describe("resumeReturned", () => {
   it.each([
     ["purchase-error", true],
     ["developer-error", true],
+    // A succeeded attempt whose purchase was finished or refunded since: a stale return must not be picked up again.
+    ["item-not-owned", true],
     ["network-error", false],
     ["service-error", false],
   ] as const)("after a %s", async (code, settles) => {

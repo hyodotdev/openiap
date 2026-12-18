@@ -129,7 +129,7 @@ internal fun iapkitVerificationProps(purchase: Purchase, options: IapkitConfirma
             baseUrl = baseUrl,
             horizon = RequestVerifyPurchaseWithIapkitHorizonProps(sku = purchase.productId),
         )
-        // This SDK has no transport for web and Windows store evidence.
+        // This SDK has no transport for Stripe, Paddle, or Microsoft Store evidence.
         IapStore.Stripe, IapStore.Paddle, IapStore.Microsoft -> throw PurchaseException(
             PurchaseError(
                 code = ErrorCode.FeatureNotSupported,

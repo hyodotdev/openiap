@@ -6,7 +6,7 @@
 // First match wins:
 //   1. explicit  openiapStore=<store> (-P, ORG_GRADLE_PROJECT_openiapStore, gradle.properties),
 //                or fireOsEnabled=true. The legacy horizonEnabled and openiapPlatform=none
-//                still pin until the next major release.
+//                still pin through openiap-google 5.x and are removed in 6.0.
 //   2. variant   a requested task names a store flavor (assembleHorizonRelease).
 //   3. device    debug builds only: the Quest or Fire device that ANDROID_SERIAL
 //                names, or the only one connected.
@@ -33,6 +33,9 @@ ext.openIapStoreAliases = [
   'none': 'none',
 ]
 
+// Stores that bill on another platform, so never an Android store id.
+ext.openIapOtherPlatformStores = ['apple', 'microsoft', 'stripe', 'paddle']
+
 ext.openIapNormalizeStore = { Object value, String label ->
   def key = value?.toString()?.trim()?.toLowerCase(Locale.ROOT)
   if (!key) {
@@ -40,7 +43,7 @@ ext.openIapNormalizeStore = { Object value, String label ->
   }
   def store = openIapStoreAliases[key]
   if (store != null) return store
-  if (key ==~ /[a-z][a-z0-9_]*/ && !(key in ['apple', 'unknown', 'microsoft', 'stripe', 'paddle']) && project.findProperty('openiapProvider')) return key
+  if (key ==~ /[a-z][a-z0-9_]*/ && !(key in openIapOtherPlatformStores) && key != 'unknown' && project.findProperty('openiapProvider')) return key
   throw new GradleException("${label}: unknown openiapStore '${value}'; use play, horizon, amazon, auto, or none where the library allows it, or supply openiapProvider for a lowercase community store id")
 }
 

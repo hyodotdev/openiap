@@ -3767,6 +3767,27 @@ describe('Public API (src/index.ts)', () => {
       mockIap.verifyPurchaseWithProvider = jest.fn();
     });
 
+    it.each([
+      ['stripe', {checkoutSessionId: 'cs_test_1'}],
+      ['paddle', {transactionId: 'txn_1'}],
+      [
+        'microsoft',
+        {productId: 'pro', storeProductId: '9NBLGGH4R315', collectionsKey: 'k'},
+      ],
+    ])(
+      'refuses a %s payload instead of dropping it at the bridge',
+      async (store, payload) => {
+        await expect(
+          IAP.verifyPurchaseWithProvider({
+            provider: 'iapkit',
+            // A valid Apple payload beside it must not be verified alone.
+            iapkit: {apple: {jws: 'jws'}, [store]: payload},
+          }),
+        ).rejects.toMatchObject({code: ErrorCode.FeatureNotSupported});
+        expect(mockIap.verifyPurchaseWithProvider).not.toHaveBeenCalled();
+      },
+    );
+
     it('should call native verifyPurchaseWithProvider with correct params', async () => {
       Object.assign(Platform, {OS: 'ios'});
       const mockResult = {

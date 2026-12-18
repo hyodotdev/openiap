@@ -400,7 +400,8 @@ function VerifyPurchaseWithProviderResult() {
         </AnchorLink>
         <p>
           The store on a purchase or a verification result. IAPKit verifies
-          Apple, Google, Horizon, and Amazon purchases.
+          Apple, Google, Horizon, and Amazon purchases and, in alpha, Stripe,
+          Paddle, and Microsoft Store purchases.
         </p>
         <table className="doc-table">
           <thead>

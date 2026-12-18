@@ -29,7 +29,9 @@ Our service processes **transaction and entitlement information** from the Apple
 - The signed notifications the stores send about your app's purchases
 - Information needed to validate purchases, reconcile store state, and maintain entitlements
 
-We do **not** receive or store payment card details.
+We never receive full payment card numbers, and we store no card details. A payment record that Stripe or Paddle returns can include a card's brand and last four digits; we do not keep them.
+
+For a Microsoft Store purchase, the request carries the user's Store ID keys. We do not save them with the purchase; a queued verification job holds them, encrypted, until the job finishes.
 
 ### 1.3. Automatically Collected Information
 
@@ -121,7 +123,7 @@ We use Mixpanel in the hosted web application to understand adoption and improve
 
 ### Store Platforms (Purchase Verification)
 
-When you ask IAPKit to verify or reconcile a purchase, the relevant transaction identifiers and app configuration are sent only to the applicable platform: Apple, Google, Amazon, Meta, Stripe, Paddle, or Microsoft. Those platforms process the request under their own privacy policies.
+When you ask IAPKit to verify or reconcile a purchase, the relevant transaction identifiers and app configuration are sent only to the applicable store or payment provider: Apple, Google, Amazon, Meta, Stripe, Paddle, or Microsoft. For a Microsoft Store purchase this includes the user's Store ID keys and the Microsoft Entra application credentials configured for your project. Each of them processes the request under its own privacy policy.
 
 ### Stripe (External Checkouts)
 

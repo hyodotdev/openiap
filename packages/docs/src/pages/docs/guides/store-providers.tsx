@@ -516,10 +516,25 @@ public final class YourStoreProviderFactory: NSObject, OpenIapProviderFactory {
           core version, Client Protocol version, and capability ids. Native
           builds require the same stable core major and a runtime at least as
           new as the declared build. Prerelease versions require an exact match.
-          Client Protocol 1.x providers require a 1.x runtime at least as new as
-          their build version. Pre-1.0 providers require the same minor version.
-          Declare the versions used to build the provider; rebuild providers
-          built against the 0.2.0 RC for 1.0.0.
+          A stable Client Protocol provider requires a runtime of the same
+          protocol major, at least as new as its build version. Pre-1.0
+          providers require the same minor version. Declare the versions used to
+          build the provider, and rebuild it for each core or protocol major:
+          the December 2026 train moves the cores to 5.0.0 and the Client
+          Protocol to 2.0.0, so a provider built for 4.x and 1.x is refused
+          until it is rebuilt (
+          <Link to="/docs/updates/migration#client-protocol-2-providers">
+            migration note
+          </Link>
+          ).
+        </p>
+        <p>
+          A provider&apos;s <code>storeId</code> names who charges the buyer. It
+          cannot be a selection word (<code>auto</code>, <code>none</code>),{' '}
+          <code>unknown</code>, a platform name (<code>ios</code>,{' '}
+          <code>android</code>, <code>windows</code>, <code>web</code>), or a
+          store that belongs to another platform (on Android: <code>apple</code>
+          , <code>microsoft</code>, <code>stripe</code>, <code>paddle</code>).
         </p>
         <p>
           Consume the <code>OpenIapConformance</code> Swift product in your test
@@ -809,10 +824,11 @@ class YourStoreFactory : OpenIapProviderFactory {
           declared capabilities, and cover the profile’s required behaviors.
         </p>
         <p>
-          Windows and web have no conformance profile yet. The Microsoft Store
-          adapter and the hosted-checkout providers in this monorepo register
-          their id and package path only: no aliases, no capabilities, no
-          report, and the experimental tier.
+          The Microsoft Store (<code>windows</code>) and hosted-checkout (Stripe
+          and Paddle, <code>web</code>) bindings have no conformance profile
+          yet. The Microsoft Store adapter and the hosted-checkout providers in
+          this monorepo register their id and package path only: no aliases, no
+          capabilities, no report, and the experimental tier.
         </p>
         <CodeBlock
           language="bash"
@@ -834,6 +850,13 @@ class YourStoreFactory : OpenIapProviderFactory {
           {registry.maintenanceWindowDays} days. The current major adoption date
           is {registry.suiteMajorAdoptionDate}; update the report to restore
           current community status.
+        </p>
+        <p>
+          The Platform column is the purchase API a store bills through, not an
+          operating system. Stripe and Paddle bill through a hosted checkout the
+          app runs itself (<code>web</code>), which also sells in Linux apps and
+          in Windows apps distributed directly; see{' '}
+          <Link to="/docs/guides/web-desktop#routes">Pick a route</Link>.
         </p>
         <DataTable
           columns={STORE_COLUMNS}

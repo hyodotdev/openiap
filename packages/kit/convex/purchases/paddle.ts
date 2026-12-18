@@ -199,9 +199,14 @@ export function paddleVerdict(
   // Buyer-editable like the productId above, so only a hint the app must check against its own account.
   const account =
     accountOf(transaction.custom_data) ?? accountOf(subscription?.custom_data);
+  // A one-off charge or a payment-method update bought no period of the plan, so it must not read as a new payment.
+  const billsPlan =
+    !subscription ||
+    !transaction.origin ||
+    PLAN_ORIGINS.split(",").includes(transaction.origin);
   const base = {
     environment,
-    transactionId: transaction.id,
+    transactionId: billsPlan ? transaction.id : payment.id,
     ...(productId ? { productId } : {}),
     ...(account ? { appAccountToken: account } : {}),
     // Paddle bills an existing subscription under a `subscription_*` origin.

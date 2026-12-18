@@ -205,8 +205,8 @@ function VerifyPurchaseWithProviderProps() {
                 <code>RequestVerifyPurchaseWithIapkitStripeProps?</code>
               </td>
               <td>
-                Available in Client Protocol 2.0.0. Stripe hosted-checkout
-                verification parameters.
+                Experimental. Available in Client Protocol 2.0.0. Stripe
+                hosted-checkout verification parameters.
               </td>
             </tr>
             <tr>
@@ -217,8 +217,8 @@ function VerifyPurchaseWithProviderProps() {
                 <code>RequestVerifyPurchaseWithIapkitPaddleProps?</code>
               </td>
               <td>
-                Available in Client Protocol 2.0.0. Paddle hosted-checkout
-                verification parameters.
+                Experimental. Available in Client Protocol 2.0.0. Paddle
+                hosted-checkout verification parameters.
               </td>
             </tr>
             <tr>
@@ -229,8 +229,8 @@ function VerifyPurchaseWithProviderProps() {
                 <code>RequestVerifyPurchaseWithIapkitMicrosoftProps?</code>
               </td>
               <td>
-                Available in Client Protocol 2.0.0. Microsoft Store add-on
-                verification parameters.
+                Experimental. Available in Client Protocol 2.0.0. Microsoft
+                Store add-on verification parameters.
               </td>
             </tr>
           </tbody>
@@ -239,8 +239,9 @@ function VerifyPurchaseWithProviderProps() {
         <Callout kind="note" title="Stripe, Paddle, and Microsoft Store">
           The mobile and framework SDKs (react-native-iap, expo-iap,
           flutter_inapp_purchase, godot-iap, kmp-iap, and OpenIap.Maui) never
-          hold a web or Windows purchase. Their <code>confirmWithIapkit</code>{' '}
-          refuses one with <code>FeatureNotSupported</code>, and a direct{' '}
+          hold a Stripe, Paddle, or Microsoft Store purchase. Their{' '}
+          <code>confirmWithIapkit</code> refuses one with{' '}
+          <code>FeatureNotSupported</code>, and a direct{' '}
           <code>verifyPurchaseWithProvider</code> call with these payloads is
           not supported and fails; the error code depends on the SDK and
           platform. Verify those purchases with{' '}
@@ -475,8 +476,8 @@ function VerifyPurchaseWithProviderProps() {
           RequestVerifyPurchaseWithIapkitStripeProps
         </AnchorLink>
         <p>
-          Available in Client Protocol 2.0.0. Verifies a hosted-checkout
-          purchase paid through Stripe.
+          Experimental. Available in Client Protocol 2.0.0. Verifies a
+          hosted-checkout purchase paid through Stripe.
         </p>
         <table className="doc-table">
           <thead>
@@ -525,8 +526,8 @@ function VerifyPurchaseWithProviderProps() {
           RequestVerifyPurchaseWithIapkitPaddleProps
         </AnchorLink>
         <p>
-          Available in Client Protocol 2.0.0. Verifies a hosted-checkout
-          purchase paid through Paddle.
+          Experimental. Available in Client Protocol 2.0.0. Verifies a
+          hosted-checkout purchase paid through Paddle.
         </p>
         <table className="doc-table">
           <thead>
@@ -575,12 +576,13 @@ function VerifyPurchaseWithProviderProps() {
           RequestVerifyPurchaseWithIapkitMicrosoftProps
         </AnchorLink>
         <p>
-          Available in Client Protocol 2.0.0. Verifies a Microsoft Store add-on
-          through the Store&apos;s collection and purchase services. The Store
-          client API issues no receipt, so the app sends Store ID keys for the
-          signed-in Microsoft account instead: it asks IAPKit for service
-          tickets (<code>POST /v1/microsoft/service-tickets</code>) and turns
-          them into keys on the device (<code>store_id_keys</code> in the{' '}
+          Experimental. Available in Client Protocol 2.0.0. Verifies a Microsoft
+          Store add-on through the Store&apos;s collection and purchase
+          services. The Store client API issues no receipt, so the app sends
+          Store ID keys for the signed-in Microsoft account instead: it asks
+          IAPKit for service tickets (
+          <code>POST /v1/microsoft/service-tickets</code>) and turns them into
+          keys on the device (<code>store_id_keys</code> in the{' '}
           <a href="https://github.com/hyodotdev/openiap/tree/main/packages/win">
             Windows example
           </a>

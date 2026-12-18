@@ -1,8 +1,8 @@
 # Web and desktop purchases: structure and release plan
 
-Status: proposal for review. Nothing here is released. The Client Protocol
-change below is made in this branch and waits for the Public Contract Design
-Gate.
+Status: built in this branch as an experimental (alpha) feature. Nothing here
+is released. The Client Protocol and Commerce Protocol changes below are made
+in this branch; the parts still marked proposed are named as such.
 
 ## Goal
 
@@ -19,7 +19,8 @@ takes the payment, and the app can read that from the adapter.
 
 Alternative billing is a mode of a store route: the store sets the notice
 sheet, the reporting, and the commission. Direct has none of those rules,
-because there is no store to answer to. The adapter descriptor carries
+because there is no app store to answer to; the store on the purchase is then
+the payment provider. The adapter descriptor carries
 `billingRoute: "store" | "direct"`, and `alternativeBilling` stays a capability
 that only a store route can support.
 
@@ -28,15 +29,15 @@ confirmed paid snaps or purchase API (checked December 2026).
 
 ## Target structure
 
-| Path                             | Holds                                                                | Published as                           |
-| -------------------------------- | -------------------------------------------------------------------- | -------------------------------------- |
-| `specs/client`                   | The `Web` platform and its product, purchase, and subscription types | `@hyodotdev/openiap-client-protocol`   |
-| `specs/commerce-protocol`        | Unchanged: it is the contract between a backend and IAPKit           | `@hyodotdev/openiap-commerce-protocol` |
-| `packages/web`                   | The hosted-checkout client and server; the example page              | `@hyodotdev/openiap-web`               |
-| `packages/win`                   | The Microsoft Store adapter (Rust); the Windows example app          | `openiap-microsoft-store` crate, held  |
-| `packages/linux`                 | The Linux example app                                                | not published                          |
-| `libraries/tauri-plugin-openiap` | Proposed: one desktop SDK that picks the store or direct route       | proposed; nothing exists yet           |
-| `packages/kit`                   | IAPKit verifies and grants a checkout with no store                  | deployed service                       |
+| Path                             | Holds                                                                                                  | Published as                           |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------- |
+| `specs/client`                   | The `Web` platform and its product, purchase, and subscription types                                   | `@hyodotdev/openiap-client-protocol`   |
+| `specs/commerce-protocol`        | Experimental Stripe, Paddle, and Microsoft Store verification evidence                                 | `@hyodotdev/openiap-commerce-protocol` |
+| `packages/web`                   | The hosted-checkout client and server; the example page                                                | `@hyodotdev/openiap-web`               |
+| `packages/win`                   | The Microsoft Store adapter (Rust); the Windows example app                                            | `openiap-microsoft-store` crate, held  |
+| `packages/linux`                 | The Linux example app                                                                                  | not published                          |
+| `libraries/tauri-plugin-openiap` | Proposed: one desktop SDK that picks the store or direct route                                         | proposed; nothing exists yet           |
+| `packages/kit`                   | IAPKit verifies Stripe, Paddle, and Microsoft Store purchases, and grants a checkout with no app store | deployed service                       |
 
 Today the Tauri commands and the unified shop interface live only in the
 examples ([`packages/win/Example/src/store.rs`](../win/Example/src/store.rs),
@@ -77,16 +78,18 @@ Decisions behind it:
   `PurchaseWeb`; any other payment provider is `unknown` with its own
   `storeId`. A new case is a new enum value, which the native packages
   release as a major.
-- **The three new registry entries are `experimental`.** Windows and web have
-  no conformance profile or Commerce store facts, which `official` requires,
-  and the capability matrix lists the three stores as unprofiled. An entry
-  names an id and its monorepo package and nothing else.
+- **The three new registry entries are `experimental`.** The Microsoft Store
+  and hosted-checkout (Stripe, Paddle) bindings have no conformance profile,
+  which `official` requires, and the capability matrix lists the three stores
+  as unprofiled. An entry names an id and its monorepo package and nothing
+  else.
 - **The billing route and the purchase request stay out of the schema.** The
-  client's `purchase(productId)` needs no platform props, and the route is on
-  the adapter descriptor.
-- **The server operations stay out of the Commerce Protocol.** Its callers are
-  backends holding a secret key; this client is an end user. The contract is
-  [`CONTRACT.md`](CONTRACT.md).
+  client's `requestPurchase(productId)` needs no platform props, and the route
+  is on the adapter descriptor.
+- **The checkout server's routes stay out of the Commerce Protocol.** Its
+  callers are backends holding a secret key; this client is an end user. The
+  contract is [`CONTRACT.md`](CONTRACT.md). The Commerce Protocol gains only
+  the experimental verification evidence for the three stores.
 
 Compatibility against 1.7.0 (`scripts/check-protocol-compatibility.mjs`): no
 breaking change, eleven dangerous ones (five enum values, six union members). An
@@ -109,7 +112,7 @@ React Native's Nitro bridge carries store platforms only, so its
 | 1     | Publish the hosted-checkout client and server as an alpha      | Phase 0 released; the release switches below     | builds and packs      |
 | 2     | Framework SDKs, starting with the Tauri plugin                 | Phase 1                                          | not started           |
 | 3     | Publish the Microsoft Store crate                              | A Store install and purchase verified on Windows | free add-ons verified |
-| 4     | IAPKit verifies and grants a checkout with no store            | IAPKit `/v1` review (`integrationId`)            | done in this branch   |
+| 4     | IAPKit verifies and grants a checkout with no app store        | IAPKit `/v1` review (`integrationId`)            | done in this branch   |
 
 ## Release stage
 

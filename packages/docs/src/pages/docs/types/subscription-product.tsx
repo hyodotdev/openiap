@@ -414,6 +414,14 @@ function SubscriptionProduct() {
                   Web Fields
                 </AnchorLink>
                 <p>
+                  Experimental. The <code>web</code> platform is the hosted
+                  checkout an app runs itself, with Stripe or Paddle as the
+                  store. It covers a browser, Linux, and a Windows app
+                  distributed directly: <code>platform</code> names the purchase
+                  API, not the operating system, and the store is on the
+                  purchase as <code>store</code> and <code>storeId</code>.
+                </p>
+                <p>
                   <code>ProductSubscriptionWeb</code> is a subscription plan
                   sold through hosted checkout. Available in Client Protocol
                   2.0.0.
@@ -469,6 +477,14 @@ function SubscriptionProduct() {
                 <AnchorLink id="subscription-product-windows" level="h4">
                   Windows Fields
                 </AnchorLink>
+                <p>
+                  Experimental. The <code>windows</code> platform is the
+                  Microsoft Store only, in a Windows app installed from the
+                  Store. A Windows app sold directly uses the <code>web</code>{' '}
+                  platform: <code>platform</code> names the purchase API, not
+                  the operating system, and the store is on the purchase as{' '}
+                  <code>store</code> and <code>storeId</code>.
+                </p>
                 <p>
                   <code>ProductSubscriptionWindows</code> is a subscription
                   add-on sold through the Microsoft Store. Available in Client

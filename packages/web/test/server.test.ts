@@ -490,6 +490,32 @@ describe("sample server edges", () => {
     }
   });
 
+  it("refuses a return URL that is not a string, and an oversized idempotency key", async () => {
+    const context = setup();
+    for (const path of ["/v1/purchase-attempts", "/v1/subscriptions/manage"]) {
+      const answer = await context.call("POST", path, {
+        body: JSON.stringify({ productId: PRODUCT.id, returnUrl: 5 }),
+      });
+      expect(answer.status).toBe(400);
+      expect(answer.json.message).toBe("returnUrl must be a string");
+    }
+    const long = await context.call("POST", "/v1/purchase-attempts", {
+      headers: { ...ACCOUNT_A, "idempotency-key": "k".repeat(256) },
+      body: JSON.stringify({ productId: PRODUCT.id }),
+    });
+    expect(long.status).toBe(400);
+  });
+
+  it("confirms a checkout paid after its window closed when the account lists its purchases", async () => {
+    const context = setup();
+    const { id, sessionId } = await context.buy();
+    // No webhook came and the client never read the attempt again.
+    context.provider.setStatus(sessionId, "paid");
+    const listed = await context.call("GET", "/v1/purchases");
+    expect(listed.json).toMatchObject([{ id }]);
+    expect(context.server.ledger.attempt(id)?.status).toBe("succeeded");
+  });
+
   it("refuses an idempotency key reused for another product", async () => {
     const { server, call } = setup();
     const headers = {
@@ -1179,6 +1205,27 @@ describe("consumables and subscriptions", () => {
     expect(context.hooks).toEqual([`revoked ${id}`]);
   });
 
+  it("refuses to finish a consumable whose payment was taken back first, and finishes it once a dispute is won", async () => {
+    const context = setup();
+    const { id, sessionId } = await paid(context, CONSUMABLE.id);
+    context.provider.setPayment("pi_1", { sessionId }, "disputed");
+    await reverse(context, "evt_dispute_1", "pi_1");
+
+    const refused = await context.call("POST", `/v1/purchases/${id}/finish`);
+    expect(refused.status).toBe(404);
+    expect(refused.json).toMatchObject({
+      code: "item-not-owned",
+      message: expect.stringContaining("disputed"),
+    });
+    expect(context.server.ledger.purchase(id)?.isFinished).toBe(false);
+
+    context.provider.setPayment("pi_1", { sessionId }, "none");
+    await reverse(context, "evt_dispute_2", "pi_1");
+    const finished = await context.call("POST", `/v1/purchases/${id}/finish`);
+    expect(finished.status).toBe(200);
+    expect(finished.json).toMatchObject({ isFinishedWeb: true });
+  });
+
   it("revokes only after the app's hook succeeded, so the provider retries a failed one", async () => {
     let appDown = true;
     const taken: string[] = [];
@@ -1452,6 +1499,33 @@ describe("consumables and subscriptions", () => {
     ).toEqual([]);
   });
 
+  it("ends the billing of a paid subscription checkout that grants nothing", async () => {
+    const logs: string[] = [];
+    const context = setup({ log: (line) => logs.push(line) });
+    const created = await context.call("POST", "/v1/purchase-attempts", {
+      body: JSON.stringify({ productId: MONTHLY.id }),
+    });
+    const id = String(created.json.id);
+    const sessionId = context.server.ledger.attempt(id)!.sessionId;
+    context.provider.chargedMinor = MONTHLY.priceMinor - 1;
+    context.provider.setStatus(sessionId, "paid");
+
+    // The attempt fails only once the provider stopped billing.
+    context.provider.cancelFails = true;
+    expect(
+      (await context.call("GET", `/v1/purchase-attempts/${id}`)).json.status,
+    ).toBe("pending");
+    context.provider.cancelFails = false;
+    expect(
+      (await context.call("GET", `/v1/purchase-attempts/${id}`)).json.status,
+    ).toBe("failed");
+    expect(context.provider.cancelled).toEqual([
+      context.provider.subscriptionOf(sessionId),
+    ]);
+    expect(logs.some((line) => line.startsWith("REFUND NEEDED"))).toBe(true);
+    expect(await list(context, "/v1/subscriptions")).toEqual([]);
+  });
+
   it("grants nothing for a payment whose refund notice never came", async () => {
     const context = setup();
     const { id, sessionId } = await context.buy();
@@ -1485,13 +1559,19 @@ describe("consumables and subscriptions", () => {
       expect(second.status).toBe(409);
       expect(second.json.code).toBe("already-owned");
     }
-    expect(
-      (
-        await context.call("POST", "/v1/subscriptions/change", {
-          body: JSON.stringify({ productId: YEARLY.id }),
-        })
-      ).json,
-    ).toMatchObject({ productId: YEARLY.id, isActive: true });
+    // An upgrade would hand out the higher tier while the renewal is still unpaid.
+    const change = await context.call("POST", "/v1/subscriptions/change", {
+      body: JSON.stringify({ productId: YEARLY.id }),
+    });
+    expect(change.status).toBe(409);
+    expect(change.json).toMatchObject({
+      code: "purchase-error",
+      message: expect.stringContaining("InGracePeriod"),
+    });
+    expect(context.provider.changes).toEqual([]);
+    expect(await list(context, "/v1/subscriptions")).toMatchObject([
+      { productId: MONTHLY.id, isActive: true },
+    ]);
   });
 
   it.each([
