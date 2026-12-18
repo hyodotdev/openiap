@@ -267,14 +267,15 @@ jobs:
           fi
 
       # On a current retry the job publishes an existing tag, so keep the
-      # dispatch's release scripts and read the pins of the checked-out tree.
-      - name: Preserve the dispatch's release scripts
+      # dispatch's wait script and read the pins of the checked-out tree.
+      - name: Preserve the native registry wait
         run: |
           mkdir -p "$RUNNER_TEMP/openiap-scripts/ci"
           cp "$GITHUB_WORKSPACE/scripts/release-branch-policy.mjs" "$RUNNER_TEMP/openiap-scripts/"
-          cp "$GITHUB_WORKSPACE/scripts/ci/wait-for-openiap-natives.mjs" \
-            "$GITHUB_WORKSPACE/scripts/ci/submit-godot-asset.mjs" \
-            "$RUNNER_TEMP/openiap-scripts/ci/"
+          cp "$GITHUB_WORKSPACE/scripts/ci/wait-for-openiap-natives.mjs" "$RUNNER_TEMP/openiap-scripts/ci/"
+
+      - name: Preserve the Asset Library submission
+        run: cp "$GITHUB_WORKSPACE/scripts/ci/submit-godot-asset.mjs" "$RUNNER_TEMP/openiap-scripts/ci/"
 
       - name: Verify current release tag provenance
         if: ${{ inputs.version == 'current' && steps.check_tag.outputs.exists == 'true' }}
