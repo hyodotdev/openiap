@@ -267,12 +267,14 @@ jobs:
           fi
 
       # On a current retry the job publishes an existing tag, so keep the
-      # dispatch's wait script and read the pins of the checked-out tree.
-      - name: Preserve the native registry wait
+      # dispatch's release scripts and read the pins of the checked-out tree.
+      - name: Preserve the dispatch's release scripts
         run: |
           mkdir -p "$RUNNER_TEMP/openiap-scripts/ci"
           cp "$GITHUB_WORKSPACE/scripts/release-branch-policy.mjs" "$RUNNER_TEMP/openiap-scripts/"
-          cp "$GITHUB_WORKSPACE/scripts/ci/wait-for-openiap-natives.mjs" "$RUNNER_TEMP/openiap-scripts/ci/"
+          cp "$GITHUB_WORKSPACE/scripts/ci/wait-for-openiap-natives.mjs" \
+            "$GITHUB_WORKSPACE/scripts/ci/submit-godot-asset.mjs" \
+            "$RUNNER_TEMP/openiap-scripts/ci/"
 
       - name: Verify current release tag provenance
         if: ${{ inputs.version == 'current' && steps.check_tag.outputs.exists == 'true' }}
@@ -695,3 +697,16 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: godot-iap-${{ steps.version.outputs.VERSION }}
         run: gh workflow run sbom.yml --ref main -f tag="$RELEASE_TAG"
+
+      # The GitHub Release does not update Asset Library entry 4627. The edit
+      # waits for moderator approval; a current retry finds it and stops.
+      - name: Submit the Godot Asset Library update
+        if: ${{ steps.version.outputs.is_prerelease == 'false' }}
+        env:
+          GODOT_ASSET_LIBRARY_USERNAME: ${{ secrets.GODOT_ASSET_LIBRARY_USERNAME }}
+          GODOT_ASSET_LIBRARY_PASSWORD: ${{ secrets.GODOT_ASSET_LIBRARY_PASSWORD }}
+          VERSION: ${{ steps.version.outputs.VERSION }}
+        run: |
+          RESULT="$(node "$RUNNER_TEMP/openiap-scripts/ci/submit-godot-asset.mjs" --version "$VERSION")"
+          echo "$RESULT"
+          echo "$RESULT" >> "$GITHUB_STEP_SUMMARY"

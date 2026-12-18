@@ -71,7 +71,7 @@ package publication, use a preview under
 `knowledge/internal/06-git-deployment.md#deploying-documentation`. If the train
 will not resume, follow that section's incomplete-train rule through §4.
 
-For Godot releases, complete the Asset Library submission and receipt check in
+For Godot releases, check the workflow's Asset Library submission as described in
 `knowledge/internal/06-git-deployment.md#godot-asset-library`.
 
 ## 3. Verify the release note
