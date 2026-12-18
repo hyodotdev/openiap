@@ -347,8 +347,9 @@ validated, release a new reviewed version instead of recreating the tag.
 
 ## Godot Asset Library
 
-After every stable Godot release, submit the Asset Library update as
-`knowledge/internal/06-git-deployment.md#godot-asset-library` describes.
+The stable Godot release workflow submits the Asset Library update; check its
+result as `knowledge/internal/06-git-deployment.md#godot-asset-library`
+describes.
 
 ## Final Report
 
