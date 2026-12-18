@@ -205,8 +205,7 @@ plugins {
               <td>Microsoft Store (experimental)</td>
               <td>
                 A Windows app installed from the Store. No framework SDK serves
-                it yet: the app calls the <code>openiap-microsoft-store</code>{' '}
-                Rust crate.
+                it yet: the app calls the <code>openiap-win</code> Rust crate.
               </td>
               <td>
                 <Link to="/docs/guides/web-desktop/microsoft-store">

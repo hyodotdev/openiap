@@ -213,11 +213,11 @@ const PROBLEM_COLUMNS: DataTableColumn<Problem>[] = [
 ];
 
 const CARGO_EXAMPLE = `[target.'cfg(windows)'.dependencies]
-openiap-microsoft-store = { path = "../openiap/packages/win" }
+openiap-win = { path = "../openiap/packages/win" }
 windows = { version = "0.62", features = ["Win32_Foundation"] }`;
 
-const PRODUCTS_EXAMPLE = `use openiap_microsoft_store::store::MicrosoftStore;
-use openiap_microsoft_store::PurchaseError;
+const PRODUCTS_EXAMPLE = `use openiap_win::store::MicrosoftStore;
+use openiap_win::PurchaseError;
 use windows::Win32::Foundation::HWND;
 
 fn show_products(window: HWND) -> Result<(), PurchaseError> {
@@ -235,8 +235,8 @@ fn show_products(window: HWND) -> Result<(), PurchaseError> {
     Ok(())
 }`;
 
-const PURCHASE_EXAMPLE = `use openiap_microsoft_store::store::{tracking_id, MicrosoftStore};
-use openiap_microsoft_store::{PurchaseError, PurchaseStatus};
+const PURCHASE_EXAMPLE = `use openiap_win::store::{tracking_id, MicrosoftStore};
+use openiap_win::{PurchaseError, PurchaseStatus};
 use windows::Win32::Foundation::HWND;
 
 /// Buys a developer-managed consumable. Returns false when the buyer closed the sheet.
@@ -268,8 +268,8 @@ fn buy_coins(
     Ok(true)
 }`;
 
-const OWNERSHIP_EXAMPLE = `use openiap_microsoft_store::store::MicrosoftStore;
-use openiap_microsoft_store::PurchaseError;
+const OWNERSHIP_EXAMPLE = `use openiap_win::store::MicrosoftStore;
+use openiap_win::PurchaseError;
 
 /// The product ids whose license is active on the signed-in Microsoft account.
 fn active_product_ids(store: &MicrosoftStore) -> Result<Vec<String>, PurchaseError> {
@@ -301,9 +301,9 @@ export default function MicrosoftStoreGuide() {
       <p>
         A Windows app installed from the Microsoft Store can sell add-ons
         through the Store’s own purchase sheet. The Rust crate{' '}
-        <code>openiap-microsoft-store</code> wraps{' '}
-        <code>Windows.Services.Store</code> and returns OpenIAP product kinds
-        and error codes. A Windows app you distribute yourself uses{' '}
+        <code>openiap-win</code> wraps <code>Windows.Services.Store</code> and
+        returns OpenIAP product kinds and error codes. A Windows app you
+        distribute yourself uses{' '}
         <Link to="/docs/guides/web-desktop#desktop">hosted checkout</Link>{' '}
         instead.
       </p>

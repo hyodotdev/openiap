@@ -31,7 +31,7 @@ The example app has bought free add-ons from the Store through both.
 
 | Path                                   | What it is                                                                         |
 | -------------------------------------- | ---------------------------------------------------------------------------------- |
-| [`src/`](src)                          | `openiap-microsoft-store` crate: `Windows.Services.Store` behind one narrow type   |
+| [`src/`](src)                          | `openiap-win` crate: `Windows.Services.Store` behind one narrow type               |
 | [`examples/store_sample.rs`](examples) | Native Win32 sample that runs every flow against the Store                         |
 | [`Example/`](Example)                  | Tauri example app: the web sample with hosted checkout or the Store, per build     |
 | [`scripts/run-example.ps1`](scripts)   | Builds the example app, starts `stripe listen` and the web sample server, opens it |

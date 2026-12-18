@@ -40,7 +40,7 @@ const ROUTES: Route[] = [
     channel: 'Windows, Microsoft Store',
     route: 'Store add-ons',
     store: 'Microsoft Store',
-    sdk: 'openiap-microsoft-store crate, with the page from @hyodotdev/openiap-web',
+    sdk: 'openiap-win crate, with the page from @hyodotdev/openiap-web',
     ui: 'Store purchase sheet',
     types: 'ProductWindows, ProductSubscriptionWindows, PurchaseWindows',
   },
@@ -741,8 +741,8 @@ export default function WebDesktop() {
           Microsoft Store
         </AnchorLink>
         <p>
-          The Rust crate <code>openiap-microsoft-store</code> sells add-ons
-          through the Store’s purchase sheet. The{' '}
+          The Rust crate <code>openiap-win</code> sells add-ons through the
+          Store’s purchase sheet. The{' '}
           <Link to="/docs/guides/web-desktop/microsoft-store">
             Microsoft Store guide
           </Link>{' '}

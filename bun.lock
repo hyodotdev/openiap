@@ -17,7 +17,7 @@
       },
     },
     "packages/apple": {
-      "name": "@hyodotdev/openiap-ios",
+      "name": "@hyodotdev/openiap-apple",
       "version": "4.4.1",
       "dependencies": {
         "@hyodotdev/openiap-client-protocol": "workspace:*",
@@ -89,7 +89,7 @@
       },
     },
     "packages/google": {
-      "name": "@hyodotdev/openiap-android",
+      "name": "@hyodotdev/openiap-google",
       "version": "4.4.2",
       "dependencies": {
         "@hyodotdev/openiap-client-protocol": "workspace:*",
@@ -541,7 +541,7 @@
 
     "@hyodotdev/openiap": ["@hyodotdev/openiap@workspace:packages/cli"],
 
-    "@hyodotdev/openiap-android": ["@hyodotdev/openiap-android@workspace:packages/google"],
+    "@hyodotdev/openiap-apple": ["@hyodotdev/openiap-apple@workspace:packages/apple"],
 
     "@hyodotdev/openiap-client-protocol": ["@hyodotdev/openiap-client-protocol@workspace:specs/client"],
 
@@ -549,7 +549,7 @@
 
     "@hyodotdev/openiap-docs": ["@hyodotdev/openiap-docs@workspace:packages/docs"],
 
-    "@hyodotdev/openiap-ios": ["@hyodotdev/openiap-ios@workspace:packages/apple"],
+    "@hyodotdev/openiap-google": ["@hyodotdev/openiap-google@workspace:packages/google"],
 
     "@hyodotdev/openiap-kit": ["@hyodotdev/openiap-kit@workspace:packages/kit"],
 

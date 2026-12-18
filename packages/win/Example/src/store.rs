@@ -1,11 +1,9 @@
-//! Store bridge: the `openiap-microsoft-store` crate behind Tauri commands; Store calls block, so they run off the UI thread.
+//! Store bridge: the `openiap-win` crate behind Tauri commands; Store calls block, so they run off the UI thread.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use openiap_microsoft_store::store::{tracking_id, MicrosoftStore};
-use openiap_microsoft_store::{
-    missing_store_ids, parse_store_ids, ErrorCode, PurchaseError, PurchaseStatus,
-};
+use openiap_win::store::{tracking_id, MicrosoftStore};
+use openiap_win::{missing_store_ids, parse_store_ids, ErrorCode, PurchaseError, PurchaseStatus};
 use tauri::WebviewWindow;
 use windows::Win32::Foundation::HWND;
 
@@ -196,7 +194,7 @@ mod tests {
 
     #[test]
     fn bridge_errors_keep_code_message_and_hresult_apart() {
-        let error = BridgeError::from(openiap_microsoft_store::map_hresult(0x8007_2EE7_u32 as i32));
+        let error = BridgeError::from(openiap_win::map_hresult(0x8007_2EE7_u32 as i32));
         assert_eq!(
             serde_json::to_value(&error).unwrap(),
             serde_json::json!({

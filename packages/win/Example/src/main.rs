@@ -154,7 +154,7 @@ pub struct StorePurchaseDto {
 /// A packaged process (one with package identity) buys through the Microsoft Store; any other build is directly distributed and sells through hosted checkout (Stripe or Paddle).
 #[tauri::command]
 fn channel() -> &'static str {
-    if openiap_microsoft_store::store::has_package_identity() {
+    if openiap_win::store::has_package_identity() {
         "microsoft-store"
     } else {
         "desktop-direct"
@@ -510,8 +510,7 @@ fn main() {
     // A packaged build started without SERVER_URL, as a Store-distributed one is, has no sample server: it loads the bundled page and buys through the Store.
     let server = match std::env::var("SERVER_URL") {
         Ok(value) if !value.trim().is_empty() => Some(value),
-        _ => (!openiap_microsoft_store::store::has_package_identity())
-            .then(|| DEFAULT_SERVER.to_owned()),
+        _ => (!openiap_win::store::has_package_identity()).then(|| DEFAULT_SERVER.to_owned()),
     }
     .map(|value| server_url(&value).unwrap_or_else(|error| fatal(&error)));
     let launch = Launch {

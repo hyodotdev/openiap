@@ -15,8 +15,8 @@ mod sample {
     use std::sync::{Mutex, OnceLock};
     use std::thread;
 
-    use openiap_microsoft_store::store::MicrosoftStore;
-    use openiap_microsoft_store::PurchaseError;
+    use openiap_win::store::MicrosoftStore;
+    use openiap_win::PurchaseError;
     use windows::core::{w, Result, HSTRING, PCWSTR};
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
     use windows::Win32::Graphics::Gdi::{GetStockObject, DEFAULT_GUI_FONT};
@@ -49,9 +49,7 @@ mod sample {
     static OUTPUT: OnceLock<usize> = OnceLock::new();
 
     fn store_ids() -> Vec<String> {
-        openiap_microsoft_store::parse_store_ids(
-            &std::env::var("OPENIAP_MS_STORE_IDS").unwrap_or_default(),
-        )
+        openiap_win::parse_store_ids(&std::env::var("OPENIAP_MS_STORE_IDS").unwrap_or_default())
     }
 
     fn report(line: String) {
@@ -87,7 +85,7 @@ mod sample {
         report(format!(
             "  StoreContext initialized with top-level HWND {:?}; package identity: {}",
             window.0,
-            openiap_microsoft_store::store::has_package_identity()
+            openiap_win::store::has_package_identity()
         ));
         match store.current_app() {
             Ok(app) => report(format!("  Store listing {} ({})", app.title, app.store_id)),
@@ -113,7 +111,7 @@ mod sample {
                             p.store_id
                         ))
                     });
-                    let missing = openiap_microsoft_store::missing_store_ids(&ids, &products);
+                    let missing = openiap_win::missing_store_ids(&ids, &products);
                     if !missing.is_empty() {
                         report(format!(
                             "  not returned by the Store: {}",

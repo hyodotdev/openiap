@@ -34,7 +34,7 @@ confirmed paid snaps or purchase API (checked December 2026).
 | `specs/client`                   | The `Web` platform and its product, purchase, and subscription types                                   | `@hyodotdev/openiap-client-protocol`   |
 | `specs/commerce-protocol`        | Experimental Stripe, Paddle, and Microsoft Store verification evidence                                 | `@hyodotdev/openiap-commerce-protocol` |
 | `packages/web`                   | The hosted-checkout client and server; the example page                                                | `@hyodotdev/openiap-web`               |
-| `packages/win`                   | The Microsoft Store adapter (Rust); the Windows example app                                            | `openiap-microsoft-store` crate, held  |
+| `packages/win`                   | The Microsoft Store adapter (Rust); the Windows example app                                            | `openiap-win` crate, held              |
 | `packages/linux`                 | The Linux example app                                                                                  | not published                          |
 | `libraries/tauri-plugin-openiap` | Proposed: one desktop SDK that picks the store or direct route                                         | proposed; nothing exists yet           |
 | `packages/kit`                   | IAPKit verifies Stripe, Paddle, and Microsoft Store purchases, and grants a checkout with no app store | deployed service                       |
@@ -166,6 +166,8 @@ needs maintainer approval:
 ## Open decisions
 
 - The npm name: `@hyodotdev/openiap-web` covers web and direct desktop.
+  Package names follow their folder
+  ([naming conventions](../../knowledge/internal/01-naming-conventions.md)).
 - Whether `microsoft`, `stripe`, and `paddle` should become `official`
   registry entries; that needs Commerce store facts and a capability column
   for each.

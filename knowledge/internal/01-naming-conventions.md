@@ -39,6 +39,31 @@ A platform names a purchase API, not the device's operating system:
   platform. A Windows app sold directly uses the `web` platform with `stripe`
   or `paddle`, not `windows`.
 
+## Package Names
+
+A package under `packages/` or `specs/` takes its name from its folder:
+`openiap-<folder>`.
+
+| Folder            | Workspace name (npm)        | Released as                                                       |
+| ----------------- | --------------------------- | ----------------------------------------------------------------- |
+| `packages/apple`  | `@hyodotdev/openiap-apple`  | `openiap-apple` releases (Swift package `OpenIAP`, pod `openiap`) |
+| `packages/google` | `@hyodotdev/openiap-google` | `openiap-google` on Maven Central, plus `-amazon` and `-horizon`  |
+| `packages/win`    | `@hyodotdev/openiap-win`    | `openiap-win` crate, not published yet                            |
+| `packages/linux`  | `@hyodotdev/openiap-linux`  | nothing; holds the `openiap-linux-example` crate                  |
+| `packages/web`    | `@hyodotdev/openiap-web`    | `@hyodotdev/openiap-web` on npm, not published yet                |
+
+- npm: `@hyodotdev/openiap-<folder>`. Crate: `openiap-<folder>`; its example
+  app: `openiap-<folder>-example`.
+- The folder names a host (`apple`, `google`, `win`, `linux`, `web`), not a
+  store: one package can serve several stores (`packages/google` serves Play,
+  Amazon, and Horizon). A store is at most a suffix on that name
+  (`openiap-google-amazon`), never the name itself.
+- A name that was already published stays: `@hyodotdev/openiap` (`packages/cli`),
+  `openiap-conformance` (`packages/conformance`), and
+  `@hyodotdev/openiap-client-protocol` (`specs/client`). Framework libraries
+  keep their registry names.
+- `bun run audit:layout` enforces this (`findPackageNameViolations`).
+
 ## Platform-Specific Function Naming
 
 ### iOS Functions (packages/apple)

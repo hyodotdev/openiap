@@ -76,7 +76,7 @@ export default function VerificationMicrosoftPage() {
         ]}
       />
       <p>
-        The <code>openiap-microsoft-store</code> crate makes both calls; see the{" "}
+        The <code>openiap-win</code> crate makes both calls; see the{" "}
         <a
           href="https://openiap.dev/docs/guides/web-desktop/microsoft-store"
           className="text-primary underline"
