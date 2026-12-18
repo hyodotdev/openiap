@@ -1,6 +1,6 @@
 {
   "_generatedBy": "scripts/sync-versions.sh",
-  "cliPackageVersion": "0.5.1",
+  "cliPackageVersion": "0.6.0",
   "clientProtocolPackageVersion": "1.7.0",
   "commerceProtocolPackageVersion": "0.3.4",
   "expoPackageVersion": "6.7.4",
