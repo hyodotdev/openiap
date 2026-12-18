@@ -1421,6 +1421,32 @@ test("Godot builds version-bound native payloads only for a new tag", () => {
   assert.doesNotMatch(deploy, /- name: Create tag \(current version\)/u);
 });
 
+test("Godot current retries package the tag's Godot minimum", () => {
+  const workflow = readWorkflow("release-godot.yml");
+  const deploy = workflow.slice(workflow.indexOf("\n  deploy:\n"));
+  const checkout = extractNamedStep(
+    deploy,
+    "Checkout release tag (current version)",
+  );
+  const checkoutIndex = findExecutableLineIndex(
+    checkout.source,
+    /^\s*git checkout "\$RELEASE_TAG"$/u,
+  );
+  assert.ok(checkoutIndex >= 0);
+  // Rereading after the checkout replaces main's values for every later step.
+  assert.ok(
+    findExecutableLineIndex(
+      checkout.source,
+      /^\s*"\$GITHUB_WORKSPACE\/scripts\/ci\/godot-versions\.sh" >> "\$GITHUB_ENV"$/u,
+      checkoutIndex + 1,
+    ) > checkoutIndex,
+  );
+  assert.ok(
+    checkout.endIndex <=
+      extractNamedStep(deploy, "Prepare addon directory").startIndex,
+  );
+});
+
 test("Godot missing-tag recovery atomically tags its actual artifact commit", (context) => {
   isolateGitEnvironment(context);
   const workflow = readWorkflow("release-godot.yml");
