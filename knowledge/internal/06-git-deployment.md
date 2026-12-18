@@ -559,8 +559,11 @@ shows the expected version and URLs pending moderator approval. A `current`
 retry of the release reaches the same step and finds the earlier edit.
 
 Read the step's output (also in the run summary) and report the edit ID and
-URL. If the step failed, fix the cause it names, such as a missing secret or
-rejected login, and rerun the release with `current`. Never enter or print
+URL. The release is already public by then, so a failed submission leaves the
+job green and does not hold later libraries; report it as unfinished work. Fix
+the cause the step log names, such as a missing secret or rejected login, and
+rerun the release with `current`. Once a newer stable release has shipped, its
+own submission replaces the failed one, so skip the rerun. Never enter or print
 credentials, and only Hyo sets those secrets.
 
 The accepted public version is

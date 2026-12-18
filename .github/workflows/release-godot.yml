@@ -701,13 +701,20 @@ jobs:
 
       # The GitHub Release does not update Asset Library entry 4627. The edit
       # waits for moderator approval; a current retry finds it and stops.
+      # The release is already public here, so a listing failure is reported
+      # without failing the job or holding the libraries released after it.
       - name: Submit the Godot Asset Library update
         if: ${{ steps.version.outputs.is_prerelease == 'false' }}
+        continue-on-error: true
         env:
           GODOT_ASSET_LIBRARY_USERNAME: ${{ secrets.GODOT_ASSET_LIBRARY_USERNAME }}
           GODOT_ASSET_LIBRARY_PASSWORD: ${{ secrets.GODOT_ASSET_LIBRARY_PASSWORD }}
           VERSION: ${{ steps.version.outputs.VERSION }}
         run: |
-          RESULT="$(node "$RUNNER_TEMP/openiap-scripts/ci/submit-godot-asset.mjs" --version "$VERSION")"
-          echo "$RESULT"
-          echo "$RESULT" >> "$GITHUB_STEP_SUMMARY"
+          if RESULT="$(node "$RUNNER_TEMP/openiap-scripts/ci/submit-godot-asset.mjs" --version "$VERSION")"; then
+            echo "$RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            STATUS=$?
+            echo "Asset Library submission for $VERSION failed; the step log names the cause." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit "$STATUS"
+          fi
