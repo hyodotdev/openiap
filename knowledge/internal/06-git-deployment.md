@@ -563,7 +563,8 @@ URL. The release is already public by then, so a failed submission leaves the
 job green and does not hold later libraries; report it as unfinished work. Fix
 the cause the step log names, such as a missing secret or rejected login, and
 rerun the release with `current` while main's godot-iap version is still the
-failed one. Once main has moved on, `current` no longer selects it: a newer
+failed one. The rerun rebuilds and re-uploads the ZIP, so pass the original
+run's `notarize_macos` value. Once main has moved on, `current` no longer selects it: a newer
 stable release whose own submission succeeded supersedes it; otherwise report
 the unfinished version with its two URLs above so Hyo submits it on the
 website. Never enter or print credentials, and only Hyo sets those secrets.
