@@ -293,6 +293,8 @@ jobs:
         run: |
           RELEASE_TAG="godot-iap-${VERSION}"
           git checkout "$RELEASE_TAG"
+          # The ZIP declares the tag's Godot minimum, not main's.
+          "$GITHUB_WORKSPACE/scripts/ci/godot-versions.sh" >> "$GITHUB_ENV"
 
       - name: Require published native packages
         run: >-
