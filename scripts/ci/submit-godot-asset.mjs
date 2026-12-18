@@ -29,17 +29,33 @@ async function request(fetchImpl, path, body) {
     headers: body ? { "Content-Type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || data.error)
+  // A success with an unreadable body fails too, so no check passes on `{}`.
+  const data = await response.json().catch(() => undefined);
+  if (!response.ok || !data || data.error)
     throw new Error(
-      `${body ? "POST" : "GET"} ${path} failed: ${data.error ?? `HTTP ${response.status}`}`,
+      `${body ? "POST" : "GET"} ${path} failed: ${data?.error ?? `HTTP ${response.status}`}`,
     );
   return data;
 }
 
+// Reads an edit back and throws unless it is pending with this release's values.
+async function verifyEdit(fetchImpl, id, version) {
+  const edit = await request(fetchImpl, `/asset/edit/${id}`);
+  const mismatched = Object.entries({
+    version_string: version,
+    ...releaseUrls(version),
+  })
+    .filter(([field, expected]) => edit[field] !== expected)
+    .map(([field]) => field);
+  if (mismatched.length > 0 || !PENDING.has(edit.status))
+    throw new Error(
+      `Edit ${id} is ${edit.status} with unexpected ${mismatched.join(", ") || "status"}: ${editUrl(id)}`,
+    );
+}
+
 export async function submitGodotAsset(
   { version, username, password },
-  { fetchImpl = fetch } = {},
+  { fetchImpl = fetch, warn = console.warn } = {},
 ) {
   // Moderators reject a second edit for the same version, so check both the
   // accepted listing and the pending edits first; a rerun then finds its edit.
@@ -49,10 +65,15 @@ export async function submitGodotAsset(
     fetchImpl,
     `/asset/edit?asset=${ASSET_ID}&status[new]=1&status[in_review]=1`,
   );
-  const existing = pending.result?.find(
+  if (!Array.isArray(pending.result))
+    throw new Error("GET /asset/edit returned no edit list");
+  const existing = pending.result.find(
     (edit) => edit.version_string === version,
   );
-  if (existing) return { status: "pending", editId: existing.edit_id };
+  if (existing) {
+    await verifyEdit(fetchImpl, existing.edit_id, version);
+    return { status: "pending", editId: existing.edit_id };
+  }
 
   if (!username || !password)
     throw new Error(
@@ -61,26 +82,21 @@ export async function submitGodotAsset(
   const { token } = await request(fetchImpl, "/login", { username, password });
   if (!token) throw new Error("POST /login returned no token");
   try {
-    const urls = releaseUrls(version);
     // Omitted fields stay as they are; only the version and URLs change.
     const { id } = await request(fetchImpl, `/asset/${ASSET_ID}`, {
       token,
       version_string: version,
       download_provider: "Custom",
-      ...urls,
+      ...releaseUrls(version),
     });
     if (!id) throw new Error(`POST /asset/${ASSET_ID} returned no edit id`);
-    const edit = await request(fetchImpl, `/asset/edit/${id}`);
-    const mismatched = Object.entries({ version_string: version, ...urls })
-      .filter(([field, expected]) => edit[field] !== expected)
-      .map(([field]) => field);
-    if (mismatched.length > 0 || !PENDING.has(edit.status))
-      throw new Error(
-        `Edit ${id} is ${edit.status} with unexpected ${mismatched.join(", ") || "status"}: ${editUrl(id)}`,
-      );
+    await verifyEdit(fetchImpl, id, version);
     return { status: "submitted", editId: id };
   } finally {
-    await request(fetchImpl, "/logout", { token }).catch(() => {});
+    // The error names only the path, so the token never reaches the log.
+    await request(fetchImpl, "/logout", { token }).catch((error) =>
+      warn(`Warning: ${error.message}; the session may stay active.`),
+    );
   }
 }
 
