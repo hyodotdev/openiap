@@ -1,5 +1,15 @@
 # Changelog
 
+## 11.7.2 (2026-12-18)
+
+- fix(google): wait for Play's setup answer when a new client reports ready (#672)
+- fix: report Android store setup errors and deliver Errors from expo-iap's purchase error listener (#666)
+- docs: make the contributor guides work for first-time contributors (#654)
+- chore(security): recheck every dependency exception before it expires (#652)
+- chore(deps): clear the dependency advisories published on December 1 (#650)
+- See the consolidated OpenIAP release notes: https://openiap.dev/docs/updates/releases#flutter-iap-11.7.2
+
+
 ## 11.7.1 (2026-12-02)
 
 - fix: close open Secur0 security reports across IAPKit, MCP server and iOS verifyPurchase (#641)
