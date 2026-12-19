@@ -1292,6 +1292,9 @@ describe('Amazon Vega adapter', () => {
     ).rejects.toMatchObject({
       code: ErrorCode.FeatureNotSupported,
     });
+    await expect(module.canMakePaymentsIOS()).rejects.toMatchObject({
+      code: ErrorCode.FeatureNotSupported,
+    });
     expect(service.notifyFulfillment).toHaveBeenCalledWith({
       fulfillmentResult: 1,
       receiptId: 'receipt-1',
