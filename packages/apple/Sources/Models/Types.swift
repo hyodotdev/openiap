@@ -5238,7 +5238,6 @@ public struct QueryHandlers {
     public var verifyAppOwnership: QueryVerifyAppOwnershipHandler?
 
     public init(
-        canMakePaymentsIOS: QueryCanMakePaymentsIOSHandler? = nil,
         canPresentExternalPurchaseNoticeIOS: QueryCanPresentExternalPurchaseNoticeIOSHandler? = nil,
         currentEntitlementIOS: QueryCurrentEntitlementIOSHandler? = nil,
         fetchProducts: QueryFetchProductsHandler? = nil,
@@ -5260,9 +5259,9 @@ public struct QueryHandlers {
         isTransactionVerifiedIOS: QueryIsTransactionVerifiedIOSHandler? = nil,
         latestTransactionIOS: QueryLatestTransactionIOSHandler? = nil,
         subscriptionStatusIOS: QuerySubscriptionStatusIOSHandler? = nil,
-        verifyAppOwnership: QueryVerifyAppOwnershipHandler? = nil
+        verifyAppOwnership: QueryVerifyAppOwnershipHandler? = nil,
+        canMakePaymentsIOS: QueryCanMakePaymentsIOSHandler? = nil
     ) {
-        self.canMakePaymentsIOS = canMakePaymentsIOS
         self.canPresentExternalPurchaseNoticeIOS = canPresentExternalPurchaseNoticeIOS
         self.currentEntitlementIOS = currentEntitlementIOS
         self.fetchProducts = fetchProducts
@@ -5285,6 +5284,7 @@ public struct QueryHandlers {
         self.latestTransactionIOS = latestTransactionIOS
         self.subscriptionStatusIOS = subscriptionStatusIOS
         self.verifyAppOwnership = verifyAppOwnership
+        self.canMakePaymentsIOS = canMakePaymentsIOS
     }
 }
 

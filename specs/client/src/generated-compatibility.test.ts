@@ -690,4 +690,12 @@ describe('app ownership handler compatibility', () => {
     expect(handlers).toContain('        verifyAppOwnership: QueryVerifyAppOwnershipHandler? = null,\n        canMakePaymentsIOS: QueryCanMakePaymentsIOSHandler?,\n    ) : this(');
     expect(kotlin).toContain('suspend fun canMakePaymentsIOS(): Boolean = throw UnsupportedOperationException("canMakePaymentsIOS is not supported by this resolver")');
   });
+
+  it('appends a later Swift handler so a trailing closure keeps its parameter', () => {
+    const swift = generated('Types.swift');
+    const handlers = swift.slice(swift.indexOf('public struct QueryHandlers {'));
+    const initializer = handlers.slice(handlers.indexOf('public init('), handlers.indexOf(') {'));
+    expect(initializer).toMatch(/init\(\n\s+canPresentExternalPurchaseNoticeIOS:/);
+    expect(initializer).toMatch(/verifyAppOwnership: QueryVerifyAppOwnershipHandler\? = nil,\n\s+canMakePaymentsIOS: QueryCanMakePaymentsIOSHandler\? = nil\n\s+$/);
+  });
 });
