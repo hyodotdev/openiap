@@ -9,6 +9,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { buildSchema } from "graphql";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   wireCases,
@@ -19,7 +21,7 @@ import {
 const cases = wireCases();
 const byName = Object.fromEntries(cases.map((entry) => [entry.name, entry]));
 
-const generatedDir = new URL("../generated/", import.meta.url).pathname;
+const generatedDir = fileURLToPath(new URL("../generated/", import.meta.url));
 const workDir = mkdtempSync(join(tmpdir(), "openiap-wire-"));
 afterAll(() => rmSync(workDir, { recursive: true, force: true }));
 
@@ -151,8 +153,15 @@ class JsonReader(private val text: String) {
     private fun string(): String = buildString {
         at++
         while (text[at] != '"') {
-            if (text[at] == '\\') at++
-            append(text[at++])
+            if (text[at] != '\\') {
+                append(text[at++])
+            } else if (text[at + 1] == 'u') {
+                append(text.substring(at + 2, at + 6).toInt(16).toChar())
+                at += 6
+            } else {
+                append(ESCAPES[text[at + 1]] ?: text[at + 1])
+                at += 2
+            }
         }
         at++
     }
@@ -165,9 +174,23 @@ class JsonReader(private val text: String) {
     }
 }
 
+val ESCAPES = mapOf('n' to '\n', 't' to '\t', 'r' to '\r', 'b' to '\b', 'f' to '\u000C')
+
+fun quote(text: String): String = buildString {
+    append('"')
+    for (char in text) {
+        when {
+            char == '"' || char == '\\' -> append('\\').append(char)
+            char < ' ' -> append("\\u%04x".format(char.code))
+            else -> append(char)
+        }
+    }
+    append('"')
+}
+
 fun encode(value: Any?): String = when (value) {
     null -> "null"
-    is String -> "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+    is String -> quote(value)
     is Map<*, *> -> value.entries.joinToString(",", "{", "}") { encode(it.key) + ":" + encode(it.value) }
     is List<*> -> value.joinToString(",", "[", "]", transform = ::encode)
     // A whole Double prints as 1.7E12, which is still JSON but harder to compare.
@@ -410,10 +433,10 @@ const available = languages.filter(({ present }) => present);
 
 /** Runs `inputs` (case name → JSON text) and returns the raw output per case. */
 const roundTrip = (
-  { harness }: Language,
+  { harness, name: language }: Language,
   inputs: Record<string, string>,
-): Record<string, string> =>
-  JSON.parse(
+): Record<string, string> => {
+  const outputs: Record<string, string> = JSON.parse(
     harness(
       JSON.stringify(
         Object.entries(inputs).map(([name, input]) => ({
@@ -424,6 +447,12 @@ const roundTrip = (
       ),
     ),
   );
+  // A harness that drops a case must fail, not shrink the comparison.
+  expect(Object.keys(outputs).sort(), `${language} answered`).toEqual(
+    Object.keys(inputs).sort(),
+  );
+  return outputs;
+};
 
 const inputsFor = ({ handles }: Language): Record<string, string> =>
   Object.fromEntries(
@@ -432,10 +461,10 @@ const inputsFor = ({ handles }: Language): Record<string, string> =>
       .map((entry) => [entry.name, JSON.stringify(entry.input)]),
   );
 
-// Reduces an output to what the contract requires. Null and [] both mean
-// absent (Dart writes null, GDScript writes [] for a missing list), and
-// `__typename` only counts where the expected value carries it: Dart and
-// Kotlin also tag objects outside a union.
+// Reduces an output to what the contract requires. Where the expected value
+// has no such key, null and [] mean absent (Dart writes null, GDScript writes
+// [] for a missing list) and `__typename` is ignored: Dart and Kotlin also tag
+// objects outside a union.
 const comparable = (actual: Json, expected: Json | undefined): Json => {
   if (Array.isArray(actual)) {
     return actual.map((entry, index) =>
@@ -453,9 +482,10 @@ const comparable = (actual: Json, expected: Json | undefined): Json => {
     Object.entries(actual)
       .filter(
         ([key, entry]) =>
-          entry !== null &&
-          !(Array.isArray(entry) && entry.length === 0) &&
-          (key !== "__typename" || key in shape),
+          key in shape ||
+          (entry !== null &&
+            !(Array.isArray(entry) && entry.length === 0) &&
+            key !== "__typename"),
       )
       .map(([key, entry]) => [key, comparable(entry, shape[key])]),
   );
@@ -479,6 +509,31 @@ const expectContract = (outputs: Record<string, string>, label: string) => {
 };
 
 describe("generated wire contract across languages", () => {
+  it("keeps what the expected value names and drops absence placeholders", () => {
+    expect(
+      comparable(
+        { kept: [], dropped: [], gone: null, __typename: "Tag", extra: 1 },
+        { kept: [] },
+      ),
+    ).toEqual({ kept: [], extra: 1 });
+  });
+
+  it("ends a recursive list empty", () => {
+    const schema = buildSchema(
+      "type Query { node: Node } type Node { id: ID!, children: [Node!]!, parent: Node }",
+    );
+    const full = wireCases({
+      schema,
+      markers: { unionWrappers: new Set() },
+    }).find((entry) => entry.name === "Node full 0");
+    const leaf = { id: "sample-id", children: [] };
+    expect(full?.input).toEqual({
+      id: "sample-id",
+      children: [leaf],
+      parent: leaf,
+    });
+  });
+
   it("derives defaults and union members from the SDL", () => {
     expect(byName["ProductRequest required only"].expected).toEqual({
       skus: ["ProductRequest.skus"],

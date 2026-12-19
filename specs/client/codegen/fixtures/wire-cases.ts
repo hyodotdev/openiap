@@ -1,5 +1,6 @@
 import {
   getNamedType,
+  getNullableType,
   isEnumType,
   isInputObjectType,
   isListType,
@@ -10,6 +11,7 @@ import {
   valueFromAST,
   type GraphQLInputObjectType,
   type GraphQLObjectType,
+  type GraphQLSchema,
   type GraphQLType,
   type GraphQLUnionType,
 } from "graphql";
@@ -80,8 +82,13 @@ const storeIdFor = (store: Json): string =>
  * the SDL rather than the generators' IR. Only the kebab-case enum spelling is
  * shared with them.
  */
-export function wireCases(): WireCase[] {
-  const { markers, schema } = parseSchema();
+export function wireCases(
+  parsed: {
+    schema: GraphQLSchema;
+    markers: { unionWrappers: ReadonlySet<string> };
+  } = parseSchema(),
+): WireCase[] {
+  const { markers, schema } = parsed;
 
   // `variant` picks the enum value, union member and Float sample, so a type is
   // sampled once per value of its widest such field.
@@ -131,7 +138,7 @@ export function wireCases(): WireCase[] {
   });
 
   // `full` fills every field; otherwise only the required ones. A type already
-  // on the path is left out, which a nullable field allows.
+  // on the path ends the recursion: a list goes empty, a nullable field is left out.
   const sample = (
     type: Composite,
     variant: number,
@@ -144,8 +151,10 @@ export function wireCases(): WireCase[] {
       if (!required && !full) continue;
       const fieldType: GraphQLType = field.type;
       if (path.includes(getNamedType(fieldType).name)) {
-        if (required)
+        if (!required) continue;
+        if (!isListType(getNullableType(fieldType)))
           throw new Error(`${type.name}.${field.name} is a required cycle`);
+        result[field.name] = [];
         continue;
       }
       result[field.name] = value(
