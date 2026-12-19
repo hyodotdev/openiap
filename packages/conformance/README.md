@@ -9,7 +9,7 @@ matrix defines which stores must implement each behavior. This package defines
 what each behavior must **do**.
 
 ```text
-specs/client/src/*.graphql            API shape and types
+specs/client/schema/*.graphql            API shape and types
 specs/client/data/capability-matrix.mjs   which stores must implement what
 packages/conformance/src/spec/        what each behavior must do   <- you are here
 ```

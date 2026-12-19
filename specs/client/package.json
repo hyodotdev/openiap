@@ -25,13 +25,13 @@
       "default": "./dist/generated/types.js"
     },
     "./kit-api": {
-      "openiap-source": "./runtime/kit-api.ts",
+      "openiap-source": "./src/kit-api.ts",
       "types": "./dist/kit-api.d.ts",
       "import": "./dist/kit-api.js",
       "default": "./dist/kit-api.js"
     },
     "./purchase-flow": {
-      "openiap-source": "./runtime/purchase-flow.ts",
+      "openiap-source": "./src/purchase-flow.ts",
       "types": "./dist/purchase-flow.d.ts",
       "import": "./dist/purchase-flow.js",
       "default": "./dist/purchase-flow.js"
@@ -45,12 +45,12 @@
   },
   "files": [
     "dist/",
-    "src/*.graphql",
+    "schema/*.graphql",
     "generated/",
-    "runtime/kit-api.ts",
-    "runtime/purchase-flow.ts",
-    "runtime/purchase-flow-core.ts",
-    "runtime/purchase-flow-confirmers.ts",
+    "src/kit-api.ts",
+    "src/purchase-flow.ts",
+    "src/purchase-flow-core.ts",
+    "src/purchase-flow-confirmers.ts",
     "vectors/purchase-flow.vectors.json"
   ],
   "scripts": {

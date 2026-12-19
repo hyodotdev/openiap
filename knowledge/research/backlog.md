@@ -17,7 +17,7 @@ Status values: `proposed` → `in progress` → `shipped (link)` or
   each change (breaking / additive / neutral), and fail the release lane when
   the classification exceeds the declared bump type.
 - First step: prototype a schema-AST diff over two git revisions of
-  `specs/client/src/*.graphql` and print the classification table.
+  `specs/client/schema/*.graphql` and print the classification table.
 - Status: shipped — `specs/client/scripts/audit-schema-semver.mjs`
   (`bun run audit:schema-semver`; PR-gated in `.github/workflows/ci.yml`
   test-gql).

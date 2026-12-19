@@ -375,9 +375,8 @@ function checkNoOutboundWebhookStream() {
   const forbiddenFiles = [
     "packages/kit/server/api/v1/webhookStreamDrain.ts",
     "packages/kit/convex/webhooks/query.ts",
-    "specs/client/src/webhook.graphql",
+    "specs/client/schema/webhook.graphql",
     "specs/client/src/webhook-client.ts",
-    "specs/client/runtime/webhook-client.ts",
     "libraries/react-native-iap/src/webhook-client.ts",
     "libraries/react-native-iap/src/hooks/useWebhookEvents.ts",
     "libraries/expo-iap/src/webhook-client.ts",
@@ -459,9 +458,9 @@ function checkNoOutboundWebhookStream() {
   }
 
   const activeRoots = [
-    "specs/client/src",
+    "specs/client/schema",
     "specs/client/generated",
-    "specs/client/runtime",
+    "specs/client/src",
     "specs/client/data",
     "specs/client/vectors",
     "specs/client/test",
@@ -3128,7 +3127,7 @@ function checkMaui() {
   );
 }
 
-// Each SDK ports specs/client/runtime/purchase-flow.ts and purchase-flow-confirmers.ts
+// Each SDK ports specs/client/src/purchase-flow.ts and purchase-flow-confirmers.ts
 // and proves them on the shared vectors; examples confirm and finish through
 // that flow instead of by hand.
 function checkPurchaseFlowPorts() {
@@ -3373,7 +3372,7 @@ function checkBillingChoiceFieldBindings() {
     "type-ios.graphql",
   ]) {
     expectNotIncludes(
-      `specs/client/src/${schema}`,
+      `specs/client/schema/${schema}`,
       ["OpenIAP Spec"],
       "published annotations name the OpenIAP level, not a spec",
     );
@@ -3850,7 +3849,7 @@ function checkBillingChoiceFieldBindings() {
 
   for (const [file, bindings] of [
     [
-      "specs/client/src/error.graphql",
+      "specs/client/schema/error.graphql",
       ["subResponseCodeAndroid: SubResponseCodeAndroid"],
     ],
     [
@@ -8507,12 +8506,12 @@ function checkFrameworkDependencyHygiene() {
 
 function checkXcode27StoreKitCoverage() {
   expectIncludes(
-    "specs/client/src/api.graphql",
+    "specs/client/schema/api.graphql",
     ["openRedeemOfferCode: Purchase"],
     "Xcode 27 offer-code redemption result contract",
   );
   expectIncludes(
-    "specs/client/src/type-ios.graphql",
+    "specs/client/schema/type-ios.graphql",
     [
       "SubscriptionBundle",
       "SubscriptionSuite",
@@ -8771,7 +8770,7 @@ function checkXcode27StoreKitCoverage() {
     );
   }
   expectNotIncludes(
-    "specs/client/src/type-ios.graphql",
+    "specs/client/schema/type-ios.graphql",
     ["GroupPurchase", "groupPurchase", "seatCount"],
     "unpublished Group Purchase contract must stay out of the public schema",
   );

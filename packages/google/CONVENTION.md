@@ -27,7 +27,7 @@ fun buildModuleAndroid()          // Don't add Android suffix
 **Exception**: Generated GraphQL operation names and generated handler fields
 must keep the schema name exactly, including `Android` when the operation is
 Android-only. For example, `MutationHandlers.isBillingProgramAvailableAndroid`
-is generated from `specs/client/src/api-android.graphql` and must be wired under
+is generated from `specs/client/schema/api-android.graphql` and must be wired under
 that name; the hand-written implementation it delegates to should still be
 suffix-free, such as `isBillingProgramAvailable()`.
 

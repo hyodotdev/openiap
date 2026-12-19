@@ -87,7 +87,7 @@ cd specs/client
 bun run test
 ```
 
-This typechecks `codegen/`, `runtime/` and `test/` in strict mode, then runs the Vitest
+This typechecks `codegen/`, `src/` and `test/` in strict mode, then runs the Vitest
 suite: schema parsing, transformation, generated fixtures, and a wire
 round trip of every schema type through every installed Swift, Kotlin, Dart,
 .NET, and Godot toolchain.

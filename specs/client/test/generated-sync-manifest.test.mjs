@@ -95,13 +95,13 @@ describe("generated sync manifest", () => {
   });
 
   it("distinguishes canonical generator inputs from generated outputs", () => {
-    expect(isGqlGenerationInputPath("specs/client/src/schema.graphql")).toBe(
+    expect(isGqlGenerationInputPath("specs/client/schema/schema.graphql")).toBe(
       true,
     );
     expect(
       isGqlGenerationInputPath("specs/client/codegen/core/transformer.ts"),
     ).toBe(true);
-    expect(isGqlGenerationInputPath("specs/client/runtime/kit-api.ts")).toBe(true);
+    expect(isGqlGenerationInputPath("specs/client/src/kit-api.ts")).toBe(true);
     expect(isGqlGenerationInputPath("package.json")).toBe(true);
     expect(isGqlGenerationInputPath("bun.lock")).toBe(true);
     expect(

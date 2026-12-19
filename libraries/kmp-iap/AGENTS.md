@@ -81,7 +81,7 @@ The library supports two patterns for maximum flexibility:
 
 ### Purchase Flow Pattern
 
-`createPurchaseFlow` (a port of `specs/client/runtime/purchase-flow.ts`) confirms
+`createPurchaseFlow` (a port of `specs/client/src/purchase-flow.ts`) confirms
 each delivery with the app's backend, finishes it once access is settled, and
 recovers unfinished purchases. Apps do not hand-build that pipeline; the
 example app uses one flow for the whole app.

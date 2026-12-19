@@ -1,7 +1,7 @@
 # OpenIAP Project Context
 
 > **Auto-generated shared context for AI assistants**
-> Last updated: 2026-12-19T17:04:11.089Z
+> Last updated: 2026-12-19T17:42:26.752Z
 >
 > Canonical file: `knowledge/_agent-context/context.md`
 
@@ -72,7 +72,7 @@ fun buildModuleAndroid()
 the schema name exactly, including `Android` when the operation is Android-only.
 For example, `MutationHandlers.isBillingProgramAvailableAndroid` must
 be wired in `packages/google` because it is generated from
-`specs/client/src/api-android.graphql`; the hand-written implementation it
+`specs/client/schema/api-android.graphql`; the hand-written implementation it
 delegates to should still be suffix-free, such as
 `isBillingProgramAvailable()`.
 
@@ -344,7 +344,7 @@ version, not a protocol version.
 ## Store Providers
 
 Apple and Android share one provider contract. `StoreProviderDescriptor`
-(`specs/client/src/type.graphql`) names the store id, platform, native core
+(`specs/client/schema/type.graphql`) names the store id, platform, native core
 version, Client Protocol version, and capability ids. Each native binding
 exposes a factory (`OpenIapProviderFactory`) with a public no-argument
 initializer; the app selects one provider and every SDK dispatches its
@@ -1202,7 +1202,7 @@ Version is managed in `openiap-versions.json`:
 
 **To update GQL types:**
 
-1. Edit the canonical schema under `specs/client/src/`.
+1. Edit the canonical schema under `specs/client/schema/`.
 2. Run `cd specs/client && bun run generate`.
 3. Run `cd packages/apple && swift test` to verify compatibility.
 
@@ -1805,7 +1805,7 @@ legacy compatibility delegates.
 The flow core is vendor-neutral: it takes one confirmation callback and holds no
 code for a particular verification service. The confirmers the SDKs ship (IAPKit
 and on-device iOS) live beside it, in
-`specs/client/runtime/purchase-flow-confirmers.ts` and each port's own file, and use
+`specs/client/src/purchase-flow-confirmers.ts` and each port's own file, and use
 only the core's public contract. Each SDK exposes one call per confirmer
 (`confirmWithIapkit`, `confirmOnDeviceIOS`) and keeps new building blocks
 internal. Published helpers remain as deprecated delegates until the next
@@ -1828,7 +1828,7 @@ Kotlin (or Swift) code references the affected symbol.
 Before committing any change that touches the following surfaces:
 
 - `packages/google/openiap/src/main/java/dev/hyo/openiap/OpenIapError.kt`
-- `specs/client/src/error.graphql` (ErrorCode enum additions — ripples
+- `specs/client/schema/error.graphql` (ErrorCode enum additions — ripples
   through every generated `Types.*`)
 - `packages/apple/Sources/Models/OpenIapError.swift`
 - `packages/apple/Sources/OpenIapModule.swift` (public function
@@ -3300,7 +3300,7 @@ When two places disagree, the upstream wins:
 ```
 GraphQL schema  →  generated Types  →  hand-written wrapper SDK  →  docs page
 (specs/client      (libraries/*/src       (Swift / Kotlin /          (packages/docs/
- /src/*.graphql)   /types.{ts,kt,...})    Dart / TS / GDScript)        src/pages/...)
+ /schema/*.graphql) /types.{ts,kt,...})   Dart / TS / GDScript)        src/pages/...)
 ```
 
 - `specs/client/schema-files.mjs` — ordered inventory of every production SDL
@@ -3309,7 +3309,7 @@ GraphQL schema  →  generated Types  →  hand-written wrapper SDK  →  docs p
 - `specs/client/schema-source-utils.mjs` — shared source identity normalization
   and block-string line detection. Metadata extractors must not duplicate this
   lexical bookkeeping.
-- `specs/client/src/*.graphql` — schema descriptions ARE the canonical doc
+- `specs/client/schema/*.graphql` — schema descriptions ARE the canonical doc
   string. Edits propagate via `bun run generate` to every generated
   `types.ts`, `Types.kt`, `Types.swift`, `types.dart`, `types.gd`, and
   `Types.cs`.

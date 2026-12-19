@@ -15,7 +15,7 @@ interface EvidenceRow {
 }
 
 // Evidence members from specs/commerce-protocol/schema/05-operations.graphql;
-// sources from the client Purchase type (specs/client/src/type*.graphql).
+// sources from the client Purchase type (specs/client/schema/type*.graphql).
 const VERIFY_PATH = httpBinding.operations.find(
   (operation) => operation.name === 'verifyPurchase'
 )!.path;

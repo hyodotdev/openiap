@@ -27,10 +27,11 @@ Keep the published `/purchase-flow-vectors` keys and optional adapter-evidence
 fields in `PurchaseFlowPurchase` compatible through minor releases. Removing
 them requires a separately reviewed major design.
 
-- `src/` holds the SDL (`*.graphql`) and nothing else. Generated types are in
-  `generated/`, the published TypeScript helpers in `runtime/`, the store
-  registry and capability matrix in `data/`, the shared purchase-flow vectors
-  in `vectors/`, and tests in `test/`.
+- The layout matches `specs/commerce-protocol`: `schema/` holds the authored
+  SDL (`*.graphql`) and nothing else, `src/` the hand-written code the package
+  publishes (`kit-api`, `purchase-flow*`), `generated/` the generated types,
+  `vectors/` the shared purchase-flow vectors, and `test/` the tests. `data/`
+  holds the store registry and capability matrix, which are not published.
 - `schema-files.mjs` is the ordered production schema inventory SSOT. Generator
   code must import it directly. Do not add parallel schema lists or external
   generator manifests.
@@ -51,9 +52,9 @@ them requires a separately reviewed major design.
 - `data/store-registry.json` owns provider ids, aliases, tiers, and reports; see
   [02-architecture.md](../../knowledge/internal/02-architecture.md#store-providers)
   and regenerate consumers with `bun run stores:generate` from the repo root.
-- `src/type.graphql`: common cross‑platform SDL only.
-- `src/type-ios.graphql`: iOS‑specific SDL only.
-- `src/type-android.graphql`: Android‑specific SDL only.
+- `schema/type.graphql`: common cross‑platform SDL only.
+- `schema/type-ios.graphql`: iOS‑specific SDL only.
+- `schema/type-android.graphql`: Android‑specific SDL only.
 
 ## Released compatibility
 
@@ -214,7 +215,7 @@ schema inventory and contract metadata.
 ### Generation Flow
 
 ```text
-GraphQL Schema (src/*.graphql)
+GraphQL Schema (schema/*.graphql)
          ↓
     Inventory + metadata + custom-input contracts
          ↓

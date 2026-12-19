@@ -9,7 +9,7 @@ function generated(name: string): string {
   return readFileSync(new URL(`../generated/${name}`, import.meta.url), 'utf8');
 }
 
-const schemaSources = () => SCHEMA_FILE_NAMES.map((fileName) => readFileSync(new URL(`../src/${fileName}`, import.meta.url), 'utf8'));
+const schemaSources = () => SCHEMA_FILE_NAMES.map((fileName) => readFileSync(new URL(`../schema/${fileName}`, import.meta.url), 'utf8'));
 
 function canonicalDeprecations() {
   const deprecations = extractSchemaDeprecations(schemaSources());
@@ -268,7 +268,7 @@ function interfaceImplementors(): Map<string, string[]> {
 
 describe('generated compatibility', () => {
   it('keeps the canonical DiscountOffer type reference in the schema', () => {
-    const schema = readFileSync(new URL('../src/type.graphql', import.meta.url), 'utf8');
+    const schema = readFileSync(new URL('../schema/type.graphql', import.meta.url), 'utf8');
     const typeIndex = schema.indexOf('type DiscountOffer {');
     const descriptionEnd = schema.lastIndexOf('"""', typeIndex);
     const descriptionStart = schema.lastIndexOf('"""', descriptionEnd - 1);

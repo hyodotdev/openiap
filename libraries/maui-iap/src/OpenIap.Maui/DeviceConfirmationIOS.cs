@@ -1,5 +1,5 @@
 // On-device App Store confirmation, ported from
-// specs/client/runtime/purchase-flow-confirmers.ts.
+// specs/client/src/purchase-flow-confirmers.ts.
 
 #nullable enable
 

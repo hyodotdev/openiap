@@ -1,4 +1,4 @@
-// Port of specs/client/runtime/purchase-flow.ts, the purchase flow every OpenIAP SDK
+// Port of specs/client/src/purchase-flow.ts, the purchase flow every OpenIAP SDK
 // shares; androidUnitTest runs its purchase-flow.vectors.json. The confirmers
 // this SDK ships live in IapkitConfirmation.kt and DeviceConfirmationIOS.kt.
 // Guide: https://openiap.dev/docs/features/validation
@@ -530,7 +530,7 @@ internal class PurchaseRequests {
     }
 }
 
-// As in specs/client/runtime/purchase-flow.ts: a device clock may run ahead of the store's.
+// As in specs/client/src/purchase-flow.ts: a device clock may run ahead of the store's.
 private const val PURCHASE_REQUEST_CLOCK_SKEW_MS = 600_000L
 
 /** What a status means for the user; see [describePurchaseFlowStatus]. */

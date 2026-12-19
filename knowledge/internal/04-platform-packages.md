@@ -34,7 +34,7 @@ Version is managed in `openiap-versions.json`:
 
 **To update GQL types:**
 
-1. Edit the canonical schema under `specs/client/src/`.
+1. Edit the canonical schema under `specs/client/schema/`.
 2. Run `cd specs/client && bun run generate`.
 3. Run `cd packages/apple && swift test` to verify compatibility.
 
@@ -637,7 +637,7 @@ legacy compatibility delegates.
 The flow core is vendor-neutral: it takes one confirmation callback and holds no
 code for a particular verification service. The confirmers the SDKs ship (IAPKit
 and on-device iOS) live beside it, in
-`specs/client/runtime/purchase-flow-confirmers.ts` and each port's own file, and use
+`specs/client/src/purchase-flow-confirmers.ts` and each port's own file, and use
 only the core's public contract. Each SDK exposes one call per confirmer
 (`confirmWithIapkit`, `confirmOnDeviceIOS`) and keeps new building blocks
 internal. Published helpers remain as deprecated delegates until the next
@@ -660,7 +660,7 @@ Kotlin (or Swift) code references the affected symbol.
 Before committing any change that touches the following surfaces:
 
 - `packages/google/openiap/src/main/java/dev/hyo/openiap/OpenIapError.kt`
-- `specs/client/src/error.graphql` (ErrorCode enum additions — ripples
+- `specs/client/schema/error.graphql` (ErrorCode enum additions — ripples
   through every generated `Types.*`)
 - `packages/apple/Sources/Models/OpenIapError.swift`
 - `packages/apple/Sources/OpenIapModule.swift` (public function

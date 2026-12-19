@@ -9,7 +9,7 @@ import {
   vi,
 } from "vitest";
 
-import type { KitProductsResponse as SdkProductsResponse } from "../../../../../specs/client/runtime/kit-api";
+import type { KitProductsResponse as SdkProductsResponse } from "../../../../../specs/client/src/kit-api";
 import {
   KIT_PURCHASE_ISSUE_CAUSES,
   kitClient,

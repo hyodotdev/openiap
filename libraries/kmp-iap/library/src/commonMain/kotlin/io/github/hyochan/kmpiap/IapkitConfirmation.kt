@@ -1,5 +1,5 @@
 // IAPKit confirmation for the purchase flow; ported from
-// specs/client/runtime/purchase-flow-confirmers.ts. It uses only the flow's public
+// specs/client/src/purchase-flow-confirmers.ts. It uses only the flow's public
 // contract, as any other verification service's confirmer would.
 package io.github.hyochan.kmpiap
 

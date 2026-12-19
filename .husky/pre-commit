@@ -46,7 +46,7 @@ if staged '^(packages/docs/(sponsor-registry|community-touchpoints)\.json$|packa
   node scripts/sync-sponsors.mjs --staged
 fi
 
-if staged '^(packages/kit/convex/(schema|products/(mutation|query|clientPayloads)|purchases/purchaseState)\.ts|packages/kit/server/api/v1/(products|route-response-schemas)\.ts|specs/client/src/type\.graphql|scripts/audit-kit-spec-contract(\.test)?\.mjs)$'; then
+if staged '^(packages/kit/convex/(schema|products/(mutation|query|clientPayloads)|purchases/purchaseState)\.ts|packages/kit/server/api/v1/(products|route-response-schemas)\.ts|specs/client/schema/type\.graphql|scripts/audit-kit-spec-contract(\.test)?\.mjs)$'; then
   echo "🔎 IAPKit spec contract audit…"
   node --test scripts/audit-kit-spec-contract.test.mjs
   node scripts/audit-kit-spec-contract.mjs
@@ -126,7 +126,7 @@ if node specs/client/scripts/assert-generation-inputs-staged.mjs has-staged-inpu
 fi
 
 # Each Android store flavor compiles separately; one debug compile is ambiguous.
-if staged '^(libraries/kmp-iap/library/src|specs/client/(src|generated|runtime)/)'; then
+if staged '^(libraries/kmp-iap/library/src|specs/client/(schema|generated|src)/)'; then
   if [ -x libraries/kmp-iap/gradlew ] && java -version >/dev/null 2>&1; then
     echo "🎯 kmp/client-spec-touched commit — running KMP Android flavor compiles…"
     (

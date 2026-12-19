@@ -210,6 +210,7 @@ test('compares a move against the prior canonical schema directory', () => {
       'packages/gql/schema-files.mjs',
       "export const SCHEMA_FILE_NAMES = Object.freeze(['schema.graphql']);",
     ],
+    ['packages/gql/src/schema.graphql', 'schema {}'],
   ]);
   const snapshot = selectSchemaSnapshot((path) => {
     if (!files.has(path)) throw new Error('missing');
@@ -236,12 +237,19 @@ test('falls back to the prior canonical directory for refs without an inventory'
   );
   assert.deepEqual(
     selectSchemaSnapshot(
+      readFrom(new Map([['specs/client/schema/type.graphql', 'type Q']])),
+    ),
+    { directory: 'specs/client/schema', names: SCHEMA_FILE_NAMES },
+  );
+  // Client protocol 1.7.0 and older keep the SDL in src/.
+  assert.deepEqual(
+    selectSchemaSnapshot(
       readFrom(new Map([['specs/client/src/type.graphql', 'type Q']])),
     ),
     { directory: 'specs/client/src', names: SCHEMA_FILE_NAMES },
   );
   assert.deepEqual(selectSchemaSnapshot(readFrom(new Map())), {
-    directory: 'specs/client/src',
+    directory: 'specs/client/schema',
     names: SCHEMA_FILE_NAMES,
   });
 });

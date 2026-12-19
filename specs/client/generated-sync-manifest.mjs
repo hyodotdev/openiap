@@ -16,7 +16,7 @@ const group = ({ source, generated, exportKey, targets }) =>
 
 export const GQL_PACKAGE_ROOT = 'specs/client';
 export const GQL_GENERATED_SOURCE_DIRECTORY = `${GQL_PACKAGE_ROOT}/generated`;
-export const GQL_RUNTIME_SOURCE_DIRECTORY = `${GQL_PACKAGE_ROOT}/runtime`;
+export const GQL_RUNTIME_SOURCE_DIRECTORY = `${GQL_PACKAGE_ROOT}/src`;
 
 export const GENERATED_SYNC_MANIFEST = Object.freeze({
   kotlin: group({
@@ -74,7 +74,7 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
     },
   }),
   kitApi: group({
-    source: 'specs/client/runtime/kit-api.ts',
+    source: 'specs/client/src/kit-api.ts',
     generated: false,
     exportKey: './kit-api',
     targets: {
@@ -83,7 +83,7 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
     },
   }),
   purchaseFlow: group({
-    source: 'specs/client/runtime/purchase-flow.ts',
+    source: 'specs/client/src/purchase-flow.ts',
     generated: false,
     exportKey: './purchase-flow',
     targets: {
@@ -91,7 +91,7 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
     },
   }),
   purchaseFlowCore: group({
-    source: "specs/client/runtime/purchase-flow-core.ts",
+    source: "specs/client/src/purchase-flow-core.ts",
     generated: false,
     targets: {
       reactNative: target(
@@ -107,7 +107,7 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
     },
   }),
   purchaseFlowConfirmers: group({
-    source: 'specs/client/runtime/purchase-flow-confirmers.ts',
+    source: 'specs/client/src/purchase-flow-confirmers.ts',
     generated: false,
     targets: {
       reactNative: target(
@@ -170,7 +170,7 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
   }),
 });
 
-/** Tarball artifacts for a TypeScript source: runtime/ compiles to the dist root, generated/ keeps its folder. */
+/** Tarball artifacts for a TypeScript source: src/ compiles to the dist root, generated/ keeps its folder. */
 export const gqlPublishedArtifactPaths = (source) => {
   const runtimePrefix = `${gqlPackageRelativePath(GQL_RUNTIME_SOURCE_DIRECTORY)}/`;
   const packagePath = gqlPackageRelativePath(source);

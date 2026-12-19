@@ -297,7 +297,7 @@ Treat the `/v1` response shape as a published API:
   `includeClientPayload` is.
 - **Enum values are spec changes.** `IapkitPurchaseState`,
   `IapkitClientPayloadFormat`, and `IapStore` live in
-  `specs/client/src/type.graphql`. Change the schema first, regenerate, and
+  `specs/client/schema/type.graphql`. Change the schema first, regenerate, and
   confirm each SDK degrades an unknown value instead of failing the receipt —
   `bun audit:kit-contract` compares the three declarations and fails on drift.
 - **`isValid` is the entitlement gate.** `isValidState` in

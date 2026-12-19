@@ -208,7 +208,7 @@ dotnet build src/OpenIap.Maui/OpenIap.Maui.csproj
 
 ## Pre-commit checklist
 
-1. Regenerate types if `specs/client/src/*.graphql` changed:
+1. Regenerate types if `specs/client/schema/*.graphql` changed:
    `cd specs/client && bun run generate`
 2. Run the shared compile check:
    `dotnet build src/OpenIap.Maui/OpenIap.Maui.csproj -p:TargetFrameworks=net10.0`.

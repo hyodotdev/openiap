@@ -45,9 +45,9 @@ export const completedRemovalRules = [
   {
     label: "shared schema and generated contracts",
     roots: [
-      "specs/client/src",
+      "specs/client/schema",
       "specs/client/generated",
-      "specs/client/runtime",
+      "specs/client/src",
       "specs/client/data",
       "specs/client/vectors",
       "specs/client/test",
@@ -465,7 +465,7 @@ export const collectMissingRequiredTexts = (requirements = requiredTexts) => {
 export const collectRepositorySchemaDeprecations = () => {
   const sources = SCHEMA_FILE_NAMES.map((sourceId) => ({
     sourceId,
-    sdl: fs.readFileSync(path.join(root, "specs/client/src", sourceId), "utf8"),
+    sdl: fs.readFileSync(path.join(root, "specs/client/schema", sourceId), "utf8"),
   }));
   return extractSchemaDeprecations(sources);
 };

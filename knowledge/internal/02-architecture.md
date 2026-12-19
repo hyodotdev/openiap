@@ -65,7 +65,7 @@ version, not a protocol version.
 ## Store Providers
 
 Apple and Android share one provider contract. `StoreProviderDescriptor`
-(`specs/client/src/type.graphql`) names the store id, platform, native core
+(`specs/client/schema/type.graphql`) names the store id, platform, native core
 version, Client Protocol version, and capability ids. Each native binding
 exposes a factory (`OpenIapProviderFactory`) with a public no-argument
 initializer; the app selects one provider and every SDK dispatches its

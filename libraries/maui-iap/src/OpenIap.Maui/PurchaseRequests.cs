@@ -12,7 +12,7 @@ namespace OpenIap.Maui;
 
 internal static class PurchaseRequests
 {
-    // PURCHASE_REQUEST_CLOCK_SKEW_MS in specs/client/runtime/purchase-flow.ts: device clocks run ahead.
+    // PURCHASE_REQUEST_CLOCK_SKEW_MS in specs/client/src/purchase-flow.ts: device clocks run ahead.
     private const double ClockSkewMs = 600_000;
 
     // When each live request asked for each SKU, oldest first.

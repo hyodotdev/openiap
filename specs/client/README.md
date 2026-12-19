@@ -72,7 +72,7 @@ The generator runs from a checkout of the OpenIAP repository; it is not included
 in the npm package. Run the commands below from `specs/client` unless stated otherwise.
 
 This package is the single source of truth for the OpenIAP client GraphQL schema. The SDL
-files live in `src/` and are split into common (`type.graphql`, `api.graphql`), error
+files live in `schema/` and are split into common (`type.graphql`, `api.graphql`), error
 taxonomy (`error.graphql`), and platform-specific (`*-ios.graphql`, `*-android.graphql`)
 definitions.
 
@@ -133,7 +133,7 @@ without the complete command's manifest sync.
 
 ## Workflow Tips
 
-- Treat the SDL files in `src/` as the canonical schema. Commit schema updates
+- Treat the SDL files in `schema/` as the canonical schema. Commit schema updates
   before shipping generated code.
 - Do not feed the SDL directly to general-purpose GraphQL client generators.
   `ProductOrSubscription` intentionally composes generated union wrappers, so

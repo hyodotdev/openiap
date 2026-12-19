@@ -1,7 +1,7 @@
 extends RefCounted
 ## The confirmers behind [method GodotIapWrapper.confirm_with_iapkit] and
 ## [method GodotIapWrapper.confirm_on_device_ios]; a port of
-## specs/client/runtime/purchase-flow-confirmers.ts. They use only the purchase
+## specs/client/src/purchase-flow-confirmers.ts. They use only the purchase
 ## flow's public contract, as any other verification service's confirmer would.
 
 const Failure = preload("purchase_flow_failure.gd")

@@ -16,7 +16,7 @@ const PurchaseFlow = preload("purchase_flow.gd")
 const _PurchaseConfirmers = preload("purchase_confirmers.gd")
 
 const APPLE_PLATFORMS := ["iOS", "macOS"]
-# PURCHASE_REQUEST_CLOCK_SKEW_MS in specs/client/runtime/purchase-flow.ts: a game may run the device clock ahead.
+# PURCHASE_REQUEST_CLOCK_SKEW_MS in specs/client/src/purchase-flow.ts: a game may run the device clock ahead.
 const PURCHASE_REQUEST_CLOCK_SKEW_MS := 600000
 const APPLE_ASYNC_RESULT_CACHE_LIMIT := 64
 const APPLE_ASYNC_TERMINAL_CACHE_LIMIT := 128

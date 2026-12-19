@@ -1083,7 +1083,7 @@ function Releases() {
           </p>
           <ClientProtocolChange
             version="1.8.0"
-            source="api-ios.graphql"
+            source="schema/api-ios.graphql"
             diff={`  extend type Query {
     ...
 +   canMakePaymentsIOS: Boolean!
@@ -1106,10 +1106,11 @@ function Releases() {
                   affected.
                 </li>
                 <li>
-                  Files moved inside the npm package: generated types are in{' '}
-                  <code>generated/</code>, the TypeScript helper sources in{' '}
-                  <code>runtime/</code> and the purchase-flow vectors in{' '}
-                  <code>vectors/</code>. Every export keeps its name and{' '}
+                  Files moved inside the npm package: the SDL is in{' '}
+                  <code>schema/</code>, generated types in{' '}
+                  <code>generated/</code> and the purchase-flow vectors in{' '}
+                  <code>vectors/</code>; <code>src/</code> keeps only the
+                  TypeScript helper sources. Every export keeps its name and{' '}
                   <code>dist/</code> is unchanged.
                 </li>
               </ul>
@@ -1147,9 +1148,9 @@ function Releases() {
             <li>
               If you copy the Kotlin types from the npm package, drop any local
               patch that added the semicolons. If you read a package file by its
-              path, the generated types, helper sources and vectors left{' '}
-              <code>src/</code> for the folders above; use the package export
-              where the file has one.
+              path, the SDL, generated types and vectors left <code>src/</code>{' '}
+              for the folders above; use the package export where the file has
+              one.
             </li>
           </ul>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>

@@ -1,4 +1,4 @@
-// Port of specs/client/runtime/purchase-flow-confirmers.ts: the confirmers behind
+// Port of specs/client/src/purchase-flow-confirmers.ts: the confirmers behind
 // confirmWithIapkit and confirmOnDeviceIOS. They use only the purchase flow's
 // public contract, as any other verification service's confirmer would.
 import '../errors.dart' show PurchaseError;

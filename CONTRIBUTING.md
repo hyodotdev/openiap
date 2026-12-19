@@ -57,7 +57,7 @@ account; building and launching it does not.
 
 ## Changing the Client Schema
 
-1. Edit `specs/client/src/*.graphql`.
+1. Edit `specs/client/schema/*.graphql`.
 2. Run `cd specs/client && bun run generate && bun run test`. Generation
    rewrites every language and syncs every SDK copy in one step.
 3. Wire the change through each SDK with the

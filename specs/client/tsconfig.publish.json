@@ -5,15 +5,15 @@
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "outDir": "dist",
-    "rootDir": "runtime",
+    "rootDir": "src",
     "skipLibCheck": true,
     "strict": true,
     "target": "ES2022"
   },
   "include": [
-    "runtime/kit-api.ts",
-    "runtime/purchase-flow.ts",
-    "runtime/purchase-flow-core.ts",
-    "runtime/purchase-flow-confirmers.ts"
+    "src/kit-api.ts",
+    "src/purchase-flow.ts",
+    "src/purchase-flow-core.ts",
+    "src/purchase-flow-confirmers.ts"
   ]
 }

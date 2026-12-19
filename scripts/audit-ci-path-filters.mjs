@@ -20,7 +20,7 @@ const repositoryRoot = path.resolve(path.dirname(scriptPath), "..");
 
 const DOCS_EXCLUDE = "!**/*.md";
 const KIT_CLIENT_CONTRACT_PATHS = Object.freeze([
-  "specs/client/runtime/kit-api.ts",
+  "specs/client/src/kit-api.ts",
   "specs/client/package.json",
 ]);
 const KIT_RUNTIME_CONTRACT_PATH = "specs/commerce-protocol/**";

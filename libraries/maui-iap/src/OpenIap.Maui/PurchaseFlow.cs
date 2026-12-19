@@ -1,5 +1,5 @@
 // Purchase flow shared by every OpenIAP SDK, ported from
-// specs/client/runtime/purchase-flow.ts. A confirmer (the app's backend, IAPKit, or
+// specs/client/src/purchase-flow.ts. A confirmer (the app's backend, IAPKit, or
 // any other verification service) confirms each purchase; this class decides
 // when the app may finish a transaction, and makes no network calls of its own.
 // The confirmers this SDK ships live in IapkitConfirmation.cs and

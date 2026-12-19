@@ -1,5 +1,5 @@
 // On-device confirmation for the purchase flow; ported from
-// specs/client/runtime/purchase-flow-confirmers.ts.
+// specs/client/src/purchase-flow-confirmers.ts.
 package io.github.hyochan.kmpiap
 
 import io.github.hyochan.kmpiap.openiap.IapStore

@@ -140,7 +140,7 @@ comment:
 ignore:
   - "libraries/react-native-iap/src/types.ts"
   - "libraries/expo-iap/src/types.ts"
-  # Generated mirrors of specs/client/runtime/purchase-flow{,-confirmers}.ts, tested there.
+  # Generated mirrors of specs/client/src/purchase-flow{,-confirmers}.ts, tested there.
   - "libraries/react-native-iap/src/purchase-flow.ts"
   - "libraries/react-native-iap/src/purchase-flow-confirmers.ts"
   - "libraries/expo-iap/src/purchase-flow-confirmers.ts"

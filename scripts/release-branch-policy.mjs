@@ -376,7 +376,7 @@ export const publishedSources = {
     /^(Package\.swift|openiap\.podspec)$/,
   ],
   "client-protocol": [
-    /^specs\/client\/(generated\/|src\/[^/]+\.graphql$|runtime\/(kit-api|purchase-flow|purchase-flow-core|purchase-flow-confirmers)\.ts$)/,
+    /^specs\/client\/(generated\/|schema\/[^/]+\.graphql$|src\/(kit-api|purchase-flow|purchase-flow-core|purchase-flow-confirmers)\.ts$)/,
   ],
   "commerce-protocol": [
     /^specs\/commerce-protocol\/(schema|generated|src|conformance|vectors)\//,
