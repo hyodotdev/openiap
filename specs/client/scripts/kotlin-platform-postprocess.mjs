@@ -41,10 +41,6 @@ function setPackage(source, { packageName, blankLineBeforePackage }) {
   return lines.join('\n');
 }
 
-function ensureEnumCompanionSemicolons(source) {
-  return source.replace(/(\n\s*\w+\("[^"]*"\))\n\n(\s+companion object)/g, '$1;\n\n$2');
-}
-
 function rewriteGoogleEnumAliases(source) {
   const lines = source.split('\n');
 
@@ -175,7 +171,6 @@ export function postProcessKotlinSource(source, profile) {
   }
 
   let result = setPackage(source, options);
-  result = ensureEnumCompanionSemicolons(result);
   if (options.validateEnumRoundTrips) {
     result = rewriteGoogleEnumAliases(result);
   }

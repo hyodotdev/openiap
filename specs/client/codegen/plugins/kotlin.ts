@@ -222,7 +222,8 @@ export class KotlinPlugin extends CodegenPlugin {
         '    ',
       );
       const caseName = this.escapeKeyword(this.enumValueCase(value.name));
-      const suffix = index === irEnum.values.length - 1 ? '' : ',';
+      // Kotlin needs `;` after the last entry when members follow.
+      const suffix = index === irEnum.values.length - 1 ? ';' : ',';
       this.emit(`    ${caseName}("${value.rawValue}")${suffix}`);
     });
 

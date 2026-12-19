@@ -715,7 +715,8 @@ jobs:
         working-directory: specs/client
         run: bun run generate
 
-      # The generated-wire test compiles Dart and C# output alongside Swift.
+      # The generated-wire test runs Dart, C# and GDScript output alongside
+      # Swift and Kotlin, which the runner image already has.
       - uses: flutter-actions/setup-flutter@0e3ac53a5126c46be01612423cf26b5d59018adc # v5.0
         with:
           channel: stable
@@ -727,6 +728,15 @@ jobs:
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: "10.0.403"
+
+      - name: Read Godot versions
+        run: scripts/ci/godot-versions.sh >> "$GITHUB_ENV"
+
+      - name: Setup Godot
+        uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6 # v2.4.3
+        with:
+          version: ${{ env.GODOT_CURRENT_SEMVER }}
+          use-dotnet: false
 
       - name: Run tests
         working-directory: specs/client

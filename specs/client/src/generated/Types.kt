@@ -35,7 +35,7 @@ private fun resolveStoreId(store: IapStore, value: Any?): String {
 public enum class AppOwnershipStatus(val rawValue: String) {
     Licensed("licensed"),
     Unlicensed("unlicensed"),
-    Unknown("unknown")
+    Unknown("unknown");
 
     companion object {
         private fun fromKnownJson(value: String): AppOwnershipStatus? = when (value) {
@@ -68,7 +68,7 @@ public enum class AppOwnershipVerificationReason(val rawValue: String) {
     VerificationFailed("verification-failed"),
     NetworkError("network-error"),
     ServiceError("service-error"),
-    Unsupported("unsupported")
+    Unsupported("unsupported");
 
     companion object {
         private fun fromKnownJson(value: String): AppOwnershipVerificationReason? = when (value) {
@@ -115,7 +115,7 @@ public enum class BillingChoiceImageLayoutAndroid(val rawValue: String) {
     /**
      * Rectangular image with a 2:2 aspect ratio.
      */
-    RectangularTwoByTwo("rectangular-two-by-two")
+    RectangularTwoByTwo("rectangular-two-by-two");
 
     companion object {
         private fun fromKnownJson(value: String): BillingChoiceImageLayoutAndroid? = when (value) {
@@ -153,7 +153,7 @@ public enum class BillingChoiceScreenTypeAndroid(val rawValue: String) {
     /**
      * Choice screen is rendered by Google Play.
      */
-    GoogleRendered("google-rendered")
+    GoogleRendered("google-rendered");
 
     companion object {
         private fun fromKnownJson(value: String): BillingChoiceScreenTypeAndroid? = when (value) {
@@ -224,7 +224,7 @@ public enum class BillingProgramAndroid(val rawValue: String) {
      * information dialog, and obtain a reporting token before starting checkout.
      * Available in OpenIAP 1.4.0 / openiap-google 4.1.0.
      */
-    AlternativeBillingOnly("alternative-billing-only")
+    AlternativeBillingOnly("alternative-billing-only");
 
     companion object {
         private fun fromKnownJson(value: String): BillingProgramAndroid? = when (value) {
@@ -273,7 +273,7 @@ public enum class DeveloperBillingLaunchModeAndroid(val rawValue: String) {
      * The caller app will launch the link after Play returns control.
      * Use this when you want to handle launching the external payment URL yourself.
      */
-    CallerWillLaunchLink("caller-will-launch-link")
+    CallerWillLaunchLink("caller-will-launch-link");
 
     companion object {
         private fun fromKnownJson(value: String): DeveloperBillingLaunchModeAndroid? = when (value) {
@@ -311,7 +311,7 @@ public enum class DeveloperBillingTypeAndroid(val rawValue: String) {
     /**
      * Developer-provided billing via external link or embedded web browsing.
      */
-    ExternalLink("external-link")
+    ExternalLink("external-link");
 
     companion object {
         private fun fromKnownJson(value: String): DeveloperBillingTypeAndroid? = when (value) {
@@ -349,7 +349,7 @@ public enum class DiscountOfferType(val rawValue: String) {
     /**
      * One-time product discount (Android only, Google Play Billing 8.0+)
      */
-    OneTime("one-time")
+    OneTime("one-time");
 
     companion object {
         private fun fromKnownJson(value: String): DiscountOfferType? = when (value) {
@@ -419,7 +419,7 @@ public enum class ErrorCode(val rawValue: String) {
      * A second purchase request while one is still running. The first purchase
      * continues; this is not a failure of it.
      */
-    PurchaseInProgress("purchase-in-progress")
+    PurchaseInProgress("purchase-in-progress");
 
     companion object {
         private fun fromKnownJson(value: String): ErrorCode? = when (value) {
@@ -564,7 +564,7 @@ public enum class ExternalLinkLaunchModeAndroid(val rawValue: String) {
     /**
      * Play will not launch the URL. The app handles launching the URL after Play returns control.
      */
-    CallerWillLaunchLink("caller-will-launch-link")
+    CallerWillLaunchLink("caller-will-launch-link");
 
     companion object {
         private fun fromKnownJson(value: String): ExternalLinkLaunchModeAndroid? = when (value) {
@@ -603,7 +603,7 @@ public enum class ExternalLinkTypeAndroid(val rawValue: String) {
     /**
      * The link will direct users to download an app
      */
-    LinkToAppDownload("link-to-app-download")
+    LinkToAppDownload("link-to-app-download");
 
     companion object {
         private fun fromKnownJson(value: String): ExternalLinkTypeAndroid? = when (value) {
@@ -635,7 +635,7 @@ public enum class ExternalPurchaseCustomLinkNoticeTypeIOS(val rawValue: String) 
      * Notice type indicating external purchases will be displayed in a browser
      * or destination of the app's choice.
      */
-    Browser("browser")
+    Browser("browser");
 
     companion object {
         private fun fromKnownJson(value: String): ExternalPurchaseCustomLinkNoticeTypeIOS? = when (value) {
@@ -677,7 +677,7 @@ public enum class ExternalPurchaseCustomLinkTokenTypeIOS(val rawValue: String) {
      * Token for a payment on the developer's website in Japan (iOS 26.4+) and Brazil (iOS 26.5+).
      * Available in OpenIAP 1.4.0 / openiap-apple 4.1.0.
      */
-    LinkOut("link-out")
+    LinkOut("link-out");
 
     companion object {
         private fun fromKnownJson(value: String): ExternalPurchaseCustomLinkTokenTypeIOS? = when (value) {
@@ -721,7 +721,7 @@ public enum class ExternalPurchaseLinkStatus(val rawValue: String) {
     /**
      * The store program is not enabled or the user is not eligible; nothing was shown
      */
-    Unavailable("unavailable")
+    Unavailable("unavailable");
 
     companion object {
         private fun fromKnownJson(value: String): ExternalPurchaseLinkStatus? = when (value) {
@@ -757,7 +757,7 @@ public enum class ExternalPurchaseNoticeAction(val rawValue: String) {
     /**
      * User dismissed the notice sheet
      */
-    Dismissed("dismissed")
+    Dismissed("dismissed");
 
     companion object {
         private fun fromKnownJson(value: String): ExternalPurchaseNoticeAction? = when (value) {
@@ -798,7 +798,7 @@ public enum class IapEvent(val rawValue: String) {
      * Play Billing 8.1+ isSuspended. NOT emitted by Amazon Appstore or the Horizon
      * flavor, whose Billing Compatibility SDK implements only Play Billing 7.0.
      */
-    SubscriptionBillingIssue("subscription-billing-issue")
+    SubscriptionBillingIssue("subscription-billing-issue");
 
     companion object {
         private fun fromKnownJson(value: String): IapEvent? = when (value) {
@@ -838,7 +838,7 @@ public enum class IapEvent(val rawValue: String) {
 public enum class IapkitClientPayloadFormat(val rawValue: String) {
     Toml("toml"),
     Json("json"),
-    Text("text")
+    Text("text");
 
     companion object {
         private fun fromKnownJson(value: String): IapkitClientPayloadFormat? = when (value) {
@@ -902,7 +902,7 @@ public enum class IapkitPurchaseState(val rawValue: String) {
     /**
      * Purchase receipt is not authentic (fraudulent or tampered).
      */
-    Inauthentic("inauthentic")
+    Inauthentic("inauthentic");
 
     companion object {
         private fun fromKnownJson(value: String): IapkitPurchaseState? = when (value) {
@@ -938,7 +938,7 @@ public enum class IapkitPurchaseState(val rawValue: String) {
 
 public enum class IapPlatform(val rawValue: String) {
     Ios("ios"),
-    Android("android")
+    Android("android");
 
     companion object {
         private fun fromKnownJson(value: String): IapPlatform? = when (value) {
@@ -967,7 +967,7 @@ public enum class IapStore(val rawValue: String) {
     Apple("apple"),
     Google("google"),
     Horizon("horizon"),
-    Amazon("amazon")
+    Amazon("amazon");
 
     companion object {
         private fun fromKnownJson(value: String): IapStore? = when (value) {
@@ -1011,7 +1011,7 @@ public enum class InAppMessageCategoryAndroid(val rawValue: String) {
     /**
      * Transactional billing messages, such as payment issues or pending price-change confirmations.
      */
-    Transactional("transactional")
+    Transactional("transactional");
 
     companion object {
         private fun fromKnownJson(value: String): InAppMessageCategoryAndroid? = when (value) {
@@ -1044,7 +1044,7 @@ public enum class InAppMessageResponseCodeAndroid(val rawValue: String) {
     /**
      * Subscription status changed and the purchase token should be checked.
      */
-    SubscriptionStatusUpdated("subscription-status-updated")
+    SubscriptionStatusUpdated("subscription-status-updated");
 
     companion object {
         private fun fromKnownJson(value: String): InAppMessageResponseCodeAndroid? = when (value) {
@@ -1084,7 +1084,7 @@ public enum class PaymentMode(val rawValue: String) {
     /**
      * Unknown or unspecified payment mode
      */
-    Unknown("unknown")
+    Unknown("unknown");
 
     companion object {
         private fun fromKnownJson(value: String): PaymentMode? = when (value) {
@@ -1116,7 +1116,7 @@ public enum class PaymentModeIOS(val rawValue: String) {
     Empty("empty"),
     FreeTrial("free-trial"),
     PayAsYouGo("pay-as-you-go"),
-    PayUpFront("pay-up-front")
+    PayUpFront("pay-up-front");
 
     companion object {
         private fun fromKnownJson(value: String): PaymentModeIOS? = when (value) {
@@ -1147,7 +1147,7 @@ public enum class PaymentModeIOS(val rawValue: String) {
 public enum class ProductQueryType(val rawValue: String) {
     InApp("in-app"),
     Subs("subs"),
-    All("all")
+    All("all");
 
     companion object {
         private fun fromKnownJson(value: String): ProductQueryType? = when (value) {
@@ -1194,7 +1194,7 @@ public enum class ProductStatusAndroid(val rawValue: String) {
     /**
      * Unknown error occurred while fetching the product
      */
-    Unknown("unknown")
+    Unknown("unknown");
 
     companion object {
         private fun fromKnownJson(value: String): ProductStatusAndroid? = when (value) {
@@ -1220,7 +1220,7 @@ public enum class ProductStatusAndroid(val rawValue: String) {
 
 public enum class ProductType(val rawValue: String) {
     InApp("in-app"),
-    Subs("subs")
+    Subs("subs");
 
     companion object {
         private fun fromKnownJson(value: String): ProductType? = when (value) {
@@ -1254,7 +1254,7 @@ public enum class ProductTypeIOS(val rawValue: String) {
     /**
      * A group of subscriptions that are available only as one suite (Apple 27+).
      */
-    SubscriptionSuite("subscription-suite")
+    SubscriptionSuite("subscription-suite");
 
     companion object {
         private fun fromKnownJson(value: String): ProductTypeIOS? = when (value) {
@@ -1291,7 +1291,7 @@ public enum class ProductTypeIOS(val rawValue: String) {
 public enum class PurchaseState(val rawValue: String) {
     Pending("pending"),
     Purchased("purchased"),
-    Unknown("unknown")
+    Unknown("unknown");
 
     companion object {
         private fun fromKnownJson(value: String): PurchaseState? = when (value) {
@@ -1317,7 +1317,7 @@ public enum class PurchaseState(val rawValue: String) {
 }
 
 public enum class PurchaseVerificationProvider(val rawValue: String) {
-    Iapkit("iapkit")
+    Iapkit("iapkit");
 
     companion object {
         private fun fromKnownJson(value: String): PurchaseVerificationProvider? = when (value) {
@@ -1352,7 +1352,7 @@ public enum class SubResponseCodeAndroid(val rawValue: String) {
     /**
      * User doesn't meet subscription offer eligibility requirements
      */
-    UserIneligible("user-ineligible")
+    UserIneligible("user-ineligible");
 
     companion object {
         private fun fromKnownJson(value: String): SubResponseCodeAndroid? = when (value) {
@@ -1386,7 +1386,7 @@ public enum class SubscriptionBillingPlanTypeIOS(val rawValue: String) {
     /**
      * Up-front billing for the full subscription period.
      */
-    UpFront("up-front")
+    UpFront("up-front");
 
     companion object {
         private fun fromKnownJson(value: String): SubscriptionBillingPlanTypeIOS? = when (value) {
@@ -1418,7 +1418,7 @@ public enum class SubscriptionOfferTypeIOS(val rawValue: String) {
      * Win-back offer type (iOS 18+)
      * Used to re-engage churned subscribers with a discount or free trial.
      */
-    WinBack("win-back")
+    WinBack("win-back");
 
     companion object {
         private fun fromKnownJson(value: String): SubscriptionOfferTypeIOS? = when (value) {
@@ -1448,7 +1448,7 @@ public enum class SubscriptionPeriodIOS(val rawValue: String) {
     Week("week"),
     Month("month"),
     Year("year"),
-    Empty("empty")
+    Empty("empty");
 
     companion object {
         private fun fromKnownJson(value: String): SubscriptionPeriodIOS? = when (value) {
@@ -1487,7 +1487,7 @@ public enum class SubscriptionPeriodUnit(val rawValue: String) {
     Week("week"),
     Month("month"),
     Year("year"),
-    Unknown("unknown")
+    Unknown("unknown");
 
     companion object {
         private fun fromKnownJson(value: String): SubscriptionPeriodUnit? = when (value) {
@@ -1551,7 +1551,7 @@ public enum class SubscriptionReplacementModeAndroid(val rawValue: String) {
     /**
      * Keep the existing payment schedule unchanged for the item (8.1.0+)
      */
-    KeepExisting("keep-existing")
+    KeepExisting("keep-existing");
 
     companion object {
         private fun fromKnownJson(value: String): SubscriptionReplacementModeAndroid? = when (value) {
