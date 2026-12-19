@@ -199,7 +199,7 @@ const app = new CheckoutServer({
 
 await listen(app, 8787);`;
 
-const INSTALL_EXAMPLE = `npm install @hyodotdev/openiap-web@next`;
+const INSTALL_EXAMPLE = `npm install @hyodotdev/openiap-web`;
 
 const VERIFY_EXAMPLE = `import type { PurchaseWeb } from '@hyodotdev/openiap-client-protocol';
 import { verifyPurchaseWithProvider } from '@hyodotdev/openiap-web';
@@ -321,11 +321,11 @@ export default function WebSetup() {
       </p>
       <Callout kind="important" title="Experimental">
         Web, Windows, and Linux support is experimental.{' '}
-        <code>@hyodotdev/openiap-web</code> is an alpha on npm’s{' '}
-        <code>next</code> tag, and its{' '}
+        <code>@hyodotdev/openiap-web</code> is an alpha, versioned{' '}
+        <code>0.0.x</code>, and its{' '}
         <a href={`${REPO}/web/CONTRACT.md`}>HTTP contract</a> can change between
-        alpha releases. Its checkout server runs Stripe and Paddle in test mode
-        only and refuses live keys, so no live payment has been taken.{' '}
+        releases. Its checkout server runs Stripe and Paddle in test mode only
+        and refuses live keys, so no live payment has been taken.{' '}
         <a href="#status">What is verified</a> lists the evidence for each part.
       </Callout>
       <p>This page builds one purchase from start to finish. Beside it:</p>
@@ -417,10 +417,7 @@ export default function WebSetup() {
         <AnchorLink id="install" level="h2">
           Install
         </AnchorLink>
-        <p>
-          The alpha is on npm’s <code>next</code> tag, so name the tag when you
-          install it:
-        </p>
+        <p>Install the package from npm:</p>
         <CodeBlock language="bash" children={INSTALL_EXAMPLE} />
         <p>
           The package has two entries. <code>@hyodotdev/openiap-web</code> is

@@ -116,9 +116,10 @@ React Native's Nitro bridge carries store platforms only, so its
 
 ## Release stage
 
-Start with an alpha: `@hyodotdev/openiap-web@0.1.0-alpha.0` on the npm `next`
-tag. The existing "A1. Release: Protocols and CLI" workflow already publishes a
-version containing `-` to `next` through its `exact` version input.
+Start with an alpha: `@hyodotdev/openiap-web@0.0.1` on the npm `latest` tag,
+so `npm install` needs no tag and the `0.0.x` version marks it as early. The
+existing "A1. Release: Protocols and CLI" workflow publishes it through its
+`exact` version input.
 
 Since the first draft of this plan, these alpha blockers are closed in this
 branch: the types come from the Client Protocol, the client contract is

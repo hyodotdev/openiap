@@ -2,8 +2,8 @@
 
 This package shows OpenIAP selling consumables, non-consumables, and
 subscriptions outside the mobile stores through hosted checkout: on the web,
-and in a directly distributed desktop app. It is an alpha on npm's `next` tag
-(`npm install @hyodotdev/openiap-web@next`);
+and in a directly distributed desktop app. It is an alpha on npm, versioned `0.0.x`
+(`npm install @hyodotdev/openiap-web`);
 [`DESIGN.md`](DESIGN.md) has the target structure and the release stages. The
 catalog uses the product ids of the framework example apps
 (`dev.hyo.martie.10bulbs`, `30bulbs`, `certified`, `premium`, `premium_year`),
