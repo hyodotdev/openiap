@@ -93,11 +93,9 @@ public class FlutterInappPurchasePlugin: NSObject, FlutterPlugin {
         FlutterIapLog.debug("Swift handle called with method: \(call.method)")
         
         switch call.method {
-        case "canMakePayments":
-            FlutterIapLog.debug("canMakePayments called (OpenIAP)")
-            // OpenIAP abstraction: assume payments can be made once initialized
-            result(true)
-            
+        case "canMakePaymentsIOS":
+            canMakePaymentsIOS(result: result)
+
         case "initConnection":
             initConnection(result: result)
             
@@ -926,6 +924,22 @@ public class FlutterInappPurchasePlugin: NSObject, FlutterPlugin {
                     let code: ErrorCode = .serviceError
                     result(FlutterError(code: code.rawValue, message: error.localizedDescription, details: nil))
                 }
+            }
+        }
+    }
+
+    private func canMakePaymentsIOS(result: @escaping FlutterResult) {
+        Task { @MainActor in
+            do {
+                let canMakePayments = try await OpenIapModule.shared.canMakePaymentsIOS()
+                FlutterIapLog.result("canMakePaymentsIOS", value: canMakePayments)
+                result(canMakePayments)
+            } catch let purchaseError as PurchaseError {
+                FlutterIapLog.failure("canMakePaymentsIOS", error: purchaseError)
+                result(flutterError(from: purchaseError))
+            } catch {
+                let code: ErrorCode = .serviceError
+                result(FlutterError(code: code.rawValue, message: defaultMessage(for: code), details: nil))
             }
         }
     }

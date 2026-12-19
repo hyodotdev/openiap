@@ -1935,6 +1935,12 @@ class HybridRnIap : HybridRnIapSpec() {
             throw OpenIapException(toPurchaseError(OpenIapError.FeatureNotSupported()))
         }
     }
+
+    override fun canMakePaymentsIOS(): Promise<Boolean> {
+        return Promise.async {
+            throw OpenIapException(toPurchaseError(OpenIapError.FeatureNotSupported()))
+        }
+    }
     
     override fun getReceiptDataIOS(): Promise<String> {
         return Promise.async {

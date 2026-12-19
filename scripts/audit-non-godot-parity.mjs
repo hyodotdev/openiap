@@ -164,6 +164,7 @@ const operationParityRegistry = {
     "verifyPurchaseWithProvider",
   ],
   Query: [
+    "canMakePaymentsIOS",
     "canPresentExternalPurchaseNoticeIOS",
     "currentEntitlementIOS",
     "fetchProducts",
@@ -2297,6 +2298,7 @@ function checkFlutter() {
     "getTransactionJwsIOS",
     "getReceiptDataIOS",
     "getStorefront",
+    "canMakePaymentsIOS",
     "canPresentExternalPurchaseNoticeIOS",
     "presentExternalPurchaseNoticeSheetIOS",
     "isEligibleForExternalPurchaseCustomLinkIOS",
@@ -2853,6 +2855,7 @@ function checkApple() {
     rel(base, "Sources/OpenIapProtocol.swift"),
     [
       "func getStorefront()",
+      "func canMakePaymentsIOS()",
       "func canPresentExternalPurchaseNoticeIOS()",
       "func presentExternalPurchaseNoticeSheetIOS()",
       "func presentExternalPurchaseLinkIOS",
@@ -2866,6 +2869,7 @@ function checkApple() {
     rel(base, "Sources/OpenIapStore.swift"),
     [
       "func getStorefront()",
+      "func canMakePaymentsIOS()",
       "deinit {",
       "module.removeListener(token)",
       "guard listenerTokens.isEmpty else { return }",

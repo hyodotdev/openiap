@@ -1677,6 +1677,9 @@ export function createVegaIapModule(service: VegaPurchasingService): RnIap {
     async isEligibleForIntroOfferIOS(): Promise<boolean> {
       return throwUnsupportedFeature('isEligibleForIntroOfferIOS');
     },
+    async canMakePaymentsIOS(): Promise<boolean> {
+      return throwUnsupportedFeature('canMakePaymentsIOS');
+    },
     async getReceiptDataIOS(): Promise<string> {
       return throwUnsupportedFeature('getReceiptDataIOS');
     },

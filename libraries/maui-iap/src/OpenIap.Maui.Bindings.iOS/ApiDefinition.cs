@@ -179,6 +179,10 @@ interface OpenIapModule
     [Async]
     void IsEligibleForIntroOfferIOS(string groupId, Action<bool, NSError?> completion);
 
+    [Export("canMakePaymentsIOSWithCompletion:")]
+    [Async]
+    void CanMakePaymentsIOS(Action<bool, NSError?> completion);
+
     [Export("isTransactionVerifiedIOSWithSku:completion:")]
     [Async]
     void IsTransactionVerifiedIOS(string sku, Action<bool, NSError?> completion);

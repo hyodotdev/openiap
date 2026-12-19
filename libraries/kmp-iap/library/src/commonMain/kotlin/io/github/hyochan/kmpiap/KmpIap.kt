@@ -169,6 +169,11 @@ interface KmpInAppPurchase : MutationResolver, QueryResolver, SubscriptionResolv
     /** The store this build talks to. */
     fun getStore(): Store
 
+    /**
+     * iOS: true once connected on a device that allows purchases. Android: always true.
+     * [canMakePaymentsIOS] needs no connection and returns false on Android.
+     */
+    @Deprecated("Use canMakePaymentsIOS. Removed in the next major release.")
     suspend fun canMakePayments(): Boolean
 }
 

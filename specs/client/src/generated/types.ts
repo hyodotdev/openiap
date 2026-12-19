@@ -1492,6 +1492,16 @@ export type PurchaseVerificationProvider = 'iapkit';
 
 export interface Query {
   /**
+   * Whether this device allows purchases (StoreKit AppStore.canMakePayments).
+   * False while Screen Time or MDM blocks purchases; requestPurchase then
+   * rejects with iap-not-available. Reads the current value on every call and
+   * needs no connection, so check it before showing purchase UI.
+   * Available in Client Protocol 1.8.0 / openiap-apple 4.5.0.
+   * Reference: https://developer.apple.com/documentation/storekit/appstore/canmakepayments
+   * See: https://openiap.dev/docs/apis/ios/can-make-payments-ios
+   */
+  canMakePaymentsIOS: Promise<boolean>;
+  /**
    * Check eligibility for the external purchase notice sheet (iOS 17.4+).
    * Uses ExternalPurchase.canPresent.
    * See: https://openiap.dev/docs/apis/ios/can-present-external-purchase-notice-ios
@@ -2495,6 +2505,7 @@ export type MutationFieldMap = {
 
 // -- Query helper types (auto-generated)
 export type QueryArgsMap = {
+  canMakePaymentsIOS: never;
   canPresentExternalPurchaseNoticeIOS: never;
   currentEntitlementIOS: QueryCurrentEntitlementIosArgs;
   fetchProducts: QueryFetchProductsArgs;
