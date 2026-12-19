@@ -53,7 +53,7 @@ export default function IntroductionPage() {
         IAPKit is open source (MIT), managed by OpenIAP, and one provider of the
         open{" "}
         <a
-          href="https://openiap.dev/commerce-protocol"
+          href="https://openiap.dev/protocols/commerce"
           className="text-primary underline"
         >
           Commerce Protocol

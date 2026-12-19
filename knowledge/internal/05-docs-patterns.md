@@ -220,6 +220,7 @@ Use `MenuDropdown` for collapsible parent-child navigation:
 - Parent page (`index.tsx`) should contain the overview; sub-pages contain detailed content
 - Every dropdown head links to its parent page with `titleTo`, and its items sit one path segment below it: the Setup Guide uses `/docs/setup/{platform,framework,store}/<name>`, and `/docs/setup` says which group an app needs
 - A page that moves from a published URL gets a permanent redirect in `packages/docs/vercel.json`; no client route or in-app link keeps the old path
+- The two protocols share one section under the `Protocols` navigation item: `/protocols` compares them, `/protocols/client` describes the Client Protocol and links its reference under `/docs`, and the Commerce Protocol pages sit at `/protocols/commerce/<page>`; the former `/commerce-protocol` URLs redirect there
 - Import paths from sub-directories use `../../../../components/` (one level deeper)
 - Update all internal `<Link to="...">` references when moving files
 

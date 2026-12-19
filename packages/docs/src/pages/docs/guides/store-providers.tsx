@@ -797,7 +797,7 @@ class YourStoreFactory : OpenIapProviderFactory {
           </a>
           . Record verification, server notifications, subscriptions, and event
           support using vendor documentation and observed tests. Commerce{' '}
-          <Link to="/commerce-protocol/profiles">service profiles</Link>{' '}
+          <Link to="/protocols/commerce/profiles">service profiles</Link>{' '}
           describe a server&apos;s responsibilities; they are separate from
           these store facts and the native provider conformance report.
         </p>

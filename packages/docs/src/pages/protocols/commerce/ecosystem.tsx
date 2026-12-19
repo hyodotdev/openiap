@@ -1,12 +1,12 @@
-import { COMMERCE_PROTOCOL_LINKS } from '../../lib/config';
+import { COMMERCE_PROTOCOL_LINKS } from '../../../lib/config';
 import { Link } from 'react-router-dom';
-import AnchorLink from '../../components/AnchorLink';
-import DataTable from '../../components/DataTable';
-import SEO from '../../components/SEO';
-import { COMMERCE_ROLES } from '../../lib/commerceEcosystem';
-import { useScrollToHash } from '../../hooks/useScrollToHash';
-import CommerceCompositionProof from '../../components/CommerceCompositionProof';
-import '../../styles/commerce-protocol.css';
+import AnchorLink from '../../../components/AnchorLink';
+import DataTable from '../../../components/DataTable';
+import SEO from '../../../components/SEO';
+import { COMMERCE_ROLES } from '../../../lib/commerceEcosystem';
+import { useScrollToHash } from '../../../hooks/useScrollToHash';
+import CommerceCompositionProof from '../../../components/CommerceCompositionProof';
+import '../../../styles/commerce-protocol.css';
 
 function CommerceEcosystemGuide(): React.JSX.Element {
   useScrollToHash(120);
@@ -14,7 +14,7 @@ function CommerceEcosystemGuide(): React.JSX.Element {
     <div className="doc-page commerce-ecosystem-guide">
       <SEO
         title="Commerce Protocol: Join the Ecosystem"
-        path="/commerce-protocol/ecosystem"
+        path="/protocols/commerce/ecosystem"
         description="Build a paywall, commerce service, event consumer, or integrated platform around OpenIAP. Connect through defined boundaries and prove the role you supply."
       />
       <h1>Join the ecosystem</h1>
@@ -30,7 +30,7 @@ function CommerceEcosystemGuide(): React.JSX.Element {
         </a>
         <Link
           className="btn btn-secondary"
-          to="/commerce-protocol/implementation#build-brief"
+          to="/protocols/commerce/implementation#build-brief"
         >
           Build your connection with AI
         </Link>
@@ -95,7 +95,7 @@ function CommerceEcosystemGuide(): React.JSX.Element {
           app.
         </p>
         <p>
-          <Link to="/commerce-protocol/getting-started#purchase-flow">
+          <Link to="/protocols/commerce/getting-started#purchase-flow">
             Follow a purchase, one step at a time →
           </Link>
         </p>
@@ -104,7 +104,7 @@ function CommerceEcosystemGuide(): React.JSX.Element {
           That small host adapter belongs to the paywall integration; Commerce
           Protocol 1.0 does not define a universal paywall UI API. If your
           product uses lifecycle data, connect its backend with the{' '}
-          <Link to="/commerce-protocol/getting-started#receive-events">
+          <Link to="/protocols/commerce/getting-started#receive-events">
             ready receiver
           </Link>
           .
@@ -116,7 +116,7 @@ function CommerceEcosystemGuide(): React.JSX.Element {
         </AnchorLink>
         <p>
           The app sends store evidence to its backend, and the backend calls the
-          protocol. <Link to="/commerce-protocol/client">From your app</Link>{' '}
+          protocol. <Link to="/protocols/commerce/client">From your app</Link>{' '}
           maps each store's purchase fields to evidence and explains what{' '}
           <code>verifyPurchaseWithProvider</code> is.
         </p>
@@ -142,9 +142,9 @@ function CommerceEcosystemGuide(): React.JSX.Element {
           flow and commerce payload meanings stay the same.
         </p>
         <p>
-          <Link to="/commerce-protocol/profiles">Profile obligations</Link> ·{' '}
-          <Link to="/commerce-protocol/conformance">Conformance runner</Link> ·{' '}
-          <Link to="/commerce-protocol/versioning">
+          <Link to="/protocols/commerce/profiles">Profile obligations</Link> ·{' '}
+          <Link to="/protocols/commerce/conformance">Conformance runner</Link> ·{' '}
+          <Link to="/protocols/commerce/versioning">
             Versioning and provider switching
           </Link>
         </p>
@@ -157,10 +157,10 @@ function CommerceEcosystemGuide(): React.JSX.Element {
           Start with the smallest connection your product needs. New store
           names, optional event members, and declared capabilities have defined
           extension points; existing consumers must handle them according to the
-          <Link to="/commerce-protocol/versioning"> versioning rules</Link>. The
-          composition example adds a partner metadata string and verifies that
-          the unchanged receiver preserves it. Adding metadata does not give it
-          a shared business meaning automatically.
+          <Link to="/protocols/commerce/versioning"> versioning rules</Link>.
+          The composition example adds a partner metadata string and verifies
+          that the unchanged receiver preserves it. Adding metadata does not
+          give it a shared business meaning automatically.
         </p>
         <p>
           Propose shared behavior with a concrete use case, a runnable example,

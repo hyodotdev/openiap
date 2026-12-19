@@ -1,8 +1,8 @@
-import CommerceImplementationComparison from '../../components/CommerceImplementationComparison';
-import { COMMERCE_PROTOCOL_LINKS } from '../../lib/config';
-import AnchorLink from '../../components/AnchorLink';
-import Callout from '../../components/Callout';
-import SEO from '../../components/SEO';
+import CommerceImplementationComparison from '../../../components/CommerceImplementationComparison';
+import { COMMERCE_PROTOCOL_LINKS } from '../../../lib/config';
+import AnchorLink from '../../../components/AnchorLink';
+import Callout from '../../../components/Callout';
+import SEO from '../../../components/SEO';
 import { Link } from 'react-router-dom';
 
 const SPEC_URL = COMMERCE_PROTOCOL_LINKS.spec;
@@ -13,7 +13,7 @@ function CommerceConformance() {
       <SEO
         title="Commerce Protocol Conformance"
         description="Check a provider against the portable contract over REST, GraphQL, or both, without a hosted certification service."
-        path="/commerce-protocol/conformance"
+        path="/protocols/commerce/conformance"
         keywords="OpenIAP Commerce Protocol conformance, conformance runner"
       />
       <h1>Conformance</h1>
@@ -52,7 +52,7 @@ function CommerceConformance() {
           <summary>Runner setup and implementation requirements</summary>
           <p>
             First run the{' '}
-            <Link to="/commerce-protocol/implementation#local-example">
+            <Link to="/protocols/commerce/implementation#local-example">
               runnable local example
             </Link>{' '}
             to explore the purchase flow. It does not claim full profile
@@ -63,7 +63,7 @@ function CommerceConformance() {
           </p>
           <p>
             Follow the{' '}
-            <Link to="/commerce-protocol/getting-started#install-contract">
+            <Link to="/protocols/commerce/getting-started#install-contract">
               contract installation guide
             </Link>{' '}
             and add <code>ajv</code> with your package manager. Save the script
@@ -79,7 +79,7 @@ function CommerceConformance() {
             Bun. Set <code>COMMERCE_BASE_URL</code>,{' '}
             <code>COMMERCE_VERIFICATION_TOKEN</code>, and{' '}
             <code>COMMERCE_SERVER_TOKEN</code> as in{' '}
-            <Link to="/commerce-protocol/getting-started#connect">
+            <Link to="/protocols/commerce/getting-started#connect">
               Connect to a provider
             </Link>
             , and <code>COMMERCE_GRAPHQL_URL</code> only when testing that

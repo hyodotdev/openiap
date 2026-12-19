@@ -1,10 +1,10 @@
 import { Link } from 'react-router-dom';
-import AnchorLink from '../../components/AnchorLink';
-import DataTable from '../../components/DataTable';
-import SEO from '../../components/SEO';
-import { COMMERCE_WHITEPAPER } from '../../lib/whitepapers';
-import { COMMERCE_PROTOCOL_LINKS } from '../../lib/config';
-import { useScrollToHash } from '../../hooks/useScrollToHash';
+import AnchorLink from '../../../components/AnchorLink';
+import DataTable from '../../../components/DataTable';
+import SEO from '../../../components/SEO';
+import { COMMERCE_WHITEPAPER } from '../../../lib/whitepapers';
+import { COMMERCE_PROTOCOL_LINKS } from '../../../lib/config';
+import { useScrollToHash } from '../../../hooks/useScrollToHash';
 
 interface ReadingSection {
   section: string;
@@ -46,7 +46,7 @@ function CommerceWhitepaper(): React.JSX.Element {
     <div className="doc-page">
       <SEO
         title="Commerce Protocol Whitepaper"
-        path="/commerce-protocol/whitepaper"
+        path="/protocols/commerce/whitepaper"
         description="Read the Commerce Protocol design whitepaper: trust boundaries, provider architecture, storage, processing algorithms, failure recovery, and conformance limits."
       />
       <h1>Whitepaper</h1>
@@ -97,11 +97,11 @@ function CommerceWhitepaper(): React.JSX.Element {
         </AnchorLink>
         <p>
           See the{' '}
-          <Link to="/commerce-protocol#build-walkthrough">
+          <Link to="/protocols/commerce#build-walkthrough">
             recorded AI-built example
           </Link>{' '}
           in seven milestones, then use the{' '}
-          <Link to="/commerce-protocol/implementation">AI build brief</Link> in
+          <Link to="/protocols/commerce/implementation">AI build brief</Link> in
           your own repository. Sections 5.6–5.7 connect business roles and the
           blueprint to the captured results and their limits. The{' '}
           <a href={COMMERCE_PROTOCOL_LINKS.spec}>normative specification</a> and

@@ -280,7 +280,7 @@ store reports that store's canonical storeId and legacy store value. Pending or
 rejected purchases remain unfinished. Run public conformance, consumer checks and
 store testing separately.
 
-Follow one purchase at https://openiap.dev/commerce-protocol/getting-started.
+Follow one purchase at https://openiap.dev/protocols/commerce/getting-started.
 Select Apple, Google Play, Amazon or Meta Horizon there; the chosen store stays
 with the six-step flow and its build brief. For Quest, open that page and
 select Meta Horizon.
@@ -368,7 +368,7 @@ or ARPU. It extends the prior backend with AI and conversation context,
 not an independent one-prompt reproduction or an external product integration.
 
 The recorded replacement check at
-https://openiap.dev/commerce-protocol/ecosystem#composition-proof uses the same
+https://openiap.dev/protocols/commerce/ecosystem#composition-proof uses the same
 app backend and event receiver with the example and IAPKit. Read its report,
 configuration and limits; compatible APIs do not migrate ownership records or
 provision providers.
@@ -385,7 +385,7 @@ The older prototype walkthrough is a separate record; do not attach the new
 commit history to its screenshots or claim those are the same implementation.
 
 Recorded example walkthrough: https://openiap.dev/docs/guides/ai-assistants#existing-project-example
-Matching source and run commands: https://openiap.dev/commerce-protocol/implementation#local-example
+Matching source and run commands: https://openiap.dev/protocols/commerce/implementation#local-example
 Store sandbox and device checks: https://openiap.dev/docs/guides/testing
 
 The optional CLI requires Node.js 20+:
@@ -884,15 +884,17 @@ OpenIapClient.Instance.PurchaseUpdated.Subscribe(
 - Types Reference: https://openiap.dev/docs/types
 - APIs Reference: https://openiap.dev/docs/apis
 - Error Codes: https://openiap.dev/docs/errors
-- Commerce Protocol: https://openiap.dev/commerce-protocol
-- Commerce Protocol From Your App: https://openiap.dev/commerce-protocol/client
-- Commerce Protocol Call a Provider: https://openiap.dev/commerce-protocol/getting-started
-- Commerce Protocol Join the Ecosystem: https://openiap.dev/commerce-protocol/ecosystem
+- Protocols (Client and Commerce): https://openiap.dev/protocols
+- Client Protocol: https://openiap.dev/protocols/client
+- Commerce Protocol: https://openiap.dev/protocols/commerce
+- Commerce Protocol From Your App: https://openiap.dev/protocols/commerce/client
+- Commerce Protocol Call a Provider: https://openiap.dev/protocols/commerce/getting-started
+- Commerce Protocol Join the Ecosystem: https://openiap.dev/protocols/commerce/ecosystem
 - Commerce Protocol Integration Brief: https://openiap.dev/commerce-example/integration-brief.md
-- Commerce Protocol Build Your Backend: https://openiap.dev/commerce-protocol/implementation
+- Commerce Protocol Build Your Backend: https://openiap.dev/protocols/commerce/implementation
 - Commerce Protocol AI Build Brief: https://openiap.dev/commerce-example/build-brief.md
-- Commerce Protocol Whitepaper: https://openiap.dev/commerce-protocol/whitepaper
-- Commerce Protocol Webhook Contract: https://openiap.dev/commerce-protocol/webhooks
+- Commerce Protocol Whitepaper: https://openiap.dev/protocols/commerce/whitepaper
+- Commerce Protocol Webhook Contract: https://openiap.dev/protocols/commerce/webhooks
 - Commerce Protocol Specification: https://github.com/hyodotdev/openiap/blob/main/specs/commerce-protocol/SPEC.md
 - Commerce Protocol GraphQL contract (authored layers): https://github.com/hyodotdev/openiap/tree/main/specs/commerce-protocol/schema
 - Commerce Protocol Conformance Vectors: https://github.com/hyodotdev/openiap/tree/main/specs/commerce-protocol/vectors
@@ -1200,17 +1202,17 @@ identifier, or central runtime.
   and deduplicate any accepted copy on the stable body \`eventId\`.
 - Use the bundled JSON Schemas and signature/lifecycle vectors for offline
   conformance.
-- Docs: https://openiap.dev/commerce-protocol
-- From your app: https://openiap.dev/commerce-protocol/client
-- Call a provider: https://openiap.dev/commerce-protocol/getting-started
-- Join the ecosystem: https://openiap.dev/commerce-protocol/ecosystem
+- Docs: https://openiap.dev/protocols/commerce
+- From your app: https://openiap.dev/protocols/commerce/client
+- Call a provider: https://openiap.dev/protocols/commerce/getting-started
+- Join the ecosystem: https://openiap.dev/protocols/commerce/ecosystem
 - Role-specific AI integration brief: https://openiap.dev/commerce-example/integration-brief.md
-- Build your backend: https://openiap.dev/commerce-protocol/implementation
-- Ready event receiver: https://openiap.dev/commerce-protocol/getting-started#receive-events
+- Build your backend: https://openiap.dev/protocols/commerce/implementation
+- Ready event receiver: https://openiap.dev/protocols/commerce/getting-started#receive-events
 - AI build brief: https://openiap.dev/commerce-example/build-brief.md
-- Recorded local implementation: https://openiap.dev/commerce-protocol#build-walkthrough
-- Whitepaper and PDF: https://openiap.dev/commerce-protocol/whitepaper
-- Webhook contract: https://openiap.dev/commerce-protocol/webhooks
+- Recorded local implementation: https://openiap.dev/protocols/commerce#build-walkthrough
+- Whitepaper and PDF: https://openiap.dev/protocols/commerce/whitepaper
+- Webhook contract: https://openiap.dev/protocols/commerce/webhooks
 - Normative spec: https://github.com/hyodotdev/openiap/blob/main/specs/commerce-protocol/SPEC.md
 - Canonical GraphQL contract, authored layers (compiled to JSON Schema): https://github.com/hyodotdev/openiap/tree/main/specs/commerce-protocol/schema
 
@@ -1230,7 +1232,7 @@ identity. Consumable quantities need a separate durable fulfillment ledger.
 It runs the actual IAPKit handlers and local Convex storage; Apple
 cryptographic verification and Google OIDC are substituted. Read the
 scope, command and source hashes at
-https://openiap.dev/commerce-protocol/ecosystem#composition-proof and
+https://openiap.dev/protocols/commerce/ecosystem#composition-proof and
 https://openiap.dev/commerce-composition/iapkit-run.json.
 
 IAPKit is one implementation. Its product documentation and AI notes live at

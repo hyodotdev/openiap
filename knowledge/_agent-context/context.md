@@ -1,7 +1,7 @@
 # OpenIAP Project Context
 
 > **Auto-generated shared context for AI assistants**
-> Last updated: 2026-12-19T13:50:35.157Z
+> Last updated: 2026-12-19T15:06:01.246Z
 >
 > Canonical file: `knowledge/_agent-context/context.md`
 
@@ -2249,6 +2249,7 @@ Use `MenuDropdown` for collapsible parent-child navigation:
 - Parent page (`index.tsx`) should contain the overview; sub-pages contain detailed content
 - Every dropdown head links to its parent page with `titleTo`, and its items sit one path segment below it: the Setup Guide uses `/docs/setup/{platform,framework,store}/<name>`, and `/docs/setup` says which group an app needs
 - A page that moves from a published URL gets a permanent redirect in `packages/docs/vercel.json`; no client route or in-app link keeps the old path
+- The two protocols share one section under the `Protocols` navigation item: `/protocols` compares them, `/protocols/client` describes the Client Protocol and links its reference under `/docs`, and the Commerce Protocol pages sit at `/protocols/commerce/<page>`; the former `/commerce-protocol` URLs redirect there
 - Import paths from sub-directories use `../../../../components/` (one level deeper)
 - Update all internal `<Link to="...">` references when moving files
 
@@ -6230,11 +6231,11 @@ Microsoft Store. That part is **experimental (alpha)**; §12 says what may
 change.
 
 For product composition, see the non-normative
-[ecosystem guide](https://openiap.dev/commerce-protocol/ecosystem).
+[ecosystem guide](https://openiap.dev/protocols/commerce/ecosystem).
 For a practical entry point, start with the
-[integration walkthrough](https://openiap.dev/commerce-protocol/getting-started)
-or the [provider implementation guide](https://openiap.dev/commerce-protocol/implementation).
-[Whitepaper §5](https://openiap.dev/commerce-protocol/whitepaper) provides a non-normative
+[integration walkthrough](https://openiap.dev/protocols/commerce/getting-started)
+or the [provider implementation guide](https://openiap.dev/protocols/commerce/implementation).
+[Whitepaper §5](https://openiap.dev/protocols/commerce/whitepaper) provides a non-normative
 architecture and persistence blueprint. This specification and the authored
 schema remain authoritative for the contract.
 

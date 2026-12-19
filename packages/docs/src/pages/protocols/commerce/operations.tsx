@@ -1,10 +1,10 @@
-import CommerceImplementationComparison from '../../components/CommerceImplementationComparison';
+import CommerceImplementationComparison from '../../../components/CommerceImplementationComparison';
 import { Link } from 'react-router-dom';
-import { COMMERCE_PROTOCOL_LINKS } from '../../lib/config';
+import { COMMERCE_PROTOCOL_LINKS } from '../../../lib/config';
 import httpBinding from '@hyodotdev/openiap-commerce-protocol/generated/bindings/http-binding.json';
-import AnchorLink from '../../components/AnchorLink';
-import SEO from '../../components/SEO';
-import { useScrollToHash } from '../../hooks/useScrollToHash';
+import AnchorLink from '../../../components/AnchorLink';
+import SEO from '../../../components/SEO';
+import { useScrollToHash } from '../../../hooks/useScrollToHash';
 
 const EXPLANATIONS = [
   {
@@ -67,7 +67,7 @@ export default function CommerceOperations(): React.JSX.Element {
     <div className="doc-page">
       <SEO
         title="Commerce Protocol Operations"
-        path="/commerce-protocol/operations"
+        path="/protocols/commerce/operations"
         description="What each API call does, when to use it, and how to read its result."
       />
       <h1>Operations</h1>
@@ -79,7 +79,7 @@ export default function CommerceOperations(): React.JSX.Element {
       <p>
         These calls keep separate questions separate: a valid receipt, its
         owner, and today’s access can have different answers.{' '}
-        <Link to="/commerce-protocol/getting-started#purchase-verify">
+        <Link to="/protocols/commerce/getting-started#purchase-verify">
           Follow Alice through those steps →
         </Link>
       </p>
@@ -123,14 +123,14 @@ export default function CommerceOperations(): React.JSX.Element {
                   {operation.profile === 'core' ? (
                     'Core: every provider supports discovery.'
                   ) : (
-                    <Link to="/commerce-protocol/profiles">
+                    <Link to="/protocols/commerce/profiles">
                       <code>{operation.profile}</code> profile
                     </Link>
                   )}
                 </dd>
                 <dt>Credential</dt>
                 <dd>
-                  <Link to="/commerce-protocol/authentication">
+                  <Link to="/protocols/commerce/authentication">
                     {operation.auth === 'none'
                       ? 'None: public discovery'
                       : `${operation.auth} role`}
@@ -143,8 +143,8 @@ export default function CommerceOperations(): React.JSX.Element {
       })}
       <p>
         The same operation meanings apply over{' '}
-        <Link to="/commerce-protocol/rest">REST</Link> and{' '}
-        <Link to="/commerce-protocol/graphql">GraphQL</Link>. Repeated requests
+        <Link to="/protocols/commerce/rest">REST</Link> and{' '}
+        <Link to="/protocols/commerce/graphql">GraphQL</Link>. Repeated requests
         are idempotent: they do not repeat the business effect. Providers must
         report an error when they cannot produce a complete answer.
       </p>

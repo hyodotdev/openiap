@@ -22,7 +22,7 @@ const VERIFIER_CHOICES: VerifierChoice[] = [
     verifier: (
       <>
         Your backend. It checks with the store itself or calls any{' '}
-        <Link to="/commerce-protocol">Commerce Protocol</Link> provider.
+        <Link to="/protocols/commerce">Commerce Protocol</Link> provider.
       </>
     ),
     call: (
@@ -40,8 +40,8 @@ const VERIFIER_CHOICES: VerifierChoice[] = [
     verifier: (
       <>
         A verification service called from the app: IAPKit through the SDK, or
-        any <Link to="/commerce-protocol">Commerce Protocol</Link> provider with
-        its verification credential.
+        any <Link to="/protocols/commerce">Commerce Protocol</Link> provider
+        with its verification credential.
       </>
     ),
     call: (
@@ -53,7 +53,7 @@ const VERIFIER_CHOICES: VerifierChoice[] = [
         </a>{' '}
         for one call. For another provider, a <code>confirmWithBackend</code>{' '}
         function that calls its{' '}
-        <Link to="/commerce-protocol/client#without-a-backend">
+        <Link to="/protocols/commerce/client#without-a-backend">
           <code>verifyPurchase</code>
         </Link>
       </>
@@ -365,7 +365,7 @@ func verify_on_server(purchase) -> bool:
           </a>
           &apos;s own verification API, the only provider this call supports. To
           use another provider, call its{' '}
-          <Link to="/commerce-protocol/client#backend-call">
+          <Link to="/protocols/commerce/client#backend-call">
             Commerce Protocol <code>verifyPurchase</code>
           </Link>
           . Pass the evidence for the store that sold the purchase, and require
@@ -730,13 +730,13 @@ if (
           Verification providers
         </AnchorLink>
         <p>
-          The <Link to="/commerce-protocol">Commerce Protocol</Link> is an open
+          The <Link to="/protocols/commerce">Commerce Protocol</Link> is an open
           server API built so verification providers, paywall and data services,
           and your own backend can work together through one contract. Any
           provider that implements it can verify purchases for your backend, and
           so can your own server. Choose by what a provider supports, not by
           name: compare{' '}
-          <Link to="/commerce-protocol/operations#providerCapabilities">
+          <Link to="/protocols/commerce/operations#providerCapabilities">
             capability descriptors
           </Link>{' '}
           for the stores and profiles you need.

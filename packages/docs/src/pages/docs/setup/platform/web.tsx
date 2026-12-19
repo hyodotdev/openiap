@@ -674,7 +674,9 @@ export default function WebSetup() {
         </p>
         <p>
           A server can also use the{' '}
-          <Link to="/commerce-protocol/client#evidence">Commerce Protocol</Link>
+          <Link to="/protocols/commerce/client#evidence">
+            Commerce Protocol
+          </Link>
           : it verifies a Stripe or Paddle purchase and links it to your user,
           so that each entitlements read checks it again.
         </p>

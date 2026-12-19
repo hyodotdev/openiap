@@ -16,7 +16,7 @@ import Footer from "../components/Footer";
 import GetStartedButton from "../components/GetStartedButton";
 import { ProductPreview } from "../components/ProductPreview";
 
-const COMMERCE_PROTOCOL_URL = "https://openiap.dev/commerce-protocol";
+const COMMERCE_PROTOCOL_URL = "https://openiap.dev/protocols/commerce";
 
 const STORES = ["App Store", "Google Play", "Amazon Appstore", "Meta Horizon"];
 

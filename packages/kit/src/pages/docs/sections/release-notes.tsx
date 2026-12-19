@@ -51,6 +51,11 @@ const RELEASES: ReleaseEntry[] = [
         text: "Alpha: verifyPurchase takes the same Stripe, Paddle and Microsoft Store evidence. bindPurchase links a Stripe or Paddle purchase to your user, and each entitlements read checks it with the store again, so a refund or an ended subscription removes the product. A Microsoft Store purchase cannot be linked, because IAPKit keeps no Store ID key to check it with later. Requests for the other stores are unchanged.",
       },
       {
+        kind: "feature",
+        topic: "Dashboard",
+        text: "Project Settings says where Stripe, Paddle and Microsoft Store are set up, with a link to each setup page, including for a project that has no iOS or Android section. A user's timeline names each store as the Purchases tab does.",
+      },
+      {
         kind: "security",
         topic: "Verification",
         text: "POST /v1/purchase/verify refuses a secret openiap-kit_sk_ key on a request with an Origin header, answering 403 SECRET_KEY_NOT_ALLOWED, so a secret key pasted into a web page stops working there. Pages verify with a publishable key; backends, which send no Origin, are unchanged. Rotate a secret key that was ever sent from a page.",

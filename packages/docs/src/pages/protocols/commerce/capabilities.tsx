@@ -1,8 +1,8 @@
-import CommerceImplementationComparison from '../../components/CommerceImplementationComparison';
-import { COMMERCE_PROTOCOL_LINKS } from '../../lib/config';
+import CommerceImplementationComparison from '../../../components/CommerceImplementationComparison';
+import { COMMERCE_PROTOCOL_LINKS } from '../../../lib/config';
 import capabilitiesExample from '@hyodotdev/openiap-commerce-protocol/examples/provider-capabilities.json';
-import AnchorLink from '../../components/AnchorLink';
-import SEO from '../../components/SEO';
+import AnchorLink from '../../../components/AnchorLink';
+import SEO from '../../../components/SEO';
 
 const SPEC_URL = COMMERCE_PROTOCOL_LINKS.spec;
 
@@ -28,7 +28,7 @@ function CommerceCapabilities() {
       <SEO
         title="Commerce Protocol Capabilities"
         description="The machine-readable capability descriptor: protocol version, profiles, bindings, and honest per-store support."
-        path="/commerce-protocol/capabilities"
+        path="/protocols/commerce/capabilities"
         keywords="OpenIAP Commerce Protocol capabilities, provider descriptor"
       />
       <h1>Capabilities</h1>

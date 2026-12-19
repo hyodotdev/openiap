@@ -49,7 +49,7 @@ export default function CommerceProtocolPage() {
       <p>
         IAPKit implements the{" "}
         <a
-          href="https://openiap.dev/commerce-protocol"
+          href="https://openiap.dev/protocols/commerce"
           className="text-primary underline"
         >
           OpenIAP Commerce Protocol
@@ -113,7 +113,7 @@ export default function CommerceProtocolPage() {
       <p>
         Request and result fields are in the protocol&apos;s{" "}
         <a
-          href="https://openiap.dev/commerce-protocol/operations"
+          href="https://openiap.dev/protocols/commerce/operations"
           className="text-primary underline"
         >
           operation reference

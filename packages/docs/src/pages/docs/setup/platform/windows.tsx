@@ -682,7 +682,9 @@ export default function WindowsSetup() {
             Microsoft Store page
           </a>{' '}
           lists the credentials its deployment needs. The{' '}
-          <Link to="/commerce-protocol/client#evidence">Commerce Protocol</Link>{' '}
+          <Link to="/protocols/commerce/client#evidence">
+            Commerce Protocol
+          </Link>{' '}
           verifies a Microsoft Store purchase too, but cannot link it to your
           user.
         </p>

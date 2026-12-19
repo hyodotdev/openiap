@@ -1,9 +1,9 @@
-import CommerceImplementationComparison from '../../components/CommerceImplementationComparison';
-import { COMMERCE_PROTOCOL_LINKS } from '../../lib/config';
+import CommerceImplementationComparison from '../../../components/CommerceImplementationComparison';
+import { COMMERCE_PROTOCOL_LINKS } from '../../../lib/config';
 import { Link } from 'react-router-dom';
-import AnchorLink from '../../components/AnchorLink';
-import DataTable from '../../components/DataTable';
-import SEO from '../../components/SEO';
+import AnchorLink from '../../../components/AnchorLink';
+import DataTable from '../../../components/DataTable';
+import SEO from '../../../components/SEO';
 import httpBinding from '@hyodotdev/openiap-commerce-protocol/generated/bindings/http-binding.json';
 
 const SPEC_URL = COMMERCE_PROTOCOL_LINKS.spec;
@@ -36,7 +36,7 @@ function CommerceAuthentication() {
       <SEO
         title="Commerce Protocol Authentication"
         description="Roles and trust rules: verification and server credentials, fail-close auth, no secrets in URLs."
-        path="/commerce-protocol/authentication"
+        path="/protocols/commerce/authentication"
         keywords="OpenIAP Commerce Protocol authentication, credential roles"
       />
       <h1>Authentication</h1>
@@ -94,7 +94,7 @@ function CommerceAuthentication() {
         </details>
         <p>
           One operation needs no credential at all:{' '}
-          <Link to="/commerce-protocol/operations#providerCapabilities">
+          <Link to="/protocols/commerce/operations#providerCapabilities">
             <code>providerCapabilities</code>
           </Link>{' '}
           is a public read with no customer purchase data (auth role{' '}

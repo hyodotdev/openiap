@@ -513,7 +513,7 @@ test('raw IAPKit sample verifies an Amazon term under its parent SKU', async () 
 
 test('webhook receiver helper matches the signature vectors', async () => {
   const source = await readFile(
-    new URL('../src/pages/commerce-protocol/webhooks.tsx', import.meta.url),
+    new URL('../src/pages/protocols/commerce/webhooks.tsx', import.meta.url),
     'utf8'
   );
   const snippet = source.match(
@@ -628,7 +628,7 @@ test('webhook receiver helper matches the signature vectors', async () => {
 
 test('From your app evidence table matches the protocol schema', async () => {
   const source = await readFile(
-    new URL('../src/pages/commerce-protocol/client.tsx', import.meta.url),
+    new URL('../src/pages/protocols/commerce/client.tsx', import.meta.url),
     'utf8'
   );
   const rows = source.slice(

@@ -1259,12 +1259,28 @@ export const apiData: ApiItem[] = [
     path: '/docs/events/android/developer-provided-billing-listener-android',
   },
   {
+    id: 'protocols',
+    title: 'Protocols',
+    category: 'Documentation',
+    description:
+      'The two protocols OpenIAP governs: the Client Protocol an app calls and the Commerce Protocol backends use',
+    path: '/protocols',
+  },
+  {
+    id: 'client-protocol',
+    title: 'Client Protocol',
+    category: 'Documentation',
+    description:
+      'The purchase API every SDK implements: one GraphQL contract, its platforms and stores, and generated types',
+    path: '/protocols/client',
+  },
+  {
     id: 'commerce-protocol',
     title: 'OpenIAP Commerce Protocol',
     category: 'Documentation',
     description:
       'Vendor-neutral server-side contract for commerce events, subscription lifecycle, entitlements, signed webhooks, and conformance',
-    path: '/commerce-protocol',
+    path: '/protocols/commerce',
   },
   {
     id: 'commerce-protocol-client',
@@ -1272,7 +1288,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'What the app sends to its backend, purchase-to-evidence mapping per store, and what verifyPurchaseWithProvider is',
-    path: '/commerce-protocol/client',
+    path: '/protocols/commerce/client',
   },
   {
     id: 'commerce-protocol-ecosystem',
@@ -1280,7 +1296,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'Paywall, commerce, and data roles, composable platform boundaries, and how to contribute',
-    path: '/commerce-protocol/ecosystem',
+    path: '/protocols/commerce/ecosystem',
   },
   {
     id: 'commerce-protocol-getting-started',
@@ -1288,7 +1304,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'Verify, bind, and read access from your backend, following Alice’s subscription step by step',
-    path: '/commerce-protocol/getting-started',
+    path: '/protocols/commerce/getting-started',
   },
   {
     id: 'commerce-protocol-implementation',
@@ -1296,7 +1312,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'Choose your services, give AI a product brief, and review the running purchase flow',
-    path: '/commerce-protocol/implementation',
+    path: '/protocols/commerce/implementation',
   },
   {
     id: 'commerce-protocol-whitepaper',
@@ -1304,7 +1320,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'Design rationale and implementation blueprint with a downloadable PDF',
-    path: '/commerce-protocol/whitepaper',
+    path: '/protocols/commerce/whitepaper',
   },
   {
     id: 'commerce-protocol-profiles',
@@ -1312,7 +1328,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'Verification, entitlements, events, and account-lifecycle operation profiles',
-    path: '/commerce-protocol/profiles',
+    path: '/protocols/commerce/profiles',
   },
   {
     id: 'commerce-protocol-operations',
@@ -1320,7 +1336,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'verifyPurchase, subscriptionStatus, entitlements, bindPurchase, eraseUser, providerCapabilities',
-    path: '/commerce-protocol/operations',
+    path: '/protocols/commerce/operations',
   },
   {
     id: 'commerce-protocol-rest',
@@ -1328,7 +1344,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'HTTP/JSON binding under /commerce/v1 with the generated OpenAPI document',
-    path: '/commerce-protocol/rest',
+    path: '/protocols/commerce/rest',
   },
   {
     id: 'commerce-protocol-graphql',
@@ -1336,7 +1352,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'Executable GraphQL binding serving the generated schema projection',
-    path: '/commerce-protocol/graphql',
+    path: '/protocols/commerce/graphql',
   },
   {
     id: 'commerce-protocol-authentication',
@@ -1344,7 +1360,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'Verification and server credential roles, fail-close trust rules',
-    path: '/commerce-protocol/authentication',
+    path: '/protocols/commerce/authentication',
   },
   {
     id: 'commerce-protocol-capabilities',
@@ -1352,7 +1368,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'Machine-readable provider descriptor: profiles, bindings, per-store support',
-    path: '/commerce-protocol/capabilities',
+    path: '/protocols/commerce/capabilities',
   },
   {
     id: 'commerce-protocol-conformance',
@@ -1360,7 +1376,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'Portable conformance runner, binding conformance levels, dual-binding parity',
-    path: '/commerce-protocol/conformance',
+    path: '/protocols/commerce/conformance',
   },
   {
     id: 'commerce-protocol-versioning',
@@ -1368,7 +1384,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'MAJOR.MINOR rules for the protocol, profiles, and transport bindings',
-    path: '/commerce-protocol/versioning',
+    path: '/protocols/commerce/versioning',
   },
   {
     id: 'commerce-protocol-webhook-contract',
@@ -1376,7 +1392,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'Signed request, HMAC verification, retry, idempotency, ordering, and destination-safety rules',
-    path: '/commerce-protocol/webhooks',
+    path: '/protocols/commerce/webhooks',
   },
   {
     id: 'errors-page',

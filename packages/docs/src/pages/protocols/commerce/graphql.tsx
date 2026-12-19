@@ -1,9 +1,9 @@
-import CommerceImplementationComparison from '../../components/CommerceImplementationComparison';
-import { COMMERCE_PROTOCOL_LINKS } from '../../lib/config';
-import AnchorLink from '../../components/AnchorLink';
-import Callout from '../../components/Callout';
-import SEO from '../../components/SEO';
-import CodeBlock from '../../components/CodeBlock';
+import CommerceImplementationComparison from '../../../components/CommerceImplementationComparison';
+import { COMMERCE_PROTOCOL_LINKS } from '../../../lib/config';
+import AnchorLink from '../../../components/AnchorLink';
+import Callout from '../../../components/Callout';
+import SEO from '../../../components/SEO';
+import CodeBlock from '../../../components/CodeBlock';
 import { Link } from 'react-router-dom';
 
 const SPEC_URL = COMMERCE_PROTOCOL_LINKS.spec;
@@ -21,7 +21,7 @@ function CommerceGraphql() {
       <SEO
         title="Commerce Protocol GraphQL Binding"
         description="The executable GraphQL binding: one endpoint, the generated schema projection, the same semantics as REST."
-        path="/commerce-protocol/graphql"
+        path="/protocols/commerce/graphql"
         keywords="OpenIAP Commerce Protocol GraphQL, commerce GraphQL API"
       />
       <h1>GraphQL</h1>
@@ -81,8 +81,8 @@ curl --fail-with-body "$COMMERCE_GRAPHQL_URL" \\
           Providers advertising both bindings must return equivalent results.
           The <a href={COMMERCE_PROTOCOL_LINKS.example}>local example</a>{' '}
           implements REST only; use your GraphQL provider and the{' '}
-          <Link to="/commerce-protocol/conformance">conformance runner</Link> to
-          verify this binding.
+          <Link to="/protocols/commerce/conformance">conformance runner</Link>{' '}
+          to verify this binding.
         </p>
         <Callout kind="important">
           This API uses individual requests and responses. It has no GraphQL

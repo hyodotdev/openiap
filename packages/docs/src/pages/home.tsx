@@ -503,7 +503,7 @@ function Home() {
               IAPKit verifies purchases with each store, keeps entitlements
               current from store notifications, syncs products through MCP, and
               reports revenue. It is one open-source implementation of the{' '}
-              <Link to="/commerce-protocol">Commerce Protocol</Link>, so your
+              <Link to="/protocols/commerce">Commerce Protocol</Link>, so your
               backend can call it, another provider, or your own server through
               the same protocol.
             </p>

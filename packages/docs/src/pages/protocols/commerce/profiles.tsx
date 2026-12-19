@@ -1,10 +1,10 @@
-import CommerceImplementationComparison from '../../components/CommerceImplementationComparison';
-import type { CommerceImplementationTopic } from '../../lib/commerceImplementations';
+import CommerceImplementationComparison from '../../../components/CommerceImplementationComparison';
+import type { CommerceImplementationTopic } from '../../../lib/commerceImplementations';
 import { Link } from 'react-router-dom';
-import { COMMERCE_PROTOCOL_LINKS } from '../../lib/config';
+import { COMMERCE_PROTOCOL_LINKS } from '../../../lib/config';
 import httpBinding from '@hyodotdev/openiap-commerce-protocol/generated/bindings/http-binding.json';
-import AnchorLink from '../../components/AnchorLink';
-import SEO from '../../components/SEO';
+import AnchorLink from '../../../components/AnchorLink';
+import SEO from '../../../components/SEO';
 
 const PROFILES: Record<
   string,
@@ -54,7 +54,7 @@ export default function CommerceProfiles(): React.JSX.Element {
     <div className="doc-page">
       <SEO
         title="Commerce Protocol Profiles"
-        path="/commerce-protocol/profiles"
+        path="/protocols/commerce/profiles"
         description="A profile is a complete service responsibility: verification, ownership, access, or event delivery."
       />
       <h1>Profiles</h1>
@@ -94,7 +94,7 @@ export default function CommerceProfiles(): React.JSX.Element {
               </code>
               .{' '}
               {name === 'events' ? (
-                <Link to="/commerce-protocol/webhooks">
+                <Link to="/protocols/commerce/webhooks">
                   Event and webhook obligations
                 </Link>
               ) : (
@@ -103,7 +103,7 @@ export default function CommerceProfiles(): React.JSX.Element {
                   .map((op, index) => (
                     <span key={op.name}>
                       {index > 0 && ' · '}
-                      <Link to={`/commerce-protocol/operations#${op.name}`}>
+                      <Link to={`/protocols/commerce/operations#${op.name}`}>
                         <code>{op.name}</code>
                       </Link>
                     </span>
@@ -121,11 +121,11 @@ export default function CommerceProfiles(): React.JSX.Element {
       </p>
       <p>
         The provider lists its complete profiles in{' '}
-        <Link to="/commerce-protocol/capabilities">capabilities</Link>. An
+        <Link to="/protocols/commerce/capabilities">capabilities</Link>. An
         unfinished profile must not be advertised, and a call to an operation
         from an unlisted profile fails with <code>UNSUPPORTED_PROFILE</code>.{' '}
-        <Link to="/commerce-protocol/conformance">Conformance checks</Link> test
-        the promise against the contract.
+        <Link to="/protocols/commerce/conformance">Conformance checks</Link>{' '}
+        test the promise against the contract.
       </p>
       <p>
         An analytics service that only receives events follows the receiver

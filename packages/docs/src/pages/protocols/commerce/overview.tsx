@@ -10,14 +10,14 @@ import { ArrowRight, BookOpen } from 'lucide-react';
 import httpBinding from '@hyodotdev/openiap-commerce-protocol/generated/bindings/http-binding.json';
 import verifyRequest from '@hyodotdev/openiap-commerce-protocol/examples/verify-purchase-request.json';
 import verifyResult from '@hyodotdev/openiap-commerce-protocol/examples/verify-purchase-result.json';
-import CodeBlock from '../../components/CodeBlock';
-import SEO from '../../components/SEO';
-import CommerceEcosystem from '../../components/CommerceEcosystem';
-import CommerceProtocolDiagram from '../../components/CommerceProtocolDiagram';
-import CommerceBuildWalkthrough from '../../components/CommerceBuildWalkthrough';
-import { keepsScroll } from '../../hooks/useScrollToHash';
-import { COMMERCE_PROTOCOL_LINKS, IAPKIT_URL } from '../../lib/config';
-import '../../styles/commerce-protocol.css';
+import CodeBlock from '../../../components/CodeBlock';
+import SEO from '../../../components/SEO';
+import CommerceEcosystem from '../../../components/CommerceEcosystem';
+import CommerceProtocolDiagram from '../../../components/CommerceProtocolDiagram';
+import CommerceBuildWalkthrough from '../../../components/CommerceBuildWalkthrough';
+import { keepsScroll } from '../../../hooks/useScrollToHash';
+import { COMMERCE_PROTOCOL_LINKS, IAPKIT_URL } from '../../../lib/config';
+import '../../../styles/commerce-protocol.css';
 
 interface RolePath {
   title: string;
@@ -30,17 +30,17 @@ const ROLE_PATHS: RolePath[] = [
   {
     title: 'From your app',
     body: 'what the app sends to your backend',
-    to: '/commerce-protocol/client',
+    to: '/protocols/commerce/client',
   },
   {
     title: 'Call a provider',
     body: 'verify, bind, and read access from your backend',
-    to: '/commerce-protocol/getting-started',
+    to: '/protocols/commerce/getting-started',
   },
   {
     title: 'Receive events',
     body: 'verify and store signed renewal, refund, and revocation events',
-    to: '/commerce-protocol/webhooks',
+    to: '/protocols/commerce/webhooks',
   },
 ];
 
@@ -107,7 +107,7 @@ function CommerceProtocol(): React.JSX.Element {
       <SEO
         title="OpenIAP Commerce Protocol"
         description="One server API for purchases across stores: a backend verifies purchases, reads access, and receives signed lifecycle events from any conforming provider, such as IAPKit or your own."
-        path="/commerce-protocol"
+        path="/protocols/commerce"
       />
       <header className="commerce-hero">
         <div className="commerce-hero-topline">
@@ -147,16 +147,16 @@ function CommerceProtocol(): React.JSX.Element {
           <a href={IAPKIT_URL}>IAPKit</a>, which OpenIAP runs, is the reference
           implementation today. Use it hosted, host it yourself, or implement
           the protocol in your own backend and check it with the{' '}
-          <Link to="/commerce-protocol/conformance">conformance runner</Link>.
+          <Link to="/protocols/commerce/conformance">conformance runner</Link>.
           The checks are a floor, not proof that a provider is correct. Compare{' '}
-          <Link to="/commerce-protocol/capabilities">
+          <Link to="/protocols/commerce/capabilities">
             capability descriptors
           </Link>{' '}
           for the stores and profiles you need.
         </p>
         <div className="commerce-hero-footer">
           <span>Your infrastructure. Your partners. No central account.</span>
-          <Link to="/commerce-protocol/whitepaper">
+          <Link to="/protocols/commerce/whitepaper">
             <BookOpen size={15} aria-hidden="true" /> Read the whitepaper
             <ArrowRight size={14} aria-hidden="true" />
           </Link>
@@ -227,12 +227,12 @@ function CommerceProtocol(): React.JSX.Element {
       <section aria-labelledby="commerce-spec-links">
         <h2 id="commerce-spec-links">Specification</h2>
         <p>
-          <Link to="/commerce-protocol/operations">Operations</Link> ·{' '}
-          <Link to="/commerce-protocol/rest">REST</Link> ·{' '}
-          <Link to="/commerce-protocol/graphql">GraphQL</Link> ·{' '}
-          <Link to="/commerce-protocol/authentication">Authentication</Link> ·{' '}
-          <Link to="/commerce-protocol/webhooks">Webhooks</Link> ·{' '}
-          <Link to="/commerce-protocol/conformance">Conformance</Link>
+          <Link to="/protocols/commerce/operations">Operations</Link> ·{' '}
+          <Link to="/protocols/commerce/rest">REST</Link> ·{' '}
+          <Link to="/protocols/commerce/graphql">GraphQL</Link> ·{' '}
+          <Link to="/protocols/commerce/authentication">Authentication</Link> ·{' '}
+          <Link to="/protocols/commerce/webhooks">Webhooks</Link> ·{' '}
+          <Link to="/protocols/commerce/conformance">Conformance</Link>
         </p>
         <p>
           <a href={COMMERCE_PROTOCOL_LINKS.spec}>Normative specification</a> ·{' '}

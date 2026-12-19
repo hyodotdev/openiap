@@ -1519,7 +1519,7 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
               <code>stripe</code> and <code>paddle</code> to{' '}
               <code>bindPurchase</code>. The wire version stays <code>1.0</code>
               , and requests for the other stores are unchanged. See{' '}
-              <Link to="/commerce-protocol/client#evidence">
+              <Link to="/protocols/commerce/client#evidence">
                 the evidence each store takes
               </Link>
               .
@@ -6490,7 +6490,7 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
             Current versions are listed on{' '}
             <Link to="/docs/updates/versions#client-protocol">Versions</Link>,
             and the server-side contract has its own{' '}
-            <Link to="/commerce-protocol">Commerce Protocol</Link> section.
+            <Link to="/protocols/commerce">Commerce Protocol</Link> section.
           </p>
         </div>
       ),

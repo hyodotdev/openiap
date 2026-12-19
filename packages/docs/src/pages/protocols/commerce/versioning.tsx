@@ -1,6 +1,6 @@
-import { COMMERCE_PROTOCOL_LINKS } from '../../lib/config';
-import AnchorLink from '../../components/AnchorLink';
-import SEO from '../../components/SEO';
+import { COMMERCE_PROTOCOL_LINKS } from '../../../lib/config';
+import AnchorLink from '../../../components/AnchorLink';
+import SEO from '../../../components/SEO';
 
 const SPEC_URL = COMMERCE_PROTOCOL_LINKS.spec;
 
@@ -10,7 +10,7 @@ function CommerceVersioning() {
       <SEO
         title="Commerce Protocol Versioning"
         description="MAJOR.MINOR rules for the protocol, its profiles, and its bindings — and what consumers pin on."
-        path="/commerce-protocol/versioning"
+        path="/protocols/commerce/versioning"
         keywords="OpenIAP Commerce Protocol versioning"
       />
       <h1>Versioning</h1>

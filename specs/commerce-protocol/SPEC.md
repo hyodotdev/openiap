@@ -17,11 +17,11 @@ Microsoft Store. That part is **experimental (alpha)**; §12 says what may
 change.
 
 For product composition, see the non-normative
-[ecosystem guide](https://openiap.dev/commerce-protocol/ecosystem).
+[ecosystem guide](https://openiap.dev/protocols/commerce/ecosystem).
 For a practical entry point, start with the
-[integration walkthrough](https://openiap.dev/commerce-protocol/getting-started)
-or the [provider implementation guide](https://openiap.dev/commerce-protocol/implementation).
-[Whitepaper §5](https://openiap.dev/commerce-protocol/whitepaper) provides a non-normative
+[integration walkthrough](https://openiap.dev/protocols/commerce/getting-started)
+or the [provider implementation guide](https://openiap.dev/protocols/commerce/implementation).
+[Whitepaper §5](https://openiap.dev/protocols/commerce/whitepaper) provides a non-normative
 architecture and persistence blueprint. This specification and the authored
 schema remain authoritative for the contract.
 

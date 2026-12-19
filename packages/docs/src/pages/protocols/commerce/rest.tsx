@@ -1,10 +1,10 @@
-import CommerceImplementationComparison from '../../components/CommerceImplementationComparison';
-import { COMMERCE_PROTOCOL_LINKS } from '../../lib/config';
+import CommerceImplementationComparison from '../../../components/CommerceImplementationComparison';
+import { COMMERCE_PROTOCOL_LINKS } from '../../../lib/config';
 import httpBinding from '@hyodotdev/openiap-commerce-protocol/generated/bindings/http-binding.json';
-import AnchorLink from '../../components/AnchorLink';
-import Callout from '../../components/Callout';
-import SEO from '../../components/SEO';
-import CodeBlock from '../../components/CodeBlock';
+import AnchorLink from '../../../components/AnchorLink';
+import Callout from '../../../components/Callout';
+import SEO from '../../../components/SEO';
+import CodeBlock from '../../../components/CodeBlock';
 import { Link } from 'react-router-dom';
 
 const SPEC_URL = COMMERCE_PROTOCOL_LINKS.spec;
@@ -18,7 +18,7 @@ function CommerceRest() {
       <SEO
         title="Commerce Protocol REST Binding"
         description="The HTTP/JSON binding under /commerce/v1, generated from the GraphQL contract."
-        path="/commerce-protocol/rest"
+        path="/protocols/commerce/rest"
         keywords="OpenIAP Commerce Protocol REST, commerce API, OpenAPI"
       />
       <h1>REST</h1>
@@ -58,7 +58,7 @@ curl --fail-with-body --get "$COMMERCE_BASE_URL${ENTITLEMENTS_PATH}" \\
           Read <code>productIds</code> for current access. An empty list grants
           nothing; a failed request must not be treated as a successful access
           decision. Follow{' '}
-          <Link to="/commerce-protocol/getting-started#verify-bind-read">
+          <Link to="/protocols/commerce/getting-started#verify-bind-read">
             verify, bind, and read
           </Link>{' '}
           for the complete flow, or run the{' '}
@@ -69,7 +69,7 @@ curl --fail-with-body --get "$COMMERCE_BASE_URL${ENTITLEMENTS_PATH}" \\
           The package's{' '}
           <code>generated/openapi/commerce-protocol.openapi.json</code> defines
           requests and responses. The{' '}
-          <Link to="/commerce-protocol/operations">operation table</Link> lists
+          <Link to="/protocols/commerce/operations">operation table</Link> lists
           paths, profiles, and required roles from the generated HTTP manifest.
         </p>
       </section>

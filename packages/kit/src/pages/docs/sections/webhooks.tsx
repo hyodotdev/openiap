@@ -118,7 +118,7 @@ openiap-delivery-id: <stable across retries of one attempt chain>`}</CodeBlock>
         both stale and future values. Never reserialize JSON before
         verification. The Commerce Protocol&apos;s{" "}
         <a
-          href="https://openiap.dev/commerce-protocol/webhooks#receiver"
+          href="https://openiap.dev/protocols/commerce/webhooks#receiver"
           className="text-primary underline"
         >
           receiver example
@@ -187,7 +187,7 @@ subscription.resumed, entitlement.granted, entitlement.revoked`}</CodeBlock>
         </a>{" "}
         lists what it observes per store. The protocol&apos;s{" "}
         <a
-          href="https://openiap.dev/commerce-protocol/webhooks"
+          href="https://openiap.dev/protocols/commerce/webhooks"
           className="text-primary underline"
         >
           event and webhook reference
@@ -345,7 +345,7 @@ subscription.resumed, entitlement.granted, entitlement.revoked`}</CodeBlock>
       <p>
         The vendor-neutral{" "}
         <a
-          href="https://openiap.dev/commerce-protocol/webhooks"
+          href="https://openiap.dev/protocols/commerce/webhooks"
           className="text-primary underline"
           target="_blank"
           rel="noopener noreferrer"

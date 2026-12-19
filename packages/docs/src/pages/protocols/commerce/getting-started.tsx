@@ -1,21 +1,21 @@
-import { COMMERCE_PROTOCOL_INSTALL } from '../../lib/config';
-import { COMMERCE_PROTOCOL_LINKS } from '../../lib/config';
+import { COMMERCE_PROTOCOL_INSTALL } from '../../../lib/config';
+import { COMMERCE_PROTOCOL_LINKS } from '../../../lib/config';
 import { Link, useLocation } from 'react-router-dom';
 import httpBinding from '@hyodotdev/openiap-commerce-protocol/generated/bindings/http-binding.json';
 import evidence from '@hyodotdev/openiap-commerce-protocol/examples/verify-purchase-request.json';
-import AnchorLink from '../../components/AnchorLink';
-import Callout from '../../components/Callout';
-import CodeBlock from '../../components/CodeBlock';
-import PackageInstall from '../../components/PackageInstall';
-import SEO from '../../components/SEO';
-import CommercePurchaseJourney from '../../components/CommercePurchaseJourney';
+import AnchorLink from '../../../components/AnchorLink';
+import Callout from '../../../components/Callout';
+import CodeBlock from '../../../components/CodeBlock';
+import PackageInstall from '../../../components/PackageInstall';
+import SEO from '../../../components/SEO';
+import CommercePurchaseJourney from '../../../components/CommercePurchaseJourney';
 import {
   COMMERCE_IMPLEMENTATIONS,
   COMMERCE_STORE_LABELS,
   isCommerceStore,
   type CommerceStore,
-} from '../../lib/commerceImplementations';
-import { useScrollToHash } from '../../hooks/useScrollToHash';
+} from '../../../lib/commerceImplementations';
+import { useScrollToHash } from '../../../hooks/useScrollToHash';
 
 const EVIDENCE: Record<CommerceStore, { request: object; note: string }> = {
   apple: {
@@ -39,6 +39,41 @@ const EVIDENCE: Record<CommerceStore, { request: object; note: string }> = {
   },
 };
 
+// Evidence members from specs/commerce-protocol/schema/05-operations.graphql.
+const ALPHA_STORES = [
+  {
+    name: 'Stripe',
+    evidence: 'The Checkout Session id the hosted checkout returned',
+    bind: 'Binds, once your backend has matched the checkout to the user',
+    request: { store: 'stripe', stripe: { checkoutSessionId: 'cs_…' } },
+  },
+  {
+    name: 'Paddle',
+    evidence: 'The transaction id the checkout returned',
+    bind: 'Binds, once your backend has matched the checkout to the user',
+    request: { store: 'paddle', paddle: { transactionId: 'txn_…' } },
+  },
+  {
+    name: 'Microsoft Store',
+    evidence:
+      'The add-on’s product id and Store ID, and the Store ID keys the app makes on the device',
+    bind: 'UNSUPPORTED_STORE: verify each time instead',
+    request: {
+      store: 'microsoft',
+      microsoft: {
+        productId: '…',
+        storeProductId: '…',
+        collectionsKey: '…',
+        purchaseKey: '…',
+      },
+    },
+  },
+];
+
+const ALPHA_EVIDENCE = ALPHA_STORES.map(
+  (row) => `// ${row.name}\n${JSON.stringify(row.request, null, 2)}`
+).join('\n\n');
+
 function CommerceGettingStarted(): React.JSX.Element {
   useScrollToHash();
   const { search } = useLocation();
@@ -52,7 +87,7 @@ function CommerceGettingStarted(): React.JSX.Element {
     <div className="doc-page">
       <SEO
         title="Commerce Protocol: Call a Provider"
-        path="/commerce-protocol/getting-started"
+        path="/protocols/commerce/getting-started"
         description="Connect your backend to a provider: verify a purchase, bind it to a user, and read access."
       />
       <h1>Call a provider</h1>
@@ -81,14 +116,15 @@ function CommerceGettingStarted(): React.JSX.Element {
         Amazon and Horizon ownership is also rechecked on each entitlements
         read. The example simulates these store responses locally. Another
         provider can work differently; its{' '}
-        <Link to="/commerce-protocol/capabilities">capabilities</Link> say what
+        <Link to="/protocols/commerce/capabilities">capabilities</Link> say what
         it supports. Choose your store below to follow the matching path.
       </p>
       <p>
         Stripe, Paddle, and Microsoft Store purchases are in alpha and not in
-        this walkthrough. See{' '}
-        <Link to="/commerce-protocol/client#evidence">
-          the evidence each store takes
+        the recorded walkthrough below, which compares the two implementations
+        on four stores. Their calls are in{' '}
+        <Link to={{ search, hash: '#alpha-stores' }}>
+          Stripe, Paddle, and Microsoft Store
         </Link>
         .
       </p>
@@ -96,13 +132,13 @@ function CommerceGettingStarted(): React.JSX.Element {
         <CommercePurchaseJourney />
       </div>
       <p className="commerce-guide-next">
-        <Link to="/commerce-protocol/ecosystem#composition-proof">
+        <Link to="/protocols/commerce/ecosystem#composition-proof">
           See the same app switch between the example and IAPKit →
         </Link>
       </p>
       <p className="commerce-guide-next">
         Ready to build?{' '}
-        <Link to={{ pathname: '/commerce-protocol/implementation', search }}>
+        <Link to={{ pathname: '/protocols/commerce/implementation', search }}>
           Choose your services and build it →
         </Link>
       </p>
@@ -120,13 +156,13 @@ function CommerceGettingStarted(): React.JSX.Element {
           </p>
           <p>
             To explore first, open the{' '}
-            <Link to="/commerce-protocol#build-walkthrough">
+            <Link to="/protocols/commerce#build-walkthrough">
               recorded purchase flow
             </Link>
             , or{' '}
             <Link
               to={{
-                pathname: '/commerce-protocol/implementation',
+                pathname: '/protocols/commerce/implementation',
                 search,
                 hash: '#local-example',
               }}
@@ -136,7 +172,7 @@ function CommerceGettingStarted(): React.JSX.Element {
             . To implement your own provider, give your AI the{' '}
             <Link
               to={{
-                pathname: '/commerce-protocol/implementation',
+                pathname: '/protocols/commerce/implementation',
                 search,
                 hash: '#build-brief',
               }}
@@ -155,7 +191,7 @@ function CommerceGettingStarted(): React.JSX.Element {
             Obtain the base URL, supported store configuration, and the
             verification and server credentials from your provider. A provider
             issues its own credentials; OpenIAP has no registration service.{' '}
-            <Link to="/commerce-protocol/implementation#iapkit">
+            <Link to="/protocols/commerce/implementation#iapkit">
               Choose your services
             </Link>{' '}
             compares the current implementations. Each request sends one as{' '}
@@ -176,7 +212,7 @@ curl --fail-with-body "$COMMERCE_BASE_URL${pathOf('providerCapabilities')}"`}</C
             <code>entitlements</code>, and <code>rest</code> at compatible major
             versions. An events-only descriptor does not establish operation
             support. See{' '}
-            <Link to="/commerce-protocol/capabilities">capabilities</Link> for
+            <Link to="/protocols/commerce/capabilities">capabilities</Link> for
             the full descriptor.
           </p>
         </section>
@@ -251,6 +287,70 @@ curl --fail-with-body "$COMMERCE_BASE_URL${pathOf('bindPurchase')}" \\
         </section>
 
         <section>
+          <AnchorLink id="alpha-stores" level="h2">
+            Stripe, Paddle, and Microsoft Store (alpha)
+          </AnchorLink>
+          <p>
+            These three stores are experimental:{' '}
+            <a href={`${COMMERCE_PROTOCOL_LINKS.spec}#12-versioning`}>
+              SPEC.md §12
+            </a>{' '}
+            lets their evidence change or be removed in a minor version. The
+            calls and credentials are the ones in step 3. Only the evidence and
+            what a provider can do with it differ.
+          </p>
+          <table className="doc-table">
+            <thead>
+              <tr>
+                <th>Store</th>
+                <th>Evidence</th>
+                <th>
+                  <code>bindPurchase</code>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {ALPHA_STORES.map((row) => (
+                <tr key={row.name}>
+                  <td>
+                    <strong>{row.name}</strong>
+                  </td>
+                  <td>{row.evidence}</td>
+                  <td>{row.bind}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <CodeBlock language="json">{ALPHA_EVIDENCE}</CodeBlock>
+          <ul>
+            <li>
+              A Stripe or Paddle id is a pointer, not proof. The provider reads
+              the checkout with its own credentials, and anyone who learns the
+              id can submit it. Before <code>bindPurchase</code>, check in your
+              backend that the checkout was created for the signed-in user.
+            </li>
+            <li>
+              A Microsoft Store ID key expires, so a provider cannot check a
+              binding again later. <code>bindPurchase</code> answers{' '}
+              <code>UNSUPPORTED_STORE</code>, and the purchase does not appear
+              in an entitlements read. Send fresh keys to{' '}
+              <code>verifyPurchase</code> each time you need an answer.
+            </li>
+            <li>
+              The Store names a subscription only by its Store ID, so that
+              result has no <code>productId</code>. Grant the product your
+              catalog maps to <code>storeProductId</code>, never the{' '}
+              <code>productId</code> the app sent.
+            </li>
+            <li>
+              IAPKit receives no notifications from these stores, so their
+              purchases produce no lifecycle events. Verify again, or read
+              entitlements, when you need the current state.
+            </li>
+          </ul>
+        </section>
+
+        <section>
           <AnchorLink id="ongoing-access" level="h2">
             4. Handle changes after purchase
           </AnchorLink>
@@ -259,7 +359,7 @@ curl --fail-with-body "$COMMERCE_BASE_URL${pathOf('bindPurchase')}" \\
             backend destination using its management interface and exchange a
             webhook secret. Destination registration is provider-specific.
             Follow the{' '}
-            <Link to="/commerce-protocol/webhooks#signature">
+            <Link to="/protocols/commerce/webhooks#signature">
               receiver steps
             </Link>{' '}
             to authenticate and persist each delivery before acknowledging it.
@@ -276,7 +376,7 @@ curl --fail-with-body "$COMMERCE_BASE_URL${pathOf('bindPurchase')}" \\
           </p>
           <p>
             When an authenticated user deletes their account, call{' '}
-            <Link to="/commerce-protocol/operations#eraseUser">
+            <Link to="/protocols/commerce/operations#eraseUser">
               <code>eraseUser</code>
             </Link>{' '}
             from your backend. The provider erases its own identity records;
@@ -299,9 +399,9 @@ curl --fail-with-body "$COMMERCE_BASE_URL${pathOf('eraseUser')}" \\
           </p>
           <p>
             Continue with the{' '}
-            <Link to="/commerce-protocol/operations">operation reference</Link>,{' '}
-            <Link to="/commerce-protocol/graphql">GraphQL binding</Link>, or{' '}
-            <Link to="/commerce-protocol/implementation">
+            <Link to="/protocols/commerce/operations">operation reference</Link>
+            , <Link to="/protocols/commerce/graphql">GraphQL binding</Link>, or{' '}
+            <Link to="/protocols/commerce/implementation">
               provider implementation guide
             </Link>
             .

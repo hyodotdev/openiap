@@ -19,12 +19,12 @@
     },
     {
       "source": "/docs/commerce-protocol",
-      "destination": "/commerce-protocol",
+      "destination": "/protocols/commerce",
       "permanent": true
     },
     {
       "source": "/docs/commerce-protocol/:path*",
-      "destination": "/commerce-protocol/:path*",
+      "destination": "/protocols/commerce/:path*",
       "permanent": true
     },
     {
@@ -169,7 +169,7 @@
     },
     {
       "source": "/docs/webhooks",
-      "destination": "/commerce-protocol/webhooks",
+      "destination": "/protocols/commerce/webhooks",
       "permanent": true
     },
     {
@@ -295,6 +295,16 @@
     {
       "source": "/docs/setup/godot",
       "destination": "/docs/setup/framework/godot",
+      "permanent": true
+    },
+    {
+      "source": "/commerce-protocol",
+      "destination": "/protocols/commerce",
+      "permanent": true
+    },
+    {
+      "source": "/commerce-protocol/:path*",
+      "destination": "/protocols/commerce/:path*",
       "permanent": true
     }
   ],

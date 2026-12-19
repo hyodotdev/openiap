@@ -1,13 +1,13 @@
 import httpBinding from '@hyodotdev/openiap-commerce-protocol/generated/bindings/http-binding.json';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import AnchorLink from '../../components/AnchorLink';
-import Callout from '../../components/Callout';
-import CodeBlock from '../../components/CodeBlock';
-import DataTable from '../../components/DataTable';
-import SEO from '../../components/SEO';
-import { useScrollToHash } from '../../hooks/useScrollToHash';
-import { COMMERCE_PROTOCOL_LINKS } from '../../lib/config';
+import AnchorLink from '../../../components/AnchorLink';
+import Callout from '../../../components/Callout';
+import CodeBlock from '../../../components/CodeBlock';
+import DataTable from '../../../components/DataTable';
+import SEO from '../../../components/SEO';
+import { useScrollToHash } from '../../../hooks/useScrollToHash';
+import { COMMERCE_PROTOCOL_LINKS } from '../../../lib/config';
 
 interface EvidenceRow {
   store: string;
@@ -114,7 +114,7 @@ function CommerceClient() {
       <SEO
         title="Commerce Protocol From Your App"
         description="What an app sends to its backend, how each store's purchase fields map to Commerce Protocol evidence, and why the backend, not the app, calls the protocol."
-        path="/commerce-protocol/client"
+        path="/protocols/commerce/client"
         keywords="OpenIAP Commerce Protocol client, purchase evidence, verifyPurchase, app backend"
       />
       <h1>From your app</h1>
@@ -158,12 +158,13 @@ function CommerceClient() {
         title="Stripe, Paddle, and Microsoft Store are alpha"
       >
         <p>
-          Their evidence may change or be removed in any release. A Microsoft
-          Store purchase can be verified but not bound: binding needs evidence
-          the provider can check again later, and a Store ID key expires. A
-          Stripe or Paddle id does not say who bought, so check that the
-          checkout belongs to the signed-in user before you bind it. IAPKit’s
-          setup pages:{' '}
+          Their evidence may change or be removed in any release.{' '}
+          <Link to="/protocols/commerce/getting-started#alpha-stores">
+            Call a provider
+          </Link>{' '}
+          shows their requests, why a Stripe or Paddle checkout must be matched
+          to the signed-in user before binding, and why a Microsoft Store
+          purchase is verified but never bound. IAPKit’s setup pages:{' '}
           <a href="https://kit.openiap.dev/docs/verification/stripe">Stripe</a>,{' '}
           <a href="https://kit.openiap.dev/docs/verification/paddle">Paddle</a>,{' '}
           <a href="https://kit.openiap.dev/docs/verification/microsoft">
@@ -204,7 +205,7 @@ const verdict = await response.json();
         Verification is not an access grant: bind the purchase under your
         ownership policy, read current entitlements, and grant durably before
         the app finishes the store transaction. The{' '}
-        <Link to="/commerce-protocol/getting-started">Call a provider</Link>{' '}
+        <Link to="/protocols/commerce/getting-started">Call a provider</Link>{' '}
         guide walks through all three calls.
       </p>
 

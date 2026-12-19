@@ -1,17 +1,17 @@
-import { COMMERCE_PROTOCOL_INSTALL } from '../../lib/config';
-import CommerceImplementationComparison from '../../components/CommerceImplementationComparison';
+import { COMMERCE_PROTOCOL_INSTALL } from '../../../lib/config';
+import CommerceImplementationComparison from '../../../components/CommerceImplementationComparison';
 import {
   COMMERCE_IMPLEMENTATIONS,
   COMMERCE_STORE_LABELS,
   isCommerceStore,
-} from '../../lib/commerceImplementations';
-import { COMMERCE_PROTOCOL_LINKS, IAPKIT_URL } from '../../lib/config';
+} from '../../../lib/commerceImplementations';
+import { COMMERCE_PROTOCOL_LINKS, IAPKIT_URL } from '../../../lib/config';
 import { Link, useLocation } from 'react-router-dom';
 import type { To } from 'react-router-dom';
-import AnchorLink from '../../components/AnchorLink';
-import CodeBlock from '../../components/CodeBlock';
-import SEO from '../../components/SEO';
-import { useScrollToHash } from '../../hooks/useScrollToHash';
+import AnchorLink from '../../../components/AnchorLink';
+import CodeBlock from '../../../components/CodeBlock';
+import SEO from '../../../components/SEO';
+import { useScrollToHash } from '../../../hooks/useScrollToHash';
 
 const EXAMPLE = COMMERCE_PROTOCOL_LINKS.example;
 
@@ -21,7 +21,7 @@ function CommerceImplementation(): React.JSX.Element {
   const store = new URLSearchParams(search).get('store');
   const recheck = store === 'amazon' || store === 'horizon';
   const journey = (hash = ''): To => ({
-    pathname: '/commerce-protocol/getting-started',
+    pathname: '/protocols/commerce/getting-started',
     search,
     hash,
   });
@@ -29,7 +29,7 @@ function CommerceImplementation(): React.JSX.Element {
     <div className="doc-page commerce-implementation">
       <SEO
         title="Commerce Protocol: Build Your Backend"
-        path="/commerce-protocol/implementation"
+        path="/protocols/commerce/implementation"
         description="Define your product and expected behavior. Give AI the Commerce Protocol contract and working example, then review the running result."
       />
       <h1>Build your backend</h1>
@@ -77,7 +77,7 @@ function CommerceImplementation(): React.JSX.Element {
         </div>
         <p>
           Building a paywall or data service instead?{' '}
-          <Link to="/commerce-protocol/ecosystem">
+          <Link to="/protocols/commerce/ecosystem">
             Choose the part your business owns
           </Link>
           ; you do not need to build the whole purchase backend.
@@ -90,7 +90,7 @@ function CommerceImplementation(): React.JSX.Element {
           <Link to={journey('#purchase-access')}>access</Link> steps in both
           projects. A provider switch also needs compatible capabilities,
           credentials, store evidence, and a plan for purchase history; the{' '}
-          <Link to="/commerce-protocol/ecosystem#composition-proof">
+          <Link to="/protocols/commerce/ecosystem#composition-proof">
             composition checks
           </Link>{' '}
           show what has been exercised locally.
@@ -116,7 +116,7 @@ Services to use or own: [name them, or ask me to choose].
 Implementation references:
 - Runnable teaching backend: ${EXAMPLE}
 - IAPKit service source: ${COMMERCE_IMPLEMENTATIONS.kit.url}
-- Step-by-step comparison: https://openiap.dev/commerce-protocol/getting-started${search}
+- Step-by-step comparison: https://openiap.dev/protocols/commerce/getting-started${search}
 Read ${COMMERCE_PROTOCOL_LINKS.integrationBrief} for my role; follow ${COMMERCE_PROTOCOL_LINKS.buildBrief} for a commerce backend. Compare each responsibility with IAPKit's corresponding handler and tests. The example uses fictional purchases and all six REST operations, including erasure; IAPKit also shows store integrations and GraphQL. Use the contract as the authority, not either implementation's shortcuts.
 Check the chosen store and product type before implementing. IAPKit's Apple, Google and Amazon subscription paths use verified subscription state and lifecycle events. Amazon subscription lifecycle is in beta; read https://kit.openiap.dev/docs/verification/amazon and validate its live store transitions before production use. Amazon also rechecks saved RVS evidence, while Horizon answers ownership only; use verified productIds and never infer expiry from Amazon renewalDate. Authenticate the store account link on the app backend. Keep consumable quantities in a separate durable fulfillment ledger.
 Inspect this project's instructions and stack. Install ${COMMERCE_PROTOCOL_INSTALL}; use its SPEC.md, generated bindings/schemas, and conformance tools as the contract.
@@ -187,7 +187,7 @@ Keep changes uncommitted for review.`}</CodeBlock>
         <p>
           Start with test purchases. Before releasing, repeat the relevant flow
           with your store sandbox, real login, and deployed backend. Passing the{' '}
-          <Link to="/commerce-protocol/conformance">contract checks</Link> and
+          <Link to="/protocols/commerce/conformance">contract checks</Link> and
           completing a real store purchase answer different questions; ask for
           both results.
         </p>
@@ -214,8 +214,8 @@ Keep changes uncommitted for review.`}</CodeBlock>
           For a new store, compare the{' '}
           <Link to={journey('#purchase-verify')}>verification adapters</Link>.
           For a new data service, compare the{' '}
-          <Link to="/commerce-protocol/webhooks">sender and receiver</Link>. Ask
-          AI to change the part that owns the behavior and rerun its checks.
+          <Link to="/protocols/commerce/webhooks">sender and receiver</Link>.
+          Ask AI to change the part that owns the behavior and rerun its checks.
         </p>
         <details className="commerce-run-details">
           <summary>Account deletion: finish the responsibility</summary>

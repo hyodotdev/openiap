@@ -1,15 +1,15 @@
-import CommerceImplementationComparison from '../../components/CommerceImplementationComparison';
-import AnchorLink from '../../components/AnchorLink';
-import Callout from '../../components/Callout';
-import CodeBlock from '../../components/CodeBlock';
-import DataTable from '../../components/DataTable';
-import type { DataTableColumn } from '../../components/DataTable';
-import ExternalRedirect from '../../components/ExternalRedirect';
-import SEO from '../../components/SEO';
-import { useScrollToHash } from '../../hooks/useScrollToHash';
+import CommerceImplementationComparison from '../../../components/CommerceImplementationComparison';
+import AnchorLink from '../../../components/AnchorLink';
+import Callout from '../../../components/Callout';
+import CodeBlock from '../../../components/CodeBlock';
+import DataTable from '../../../components/DataTable';
+import type { DataTableColumn } from '../../../components/DataTable';
+import ExternalRedirect from '../../../components/ExternalRedirect';
+import SEO from '../../../components/SEO';
+import { useScrollToHash } from '../../../hooks/useScrollToHash';
 import commerceEventSchema from '@hyodotdev/openiap-commerce-protocol/generated/schemas/commerce-event.schema.json';
 import { Link, useLocation } from 'react-router-dom';
-import { COMMERCE_PROTOCOL_LINKS } from '../../lib/config';
+import { COMMERCE_PROTOCOL_LINKS } from '../../../lib/config';
 
 const KNOWN_COMMERCE_EVENT_TYPES =
   commerceEventSchema.properties.eventType.examples;
@@ -94,7 +94,7 @@ function Webhooks() {
       <SEO
         title="Commerce Protocol Webhook Contract"
         description="The vendor-neutral OpenIAP Commerce Protocol contract for signed, retrying server-to-server event delivery."
-        path="/commerce-protocol/webhooks"
+        path="/protocols/commerce/webhooks"
         keywords="OpenIAP Commerce Protocol webhook, signed commerce events, HMAC webhook, idempotent webhook consumer"
       />
       <h1>Events &amp; webhooks</h1>
@@ -288,7 +288,7 @@ export async function verifySignature(request: Request, secrets: string[]) {
             SPEC.md §2.3
           </a>{' '}
           defines the entitlement rule. See also{' '}
-          <Link to="/commerce-protocol/getting-started#ongoing-access">
+          <Link to="/protocols/commerce/getting-started#ongoing-access">
             ongoing access
           </Link>
           .

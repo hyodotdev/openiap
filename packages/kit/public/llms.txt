@@ -252,7 +252,7 @@ assuming DAU implies safe request volume.
 - [/docs/webhooks](https://kit.openiap.dev/docs/webhooks) — store notification setup (Apple ASN v2, Google RTDN, Amazon RTN) and signed lifecycle events to your backend: retries, secret rotation, event coverage
 - [/docs/commerce-protocol](https://kit.openiap.dev/docs/commerce-protocol) — the OpenIAP Commerce Protocol surface at `/commerce/v1` (publishable key = verification role, secret key = server role; `bindPurchase` links Amazon, Horizon and, in alpha, Stripe and Paddle purchases, not Microsoft Store ones, and Apple and Google subscriptions only; Apple and Google one-time purchases link through `/v1/subscriptions/bind-user`)
 - [/docs/operations](https://kit.openiap.dev/docs/operations) — fair use, capacity, rate and concurrency limits, purchase issues, store re-sync, logs, `/health`, graceful shutdown
-- [OpenIAP Commerce Protocol webhook contract](https://openiap.dev/commerce-protocol/webhooks) — vendor-neutral signed outbound delivery semantics; IAPKit setup remains in the local guide above
+- [OpenIAP Commerce Protocol webhook contract](https://openiap.dev/protocols/commerce/webhooks) — vendor-neutral signed outbound delivery semantics; IAPKit setup remains in the local guide above
 - [/docs/ai-assistants](https://kit.openiap.dev/docs/ai-assistants) — how to point Codex / Claude / Cursor / etc. at this file
 - [/docs/ai-assistants/codex-plugin](https://kit.openiap.dev/docs/ai-assistants/codex-plugin) — Codex plugin setup and self-hosted IAPKit MCP server option
 - [/docs/ai-assistants/claude-plugin](https://kit.openiap.dev/docs/ai-assistants/claude-plugin) — Claude Code plugin setup (marketplace install or claude mcp add)

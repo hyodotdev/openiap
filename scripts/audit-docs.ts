@@ -1775,7 +1775,7 @@ export function findWebhookTransportDrift(
   source: string,
   vectors: { headers: Record<string, string>; toleranceSeconds: number },
   specification: string,
-  file = "packages/docs/src/pages/commerce-protocol/webhooks.tsx",
+  file = "packages/docs/src/pages/protocols/commerce/webhooks.tsx",
 ): Drift[] {
   const drifts: Drift[] = [];
   const push = (message: string) =>
@@ -1855,7 +1855,7 @@ export function findWebhookTransportDrift(
 function auditWebhookTransportConstants(): Drift[] {
   const file = join(
     REPO_ROOT,
-    "packages/docs/src/pages/commerce-protocol/webhooks.tsx",
+    "packages/docs/src/pages/protocols/commerce/webhooks.tsx",
   );
   if (!statSyncSafe(file)) {
     return [
