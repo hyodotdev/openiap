@@ -13,7 +13,6 @@ import {
   type GraphQLType,
   type GraphQLUnionType,
 } from "graphql";
-import { CUSTOM_INPUT_CONTRACTS } from "../../custom-input-contracts.js";
 import { parseSchema } from "../core/parser.js";
 import { LEGACY_STORE_IDS } from "../core/store-ids.js";
 import { toKebabCase } from "../core/utils.js";
@@ -40,21 +39,28 @@ type Composite = GraphQLObjectType | GraphQLInputObjectType;
 
 const SCALAR_SAMPLES: Record<string, Json> = {
   Boolean: true,
-  Float: 2.5,
   ID: "sample-id",
   Int: 3,
 };
+// A fraction, and a whole number past 32 bits as timestamps are.
+const FLOAT_SAMPLES = [2.5, 1_700_000_000_000];
 
-// Types whose generated shape is not a plain JSON round trip: the generators
-// collapse VoidResult and `# => Union` wrappers into the operation signature,
-// and each language shapes the custom inputs its own way.
+// Types with no plain JSON round trip: the generators collapse VoidResult and
+// `# => Union` wrappers into the operation signature, and PurchaseInput is the
+// Purchase union under another name.
 const EXCLUDED = new Set<string>([
   "Query",
   "Mutation",
   "Subscription",
   "VoidResult",
-  ...Object.keys(CUSTOM_INPUT_CONTRACTS),
+  "PurchaseInput",
 ]);
+
+// RequestPurchaseProps takes exactly one request, so it gets one case per branch.
+const REQUEST_PURCHASE_BRANCHES = [
+  ["requestPurchase", "in-app"],
+  ["requestSubscription", "subs"],
+] as const;
 
 // A union may list another union (ProductOrSubscription); a value is always a leaf member.
 const leafMembers = (union: GraphQLUnionType): GraphQLObjectType[] =>
@@ -71,13 +77,14 @@ const storeIdFor = (store: Json): string =>
 
 /**
  * Round-trip cases for every object, input, and union in the schema, built from
- * the SDL alone so they share nothing with the generators' IR.
+ * the SDL rather than the generators' IR. Only the kebab-case enum spelling is
+ * shared with them.
  */
 export function wireCases(): WireCase[] {
   const { markers, schema } = parseSchema();
 
-  // `variant` picks the enum value and union member, so a type is sampled once
-  // per value of its widest enum or union field.
+  // `variant` picks the enum value, union member and Float sample, so a type is
+  // sampled once per value of its widest such field.
   const value = (
     type: GraphQLType,
     variant: number,
@@ -95,7 +102,11 @@ export function wireCases(): WireCase[] {
           )
         : [value(type.ofType, variant, path, full, label)];
     }
-    if (isScalarType(type)) return SCALAR_SAMPLES[type.name] ?? label;
+    if (isScalarType(type)) {
+      if (type.name === "Float")
+        return FLOAT_SAMPLES[variant % FLOAT_SAMPLES.length];
+      return SCALAR_SAMPLES[type.name] ?? label;
+    }
     if (isEnumType(type)) {
       const values = type.getValues();
       return toKebabCase(values[variant % values.length].name);
@@ -155,9 +166,11 @@ export function wireCases(): WireCase[] {
     Math.max(
       1,
       ...Object.values(type.getFields()).map((field) => {
-        const named = getNamedType(field.type);
+        const fieldType: GraphQLType = field.type;
+        const named = getNamedType(fieldType);
         if (isEnumType(named)) return named.getValues().length;
-        return isUnionType(named) ? leafMembers(named).length : 1;
+        if (isUnionType(named)) return leafMembers(named).length;
+        return named.name === "Float" ? FLOAT_SAMPLES.length : 1;
       }),
     );
 
@@ -199,6 +212,21 @@ export function wireCases(): WireCase[] {
           expected: input,
         });
       });
+    } else if (
+      type.name === "RequestPurchaseProps" &&
+      isInputObjectType(type)
+    ) {
+      const full = sample(type, 0, [], true);
+      for (const [request, productType] of REQUEST_PURCHASE_BRANCHES) {
+        const input = { [request]: full[request], type: productType };
+        cases.push({
+          name: `${type.name} ${request}`,
+          type: type.name,
+          kind: "input",
+          input,
+          expected: input,
+        });
+      }
     } else if (isObjectType(type) || isInputObjectType(type)) {
       const kind = isInputObjectType(type) ? "input" : "object";
       for (let variant = 0; variant < variantCount(type); variant += 1) {

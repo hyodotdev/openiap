@@ -57,19 +57,17 @@ type Harness = (requests: string) => string;
 const dispatch = (types: string[], row: (type: string) => string): string =>
   types.map(row).join("\n");
 
-type Kind = WireCase["kind"];
-const everyKind: Kind[] = ["object", "input", "union"];
+type Handles = (entry: WireCase) => boolean;
+const everyCase: Handles = () => true;
+// Dart builds RequestPurchaseProps in code and has no decoder for it.
+const dartCases: Handles = (entry) => entry.type !== "RequestPurchaseProps";
 // GDScript has no union classes; a union-typed field keeps the dictionary it received.
-const gdscriptKinds: Kind[] = ["object", "input"];
+const gdscriptCases: Handles = (entry) => entry.kind !== "union";
 
-const typesOf = (kinds: Kind[]): string[] => [
-  ...new Set(
-    cases
-      .filter((entry) => kinds.includes(entry.kind))
-      .map((entry) => entry.type),
-  ),
+const typesOf = (handles: Handles): string[] => [
+  ...new Set(cases.filter(handles).map((entry) => entry.type)),
 ];
-const allTypes = typesOf(everyKind);
+const allTypes = typesOf(everyCase);
 
 const swift: Harness = (() => {
   let binary: string | null = null;
@@ -127,7 +125,7 @@ const kotlin: Harness = (() => {
     if (!jar) {
       writeFileSync(
         join(workDir, "Main.kt"),
-        String.raw`// Reads the JSON the harnesses exchange: compact, no exponents.
+        String.raw`// Reads the JSON the harnesses exchange, which is compact.
 class JsonReader(private val text: String) {
     private var at = 0
 
@@ -161,9 +159,9 @@ class JsonReader(private val text: String) {
 
     private fun number(): Number {
         val start = at
-        while (text[at] in "-.0123456789") at++
+        while (text[at] in "+-.0123456789eE") at++
         val digits = text.substring(start, at)
-        return if ('.' in digits) digits.toDouble() else digits.toInt()
+        return digits.toIntOrNull() ?: digits.toLongOrNull() ?: digits.toDouble()
     }
 }
 
@@ -172,6 +170,8 @@ fun encode(value: Any?): String = when (value) {
     is String -> "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
     is Map<*, *> -> value.entries.joinToString(",", "{", "}") { encode(it.key) + ":" + encode(it.value) }
     is List<*> -> value.joinToString(",", "[", "]", transform = ::encode)
+    // A whole Double prints as 1.7E12, which is still JSON but harder to compare.
+    is Double -> if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
     else -> value.toString()
 }
 
@@ -217,7 +217,7 @@ import 'dart:io';
 import 'types.dart';
 
 Object? roundTrip(String type, Map<String, dynamic> json) => switch (type) {
-${dispatch(allTypes, (type) => `      '${type}' => ${type}.fromJson(json).toJson(),`)}
+${dispatch(typesOf(dartCases), (type) => `      '${type}' => ${type}.fromJson(json).toJson(),`)}
       _ => throw ArgumentError('No dispatch for $type'),
     };
 
@@ -345,7 +345,7 @@ func _init() -> void:
 
 func _decode(type: String, data: Dictionary) -> Variant:
 	match type:
-${dispatch(typesOf(gdscriptKinds), (type) => `\t\t"${type}": return Types.${type}.from_dict(data)`)}
+${dispatch(typesOf(gdscriptCases), (type) => `\t\t"${type}": return Types.${type}.from_dict(data)`)}
 	return null
 
 
@@ -372,38 +372,38 @@ interface Language {
   name: string;
   harness: Harness;
   present: boolean;
-  kinds: Kind[];
+  handles: Handles;
 }
 const languages: Language[] = [
   {
     name: "Swift",
     harness: swift,
     present: has("swiftc", ["--version"]),
-    kinds: everyKind,
+    handles: everyCase,
   },
   {
     name: "Kotlin",
     harness: kotlin,
     present: has("kotlinc", ["-version"]) && has("java", ["-version"]),
-    kinds: everyKind,
+    handles: everyCase,
   },
   {
     name: "Dart",
     harness: dart,
     present: has("dart", ["--version"]),
-    kinds: everyKind,
+    handles: dartCases,
   },
   {
     name: "C#",
     harness: csharp,
     present: has("dotnet", ["--list-sdks"], "10."),
-    kinds: everyKind,
+    handles: everyCase,
   },
   {
     name: "GDScript",
     harness: gdscript,
     present: has("godot", ["--version"]),
-    kinds: gdscriptKinds,
+    handles: gdscriptCases,
   },
 ];
 const available = languages.filter(({ present }) => present);
@@ -425,10 +425,10 @@ const roundTrip = (
     ),
   );
 
-const inputsFor = ({ kinds }: Language): Record<string, string> =>
+const inputsFor = ({ handles }: Language): Record<string, string> =>
   Object.fromEntries(
     cases
-      .filter((entry) => kinds.includes(entry.kind))
+      .filter(handles)
       .map((entry) => [entry.name, JSON.stringify(entry.input)]),
   );
 
@@ -522,7 +522,7 @@ describe("generated wire contract across languages", () => {
         for (const consumer of available) {
           const readable = Object.fromEntries(
             Object.entries(produced).filter(([name]) =>
-              consumer.kinds.includes(byName[name].kind),
+              consumer.handles(byName[name]),
             ),
           );
           expectContract(

@@ -422,7 +422,9 @@ fun fetchProducts(
 
 **CRITICAL**: All async/Promise-returning operations in the GraphQL schema MUST include `# Future` comment above the field definition.
 
-The `# Future` comment tells the type generator to wrap the return type appropriately:
+The schema linter rejects a Query or Mutation field without the comment. Every
+generator makes those fields asynchronous, so the marker documents the behavior
+and does not select it:
 
 - TypeScript: `Promise<T>`
 - Swift: `async`

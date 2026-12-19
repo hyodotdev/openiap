@@ -1091,30 +1091,22 @@ function Releases() {
           >
             Additive: an iOS-only read with no arguments.
           </ClientProtocolChange>
+          <ul>
+            <li>
+              Fixes the Kotlin types exported at <code>/kotlin</code>, which did
+              not compile: each enum lacked the semicolon after its last entry.
+            </li>
+            <li>
+              Moves the SDL to <code>schema/</code>, generated types to{' '}
+              <code>generated/</code> and the purchase-flow vectors to{' '}
+              <code>vectors/</code> inside the npm package; export names and{' '}
+              <code>dist/</code> are unchanged.
+            </li>
+          </ul>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>
             Protocols and native packages
           </h5>
           <ul>
-            <li>
-              <strong>Client Protocol 1.8.0</strong>
-              <ul>
-                <li>
-                  The Kotlin file the npm package exports at{' '}
-                  <code>/kotlin</code> compiles. Every enum was missing the
-                  semicolon Kotlin requires after its last entry; openiap-google
-                  and kmp-iap ship their own corrected copy and were not
-                  affected.
-                </li>
-                <li>
-                  Files moved inside the npm package: the SDL is in{' '}
-                  <code>schema/</code>, generated types in{' '}
-                  <code>generated/</code> and the purchase-flow vectors in{' '}
-                  <code>vectors/</code>; <code>src/</code> keeps only the
-                  TypeScript helper sources. Every export keeps its name and{' '}
-                  <code>dist/</code> is unchanged.
-                </li>
-              </ul>
-            </li>
             <li>
               <strong>openiap-apple 4.5.0</strong>:{' '}
               <code>canMakePaymentsIOS()</code> returns{' '}
@@ -1146,11 +1138,9 @@ function Releases() {
           <ul>
             <li>Rebuild the native app after upgrading.</li>
             <li>
-              If you copy the Kotlin types from the npm package, drop any local
-              patch that added the semicolons. If you read a package file by its
-              path, the SDL, generated types and vectors left <code>src/</code>{' '}
-              for the folders above; use the package export where the file has
-              one.
+              Remove any local patch that adds the Kotlin enum semicolons, and
+              update code that reads Client Protocol files under{' '}
+              <code>src/</code> by path.
             </li>
           </ul>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>

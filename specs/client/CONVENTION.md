@@ -199,11 +199,10 @@ requires an approved design and migration guidance.
   The IR transformer rejects an omitted or conflicting concrete projection
   and emits only one generated deprecation tag per concrete field.
 - Resolver fields (Query/Mutation) model asynchronous behavior. The docs refer
-  to these as `Future`. Use a `# Future` inline comment in the SDL to make that
-  intent explicit for documentation tooling and generated Promise signatures.
-  - When feeding new APIs into the openiap.dev docs, always add this `# Future`
-    comment so the codegen post-processing rewrites the generated types to
-    return `Promise<…>` and the documentation stays accurate.
+  to these as `Future`. Mark each one with a `# Future` comment in the SDL; the
+  schema linter rejects a Query or Mutation field without it. Every generator
+  makes Query and Mutation fields asynchronous (`Promise<…>` in TypeScript), so
+  the marker documents that and does not select it.
 
 ---
 
@@ -288,10 +287,12 @@ holds the dictionary it received as a `Variant`, so it keeps whatever
 from the SDL (`codegen/fixtures/wire-cases.ts`), round-trips it through every
 installed Swift, Kotlin, Dart, .NET, and Godot toolchain, and feeds each
 language's output to the others. The Kotlin run compiles
-`generated/Types.kt` itself, the file the npm package exports. Custom
-inputs, `VoidResult`, and `# => Union` wrappers are left out: their generated
-shape is not a plain JSON round trip. CI's `test-gql` job, which has all five
-toolchains, sets `OPENIAP_WIRE_TOOLCHAINS=required` to fail when one is missing.
+`generated/Types.kt` itself, the file the npm package exports. `VoidResult`,
+`# => Union` wrappers, and `PurchaseInput` are left out: they have no plain
+JSON round trip. `RequestPurchaseProps` gets one case per request branch, and
+Dart, which builds it in code, skips it. CI's `test-gql` job, which has all
+five toolchains, sets `OPENIAP_WIRE_TOOLCHAINS=required` to fail when one is
+missing.
 
 ### Scripts
 

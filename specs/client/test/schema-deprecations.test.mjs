@@ -32,14 +32,6 @@ type Query {
 
     expect(deprecations.issues).toEqual([]);
     expect(deprecations.typeReasons).toEqual(new Map([['Legacy', 'Use Modern instead. Scheduled for removal in client protocol 3.0.0.']]));
-    expect(deprecations.operationArguments).toEqual([
-      {
-        rootName: 'Query',
-        fieldName: 'value',
-        argumentName: 'legacy',
-        reason: 'Use current instead. Scheduled for removal in client protocol 3.0.0.',
-      },
-    ]);
     expect(deprecations.entries.map((entry) => entry.ownerPath)).toEqual(['Legacy', 'Legacy.old', 'Query.value.legacy']);
   });
 
@@ -124,7 +116,6 @@ type Query {
     ]);
     expect(deprecations.entries.every((entry) => entry.reason.endsWith('client protocol 2.0.0.'))).toBe(true);
     expect(deprecations.typeReasons).toEqual(new Map());
-    expect(deprecations.operationArguments).toEqual([]);
   });
 
   it('rejects duplicate type ownership across definitions and extensions', () => {
@@ -186,14 +177,6 @@ extend type Query {
         message: 'InputValueDefinition "Query.value.legacy" duplicates @deprecated ownership from base.graphql:5',
         rule: 'deprecated-directive-duplicate',
       }),
-    ]);
-    expect(deprecations.operationArguments).toEqual([
-      {
-        rootName: 'Query',
-        fieldName: 'value',
-        argumentName: 'legacy',
-        reason: 'Use current. Scheduled for removal in client protocol 3.0.0.',
-      },
     ]);
   });
 

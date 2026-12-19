@@ -1,7 +1,7 @@
 # OpenIAP Project Context
 
 > **Auto-generated shared context for AI assistants**
-> Last updated: 2026-12-19T17:42:26.752Z
+> Last updated: 2026-12-19T20:09:04.741Z
 >
 > Canonical file: `knowledge/_agent-context/context.md`
 
@@ -701,7 +701,9 @@ fun fetchProducts(
 
 **CRITICAL**: All async/Promise-returning operations in the GraphQL schema MUST include `# Future` comment above the field definition.
 
-The `# Future` comment tells the type generator to wrap the return type appropriately:
+The schema linter rejects a Query or Mutation field without the comment. Every
+generator makes those fields asynchronous, so the marker documents the behavior
+and does not select it:
 
 - TypeScript: `Promise<T>`
 - Swift: `async`

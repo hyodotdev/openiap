@@ -58,6 +58,18 @@ describe("published package", () => {
     expect(packedFiles).toContain("dist/purchase-flow-confirmers.d.ts");
   });
 
+  test("ships the file every export points at", () => {
+    const { exports } = JSON.parse(
+      readFileSync(join(packageRoot, "package.json"), "utf8"),
+    ) as { exports: Record<string, string | Record<string, string>> };
+    const targets = Object.values(exports).flatMap((target) =>
+      typeof target === "string" ? [target] : Object.values(target),
+    );
+    for (const target of targets) {
+      expect(packedFiles, target).toContain(target.replace(/^\.\//, ""));
+    }
+  });
+
   test("loads every runtime export in standard Node", () => {
     const output = execFileSync(
       "node",
