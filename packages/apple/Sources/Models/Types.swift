@@ -4917,6 +4917,14 @@ public extension MutationResolver {
 
 /// GraphQL root query operations.
 public protocol QueryResolver {
+    /// Whether this device allows purchases (StoreKit AppStore.canMakePayments).
+    /// False while Screen Time or MDM blocks purchases; requestPurchase then
+    /// rejects with iap-not-available. Reads the current value on every call and
+    /// needs no connection, so check it before showing purchase UI.
+    /// Available in Client Protocol 1.8.0 / openiap-apple 4.5.0.
+    /// Reference: https://developer.apple.com/documentation/storekit/appstore/canmakepayments
+    /// See: https://openiap.dev/docs/apis/ios/can-make-payments-ios
+    func canMakePaymentsIOS() async throws -> Bool
     /// Check eligibility for the external purchase notice sheet (iOS 17.4+).
     /// Uses ExternalPurchase.canPresent.
     /// See: https://openiap.dev/docs/apis/ios/can-present-external-purchase-notice-ios
@@ -5175,6 +5183,7 @@ public struct MutationHandlers {
 
 // MARK: - Query Helpers
 
+public typealias QueryCanMakePaymentsIOSHandler = () async throws -> Bool
 public typealias QueryCanPresentExternalPurchaseNoticeIOSHandler = () async throws -> Bool
 public typealias QueryCurrentEntitlementIOSHandler = (_ sku: String) async throws -> PurchaseIOS?
 public typealias QueryFetchProductsHandler = (_ params: ProductRequest) async throws -> FetchProductsResult
@@ -5199,6 +5208,7 @@ public typealias QuerySubscriptionStatusIOSHandler = (_ sku: String) async throw
 public typealias QueryVerifyAppOwnershipHandler = (_ options: VerifyAppOwnershipProps?) async throws -> AppOwnershipVerificationResult
 
 public struct QueryHandlers {
+    public var canMakePaymentsIOS: QueryCanMakePaymentsIOSHandler?
     @available(*, deprecated, message: "Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.")
     public var canPresentExternalPurchaseNoticeIOS: QueryCanPresentExternalPurchaseNoticeIOSHandler?
     public var currentEntitlementIOS: QueryCurrentEntitlementIOSHandler?
@@ -5225,6 +5235,7 @@ public struct QueryHandlers {
     public var verifyAppOwnership: QueryVerifyAppOwnershipHandler?
 
     public init(
+        canMakePaymentsIOS: QueryCanMakePaymentsIOSHandler? = nil,
         canPresentExternalPurchaseNoticeIOS: QueryCanPresentExternalPurchaseNoticeIOSHandler? = nil,
         currentEntitlementIOS: QueryCurrentEntitlementIOSHandler? = nil,
         fetchProducts: QueryFetchProductsHandler? = nil,
@@ -5248,6 +5259,7 @@ public struct QueryHandlers {
         subscriptionStatusIOS: QuerySubscriptionStatusIOSHandler? = nil,
         verifyAppOwnership: QueryVerifyAppOwnershipHandler? = nil
     ) {
+        self.canMakePaymentsIOS = canMakePaymentsIOS
         self.canPresentExternalPurchaseNoticeIOS = canPresentExternalPurchaseNoticeIOS
         self.currentEntitlementIOS = currentEntitlementIOS
         self.fetchProducts = fetchProducts

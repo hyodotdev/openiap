@@ -6469,6 +6469,14 @@ abstract class MutationResolver {
 
 /// GraphQL root query operations.
 abstract class QueryResolver {
+  /// Whether this device allows purchases (StoreKit AppStore.canMakePayments).
+  /// False while Screen Time or MDM blocks purchases; requestPurchase then
+  /// rejects with iap-not-available. Reads the current value on every call and
+  /// needs no connection, so check it before showing purchase UI.
+  /// Available in Client Protocol 1.8.0 / openiap-apple 4.5.0.
+  /// Reference: https://developer.apple.com/documentation/storekit/appstore/canmakepayments
+  /// See: https://openiap.dev/docs/apis/ios/can-make-payments-ios
+  Future<bool> canMakePaymentsIOS();
   /// Check eligibility for the external purchase notice sheet (iOS 17.4+).
   /// Uses ExternalPurchase.canPresent.
   /// See: https://openiap.dev/docs/apis/ios/can-present-external-purchase-notice-ios
@@ -6741,6 +6749,7 @@ class MutationHandlers {
 
 // MARK: - Query Helpers
 
+typedef QueryCanMakePaymentsIOSHandler = Future<bool> Function();
 typedef QueryCanPresentExternalPurchaseNoticeIOSHandler = Future<bool> Function();
 typedef QueryCurrentEntitlementIOSHandler = Future<PurchaseIOS?> Function(String sku);
 typedef QueryFetchProductsHandler = Future<FetchProductsResult> Function({
@@ -6780,6 +6789,7 @@ typedef QueryVerifyAppOwnershipHandler = Future<AppOwnershipVerificationResult> 
 
 class QueryHandlers {
   const QueryHandlers({
+    this.canMakePaymentsIOS,
     this.canPresentExternalPurchaseNoticeIOS,
     this.currentEntitlementIOS,
     this.fetchProducts,
@@ -6804,6 +6814,7 @@ class QueryHandlers {
     this.verifyAppOwnership,
   });
 
+  final QueryCanMakePaymentsIOSHandler? canMakePaymentsIOS;
   @Deprecated('Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.')
   final QueryCanPresentExternalPurchaseNoticeIOSHandler? canPresentExternalPurchaseNoticeIOS;
   final QueryCurrentEntitlementIOSHandler? currentEntitlementIOS;
