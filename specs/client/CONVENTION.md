@@ -27,6 +27,10 @@ Keep the published `/purchase-flow-vectors` keys and optional adapter-evidence
 fields in `PurchaseFlowPurchase` compatible through minor releases. Removing
 them requires a separately reviewed major design.
 
+- `src/` holds the SDL (`*.graphql`) and nothing else. Generated types are in
+  `generated/`, the published TypeScript helpers in `runtime/`, the store
+  registry and capability matrix in `data/`, the shared purchase-flow vectors
+  in `vectors/`, and tests in `test/`.
 - `schema-files.mjs` is the ordered production schema inventory SSOT. Generator
   code must import it directly. Do not add parallel schema lists or external
   generator manifests.
@@ -44,7 +48,7 @@ them requires a separately reviewed major design.
   `errorMapping.ts` into expo-iap) that the client package does not publish.
   Expo owns its `src/purchase-flow.ts` compatibility facade so its deep imports
   can retire independently; its core and adapters remain generated mirrors.
-- `src/store-registry.json` owns provider ids, aliases, tiers, and reports; see
+- `data/store-registry.json` owns provider ids, aliases, tiers, and reports; see
   [02-architecture.md](../../knowledge/internal/02-architecture.md#store-providers)
   and regenerate consumers with `bun run stores:generate` from the repo root.
 - `src/type.graphql`: common cross‑platform SDL only.
@@ -218,7 +222,7 @@ GraphQL Schema (src/*.graphql)
          ↓
     TypeScript/Swift/Kotlin/Dart/GDScript/C# plugins
          ↓
-    Generated Files (src/generated/*)
+    Generated Files (generated/*)
                           ↓
       generated-sync-manifest.mjs → sync-to-platforms.mjs
                           ↓
@@ -279,11 +283,11 @@ decode by dispatching on that name. A nested union (`ProductOrSubscription`)
 dispatches on the leaf name. GDScript has no union classes: a union-typed field
 holds the dictionary it received as a `Variant`, so it keeps whatever
 `__typename` the native bridge sent but never adds or checks one.
-`src/generated-wire.test.ts` builds a value for every object, input, and union
+`test/generated-wire.test.ts` builds a value for every object, input, and union
 from the SDL (`codegen/fixtures/wire-cases.ts`), round-trips it through every
 installed Swift, Kotlin, Dart, .NET, and Godot toolchain, and feeds each
 language's output to the others. The Kotlin run compiles
-`src/generated/Types.kt` itself, the file the npm package exports. Custom
+`generated/Types.kt` itself, the file the npm package exports. Custom
 inputs, `VoidResult`, and `# => Union` wrappers are left out: their generated
 shape is not a plain JSON round trip. CI's `test-gql` job, which has all five
 toolchains, sets `OPENIAP_WIRE_TOOLCHAINS=required` to fail when one is missing.

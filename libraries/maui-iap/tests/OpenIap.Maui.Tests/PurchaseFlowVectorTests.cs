@@ -1,5 +1,5 @@
 // The purchase-flow cases every port runs (see the fixture's $comment),
-// compared exactly as specs/client/src/purchase-flow.test.ts compares them.
+// compared exactly as specs/client/test/purchase-flow.test.ts compares them.
 
 using System.Text.Json;
 using System.Text.Json.Nodes;

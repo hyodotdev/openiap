@@ -627,7 +627,7 @@ The purchase flow is the worked example. `createPurchaseFlow`,
 `confirmWithIapkit`, and `confirmOnDeviceIOS` own duplicate deliveries,
 finishing, recovery, store and on-device verdicts, and pending plan changes,
 so purchase screens only subscribe to outcomes. Every SDK runs
-`specs/client/src/purchase-flow.vectors.json` against its own implementation,
+`specs/client/vectors/purchase-flow.vectors.json` against its own implementation,
 including the generated React Native and Expo core mirrors.
 
 The TypeScript SDKs import the dependency-free `purchase-flow-core.ts` directly.
@@ -637,7 +637,7 @@ legacy compatibility delegates.
 The flow core is vendor-neutral: it takes one confirmation callback and holds no
 code for a particular verification service. The confirmers the SDKs ship (IAPKit
 and on-device iOS) live beside it, in
-`specs/client/src/purchase-flow-confirmers.ts` and each port's own file, and use
+`specs/client/runtime/purchase-flow-confirmers.ts` and each port's own file, and use
 only the core's public contract. Each SDK exposes one call per confirmer
 (`confirmWithIapkit`, `confirmOnDeviceIOS`) and keeps new building blocks
 internal. Published helpers remain as deprecated delegates until the next

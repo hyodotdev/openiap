@@ -1,4 +1,4 @@
-// Port of specs/client/src/purchase-flow.ts, the purchase flow shared by every
+// Port of specs/client/runtime/purchase-flow.ts, the purchase flow shared by every
 // OpenIAP SDK; test/purchase_flow_test.dart runs its shared vectors. The
 // confirmers this SDK ships live in purchase_confirmers.dart.
 // Guide: https://openiap.dev/docs/features/validation

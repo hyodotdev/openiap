@@ -19,7 +19,7 @@ import {
 const cases = wireCases();
 const byName = Object.fromEntries(cases.map((entry) => [entry.name, entry]));
 
-const generatedDir = new URL("./generated/", import.meta.url).pathname;
+const generatedDir = new URL("../generated/", import.meta.url).pathname;
 const workDir = mkdtempSync(join(tmpdir(), "openiap-wire-"));
 afterAll(() => rmSync(workDir, { recursive: true, force: true }));
 

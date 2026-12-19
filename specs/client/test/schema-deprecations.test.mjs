@@ -6,7 +6,7 @@ import { assertValidSchemaDeprecations, extractSchemaDeprecations, OPENIAP_REMOV
 const repositorySchemaSources = () =>
   SCHEMA_FILE_NAMES.map((fileName) => ({
     sourceId: fileName,
-    sdl: readFileSync(new URL(`./${fileName}`, import.meta.url), 'utf8'),
+    sdl: readFileSync(new URL(`../src/${fileName}`, import.meta.url), 'utf8'),
   }));
 
 describe('canonical schema deprecations', () => {

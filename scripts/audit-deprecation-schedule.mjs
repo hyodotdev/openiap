@@ -46,6 +46,11 @@ export const completedRemovalRules = [
     label: "shared schema and generated contracts",
     roots: [
       "specs/client/src",
+      "specs/client/generated",
+      "specs/client/runtime",
+      "specs/client/data",
+      "specs/client/vectors",
+      "specs/client/test",
       "packages/apple/Sources/Models/Types.swift",
       "packages/google/openiap/src/main/java/dev/hyo/openiap/Types.kt",
       "libraries/react-native-iap/src/types.ts",
@@ -56,10 +61,10 @@ export const completedRemovalRules = [
       "libraries/maui-iap/src/OpenIap.Maui/Types.cs",
     ],
     excluded: [
-      "specs/client/src/deprecation-transformer.test.ts",
-      "specs/client/src/schema-deprecations.test.mjs",
-      "specs/client/src/generated-compatibility.test.ts",
-      "specs/client/src/schema-linter.test.ts",
+      "specs/client/test/deprecation-transformer.test.ts",
+      "specs/client/test/schema-deprecations.test.mjs",
+      "specs/client/test/generated-compatibility.test.ts",
+      "specs/client/test/schema-linter.test.ts",
     ],
     tokens: [
       "validateReceipt",

@@ -14,7 +14,7 @@ import {
 const root = new URL("../", import.meta.url);
 const registry = validateStoreRegistry(
   JSON.parse(
-    readFileSync(new URL("specs/client/src/store-registry.json", root), "utf8"),
+    readFileSync(new URL("specs/client/data/store-registry.json", root), "utf8"),
   ),
 );
 const android = registry.stores.filter((store) =>

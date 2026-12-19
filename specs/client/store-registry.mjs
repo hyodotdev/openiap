@@ -1,5 +1,5 @@
 import { DART_KEYWORDS } from "./codegen/core/dart-keywords.mjs";
-import { CAPABILITY_MATRIX } from "./src/capability-matrix.mjs";
+import { CAPABILITY_MATRIX } from "./data/capability-matrix.mjs";
 import {
   SUITE_VERSION,
   SUITE_MAJOR_RELEASE_DATE,

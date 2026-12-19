@@ -8,7 +8,7 @@ import {
   capabilityLevel,
   requiredBehaviors,
   unsupportedBehaviors,
-} from './capability-matrix.mjs';
+} from '../data/capability-matrix.mjs';
 
 function schemaStores(): string[] {
   const storeEnum = parseSchema().schema.getType('IapStore');

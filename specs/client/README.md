@@ -109,12 +109,12 @@ and required fields stop every language generator.
 
 Generated outputs:
 
-- `src/generated/types.ts` — TypeScript
-- `src/generated/Types.swift` — Swift
-- `src/generated/Types.kt` — Kotlin
-- `src/generated/types.dart` — Dart
-- `src/generated/types.gd` — GDScript
-- `src/generated/Types.cs` — C# / .NET MAUI
+- `generated/types.ts` — TypeScript
+- `generated/Types.swift` — Swift
+- `generated/Types.kt` — Kotlin
+- `generated/types.dart` — Dart
+- `generated/types.gd` — GDScript
+- `generated/Types.cs` — C# / .NET MAUI
 
 ---
 
@@ -123,7 +123,7 @@ Generated outputs:
 1. Install the repository-pinned Bun version.
 2. Install dependencies once from the monorepo root: `bun install --frozen-lockfile`
 3. Run the complete canonical pipeline: `bun run generate`
-4. Generated TypeScript output: `src/generated/types.ts`
+4. Generated TypeScript output: `generated/types.ts`
 
 `codegen/plugins/typescript.ts` prints the types from the shared IR.
 `generate:ts` writes only this file for diagnosis; do not commit its output

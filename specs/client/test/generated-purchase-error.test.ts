@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
-const generatedDir = resolve(currentDir, "generated");
+const generatedDir = resolve(currentDir, "../generated");
 
 function readGenerated(fileName: string): string {
   return readFileSync(resolve(generatedDir, fileName), "utf8");

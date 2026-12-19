@@ -2726,9 +2726,9 @@ test("the release gates know every native publication input", () => {
 
 test("the client protocol's purchase-flow helper and its mirrors need a release card", () => {
   const published = [
-    ["client-protocol", "specs/client/src/purchase-flow.ts"],
-    ["client-protocol", "specs/client/src/purchase-flow-core.ts"],
-    ["client-protocol", "specs/client/src/purchase-flow-confirmers.ts"],
+    ["client-protocol", "specs/client/runtime/purchase-flow.ts"],
+    ["client-protocol", "specs/client/runtime/purchase-flow-core.ts"],
+    ["client-protocol", "specs/client/runtime/purchase-flow-confirmers.ts"],
     ["react-native", "libraries/react-native-iap/src/purchase-flow.ts"],
     ["react-native", "libraries/react-native-iap/src/purchase-flow-core.ts"],
     [
@@ -2747,7 +2747,7 @@ test("the client protocol's purchase-flow helper and its mirrors need a release 
     published.map(([, file]) => file),
   );
   assert.equal(
-    shipsInAnyPackage("specs/client/src/purchase-flow.test.ts"),
+    shipsInAnyPackage("specs/client/test/purchase-flow.test.ts"),
     false,
   );
 });

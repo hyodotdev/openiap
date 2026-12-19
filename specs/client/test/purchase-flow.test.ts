@@ -9,20 +9,20 @@ import {
   type PurchaseFlowOptions,
   type PurchaseFlowPurchase,
   type PurchaseFlowStatus,
-} from "./purchase-flow-core";
+} from "../runtime/purchase-flow-core";
 import {
   createDeviceConfirmationIOS,
   createIapkitConfirmation,
   type IapkitVerificationProps,
   type IapkitVerificationResult,
-} from "./purchase-flow-confirmers";
+} from "../runtime/purchase-flow-confirmers";
 
 import {
   createIapkitConfirmation as legacyIapkit,
   createDeviceConfirmationIOS as legacyDevice,
   toIapkitVerificationProps as legacyProps,
   readIapkitVerification as legacyRead,
-} from "./purchase-flow";
+} from "../runtime/purchase-flow";
 
 describe("published legacy helpers", () => {
   it("keeps the old factories and request/verdict helpers callable", async () => {
@@ -127,7 +127,7 @@ const vectors: {
   }[];
 } = JSON.parse(
   readFileSync(
-    new URL("./purchase-flow.vectors.json", import.meta.url),
+    new URL("../vectors/purchase-flow.vectors.json", import.meta.url),
     "utf8",
   ),
 );
@@ -1484,7 +1484,7 @@ describe("isolation", () => {
 
     expect(fetchSpy).not.toHaveBeenCalled();
     const source = readFileSync(
-      new URL("./purchase-flow-core.ts", import.meta.url),
+      new URL("../runtime/purchase-flow-core.ts", import.meta.url),
       "utf8",
     );
     expect(source).not.toMatch(/^\s*import\b/m);

@@ -377,6 +377,7 @@ function checkNoOutboundWebhookStream() {
     "packages/kit/convex/webhooks/query.ts",
     "specs/client/src/webhook.graphql",
     "specs/client/src/webhook-client.ts",
+    "specs/client/runtime/webhook-client.ts",
     "libraries/react-native-iap/src/webhook-client.ts",
     "libraries/react-native-iap/src/hooks/useWebhookEvents.ts",
     "libraries/expo-iap/src/webhook-client.ts",
@@ -459,6 +460,11 @@ function checkNoOutboundWebhookStream() {
 
   const activeRoots = [
     "specs/client/src",
+    "specs/client/generated",
+    "specs/client/runtime",
+    "specs/client/data",
+    "specs/client/vectors",
+    "specs/client/test",
     "packages/apple/Sources",
     "packages/apple/Example",
     "packages/google/openiap/src",
@@ -1615,7 +1621,7 @@ function checkConformanceSuite() {
     "packages/conformance/src/runner/report.mjs",
     "packages/conformance/scripts/generate-behavior-ids.mjs",
     "packages/conformance/scripts/coverage-report.mjs",
-    "specs/client/src/capability-matrix.mjs",
+    "specs/client/data/capability-matrix.mjs",
     // Per-implementation adapters. Deleting one silently drops that
     // implementation from the coverage report instead of failing.
     "packages/apple/Tests/OpenIapTests/StoreConformanceTests.swift",
@@ -3122,7 +3128,7 @@ function checkMaui() {
   );
 }
 
-// Each SDK ports specs/client/src/purchase-flow.ts and purchase-flow-confirmers.ts
+// Each SDK ports specs/client/runtime/purchase-flow.ts and purchase-flow-confirmers.ts
 // and proves them on the shared vectors; examples confirm and finish through
 // that flow instead of by hand.
 function checkPurchaseFlowPorts() {
@@ -6786,7 +6792,7 @@ function checkFrameworkDependencyHygiene() {
     const facadeSkips = new Set([
       "auto",
       "none",
-      ...JSON.parse(read("specs/client/src/store-registry.json"))
+      ...JSON.parse(read("specs/client/data/store-registry.json"))
         .stores.filter((store) =>
           storeBindings(store).some(
             (binding) => binding.platform === "android",

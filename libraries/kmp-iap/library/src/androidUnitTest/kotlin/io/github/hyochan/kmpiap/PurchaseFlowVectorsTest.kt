@@ -37,7 +37,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import kotlinx.serialization.json.longOrNull
 
-/** Runs the shared cases from specs/client/src/purchase-flow.vectors.json, as the TypeScript runner does. */
+/** Runs the shared cases from specs/client/vectors/purchase-flow.vectors.json, as the TypeScript runner does. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PurchaseFlowVectorsTest {
     private val vectors = Json.parseToJsonElement(

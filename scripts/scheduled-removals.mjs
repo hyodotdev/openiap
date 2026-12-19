@@ -46,7 +46,7 @@ const confirmationHelperRules = [
     },
     sources: [
       {
-        file: "specs/client/src/purchase-flow.ts",
+        file: "specs/client/runtime/purchase-flow.ts",
         tokens: LEGACY_CONFIRMATION_EXPORTS,
       },
     ],

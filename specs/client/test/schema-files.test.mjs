@@ -4,7 +4,7 @@ import { SCHEMA_FILE_NAMES } from '../schema-files.mjs';
 
 describe('GraphQL schema file inventory', () => {
   it('contains every root schema exactly once', () => {
-    const actualFiles = readdirSync(new URL('.', import.meta.url))
+    const actualFiles = readdirSync(new URL('../src/', import.meta.url))
       .filter((fileName) => fileName.endsWith('.graphql'))
       .sort();
 

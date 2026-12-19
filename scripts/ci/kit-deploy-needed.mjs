@@ -16,7 +16,7 @@ const KIT_PATHS = [
   "packages/cli/src/kit/",
   "packages/cli/scripts/",
   "specs/commerce-protocol/",
-  "specs/client/src/kit-api.ts",
+  "specs/client/runtime/kit-api.ts",
   "specs/client/package.json",
   ".github/workflows/deploy-kit.yml",
 ];

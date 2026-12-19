@@ -53,13 +53,13 @@ test("rejects dropping the client contract from MCP verification", () => {
         file,
         fs
           .readFileSync(file, "utf8")
-          .replaceAll('      - "specs/client/src/kit-api.ts"\n', ""),
+          .replaceAll('      - "specs/client/runtime/kit-api.ts"\n', ""),
       );
     },
     (root) => {
       assert.ok(
         findPolicyViolations(root).includes(
-          "deploy-kit.yml: pull_request.paths must include 'specs/client/src/kit-api.ts' — MCP compiles against this client contract",
+          "deploy-kit.yml: pull_request.paths must include 'specs/client/runtime/kit-api.ts' — MCP compiles against this client contract",
         ),
       );
     },

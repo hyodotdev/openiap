@@ -15,11 +15,12 @@ const group = ({ source, generated, exportKey, targets }) =>
   });
 
 export const GQL_PACKAGE_ROOT = 'specs/client';
-export const GQL_GENERATED_SOURCE_DIRECTORY = `${GQL_PACKAGE_ROOT}/src/generated`;
+export const GQL_GENERATED_SOURCE_DIRECTORY = `${GQL_PACKAGE_ROOT}/generated`;
+export const GQL_RUNTIME_SOURCE_DIRECTORY = `${GQL_PACKAGE_ROOT}/runtime`;
 
 export const GENERATED_SYNC_MANIFEST = Object.freeze({
   kotlin: group({
-    source: 'specs/client/src/generated/Types.kt',
+    source: 'specs/client/generated/Types.kt',
     generated: true,
     exportKey: './kotlin',
     targets: {
@@ -32,7 +33,7 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
     },
   }),
   swift: group({
-    source: 'specs/client/src/generated/Types.swift',
+    source: 'specs/client/generated/Types.swift',
     generated: true,
     exportKey: './swift',
     targets: {
@@ -40,7 +41,7 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
     },
   }),
   dart: group({
-    source: 'specs/client/src/generated/types.dart',
+    source: 'specs/client/generated/types.dart',
     generated: true,
     exportKey: './dart',
     targets: {
@@ -48,7 +49,7 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
     },
   }),
   gdscript: group({
-    source: 'specs/client/src/generated/types.gd',
+    source: 'specs/client/generated/types.gd',
     generated: true,
     exportKey: './gdscript',
     targets: {
@@ -56,7 +57,7 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
     },
   }),
   typescript: group({
-    source: 'specs/client/src/generated/types.ts',
+    source: 'specs/client/generated/types.ts',
     generated: true,
     exportKey: '.',
     targets: {
@@ -65,7 +66,7 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
     },
   }),
   csharp: group({
-    source: 'specs/client/src/generated/Types.cs',
+    source: 'specs/client/generated/Types.cs',
     generated: true,
     exportKey: './csharp',
     targets: {
@@ -73,7 +74,7 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
     },
   }),
   kitApi: group({
-    source: 'specs/client/src/kit-api.ts',
+    source: 'specs/client/runtime/kit-api.ts',
     generated: false,
     exportKey: './kit-api',
     targets: {
@@ -82,7 +83,7 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
     },
   }),
   purchaseFlow: group({
-    source: 'specs/client/src/purchase-flow.ts',
+    source: 'specs/client/runtime/purchase-flow.ts',
     generated: false,
     exportKey: './purchase-flow',
     targets: {
@@ -90,7 +91,7 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
     },
   }),
   purchaseFlowCore: group({
-    source: "specs/client/src/purchase-flow-core.ts",
+    source: "specs/client/runtime/purchase-flow-core.ts",
     generated: false,
     targets: {
       reactNative: target(
@@ -106,7 +107,7 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
     },
   }),
   purchaseFlowConfirmers: group({
-    source: 'specs/client/src/purchase-flow-confirmers.ts',
+    source: 'specs/client/runtime/purchase-flow-confirmers.ts',
     generated: false,
     targets: {
       reactNative: target(
@@ -118,7 +119,7 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
     },
   }),
   purchaseFlowVectors: group({
-    source: 'specs/client/src/purchase-flow.vectors.json',
+    source: 'specs/client/vectors/purchase-flow.vectors.json',
     generated: false,
     exportKey: './purchase-flow-vectors',
     targets: {
@@ -169,9 +170,11 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
   }),
 });
 
-/** Tarball artifacts for a TypeScript source: compiled by tsconfig.publish.json. */
+/** Tarball artifacts for a TypeScript source: runtime/ compiles to the dist root, generated/ keeps its folder. */
 export const gqlPublishedArtifactPaths = (source) => {
-  const relative = gqlPackageRelativePath(source).replace(/^src\//u, 'dist/');
+  const runtimePrefix = `${gqlPackageRelativePath(GQL_RUNTIME_SOURCE_DIRECTORY)}/`;
+  const packagePath = gqlPackageRelativePath(source);
+  const relative = `dist/${packagePath.startsWith(runtimePrefix) ? packagePath.slice(runtimePrefix.length) : packagePath}`;
   return {
     types: `./${relative.replace(/\.ts$/u, '.d.ts')}`,
     runtime: `./${relative.replace(/\.ts$/u, '.js')}`,

@@ -25,14 +25,18 @@ function ClientProtocolChange({
   children,
 }: {
   version: string;
-  /** One path under specs/client/src, or one per file the diff touches. */
+  /**
+   * One path, or one per file the diff touches. A bare file name is under
+   * specs/client/src, where every file lived through 1.7.0; a path with a
+   * folder is relative to specs/client.
+   */
   source: string | readonly string[];
   diff?: string;
   children: React.ReactNode;
 }): React.JSX.Element {
   const sources = typeof source === 'string' ? [source] : source;
   const sourceUrl = (path: string) =>
-    `https://github.com/hyodotdev/openiap/blob/openiap-client-protocol-${version}/specs/client/src/${path}`;
+    `https://github.com/hyodotdev/openiap/blob/openiap-client-protocol-${version}/specs/client/${path.includes('/') ? path : `src/${path}`}`;
 
   return (
     <>
@@ -1092,11 +1096,23 @@ function Releases() {
           </h5>
           <ul>
             <li>
-              <strong>Client Protocol 1.8.0</strong>: the Kotlin file the npm
-              package exports at <code>/kotlin</code> compiles. Every enum was
-              missing the semicolon Kotlin requires after its last entry;
-              openiap-google and kmp-iap ship their own corrected copy and were
-              not affected.
+              <strong>Client Protocol 1.8.0</strong>
+              <ul>
+                <li>
+                  The Kotlin file the npm package exports at{' '}
+                  <code>/kotlin</code> compiles. Every enum was missing the
+                  semicolon Kotlin requires after its last entry; openiap-google
+                  and kmp-iap ship their own corrected copy and were not
+                  affected.
+                </li>
+                <li>
+                  Files moved inside the npm package: generated types are in{' '}
+                  <code>generated/</code>, the TypeScript helper sources in{' '}
+                  <code>runtime/</code> and the purchase-flow vectors in{' '}
+                  <code>vectors/</code>. Every export keeps its name and{' '}
+                  <code>dist/</code> is unchanged.
+                </li>
+              </ul>
             </li>
             <li>
               <strong>openiap-apple 4.5.0</strong>:{' '}
@@ -1130,7 +1146,9 @@ function Releases() {
             <li>Rebuild the native app after upgrading.</li>
             <li>
               If you copy the Kotlin types from the npm package, drop any local
-              patch that added the semicolons.
+              patch that added the semicolons. If you read a file from the
+              package by its path under <code>src/</code>, import it through the
+              package export instead.
             </li>
           </ul>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>

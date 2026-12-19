@@ -75,7 +75,7 @@ describe("generated sync manifest", () => {
       expectedFileNames,
     );
     expect(gqlPackageRelativePath(GQL_GENERATED_SOURCE_DIRECTORY)).toBe(
-      "src/generated",
+      "generated",
     );
     expect(() => generatedSourceFileName("missingGroup")).toThrow(
       "Expected a generated manifest group",
@@ -101,11 +101,11 @@ describe("generated sync manifest", () => {
     expect(
       isGqlGenerationInputPath("specs/client/codegen/core/transformer.ts"),
     ).toBe(true);
-    expect(isGqlGenerationInputPath("specs/client/src/kit-api.ts")).toBe(true);
+    expect(isGqlGenerationInputPath("specs/client/runtime/kit-api.ts")).toBe(true);
     expect(isGqlGenerationInputPath("package.json")).toBe(true);
     expect(isGqlGenerationInputPath("bun.lock")).toBe(true);
     expect(
-      isGqlGenerationInputPath("specs/client/src/generated/types.ts"),
+      isGqlGenerationInputPath("specs/client/generated/types.ts"),
     ).toBe(false);
     expect(
       isGqlGenerationInputPath("libraries/react-native-iap/src/types.ts"),

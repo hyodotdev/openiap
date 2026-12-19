@@ -307,8 +307,8 @@ jobs:
               - 'libraries/react-native-iap/src/__tests__/conformance.test.ts'
               - 'libraries/expo-iap/src/__tests__/conformance.test.ts'
               - 'specs/client/package.json'
-              - 'specs/client/src/capability-matrix.mjs'
-              - 'specs/client/src/generated/types.ts'
+              - 'specs/client/data/capability-matrix.mjs'
+              - 'specs/client/generated/types.ts'
               - 'package.json'
               - 'bun.lock'
               - '.github/workflows/ci.yml'
@@ -402,7 +402,7 @@ jobs:
               - 'packages/docs/**'
               # Docs import the showcase schema and handler from the MCP server.
               - 'packages/mcp-server/**'
-              - 'specs/client/src/generated/**'
+              - 'specs/client/generated/**'
               - 'specs/client/generated-sync-manifest.mjs'
               # The docs link to the canonical contract and audit its derived
               # transport constants, so every protocol change must run this job.

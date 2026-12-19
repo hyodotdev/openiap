@@ -51,7 +51,7 @@ libraries/maui-iap/
 ## Auto-generated files (DO NOT EDIT)
 
 - [`src/OpenIap.Maui/Types.cs`](src/OpenIap.Maui/Types.cs) — synced from
-  `specs/client/src/generated/Types.cs` by the GQL manifest pipeline.
+  `specs/client/generated/Types.cs` by the GQL manifest pipeline.
   Regenerate with:
   ```bash
   cd specs/client && bun run generate
@@ -215,7 +215,7 @@ dotnet build src/OpenIap.Maui/OpenIap.Maui.csproj
 3. Run `tests/OpenIap.Maui.ContractTests` for net10.0 and
    `dotnet test tests/OpenIap.Maui.Tests/OpenIap.Maui.Tests.csproj -p:TargetFrameworks=net10.0`
    using the commands in [Build & test](#build--test).
-4. Verify `Types.cs` matches `specs/client/src/generated/Types.cs`
+4. Verify `Types.cs` matches `specs/client/generated/Types.cs`
    byte-for-byte (the sync should keep them in lockstep).
 
 ## Contributing

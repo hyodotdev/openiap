@@ -792,7 +792,7 @@ class YourStoreFactory : OpenIapProviderFactory {
           Optional registration adds aliases, generated constants, and a
           listing. Submit an entry in{' '}
           <a
-            href={`https://github.com/hyodotdev/openiap/blob/openiap-client-protocol-${OPENIAP_VERSIONS.clientProtocol}/specs/client/src/store-registry.json`}
+            href={`https://github.com/hyodotdev/openiap/blob/openiap-client-protocol-${OPENIAP_VERSIONS.clientProtocol}/specs/client/data/store-registry.json`}
           >
             store-registry.json
           </a>{' '}

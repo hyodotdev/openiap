@@ -50,7 +50,7 @@ function collectViolations(sources: string[]): string[] {
 
 function realSources(): string[] {
   return SCHEMA_FILE_NAMES.map((fileName) =>
-    readFileSync(new URL(`./${fileName}`, import.meta.url), 'utf8'),
+    readFileSync(new URL(`../src/${fileName}`, import.meta.url), 'utf8'),
   );
 }
 

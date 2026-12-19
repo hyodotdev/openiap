@@ -4,7 +4,7 @@ extends RefCounted
 ## decides when the app may finish it, and makes no network calls of its own.
 ## The confirmers this SDK ships live in purchase_confirmers.gd.
 ##
-## A port of specs/client/src/purchase-flow.ts that runs its
+## A port of specs/client/runtime/purchase-flow.ts that runs its
 ## purchase-flow.vectors.json. Purchases are Dictionaries in OpenIAP's JSON
 ## shape, as [signal GodotIapWrapper.purchase_updated] delivers them. A
 ## callback that fails returns a [code]GodotIapWrapper.PurchaseFlow.Failure[/code]

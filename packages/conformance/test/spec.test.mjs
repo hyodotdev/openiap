@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import {
   CAPABILITY_MATRIX,
   CAPABILITY_STORES,
-} from '../../../specs/client/src/capability-matrix.mjs';
+} from '../../../specs/client/data/capability-matrix.mjs';
 import {
   BEHAVIORS,
   BEHAVIOR_CATEGORIES,

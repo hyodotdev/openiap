@@ -10,7 +10,7 @@ import ts from "typescript";
 import {
   CAPABILITY_MATRIX,
   CAPABILITY_STORES,
-} from "../../../specs/client/src/capability-matrix.mjs";
+} from "../../../specs/client/data/capability-matrix.mjs";
 import { providerProfile } from "../src/spec/provider-profile.mjs";
 import { BEHAVIORS } from "../src/spec/behaviors.mjs";
 import { SUITE_VERSION } from "../src/spec/suite-version.mjs";
@@ -41,7 +41,7 @@ const CLIENT_PROTOCOL_VERSION = JSON.parse(
 
 const types = ts.createSourceFile(
   "types.ts",
-  readFileSync(new URL("specs/client/src/generated/types.ts", ROOT), "utf8"),
+  readFileSync(new URL("specs/client/generated/types.ts", ROOT), "utf8"),
   ts.ScriptTarget.Latest,
 );
 const errorEnum = types.statements.find(
@@ -168,7 +168,7 @@ object ConformanceBehaviors {
 
 ${constants}
 
-    /** Capability level per store, from specs/client/src/capability-matrix.mjs. */
+    /** Capability level per store, from specs/client/data/capability-matrix.mjs. */
     val CAPABILITY_MATRIX: Map<String, Map<String, String>> = mapOf(
 ${capabilityRows}
     )

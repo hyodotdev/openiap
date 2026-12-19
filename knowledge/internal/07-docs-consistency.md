@@ -104,7 +104,7 @@ When changing a default, update:
 
 When a Type doc page lists fields in a `<table>` or `<ul>`, every field name
 MUST exist in the canonical generated
-`specs/client/src/generated/types.ts` shape, which is synchronized into Expo
+`specs/client/generated/types.ts` shape, which is synchronized into Expo
 and React Native. The audit parses that TypeScript SSOT with the compiler AST
 and flags fields that do not appear in the declaration.
 

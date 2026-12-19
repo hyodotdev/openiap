@@ -19,42 +19,42 @@
   },
   "exports": {
     ".": {
-      "openiap-source": "./src/generated/types.ts",
+      "openiap-source": "./generated/types.ts",
       "types": "./dist/generated/types.d.ts",
       "import": "./dist/generated/types.js",
       "default": "./dist/generated/types.js"
     },
     "./kit-api": {
-      "openiap-source": "./src/kit-api.ts",
+      "openiap-source": "./runtime/kit-api.ts",
       "types": "./dist/kit-api.d.ts",
       "import": "./dist/kit-api.js",
       "default": "./dist/kit-api.js"
     },
     "./purchase-flow": {
-      "openiap-source": "./src/purchase-flow.ts",
+      "openiap-source": "./runtime/purchase-flow.ts",
       "types": "./dist/purchase-flow.d.ts",
       "import": "./dist/purchase-flow.js",
       "default": "./dist/purchase-flow.js"
     },
-    "./purchase-flow-vectors": "./src/purchase-flow.vectors.json",
-    "./swift": "./src/generated/Types.swift",
-    "./kotlin": "./src/generated/Types.kt",
-    "./dart": "./src/generated/types.dart",
-    "./gdscript": "./src/generated/types.gd",
-    "./csharp": "./src/generated/Types.cs"
+    "./purchase-flow-vectors": "./vectors/purchase-flow.vectors.json",
+    "./swift": "./generated/Types.swift",
+    "./kotlin": "./generated/Types.kt",
+    "./dart": "./generated/types.dart",
+    "./gdscript": "./generated/types.gd",
+    "./csharp": "./generated/Types.cs"
   },
   "files": [
     "dist/",
     "src/*.graphql",
-    "src/kit-api.ts",
-    "src/purchase-flow.ts",
-    "src/purchase-flow-core.ts",
-    "src/purchase-flow-confirmers.ts",
-    "src/purchase-flow.vectors.json",
-    "src/generated/"
+    "generated/",
+    "runtime/kit-api.ts",
+    "runtime/purchase-flow.ts",
+    "runtime/purchase-flow-core.ts",
+    "runtime/purchase-flow-confirmers.ts",
+    "vectors/purchase-flow.vectors.json"
   ],
   "scripts": {
-    "build:package": "rm -rf dist && tsc -p tsconfig.publish.json",
+    "build:package": "rm -rf dist && tsc -p tsconfig.publish.json && tsc -p tsconfig.publish.generated.json",
     "prepack": "bun run build:package",
     "generate": "bun codegen/index.ts && bun scripts/generate-gdscript-runtime-fixture.ts && bun run sync",
     "generate:ts": "bun codegen/index.ts typescript",
@@ -67,7 +67,7 @@
     "verify:generated-staged": "node scripts/assert-generated-staged.mjs",
     "audit:schema-semver": "node --test scripts/audit-schema-semver.test.mjs && node scripts/audit-schema-semver.mjs",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "bun run typecheck && vitest run src"
+    "test": "bun run typecheck && vitest run --dir test"
   },
   "keywords": [
     "graphql",

@@ -10,7 +10,7 @@ what each behavior must **do**.
 
 ```text
 specs/client/src/*.graphql            API shape and types
-specs/client/src/capability-matrix.mjs   which stores must implement what
+specs/client/data/capability-matrix.mjs   which stores must implement what
 packages/conformance/src/spec/        what each behavior must do   <- you are here
 ```
 

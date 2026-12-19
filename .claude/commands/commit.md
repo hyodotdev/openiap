@@ -150,7 +150,7 @@ git add specs/client/src/*.graphql
 **Generated types (SECOND COMMIT):**
 
 ```bash
-git add specs/client/src/generated/
+git add specs/client/generated/
 ```
 
 **Specific path:**
@@ -272,7 +272,7 @@ When making cross-package changes, commit in this order:
 | Order | Path                          | Description                              |
 | ----- | ----------------------------- | ---------------------------------------- |
 | 1     | `specs/client/src/*.graphql`  | GraphQL schema ONLY (no generated types) |
-| 2     | `specs/client/src/generated/` | Generated types (after schema review)    |
+| 2     | `specs/client/generated/` | Generated types (after schema review)    |
 | 3     | `packages/apple/`             | iOS implementation                       |
 | 4     | `packages/google/`            | Android implementation                   |
 | 5     | `packages/docs/`              | Documentation updates                    |
@@ -387,7 +387,7 @@ Checks: swift build, the three Gradle flavor compiles, docs typecheck.
 git checkout -b feat/my-feature
 git add specs/client/src/*.graphql
 git commit -m "feat(gql): add new types"
-git add specs/client/src/generated/
+git add specs/client/generated/
 git commit -m "chore(gql): regenerate types"
 git add packages/apple/
 git commit -m "feat(apple): implement new types"

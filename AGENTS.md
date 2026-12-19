@@ -189,7 +189,7 @@ weaken it to bring the feature back. See
 Never edit these by hand. `cd specs/client && bun run generate` regenerates
 them and syncs every target in `specs/client/generated-sync-manifest.mjs`:
 
-- `specs/client/src/generated/*`
+- `specs/client/generated/*`
 - `packages/apple/Sources/Models/Types.swift`
 - `packages/apple/Sources/OpenIapGeneratedVersion.swift` (from `openiap-versions.json`)
 - `packages/google/openiap/src/main/java/dev/hyo/openiap/Types.kt`
@@ -207,7 +207,7 @@ them and syncs every target in `specs/client/generated-sync-manifest.mjs`:
   react-native-iap)
 - `libraries/expo-iap/src/__tests__/purchaseFlow.shared.test.ts` (mirrored from react-native-iap)
 - each library's `purchase-flow.vectors.json` test fixture (copied from
-  `specs/client/src/purchase-flow.vectors.json`)
+  `specs/client/vectors/purchase-flow.vectors.json`)
 
 `openiap-versions.json` tracks only `clientProtocol`, `google`, `apple`, and the
 `plugins/openiap` `plugin` version, and only release CI changes it; feature work

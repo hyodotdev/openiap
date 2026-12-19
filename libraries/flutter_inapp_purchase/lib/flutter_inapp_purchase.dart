@@ -63,7 +63,7 @@ class _PurchaseUpdatedDedupeHistoryIOS {
   }
 }
 
-// PURCHASE_REQUEST_CLOCK_SKEW_MS in specs/client/src/purchase-flow.ts.
+// PURCHASE_REQUEST_CLOCK_SKEW_MS in specs/client/runtime/purchase-flow.ts.
 const _purchaseRequestClockSkewMs = 600000;
 
 /// Runs tasks one after another, whatever the previous one's outcome.

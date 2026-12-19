@@ -1,7 +1,7 @@
 # OpenIAP Project Context
 
 > **Auto-generated shared context for AI assistants**
-> Last updated: 2026-12-18T11:45:04.828Z
+> Last updated: 2026-12-19T17:04:11.089Z
 >
 > Canonical file: `knowledge/_agent-context/context.md`
 
@@ -362,7 +362,7 @@ and `amazon` (Play keeps the `google` enum wire value). A new external store
 uses `unknown` with its own stable id; a provider serving an existing store
 reports that store's canonical id and legacy value.
 
-Registration is optional. `specs/client/src/store-registry.json` owns ids,
+Registration is optional. `specs/client/data/store-registry.json` owns ids,
 aliases, tiers, maintainers, repositories, coordinates, and latest conformance
 reports. `experimental` entries have at least one platform binding without a
 passing report; `community` entries carry a passing report for every platform
@@ -482,12 +482,12 @@ cd specs/client && bun run generate
 
 Generated files:
 
-- TypeScript: `src/generated/types.ts`
-- Swift: `src/generated/Types.swift`
-- Kotlin: `src/generated/Types.kt`
-- Dart: `src/generated/types.dart`
-- GDScript: `src/generated/types.gd`
-- C#: `src/generated/Types.cs`
+- TypeScript: `generated/types.ts`
+- Swift: `generated/Types.swift`
+- Kotlin: `generated/Types.kt`
+- Dart: `generated/types.dart`
+- GDScript: `generated/types.gd`
+- C#: `generated/Types.cs`
 
 ### specs/commerce-protocol
 
@@ -1795,7 +1795,7 @@ The purchase flow is the worked example. `createPurchaseFlow`,
 `confirmWithIapkit`, and `confirmOnDeviceIOS` own duplicate deliveries,
 finishing, recovery, store and on-device verdicts, and pending plan changes,
 so purchase screens only subscribe to outcomes. Every SDK runs
-`specs/client/src/purchase-flow.vectors.json` against its own implementation,
+`specs/client/vectors/purchase-flow.vectors.json` against its own implementation,
 including the generated React Native and Expo core mirrors.
 
 The TypeScript SDKs import the dependency-free `purchase-flow-core.ts` directly.
@@ -1805,7 +1805,7 @@ legacy compatibility delegates.
 The flow core is vendor-neutral: it takes one confirmation callback and holds no
 code for a particular verification service. The confirmers the SDKs ship (IAPKit
 and on-device iOS) live beside it, in
-`specs/client/src/purchase-flow-confirmers.ts` and each port's own file, and use
+`specs/client/runtime/purchase-flow-confirmers.ts` and each port's own file, and use
 only the core's public contract. Each SDK exposes one call per confirmer
 (`confirmWithIapkit`, `confirmOnDeviceIOS`) and keeps new building blocks
 internal. Published helpers remain as deprecated delegates until the next
@@ -3391,7 +3391,7 @@ When changing a default, update:
 
 When a Type doc page lists fields in a `<table>` or `<ul>`, every field name
 MUST exist in the canonical generated
-`specs/client/src/generated/types.ts` shape, which is synchronized into Expo
+`specs/client/generated/types.ts` shape, which is synchronized into Expo
 and React Native. The audit parses that TypeScript SSOT with the compiler AST
 and flags fields that do not appear in the declaration.
 

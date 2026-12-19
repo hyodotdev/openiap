@@ -1,5 +1,5 @@
 // IAPKit confirmation for apps without a backend, ported from
-// specs/client/src/purchase-flow-confirmers.ts. It uses only the flow's public
+// specs/client/runtime/purchase-flow-confirmers.ts. It uses only the flow's public
 // contract, as any other verification service's confirmer would.
 
 #nullable enable
