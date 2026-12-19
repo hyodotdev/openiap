@@ -13,7 +13,7 @@ import { CodegenPlugin, type CodegenPluginConfig } from "./base-plugin.js";
 import { generatedFileHeader } from "../core/generated-header.js";
 import {
   ADDITIONAL_OPERATION_FIELDS,
-  SWIFT_ALPHABETICAL_ADDITIONS,
+  CONSTRUCTOR_OPERATION_FIELDS,
 } from "../core/operation-compatibility.js";
 import type {
   IRSchema,
@@ -983,15 +983,13 @@ export class SwiftPlugin extends CodegenPlugin {
     }
 
     this.emit("");
-    const appended = (ADDITIONAL_OPERATION_FIELDS[irOperation.name] ?? []).filter(
-      (name) => !SWIFT_ALPHABETICAL_ADDITIONS.includes(name),
+    // A later addition is set through its property, so the published initializer keeps its type.
+    const propertyOnly = (ADDITIONAL_OPERATION_FIELDS[irOperation.name] ?? []).filter(
+      (name) => !CONSTRUCTOR_OPERATION_FIELDS.includes(name),
     );
-    const initFields = [
-      ...sortedFields.filter((field) => !appended.includes(field.name)),
-      ...appended.flatMap((name) =>
-        sortedFields.filter((field) => field.name === name),
-      ),
-    ];
+    const initFields = sortedFields.filter(
+      (field) => !propertyOnly.includes(field.name),
+    );
     const initParams = initFields
       .map((field) => {
         const aliasName = `${irOperation.name}${capitalize(field.name)}Handler`;

@@ -183,6 +183,16 @@ final class OpenIapTests: XCTestCase {
         XCTAssertEqual(canMakePayments, AppStore.canMakePayments)
     }
 
+    func testQueryHandlersInitializerIsUnchangedByALaterHandler() {
+        // An unlabeled trailing closure still sets the first published handler.
+        var handlers = QueryHandlers { true }
+        XCTAssertNotNil(handlers.canPresentExternalPurchaseNoticeIOS)
+        XCTAssertNil(handlers.canMakePaymentsIOS)
+
+        handlers.canMakePaymentsIOS = { false }
+        XCTAssertNotNil(handlers.canMakePaymentsIOS)
+    }
+
     func testCanMakePaymentsIOSObjCBridgeMatchesStoreKit() async {
         let canMakePayments = await withCheckedContinuation { continuation in
             OpenIapModule.shared.canMakePaymentsIOSWithCompletion { value, error in

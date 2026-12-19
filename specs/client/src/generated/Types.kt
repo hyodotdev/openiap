@@ -7246,14 +7246,6 @@ public class QueryHandlers(
     val subscriptionStatusIOS: QuerySubscriptionStatusIOSHandler? = null
 ) {
     /**
-     * Verify app acquisition independently of in-app purchases.
-     * An integrity token requires backend verification; it is not a license verdict.
-     * Available in Client Protocol 1.0.1 / openiap-apple 4.0.1 / openiap-google 4.0.1.
-     * See: https://openiap.dev/docs/apis/verify-app-ownership
-     */
-    var verifyAppOwnership: QueryVerifyAppOwnershipHandler? = null
-        private set
-    /**
      * Whether this device allows purchases (StoreKit AppStore.canMakePayments).
      * False while Screen Time or MDM blocks purchases; requestPurchase then
      * rejects with iap-not-available. Reads the current value on every call and
@@ -7263,6 +7255,14 @@ public class QueryHandlers(
      * See: https://openiap.dev/docs/apis/ios/can-make-payments-ios
      */
     var canMakePaymentsIOS: QueryCanMakePaymentsIOSHandler? = null
+        private set
+    /**
+     * Verify app acquisition independently of in-app purchases.
+     * An integrity token requires backend verification; it is not a license verdict.
+     * Available in Client Protocol 1.0.1 / openiap-apple 4.0.1 / openiap-google 4.0.1.
+     * See: https://openiap.dev/docs/apis/verify-app-ownership
+     */
+    var verifyAppOwnership: QueryVerifyAppOwnershipHandler? = null
         private set
 
     constructor(
@@ -7292,34 +7292,8 @@ public class QueryHandlers(
         this.verifyAppOwnership = verifyAppOwnership
     }
 
-    constructor(
-        canPresentExternalPurchaseNoticeIOS: QueryCanPresentExternalPurchaseNoticeIOSHandler? = null,
-        currentEntitlementIOS: QueryCurrentEntitlementIOSHandler? = null,
-        fetchProducts: QueryFetchProductsHandler? = null,
-        getActiveSubscriptions: QueryGetActiveSubscriptionsHandler? = null,
-        getAllTransactionsIOS: QueryGetAllTransactionsIOSHandler? = null,
-        getAppTransactionIOS: QueryGetAppTransactionIOSHandler? = null,
-        getAvailablePurchases: QueryGetAvailablePurchasesHandler? = null,
-        getBillingChoiceInfoAndroid: QueryGetBillingChoiceInfoAndroidHandler? = null,
-        getExternalPurchaseCustomLinkTokenIOS: QueryGetExternalPurchaseCustomLinkTokenIOSHandler? = null,
-        getPendingTransactionsIOS: QueryGetPendingTransactionsIOSHandler? = null,
-        getPromotedProductIOS: QueryGetPromotedProductIOSHandler? = null,
-        getReceiptDataIOS: QueryGetReceiptDataIOSHandler? = null,
-        getStorefront: QueryGetStorefrontHandler? = null,
-        getTransactionJwsIOS: QueryGetTransactionJwsIOSHandler? = null,
-        hasActiveSubscriptions: QueryHasActiveSubscriptionsHandler? = null,
-        isEligibleForExternalPurchaseCustomLinkIOS: QueryIsEligibleForExternalPurchaseCustomLinkIOSHandler? = null,
-        isEligibleForIntroOfferIOS: QueryIsEligibleForIntroOfferIOSHandler? = null,
-        isExternalPurchaseLinkAvailable: QueryIsExternalPurchaseLinkAvailableHandler? = null,
-        isTransactionVerifiedIOS: QueryIsTransactionVerifiedIOSHandler? = null,
-        latestTransactionIOS: QueryLatestTransactionIOSHandler? = null,
-        subscriptionStatusIOS: QuerySubscriptionStatusIOSHandler? = null,
-        verifyAppOwnership: QueryVerifyAppOwnershipHandler? = null,
-        canMakePaymentsIOS: QueryCanMakePaymentsIOSHandler?,
-    ) : this(canPresentExternalPurchaseNoticeIOS, currentEntitlementIOS, fetchProducts, getActiveSubscriptions, getAllTransactionsIOS, getAppTransactionIOS, getAvailablePurchases, getBillingChoiceInfoAndroid, getExternalPurchaseCustomLinkTokenIOS, getPendingTransactionsIOS, getPromotedProductIOS, getReceiptDataIOS, getStorefront, getTransactionJwsIOS, hasActiveSubscriptions, isEligibleForExternalPurchaseCustomLinkIOS, isEligibleForIntroOfferIOS, isExternalPurchaseLinkAvailable, isTransactionVerifiedIOS, latestTransactionIOS, subscriptionStatusIOS) {
-        this.verifyAppOwnership = verifyAppOwnership
-        this.canMakePaymentsIOS = canMakePaymentsIOS
-    }
+    fun withCanMakePaymentsIOS(canMakePaymentsIOS: QueryCanMakePaymentsIOSHandler?): QueryHandlers =
+        copy().also { it.canMakePaymentsIOS = canMakePaymentsIOS }
 
     operator fun component1(): QueryCanPresentExternalPurchaseNoticeIOSHandler? = canPresentExternalPurchaseNoticeIOS
     operator fun component2(): QueryCurrentEntitlementIOSHandler? = currentEntitlementIOS
@@ -7388,8 +7362,7 @@ public class QueryHandlers(
         latestTransactionIOS = latestTransactionIOS,
         subscriptionStatusIOS = subscriptionStatusIOS,
         verifyAppOwnership = this.verifyAppOwnership,
-        canMakePaymentsIOS = this.canMakePaymentsIOS,
-    )
+    ).also { it.canMakePaymentsIOS = this.canMakePaymentsIOS }
 
     override fun equals(other: Any?): Boolean = other is QueryHandlers &&
         canMakePaymentsIOS == other.canMakePaymentsIOS && canPresentExternalPurchaseNoticeIOS == other.canPresentExternalPurchaseNoticeIOS && currentEntitlementIOS == other.currentEntitlementIOS && fetchProducts == other.fetchProducts && getActiveSubscriptions == other.getActiveSubscriptions && getAllTransactionsIOS == other.getAllTransactionsIOS && getAppTransactionIOS == other.getAppTransactionIOS && getAvailablePurchases == other.getAvailablePurchases && getBillingChoiceInfoAndroid == other.getBillingChoiceInfoAndroid && getExternalPurchaseCustomLinkTokenIOS == other.getExternalPurchaseCustomLinkTokenIOS && getPendingTransactionsIOS == other.getPendingTransactionsIOS && getPromotedProductIOS == other.getPromotedProductIOS && getReceiptDataIOS == other.getReceiptDataIOS && getStorefront == other.getStorefront && getTransactionJwsIOS == other.getTransactionJwsIOS && hasActiveSubscriptions == other.hasActiveSubscriptions && isEligibleForExternalPurchaseCustomLinkIOS == other.isEligibleForExternalPurchaseCustomLinkIOS && isEligibleForIntroOfferIOS == other.isEligibleForIntroOfferIOS && isExternalPurchaseLinkAvailable == other.isExternalPurchaseLinkAvailable && isTransactionVerifiedIOS == other.isTransactionVerifiedIOS && latestTransactionIOS == other.latestTransactionIOS && subscriptionStatusIOS == other.subscriptionStatusIOS && verifyAppOwnership == other.verifyAppOwnership
