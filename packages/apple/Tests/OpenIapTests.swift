@@ -172,8 +172,25 @@ final class OpenIapTests: XCTestCase {
 
     func testOnlyPurchasesCheckCanMakePayments() throws {
         let checks = try storeKitModuleSource().components(separatedBy: "AppStore.canMakePayments")
-        XCTAssertEqual(checks.count - 1, 1, "Screen Time and MDM must not block reads or restore")
+        // The purchase guard and the canMakePaymentsIOS read; nothing else may consult it.
+        XCTAssertEqual(checks.count - 1, 2, "Screen Time and MDM must not block reads or restore")
         XCTAssertTrue(enclosingFunction(of: checks[0]).hasPrefix("performRequestPurchase("))
+        XCTAssertTrue(enclosingFunction(of: checks[1]).hasPrefix("canMakePaymentsIOS("))
+    }
+
+    func testCanMakePaymentsIOSMatchesStoreKit() async throws {
+        let canMakePayments = try await OpenIapModule.shared.canMakePaymentsIOS()
+        XCTAssertEqual(canMakePayments, AppStore.canMakePayments)
+    }
+
+    func testCanMakePaymentsIOSObjCBridgeMatchesStoreKit() async {
+        let canMakePayments = await withCheckedContinuation { continuation in
+            OpenIapModule.shared.canMakePaymentsIOSWithCompletion { value, error in
+                XCTAssertNil(error)
+                continuation.resume(returning: value)
+            }
+        }
+        XCTAssertEqual(canMakePayments, AppStore.canMakePayments)
     }
 
     func testStoreProductQueryFailureEmissionIsOptIn() throws {

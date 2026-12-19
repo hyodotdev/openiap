@@ -551,6 +551,10 @@ public final class OpenIapStore: ObservableObject {
         try await module.getStorefront()
     }
 
+    public func canMakePaymentsIOS() async throws -> Bool {
+        try await module.canMakePaymentsIOS()
+    }
+
     @available(iOS 16.0, macOS 14.0, tvOS 16.0, watchOS 9.0, *)
     public func getAppTransactionIOS() async throws -> AppTransaction? {
         try await module.getAppTransactionIOS()

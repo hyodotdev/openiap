@@ -648,6 +648,17 @@ import StoreKit
         }
     }
 
+    @objc func canMakePaymentsIOSWithCompletion(_ completion: @escaping (Bool, Error?) -> Void) {
+        Task {
+            do {
+                let canMakePayments = try await canMakePaymentsIOS()
+                completion(canMakePayments, nil)
+            } catch {
+                completion(false, error)
+            }
+        }
+    }
+
     // MARK: - Subscription Management
 
     @objc func getActiveSubscriptionsWithCompletion(_ completion: @escaping ([Any]?, Error?) -> Void) {
