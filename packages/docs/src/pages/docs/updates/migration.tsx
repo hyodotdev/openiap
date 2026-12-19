@@ -302,6 +302,15 @@ const scheduledRemovals = [
     ],
   },
   {
+    title: 'Removal in kmp-iap 5.0',
+    rows: [
+      [
+        'canMakePayments()',
+        'canMakePaymentsIOS(), which needs no connection and returns false on Android',
+      ],
+    ],
+  },
+  {
     title: 'Removal in OpenIap.Maui 4.0',
     rows: [['OpenIapAndroidStore', 'OpenIapStore']],
   },

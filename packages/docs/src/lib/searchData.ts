@@ -226,6 +226,15 @@ export const apiData: ApiItem[] = [
     path: '/docs/apis/ios/get-pending-transactions-ios',
   },
   {
+    id: 'can-make-payments-ios',
+    title: 'canMakePaymentsIOS',
+    category: 'iOS Specific',
+    description: 'Check whether Screen Time or MDM blocks purchases',
+    parameters: '',
+    returns: 'Boolean!',
+    path: '/docs/apis/ios/can-make-payments-ios',
+  },
+  {
     id: 'is-eligible-for-intro-offer-ios',
     title: 'isEligibleForIntroOfferIOS',
     category: 'iOS Specific',

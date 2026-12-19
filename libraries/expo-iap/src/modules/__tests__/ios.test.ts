@@ -2,6 +2,7 @@
 jest.mock('../../ExpoIapModule', () => ({
   __esModule: true,
   default: {
+    canMakePaymentsIOS: jest.fn(),
     isEligibleForIntroOfferIOS: jest.fn(),
     syncIOS: jest.fn(),
     subscriptionStatusIOS: jest.fn(),
@@ -51,6 +52,7 @@ import ExpoIapModule from '../../ExpoIapModule';
 import {Linking, Platform} from 'react-native';
 import {ErrorCode} from '../../types';
 import {
+  canMakePaymentsIOS,
   isEligibleForIntroOfferIOS,
   syncIOS,
   subscriptionStatusIOS,
@@ -93,6 +95,50 @@ const validPurchase = (id: string) => ({
 describe('iOS Module Functions', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  describe('canMakePaymentsIOS', () => {
+    it.each([true, false])('returns the native value %s', async (allowed) => {
+      (ExpoIapModule.canMakePaymentsIOS as jest.Mock).mockResolvedValue(
+        allowed,
+      );
+
+      await expect(canMakePaymentsIOS()).resolves.toBe(allowed);
+      expect(ExpoIapModule.canMakePaymentsIOS).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads the native value again on every call', async () => {
+      (ExpoIapModule.canMakePaymentsIOS as jest.Mock)
+        .mockResolvedValueOnce(true)
+        .mockResolvedValueOnce(false);
+
+      await expect(canMakePaymentsIOS()).resolves.toBe(true);
+      await expect(canMakePaymentsIOS()).resolves.toBe(false);
+    });
+
+    it('rejects with the native error instead of resolving false', async () => {
+      (ExpoIapModule.canMakePaymentsIOS as jest.Mock).mockRejectedValue({
+        code: ErrorCode.ServiceError,
+        message: 'StoreKit unavailable',
+      });
+
+      await expect(canMakePaymentsIOS()).rejects.toMatchObject({
+        code: ErrorCode.ServiceError,
+      });
+    });
+
+    it('rejects off iOS without calling the native module', async () => {
+      Object.assign(Platform, {OS: 'android'});
+      try {
+        await expect(canMakePaymentsIOS()).rejects.toThrow(
+          'canMakePaymentsIOS is only available on iOS',
+        );
+      } finally {
+        Object.assign(Platform, {OS: 'ios'});
+      }
+
+      expect(ExpoIapModule.canMakePaymentsIOS).not.toHaveBeenCalled();
+    });
   });
 
   describe('isEligibleForIntroOfferIOS', () => {

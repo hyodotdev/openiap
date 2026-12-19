@@ -32,6 +32,7 @@ const operations = {
   showManageSubscriptionsIOS: false,
   deepLinkToSubscriptionsIOS: false,
   isEligibleForIntroOfferIOS: false,
+  canMakePaymentsIOS: false,
   getReceiptDataIOS: false,
   requestReceiptRefreshIOS: false,
   isTransactionVerifiedIOS: false,

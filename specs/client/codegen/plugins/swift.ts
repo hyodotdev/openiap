@@ -11,7 +11,10 @@ import {
 } from "../core/store-ids.js";
 import { CodegenPlugin, type CodegenPluginConfig } from "./base-plugin.js";
 import { generatedFileHeader } from "../core/generated-header.js";
-import { ADDITIONAL_OPERATION_FIELDS } from "../core/operation-compatibility.js";
+import {
+  ADDITIONAL_OPERATION_FIELDS,
+  CONSTRUCTOR_OPERATION_FIELDS,
+} from "../core/operation-compatibility.js";
 import type {
   IRSchema,
   IREnum,
@@ -980,16 +983,23 @@ export class SwiftPlugin extends CodegenPlugin {
     }
 
     this.emit("");
-    const initParams = sortedFields
+    // A later addition is set through its property, so the published initializer keeps its type.
+    const propertyOnly = (ADDITIONAL_OPERATION_FIELDS[irOperation.name] ?? []).filter(
+      (name) => !CONSTRUCTOR_OPERATION_FIELDS.includes(name),
+    );
+    const initFields = sortedFields.filter(
+      (field) => !propertyOnly.includes(field.name),
+    );
+    const initParams = initFields
       .map((field) => {
         const aliasName = `${irOperation.name}${capitalize(field.name)}Handler`;
         return `${this.escapeKeyword(field.name)}: ${aliasName}? = nil`;
       })
       .join(",\n        ");
     this.emit(
-      `    public init(${sortedFields.length > 0 ? `\n        ${initParams}\n    ` : ""}) {`,
+      `    public init(${initFields.length > 0 ? `\n        ${initParams}\n    ` : ""}) {`,
     );
-    for (const field of sortedFields) {
+    for (const field of initFields) {
       const propertyName = this.escapeKeyword(field.name);
       this.emit(`        self.${propertyName} = ${propertyName}`);
     }

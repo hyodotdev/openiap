@@ -1037,6 +1037,35 @@ public class GodotIap: RefCounted, @unchecked Sendable {
         return "{\"status\": \"pending\", \"requestId\": \"\(requestId)\"}"
     }
 
+    // Needs no store connection; StoreKit is read on every call.
+    @Callable
+    public func canMakePaymentsIOS() -> String {
+        GodotIapLog.payload("canMakePaymentsIOS", payload: nil)
+        let requestId = UUID().uuidString
+
+        Task { [weak self] in
+            guard let self = self else { return }
+            do {
+                let canMakePayments = try await self.openIap.canMakePaymentsIOS()
+                await self.emitAsyncResult(
+                    method: "canMakePaymentsIOS",
+                    requestId: requestId,
+                    ["canMakePayments": canMakePayments]
+                )
+            } catch {
+                GodotIapLog.debug("[GodotIap] canMakePaymentsIOS error: \(error.localizedDescription)")
+                await self.emitAsyncFailure(
+                    method: "canMakePaymentsIOS",
+                    requestId: requestId,
+                    message: error.localizedDescription,
+                    code: GodotIapHelper.errorCode(error)
+                )
+            }
+        }
+
+        return "{\"status\": \"pending\", \"requestId\": \"\(requestId)\"}"
+    }
+
     @Callable
     public func getPromotedProductIOS() -> String {
         GodotIapLog.payload("Getting promoted product", payload: nil)

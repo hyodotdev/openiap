@@ -1934,6 +1934,16 @@ func is_eligible_for_intro_offer_ios(group_id: String) -> bool:
 		return payload.get("success", false) and payload.get("isEligible", false)
 	return false
 
+## Whether this device allows purchases; false while Screen Time or MDM blocks them.
+## Needs no connection. Returns false off iOS and macOS without checking.
+##
+## See: https://openiap.dev/docs/apis/ios/can-make-payments-ios
+func can_make_payments_ios() -> bool:
+	if _native_plugin and _is_apple():
+		var payload = await _call_native_async("canMakePaymentsIOS")
+		return payload.get("success", false) and payload.get("canMakePayments", false)
+	return false
+
 ## Get promoted product (iOS only).
 ## @return Types.ProductIOS or null
 ##

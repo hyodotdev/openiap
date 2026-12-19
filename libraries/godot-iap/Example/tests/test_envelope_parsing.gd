@@ -167,6 +167,9 @@ class FakeImmediateApplePlugin:
 	func presentExternalPurchaseNoticeSheetIOS() -> String:
 		return _respond("presentExternalPurchaseNoticeSheetIOS", "{}")
 
+	func canMakePaymentsIOS() -> String:
+		return _respond("canMakePaymentsIOS", "{}")
+
 	func getStorefront() -> String:
 		return _respond("getStorefront", "0")
 
@@ -311,6 +314,7 @@ func _run_all_tests() -> void:
 
 	# iOS immediate payload envelopes
 	await test_ios_immediate_payload_envelope()
+	await test_ios_can_make_payments_envelope()
 	await test_ios_missing_request_id_envelope()
 	await test_community_open_redeem_offer_code_envelope()
 	await test_ios_open_redeem_offer_code_envelope()
@@ -1461,6 +1465,24 @@ func test_ios_immediate_payload_envelope() -> void:
 	_assert_equal(products.size(), 1, "Nested productsJson envelopes should be decoded")
 	_assert_true(products[0] is Types.ProductIOS, "iOS envelope entries should map to ProductIOS")
 	_assert_equal(products[0].id, "ios.sku", "Product fields should survive the nested envelope")
+	_uninstall_fake()
+
+
+func test_ios_can_make_payments_envelope() -> void:
+	var fake = _install_ios_fake()
+	fake.responses["canMakePaymentsIOS"] = JSON.stringify({"success": true, "canMakePayments": true})
+	_assert_true(await GodotIapPlugin.can_make_payments_ios(), "can_make_payments_ios reads the native flag")
+	_assert_equal(fake.last_method, "canMakePaymentsIOS", "can_make_payments_ios calls the native query without a connection")
+	fake.responses["canMakePaymentsIOS"] = JSON.stringify({"success": true, "canMakePayments": false})
+	_assert_false(await GodotIapPlugin.can_make_payments_ios(), "A blocked device reads as false")
+	fake.responses["canMakePaymentsIOS"] = JSON.stringify({"success": false, "code": "service-error", "error": "boom"})
+	_assert_false(await GodotIapPlugin.can_make_payments_ios(), "Native failures read as false")
+	_uninstall_fake()
+
+	fake = _install_apple_fake("macOS")
+	fake.responses["canMakePaymentsIOS"] = JSON.stringify({"success": true, "canMakePayments": true})
+	_assert_true(await GodotIapPlugin.can_make_payments_ios(), "macOS reads the same StoreKit flag")
+	_assert_equal(fake.last_method, "canMakePaymentsIOS", "macOS reaches the native query")
 	_uninstall_fake()
 
 

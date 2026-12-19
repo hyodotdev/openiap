@@ -69,6 +69,24 @@ export const syncIOS: MutationField<'syncIOS'> = async () => {
 };
 
 /**
+ * Whether this device allows purchases; false while Screen Time or MDM blocks
+ * them. Needs no connection.
+ *
+ * @returns Promise resolving to true when purchases are allowed
+ * @throws Error if called on non-iOS platform
+ *
+ * @platform iOS
+ *
+ * @see {@link https://openiap.dev/docs/apis/ios/can-make-payments-ios}
+ */
+export const canMakePaymentsIOS: QueryField<
+  'canMakePaymentsIOS'
+> = async () => {
+  requireIosPlatform('canMakePaymentsIOS');
+  return callNativeIOS(() => ExpoIapModule.canMakePaymentsIOS());
+};
+
+/**
  * Check if user is eligible for introductory offer
  *
  * @param groupId - The subscription group ID

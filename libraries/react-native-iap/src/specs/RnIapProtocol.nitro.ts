@@ -232,6 +232,7 @@ export interface RnIapProtocol extends HybridObject<{
   showManageSubscriptionsIOS(): Promise<NitroPurchaseListOutcome>;
   deepLinkToSubscriptionsIOS(): Promise<NitroBooleanOutcome>;
   isEligibleForIntroOfferIOS(groupID: string): Promise<NitroBooleanOutcome>;
+  canMakePaymentsIOS(): Promise<NitroBooleanOutcome>;
   getReceiptDataIOS(): Promise<NitroStringOutcome>;
   requestReceiptRefreshIOS(): Promise<NitroStringOutcome>;
   isTransactionVerifiedIOS(sku: string): Promise<NitroBooleanOutcome>;

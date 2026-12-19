@@ -904,6 +904,15 @@ class OpenIapDelegateTest {
         assertEquals("Context not available", failure.error.message)
     }
 
+    @Test
+    @Suppress("DEPRECATION") // Pins the deprecated canMakePayments until kmp-iap 5.0.0 removes it.
+    fun `canMakePaymentsIOS is false on Android and the deprecated canMakePayments stays true`() = runTest {
+        val iap = createPlatformInAppPurchase()
+
+        assertFalse(iap.canMakePaymentsIOS())
+        assertTrue(iap.canMakePayments())
+    }
+
     private fun purchaseRequest(sku: String = "premium") = RequestPurchaseProps(
         request = RequestPurchaseProps.Request.Purchase(
             RequestPurchasePropsByPlatforms(google = RequestPurchaseAndroidProps(skus = listOf(sku)))

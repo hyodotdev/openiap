@@ -7,7 +7,7 @@
 import { renderStoreIds, renderStoreIdentityResolver, hasStoreIdentity } from '../core/store-ids.js';
 import { CodegenPlugin, type CodegenPluginConfig } from './base-plugin.js';
 import { generatedFileHeader } from '../core/generated-header.js';
-import { ADDITIONAL_OPERATION_FIELDS } from '../core/operation-compatibility.js';
+import { ADDITIONAL_OPERATION_FIELDS, CONSTRUCTOR_OPERATION_FIELDS } from '../core/operation-compatibility.js';
 import type {
   IRSchema,
   IREnum,
@@ -1133,6 +1133,8 @@ export class KotlinPlugin extends CodegenPlugin {
     const additionalNames = ADDITIONAL_OPERATION_FIELDS[irOperation.name] ?? [];
     const primaryFields = sortedFields.filter(field => !additionalNames.includes(field.name));
     const additionalFields = sortedFields.filter(field => additionalNames.includes(field.name));
+    const constructorFields = additionalFields.filter(field => CONSTRUCTOR_OPERATION_FIELDS.includes(field.name));
+    const laterFields = additionalFields.filter(field => !CONSTRUCTOR_OPERATION_FIELDS.includes(field.name));
     this.emit('');
     this.emit(`public ${additionalFields.length ? 'class' : 'data class'} ${helperClass}(`);
 
@@ -1158,20 +1160,28 @@ export class KotlinPlugin extends CodegenPlugin {
         this.emit(`    var ${field.name}: ${irOperation.name}${capitalize(field.name)}Handler? = null`);
         this.emit('        private set');
       }
-      this.emit('');
-      this.emit('    constructor(');
-      primaryFields.forEach(field => {
-        this.emit(`        ${this.escapeKeyword(field.name)}: ${irOperation.name}${capitalize(field.name)}Handler? = null,`);
-      });
-      additionalFields.forEach((field, index) => {
-        const defaultValue = index === 0 ? '' : ' = null';
-        this.emit(`        ${field.name}: ${irOperation.name}${capitalize(field.name)}Handler?${defaultValue},`);
-      });
-      this.emit(`    ) : this(${primaryFields.map(field => this.escapeKeyword(field.name)).join(', ')}) {`);
-      for (const field of additionalFields) {
-        this.emit(`        this.${field.name} = ${field.name}`);
+      if (constructorFields.length > 0) {
+        this.emit('');
+        this.emit('    constructor(');
+        primaryFields.forEach(field => {
+          this.emit(`        ${this.escapeKeyword(field.name)}: ${irOperation.name}${capitalize(field.name)}Handler? = null,`);
+        });
+        constructorFields.forEach((field, index) => {
+          const defaultValue = index === 0 ? '' : ' = null';
+          this.emit(`        ${field.name}: ${irOperation.name}${capitalize(field.name)}Handler?${defaultValue},`);
+        });
+        this.emit(`    ) : this(${primaryFields.map(field => this.escapeKeyword(field.name)).join(', ')}) {`);
+        for (const field of constructorFields) {
+          this.emit(`        this.${field.name} = ${field.name}`);
+        }
+        this.emit('    }');
       }
-      this.emit('    }');
+      // A later handler gets no constructor: another overload would make existing trailing-lambda calls ambiguous.
+      for (const field of laterFields) {
+        this.emit('');
+        this.emit(`    fun with${capitalize(field.name)}(${field.name}: ${irOperation.name}${capitalize(field.name)}Handler?): ${helperClass} =`);
+        this.emit(`        copy().also { it.${field.name} = ${field.name} }`);
+      }
       this.emit('');
       primaryFields.forEach((field, index) => {
         this.emit(`    operator fun component${index + 1}(): ${irOperation.name}${capitalize(field.name)}Handler? = ${this.escapeKeyword(field.name)}`);
@@ -1183,8 +1193,8 @@ export class KotlinPlugin extends CodegenPlugin {
       }
       this.emit(`    ): ${helperClass} = ${helperClass}(`);
       for (const field of primaryFields) this.emit(`        ${this.escapeKeyword(field.name)} = ${this.escapeKeyword(field.name)},`);
-      for (const field of additionalFields) this.emit(`        ${field.name} = this.${field.name},`);
-      this.emit('    )');
+      for (const field of constructorFields) this.emit(`        ${field.name} = this.${field.name},`);
+      this.emit(`    )${laterFields.map(field => `.also { it.${field.name} = this.${field.name} }`).join('')}`);
       this.emit('');
       this.emit(`    override fun equals(other: Any?): Boolean = other is ${helperClass} &&`);
       this.emit(`        ${sortedFields.map(field => `${this.escapeKeyword(field.name)} == other.${this.escapeKeyword(field.name)}`).join(' && ')}`);

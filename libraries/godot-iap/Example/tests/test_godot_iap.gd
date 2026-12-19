@@ -1536,6 +1536,7 @@ func test_no_plugin_ios_zero_values() -> void:
 	_assert_equal(await GodotIapPlugin.get_transaction_jws_ios("sku"), "", "get_transaction_jws_ios should return an empty string without a native plugin")
 	_assert_equal(await GodotIapPlugin.is_transaction_verified_ios("sku"), false, "is_transaction_verified_ios should return false without a native plugin")
 	_assert_equal(await GodotIapPlugin.is_eligible_for_intro_offer_ios("group"), false, "is_eligible_for_intro_offer_ios should return false without a native plugin")
+	_assert_equal(await GodotIapPlugin.can_make_payments_ios(), false, "can_make_payments_ios should return false without a native plugin")
 	_assert_equal(await GodotIapPlugin.is_eligible_for_external_purchase_custom_link_ios(), false, "is_eligible_for_external_purchase_custom_link_ios should return false without a native plugin")
 	_assert_equal(await GodotIapPlugin.can_present_external_purchase_notice_ios(), false, "can_present_external_purchase_notice_ios should return false without a native plugin")
 	_assert_equal(await GodotIapPlugin.current_entitlement_ios("sku"), null, "current_entitlement_ios should return null without a native plugin")

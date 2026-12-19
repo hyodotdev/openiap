@@ -53,6 +53,7 @@ import APIsGetPendingTransactionsIOS from './apis/ios/get-pending-transactions-i
 import APIsGetAllTransactionsIOS from './apis/ios/get-all-transactions-ios';
 import APIsSyncIOS from './apis/ios/sync-ios';
 import APIsGetPromotedProductIOS from './apis/ios/get-promoted-product-ios';
+import APIsCanMakePaymentsIOS from './apis/ios/can-make-payments-ios';
 import APIsIsEligibleForIntroOfferIOS from './apis/ios/is-eligible-for-intro-offer-ios';
 import APIsSubscriptionStatusIOS from './apis/ios/subscription-status-ios';
 import APIsCurrentEntitlementIOS from './apis/ios/current-entitlement-ios';
@@ -351,6 +352,10 @@ function Docs() {
                     {
                       to: '/docs/apis/ios/get-promoted-product-ios',
                       label: 'getPromotedProductIOS',
+                    },
+                    {
+                      to: '/docs/apis/ios/can-make-payments-ios',
+                      label: 'canMakePaymentsIOS',
                     },
                     {
                       to: '/docs/apis/ios/is-eligible-for-intro-offer-ios',
@@ -918,6 +923,10 @@ function Docs() {
         <Route
           path="apis/ios/get-promoted-product-ios"
           element={<APIsGetPromotedProductIOS />}
+        />
+        <Route
+          path="apis/ios/can-make-payments-ios"
+          element={<APIsCanMakePaymentsIOS />}
         />
         <Route
           path="apis/ios/is-eligible-for-intro-offer-ios"

@@ -41,6 +41,17 @@ public class MutationResolverContractTests
     }
 
     [Fact]
+    public void CanMakePaymentsIOS_IsParameterlessBoolQueryAndNotDeprecated()
+    {
+        var method = typeof(QueryResolver).GetMethod("CanMakePaymentsIOSAsync");
+
+        Assert.NotNull(method);
+        Assert.Empty(method!.GetParameters());
+        Assert.Equal(typeof(Task<bool>), method.ReturnType);
+        Assert.Null(method.GetCustomAttribute<ObsoleteAttribute>());
+    }
+
+    [Fact]
     public void RemovedRedemptionAliases_AreAbsentFromTheStableContract()
     {
         Assert.Null(typeof(MutationResolver).GetMethod("OpenRedeemOfferCodeAndroidAsync"));

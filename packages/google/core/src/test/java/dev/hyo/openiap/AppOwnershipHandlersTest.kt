@@ -52,4 +52,25 @@ class AppOwnershipHandlersTest {
         assertEquals(original.hashCode(), copied.hashCode())
         assertNotEquals(original, QueryHandlers())
     }
+
+    @Test fun `a handler added later leaves published constructor calls as they were`() = runBlocking {
+        val notice: QueryCanPresentExternalPurchaseNoticeIOSHandler = { true }
+        assertSame(notice, QueryHandlers(notice).canPresentExternalPurchaseNoticeIOS)
+        val (first) = QueryHandlers(notice)
+        assertSame(notice, first)
+
+        // A trailing lambda after a named argument still means verifyAppOwnership.
+        val evidence = AppOwnershipVerificationResult(status = AppOwnershipStatus.Unknown, storeId = "play")
+        val trailing = QueryHandlers(subscriptionStatusIOS = null) { evidence }
+        assertSame(evidence, trailing.verifyAppOwnership?.invoke(null))
+        assertNull(trailing.canMakePaymentsIOS)
+
+        val payments: QueryCanMakePaymentsIOSHandler = { true }
+        val added = trailing.withCanMakePaymentsIOS(payments)
+        assertSame(payments, added.canMakePaymentsIOS)
+        assertSame(payments, added.copy().canMakePaymentsIOS)
+        assertSame(trailing.verifyAppOwnership, added.verifyAppOwnership)
+        assertNull(trailing.canMakePaymentsIOS)
+        assertNotEquals(trailing, added)
+    }
 }

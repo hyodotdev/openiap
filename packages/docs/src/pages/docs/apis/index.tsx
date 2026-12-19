@@ -29,6 +29,7 @@ const LEGACY_ANCHOR_REDIRECTS: Record<string, string> = {
     '/docs/events/ios/promoted-product-listener-ios',
   'get-pending-transactions-ios': '/docs/apis/ios/get-pending-transactions-ios',
   'get-all-transactions-ios': '/docs/apis/ios/get-all-transactions-ios',
+  'can-make-payments-ios': '/docs/apis/ios/can-make-payments-ios',
   'is-eligible-for-intro-offer-ios':
     '/docs/apis/ios/is-eligible-for-intro-offer-ios',
   'subscription-status-ios': '/docs/apis/ios/subscription-status-ios',
@@ -453,6 +454,17 @@ function APIsIndex() {
               <td>
                 List every StoreKit transaction (finished + unfinished) for the
                 current user.
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <Link to="/docs/apis/ios/can-make-payments-ios">
+                  <code>canMakePaymentsIOS</code>
+                </Link>
+              </td>
+              <td>
+                Check whether Screen Time or MDM blocks purchases on this
+                device.
               </td>
             </tr>
             <tr>

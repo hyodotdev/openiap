@@ -678,4 +678,24 @@ describe('app ownership handler compatibility', () => {
     expect(handlers).toContain('verifyAppOwnership: QueryVerifyAppOwnershipHandler?,');
     expect(kotlin).toContain('AppOwnershipVerificationResult = throw UnsupportedOperationException("verifyAppOwnership is not supported by this resolver")');
   });
+
+  it('adds a later handler without touching the published Kotlin constructors', () => {
+    const kotlin = generated('Types.kt');
+    const handlers = kotlin.slice(kotlin.indexOf('public class QueryHandlers('), kotlin.indexOf('// MARK: - Subscription Helpers', kotlin.indexOf('public class QueryHandlers(')));
+    expect(handlers.split('constructor(').length - 1).toBe(1);
+    expect(handlers.split('canMakePaymentsIOS: QueryCanMakePaymentsIOSHandler?').length - 1).toBe(2);
+    expect(handlers).toContain('operator fun component1(): QueryCanPresentExternalPurchaseNoticeIOSHandler?');
+    expect(handlers).toContain('fun withCanMakePaymentsIOS(canMakePaymentsIOS: QueryCanMakePaymentsIOSHandler?): QueryHandlers =');
+    expect(handlers).toContain('.also { it.canMakePaymentsIOS = this.canMakePaymentsIOS }');
+    expect(kotlin).toContain('suspend fun canMakePaymentsIOS(): Boolean = throw UnsupportedOperationException("canMakePaymentsIOS is not supported by this resolver")');
+  });
+
+  it('sets a later Swift handler through its property, not the initializer', () => {
+    const swift = generated('Types.swift');
+    const handlers = swift.slice(swift.indexOf('public struct QueryHandlers {'));
+    const initializer = handlers.slice(handlers.indexOf('public init('), handlers.indexOf(') {'));
+    expect(handlers).toContain('public var canMakePaymentsIOS: QueryCanMakePaymentsIOSHandler?');
+    expect(initializer).not.toContain('canMakePaymentsIOS');
+    expect(initializer).toMatch(/verifyAppOwnership: QueryVerifyAppOwnershipHandler\? = nil\n\s+$/);
+  });
 });

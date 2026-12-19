@@ -6950,6 +6950,15 @@ class Query:
 		const return_type = "PurchaseIOS"
 		const is_array = true
 
+	## Whether this device allows purchases (StoreKit AppStore.canMakePayments). False while Screen Time or MDM blocks purchases; requestPurchase then rejects with iap-not-available. Reads the current value on every call and needs no connection, so check it before showing purchase UI. Available in Client Protocol 1.8.0 / openiap-apple 4.5.0. Reference: https://developer.apple.com/documentation/storekit/appstore/canmakepayments See: https://openiap.dev/docs/apis/ios/can-make-payments-ios
+	class canMakePaymentsIOSField:
+		const name = "canMakePaymentsIOS"
+		const snake_name = "can_make_payments_ios"
+		class Args:
+			pass
+		const return_type = "Boolean"
+		const is_array = false
+
 	## Check intro-offer eligibility for a subscription group. See: https://openiap.dev/docs/apis/ios/is-eligible-for-intro-offer-ios
 	class isEligibleForIntroOfferIOSField:
 		const name = "isEligibleForIntroOfferIOS"
@@ -7613,6 +7622,10 @@ static func get_external_purchase_custom_link_token_ios_args(token_type: _Types.
 
 ## List unfinished StoreKit transactions in the queue. See: https://openiap.dev/docs/apis/ios/get-pending-transactions-ios
 static func get_pending_transactions_ios_args() -> Dictionary:
+	return {}
+
+## Whether this device allows purchases (StoreKit AppStore.canMakePayments). False while Screen Time or MDM blocks purchases; requestPurchase then rejects with iap-not-available. Reads the current value on every call and needs no connection, so check it before showing purchase UI. Available in Client Protocol 1.8.0 / openiap-apple 4.5.0. Reference: https://developer.apple.com/documentation/storekit/appstore/canmakepayments See: https://openiap.dev/docs/apis/ios/can-make-payments-ios
+static func can_make_payments_ios_args() -> Dictionary:
 	return {}
 
 ## Check intro-offer eligibility for a subscription group. See: https://openiap.dev/docs/apis/ios/is-eligible-for-intro-offer-ios
