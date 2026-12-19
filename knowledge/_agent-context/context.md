@@ -1,7 +1,7 @@
 # OpenIAP Project Context
 
 > **Auto-generated shared context for AI assistants**
-> Last updated: 2026-12-18T13:14:07.412Z
+> Last updated: 2026-12-19T13:01:22.098Z
 >
 > Canonical file: `knowledge/_agent-context/context.md`
 
@@ -66,9 +66,9 @@ A package under `packages/` or `specs/` takes its name from its folder:
 | ----------------- | --------------------------- | ----------------------------------------------------------------- |
 | `packages/apple`  | `@hyodotdev/openiap-apple`  | `openiap-apple` releases (Swift package `OpenIAP`, pod `openiap`) |
 | `packages/google` | `@hyodotdev/openiap-google` | `openiap-google` on Maven Central, plus `-amazon` and `-horizon`  |
-| `packages/win`    | `@hyodotdev/openiap-win`    | `openiap-win` crate, not published yet                            |
+| `packages/win`    | `@hyodotdev/openiap-win`    | `openiap-win` on crates.io (alpha)                                |
 | `packages/linux`  | `@hyodotdev/openiap-linux`  | nothing; holds the `openiap-linux-example` crate                  |
-| `packages/web`    | `@hyodotdev/openiap-web`    | `@hyodotdev/openiap-web` on npm, not published yet                |
+| `packages/web`    | `@hyodotdev/openiap-web`    | `@hyodotdev/openiap-web` on npm (alpha, `next` tag)               |
 
 - npm: `@hyodotdev/openiap-<folder>`. Crate: `openiap-<folder>`; its example
   app: `openiap-<folder>-example`.

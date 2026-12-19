@@ -199,11 +199,7 @@ const app = new CheckoutServer({
 
 await listen(app, 8787);`;
 
-const BUILD_EXAMPLE = `git clone https://github.com/hyodotdev/openiap.git
-cd openiap
-bun install
-cd packages/web
-bun run build:package`;
+const INSTALL_EXAMPLE = `npm install @hyodotdev/openiap-web@next`;
 
 const VERIFY_EXAMPLE = `import type { PurchaseWeb } from '@hyodotdev/openiap-client-protocol';
 import { verifyPurchaseWithProvider } from '@hyodotdev/openiap-web';
@@ -323,14 +319,12 @@ export default function WebSetup() {
         checkout returns Client Protocol products and purchases, next to the iOS
         and Android ones.
       </p>
-      <Callout kind="important" title="Experimental, not published yet">
+      <Callout kind="important" title="Experimental">
         Web, Windows, and Linux support is experimental.{' '}
-        <code>@hyodotdev/openiap-web</code> is not on npm yet. It will start as
-        an alpha on npm’s <code>next</code> tag; until then,{' '}
-        <a href="#install">build it from the repository</a>. Its{' '}
-        <a href={`${REPO}/web/CONTRACT.md`}>HTTP contract</a> can change before
-        and between alpha releases. The checkout server in{' '}
-        <code>@hyodotdev/openiap-web</code> runs Stripe and Paddle in test mode
+        <code>@hyodotdev/openiap-web</code> is an alpha on npm’s{' '}
+        <code>next</code> tag, and its{' '}
+        <a href={`${REPO}/web/CONTRACT.md`}>HTTP contract</a> can change between
+        alpha releases. Its checkout server runs Stripe and Paddle in test mode
         only and refuses live keys, so no live payment has been taken.{' '}
         <a href="#status">What is verified</a> lists the evidence for each part.
       </Callout>
@@ -424,14 +418,10 @@ export default function WebSetup() {
           Install
         </AnchorLink>
         <p>
-          The package is not published yet; when it is, the first alpha goes to
-          npm’s <code>next</code> tag. Until then, build it from{' '}
-          <a href={`${REPO}/web`}>
-            <code>packages/web</code>
-          </a>{' '}
-          and use it from a workspace in the repository:
+          The alpha is on npm’s <code>next</code> tag, so name the tag when you
+          install it:
         </p>
-        <CodeBlock language="bash" children={BUILD_EXAMPLE} />
+        <CodeBlock language="bash" children={INSTALL_EXAMPLE} />
         <p>
           The package has two entries. <code>@hyodotdev/openiap-web</code> is
           the client and runs in a browser and in Node.{' '}

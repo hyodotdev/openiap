@@ -619,8 +619,8 @@ export default function HostedCheckoutReference() {
         step, start with <Link to="/docs/web-setup">Web Setup</Link>.
       </p>
       <Callout kind="important" title="Alpha">
-        The package is not published yet, and anything on this page can change
-        between alpha releases.
+        The package is an alpha on npm’s <code>next</code> tag, and anything on
+        this page can change between alpha releases.
       </Callout>
 
       <section>

@@ -23,10 +23,10 @@ export default function LinuxSetup() {
         and checkout server as a web page, and this page only adds what is
         specific to Linux.
       </p>
-      <Callout kind="important" title="Experimental, not published yet">
+      <Callout kind="important" title="Experimental">
         Linux support is experimental, and <code>@hyodotdev/openiap-web</code>{' '}
-        is not on npm yet. <Link to="/docs/web-setup#install">Web Setup</Link>{' '}
-        shows how to build it from the repository.
+        is an alpha. <Link to="/docs/web-setup#install">Web Setup</Link> shows
+        how to install it.
       </Callout>
 
       <section>

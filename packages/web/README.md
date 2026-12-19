@@ -2,7 +2,8 @@
 
 This package shows OpenIAP selling consumables, non-consumables, and
 subscriptions outside the mobile stores through hosted checkout: on the web,
-and in a directly distributed desktop app. It is not published yet;
+and in a directly distributed desktop app. It is an alpha on npm's `next` tag
+(`npm install @hyodotdev/openiap-web@next`);
 [`DESIGN.md`](DESIGN.md) has the target structure and the release stages. The
 catalog uses the product ids of the framework example apps
 (`dev.hyo.martie.10bulbs`, `30bulbs`, `certified`, `premium`, `premium_year`),
@@ -50,9 +51,9 @@ wraps this package's page in a Tauri window:
 
 Products, purchases, subscriptions, and error codes are Client Protocol types:
 `ProductWeb`, `ProductSubscriptionWeb`, `PurchaseWeb`, `ActiveSubscription`
-with its `*Web` fields, and `ErrorCode` values. The schema change that adds
-them is in [`specs/client/src/type-web.graphql`](../../specs/client/src/type-web.graphql)
-and is not released yet. The example page maps the Microsoft Store's add-ons
+with its `*Web` fields, and `ErrorCode` values. The schema defines them in
+[`specs/client/src/type-web.graphql`](../../specs/client/src/type-web.graphql).
+The example page maps the Microsoft Store's add-ons
 and licenses onto the Windows types from
 [`type-windows.graphql`](../../specs/client/src/type-windows.graphql) in
 [`src/clients/web/store-view.ts`](src/clients/web/store-view.ts).

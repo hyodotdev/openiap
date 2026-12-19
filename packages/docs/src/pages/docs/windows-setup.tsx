@@ -326,7 +326,7 @@ const PROBLEM_COLUMNS: DataTableColumn<Problem>[] = [
 ];
 
 const CARGO_EXAMPLE = `[target.'cfg(windows)'.dependencies]
-openiap-win = { path = "../openiap/packages/win" }
+openiap-win = "0.1.0-alpha.1"
 windows = { version = "0.62", features = ["Win32_Foundation"] }`;
 
 const PRODUCTS_EXAMPLE = `use openiap_win::store::MicrosoftStore;
@@ -434,9 +434,9 @@ export default function WindowsSetup() {
         distribute yourself has no store, and sells through hosted checkout
         instead.
       </p>
-      <Callout kind="important" title="Experimental, not published yet">
-        The crate is not on crates.io, and its API can change. Free add-ons have
-        been bought, fulfilled, and read back from a hidden Store listing. Paid
+      <Callout kind="important" title="Experimental">
+        The crate is an alpha, and its API can change. Free add-ons have been
+        bought, fulfilled, and read back from a hidden Store listing. Paid
         add-ons, and a subscription that renews or lapses by itself, have not
         been tested. <a href="#status">What is verified</a> lists the evidence.
       </Callout>
@@ -551,8 +551,9 @@ export default function WindowsSetup() {
           Add the crate
         </AnchorLink>
         <p>
-          Until it is published, clone the repository and depend on the crate by
-          path:
+          The crate is an alpha on{' '}
+          <a href="https://crates.io/crates/openiap-win">crates.io</a>. Cargo
+          does not pick a pre-release by itself, so name the version:
         </p>
         <CodeBlock language="toml" children={CARGO_EXAMPLE} />
       </section>

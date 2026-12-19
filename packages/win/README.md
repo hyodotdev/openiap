@@ -1,7 +1,7 @@
 # Microsoft Store adapter and Windows example app (experimental)
 
-This private, unpublished package holds the Microsoft Store adapter (Rust) and
-a Windows example app. The example app wraps the web sample from
+This package holds the Microsoft Store adapter (Rust), an alpha on crates.io as
+`openiap-win`, and a Windows example app. The example app wraps the web sample from
 [`packages/web`](../web) in a Tauri window, the way an app like Martie ships
 its web build to Windows, and bridges purchases to native code. The page is
 the same one the browser gets; it is wrapped in a WebView only so the example
