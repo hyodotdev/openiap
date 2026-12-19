@@ -31,6 +31,8 @@ const SITES = [
       "/languages",
       "/docs/getting-started",
       "/docs/setup",
+      "/docs/setup/platform",
+      "/docs/setup/framework",
       "/docs/setup/store",
       "/docs/setup/store/amazon",
       "/docs/setup/store/horizon",
@@ -807,7 +809,7 @@ export async function checkDocsInitialHtml(request, baseUrl) {
     "maui",
   ]) {
     assert(
-      urls.includes(`https://openiap.dev/docs/setup/${name}`),
+      urls.includes(`https://openiap.dev/docs/setup/framework/${name}`),
       `${name} setup missing from sitemap`,
     );
   }

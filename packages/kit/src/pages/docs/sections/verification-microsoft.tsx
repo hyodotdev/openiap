@@ -78,7 +78,7 @@ export default function VerificationMicrosoftPage() {
       <p>
         The <code>openiap-win</code> crate makes both calls; see the{" "}
         <a
-          href="https://openiap.dev/docs/windows-setup"
+          href="https://openiap.dev/docs/setup/platform/windows"
           className="text-primary underline"
         >
           Windows setup guide

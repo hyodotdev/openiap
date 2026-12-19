@@ -1502,8 +1502,11 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
             Linux app sends them with <code>verifyPurchaseWithProvider</code>{' '}
             from <code>@hyodotdev/openiap-web</code>, or its server calls
             IAPKit; see{' '}
-            <Link to="/docs/web-setup#verify-with-iapkit">Web Setup</Link> and{' '}
-            <Link to="/docs/windows-setup#verify">Windows Setup</Link>.
+            <Link to="/docs/setup/platform/web#verify-with-iapkit">
+              Web Setup
+            </Link>{' '}
+            and{' '}
+            <Link to="/docs/setup/platform/windows#verify">Windows Setup</Link>.
           </p>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>
             Protocols and native packages
@@ -1613,11 +1616,11 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
               each one.
             </li>
             <li>
-              <Link to="/docs/web-setup">Web Setup</Link> shows the
+              <Link to="/docs/setup/platform/web">Web Setup</Link> shows the
               hosted-checkout client and server that return the web types, and{' '}
-              <Link to="/docs/windows-setup">Windows Setup</Link> what the
-              Microsoft Store adapter covers. Stripe and Paddle checkout run in
-              sandbox only: the server refuses live keys.
+              <Link to="/docs/setup/platform/windows">Windows Setup</Link> what
+              the Microsoft Store adapter covers. Stripe and Paddle checkout run
+              in sandbox only: the server refuses live keys.
             </li>
             <li>
               Experimental: IAPKit can verify a hosted checkout that reports to
@@ -1798,7 +1801,7 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
               <code>flutter config --enable-swift-package-manager</code> if you
               turned it off globally. To stay on CocoaPods, pin{' '}
               <code>flutter_inapp_purchase</code> to 11.6.0. See{' '}
-              <Link to="/docs/setup/flutter#ios-macos-dependency-manager">
+              <Link to="/docs/setup/framework/flutter#ios-macos-dependency-manager">
                 Flutter setup
               </Link>
               .
@@ -1993,7 +1996,7 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
             <li>
               <strong>expo-iap 6.7.0</strong>: validated on Expo SDK 58 and
               React Native 0.88, which the example now runs. See{' '}
-              <Link to="/docs/setup/expo">Expo setup</Link>.
+              <Link to="/docs/setup/framework/expo">Expo setup</Link>.
             </li>
             <li>
               <strong>flutter_inapp_purchase 11.6.0 and kmp-iap 4.5.0</strong>:
@@ -3242,9 +3245,10 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
             Registering purchase listeners before initialization remains safe.
           </p>
           <p>
-            For Expo projects, use <Link to="/docs/setup/expo">expo-iap</Link>{' '}
-            in a native development build. Neither library runs in Expo Go;
-            react-native-iap continues to support bare React Native apps. See{' '}
+            For Expo projects, use{' '}
+            <Link to="/docs/setup/framework/expo">expo-iap</Link> in a native
+            development build. Neither library runs in Expo Go; react-native-iap
+            continues to support bare React Native apps. See{' '}
             <a href="https://github.com/hyodotdev/openiap/pull/561">#561</a>.
           </p>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
@@ -4151,12 +4155,15 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
             <li>
               Replace the shared module&apos;s CocoaPods integration and manual
               OpenIAP embed scripts using the{' '}
-              <Link to="/docs/setup/kmp#ios-config">KMP setup guide</Link>.
+              <Link to="/docs/setup/framework/kmp#ios-config">
+                KMP setup guide
+              </Link>
+              .
             </li>
             <li>
               Older KMP Android toolchains need Kotlin 2.4-compatible Lint and
               R8; follow the{' '}
-              <Link to="/docs/setup/kmp#android-kotlin-metadata">
+              <Link to="/docs/setup/framework/kmp#android-kotlin-metadata">
                 Android toolchain requirements
               </Link>
               .
@@ -4584,8 +4591,10 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
                 <li>
                   Wrapper nodes beside the <code>GodotIapPlugin</code> autoload
                   now initialize; connect purchase signals on{' '}
-                  <Link to="/docs/setup/godot#scene-setup">one wrapper</Link>,
-                  because each re-emits every store event.
+                  <Link to="/docs/setup/framework/godot#scene-setup">
+                    one wrapper
+                  </Link>
+                  , because each re-emits every store event.
                 </li>
                 <li>
                   On iOS, a second wrapper&apos;s <code>init_connection</code>{' '}
@@ -5888,7 +5897,7 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
               <code>openiap/horizon_app_id</code>. Release exports leave{' '}
               <code>res://iapkit.cfg</code> out of the bundle, so a game that
               ships its IAPKit key there loses it;{' '}
-              <Link to="/docs/setup/godot#iapkit-cfg-release-export">
+              <Link to="/docs/setup/framework/godot#iapkit-cfg-release-export">
                 see the fix
               </Link>
               .
@@ -7524,7 +7533,7 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
               ) merged after 4.8-dev3. On 4.8-dev3 and older — including 4.3
               through 4.7 — the key is ignored, so the errors persist and the
               workaround in{' '}
-              <Link to="/docs/setup/godot#gdextension-non-apple-editor">
+              <Link to="/docs/setup/framework/godot#gdextension-non-apple-editor">
                 Godot Setup
               </Link>{' '}
               still applies: rename <code>godot_iap.gdextension</code> while
@@ -9501,7 +9510,7 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
             and must be re-audited when Apple publishes the final or a newer
             Xcode 27 SDK. Before building any UIKit-based host with Xcode 27,
             follow the{' '}
-            <Link to="/docs/ios-setup#xcode-27-scene-lifecycle">
+            <Link to="/docs/setup/platform/ios#xcode-27-scene-lifecycle">
               UIScene and launch-screen migration checklist
             </Link>
             ; OpenIAP cannot migrate the application lifecycle from inside a
@@ -10137,7 +10146,7 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
                 PR #244
               </a>
               ). Apple TV apps still require the{' '}
-              <Link to="/docs/setup/expo#tvos">
+              <Link to="/docs/setup/framework/expo#tvos">
                 documented tvOS 16.0+ setup
               </Link>
               .
@@ -13521,8 +13530,8 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
             </li>
             <li>
               <strong>Setup docs</strong> — the{' '}
-              <Link to="/docs/setup/godot">Godot setup guide</Link> now
-              documents automatic framework embedding first and keeps manual
+              <Link to="/docs/setup/framework/godot">Godot setup guide</Link>{' '}
+              now documents automatic framework embedding first and keeps manual
               Xcode / <code>Info.plist</code> steps as fallback guidance.
             </li>
           </ul>
@@ -13761,10 +13770,10 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
             run while{' '}
             <Link to="/docs/apis/init-connection">initConnection()</Link> was
             still preparing StoreKit resources. The crash was reported from an{' '}
-            <Link to="/docs/setup/expo">expo-iap</Link> unmount path, but the
-            shared Apple runtime is consumed by all framework SDKs, so the
-            native Apple patch and six framework patches are released together.
-            See{' '}
+            <Link to="/docs/setup/framework/expo">expo-iap</Link> unmount path,
+            but the shared Apple runtime is consumed by all framework SDKs, so
+            the native Apple patch and six framework patches are released
+            together. See{' '}
             <a
               href="https://github.com/hyodotdev/openiap/issues/140"
               target="_blank"
@@ -14015,11 +14024,11 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
             }}
           >
             Published the first official{' '}
-            <Link to="/docs/setup/maui">maui-iap</Link> <strong>1.0.0</strong>{' '}
-            package on NuGet. This gives .NET MAUI apps the same OpenIAP
-            product, purchase, subscription, listener, and verification model
-            used by the existing framework SDKs, backed by the current native
-            Apple and Google packages.
+            <Link to="/docs/setup/framework/maui">maui-iap</Link>{' '}
+            <strong>1.0.0</strong> package on NuGet. This gives .NET MAUI apps
+            the same OpenIAP product, purchase, subscription, listener, and
+            verification model used by the existing framework SDKs, backed by
+            the current native Apple and Google packages.
           </p>
 
           <ul
@@ -14108,11 +14117,11 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
             }}
           >
             Tightens the non-Godot SDK surface around the{' '}
-            <Link to="/docs/setup/expo">expo-iap</Link> example SSOT. Apple and
-            Google now expose the native wiring needed by the framework
-            examples, while CI gains a parity audit that fails when a new
-            library, route, product id, generated operation, or shared generated
-            helper drifts from the SSOT. See{' '}
+            <Link to="/docs/setup/framework/expo">expo-iap</Link> example SSOT.
+            Apple and Google now expose the native wiring needed by the
+            framework examples, while CI gains a parity audit that fails when a
+            new library, route, product id, generated operation, or shared
+            generated helper drifts from the SSOT. See{' '}
             <a
               href="https://github.com/hyodotdev/openiap/pull/134"
               target="_blank"

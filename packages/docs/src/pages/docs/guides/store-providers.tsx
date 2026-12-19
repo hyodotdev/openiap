@@ -856,7 +856,10 @@ class YourStoreFactory : OpenIapProviderFactory {
           operating system. Stripe and Paddle bill through a hosted checkout the
           app runs itself (<code>web</code>), which also sells in Linux apps and
           in Windows apps distributed directly; see{' '}
-          <Link to="/docs/web-setup#routes">Where hosted checkout runs</Link>.
+          <Link to="/docs/setup/platform/web#routes">
+            Where hosted checkout runs
+          </Link>
+          .
         </p>
         <DataTable
           columns={STORE_COLUMNS}

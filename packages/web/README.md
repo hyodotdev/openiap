@@ -9,7 +9,7 @@ catalog uses the product ids of the framework example apps
 (`dev.hyo.martie.10bulbs`, `30bulbs`, `certified`, `premium`, `premium_year`),
 and the screens follow
 [`libraries/expo-iap/example`](../../libraries/expo-iap/example). The
-[Web Setup guide](https://openiap.dev/docs/web-setup) is the
+[Web Setup guide](https://openiap.dev/docs/setup/platform/web) is the
 short version of this file for an app developer, and its
 [reference](https://openiap.dev/docs/guides/hosted-checkout-reference) lists every
 option, call, status, and error code.

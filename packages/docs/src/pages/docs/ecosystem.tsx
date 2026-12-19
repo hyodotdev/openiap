@@ -99,7 +99,8 @@ function Ecosystem() {
             </a>
             : Expo module for in-app purchases. Requires expo-modules-core to be
             installed in React Native CLI projects. Offers better integration
-            with Expo ecosystem. <a href="/docs/setup/expo">Setup Guide</a>
+            with Expo ecosystem.{' '}
+            <a href="/docs/setup/framework/expo">Setup Guide</a>
           </li>
           <li style={{ marginBottom: '1rem' }}>
             <a
@@ -111,7 +112,8 @@ function Ecosystem() {
             </a>
             : React Native library for in-app purchases. Can be installed
             directly without Expo modules. Also provides an Expo plugin for Expo
-            projects. <a href="/docs/setup/react-native">Setup Guide</a>
+            projects.{' '}
+            <a href="/docs/setup/framework/react-native">Setup Guide</a>
           </li>
           <li style={{ marginBottom: '1rem' }}>
             <a
@@ -122,7 +124,7 @@ function Ecosystem() {
               <strong>flutter_inapp_purchase</strong>
             </a>
             : Flutter plugin for in-app purchases.{' '}
-            <a href="/docs/setup/flutter">Setup Guide</a>
+            <a href="/docs/setup/framework/flutter">Setup Guide</a>
           </li>
           <li style={{ marginBottom: '1rem' }}>
             <a
@@ -133,7 +135,7 @@ function Ecosystem() {
               <strong>kmp-iap</strong>
             </a>
             : Kotlin Multiplatform library for in-app purchases.{' '}
-            <a href="/docs/setup/kmp">Setup Guide</a>
+            <a href="/docs/setup/framework/kmp">Setup Guide</a>
           </li>
           <li style={{ marginBottom: '1rem' }}>
             <a
@@ -144,7 +146,7 @@ function Ecosystem() {
               <strong>maui-iap</strong>
             </a>
             : .NET MAUI / C# library for in-app purchases.{' '}
-            <a href="/docs/setup/maui">Setup Guide</a>
+            <a href="/docs/setup/framework/maui">Setup Guide</a>
           </li>
           <li style={{ marginBottom: '1rem' }}>
             <a
@@ -155,7 +157,7 @@ function Ecosystem() {
               <strong>godot-iap</strong>
             </a>
             : Godot plugin for in-app purchases using GDScript.{' '}
-            <a href="/docs/setup/godot">Setup Guide</a>
+            <a href="/docs/setup/framework/godot">Setup Guide</a>
           </li>
         </ul>
       </section>

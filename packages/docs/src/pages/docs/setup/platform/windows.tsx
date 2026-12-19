@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import AnchorLink from '../../components/AnchorLink';
-import Callout from '../../components/Callout';
-import CodeBlock from '../../components/CodeBlock';
-import DataTable, { type DataTableColumn } from '../../components/DataTable';
-import SEO from '../../components/SEO';
-import { useScrollToHash } from '../../hooks/useScrollToHash';
+import AnchorLink from '../../../../components/AnchorLink';
+import Callout from '../../../../components/Callout';
+import CodeBlock from '../../../../components/CodeBlock';
+import DataTable, {
+  type DataTableColumn,
+} from '../../../../components/DataTable';
+import SEO from '../../../../components/SEO';
+import { useScrollToHash } from '../../../../hooks/useScrollToHash';
 
 const REPO = 'https://github.com/hyodotdev/openiap/tree/main/packages';
 const MICROSOFT_DOCS = 'https://learn.microsoft.com/en-us/windows/uwp/monetize';
@@ -422,7 +424,7 @@ export default function WindowsSetup() {
       <SEO
         title="Windows Setup"
         description="Experimental: sell durable, consumable, and subscription add-ons in a Windows app from the Microsoft Store with the OpenIAP Rust adapter (Partner Center setup, purchases, fulfillment, ownership, verification), or through hosted checkout in an app you distribute yourself."
-        path="/docs/windows-setup"
+        path="/docs/setup/platform/windows"
         keywords="Windows in-app purchase, Microsoft Store in-app purchase, Windows.Services.Store, StoreContext, Rust, Tauri, MSIX, add-on, consumable fulfillment, Partner Center, 0x803F6107, direct download, hosted checkout"
       />
       <h1>Windows Setup Guide</h1>
@@ -472,15 +474,20 @@ export default function WindowsSetup() {
         <p>
           An app you distribute yourself uses the same client and checkout
           server as a web page. Follow{' '}
-          <Link to="/docs/web-setup">Web Setup</Link>:
+          <Link to="/docs/setup/platform/web">Web Setup</Link>:
         </p>
         <ol>
           <li>
-            <Link to="/docs/web-setup#server">Run the checkout server</Link>.
+            <Link to="/docs/setup/platform/web#server">
+              Run the checkout server
+            </Link>
+            .
           </li>
           <li>
-            <Link to="/docs/web-setup#desktop">Buy from a desktop app</Link>:
-            the app opens checkout in the system browser and waits for the
+            <Link to="/docs/setup/platform/web#desktop">
+              Buy from a desktop app
+            </Link>
+            : the app opens checkout in the system browser and waits for the
             return on a loopback address.
           </li>
         </ol>
@@ -661,7 +668,7 @@ export default function WindowsSetup() {
         </p>
         <p>
           With IAPKit, the last step is the same{' '}
-          <Link to="/docs/web-setup#verify-with-iapkit">
+          <Link to="/docs/setup/platform/web#verify-with-iapkit">
             <code>verifyPurchaseWithProvider</code>
           </Link>{' '}
           call that verifies a hosted-checkout purchase, with a{' '}
@@ -722,8 +729,8 @@ export default function WindowsSetup() {
         <p>
           The Stripe and Paddle sandbox runs of the example app are listed with
           the rest of hosted checkout under{' '}
-          <Link to="/docs/web-setup#status">Web Setup</Link>. To try either
-          route, see{' '}
+          <Link to="/docs/setup/platform/web#status">Web Setup</Link>. To try
+          either route, see{' '}
           <Link to="/docs/guides/testing#web-desktop-testing">
             Testing web and desktop
           </Link>

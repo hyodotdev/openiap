@@ -616,7 +616,7 @@ export default function HostedCheckoutReference() {
       <p>
         Look up the options, calls, and codes of{' '}
         <code>@hyodotdev/openiap-web</code> here. To build a purchase step by
-        step, start with <Link to="/docs/web-setup">Web Setup</Link>.
+        step, start with <Link to="/docs/setup/platform/web">Web Setup</Link>.
       </p>
       <Callout kind="important" title="Alpha">
         The package is an alpha, versioned <code>0.0.x</code>, and anything on
@@ -741,7 +741,7 @@ export default function HostedCheckoutReference() {
           <code>sandboxRenewal: true</code>, which turns on{' '}
           <code>renewNow()</code>. <code>PaddleCheckoutProvider</code> needs{' '}
           <code>checkoutUrl</code>, the address of{' '}
-          <Link to="/docs/web-setup#paddle">its checkout page</Link>.
+          <Link to="/docs/setup/platform/web#paddle">its checkout page</Link>.
         </p>
 
         <AnchorLink id="webhook-events" level="h3">

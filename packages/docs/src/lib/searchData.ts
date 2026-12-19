@@ -691,7 +691,7 @@ export const apiData: ApiItem[] = [
     category: 'Setup Guide',
     description:
       'Experimental: sell on the web with hosted checkout (Stripe, Paddle): the checkout server, the client, subscriptions, and verification',
-    path: '/docs/web-setup',
+    path: '/docs/setup/platform/web',
   },
   {
     id: 'windows-setup',
@@ -699,7 +699,7 @@ export const apiData: ApiItem[] = [
     category: 'Setup Guide',
     description:
       'Experimental: sell add-ons in a Windows app from the Microsoft Store (Partner Center setup, purchases, fulfillment, errors), or through hosted checkout in an app you distribute yourself',
-    path: '/docs/windows-setup',
+    path: '/docs/setup/platform/windows',
   },
   {
     id: 'linux-setup',
@@ -707,7 +707,7 @@ export const apiData: ApiItem[] = [
     category: 'Setup Guide',
     description:
       'Experimental: sell in a Linux desktop app through hosted checkout (Stripe, Paddle) opened in the default browser',
-    path: '/docs/linux-setup',
+    path: '/docs/setup/platform/linux',
   },
   {
     id: 'hosted-checkout-reference-page',
@@ -1402,11 +1402,27 @@ export const apiData: ApiItem[] = [
     path: '/docs/getting-started',
   },
   {
+    id: 'setup-guide',
+    title: 'Setup Guide',
+    category: 'Setup Guide',
+    description:
+      'Find which setup guide your app needs: framework, platform, or store',
+    path: '/docs/setup',
+  },
+  {
+    id: 'platform-setup',
+    title: 'Platform Setup',
+    category: 'Setup Guide',
+    description:
+      'One guide per platform and its default store: iOS, Android, Web, Windows, and Linux',
+    path: '/docs/setup/platform',
+  },
+  {
     id: 'framework-setup',
     title: 'Framework Setup',
     category: 'Setup Guide',
     description: 'Choose a framework SDK and follow its install guide',
-    path: '/docs/setup',
+    path: '/docs/setup/framework',
   },
   ...LIBRARIES.map((library) => ({
     id: `setup-${library.name}`,
@@ -1421,7 +1437,7 @@ export const apiData: ApiItem[] = [
     category: 'Setup Guide',
     description:
       'Xcode configuration, App Store Connect, StoreKit 2, and sandbox testing',
-    path: '/docs/ios-setup',
+    path: '/docs/setup/platform/ios',
   },
   {
     id: 'android-setup',
@@ -1429,7 +1445,7 @@ export const apiData: ApiItem[] = [
     category: 'Setup Guide',
     description:
       'Google Play Console, Play Billing Library, products, and license testers',
-    path: '/docs/android-setup',
+    path: '/docs/setup/platform/android',
   },
   {
     id: 'examples-page',

@@ -230,7 +230,7 @@ yourself and keep explanations brief. Do not ask them to read API tables.
 
 Start with the app's existing framework. Use https://openiap.dev/languages for
 the supported SDKs, install commands, platforms, and source repositories, then
-follow that framework's guide at https://openiap.dev/docs/setup. Use its actual
+follow that framework's guide at https://openiap.dev/docs/setup/framework. Use its actual
 types and lifecycle patterns; do not copy another language's API spelling.
 
 The mobile SDK handles the store purchase. The Commerce Protocol package
@@ -257,9 +257,9 @@ store, and payloads must never contain secrets. Follow
 https://kit.openiap.dev/docs/products for cache, locale and schema handling.
 
 For web, Windows or Linux sales through hosted checkout (Stripe, Paddle) or the
-Microsoft Store, read https://openiap.dev/docs/web-setup (the checkout server and
-client), https://openiap.dev/docs/windows-setup (the Microsoft Store Rust crate, or
-direct download) and https://openiap.dev/docs/linux-setup, with the client and server
+Microsoft Store, read https://openiap.dev/docs/setup/platform/web (the checkout server and
+client), https://openiap.dev/docs/setup/platform/windows (the Microsoft Store Rust crate, or
+direct download) and https://openiap.dev/docs/setup/platform/linux, with the client and server
 reference at https://openiap.dev/docs/guides/hosted-checkout-reference. These routes are
 experimental. Stripe and Paddle run in test mode and reject live keys. For the Microsoft
 Store, paid add-ons and automatic subscription renewal or lapse are unverified. State

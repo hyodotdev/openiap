@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
-import AnchorLink from '../../components/AnchorLink';
-import Callout from '../../components/Callout';
-import SEO from '../../components/SEO';
-import { useScrollToHash } from '../../hooks/useScrollToHash';
+import AnchorLink from '../../../../components/AnchorLink';
+import Callout from '../../../../components/Callout';
+import SEO from '../../../../components/SEO';
+import { useScrollToHash } from '../../../../hooks/useScrollToHash';
 
 const REPO = 'https://github.com/hyodotdev/openiap/tree/main/packages';
 
@@ -13,7 +13,7 @@ export default function LinuxSetup() {
       <SEO
         title="Linux Setup"
         description="Experimental: sell consumables, non-consumables, and subscriptions in a Linux desktop app through OpenIAP hosted checkout (Stripe, Paddle), opened in the default browser."
-        path="/docs/linux-setup"
+        path="/docs/setup/platform/linux"
         keywords="Linux in-app purchase, Linux desktop app payments, hosted checkout, Stripe, Paddle, Tauri, WebKitGTK, xdg-open, loopback return"
       />
       <h1>Linux Setup Guide</h1>
@@ -25,8 +25,9 @@ export default function LinuxSetup() {
       </p>
       <Callout kind="important" title="Experimental">
         Linux support is experimental, and <code>@hyodotdev/openiap-web</code>{' '}
-        is an alpha. <Link to="/docs/web-setup#install">Web Setup</Link> shows
-        how to install it.
+        is an alpha.{' '}
+        <Link to="/docs/setup/platform/web#install">Web Setup</Link> shows how
+        to install it.
       </Callout>
 
       <section>
@@ -35,16 +36,24 @@ export default function LinuxSetup() {
         </AnchorLink>
         <ol>
           <li>
-            <Link to="/docs/web-setup#server">Run the checkout server</Link>.
+            <Link to="/docs/setup/platform/web#server">
+              Run the checkout server
+            </Link>
+            .
           </li>
           <li>
-            <Link to="/docs/web-setup#desktop">Buy from a desktop app</Link>:
-            the app opens checkout in the default browser and waits for the
+            <Link to="/docs/setup/platform/web#desktop">
+              Buy from a desktop app
+            </Link>
+            : the app opens checkout in the default browser and waits for the
             return on a loopback address.
           </li>
           <li>
-            <Link to="/docs/web-setup#subscriptions">Subscriptions</Link> and{' '}
-            <Link to="/docs/web-setup#verify-with-iapkit">
+            <Link to="/docs/setup/platform/web#subscriptions">
+              Subscriptions
+            </Link>{' '}
+            and{' '}
+            <Link to="/docs/setup/platform/web#verify-with-iapkit">
               verification with IAPKit
             </Link>{' '}
             work as they do on the web.
@@ -77,7 +86,8 @@ export default function LinuxSetup() {
           the desktop-direct channel, issues a loopback return URL, opens a
           Stripe checkout URL in the system browser, and refuses other URLs. Its
           Stripe and Paddle sandbox runs are listed with the rest of hosted
-          checkout under <Link to="/docs/web-setup#status">Web Setup</Link>.
+          checkout under{' '}
+          <Link to="/docs/setup/platform/web#status">Web Setup</Link>.
         </p>
       </section>
     </div>

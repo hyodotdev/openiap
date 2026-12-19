@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
-import Callout from '../../../components/Callout';
-import CodeBlock from '../../../components/CodeBlock';
-import SEO from '../../../components/SEO';
-import { ANDROID_SDK, GOOGLE_PLAY_BILLING } from '../../../lib/versioning';
+import Callout from '../../../../components/Callout';
+import CodeBlock from '../../../../components/CodeBlock';
+import SEO from '../../../../components/SEO';
+import { ANDROID_SDK, GOOGLE_PLAY_BILLING } from '../../../../lib/versioning';
 
 function ReactNativeSetup() {
   return (
@@ -10,7 +10,7 @@ function ReactNativeSetup() {
       <SEO
         title="React Native Setup"
         description="Install and configure react-native-iap for in-app purchases in React Native apps with StoreKit 2 and Google Play Billing."
-        path="/docs/setup/react-native"
+        path="/docs/setup/framework/react-native"
         keywords="react-native-iap, React Native IAP, in-app purchase, StoreKit 2, Google Play Billing, useIAP"
       />
       <h1>React Native Setup</h1>
@@ -30,16 +30,17 @@ function ReactNativeSetup() {
         Modules), <strong>iOS 15.0+</strong> (StoreKit 2), and{' '}
         <strong>Android minSdkVersion {ANDROID_SDK.minSdk}+</strong> with{' '}
         <strong>compileSdkVersion {ANDROID_SDK.compileSdk}+</strong>. Expo
-        support ended in v15.0.0 — use <a href="/docs/setup/expo">expo-iap</a>{' '}
-        in a native development build instead; it provides the same API on Expo
-        Modules. Neither library runs in Expo Go. If initialized there,
-        react-native-iap reports this requirement before loading Nitro.
+        support ended in v15.0.0 — use{' '}
+        <a href="/docs/setup/framework/expo">expo-iap</a> in a native
+        development build instead; it provides the same API on Expo Modules.
+        Neither library runs in Expo Go. If initialized there, react-native-iap
+        reports this requirement before loading Nitro.
       </p>
 
       <Callout kind="important" title="Before you start">
         Complete the store configuration before integrating with your framework:{' '}
-        <a href="/docs/ios-setup">iOS Setup</a> |{' '}
-        <a href="/docs/android-setup">Android Setup</a>
+        <a href="/docs/setup/platform/ios">iOS Setup</a> |{' '}
+        <a href="/docs/setup/platform/android">Android Setup</a>
       </Callout>
 
       <p>
@@ -134,7 +135,7 @@ npm install react-native-iap react-native-nitro-modules`}
             When linking with the iOS 27 SDK, migrate older React Native host
             templates from an AppDelegate-owned <code>UIWindow</code> to a{' '}
             <code>UIWindowSceneDelegate</code>. See the{' '}
-            <Link to="/docs/ios-setup#xcode-27-scene-lifecycle">
+            <Link to="/docs/setup/platform/ios#xcode-27-scene-lifecycle">
               Xcode 27 UIScene checklist
             </Link>
             .

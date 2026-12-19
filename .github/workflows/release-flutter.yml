@@ -569,7 +569,7 @@ jobs:
 
           ### Documentation
 
-          - [Setup guide — Flutter](https://openiap.dev/docs/setup/flutter)
+          - [Setup guide — Flutter](https://openiap.dev/docs/setup/framework/flutter)
           - [API reference](https://openiap.dev/docs/apis)
           - [Release notes](https://openiap.dev/docs/updates/releases#flutter-iap-$VERSION)
 

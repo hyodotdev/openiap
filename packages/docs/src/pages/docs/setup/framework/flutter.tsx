@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
-import Callout from '../../../components/Callout';
-import CodeBlock from '../../../components/CodeBlock';
-import SEO from '../../../components/SEO';
-import { ANDROID_SDK, FLUTTER_PACKAGE } from '../../../lib/versioning';
+import Callout from '../../../../components/Callout';
+import CodeBlock from '../../../../components/CodeBlock';
+import SEO from '../../../../components/SEO';
+import { ANDROID_SDK, FLUTTER_PACKAGE } from '../../../../lib/versioning';
 
 function FlutterSetup() {
   return (
@@ -10,7 +10,7 @@ function FlutterSetup() {
       <SEO
         title="Flutter Setup"
         description="Install and configure flutter_inapp_purchase for in-app purchases in Flutter apps."
-        path="/docs/setup/flutter"
+        path="/docs/setup/framework/flutter"
         keywords="flutter_inapp_purchase, Flutter IAP, in-app purchase, pub.dev"
       />
       <h1>Flutter Setup</h1>
@@ -21,8 +21,8 @@ function FlutterSetup() {
 
       <Callout kind="important" title="Before you start">
         Complete the store configuration before integrating with your framework:{' '}
-        <a href="/docs/ios-setup">iOS Setup</a> |{' '}
-        <a href="/docs/android-setup">Android Setup</a>
+        <a href="/docs/setup/platform/ios">iOS Setup</a> |{' '}
+        <a href="/docs/setup/platform/android">Android Setup</a>
       </Callout>
 
       <p>
@@ -53,8 +53,8 @@ function FlutterSetup() {
           </li>
           <li>
             Products configured in the store consoles — see{' '}
-            <a href="/docs/ios-setup">iOS Setup</a> and{' '}
-            <a href="/docs/android-setup">Android Setup</a>
+            <a href="/docs/setup/platform/ios">iOS Setup</a> and{' '}
+            <a href="/docs/setup/platform/android">Android Setup</a>
           </li>
           <li>
             A real device for purchase testing — simulators and emulators cannot
@@ -141,7 +141,7 @@ function FlutterSetup() {
             When linking with the iOS 27 SDK, regenerate or migrate an older
             Runner so its <code>UIApplicationSceneManifest</code> selects{' '}
             <code>FlutterSceneDelegate</code>. See the{' '}
-            <Link to="/docs/ios-setup#xcode-27-scene-lifecycle">
+            <Link to="/docs/setup/platform/ios#xcode-27-scene-lifecycle">
               Xcode 27 UIScene checklist
             </Link>
             .

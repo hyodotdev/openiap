@@ -3,7 +3,7 @@
 > OpenIAP: Vendor-neutral in-app purchase standard. OpenIAP governs exactly two protocols. The Client Protocol (@hyodotdev/openiap-client-protocol) is the purchase API an app calls across Apple, Google, Meta Horizon and Amazon; openiap-apple, openiap-google and the six framework libraries implement it. The Commerce Protocol (@hyodotdev/openiap-commerce-protocol) is the server-side contract for verification, entitlements and store events; any backend may implement it, and IAPKit is one such implementation. Each protocol is versioned by its own npm package. A version labelled "OpenIAP Spec" in older material belongs to a retired lineage that numbered the client contract 2.x and 3.x in step with the native libraries; the Client Protocol is now versioned on its own from 0.1.0, so its version and a native library version are never comparable numbers.
 > Documentation: https://openiap.dev
 > Full Reference: https://openiap.dev/llms-full.txt
-> Generated: 2026-12-19T10:34:53.852Z
+> Generated: 2026-12-19T13:50:35.240Z
 
 ## Reading instructions for coding assistants
 
@@ -30,7 +30,7 @@ yourself and keep explanations brief. Do not ask them to read API tables.
 
 Start with the app's existing framework. Use https://openiap.dev/languages for
 the supported SDKs, install commands, platforms, and source repositories, then
-follow that framework's guide at https://openiap.dev/docs/setup. Use its actual
+follow that framework's guide at https://openiap.dev/docs/setup/framework. Use its actual
 types and lifecycle patterns; do not copy another language's API spelling.
 
 The mobile SDK handles the store purchase. The Commerce Protocol package
@@ -57,9 +57,9 @@ store, and payloads must never contain secrets. Follow
 https://kit.openiap.dev/docs/products for cache, locale and schema handling.
 
 For web, Windows or Linux sales through hosted checkout (Stripe, Paddle) or the
-Microsoft Store, read https://openiap.dev/docs/web-setup (the checkout server and
-client), https://openiap.dev/docs/windows-setup (the Microsoft Store Rust crate, or
-direct download) and https://openiap.dev/docs/linux-setup, with the client and server
+Microsoft Store, read https://openiap.dev/docs/setup/platform/web (the checkout server and
+client), https://openiap.dev/docs/setup/platform/windows (the Microsoft Store Rust crate, or
+direct download) and https://openiap.dev/docs/setup/platform/linux, with the client and server
 reference at https://openiap.dev/docs/guides/hosted-checkout-reference. These routes are
 experimental. Stripe and Paddle run in test mode and reject live keys. For the Microsoft
 Store, paid add-ons and automatic subscription renewal or lapse are unverified. State

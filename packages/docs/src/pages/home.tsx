@@ -61,8 +61,8 @@ const IAPKIT_FEATURES: IapKitFeature[] = [
 ];
 
 const STORE_MATRIX = [
-  { name: 'StoreKit 2', to: '/docs/ios-setup' },
-  { name: 'Play Billing', to: '/docs/android-setup' },
+  { name: 'StoreKit 2', to: '/docs/setup/platform/ios' },
+  { name: 'Play Billing', to: '/docs/setup/platform/android' },
   { name: 'Amazon', to: '/docs/setup/store/amazon' },
   { name: 'Horizon', to: '/docs/setup/store/horizon' },
   { name: 'Vega OS', to: '/docs/setup/store/amazon#vega-os' },

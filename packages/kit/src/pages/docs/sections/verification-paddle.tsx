@@ -29,7 +29,7 @@ export default function VerificationPaddlePage() {
         <li>
           A server that creates the transaction. The{" "}
           <a
-            href="https://openiap.dev/docs/web-setup"
+            href="https://openiap.dev/docs/setup/platform/web"
             className="text-primary underline"
           >
             web setup guide

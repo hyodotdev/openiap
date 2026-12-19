@@ -218,8 +218,9 @@ Ask me to choose any missing store, product, or backend. Show the working flow a
         </AnchorLink>
         <p>
           You choose the store, product, and what it unlocks. AI follows your{' '}
-          <Link to="/docs/setup">framework’s setup guide</Link> and implements
-          the flow. Review the running app and test purchases before shipping.
+          <Link to="/docs/setup/framework">framework’s setup guide</Link> and
+          implements the flow. Review the running app and test purchases before
+          shipping.
         </p>
         <details>
           <summary>Before shipping: sandbox checks</summary>

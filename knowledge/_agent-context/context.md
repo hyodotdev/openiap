@@ -1,7 +1,7 @@
 # OpenIAP Project Context
 
 > **Auto-generated shared context for AI assistants**
-> Last updated: 2026-12-19T13:24:13.549Z
+> Last updated: 2026-12-19T13:50:35.157Z
 >
 > Canonical file: `knowledge/_agent-context/context.md`
 
@@ -2247,6 +2247,8 @@ Use `MenuDropdown` for collapsible parent-child navigation:
 
 - **Never use hash anchors (`#section`)** for sub-section navigation in the sidebar — always use separate routes/pages
 - Parent page (`index.tsx`) should contain the overview; sub-pages contain detailed content
+- Every dropdown head links to its parent page with `titleTo`, and its items sit one path segment below it: the Setup Guide uses `/docs/setup/{platform,framework,store}/<name>`, and `/docs/setup` says which group an app needs
+- A page that moves from a published URL gets a permanent redirect in `packages/docs/vercel.json`; no client route or in-app link keeps the old path
 - Import paths from sub-directories use `../../../../components/` (one level deeper)
 - Update all internal `<Link to="...">` references when moving files
 

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
-import Callout from '../../../components/Callout';
-import CodeBlock from '../../../components/CodeBlock';
-import SEO from '../../../components/SEO';
+import Callout from '../../../../components/Callout';
+import CodeBlock from '../../../../components/CodeBlock';
+import SEO from '../../../../components/SEO';
 
 function GodotSetup() {
   return (
@@ -9,7 +9,7 @@ function GodotSetup() {
       <SEO
         title="Godot Setup"
         description="Install and configure godot-iap for in-app purchases in Godot 4.x games."
-        path="/docs/setup/godot"
+        path="/docs/setup/framework/godot"
         keywords="godot-iap, Godot IAP, in-app purchase, Godot 4, GDScript"
       />
       <h1>Godot Setup</h1>
@@ -21,8 +21,8 @@ function GodotSetup() {
 
       <Callout kind="important" title="Before you start">
         Complete the store configuration before integrating with your framework:{' '}
-        <a href="/docs/ios-setup">iOS Setup</a> |{' '}
-        <a href="/docs/android-setup">Android Setup</a>
+        <a href="/docs/setup/platform/ios">iOS Setup</a> |{' '}
+        <a href="/docs/setup/platform/android">Android Setup</a>
       </Callout>
 
       <p>

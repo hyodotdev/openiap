@@ -4,129 +4,124 @@ import SEO from '../../../components/SEO';
 import { useScrollToHash } from '../../../hooks/useScrollToHash';
 import { LIBRARIES } from '../../../lib/images';
 
-interface FrameworkRow {
-  to: string;
-  name: string;
-  language: string;
-  description: string;
-}
+const FRAMEWORK_NAMES = LIBRARIES.map((library) => library.frameworkName).join(
+  ', '
+);
 
-const FRAMEWORKS: FrameworkRow[] = LIBRARIES.map((library) => ({
-  to: library.setupPath,
-  name: library.frameworkName,
-  language: library.language,
-  description: library.setupDescription,
-}));
-
-function SetupIndex() {
+function SetupGuide() {
   useScrollToHash();
 
   return (
     <div className="doc-page">
       <SEO
-        title="Framework Setup"
-        description="Choose an OpenIAP-powered framework — Expo, React Native, Flutter, Kotlin Multiplatform, .NET MAUI, or Godot — and follow the install guide."
+        title="Setup Guide"
+        description="Find the OpenIAP setup guide your app needs: the framework guide for a cross-platform app, the platform guide for a website, Windows app, or Linux app, and store setup only for a store that is not the platform's default."
         path="/docs/setup"
-        keywords="OpenIAP, Framework Setup, expo-iap, react-native-iap, flutter_inapp_purchase, kmp-iap, maui-iap, godot-iap"
+        keywords="OpenIAP setup, in-app purchase setup, Platform Setup, Framework Setup, Store Setup"
       />
-      <h1>Framework Setup</h1>
+      <h1>Setup Guide</h1>
       <p>
-        Choose your app’s framework for install commands and working code. To
-        have an assistant handle setup,{' '}
-        <Link to="/docs/guides/ai-assistants">build with AI</Link>.
+        Setup has three groups, and no app follows all of them. Find your app in
+        the table and follow only the guides its row names.
       </p>
 
       <section>
-        <AnchorLink id="frameworks" level="h2">
-          Supported Frameworks
+        <AnchorLink id="where-to-start" level="h2">
+          Where to Start
         </AnchorLink>
         <table className="doc-table">
           <thead>
             <tr>
-              <th>Framework</th>
-              <th>Language</th>
-              <th>Description</th>
+              <th>Your app</th>
+              <th>Follow</th>
             </tr>
           </thead>
           <tbody>
-            {FRAMEWORKS.map((row) => (
-              <tr key={row.to}>
-                <td>
-                  <Link to={row.to}>
-                    <strong>{row.name}</strong>
-                  </Link>
-                </td>
-                <td>
-                  <code>{row.language}</code>
-                </td>
-                <td>{row.description}</td>
-              </tr>
-            ))}
+            <tr>
+              <td>Built with a cross-platform framework: {FRAMEWORK_NAMES}</td>
+              <td>
+                <Link to="/docs/setup/framework">Framework Setup</Link> only.
+                Your framework’s guide covers install and code for every
+                platform it targets, and links the App Store Connect and Play
+                Console steps in the iOS and Android platform guides when it
+                reaches them.
+              </td>
+            </tr>
+            <tr>
+              <td>A website, a Windows app, or a Linux app</td>
+              <td>
+                <Link to="/docs/setup/platform">Platform Setup</Link> only. No
+                framework SDK covers these platforms yet, so the{' '}
+                <Link to="/docs/setup/platform/web">Web</Link>,{' '}
+                <Link to="/docs/setup/platform/windows">Windows</Link>, and{' '}
+                <Link to="/docs/setup/platform/linux">Linux</Link> guides are
+                complete on their own.
+              </td>
+            </tr>
+            <tr>
+              <td>
+                Sold through a store that is not the platform’s default, such as
+                the Amazon Appstore on Fire OS or the Meta Horizon Store on a
+                Quest
+              </td>
+              <td>
+                The guide from the rows above, then{' '}
+                <Link to="/docs/setup/store">Store Setup</Link> for that store.
+              </td>
+            </tr>
           </tbody>
         </table>
-        <p>
-          Selling on the web, or in a Windows or Linux app? None of these SDKs
-          covers that yet. Follow the experimental{' '}
-          <Link to="/docs/web-setup">Web</Link>,{' '}
-          <Link to="/docs/windows-setup">Windows</Link>, or{' '}
-          <Link to="/docs/linux-setup">Linux</Link> setup guide.
-        </p>
       </section>
 
       <section>
-        <AnchorLink id="before-you-start" level="h2">
-          Before You Start
+        <AnchorLink id="groups" level="h2">
+          What Each Group Covers
         </AnchorLink>
-        <p>Complete your store’s setup before testing purchases:</p>
         <ul>
           <li>
-            <Link to="/docs/ios-setup">iOS Setup</Link> — App Store Connect
-            agreement, capabilities, sandbox testers
+            <Link to="/docs/setup/platform">Platform Setup</Link> — what one
+            platform and its default store need: the store console, the project
+            configuration, and test purchases.
           </li>
           <li>
-            <Link to="/docs/android-setup">Android Setup</Link> — Play Console
-            account, license testers, test track
+            <Link to="/docs/setup/framework">Framework Setup</Link> — install
+            commands and working code for one SDK.
           </li>
           <li>
-            <Link to="/docs/setup/store">Store Setup</Link> — Horizon OS, Fire
-            OS, Vega OS, and alternative marketplace targets
+            <Link to="/docs/setup/store">Store Setup</Link> — the extra build
+            configuration for a store other than the platform’s default. An app
+            that sells only through its platform’s default store, such as the
+            App Store on iOS or Google Play on Android, skips it.
           </li>
         </ul>
       </section>
 
-      <details>
-        <summary>API and implementation references</summary>
-        <AnchorLink id="cross-cutting" level="h2">
-          Shared references
+      <section>
+        <AnchorLink id="examples" level="h2">
+          Examples
         </AnchorLink>
         <ul>
           <li>
-            <Link to="/docs/apis">API Reference</Link> — every function,
-            organized by symbol
+            An Expo app on the App Store and Google Play:{' '}
+            <Link to="/docs/setup/framework/expo">Expo Setup</Link>.
           </li>
           <li>
-            <Link to="/docs/types">Type Definitions</Link> — every type with
-            field tables and cross-links
+            A Flutter app that also ships to Fire tablets:{' '}
+            <Link to="/docs/setup/framework/flutter">Flutter Setup</Link>, then{' '}
+            <Link to="/docs/setup/store/amazon">Amazon</Link> in Store Setup.
           </li>
           <li>
-            <Link to="/docs/events">Events & Listeners</Link> — purchase / error
-            / promoted-product event patterns
+            A website with hosted checkout:{' '}
+            <Link to="/docs/setup/platform/web">Web Setup</Link>.
           </li>
           <li>
-            <Link to="/docs/features/validation">Validation</Link> — server
-            verification, IAPKit integration
-          </li>
-          <li>
-            <Link to="/docs/errors">Error Handling</Link> — unified{' '}
-            <Link to="/docs/errors#error-structure">
-              <code>PurchaseError</code>
-            </Link>{' '}
-            shape and error codes
+            A Windows app in the Microsoft Store:{' '}
+            <Link to="/docs/setup/platform/windows">Windows Setup</Link>.
           </li>
         </ul>
-      </details>
+      </section>
     </div>
   );
 }
 
-export default SetupIndex;
+export default SetupGuide;

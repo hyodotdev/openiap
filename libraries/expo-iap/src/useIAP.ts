@@ -221,7 +221,7 @@ const invalidateReads = (order: ReadOrder): void => {
 /**
  * React Hook for managing In-App Purchases. Mounted hooks share one store
  * connection, which ends when the last of them unmounts.
- * See documentation at https://openiap.dev/docs/setup/expo#useIAP-hook
+ * See documentation at https://openiap.dev/docs/setup/framework/expo#useIAP-hook
  */
 export function useIAP(options?: UseIAPOptions): UseIap {
   const [connected, setConnected] = useState<boolean>(false);

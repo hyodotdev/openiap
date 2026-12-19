@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
-import Callout from '../../../components/Callout';
-import CodeBlock from '../../../components/CodeBlock';
-import SEO from '../../../components/SEO';
-import { MAUI_PACKAGE } from '../../../lib/versioning';
+import Callout from '../../../../components/Callout';
+import CodeBlock from '../../../../components/CodeBlock';
+import SEO from '../../../../components/SEO';
+import { MAUI_PACKAGE } from '../../../../lib/versioning';
 
 function MauiSetup() {
   return (
@@ -10,7 +10,7 @@ function MauiSetup() {
       <SEO
         title=".NET MAUI Setup"
         description="Install and configure maui-iap for in-app purchases in .NET MAUI / C# 12 projects."
-        path="/docs/setup/maui"
+        path="/docs/setup/framework/maui"
         keywords="maui-iap, .NET MAUI, C#, dotnet, in-app purchase, NuGet, OpenIap.Maui"
       />
       <h1>.NET MAUI Setup</h1>
@@ -28,8 +28,9 @@ function MauiSetup() {
           product IDs.
         </p>
         <p>
-          Platform setup guides: <a href="/docs/ios-setup">iOS Setup</a> |{' '}
-          <a href="/docs/android-setup">Android Setup</a>
+          Platform setup guides:{' '}
+          <a href="/docs/setup/platform/ios">iOS Setup</a> |{' '}
+          <a href="/docs/setup/platform/android">Android Setup</a>
         </p>
       </Callout>
 
@@ -259,7 +260,7 @@ function MauiSetup() {
             iOS 27 terminates an app built with that SDK unless it adopts the
             UIScene lifecycle, before OpenIAP or StoreKit can run. Apple states
             the same requirement for Mac Catalyst 27. See the{' '}
-            <Link to="/docs/ios-setup#xcode-27-scene-lifecycle">
+            <Link to="/docs/setup/platform/ios#xcode-27-scene-lifecycle">
               Xcode 27 UIScene checklist
             </Link>
             . MAUI supplies the delegate, but the linker keeps it only when a

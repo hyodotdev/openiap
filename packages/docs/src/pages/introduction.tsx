@@ -124,13 +124,13 @@ const STORE_TARGETS = [
     store: 'Apple',
     api: 'StoreKit 2',
     targets: 'iOS 15+ · macOS 12+ · visionOS 1+',
-    to: '/docs/ios-setup',
+    to: '/docs/setup/platform/ios',
   },
   {
     store: 'Google Play',
     api: 'Billing 9.1',
     targets: 'Android API 21+',
-    to: '/docs/android-setup',
+    to: '/docs/setup/platform/android',
   },
   {
     store: 'Meta Horizon',

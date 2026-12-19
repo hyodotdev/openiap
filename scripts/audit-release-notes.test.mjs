@@ -82,7 +82,7 @@ test("tests, examples, docs, and manifests need no release card", () => {
       "packages/google/Example/build.gradle.kts",
       "libraries/flutter_inapp_purchase/pubspec.yaml",
       "libraries/react-native-iap/package.json",
-      "packages/docs/src/pages/docs/setup/expo.tsx",
+      "packages/docs/src/pages/docs/setup/framework/expo.tsx",
       "libraries/kmp-iap/library/src/androidUnitTest/kotlin/io/github/hyochan/kmpiap/PlatformStoreTest.kt",
       "specs/client/codegen/plugins/gdscript.ts",
       "specs/client/src/generated-gdscript.test.ts",
@@ -116,7 +116,7 @@ test("the audit reads only the branch's own changes after the base moved on", ()
     git("init", "-q", "-b", "main");
     commit("README.md", "start");
     git("checkout", "-q", "-b", "feature");
-    commit("packages/docs/src/pages/docs/setup/expo.tsx", "docs only");
+    commit("packages/docs/src/pages/docs/setup/framework/expo.tsx", "docs only");
     git("checkout", "-q", "main");
     commit("packages/cli/src/init.mjs", "a source change on main");
     git("checkout", "-q", "feature");
@@ -709,7 +709,7 @@ test("Godot documents the SDK-dependent behavior shipped in its Apple frameworks
   assert.match(card, /to="\/docs\/types\/ios\/subscription-status-ios"/);
 
   const setup = fs.readFileSync(
-    path.join(repoRoot, "packages/docs/src/pages/docs/setup/godot.tsx"),
+    path.join(repoRoot, "packages/docs/src/pages/docs/setup/framework/godot.tsx"),
     "utf8",
   );
   const toolchainStart = setup.indexOf('<h3 id="xcode-version"');

@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import AnchorLink from '../../components/AnchorLink';
-import Callout from '../../components/Callout';
-import CodeBlock from '../../components/CodeBlock';
-import DataTable, { type DataTableColumn } from '../../components/DataTable';
-import SEO from '../../components/SEO';
-import { useScrollToHash } from '../../hooks/useScrollToHash';
+import AnchorLink from '../../../../components/AnchorLink';
+import Callout from '../../../../components/Callout';
+import CodeBlock from '../../../../components/CodeBlock';
+import DataTable, {
+  type DataTableColumn,
+} from '../../../../components/DataTable';
+import SEO from '../../../../components/SEO';
+import { useScrollToHash } from '../../../../hooks/useScrollToHash';
 
 const REPO = 'https://github.com/hyodotdev/openiap/tree/main/packages';
 
@@ -24,12 +26,12 @@ const CHANNELS: Channel[] = [
   {
     channel: 'Windows app you distribute yourself',
     ui: 'System browser, which returns to a loopback address',
-    next: <Link to="/docs/windows-setup#direct">Windows Setup</Link>,
+    next: <Link to="/docs/setup/platform/windows#direct">Windows Setup</Link>,
   },
   {
     channel: 'Linux app',
     ui: 'System browser, which returns to a loopback address',
-    next: <Link to="/docs/linux-setup">Linux Setup</Link>,
+    next: <Link to="/docs/setup/platform/linux">Linux Setup</Link>,
   },
 ];
 
@@ -308,7 +310,7 @@ export default function WebSetup() {
       <SEO
         title="Web Setup"
         description="Experimental: sell consumables, non-consumables, and subscriptions on the web with OpenIAP hosted checkout (Stripe, Paddle). Windows and Linux apps you distribute yourself use the same checkout server."
-        path="/docs/web-setup"
+        path="/docs/setup/platform/web"
         keywords="OpenIAP web, hosted checkout, Stripe, Paddle, checkout server, web in-app purchase, desktop app payments, PurchaseWeb, ProductWeb"
       />
       <h1>Web Setup Guide</h1>
@@ -365,14 +367,15 @@ export default function WebSetup() {
           system: a Windows or Linux app sold directly uses the <code>web</code>{' '}
           platform with Stripe or Paddle. A Windows app installed from the
           Microsoft Store sells through the Store instead; see{' '}
-          <Link to="/docs/windows-setup">Windows Setup</Link>. None of the six
-          framework SDKs (React Native, Expo, Flutter, Godot, KMP, MAUI) serves
-          the web, Windows, or Linux target of its framework yet.
+          <Link to="/docs/setup/platform/windows">Windows Setup</Link>. None of
+          the six framework SDKs (React Native, Expo, Flutter, Godot, KMP, MAUI)
+          serves the web, Windows, or Linux target of its framework yet.
         </p>
         <p>
           iOS and Android apps keep using the store SDKs through the{' '}
-          <Link to="/docs/setup">framework setup guides</Link>. The types are
-          described on the <Link to="/docs/types/product">Product</Link>,{' '}
+          <Link to="/docs/setup/framework">framework setup guides</Link>. The
+          types are described on the{' '}
+          <Link to="/docs/types/product">Product</Link>,{' '}
           <Link to="/docs/types/subscription-product">
             Subscription product
           </Link>
@@ -585,9 +588,9 @@ export default function WebSetup() {
           </li>
         </ul>
         <p>
-          <Link to="/docs/windows-setup#direct">Windows Setup</Link> and{' '}
-          <Link to="/docs/linux-setup">Linux Setup</Link> add what is specific
-          to each system.
+          <Link to="/docs/setup/platform/windows#direct">Windows Setup</Link>{' '}
+          and <Link to="/docs/setup/platform/linux">Linux Setup</Link> add what
+          is specific to each system.
         </p>
       </section>
 
@@ -662,7 +665,7 @@ export default function WebSetup() {
           </Link>
           . A Microsoft Store purchase has no token and is verified with Store
           ID keys instead; see{' '}
-          <Link to="/docs/windows-setup#verify">Windows Setup</Link>.
+          <Link to="/docs/setup/platform/windows#verify">Windows Setup</Link>.
         </p>
         <p>
           The answer says that the purchase is real, not whose it is. Before you
@@ -701,9 +704,9 @@ export default function WebSetup() {
           rowKey={(row) => row.part}
         />
         <p>
-          <Link to="/docs/windows-setup#status">Windows Setup</Link> and{' '}
-          <Link to="/docs/linux-setup#status">Linux Setup</Link> say where each
-          example app was built and run.
+          <Link to="/docs/setup/platform/windows#status">Windows Setup</Link>{' '}
+          and <Link to="/docs/setup/platform/linux#status">Linux Setup</Link>{' '}
+          say where each example app was built and run.
         </p>
         <p>Not covered in this alpha:</p>
         <ul>

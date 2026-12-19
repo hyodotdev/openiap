@@ -25,7 +25,7 @@ describe("generated LLM references", () => {
   test("connects SDK selection to current implementation inputs and evidence", () => {
     for (const reference of [quickReference, fullReference]) {
       expect(reference).toContain("https://openiap.dev/languages");
-      expect(reference).toContain("https://openiap.dev/docs/setup");
+      expect(reference).toContain("https://openiap.dev/docs/setup/framework");
       expect(reference).toContain(
         "https://openiap.dev/commerce-example/build-brief.md",
       );

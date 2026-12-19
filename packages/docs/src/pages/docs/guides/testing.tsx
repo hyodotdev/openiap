@@ -376,11 +376,11 @@ function Testing() {
           Web and Desktop Testing
         </AnchorLink>
         <p>
-          <Link to="/docs/web-setup">Web</Link>,{' '}
-          <Link to="/docs/windows-setup">Windows</Link>, and{' '}
-          <Link to="/docs/linux-setup">Linux</Link> support is experimental.
-          Hosted checkout runs only in the Stripe or Paddle sandbox, so no real
-          card is charged.
+          <Link to="/docs/setup/platform/web">Web</Link>,{' '}
+          <Link to="/docs/setup/platform/windows">Windows</Link>, and{' '}
+          <Link to="/docs/setup/platform/linux">Linux</Link> support is
+          experimental. Hosted checkout runs only in the Stripe or Paddle
+          sandbox, so no real card is charged.
         </p>
 
         <AnchorLink id="stripe-sandbox" level="h3">
@@ -505,8 +505,10 @@ function Testing() {
           The Store has no sandbox. Publish the app with a hidden listing and
           free add-ons, install it once from the Store, and buy from its real
           purchase sheet. The{' '}
-          <Link to="/docs/windows-setup#partner-center">Windows Setup</Link> has
-          the steps and the common errors.
+          <Link to="/docs/setup/platform/windows#partner-center">
+            Windows Setup
+          </Link>{' '}
+          has the steps and the common errors.
         </p>
       </section>
 
@@ -866,10 +868,12 @@ function Testing() {
         <h4>OpenIAP</h4>
         <ul>
           <li>
-            <a href="/docs/ios-setup">iOS Store Configuration</a>
+            <a href="/docs/setup/platform/ios">iOS Store Configuration</a>
           </li>
           <li>
-            <a href="/docs/android-setup">Android Store Configuration</a>
+            <a href="/docs/setup/platform/android">
+              Android Store Configuration
+            </a>
           </li>
           <li>
             <a href="/docs/errors">Error Codes Reference</a>

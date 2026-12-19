@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom';
-import Callout from '../../../components/Callout';
-import CodeBlock from '../../../components/CodeBlock';
-import SEO from '../../../components/SEO';
+import Callout from '../../../../components/Callout';
+import CodeBlock from '../../../../components/CodeBlock';
+import SEO from '../../../../components/SEO';
 import {
   ANDROID_SDK,
   EXPO_PACKAGE,
   GOOGLE_PLAY_BILLING,
-} from '../../../lib/versioning';
+} from '../../../../lib/versioning';
 
 function ExpoSetup() {
   return (
@@ -14,7 +14,7 @@ function ExpoSetup() {
       <SEO
         title="Expo Setup"
         description="Install and configure expo-iap for in-app purchases in Expo apps."
-        path="/docs/setup/expo"
+        path="/docs/setup/framework/expo"
         keywords="expo-iap, Expo IAP, in-app purchase, Expo managed workflow"
       />
       <h1>Expo Setup</h1>
@@ -22,15 +22,15 @@ function ExpoSetup() {
         <code>expo-iap</code> provides in-app purchase support for Expo apps —
         both the managed workflow and bare apps that prefer the Expo Modules
         stack. For bare React Native we recommend{' '}
-        <Link to="/docs/setup/react-native">react-native-iap</Link> (same API);
-        see <a href="#rn-cli">React Native CLI Projects</a> for using expo-iap
-        in bare apps.
+        <Link to="/docs/setup/framework/react-native">react-native-iap</Link>{' '}
+        (same API); see <a href="#rn-cli">React Native CLI Projects</a> for
+        using expo-iap in bare apps.
       </p>
 
       <Callout kind="important" title="Before you start">
         Complete the store configuration before integrating with your framework:{' '}
-        <Link to="/docs/ios-setup">iOS Setup</Link> |{' '}
-        <Link to="/docs/android-setup">Android Setup</Link>
+        <Link to="/docs/setup/platform/ios">iOS Setup</Link> |{' '}
+        <Link to="/docs/setup/platform/android">Android Setup</Link>
       </Callout>
 
       <p>
@@ -243,7 +243,7 @@ export default {
         </p>
         <Callout kind="important" title="Building with Xcode 27?">
           The generated iOS project must use the UIScene lifecycle. Follow the{' '}
-          <Link to="/docs/ios-setup#xcode-27-scene-lifecycle">
+          <Link to="/docs/setup/platform/ios#xcode-27-scene-lifecycle">
             Xcode 27 UIScene checklist
           </Link>{' '}
           to migrate: your <code>Info.plist</code> needs a scene configuration,
@@ -546,7 +546,7 @@ function Store() {
           <li>Supports Expo managed workflow (no manual native code needed)</li>
           <li>
             Built on the Expo Modules architecture instead of{' '}
-            <Link to="/docs/setup/react-native#nitro-modules">
+            <Link to="/docs/setup/framework/react-native#nitro-modules">
               Nitro Modules
             </Link>
             , the C++/JSI binding layer react-native-iap uses

@@ -15,7 +15,7 @@ If you're shipping an app with expo-iap, we’d love to hear about it—please s
 
 ## 📚 Documentation
 
-**[📖 Visit our comprehensive documentation site →](https://openiap.dev/docs/setup/expo)**
+**[📖 Visit our comprehensive documentation site →](https://openiap.dev/docs/setup/framework/expo)**
 
 ## Using with AI Assistants
 
@@ -46,7 +46,7 @@ Both libraries will continue to be maintained in parallel going forward.
 npx expo install expo-iap
 ```
 
-For platform-specific configuration (Android Kotlin version, iOS deployment target, etc.), see the [Installation Guide](https://openiap.dev/docs/setup/expo#installation).
+For platform-specific configuration (Android Kotlin version, iOS deployment target, etc.), see the [Installation Guide](https://openiap.dev/docs/setup/framework/expo#installation).
 
 ## Contributing
 
@@ -58,7 +58,7 @@ We welcome contributions! Please see our [Contributing Guide](./CONTRIBUTING.md)
 - Code style and conventions
 - Submitting pull requests
 
-For detailed usage examples and error handling, see the [documentation](https://openiap.dev/docs/setup/expo).
+For detailed usage examples and error handling, see the [documentation](https://openiap.dev/docs/setup/framework/expo).
 
 > Sharing your thoughts—any feedback would be greatly appreciated!
 

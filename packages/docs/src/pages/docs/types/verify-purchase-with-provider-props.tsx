@@ -248,9 +248,13 @@ function VerifyPurchaseWithProviderProps() {
           <code>verifyPurchaseWithProvider</code> from{' '}
           <code>@hyodotdev/openiap-web</code>, or from your server with
           IAPKit&apos;s REST API.{' '}
-          <Link to="/docs/web-setup#verify-with-iapkit">Web Setup</Link> and{' '}
-          <Link to="/docs/windows-setup#verify">Windows Setup</Link> show each
-          payload. The IAPKit deployment needs the store&apos;s credentials.
+          <Link to="/docs/setup/platform/web#verify-with-iapkit">
+            Web Setup
+          </Link>{' '}
+          and{' '}
+          <Link to="/docs/setup/platform/windows#verify">Windows Setup</Link>{' '}
+          show each payload. The IAPKit deployment needs the store&apos;s
+          credentials.
         </Callout>
 
         <Callout kind="warning" title="Client-visible data only">

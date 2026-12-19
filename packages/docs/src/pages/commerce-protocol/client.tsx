@@ -99,8 +99,8 @@ const EVIDENCE_ROWS: EvidenceRow[] = [
     from: (
       <>
         Your catalog’s product id and Store ID, and the{' '}
-        <Link to="/docs/windows-setup#verify">Store ID keys</Link> the app makes
-        on the device
+        <Link to="/docs/setup/platform/windows#verify">Store ID keys</Link> the
+        app makes on the device
       </>
     ),
   },

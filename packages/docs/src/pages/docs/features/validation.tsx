@@ -801,10 +801,12 @@ if (
             Microsoft Store purchases with{' '}
             <code>verifyPurchaseWithProvider</code> from{' '}
             <code>@hyodotdev/openiap-web</code> or from your server:{' '}
-            <Link to="/docs/web-setup#verify-with-iapkit">Web Setup</Link> shows
-            the Stripe and Paddle payloads, and{' '}
-            <Link to="/docs/windows-setup#verify">Windows Setup</Link> the
-            Microsoft one and where the Store ID keys come from.
+            <Link to="/docs/setup/platform/web#verify-with-iapkit">
+              Web Setup
+            </Link>{' '}
+            shows the Stripe and Paddle payloads, and{' '}
+            <Link to="/docs/setup/platform/windows#verify">Windows Setup</Link>{' '}
+            the Microsoft one and where the Store ID keys come from.
           </li>
           <li>
             The result reports one <code>state</code> (<code>entitled</code>,{' '}

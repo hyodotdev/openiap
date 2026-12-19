@@ -1,11 +1,11 @@
-import Callout from '../../../components/Callout';
-import CodeBlock from '../../../components/CodeBlock';
-import SEO from '../../../components/SEO';
+import Callout from '../../../../components/Callout';
+import CodeBlock from '../../../../components/CodeBlock';
+import SEO from '../../../../components/SEO';
 import {
   KMP_ANDROID_SDK,
   KMP_PACKAGE,
   OPENIAP_VERSIONS,
-} from '../../../lib/versioning';
+} from '../../../../lib/versioning';
 
 function KmpSetup() {
   return (
@@ -13,7 +13,7 @@ function KmpSetup() {
       <SEO
         title="Kotlin Multiplatform Setup"
         description="Install and configure kmp-iap for in-app purchases in Kotlin Multiplatform projects."
-        path="/docs/setup/kmp"
+        path="/docs/setup/framework/kmp"
         keywords="kmp-iap, Kotlin Multiplatform, KMP, in-app purchase, Maven Central, Compose Multiplatform"
       />
       <h1>Kotlin Multiplatform Setup</h1>
@@ -28,8 +28,8 @@ function KmpSetup() {
 
       <Callout kind="important" title="Before you start">
         Complete the store configuration before integrating with your framework:{' '}
-        <a href="/docs/ios-setup">iOS Setup</a> |{' '}
-        <a href="/docs/android-setup">Android Setup</a>
+        <a href="/docs/setup/platform/ios">iOS Setup</a> |{' '}
+        <a href="/docs/setup/platform/android">Android Setup</a>
       </Callout>
 
       <p>

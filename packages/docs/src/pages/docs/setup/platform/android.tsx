@@ -1,6 +1,9 @@
-import Callout from '../../components/Callout';
-import SEO from '../../components/SEO';
-import { GOOGLE_PLAY_BILLING, OPENIAP_VERSIONS } from '../../lib/versioning';
+import Callout from '../../../../components/Callout';
+import SEO from '../../../../components/SEO';
+import {
+  GOOGLE_PLAY_BILLING,
+  OPENIAP_VERSIONS,
+} from '../../../../lib/versioning';
 
 function AndroidSetup() {
   return (
@@ -8,7 +11,7 @@ function AndroidSetup() {
       <SEO
         title="Android Setup"
         description="Complete Android in-app purchase setup guide. Configure Google Play Console, integrate Play Billing Library 9.1.0, create products, and test purchases with license testers."
-        path="/docs/android-setup"
+        path="/docs/setup/platform/android"
         keywords="Android IAP setup, Google Play Billing, Play Console setup, Play Billing Library 9.1.0, Android subscription setup, license tester, IAP testing"
       />
       <h1>Android Setup Guide</h1>
@@ -319,26 +322,28 @@ dependencies {
 
         <ul>
           <li>
-            <a href="/docs/setup/expo">expo-iap</a> - For Expo projects (Expo
-            Modules)
+            <a href="/docs/setup/framework/expo">expo-iap</a> - For Expo
+            projects (Expo Modules)
           </li>
           <li>
-            <a href="/docs/setup/react-native">react-native-iap</a> - For React
-            Native projects (Nitro Modules)
+            <a href="/docs/setup/framework/react-native">react-native-iap</a> -
+            For React Native projects (Nitro Modules)
           </li>
           <li>
-            <a href="/docs/setup/flutter">flutter_inapp_purchase</a> - For
-            Flutter projects
+            <a href="/docs/setup/framework/flutter">flutter_inapp_purchase</a> -
+            For Flutter projects
           </li>
           <li>
-            <a href="/docs/setup/kmp">kmp-iap</a> - For Kotlin Multiplatform
+            <a href="/docs/setup/framework/kmp">kmp-iap</a> - For Kotlin
+            Multiplatform projects
+          </li>
+          <li>
+            <a href="/docs/setup/framework/maui">maui-iap</a> - For .NET MAUI
             projects
           </li>
           <li>
-            <a href="/docs/setup/maui">maui-iap</a> - For .NET MAUI projects
-          </li>
-          <li>
-            <a href="/docs/setup/godot">godot-iap</a> - For Godot 4.x projects
+            <a href="/docs/setup/framework/godot">godot-iap</a> - For Godot 4.x
+            projects
           </li>
         </ul>
 
