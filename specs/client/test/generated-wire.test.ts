@@ -534,6 +534,19 @@ describe("generated wire contract across languages", () => {
     });
   });
 
+  it("ends a recursive list of a union empty", () => {
+    const schema = buildSchema(
+      "type Query { node: Node } type Node { children: [Tree!]! } union Tree = Node",
+    );
+    const full = wireCases({
+      schema,
+      markers: { unionWrappers: new Set() },
+    }).find((entry) => entry.name === "Node full 0");
+    expect(full?.input).toEqual({
+      children: [{ __typename: "Node", children: [] }],
+    });
+  });
+
   it("derives defaults and union members from the SDL", () => {
     expect(byName["ProductRequest required only"].expected).toEqual({
       skus: ["ProductRequest.skus"],

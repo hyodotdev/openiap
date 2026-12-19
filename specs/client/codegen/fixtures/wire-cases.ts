@@ -101,11 +101,12 @@ export function wireCases(
   ): Json => {
     if (isNonNullType(type))
       return value(type.ofType, variant, path, full, label);
+    // A union joins the path under its own name, so a cycle through it ends too.
     if (isListType(type)) {
       const element = getNamedType(type);
       return isUnionType(element)
         ? leafMembers(element).map((member) =>
-            tagged(member, variant, path, full),
+            tagged(member, variant, [...path, element.name], full),
           )
         : [value(type.ofType, variant, path, full, label)];
     }
@@ -120,7 +121,12 @@ export function wireCases(
     }
     if (isUnionType(type)) {
       const members = leafMembers(type);
-      return tagged(members[variant % members.length], variant, path, full);
+      return tagged(
+        members[variant % members.length],
+        variant,
+        [...path, type.name],
+        full,
+      );
     }
     if (isObjectType(type) || isInputObjectType(type))
       return sample(type, variant, path, full);
