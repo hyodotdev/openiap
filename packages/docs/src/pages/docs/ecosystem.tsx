@@ -10,9 +10,9 @@ function Ecosystem() {
     <div className="doc-page">
       <SEO
         title="Ecosystem"
-        description="OpenIAP ecosystem overview. Native modules power every framework SDK, while the Commerce Protocol defines a portable server-side lifecycle and webhook contract."
+        description="OpenIAP ecosystem overview. Native modules power every framework SDK, experimental packages add the web, Windows, and Linux, and the Commerce Protocol defines a portable server-side lifecycle and webhook contract."
         path="/docs/ecosystem"
-        keywords="OpenIAP ecosystem, OpenIAP Commerce Protocol, openiap-apple, openiap-google, IAP architecture, cross-platform IAP"
+        keywords="OpenIAP ecosystem, OpenIAP Commerce Protocol, openiap-apple, openiap-google, openiap-web, openiap-win, IAP architecture, cross-platform IAP"
       />
       <h1>Ecosystem</h1>
       <p>
@@ -78,6 +78,46 @@ function Ecosystem() {
             : iOS/macOS/tvOS library using StoreKit 2 with native Swift
             implementation. Distributed to third party libraries for consistent
             bug fixes and features.
+          </li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Web, Windows, and Linux (experimental)</h2>
+        <p>
+          Two packages take the same purchase contract beyond the mobile stores.
+          No framework library bundles them yet, so an app uses them directly,
+          and their types and behavior may still change.
+        </p>
+        <ul style={{ listStyle: 'none', padding: 0 }}>
+          <li style={{ marginBottom: '1rem' }}>
+            <a
+              href="https://github.com/hyodotdev/openiap/tree/main/packages/web"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <strong>@hyodotdev/openiap-web</strong>
+            </a>
+            : hosted checkout with Stripe or Paddle. A checkout server you run
+            creates the payment page and keeps the purchase records, and a
+            TypeScript client fetches products, starts a purchase, and finishes
+            it. A website uses it in the browser; a Linux app, or a Windows app
+            you distribute yourself, opens the same checkout in the default
+            browser. <a href="/docs/setup/platform/web">Web Setup</a>
+            {' · '}
+            <a href="/docs/setup/platform/linux">Linux Setup</a>
+          </li>
+          <li style={{ marginBottom: '1rem' }}>
+            <a
+              href="https://github.com/hyodotdev/openiap/tree/main/packages/win"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <strong>openiap-win</strong>
+            </a>
+            : Rust crate for Microsoft Store add-ons in a Windows app installed
+            from the Store: products, purchases, consumables, subscriptions, and
+            ownership. <a href="/docs/setup/platform/windows">Windows Setup</a>
           </li>
         </ul>
       </section>
@@ -173,6 +213,14 @@ function Ecosystem() {
           decisions, commerce events, and signed webhook delivery. A provider or
           self-hosted backend can conform without depending on a central OpenIAP
           service.
+        </p>
+        <p>
+          Its verification also takes purchases from the three experimental
+          stores, Stripe, Paddle, and the Microsoft Store.{' '}
+          <a href="/protocols/commerce/getting-started#alpha-stores">
+            Call a provider
+          </a>{' '}
+          shows each request.
         </p>
       </section>
 
