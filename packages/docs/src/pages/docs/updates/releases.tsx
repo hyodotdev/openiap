@@ -85,6 +85,14 @@ interface ReleaseChange extends ReleaseMetadata {
   description: React.ReactNode;
 }
 
+const KOTLIN_TYPES_EXPORT_RELEASES: readonly ReleaseMetadata[] = [
+  {
+    name: '@hyodotdev/openiap-client-protocol',
+    version: '1.7.1',
+    tag: 'openiap-client-protocol-1.7.1',
+  },
+];
+
 const IAPKIT_ENTITLEMENTS_CLI_RELEASES: readonly ReleaseMetadata[] = [
   { name: '@hyodotdev/openiap', version: '0.5.1', tag: 'openiap-0.5.1' },
 ];
@@ -1031,6 +1039,60 @@ function Releases() {
   }
 
   const allNotes: Note[] = [
+    {
+      id: 'client-protocol-kotlin-export-2026-12-20',
+      date: new Date('2026-12-20'),
+      element: (
+        <div
+          key="client-protocol-kotlin-export-2026-12-20"
+          style={noteCardStyle}
+        >
+          {KOTLIN_TYPES_EXPORT_RELEASES.map((release) => (
+            <span key={release.tag} id={release.tag} aria-hidden="true" />
+          ))}
+          <AnchorLink id="client-protocol-kotlin-export-2026-12-20" level="h4">
+            December 20, 2026 - The Kotlin types in the Client Protocol package
+            compile
+          </AnchorLink>
+          <p>
+            The Kotlin file that <code>@hyodotdev/openiap-client-protocol</code>{' '}
+            exports at <code>/kotlin</code> did not compile: every enum was
+            missing the semicolon Kotlin requires after its last entry.
+            openiap-google and kmp-iap ship their own corrected copy and were
+            not affected.
+          </p>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>
+            Protocols and native packages
+          </h5>
+          <ul>
+            <li>
+              <strong>Client Protocol 1.7.1</strong>:{' '}
+              <code>src/generated/Types.kt</code> compiles as published. The
+              contract and the other generated languages are unchanged.
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Integration notes</h5>
+          <ul>
+            <li>
+              If you copy the Kotlin types from the npm package, upgrade and
+              drop any local patch that added the semicolons. No other action.
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
+          <ul>
+            {KOTLIN_TYPES_EXPORT_RELEASES.map((release) => (
+              <li key={release.tag}>
+                <a
+                  href={`https://github.com/hyodotdev/openiap/releases/tag/${release.tag}`}
+                >
+                  {getReleaseLabel(release)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ),
+    },
     {
       id: 'iapkit-catalog-file-2026-12-16',
       date: new Date('2026-12-16'),

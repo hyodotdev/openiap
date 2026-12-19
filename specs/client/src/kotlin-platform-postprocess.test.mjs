@@ -21,13 +21,13 @@ describe("Kotlin platform post-processing", () => {
     );
   });
 
-  it("owns package placement, enum semicolons, and published Google aliases", () => {
+  it("owns package placement and published Google aliases", () => {
     const fixture = `// generated
 @file:Suppress("UNCHECKED_CAST")
 
 public enum class ExampleValue(val rawValue: String) {
     FirstValue("legacy-value"),
-    LastValue("last-value")
+    LastValue("last-value");
 
     companion object {
         fun fromJson(value: String): ExampleValue = when (value) {
@@ -44,7 +44,6 @@ public enum class ExampleValue(val rawValue: String) {
     expect(google).toContain(
       '@file:Suppress("UNCHECKED_CAST")\npackage dev.hyo.openiap',
     );
-    expect(google).toContain('LastValue("last-value");');
     expect(google).toContain('"legacy-value" -> ExampleValue.FirstValue');
     expect(google).toContain('"FirstValue" -> ExampleValue.FirstValue');
     expect(google).toContain('"LEGACY_VALUE" -> ExampleValue.FirstValue');
@@ -53,8 +52,22 @@ public enum class ExampleValue(val rawValue: String) {
     expect(kmp).toContain(
       '@file:Suppress("UNCHECKED_CAST")\n\npackage io.github.hyochan.kmpiap.openiap',
     );
-    expect(kmp).toContain('LastValue("last-value");');
     expect(kmp).toContain('"LEGACY_VALUE" -> ExampleValue.FirstValue');
+  });
+
+  it("rejects an enum whose last entry has no semicolon", () => {
+    const fixture = `public enum class ExampleValue(val rawValue: String) {
+    FirstValue("first-value")
+
+    companion object {
+        fun fromJson(value: String): ExampleValue = ExampleValue.FirstValue
+    }
+}
+`;
+
+    expect(() => postProcessKotlinSource(fixture, "kmp")).toThrow(
+      "enum companion without a semicolon",
+    );
   });
 
   it("rejects unknown profiles and multiple package declarations", () => {
@@ -68,7 +81,7 @@ public enum class ExampleValue(val rawValue: String) {
 
   it("rewrites compact when(value) parsers after verifying every raw value", () => {
     const fixture = `public enum class ExampleValue(val rawValue: String) {
-    FirstValue("legacy-value")
+    FirstValue("legacy-value");
 
     companion object {
         fun fromJson(value: String): ExampleValue = when(value) {
@@ -80,14 +93,13 @@ public enum class ExampleValue(val rawValue: String) {
 `;
 
     const google = postProcessKotlinSource(fixture, "google");
-    expect(google).toContain('FirstValue("legacy-value");');
     expect(google).toContain('"legacy-value" -> ExampleValue.FirstValue');
     expect(google).toContain('"FirstValue" -> ExampleValue.FirstValue');
   });
 
   it("fails closed when a Google enum parser cannot be verified", () => {
     const fixture = `public enum class ExampleValue(val rawValue: String) {
-    FirstValue("legacy-value")
+    FirstValue("legacy-value");
 
     companion object {
         fun fromJson(value: String): ExampleValue = parseLegacy(value)
@@ -102,7 +114,7 @@ public enum class ExampleValue(val rawValue: String) {
 
   it("fails closed when a Google enum raw value does not round-trip", () => {
     const fixture = `public enum class ExampleValue(val rawValue: String) {
-    FirstValue("first-value")
+    FirstValue("first-value");
 
     companion object {
         fun fromJson(value: String): ExampleValue = when(value) {
@@ -120,7 +132,7 @@ public enum class ExampleValue(val rawValue: String) {
 
   it("fails closed when a Google enum parser references an unknown constant", () => {
     const fixture = `public enum class ExampleValue(val rawValue: String) {
-    FirstValue("first-value")
+    FirstValue("first-value");
 
     companion object {
         fun fromJson(value: String): ExampleValue = when(value) {

@@ -280,9 +280,14 @@ decode by dispatching on that name. A nested union (`ProductOrSubscription`)
 dispatches on the leaf name. GDScript has no union classes: a union-typed field
 holds the dictionary it received as a `Variant`, so it keeps whatever
 `__typename` the native bridge sent but never adds or checks one.
-`src/generated-wire.test.ts` round-trips one payload through every installed
-Swift, Dart, and .NET toolchain; CI's `test-gql` job, which installs all three,
-sets `OPENIAP_WIRE_TOOLCHAINS=required` to fail when one is missing.
+`src/generated-wire.test.ts` builds a value for every object, input, and union
+from the SDL (`codegen/fixtures/wire-cases.ts`), round-trips it through every
+installed Swift, Kotlin, Dart, .NET, and Godot toolchain, and feeds each
+language's output to the others. The Kotlin run compiles
+`src/generated/Types.kt` itself, the file the npm package exports. Custom
+inputs, `VoidResult`, and `# => Union` wrappers are left out: their generated
+shape is not a plain JSON round trip. CI's `test-gql` job, which has all five
+toolchains, sets `OPENIAP_WIRE_TOOLCHAINS=required` to fail when one is missing.
 
 ### Scripts
 

@@ -90,4 +90,5 @@ bun run test
 
 This typechecks `codegen/` and `src/` in strict mode, then runs the Vitest
 suite: schema parsing, transformation, generated fixtures, and a wire
-round trip through every installed Swift, Dart, and .NET toolchain.
+round trip of every schema type through every installed Swift, Kotlin, Dart,
+.NET, and Godot toolchain.
