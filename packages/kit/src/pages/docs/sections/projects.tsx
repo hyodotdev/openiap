@@ -126,6 +126,25 @@ export default function ProjectsPage() {
         </li>
       </ul>
       <p>
+        Stripe, Paddle and Microsoft Store credentials (alpha) are not in
+        Settings yet. The deployment holds them per project; see{" "}
+        <Link to="/docs/verification/stripe" className="text-primary underline">
+          Stripe
+        </Link>
+        ,{" "}
+        <Link to="/docs/verification/paddle" className="text-primary underline">
+          Paddle
+        </Link>{" "}
+        and{" "}
+        <Link
+          to="/docs/verification/microsoft"
+          className="text-primary underline"
+        >
+          Microsoft Store
+        </Link>
+        .
+      </p>
+      <p>
         Credentials are scoped to the project, so a rotated .p8 or service
         account in one project doesn't affect another.
       </p>

@@ -42,11 +42,20 @@ const usersTable = defineTable({
   .index("email", ["email"])
   .index("phone", ["phone"]);
 
-export const purchaseStoreValidator = v.union(
+// Stores that send server notifications and feed subscriptions and commerce events.
+export const notifyingStoreValidator = v.union(
   v.literal("apple"),
   v.literal("google"),
   v.literal("horizon"),
   v.literal("amazon"),
+);
+
+// Every store /v1/purchase/verify accepts; the direct stores are verify-only.
+export const purchaseStoreValidator = v.union(
+  ...notifyingStoreValidator.members,
+  v.literal("stripe"),
+  v.literal("paddle"),
+  v.literal("microsoft"),
 );
 
 export const purchaseRequestDataValidator = v.union(
@@ -76,6 +85,25 @@ export const purchaseRequestDataValidator = v.union(
     receiptId: v.string(),
     sandbox: v.optional(v.boolean()),
     expectedProductId: v.optional(v.string()),
+  }),
+  // Hosted checkout: IAPKit reads the Checkout Session or transaction with the
+  // project's provider key.
+  v.object({
+    store: v.literal("stripe"),
+    checkoutSessionId: v.string(),
+    expectedProductId: v.optional(v.string()),
+  }),
+  v.object({
+    store: v.literal("paddle"),
+    transactionId: v.string(),
+    expectedProductId: v.optional(v.string()),
+  }),
+  // Microsoft Store: the add-on only. The user's Store ID keys are bearer
+  // credentials for 30 days and never kept on a purchase.
+  v.object({
+    store: v.literal("microsoft"),
+    productId: v.string(),
+    storeProductId: v.optional(v.string()),
   }),
 );
 
@@ -558,6 +586,13 @@ const schema = defineSchema({
     // a lease, so overlapping five-minute cron ticks skip the row.
     nextAmazonReconcileAt: v.optional(v.number()),
     lastAmazonRvsSequence: v.optional(v.number()),
+    // Stripe, Paddle and Microsoft only: when the store read behind this row
+    // ended. A read that began before that has no order with it, so a different
+    // answer is read again instead of saved.
+    providerReadEndedAt: v.optional(v.number()),
+    // The checkout or transaction id a Stripe or Paddle subscription was
+    // bought under, so a late answer without the subscription finds this row.
+    earlyRemoteId: v.optional(v.string()),
     // Extracted on write so the list query doesn't re-parse
     // `remoteResponse` for every page item.
     productId: v.optional(v.string()),
@@ -593,6 +628,7 @@ const schema = defineSchema({
     ])
     .index("by_application", ["applicationId"])
     .index("by_project_and_remote", ["projectId", "remoteId"])
+    .index("by_project_and_early_remote", ["projectId", "earlyRemoteId"])
     .index("by_project_and_app_user", ["projectId", "appUserId"])
     .index("by_project_and_app_user_and_updated", [
       "projectId",
@@ -631,6 +667,9 @@ const schema = defineSchema({
     // Absent on older rows and read as zero; every new write sets both.
     horizon: v.optional(v.number()),
     amazon: v.optional(v.number()),
+    stripe: v.optional(v.number()),
+    paddle: v.optional(v.number()),
+    microsoft: v.optional(v.number()),
     // Distinct Google `orderId`s. Rows without one (pending acknowledgement,
     // errors) count in `google` only, so the "Google Play" card reads this to
     // show Play Console orders, not validation calls. Optional for rows the
@@ -744,7 +783,7 @@ const schema = defineSchema({
       v.literal("MetaHorizonReconciler"),
     ),
     platform: v.union(v.literal("IOS"), v.literal("Android")),
-    store: v.optional(purchaseStoreValidator),
+    store: v.optional(notifyingStoreValidator),
     environment: storeEnvironmentValidator,
     // Play sent no environment, so `environment` is the Production default.
     // Such an event never changes a subscription's environment.
@@ -830,7 +869,7 @@ const schema = defineSchema({
     productKind: v.optional(v.literal("subscription")),
     productId: v.string(),
     platform: v.union(v.literal("IOS"), v.literal("Android")),
-    store: v.optional(purchaseStoreValidator),
+    store: v.optional(notifyingStoreValidator),
     lastAmazonNotificationAt: v.optional(v.number()),
     state: subscriptionStateValidator,
     expiresAt: v.optional(v.number()),
@@ -898,7 +937,7 @@ const schema = defineSchema({
     lastEventSource: v.optional(
       v.object({
         type: v.optional(v.string()),
-        store: v.optional(purchaseStoreValidator),
+        store: v.optional(notifyingStoreValidator),
         environment: storeEnvironmentValidator,
         productId: v.optional(v.string()),
         applicationId: v.optional(v.string()),
@@ -1560,7 +1599,7 @@ const schema = defineSchema({
     eventType: v.string(),
     // Schema version of the emitted body. Consumers pin on the major.
     eventVersion: v.string(),
-    store: purchaseStoreValidator,
+    store: notifyingStoreValidator,
     environment: v.union(
       v.literal("production"),
       v.literal("sandbox"),

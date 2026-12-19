@@ -1,4 +1,12 @@
-import { Apple, Headset, Play, ShoppingBag } from "lucide-react";
+import {
+  Apple,
+  CreditCard,
+  Headset,
+  Monitor,
+  Play,
+  ShoppingBag,
+  Wallet,
+} from "lucide-react";
 import type { BadgeVariant } from "@/components/Badge";
 import { HarmonizedPurchaseState } from "@/convex";
 
@@ -21,9 +29,25 @@ export const storeIndicatorConfig = {
     icon: ShoppingBag,
     label: "Amazon Appstore",
   },
+  microsoft: {
+    icon: Monitor,
+    label: "Microsoft Store",
+  },
+  stripe: {
+    icon: CreditCard,
+    label: "Stripe",
+  },
+  paddle: {
+    icon: Wallet,
+    label: "Paddle",
+  },
 } as const;
 
 export type StoreIndicatorKey = keyof typeof storeIndicatorConfig;
+
+export function isStoreIndicatorKey(value: string): value is StoreIndicatorKey {
+  return Object.prototype.hasOwnProperty.call(storeIndicatorConfig, value);
+}
 
 export const NO_PRODUCT_REASON =
   "The store returned no product for this purchase, usually because it did not recognize the receipt.";

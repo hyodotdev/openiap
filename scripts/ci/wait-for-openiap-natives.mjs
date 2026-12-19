@@ -14,12 +14,20 @@ import {
 
 const USAGE =
   "Usage: wait-for-openiap-natives.mjs [--root <checkout>] <google|apple-swiftpm>...";
-const MAVEN = "https://repo1.maven.org/maven2/io/github/hyochan/openiap";
-const pom = (artifact) => ({
-  name: `Maven Central ${artifact}`,
-  url: (version) =>
-    `${MAVEN}/${artifact}/${version}/${artifact}-${version}.pom`,
-});
+const MAVEN = "https://repo1.maven.org/maven2";
+// Google copies this from Central, a day or more late: a hit proves a version
+// is published, a miss proves nothing. CI's Gradle builds read it too.
+const MAVEN_MIRROR =
+  "https://maven-central.storage-download.googleapis.com/maven2";
+const pom = (artifact) => {
+  const path = (version) =>
+    `io/github/hyochan/openiap/${artifact}/${version}/${artifact}-${version}.pom`;
+  return {
+    name: `Maven Central ${artifact}`,
+    url: (version) => `${MAVEN}/${path(version)}`,
+    mirrorUrl: (version) => `${MAVEN_MIRROR}/${path(version)}`,
+  };
+};
 
 // What a published library makes its consumers resolve for each native.
 const REGISTRIES = {
@@ -44,6 +52,16 @@ const REGISTRIES = {
 // The pin each channel reads from openiap-versions.json.
 const PINS = { google: "google", "apple-swiftpm": "apple" };
 
+// Retry-After is either seconds or an HTTP date.
+function retryAfterMs(response, now) {
+  const value = response.headers.get("retry-after");
+  if (!value) return 0;
+  const ms = /^\d+$/u.test(value)
+    ? Number(value) * 1000
+    : Date.parse(value) - now;
+  return Math.max(ms, 0) || 0;
+}
+
 export async function waitForOpenIapNatives(
   pins,
   {
@@ -52,6 +70,7 @@ export async function waitForOpenIapNatives(
     now = Date.now,
     timeoutMs = 45 * 60 * 1000,
     intervalMs = 30 * 1000,
+    rateLimitMs = 10 * 60 * 1000,
     log = console.log,
   } = {},
 ) {
@@ -61,28 +80,58 @@ export async function waitForOpenIapNatives(
         `Unknown native '${native}'; expected google or apple-swiftpm`,
       );
     const version = validateVersion(pinned, `openiap-${PINS[native]} version`);
-    return REGISTRIES[native].map(({ name, url }) => ({
+    return REGISTRIES[native].map(({ name, url, mirrorUrl }) => ({
       label: `${name} ${version}`,
       url: url(version),
+      mirrorUrl: mirrorUrl?.(version),
     }));
   });
+  const head = (url) =>
+    fetchImpl(url, { method: "HEAD", signal: AbortSignal.timeout(15_000) });
   const deadline = now() + timeoutMs;
+  let limitedSince;
+  let backoffMs;
   for (;;) {
     const missing = [];
-    for (const { label, url } of checks) {
-      const status = await fetchImpl(url, {
-        method: "HEAD",
-        signal: AbortSignal.timeout(15_000),
-      })
-        .then((response) => (response.ok ? null : `HTTP ${response.status}`))
-        .catch((error) => error.cause?.code ?? error.name ?? "fetch failed");
-      if (status) missing.push(`${label} (${status})`);
+    // How long each rate-limited registry asked us to wait.
+    const limits = [];
+    for (const { label, url, mirrorUrl } of checks) {
+      let status;
+      try {
+        const response = await head(url);
+        if (response.ok) continue;
+        status = `HTTP ${response.status}`;
+        if (response.status === 429) {
+          // Only a 429 asks the mirror: a 404 is Central's own answer.
+          if (mirrorUrl && (await head(mirrorUrl).catch(() => null))?.ok)
+            continue;
+          limits.push(retryAfterMs(response, now()));
+        }
+      } catch (error) {
+        status = error.cause?.code ?? error.name ?? "fetch failed";
+      }
+      missing.push(`${label} (${status})`);
     }
     if (missing.length === 0) return;
     const summary = missing.join(", ");
-    if (now() >= deadline) throw new Error(`Still not published: ${summary}`);
-    log(`Waiting for ${summary}`);
-    await sleep(intervalMs);
+    let delayMs = intervalMs;
+    if (limits.length > 0) {
+      limitedSince ??= now();
+      backoffMs = backoffMs ? backoffMs * 2 : intervalMs;
+      const leftMs = Math.min(limitedSince + rateLimitMs, deadline) - now();
+      const askedMs = Math.max(...limits);
+      if (leftMs <= 0 || askedMs > leftMs)
+        throw new Error(
+          `Rate limited, so publication is unconfirmed; rerun on another runner: ${summary}`,
+        );
+      delayMs = Math.min(Math.max(backoffMs, askedMs), leftMs);
+    } else {
+      limitedSince = undefined;
+      backoffMs = undefined;
+      if (now() >= deadline) throw new Error(`Still not published: ${summary}`);
+    }
+    log(`Waiting ${Math.ceil(delayMs / 1000)}s for ${summary}`);
+    await sleep(delayMs);
   }
 }
 

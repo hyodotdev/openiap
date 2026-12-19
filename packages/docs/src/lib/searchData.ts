@@ -674,7 +674,7 @@ export const apiData: ApiItem[] = [
     title: 'Testing & Sandbox',
     category: 'Guides',
     description:
-      'Test purchases with sandbox accounts, StoreKit testing, and license testers',
+      'Test purchases with sandbox accounts, StoreKit testing, license testers, Stripe and Paddle sandboxes, and the Microsoft Store',
     path: '/docs/guides/testing',
   },
   {
@@ -684,6 +684,38 @@ export const apiData: ApiItem[] = [
     description:
       'Build, verify, register, and select an independent Apple or Android store provider',
     path: '/docs/guides/store-providers',
+  },
+  {
+    id: 'web-setup',
+    title: 'Web Setup (experimental)',
+    category: 'Setup Guide',
+    description:
+      'Experimental: sell on the web with hosted checkout (Stripe, Paddle): the checkout server, the client, subscriptions, and verification',
+    path: '/docs/setup/platform/web',
+  },
+  {
+    id: 'windows-setup',
+    title: 'Windows Setup (experimental)',
+    category: 'Setup Guide',
+    description:
+      'Experimental: sell add-ons in a Windows app from the Microsoft Store (Partner Center setup, purchases, fulfillment, errors), or through hosted checkout in an app you distribute yourself',
+    path: '/docs/setup/platform/windows',
+  },
+  {
+    id: 'linux-setup',
+    title: 'Linux Setup (experimental)',
+    category: 'Setup Guide',
+    description:
+      'Experimental: sell in a Linux desktop app through hosted checkout (Stripe, Paddle) opened in the default browser',
+    path: '/docs/setup/platform/linux',
+  },
+  {
+    id: 'hosted-checkout-reference-page',
+    title: 'Hosted Checkout Reference',
+    category: 'Guides',
+    description:
+      'Alpha: HostedCheckoutClient and CheckoutServer options, calls, statuses, errors, and webhook events',
+    path: '/docs/guides/hosted-checkout-reference',
   },
   {
     id: 'ecosystem-page',
@@ -1227,12 +1259,28 @@ export const apiData: ApiItem[] = [
     path: '/docs/events/android/developer-provided-billing-listener-android',
   },
   {
+    id: 'protocols',
+    title: 'Protocols',
+    category: 'Documentation',
+    description:
+      'The two protocols OpenIAP governs: the Client Protocol an app calls and the Commerce Protocol backends use',
+    path: '/protocols',
+  },
+  {
+    id: 'client-protocol',
+    title: 'Client Protocol',
+    category: 'Documentation',
+    description:
+      'The purchase API every SDK implements: one GraphQL contract, its platforms and stores, and generated types',
+    path: '/protocols/client',
+  },
+  {
     id: 'commerce-protocol',
     title: 'OpenIAP Commerce Protocol',
     category: 'Documentation',
     description:
       'Vendor-neutral server-side contract for commerce events, subscription lifecycle, entitlements, signed webhooks, and conformance',
-    path: '/commerce-protocol',
+    path: '/protocols/commerce',
   },
   {
     id: 'commerce-protocol-client',
@@ -1240,7 +1288,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'What the app sends to its backend, purchase-to-evidence mapping per store, and what verifyPurchaseWithProvider is',
-    path: '/commerce-protocol/client',
+    path: '/protocols/commerce/client',
   },
   {
     id: 'commerce-protocol-ecosystem',
@@ -1248,7 +1296,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'Paywall, commerce, and data roles, composable platform boundaries, and how to contribute',
-    path: '/commerce-protocol/ecosystem',
+    path: '/protocols/commerce/ecosystem',
   },
   {
     id: 'commerce-protocol-getting-started',
@@ -1256,7 +1304,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'Verify, bind, and read access from your backend, following Alice’s subscription step by step',
-    path: '/commerce-protocol/getting-started',
+    path: '/protocols/commerce/getting-started',
   },
   {
     id: 'commerce-protocol-implementation',
@@ -1264,7 +1312,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'Choose your services, give AI a product brief, and review the running purchase flow',
-    path: '/commerce-protocol/implementation',
+    path: '/protocols/commerce/implementation',
   },
   {
     id: 'commerce-protocol-whitepaper',
@@ -1272,7 +1320,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'Design rationale and implementation blueprint with a downloadable PDF',
-    path: '/commerce-protocol/whitepaper',
+    path: '/protocols/commerce/whitepaper',
   },
   {
     id: 'commerce-protocol-profiles',
@@ -1280,7 +1328,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'Verification, entitlements, events, and account-lifecycle operation profiles',
-    path: '/commerce-protocol/profiles',
+    path: '/protocols/commerce/profiles',
   },
   {
     id: 'commerce-protocol-operations',
@@ -1288,7 +1336,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'verifyPurchase, subscriptionStatus, entitlements, bindPurchase, eraseUser, providerCapabilities',
-    path: '/commerce-protocol/operations',
+    path: '/protocols/commerce/operations',
   },
   {
     id: 'commerce-protocol-rest',
@@ -1296,7 +1344,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'HTTP/JSON binding under /commerce/v1 with the generated OpenAPI document',
-    path: '/commerce-protocol/rest',
+    path: '/protocols/commerce/rest',
   },
   {
     id: 'commerce-protocol-graphql',
@@ -1304,7 +1352,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'Executable GraphQL binding serving the generated schema projection',
-    path: '/commerce-protocol/graphql',
+    path: '/protocols/commerce/graphql',
   },
   {
     id: 'commerce-protocol-authentication',
@@ -1312,7 +1360,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'Verification and server credential roles, fail-close trust rules',
-    path: '/commerce-protocol/authentication',
+    path: '/protocols/commerce/authentication',
   },
   {
     id: 'commerce-protocol-capabilities',
@@ -1320,7 +1368,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'Machine-readable provider descriptor: profiles, bindings, per-store support',
-    path: '/commerce-protocol/capabilities',
+    path: '/protocols/commerce/capabilities',
   },
   {
     id: 'commerce-protocol-conformance',
@@ -1328,7 +1376,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'Portable conformance runner, binding conformance levels, dual-binding parity',
-    path: '/commerce-protocol/conformance',
+    path: '/protocols/commerce/conformance',
   },
   {
     id: 'commerce-protocol-versioning',
@@ -1336,7 +1384,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'MAJOR.MINOR rules for the protocol, profiles, and transport bindings',
-    path: '/commerce-protocol/versioning',
+    path: '/protocols/commerce/versioning',
   },
   {
     id: 'commerce-protocol-webhook-contract',
@@ -1344,7 +1392,7 @@ export const apiData: ApiItem[] = [
     category: 'Documentation',
     description:
       'Signed request, HMAC verification, retry, idempotency, ordering, and destination-safety rules',
-    path: '/commerce-protocol/webhooks',
+    path: '/protocols/commerce/webhooks',
   },
   {
     id: 'errors-page',
@@ -1370,11 +1418,27 @@ export const apiData: ApiItem[] = [
     path: '/docs/getting-started',
   },
   {
+    id: 'setup-guide',
+    title: 'Setup Guide',
+    category: 'Setup Guide',
+    description:
+      'Find which setup guide your app needs: framework, platform, or store',
+    path: '/docs/setup',
+  },
+  {
+    id: 'platform-setup',
+    title: 'Platform Setup',
+    category: 'Setup Guide',
+    description:
+      'One guide per platform and its default store: iOS, Android, Web, Windows, and Linux',
+    path: '/docs/setup/platform',
+  },
+  {
     id: 'framework-setup',
     title: 'Framework Setup',
     category: 'Setup Guide',
     description: 'Choose a framework SDK and follow its install guide',
-    path: '/docs/setup',
+    path: '/docs/setup/framework',
   },
   ...LIBRARIES.map((library) => ({
     id: `setup-${library.name}`,
@@ -1389,7 +1453,7 @@ export const apiData: ApiItem[] = [
     category: 'Setup Guide',
     description:
       'Xcode configuration, App Store Connect, StoreKit 2, and sandbox testing',
-    path: '/docs/ios-setup',
+    path: '/docs/setup/platform/ios',
   },
   {
     id: 'android-setup',
@@ -1397,7 +1461,7 @@ export const apiData: ApiItem[] = [
     category: 'Setup Guide',
     description:
       'Google Play Console, Play Billing Library, products, and license testers',
-    path: '/docs/android-setup',
+    path: '/docs/setup/platform/android',
   },
   {
     id: 'examples-page',

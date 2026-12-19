@@ -338,7 +338,8 @@ android {
           A MAUI Debug build follows a connected Quest; pin a release with the
           MSBuild property. Unlike the other frameworks, every MAUI build also
           carries the libraries the other stores need (
-          <Link to="/docs/setup/maui#android-store">MAUI Setup</Link>).
+          <Link to="/docs/setup/framework/maui#android-store">MAUI Setup</Link>
+          ).
         </p>
         <CodeBlock language="bash">{`dotnet publish -f net10.0-android -c Release -p:OpenIapStore=horizon`}</CodeBlock>
       </section>

@@ -8,6 +8,9 @@ bun.lockb
 !libraries/react-native-iap/example/Gemfile.lock
 !packages/apple/Gemfile.lock
 !scripts/agent/bun.lock
+!packages/win/Cargo.lock
+!packages/win/Example/Cargo.lock
+!packages/linux/Example/Cargo.lock
 
 # Generated files
 dist/

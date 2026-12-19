@@ -304,7 +304,9 @@ suspend fun verifyPurchaseWithIapkit(
     val hasGoogle = props.google != null
     val hasHorizon = props.horizon != null
     val hasAmazon = props.amazon != null
-    if (listOf(hasApple, hasGoogle, hasHorizon, hasAmazon).count { it } != 1 || hasApple) {
+    // No Android store returns a web or Windows purchase, so those payloads are always refused.
+    val hasForeign = hasApple || props.stripe != null || props.paddle != null || props.microsoft != null
+    if (listOf(hasGoogle, hasHorizon, hasAmazon).count { it } != 1 || hasForeign) {
         throw IllegalArgumentException(
             "IAPKit verification on Android requires exactly one google, horizon, or amazon payload"
         )

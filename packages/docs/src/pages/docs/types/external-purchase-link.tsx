@@ -33,7 +33,7 @@ function ExternalPurchaseLink() {
           </Link>
           . It shows Apple&apos;s disclosure, opens the URL only if the user
           continues, and returns the report token. The step-by-step iOS calls
-          below are deprecated and keep working until client protocol 2.0.0.
+          below are deprecated and keep working until client protocol 3.0.0.
         </p>
         <p className="type-link">
           <strong>Native references:</strong>{' '}

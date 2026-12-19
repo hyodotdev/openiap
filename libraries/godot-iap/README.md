@@ -27,7 +27,7 @@ We will keep working on it as time goes by just like we did in other IAP librari
 
 ## Documentation
 
-Visit the [documentation site](https://openiap.dev/docs/setup/godot) for [installation guides](https://openiap.dev/docs/setup/godot), [API reference](https://openiap.dev/docs/apis), and [examples](https://openiap.dev/docs/example).
+Visit the [documentation site](https://openiap.dev/docs/setup/framework/godot) for [installation guides](https://openiap.dev/docs/setup/framework/godot), [API reference](https://openiap.dev/docs/apis), and [examples](https://openiap.dev/docs/example).
 
 ## Installation
 
@@ -85,7 +85,7 @@ source builds can override `MACOS_ARCHS`; `make macos` requests
 architectures that the framework binaries actually contain. The default release
 zip does not include macOS runtime frameworks.
 
-See the [Installation Guide](https://openiap.dev/docs/setup/godot) for more details.
+See the [Installation Guide](https://openiap.dev/docs/setup/framework/godot) for more details.
 
 ## Using with AI Assistants
 
@@ -100,7 +100,7 @@ Quick links:
 
 ## Quick Start
 
-See the [Quick Start Guide](https://openiap.dev/docs/setup/godot) for complete code examples and setup instructions.
+See the [Quick Start Guide](https://openiap.dev/docs/setup/framework/godot) for complete code examples and setup instructions.
 
 ### Example purchase verification
 

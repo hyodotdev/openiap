@@ -9,7 +9,8 @@
  * documented no-op is asserted, so a half-implementation fails too).
  *
  * `capability-matrix.test.ts` requires every IapStore member to appear in every
- * entry, so adding a store without deciding its capabilities fails CI.
+ * entry or in `UNPROFILED_STORES`, so adding a store without deciding its
+ * capabilities fails CI.
  */
 
 /** @typedef {'required' | 'optional' | 'unsupported'} CapabilityLevel */
@@ -22,14 +23,25 @@ export const CAPABILITY_LEVELS = Object.freeze([
 
 /**
  * Stores that participate in the capability matrix.
- * Mirrors `IapStore` minus `Unknown`, which is a fallback discriminator rather
- * than an implementation.
+ * Mirrors `IapStore` minus `UNPROFILED_STORES` and `Unknown`, which is a
+ * fallback discriminator rather than an implementation.
  */
 export const CAPABILITY_STORES = Object.freeze([
   "Apple",
   "Google",
   "Amazon",
   "Horizon",
+]);
+
+/**
+ * IapStore members with no conformance profile: the Microsoft Store runs on
+ * Windows and the hosted-checkout providers on the web, where no provider
+ * binding exists to hold to a level.
+ */
+export const UNPROFILED_STORES = Object.freeze([
+  "Microsoft",
+  "Stripe",
+  "Paddle",
 ]);
 
 /**

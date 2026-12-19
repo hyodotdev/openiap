@@ -7,6 +7,7 @@ import {
   consume,
   ENTITLEMENT_RECHECK_CAPACITY,
   evaluateVerificationAdmission,
+  MICROSOFT_SERVICE_TICKETS_CAPACITY,
   STORE_RESYNC_CAPACITY,
   VERIFICATION_ADMISSION_CAPACITY,
 } from "./verificationAdmission";
@@ -196,6 +197,30 @@ describe("entitlement recheck admission", () => {
     expect(buckets).toEqual([
       expect.objectContaining({ bucket: "entitlementRecheck", tokens: 30 }),
       expect.objectContaining({ bucket: "storeResync", tokens: 0 }),
+    ]);
+  });
+
+  it("keeps Microsoft service tickets apart from verification admission", async () => {
+    vi.useFakeTimers({ now: 5_000 });
+    const { ctx, buckets } = admissionCtx([
+      { bucket: "verification", tokens: 0, refilledAt: 5_000 },
+    ]);
+    const tickets = () =>
+      testableFunction(consume)._handler(ctx, {
+        projectId: PROJECT_ID,
+        bucket: "microsoftServiceTickets",
+      });
+    for (let index = 0; index < MICROSOFT_SERVICE_TICKETS_CAPACITY; index += 1)
+      await tickets();
+    await expect(tickets()).rejects.toMatchObject({
+      data: {
+        code: "RATE_LIMITED",
+        message: "Too many Microsoft Store service ticket requests",
+      },
+    });
+    expect(buckets).toEqual([
+      expect.objectContaining({ bucket: "verification", tokens: 0 }),
+      expect.objectContaining({ bucket: "microsoftServiceTickets", tokens: 0 }),
     ]);
   });
 

@@ -27,7 +27,7 @@ function GettingStarted() {
         <Link to="/docs/guides/ai-assistants">Build with AI →</Link> Give your
         assistant the references and a product request; review its running
         result. For manual integration, start with{' '}
-        <Link to="/docs/setup">your framework’s setup guide</Link>.
+        <Link to="/docs/setup/framework">your framework’s setup guide</Link>.
       </p>
       <ol>
         <li>Choose your store, products, and what each purchase unlocks.</li>
@@ -47,12 +47,12 @@ function GettingStarted() {
           </p>
           <ul>
             <li>
-              <Link to="/docs/ios-setup">iOS Setup</Link> — App Store Connect
-              agreement, capability, sandbox testers
+              <Link to="/docs/setup/platform/ios">iOS Setup</Link> — App Store
+              Connect agreement, capability, sandbox testers
             </li>
             <li>
-              <Link to="/docs/android-setup">Android Setup</Link> — Play Console
-              account, license testers, test track
+              <Link to="/docs/setup/platform/android">Android Setup</Link> —
+              Play Console account, license testers, test track
             </li>
             <li>
               <Link to="/docs/setup/store">Store Setup</Link> — Horizon OS, Fire
@@ -71,27 +71,41 @@ function GettingStarted() {
           </p>
           <ul>
             <li>
-              <Link to="/docs/setup/expo">expo-iap</Link> — Expo SDK projects
+              <Link to="/docs/setup/framework/expo">expo-iap</Link> — Expo SDK
+              projects
             </li>
             <li>
-              <Link to="/docs/setup/react-native">react-native-iap</Link> — bare
-              React Native CLI projects (RN 0.79+)
+              <Link to="/docs/setup/framework/react-native">
+                react-native-iap
+              </Link>{' '}
+              — bare React Native CLI projects (RN 0.79+)
             </li>
             <li>
-              <Link to="/docs/setup/flutter">flutter_inapp_purchase</Link> —
-              Flutter / Dart
+              <Link to="/docs/setup/framework/flutter">
+                flutter_inapp_purchase
+              </Link>{' '}
+              — Flutter / Dart
             </li>
             <li>
-              <Link to="/docs/setup/kmp">kmp-iap</Link> — Kotlin Multiplatform /
-              Compose Multiplatform
+              <Link to="/docs/setup/framework/kmp">kmp-iap</Link> — Kotlin
+              Multiplatform / Compose Multiplatform
             </li>
             <li>
-              <Link to="/docs/setup/maui">maui-iap</Link> — .NET MAUI / C#
+              <Link to="/docs/setup/framework/maui">maui-iap</Link> — .NET MAUI
+              / C#
             </li>
             <li>
-              <Link to="/docs/setup/godot">godot-iap</Link> — Godot 4.x
+              <Link to="/docs/setup/framework/godot">godot-iap</Link> — Godot
+              4.x
             </li>
           </ul>
+          <p>
+            For a web page or a Windows or Linux app, use the experimental{' '}
+            <Link to="/docs/setup/platform/web">Web</Link>,{' '}
+            <Link to="/docs/setup/platform/windows">Windows</Link>, or{' '}
+            <Link to="/docs/setup/platform/linux">Linux</Link> setup guide
+            instead.
+          </p>
         </section>
 
         <section>
@@ -466,14 +480,15 @@ await iap.request_purchase(props)`}</CodeBlock>
                 <Link to="/docs/setup">Setup Guide</Link>
               </strong>{' '}
               — install + native config per framework (
-              <Link to="/docs/setup/expo">Expo</Link>,{' '}
-              <Link to="/docs/setup/react-native">React Native</Link>,{' '}
-              <Link to="/docs/setup/flutter">Flutter</Link>,{' '}
-              <Link to="/docs/setup/kmp">Kotlin Multiplatform</Link>,{' '}
-              <Link to="/docs/setup/maui">.NET MAUI</Link>,{' '}
-              <Link to="/docs/setup/godot">Godot</Link>) plus the store-side
-              configuration (<Link to="/docs/ios-setup">iOS</Link>,{' '}
-              <Link to="/docs/android-setup">Android</Link>,{' '}
+              <Link to="/docs/setup/framework/expo">Expo</Link>,{' '}
+              <Link to="/docs/setup/framework/react-native">React Native</Link>,{' '}
+              <Link to="/docs/setup/framework/flutter">Flutter</Link>,{' '}
+              <Link to="/docs/setup/framework/kmp">Kotlin Multiplatform</Link>,{' '}
+              <Link to="/docs/setup/framework/maui">.NET MAUI</Link>,{' '}
+              <Link to="/docs/setup/framework/godot">Godot</Link>) plus the
+              store-side configuration (
+              <Link to="/docs/setup/platform/ios">iOS</Link>,{' '}
+              <Link to="/docs/setup/platform/android">Android</Link>,{' '}
               <Link to="/docs/setup/store">store setup</Link>
               ).
             </li>

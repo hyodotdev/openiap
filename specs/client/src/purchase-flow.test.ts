@@ -1245,6 +1245,24 @@ describe("toPurchaseConfirmationRequest", () => {
   });
 });
 
+describe("createIapkitConfirmation", () => {
+  it.each(["stripe", "paddle", "microsoft"])(
+    "refuses a %s purchase as feature-not-supported",
+    async (store) => {
+      const verify = vi.fn(async () => ({}));
+      const confirm = createIapkitConfirmation(verify, { apiKey: "pk" });
+
+      await expect(
+        confirm(purchase({ store, storeId: store }), { isConsumable: false }),
+      ).rejects.toMatchObject({
+        code: "feature-not-supported",
+        message: expect.stringContaining("@hyodotdev/openiap-web"),
+      });
+      expect(verify).not.toHaveBeenCalled();
+    },
+  );
+});
+
 // The same cases run in every port, so all SDKs make the same decisions.
 describe("shared vectors", () => {
   it.each(vectors.process.map((v) => [v.name, v] as const))(

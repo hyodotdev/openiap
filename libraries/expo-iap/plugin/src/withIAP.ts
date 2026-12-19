@@ -240,6 +240,9 @@ const ANDROID_STORE_ALIASES: Record<string, string> = {
   "none": "none",
 };
 
+// Stores that bill on another platform, so never an Android store id.
+const OTHER_PLATFORM_STORE_IDS = ['apple', 'microsoft', 'stripe', 'paddle'];
+
 type GradleProperty = {type: string; key?: string; value?: string};
 
 // A pin outranks everything else, so a key an earlier prebuild left is removed.
@@ -788,7 +791,9 @@ export function resolveAndroidStoreSelection(
   // malformed id must be respelled, and only a well-formed community id is
   // fixed by adding coordinates.
   if (normalizedStore && !official.includes(normalizedStore)) {
-    if (['apple', 'none', 'unknown'].includes(normalizedStore)) {
+    if (
+      [...OTHER_PLATFORM_STORE_IDS, 'none', 'unknown'].includes(normalizedStore)
+    ) {
       throw new Error(
         `expo-iap: android.store=${normalizedStore} is not an Android store id; use play, horizon, amazon, or auto, or a community id`,
       );

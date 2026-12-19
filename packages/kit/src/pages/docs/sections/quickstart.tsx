@@ -120,6 +120,29 @@ export default function QuickstartPage() {
             </li>
           ))}
         </ul>
+        <p>
+          <Link
+            to="/docs/verification/stripe"
+            className="text-primary underline"
+          >
+            Stripe
+          </Link>
+          ,{" "}
+          <Link
+            to="/docs/verification/paddle"
+            className="text-primary underline"
+          >
+            Paddle
+          </Link>{" "}
+          and the{" "}
+          <Link
+            to="/docs/verification/microsoft"
+            className="text-primary underline"
+          >
+            Microsoft Store
+          </Link>{" "}
+          are in alpha and set up in the deployment instead of in Settings.
+        </p>
       </Step>
 
       <Step number={4} title="Verify purchases in your app">
@@ -156,6 +179,34 @@ useIAP({purchaseFlow: flow});`}
           </Link>
           .
         </p>
+        <p>
+          On the web, Windows and Linux (alpha),{" "}
+          <code>verifyPurchaseWithProvider</code> from{" "}
+          <code>@hyodotdev/openiap-web</code> sends the Checkout Session id, the
+          transaction id or the Store ID keys to{" "}
+          <code>/v1/purchase/verify</code>. The OpenIAP setup guides for{" "}
+          <a
+            href="https://openiap.dev/docs/setup/platform/web"
+            className="text-primary underline"
+          >
+            web
+          </a>
+          ,{" "}
+          <a
+            href="https://openiap.dev/docs/setup/platform/windows"
+            className="text-primary underline"
+          >
+            Windows
+          </a>{" "}
+          and{" "}
+          <a
+            href="https://openiap.dev/docs/setup/platform/linux"
+            className="text-primary underline"
+          >
+            Linux
+          </a>{" "}
+          show the client side.
+        </p>
         <Callout kind="tip" title="Check it worked">
           <p>
             Your test purchase appears on the project&apos;s{" "}
@@ -172,7 +223,9 @@ useIAP({purchaseFlow: flow});`}
           <Link to="/docs/webhooks" className="text-primary underline">
             Webhooks
           </Link>
-          .
+          . Stripe, Paddle and Microsoft Store purchases (alpha) send IAPKit no
+          notifications: verify again, or read entitlements, for their current
+          state.
         </p>
       </Step>
 

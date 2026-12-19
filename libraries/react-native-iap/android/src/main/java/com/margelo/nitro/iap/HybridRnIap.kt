@@ -1561,6 +1561,10 @@ class HybridRnIap : HybridRnIapSpec() {
             dev.hyo.openiap.IapStore.Horizon -> IapStore.HORIZON
             dev.hyo.openiap.IapStore.Amazon -> IapStore.AMAZON
             dev.hyo.openiap.IapStore.Unknown -> IapStore.UNKNOWN
+            dev.hyo.openiap.IapStore.Microsoft,
+            dev.hyo.openiap.IapStore.Stripe,
+            dev.hyo.openiap.IapStore.Paddle ->
+                throw IllegalStateException("An Android purchase carries the ${store.rawValue} store")
         }
     }
 
@@ -2347,6 +2351,9 @@ class HybridRnIap : HybridRnIapSpec() {
                     platform = when (result.platform) {
                         OpenIapPlatform.Ios -> IapPlatform.IOS
                         OpenIapPlatform.Android -> IapPlatform.ANDROID
+                        // An Android billing client never reports the hosted-checkout or Windows platform.
+                        OpenIapPlatform.Web, OpenIapPlatform.Windows ->
+                            throw IllegalStateException("openExternalPurchaseLink returned the ${result.platform.rawValue} platform")
                     },
                     reportToken = result.reportToken.wrapVariant(),
                     status = when (result.status) {

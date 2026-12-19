@@ -86,7 +86,7 @@ object ErrorCodeUtils {
         alias("E_PURCHASE_VERIFICATION_FAILED", "PURCHASE_VERIFICATION_FAILED", target = ErrorCode.PurchaseVerificationFailed)
         alias("E_PURCHASE_VERIFICATION_FINISHED", "PURCHASE_VERIFICATION_FINISHED", target = ErrorCode.PurchaseVerificationFinished)
         alias("E_PURCHASE_VERIFICATION_FINISH_FAILED", "PURCHASE_VERIFICATION_FINISH_FAILED", target = ErrorCode.PurchaseVerificationFinishFailed)
-        @Suppress("DEPRECATION") // Old spellings decode until client protocol 2.0.0 removes the code.
+        @Suppress("DEPRECATION") // Old spellings decode until client protocol 3.0.0 removes the code.
         alias("E_DUPLICATE_PURCHASE", "DUPLICATE_PURCHASE", target = ErrorCode.DuplicatePurchase)
     }
 
@@ -98,7 +98,8 @@ object ErrorCodeUtils {
                     ?: iosErrorMapping.entries.firstOrNull { it.value == code }?.key
                     ?: ErrorCode.Unknown
             }
-            IapPlatform.Android -> {
+            // Hosted checkout and the Microsoft Store adapter report protocol codes as strings, like Android.
+            IapPlatform.Android, IapPlatform.Web, IapPlatform.Windows -> {
                 val raw = (platformCode as? String) ?: return ErrorCode.Unknown
                 val normalized = raw
                     .trim()
@@ -117,18 +118,18 @@ object ErrorCodeUtils {
     fun toPlatformCode(errorCode: ErrorCode, platform: IapPlatform): Any {
         return when (platform) {
             IapPlatform.Ios -> iosErrorMapping[errorCode] ?: 0
-            IapPlatform.Android -> errorCode.rawValue.replace('-', '_').uppercase()
+            IapPlatform.Android, IapPlatform.Web, IapPlatform.Windows -> errorCode.rawValue.replace('-', '_').uppercase()
         }
     }
 
     fun isValidForPlatform(errorCode: ErrorCode, platform: IapPlatform): Boolean {
         return when (platform) {
             IapPlatform.Ios -> iosErrorMapping.containsKey(errorCode)
-            IapPlatform.Android -> true
+            IapPlatform.Android, IapPlatform.Web, IapPlatform.Windows -> true
         }
     }
 
-    @Suppress("DEPRECATION") // Covers DuplicatePurchase until client protocol 2.0.0 removes it.
+    @Suppress("DEPRECATION") // Covers DuplicatePurchase until client protocol 3.0.0 removes it.
     fun getErrorMessage(errorCode: ErrorCode): String = when (errorCode) {
         ErrorCode.Unknown -> "Unknown error occurred"
         ErrorCode.UserCancelled -> "Purchase cancelled by user"

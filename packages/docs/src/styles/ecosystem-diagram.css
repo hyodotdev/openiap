@@ -368,6 +368,12 @@
   color: var(--primary-color);
 }
 
+/* Packages no library bundles: its own band, so the "bundled" arrow keeps
+   pointing from Core alone. */
+.doc-page .eco-diagram .eco-band--direct {
+  margin-top: 1.5rem;
+}
+
 /* ---------- independent server contract -------------------------------- */
 
 .doc-page .eco-diagram .eco-band--protocol {
@@ -599,6 +605,12 @@
   .eco-band--core {
     grid-column: 1;
     grid-row: 5;
+    align-self: start;
+  }
+
+  .eco-band--direct {
+    grid-column: 1;
+    grid-row: 6;
     align-self: start;
   }
 

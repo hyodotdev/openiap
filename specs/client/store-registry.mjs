@@ -25,6 +25,16 @@ const discriminators = {
   horizon: "Horizon",
   amazon: "Amazon",
 };
+// Windows and web have no conformance profile yet: an entry names an id and its monorepo package.
+const UNPROFILED_PLATFORMS = ["windows", "web"];
+// The first-party stores on those platforms: each keeps its platform and the package that implements it.
+/** The purchase API families. A store id never reuses one of these words: a store says who charges, a platform says which API. */
+export const STORE_PLATFORMS = ["ios", "android", "windows", "web"];
+const UNPROFILED_STORES = {
+  microsoft: { platform: "windows", path: "packages/win" },
+  stripe: { platform: "web", path: "packages/web" },
+  paddle: { platform: "web", path: "packages/web" },
+};
 const sameSet = (a, b) =>
   a.length === new Set(a).size &&
   a.length === b.length &&
@@ -134,6 +144,30 @@ export function storeBindings(store) {
   ];
 }
 
+/** Ids of the stores that bill on another platform, so can never be selected on this one. */
+export function storeIdsOutside(registry, platform) {
+  return registry.stores
+    .filter((store) =>
+      storeBindings(store).every((binding) => binding.platform !== platform),
+    )
+    .map((store) => store.id);
+}
+
+/**
+ * Ids no provider on the platform may register: the selection words, the
+ * unknown discriminator, a Commerce key that differs from its store id, the
+ * stores of other platforms, and the platform names.
+ */
+export function reservedProviderIds(registry, platform) {
+  return [
+    ...Object.keys(registry.selectionAliases),
+    "unknown",
+    ...registry.stores.flatMap((store) => store.commerceStore ?? []),
+    ...storeIdsOutside(registry, platform),
+    ...STORE_PLATFORMS,
+  ];
+}
+
 export function maintenanceStatus(
   store,
   windowDays,
@@ -159,12 +193,14 @@ export function maintenanceStatus(
 }
 
 export function storeConstantName(id) {
-  return id
-    .split(/[._-]/)
-    // Repeated and trailing underscores leave empty parts.
-    .filter((part) => part.length > 0)
-    .map((part) => part[0].toUpperCase() + part.slice(1))
-    .join("");
+  return (
+    id
+      .split(/[._-]/)
+      // Repeated and trailing underscores leave empty parts.
+      .filter((part) => part.length > 0)
+      .map((part) => part[0].toUpperCase() + part.slice(1))
+      .join("")
+  );
 }
 
 /** Optional registration adds discovery metadata, never a runtime dependency. */
@@ -217,6 +253,10 @@ export function validateStoreRegistry(registry) {
     members.add(member);
     names.add(store.id);
     requireThat(
+      !STORE_PLATFORMS.includes(store.id),
+      `Store id is a platform name: ${store.id}`,
+    );
+    requireThat(
       ["experimental", "community", "official"].includes(store.tier),
       `Invalid tier: ${store.id}`,
     );
@@ -255,6 +295,24 @@ export function validateStoreRegistry(registry) {
     );
     let allBindingsPass = true;
     for (const binding of storeBindings(store)) {
+      if (UNPROFILED_PLATFORMS.includes(binding.platform)) {
+        requireThat(
+          store.tier === "experimental" &&
+            !store.bindings &&
+            store.aliases.length === 0 &&
+            Array.isArray(binding.capabilities) &&
+            binding.capabilities.length === 0 &&
+            binding.latestReport === null &&
+            binding.coordinates?.repository === "hyodotdev/openiap" &&
+            UNPROFILED_STORES[store.id]?.platform === binding.platform &&
+            UNPROFILED_STORES[store.id].path === binding.coordinates.path &&
+            store.repo ===
+              `https://github.com/hyodotdev/openiap/tree/main/${binding.coordinates.path}`,
+          `Invalid unprofiled entry: ${store.id}`,
+        );
+        allBindingsPass = false;
+        continue;
+      }
       requireThat(
         ["android", "ios"].includes(binding.platform),
         `Invalid platform: ${store.id}`,
@@ -346,6 +404,11 @@ export function validateStoreRegistry(registry) {
         (store) => store.id === id && store.tier === "official",
       ),
       `Missing official store: ${id}`,
+    );
+  for (const id of Object.keys(UNPROFILED_STORES))
+    requireThat(
+      registry.stores.some((store) => store.id === id),
+      `Missing first-party store: ${id}`,
     );
   return registry;
 }

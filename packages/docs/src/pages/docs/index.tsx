@@ -98,19 +98,24 @@ import SubscriptionBillingIssue from './features/subscription-billing-issue';
 import Refund from './features/refund';
 import Validation from './features/validation';
 import Debugging from './features/debugging';
-import IOSSetup from './ios-setup';
-import AndroidSetup from './android-setup';
-import SetupIndex from './setup/index';
+import SetupGuide from './setup/index';
+import PlatformSetup from './setup/platform/index';
+import IOSSetup from './setup/platform/ios';
+import AndroidSetup from './setup/platform/android';
+import WebSetup from './setup/platform/web';
+import WindowsSetup from './setup/platform/windows';
+import LinuxSetup from './setup/platform/linux';
+import FrameworkSetup from './setup/framework/index';
+import ReactNativeSetup from './setup/framework/react-native';
+import ExpoSetup from './setup/framework/expo';
+import FlutterSetup from './setup/framework/flutter';
+import GodotSetup from './setup/framework/godot';
+import KmpSetup from './setup/framework/kmp';
+import MauiSetup from './setup/framework/maui';
 import StoreSetup from './setup/store/index';
 import HorizonStoreSetup from './setup/store/horizon';
 import AmazonStoreSetup from './setup/store/amazon';
 import OnsideStoreSetup from './setup/store/onside';
-import ReactNativeSetup from './setup/react-native';
-import ExpoSetup from './setup/expo';
-import FlutterSetup from './setup/flutter';
-import GodotSetup from './setup/godot';
-import KmpSetup from './setup/kmp';
-import MauiSetup from './setup/maui';
 import Example from './example';
 import Announcements from './updates/announcements';
 import Migration from './updates/migration';
@@ -119,6 +124,7 @@ import Versions from './updates/versions';
 import AIAssistants from './guides/ai-assistants';
 import Testing from './guides/testing';
 import StoreProviders from './guides/store-providers';
+import HostedCheckoutReference from './guides/hosted-checkout-reference';
 import SecurityOverview from './security/overview';
 import SecuritySbom from './security/sbom';
 import SecurityCompliance from './security/compliance';
@@ -464,6 +470,15 @@ function Docs() {
                     },
                   ],
                 },
+                {
+                  label: 'Web Specific',
+                  items: [
+                    {
+                      to: '/docs/guides/hosted-checkout-reference',
+                      label: 'Hosted checkout reference',
+                    },
+                  ],
+                },
               ]}
               onItemClick={closeSidebar}
             />
@@ -522,25 +537,39 @@ function Docs() {
           <ul>
             <li>
               <NavLink
-                to="/docs/ios-setup"
+                to="/docs/setup"
+                end
                 className={({ isActive }) => (isActive ? 'active' : '')}
                 onClick={closeSidebar}
               >
-                iOS Setup
-              </NavLink>
-            </li>
-            <li>
-              <NavLink
-                to="/docs/android-setup"
-                className={({ isActive }) => (isActive ? 'active' : '')}
-                onClick={closeSidebar}
-              >
-                Android Setup
+                Overview
               </NavLink>
             </li>
             <MenuDropdown
+              title="Platform Setup"
+              titleTo="/docs/setup/platform"
+              defaultExpanded
+              items={[
+                { to: '/docs/setup/platform/ios', label: 'iOS' },
+                { to: '/docs/setup/platform/android', label: 'Android' },
+                {
+                  to: '/docs/setup/platform/web',
+                  label: 'Web (experimental)',
+                },
+                {
+                  to: '/docs/setup/platform/windows',
+                  label: 'Windows (experimental)',
+                },
+                {
+                  to: '/docs/setup/platform/linux',
+                  label: 'Linux (experimental)',
+                },
+              ]}
+              onItemClick={closeSidebar}
+            />
+            <MenuDropdown
               title="Framework Setup"
-              titleTo="/docs/setup"
+              titleTo="/docs/setup/framework"
               items={LIBRARIES.map((library) => ({
                 to: library.setupPath,
                 label: library.frameworkName,
@@ -568,15 +597,6 @@ function Docs() {
             />
             <li>
               <NavLink
-                to="/docs/guides/ai-assistants"
-                className={({ isActive }) => (isActive ? 'active' : '')}
-                onClick={closeSidebar}
-              >
-                AI Assistants
-              </NavLink>
-            </li>
-            <li>
-              <NavLink
                 to="/docs/guides/store-providers"
                 className={({ isActive }) => (isActive ? 'active' : '')}
                 onClick={closeSidebar}
@@ -591,6 +611,15 @@ function Docs() {
                 onClick={closeSidebar}
               >
                 Testing & Sandbox
+              </NavLink>
+            </li>
+            <li>
+              <NavLink
+                to="/docs/guides/ai-assistants"
+                className={({ isActive }) => (isActive ? 'active' : '')}
+                onClick={closeSidebar}
+              >
+                AI Assistants
               </NavLink>
             </li>
             <li>
@@ -1127,19 +1156,27 @@ function Docs() {
         <Route path="features/refund" element={<Refund />} />
         <Route path="features/validation" element={<Validation />} />
         <Route path="features/debugging" element={<Debugging />} />
-        <Route path="ios-setup" element={<IOSSetup />} />
-        <Route path="android-setup" element={<AndroidSetup />} />
-        <Route path="setup" element={<SetupIndex />} />
+        <Route path="setup" element={<SetupGuide />} />
+        <Route path="setup/platform" element={<PlatformSetup />} />
+        <Route path="setup/platform/ios" element={<IOSSetup />} />
+        <Route path="setup/platform/android" element={<AndroidSetup />} />
+        <Route path="setup/platform/web" element={<WebSetup />} />
+        <Route path="setup/platform/windows" element={<WindowsSetup />} />
+        <Route path="setup/platform/linux" element={<LinuxSetup />} />
+        <Route path="setup/framework" element={<FrameworkSetup />} />
+        <Route
+          path="setup/framework/react-native"
+          element={<ReactNativeSetup />}
+        />
+        <Route path="setup/framework/expo" element={<ExpoSetup />} />
+        <Route path="setup/framework/flutter" element={<FlutterSetup />} />
+        <Route path="setup/framework/godot" element={<GodotSetup />} />
+        <Route path="setup/framework/kmp" element={<KmpSetup />} />
+        <Route path="setup/framework/maui" element={<MauiSetup />} />
         <Route path="setup/store" element={<StoreSetup />} />
         <Route path="setup/store/horizon" element={<HorizonStoreSetup />} />
         <Route path="setup/store/amazon" element={<AmazonStoreSetup />} />
         <Route path="setup/store/onside" element={<OnsideStoreSetup />} />
-        <Route path="setup/react-native" element={<ReactNativeSetup />} />
-        <Route path="setup/expo" element={<ExpoSetup />} />
-        <Route path="setup/flutter" element={<FlutterSetup />} />
-        <Route path="setup/godot" element={<GodotSetup />} />
-        <Route path="setup/kmp" element={<KmpSetup />} />
-        <Route path="setup/maui" element={<MauiSetup />} />
         <Route path="example" element={<Example />} />
         <Route path="guides/ai-assistants" element={<AIAssistants />} />
         <Route
@@ -1168,6 +1205,10 @@ function Docs() {
         />
         <Route path="guides/testing" element={<Testing />} />
         <Route path="guides/store-providers" element={<StoreProviders />} />
+        <Route
+          path="guides/hosted-checkout-reference"
+          element={<HostedCheckoutReference />}
+        />
         <Route path="security/overview" element={<SecurityOverview />} />
         <Route path="security/sbom" element={<SecuritySbom />} />
         <Route path="security/compliance" element={<SecurityCompliance />} />

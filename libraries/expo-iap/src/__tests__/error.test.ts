@@ -44,6 +44,10 @@ describe('errorMapping utilities', () => {
     const resolved = ErrorCodeUtils.fromPlatformCode(3, 'android');
     expect(resolved).toBe(ErrorCode.BillingUnavailable);
     expect(ErrorCodeUtils.fromPlatformCode(3, 'ios')).toBe(ErrorCode.Unknown);
+    expect(ErrorCodeUtils.fromPlatformCode(3, 'web')).toBe(ErrorCode.Unknown);
+    expect(ErrorCodeUtils.fromPlatformCode(3, 'windows')).toBe(
+      ErrorCode.Unknown,
+    );
   });
 
   it('falls back to unknown for unmapped codes', () => {

@@ -17,6 +17,9 @@ class StoreIds:
 	const PLAY = "play"
 	const HORIZON = "horizon"
 	const AMAZON = "amazon"
+	const MICROSOFT = "microsoft"
+	const STRIPE = "stripe"
+	const PADDLE = "paddle"
 
 # ============================================================================
 # Enums

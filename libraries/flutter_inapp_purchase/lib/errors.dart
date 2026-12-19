@@ -145,14 +145,19 @@ String _toKebabCase(String str) {
   }
 }
 
-ErrorCode _normalizeToErrorCode(dynamic error) {
+ErrorCode _normalizeToErrorCode(dynamic error, [IapPlatform? source]) {
   if (error is PurchaseError && error.code != null) return error.code!;
   if (error is ErrorCode) return error;
   final dynamic code =
       error is String ? error : (error is Map ? error['code'] : null);
   final dynamic platformRaw = error is Map ? error['platform'] : null;
-  final IapPlatform platform =
-      platformRaw == 'ios' ? IapPlatform.IOS : IapPlatform.Android;
+  final IapPlatform platform = source ??
+      switch (platformRaw) {
+        'ios' => IapPlatform.IOS,
+        'web' => IapPlatform.Web,
+        'windows' => IapPlatform.Windows,
+        _ => IapPlatform.Android,
+      };
   if (code is String) {
     // First try platform-specific codes (E_* for Android, numeric for iOS)
     final platformResult = ErrorCodeUtils.fromPlatformCode(code, platform);
@@ -254,7 +259,7 @@ class PurchaseError implements Exception {
 
     // Always try to infer from message if we have one, as it might provide more specific information
     if (errorData['message'] != null) {
-      final inferredCode = _normalizeToErrorCode(errorData);
+      final inferredCode = _normalizeToErrorCode(errorData, platform);
       if (inferredCode != ErrorCode.Unknown) {
         errorCode = inferredCode;
       }
@@ -333,8 +338,10 @@ class ErrorCodeUtils {
       return ErrorCode.Unknown;
     }
 
-    // Handle legacy/numeric iOS codes
-    if (platformCode is int) {
+    // Handle legacy/numeric iOS codes; web and Windows report only string codes.
+    if (platformCode is int &&
+        platform != IapPlatform.Web &&
+        platform != IapPlatform.Windows) {
       final historical = _historicalIosErrorInputs[platformCode];
       if (historical != null) {
         return historical;

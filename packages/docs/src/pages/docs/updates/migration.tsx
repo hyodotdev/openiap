@@ -223,7 +223,7 @@ const flutterCustomWireMigrations = [
 const scheduledRemovals = [
   {
     title:
-      'Removal in Client Protocol 2.0, flutter_inapp_purchase 12.0, godot-iap 5.0, kmp-iap 5.0, and OpenIap.Maui 4.0',
+      'Removal in Client Protocol 3.0, flutter_inapp_purchase 12.0, godot-iap 5.0, kmp-iap 5.0, and OpenIap.Maui 4.0',
     rows: [
       [
         'createIapkitConfirmation / toIapkitVerificationProps / readIapkitVerification (Client Protocol, Flutter, KMP)',
@@ -252,7 +252,7 @@ const scheduledRemovals = [
     ],
   },
   {
-    title: 'Removal in Client Protocol 2.0',
+    title: 'Removal in Client Protocol 3.0',
     rows: [
       [
         'ErrorCode.DuplicatePurchase',
@@ -266,7 +266,7 @@ const scheduledRemovals = [
   },
   {
     title:
-      'Removal in openiap-google 5.0, react-native-iap 18.0, expo-iap 7.0, and flutter_inapp_purchase 12.0',
+      'Removal in openiap-google 6.0, react-native-iap 18.0, expo-iap 7.0, and flutter_inapp_purchase 12.0',
     rows: [
       [
         'horizonEnabled=true',
@@ -651,6 +651,209 @@ function Migration() {
             </table>
           </div>
         ))}
+      </section>
+
+      <section>
+        <AnchorLink id="client-protocol-2" level="h2">
+          Hosted-checkout and Microsoft Store types: Client Protocol 2.0.0
+        </AnchorLink>
+        <p>
+          The December 2026 train adds experimental products and purchases for
+          hosted checkout (the <code>web</code> platform, with Stripe or Paddle)
+          and the Microsoft Store (the <code>windows</code> platform); the{' '}
+          <Link to="/docs/updates/releases#web-platform-types-2026-12-07">
+            release card
+          </Link>{' '}
+          lists the versions. openiap-apple and openiap-google go to 5.0.0; the
+          framework libraries ship minors that pin them. Nothing is removed, and
+          no iOS or Android store call returns one of the new values, but code
+          that matches every case without a default stops compiling.
+        </p>
+        <table className="doc-table">
+          <thead>
+            <tr>
+              <th>Type</th>
+              <th>New cases</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <code>IapStore</code>
+              </td>
+              <td>
+                <code>Microsoft</code>, <code>Stripe</code>, <code>Paddle</code>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <code>IapPlatform</code>
+              </td>
+              <td>
+                <code>Web</code>, <code>Windows</code>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <code>Product</code>
+              </td>
+              <td>
+                <code>ProductWeb</code>, <code>ProductWindows</code>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <code>ProductSubscription</code>
+              </td>
+              <td>
+                <code>ProductSubscriptionWeb</code>,{' '}
+                <code>ProductSubscriptionWindows</code>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <code>Purchase</code>
+              </td>
+              <td>
+                <code>PurchaseWeb</code>, <code>PurchaseWindows</code>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          <strong>Who is affected:</strong> Swift, Kotlin (including KMP), and
+          Dart code with an exhaustive <code>switch</code> or <code>when</code>{' '}
+          over these types, and TypeScript code that checks exhaustiveness with{' '}
+          <code>never</code>. <strong>What to do:</strong> add the cases, or a
+          default branch if the app only runs on iOS and Android.
+        </p>
+        <LanguageTabs>
+          {{
+            swift: (
+              <CodeBlock language="swift">{`let label: String
+switch purchase {
+case .purchaseIos: label = "ios"
+case .purchaseAndroid: label = "android"
+case .purchaseWeb: label = "web" // not returned on iOS or Android
+case .purchaseWindows: label = "windows"
+}
+
+let hosted: Bool
+switch purchase.store {
+case .apple, .google, .horizon, .amazon, .unknown, .microsoft: hosted = false
+case .stripe, .paddle: hosted = true
+}
+
+let mobile: Bool
+switch product.platform {
+case .ios, .android: mobile = true
+case .web, .windows: mobile = false
+}`}</CodeBlock>
+            ),
+            kotlin: (
+              <CodeBlock language="kotlin">{`val label = when (purchase) {
+    is PurchaseIOS -> "ios"
+    is PurchaseAndroid -> "android"
+    is PurchaseWeb -> "web" // not returned on iOS or Android
+    is PurchaseWindows -> "windows"
+}
+
+val hosted = when (purchase.store) {
+    IapStore.Apple, IapStore.Google, IapStore.Horizon,
+    IapStore.Amazon, IapStore.Unknown, IapStore.Microsoft -> false
+    IapStore.Stripe, IapStore.Paddle -> true
+}
+
+val platform = when (product.platform) {
+    IapPlatform.Ios, IapPlatform.Android -> "mobile"
+    IapPlatform.Web -> "hosted checkout" // on any operating system
+    IapPlatform.Windows -> "Microsoft Store"
+}`}</CodeBlock>
+            ),
+            dart: (
+              <CodeBlock language="dart">{`final label = switch (purchase) {
+  PurchaseIOS() => 'ios',
+  PurchaseAndroid() => 'android',
+  PurchaseWeb() => 'web', // not returned on iOS or Android
+  PurchaseWindows() => 'windows',
+};
+
+final hosted = switch (purchase.store) {
+  IapStore.Apple ||
+  IapStore.Google ||
+  IapStore.Horizon ||
+  IapStore.Amazon ||
+  IapStore.Unknown ||
+  IapStore.Microsoft => false,
+  IapStore.Stripe || IapStore.Paddle => true,
+};
+
+final platform = switch (product.platform) {
+  IapPlatform.IOS || IapPlatform.Android => 'mobile',
+  IapPlatform.Web => 'hosted checkout', // on any operating system
+  IapPlatform.Windows => 'Microsoft Store',
+};`}</CodeBlock>
+            ),
+            typescript: (
+              <CodeBlock language="typescript">{`import type { IapStore } from 'react-native-iap';
+
+function storeLabel(store: IapStore): string {
+  switch (store) {
+    case 'apple':
+    case 'google':
+    case 'horizon':
+    case 'amazon':
+    case 'unknown':
+      return store;
+    case 'microsoft':
+    case 'stripe':
+    case 'paddle':
+      return \`\${store} (not an iOS or Android store)\`;
+    default: {
+      const unreachable: never = store;
+      return unreachable;
+    }
+  }
+}`}</CodeBlock>
+            ),
+          }}
+        </LanguageTabs>
+        <p>
+          In TypeScript, <code>product.platform</code> can also be{' '}
+          <code>&apos;web&apos;</code> or <code>&apos;windows&apos;</code>, so
+          code that treats every non-iOS product as Android needs its own
+          branches. To narrow a purchase, check for <code>isFinishedWeb</code>{' '}
+          or <code>isFinishedWindows</code>. C# and GDScript enums gain the same
+          members; a missing case there is at most a compiler warning.
+        </p>
+        <p>
+          In Kotlin (openiap-google 5.0.0 and kmp-iap), the{' '}
+          <code>ActiveSubscription</code> constructor gains the new fields
+          between existing ones, so a positional{' '}
+          <code>ActiveSubscription(...)</code> call needs named arguments.
+        </p>
+        <AnchorLink id="client-protocol-2-providers" level="h3">
+          Community store providers
+        </AnchorLink>
+        <p>
+          <strong>Who is affected:</strong> authors of an Android or Apple store
+          provider, and apps that select one. The runtime accepts a provider
+          only when its declared core version and Client Protocol version share
+          the runtime&apos;s major, so a provider built for core 4.x and Client
+          Protocol 1.x is refused with a provider configuration error when an
+          app on core 5.0.0 selects it. <strong>What to do:</strong> rebuild the
+          provider against openiap-google or openiap-apple 5.0.0, declare{' '}
+          <code>coreVersion</code> 5.0.0 and <code>clientProtocolVersion</code>{' '}
+          2.0.0, and release it before apps take the new framework minors. The
+          provider interface is unchanged.
+        </p>
+        <p>
+          More ids are reserved: a provider cannot use <code>microsoft</code>,{' '}
+          <code>stripe</code>, <code>paddle</code>, a platform name (
+          <code>ios</code>, <code>android</code>, <code>windows</code>,{' '}
+          <code>web</code>), or the store of another platform as its{' '}
+          <code>storeId</code>. No registered provider uses one.
+        </p>
       </section>
 
       <section>

@@ -57,17 +57,16 @@ function Versions() {
           Client Protocol
         </AnchorLink>
         <p>
-          The Client Protocol is the purchase API an app calls. It is defined
-          once as a GraphQL contract and published as{' '}
-          <code>{OPENIAP_PROTOCOLS.client.package}</code>, currently{' '}
-          <strong>v{OPENIAP_PROTOCOLS.client.version}</strong>. Every type an
-          SDK exposes is generated from it.
-        </p>
-        <p>
-          <code>openiap-apple</code>, <code>openiap-google</code>, and the six
-          framework libraries <strong>implement</strong> this protocol. None of
-          them defines it, and none may extend the contract locally &mdash; a
-          new API starts as a schema change in the protocol.
+          The <Link to="/protocols/client">Client Protocol</Link>, the purchase
+          API an app calls, is published as{' '}
+          <code>{OPENIAP_PROTOCOLS.client.package}</code>{' '}
+          <a
+            href={`${OPENIAP_PROTOCOLS.client.npm}/v/${OPENIAP_PROTOCOLS.client.version}`}
+          >
+            v{OPENIAP_PROTOCOLS.client.version}
+          </a>
+          . The native packages and framework libraries below are releases built
+          on it.
         </p>
 
         <AnchorLink id="commerce-protocol" level="h2">
@@ -77,10 +76,14 @@ function Versions() {
           The Commerce Protocol is the server-side contract: purchase
           verification, entitlements, and lifecycle events exchanged between
           backends. It ships as{' '}
-          <code>{OPENIAP_PROTOCOLS.commerce.package}</code>, currently{' '}
-          <strong>v{OPENIAP_PROTOCOLS.commerce.version}</strong>. See the{' '}
-          <Link to="/commerce-protocol">Commerce Protocol</Link> section for the
-          specification itself.
+          <code>{OPENIAP_PROTOCOLS.commerce.package}</code>{' '}
+          <a
+            href={`${OPENIAP_PROTOCOLS.commerce.npm}/v/${OPENIAP_PROTOCOLS.commerce.version}`}
+          >
+            v{OPENIAP_PROTOCOLS.commerce.version}
+          </a>
+          . See the <Link to="/protocols/commerce">Commerce Protocol</Link>{' '}
+          section for the specification itself.
         </p>
         <p>
           Any backend may implement it. IAPKit is one such implementation: it

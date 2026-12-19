@@ -282,6 +282,24 @@
       "notes": "Amazon publishes subscription purchase, renewal, auto-renew, grace, expiry and cancellation notifications. This version defines no normative mapping for that channel; the empty table is a specification-documentation gap, not evidence that a backend lacks support. IAPKit authenticates SNS notifications and reads fresh Receipt Verification Service evidence before updating canonical state. Its capability descriptor records that implementation separately. RVS reports the current receipt state, including cancelDate, cancelReason, renewalDate and gracePeriodEndDate; a polling-only implementation learns the outcome at its next read without attributing it to a store notification.",
       "derivableByPolling": ["entitlement.granted", "entitlement.revoked"],
       "mappings": []
+    },
+    "stripe": {
+      "notificationChannel": "Stripe webhooks",
+      "notes": "Stripe publishes events for payment, renewal, failed payment, refund, dispute and the end of a subscription. This version defines no mapping for them and the reference implementation receives none, which is why the table below is empty. That is a gap in this document and in that backend, not a limitation of the store. A backend that re-reads the purchase on a schedule learns that access changed, never which transition caused it.",
+      "derivableByPolling": ["entitlement.granted", "entitlement.revoked"],
+      "mappings": []
+    },
+    "paddle": {
+      "notificationChannel": "Paddle webhooks",
+      "notes": "Paddle publishes events for transactions, subscriptions and adjustments, which cover renewal, failed payment, refund, chargeback and cancellation. This version defines no mapping for them and the reference implementation receives none, which is why the table below is empty. That is a gap in this document and in that backend, not a limitation of the store. A backend that re-reads the purchase on a schedule learns that access changed, never which transition caused it.",
+      "derivableByPolling": ["entitlement.granted", "entitlement.revoked"],
+      "mappings": []
+    },
+    "microsoft": {
+      "notificationChannel": "Clawback event service",
+      "notes": "The Clawback event service is a queue a backend reads for refunds, returns and chargebacks. This version defines no mapping for its events and the reference implementation does not read it, which is why the table below is empty. It carries no purchase, renewal or cancellation, so those have no store event to map. A backend that holds the user's current Store ID key can re-read that user's add-ons and learn that access changed, never which transition caused it.",
+      "derivableByPolling": ["entitlement.granted", "entitlement.revoked"],
+      "mappings": []
     }
   }
 }

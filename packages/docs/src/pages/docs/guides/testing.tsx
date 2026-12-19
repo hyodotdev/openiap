@@ -1,8 +1,48 @@
 import { Link } from 'react-router-dom';
 import AnchorLink from '../../../components/AnchorLink';
 import Callout from '../../../components/Callout';
+import CodeBlock from '../../../components/CodeBlock';
+import DataTable, { type DataTableColumn } from '../../../components/DataTable';
 import SEO from '../../../components/SEO';
 import { useScrollToHash } from '../../../hooks/useScrollToHash';
+
+const REPO = 'https://github.com/hyodotdev/openiap/tree/main/packages';
+
+interface TestCard {
+  card: string;
+  result: string;
+}
+
+const CHECKOUT_TEST_CARDS: TestCard[] = [
+  { card: '4242 4242 4242 4242', result: 'Stripe and Paddle: pays' },
+  {
+    card: '4000 0000 0000 0002',
+    result: 'Stripe and Paddle: is declined, and the checkout stays open',
+  },
+  {
+    card: '4000 0000 0000 0259',
+    result: 'Stripe: pays, then is disputed at once',
+  },
+];
+
+const TEST_CARD_COLUMNS: DataTableColumn<TestCard>[] = [
+  { header: 'Card', cell: (row) => <code>{row.card}</code> },
+  { header: 'Result', cell: (row) => row.result },
+];
+
+const STRIPE_SANDBOX_EXAMPLE = `stripe login --project-name openiap-poc
+stripe listen --print-secret --project-name openiap-poc`;
+
+const EXAMPLE_APPS = `# at the repository root, once
+bun install
+
+# then one of these on macOS or Linux
+bash packages/web/scripts/run-example.sh   # web page on macOS or Linux
+(cd packages/linux && bun run example)     # Linux app
+
+# or on Windows, in PowerShell
+powershell -ExecutionPolicy Bypass -File packages/web/scripts/run-example.ps1   # web page
+bun run --cwd packages/win example                                              # Windows app`;
 
 function Testing() {
   useScrollToHash();
@@ -11,9 +51,9 @@ function Testing() {
     <div className="doc-page">
       <SEO
         title="Testing & Sandbox"
-        description="How to test in-app purchases on iOS and Android using sandbox accounts, StoreKit testing, license testers, and more."
+        description="How to test purchases on iOS, Android, the web, Windows, and Linux with sandbox accounts, StoreKit testing, license testers, and the Stripe and Paddle sandboxes."
         path="/docs/guides/testing"
-        keywords="IAP testing, sandbox, StoreKit testing, license tester, Google Play test, in-app purchase testing, test purchases"
+        keywords="IAP testing, sandbox, StoreKit testing, license tester, Google Play test, Stripe sandbox, Paddle sandbox, Microsoft Store testing, in-app purchase testing, test purchases"
       />
       <h1>Testing & Sandbox</h1>
       <p>
@@ -329,6 +369,147 @@ function Testing() {
             <strong>Google Play Console &rarr; Order management</strong>
           </li>
         </ul>
+      </section>
+
+      <section>
+        <AnchorLink id="web-desktop-testing" level="h2">
+          Web and Desktop Testing
+        </AnchorLink>
+        <p>
+          <Link to="/docs/setup/platform/web">Web</Link>,{' '}
+          <Link to="/docs/setup/platform/windows">Windows</Link>, and{' '}
+          <Link to="/docs/setup/platform/linux">Linux</Link> support is
+          experimental. Hosted checkout runs only in the Stripe or Paddle
+          sandbox, so no real card is charged.
+        </p>
+
+        <AnchorLink id="stripe-sandbox" level="h3">
+          Stripe Sandbox
+        </AnchorLink>
+        <ol>
+          <li>
+            Install the{' '}
+            <a
+              href="https://docs.stripe.com/stripe-cli"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Stripe CLI
+            </a>
+            , sign in, and pick a sandbox of your account. The second command
+            prints the webhook secret:
+          </li>
+        </ol>
+        <CodeBlock language="bash" children={STRIPE_SANDBOX_EXAMPLE} />
+        <ol start={2}>
+          <li>
+            Copy <code>packages/web/.env.example</code> to{' '}
+            <code>.env.local</code> in the same folder. Set{' '}
+            <code>STRIPE_SECRET_KEY</code> to the sandbox’s{' '}
+            <code>sk_test_</code> key and <code>STRIPE_WEBHOOK_SECRET</code> to
+            the printed secret.
+          </li>
+          <li>
+            <a href="#web-desktop-examples">Run an example</a>. Its script also
+            forwards the webhooks to your computer.
+          </li>
+        </ol>
+        <p>
+          To test a renewal, press <strong>Renew Now</strong> in the example’s
+          Subscription Flow. Stripe bills the next period within a few minutes.
+        </p>
+
+        <AnchorLink id="paddle-sandbox" level="h3">
+          Paddle Sandbox
+        </AnchorLink>
+        <p>
+          In the{' '}
+          <a
+            href="https://sandbox-vendors.paddle.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            sandbox dashboard
+          </a>
+          :
+        </p>
+        <ol>
+          <li>
+            Set a default payment link. Paddle creates no transaction without
+            one, but any URL of yours works.
+          </li>
+          <li>
+            Create an API key and a client-side token. The{' '}
+            <a href={`${REPO}/web#1b-paddle-sandbox-instead-of-stripe`}>
+              package README
+            </a>{' '}
+            lists the permissions the key needs.
+          </li>
+          <li>
+            Add a webhook destination for <code>/v1/webhooks/paddle</code> with{' '}
+            <Link to="/docs/guides/hosted-checkout-reference#webhook-events">
+              these events
+            </Link>
+            . Paddle cannot reach <code>localhost</code>, so set{' '}
+            <code>WEBHOOK_PORT</code> and point a tunnel at that port. It
+            answers nothing but webhooks.
+          </li>
+          <li>
+            Set <code>PROVIDER=paddle</code> and the three <code>PADDLE_</code>{' '}
+            values in <code>packages/web/.env.local</code>, then run{' '}
+            <code>bun run server</code> in <code>packages/web</code>.
+          </li>
+        </ol>
+        <p>
+          Without a tunnel, purchases still work, because the server also reads
+          them from Paddle’s API. Refunds and chargebacks do not arrive. The
+          sandbox approves a refund about ten minutes after you make it.
+        </p>
+
+        <AnchorLink id="checkout-test-cards" level="h3">
+          Test Cards
+        </AnchorLink>
+        <p>Use any future expiry date and any security code:</p>
+        <DataTable
+          columns={TEST_CARD_COLUMNS}
+          rows={CHECKOUT_TEST_CARDS}
+          rowKey={(row) => row.card}
+        />
+
+        <AnchorLink id="web-desktop-examples" level="h3">
+          Run the Examples
+        </AnchorLink>
+        <p>
+          You need Bun, Node 22.18 or later, and the Stripe CLI. The desktop
+          apps also need Rust and the{' '}
+          <a
+            href="https://v2.tauri.app/start/prerequisites/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Tauri prerequisites
+          </a>
+          .
+        </p>
+        <CodeBlock language="bash" children={EXAMPLE_APPS} />
+        <p>
+          Each script starts the checkout server and the webhook forwarding, and
+          works with Stripe only. The sample server has no sign-in, so it
+          accepts requests from your own computer only.
+        </p>
+
+        <AnchorLink id="microsoft-store-testing" level="h3">
+          Microsoft Store
+        </AnchorLink>
+        <p>
+          The Store has no sandbox. Publish the app with a hidden listing and
+          free add-ons, install it once from the Store, and buy from its real
+          purchase sheet. The{' '}
+          <Link to="/docs/setup/platform/windows#partner-center">
+            Windows Setup
+          </Link>{' '}
+          has the steps and the common errors.
+        </p>
       </section>
 
       <section>
@@ -687,10 +868,12 @@ function Testing() {
         <h4>OpenIAP</h4>
         <ul>
           <li>
-            <a href="/docs/ios-setup">iOS Store Configuration</a>
+            <a href="/docs/setup/platform/ios">iOS Store Configuration</a>
           </li>
           <li>
-            <a href="/docs/android-setup">Android Store Configuration</a>
+            <a href="/docs/setup/platform/android">
+              Android Store Configuration
+            </a>
           </li>
           <li>
             <a href="/docs/errors">Error Codes Reference</a>

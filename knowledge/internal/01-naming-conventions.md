@@ -3,6 +3,67 @@
 > **Priority: MANDATORY**
 > These rules MUST be followed without exception.
 
+## Store, Platform, and Framework
+
+Three separate axes. A name, option, table column, or list uses one of them
+and never mixes them.
+
+| Axis      | Answers                                      | Values                                                                                            | Lives in                                                                |
+| --------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Store     | Who charges the buyer and issues the receipt | `apple`, `play`, `horizon`, `amazon`, `microsoft`, `stripe`, `paddle`, or a community id          | `IapStore`, `storeId`, registry `id`, IAPKit `store`, verification keys |
+| Platform  | Which purchase API the app calls             | `ios`, `android`, `windows`, `web`                                                                | `IapPlatform`, type and field suffixes, registry `platform`             |
+| Framework | Which SDK the app is written with            | react-native-iap, expo-iap, flutter_inapp_purchase, kmp-iap, maui-iap, godot-iap, native packages | package names and docs language tabs                                    |
+
+A store is a payment provider. `apple`, `play`, `horizon`, `amazon`, and
+`microsoft` are stores a platform owner runs; `stripe` and `paddle` are
+payment providers behind the app's own hosted checkout.
+
+A platform names a purchase API, not the device's operating system:
+
+| Platform  | Purchase API                  | Runs on                                                         | Stores                                        |
+| --------- | ----------------------------- | --------------------------------------------------------------- | --------------------------------------------- |
+| `ios`     | StoreKit                      | iOS, iPadOS, macOS, tvOS, visionOS                              | `apple`                                       |
+| `android` | Each store's Android SDK      | Android, Fire OS, Horizon OS                                    | `play`, `amazon`, `horizon`, community stores |
+| `windows` | Windows.Services.Store        | Windows apps the Microsoft Store distributes                    | `microsoft`                                   |
+| `web`     | The app's own hosted checkout | Browsers, Linux, and Windows or macOS apps distributed directly | `stripe`, `paddle`, another provider's own id |
+
+- The registry (`specs/client/src/store-registry.json`) is the only list of
+  stores and of the platform each one bills on. Code that needs "the stores of
+  other platforms" or "the ids a provider cannot claim" gets a generated block
+  from `bun run stores:generate` (`storeIdsOutside`, `reservedProviderIds`);
+  never write such a list by hand.
+- `google` is not a store id: it is an alias of `play` on Android, the
+  `IapStore` wire value of Play, and Play's Commerce Protocol key.
+- Say "Microsoft Store" for the store and "Windows" for the platform; say
+  "Stripe" or "Paddle" for the provider and "hosted checkout" or "web" for the
+  platform. A Windows app sold directly uses the `web` platform with `stripe`
+  or `paddle`, not `windows`.
+
+## Package Names
+
+A package under `packages/` or `specs/` takes its name from its folder:
+`openiap-<folder>`.
+
+| Folder            | Workspace name (npm)        | Released as                                                       |
+| ----------------- | --------------------------- | ----------------------------------------------------------------- |
+| `packages/apple`  | `@hyodotdev/openiap-apple`  | `openiap-apple` releases (Swift package `OpenIAP`, pod `openiap`) |
+| `packages/google` | `@hyodotdev/openiap-google` | `openiap-google` on Maven Central, plus `-amazon` and `-horizon`  |
+| `packages/win`    | `@hyodotdev/openiap-win`    | `openiap-win` on crates.io (alpha)                                |
+| `packages/linux`  | `@hyodotdev/openiap-linux`  | nothing; holds the `openiap-linux-example` crate                  |
+| `packages/web`    | `@hyodotdev/openiap-web`    | `@hyodotdev/openiap-web` on npm (alpha, `0.0.x`)                  |
+
+- npm: `@hyodotdev/openiap-<folder>`. Crate: `openiap-<folder>`; its example
+  app: `openiap-<folder>-example`.
+- The folder names a host (`apple`, `google`, `win`, `linux`, `web`), not a
+  store: one package can serve several stores (`packages/google` serves Play,
+  Amazon, and Horizon). A store is at most a suffix on that name
+  (`openiap-google-amazon`), never the name itself.
+- A name that was already published stays: `@hyodotdev/openiap` (`packages/cli`),
+  `openiap-conformance` (`packages/conformance`), and
+  `@hyodotdev/openiap-client-protocol` (`specs/client`). Framework libraries
+  keep their registry names.
+- `bun run audit:layout` enforces this (`findPackageNameViolations`).
+
 ## Platform-Specific Function Naming
 
 ### iOS Functions (packages/apple)
@@ -106,7 +167,7 @@ input RequestPurchaseAndroidProps {
 
 ### Store-Specific Fields (Amazon / Horizon)
 
-A platform type such as `PurchaseAndroid` can carry data that only one *store*
+A platform type such as `PurchaseAndroid` can carry data that only one _store_
 provides (Google Play, Amazon Appstore, Horizon). Rules:
 
 - The `store: IapStore` discriminator identifies the store; store-exclusive
@@ -122,6 +183,28 @@ provides (Google Play, Amazon Appstore, Horizon). Rules:
   (`RequestVerifyPurchaseWithIapkitAmazonProps.userId`).
 - Where react-native-iap defined a legacy name for the same datum, keep that
   exact name (`userIdAmazon`) so migration stays mechanical.
+
+### Web and Windows Suffixes
+
+Client Protocol 2.0.0 adds two platforms with the same rules: `Web` for the
+hosted checkout (`ProductWeb`, `PurchaseWeb`, `isFinishedWeb`,
+`ActiveSubscription.expirationDateWeb`) and `Windows` for the Microsoft Store
+(`ProductWindows`, `PurchaseWindows`, `storeProductIdWindows`,
+`ActiveSubscription.expirationDateWindows`).
+
+- A field of a cross-platform type that only the web or Windows fills takes
+  the suffix, as `…IOS` and `…Android` do.
+- A field of a `Web` or `Windows` type takes the suffix too when the type
+  extends a shared interface (`PurchaseCommon`, `ProductCommon`), so the field
+  stays apart from the other platforms' fields in generated code.
+- Store-scoped verification inputs are named for the store, not the platform:
+  `RequestVerifyPurchaseWithIapkitStripeProps`, `…PaddleProps`,
+  `…MicrosoftProps`, with plain fields inside.
+- The web and Windows packages (`packages/web`, `packages/win`) are not
+  single-platform SDKs for those names: their client methods keep the
+  generated operation names (`fetchProducts`, `finishTransaction`), and
+  methods that exist only there (`changeSubscription`, `setAutoRenew`) need
+  no suffix because no other package has them.
 
 ### Type vs Field Suffix
 
@@ -161,20 +244,20 @@ getStorefront();
 
 ## Action Prefix Rules
 
-| Prefix         | When to Use                      | Examples                                                      |
-| -------------- | -------------------------------- | ------------------------------------------------------------- |
-| `get`          | Synchronous data retrieval       | `getReceiptDataIOS`, `getPackageName`                         |
-| `fetch`        | Async data retrieval from server | `fetchProducts`                                               |
-| `request`      | User-initiated async operations  | `requestPurchase`                                             |
-| `clear`        | Remove/reset data                | `clearTransactionIOS`                                         |
-| `is/has`       | Boolean checks                   | `isEligibleForIntroOfferIOS`, `hasActiveSubscriptions`        |
+| Prefix         | When to Use                      | Examples                                                              |
+| -------------- | -------------------------------- | --------------------------------------------------------------------- |
+| `get`          | Synchronous data retrieval       | `getReceiptDataIOS`, `getPackageName`                                 |
+| `fetch`        | Async data retrieval from server | `fetchProducts`                                                       |
+| `request`      | User-initiated async operations  | `requestPurchase`                                                     |
+| `clear`        | Remove/reset data                | `clearTransactionIOS`                                                 |
+| `is/has`       | Boolean checks                   | `isEligibleForIntroOfferIOS`, `hasActiveSubscriptions`                |
 | `show/present` | Display UI                       | `showManageSubscriptionsIOS`, `presentExternalPurchaseNoticeSheetIOS` |
-| `begin`        | Start a multi-step process       | `beginRefundRequestIOS`                                       |
-| `finish/end`   | Complete a process               | `finishTransaction`, `endConnection`                          |
-| `init`         | Initialize resources             | `initConnection`                                              |
-| `verify`       | Validate data                    | `verifyPurchase`                                              |
-| `acknowledge`  | Confirm receipt (Android)        | `acknowledgePurchase`                                         |
-| `consume`      | Mark as consumed (Android)       | `consumePurchase`                                             |
+| `begin`        | Start a multi-step process       | `beginRefundRequestIOS`                                               |
+| `finish/end`   | Complete a process               | `finishTransaction`, `endConnection`                                  |
+| `init`         | Initialize resources             | `initConnection`                                                      |
+| `verify`       | Validate data                    | `verifyPurchase`                                                      |
+| `acknowledge`  | Confirm receipt (Android)        | `acknowledgePurchase`                                                 |
+| `consume`      | Mark as consumed (Android)       | `consumePurchase`                                                     |
 
 ## Swift Acronym Rules
 

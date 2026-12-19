@@ -122,12 +122,30 @@ const CORE_NODES: DiagramNode[] = [
   },
 ];
 
+/** Packages an app uses directly: no framework library bundles them yet. */
+const EXPERIMENTAL_NODES: DiagramNode[] = [
+  {
+    id: 'openiap-web',
+    name: 'openiap-web',
+    note: 'TypeScript · Stripe, Paddle · web and Linux',
+    icon: FALLBACK_PACKAGE_ICON,
+    href: '/docs/setup/platform/web',
+  },
+  {
+    id: 'openiap-win',
+    name: 'openiap-win',
+    note: 'Rust · Microsoft Store · Windows',
+    icon: FALLBACK_PACKAGE_ICON,
+    href: '/docs/setup/platform/windows',
+  },
+];
+
 const PROTOCOL_NODE: DiagramNode = {
   id: 'commerce-protocol',
   name: 'Commerce Protocol',
   note: 'Lifecycle · entitlements · events · signed delivery',
   icon: '/logos/openiap.webp',
-  href: '/commerce-protocol',
+  href: '/protocols/commerce',
 };
 
 /**
@@ -390,6 +408,22 @@ function EcosystemDiagram() {
           </div>
         </section>
 
+        {/* After Libraries in the source so the stacked "bundled" arrow still
+            leaves from Core. */}
+        <section
+          className="eco-band eco-band--direct"
+          aria-labelledby="eco-direct"
+        >
+          <h3 className="eco-band-title" id="eco-direct">
+            Experimental · used directly
+          </h3>
+          <div className="eco-band-body eco-band-body--pair">
+            {EXPERIMENTAL_NODES.map((node) => (
+              <NodeCard key={node.id} node={node} />
+            ))}
+          </div>
+        </section>
+
         <section
           className="eco-band eco-band--protocol"
           aria-labelledby="eco-protocol"
@@ -420,7 +454,11 @@ function EcosystemDiagram() {
       <figcaption className="eco-caption">
         <strong>@hyodotdev/openiap-client-protocol</strong> generates the type
         system for the core native packages <em>and</em> for every framework
-        library, and the core packages are bundled into each library. The{' '}
+        library, and <strong>openiap-google</strong> and{' '}
+        <strong>openiap-apple</strong> are bundled into each library. The
+        experimental <strong>openiap-web</strong> and{' '}
+        <strong>openiap-win</strong> have no library over them yet: a website, a
+        Linux app, or a Windows app uses them directly. The{' '}
         <strong>Commerce Protocol</strong> defines the portable server-side
         lifecycle, entitlement, event, and webhook contract independently of any
         implementation, and the providers listed under it implement that

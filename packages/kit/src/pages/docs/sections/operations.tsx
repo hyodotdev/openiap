@@ -285,13 +285,14 @@ X-RateLimit-Remaining: 599`}
         <li>
           A per-purchase row holds a <code>fingerprint</code> of the store and
           the purchase&apos;s store-verified id: Apple&apos;s original
-          transaction id, the Play token, the Amazon receipt, or the Horizon
-          user and SKU. It is keyed with a per-project secret so short
-          identifiers cannot be guessed back, and never holds the token, JWS, or
-          receipt. Every encoding of one purchase&apos;s evidence lands on the
-          same row, and it equals the fingerprint on the purchase&apos;s detail
-          page. A bind issue fingerprints the purchase it matched. A shared row
-          has no <code>fingerprint</code>.
+          transaction id, the Play token, the Amazon receipt, the Horizon user
+          and SKU, the Stripe or Paddle id, or the Microsoft Store add-on. It is
+          keyed with a per-project secret so short identifiers cannot be guessed
+          back, and never holds the token, JWS, or receipt. Every encoding of
+          one purchase&apos;s evidence lands on the same row, and it equals the
+          fingerprint on the purchase&apos;s detail page. A bind issue
+          fingerprints the purchase it matched. A shared row has no{" "}
+          <code>fingerprint</code>.
         </li>
         <li>
           <code>correlationId</code> is the <code>X-Correlation-Id</code> of the
@@ -380,7 +381,9 @@ X-RateLimit-Remaining: 599`}
         </li>
         <li>
           Amazon is rechecked automatically through RVS; Horizon has no
-          lifecycle API.
+          lifecycle API. Stripe, Paddle and Microsoft Store purchases (alpha)
+          are read again only when you verify them, or when you read the
+          entitlements of a user they are linked to.
         </li>
       </ul>
 
@@ -526,11 +529,25 @@ GET  /v1/subscriptions/timeline?userId=`}</CodeBlock>
           <code>receiptId</code> ≤ 4,096 chars (Amazon)
         </li>
         <li>
-          <code>productId</code> ≤ 256 chars (catalog / subscriptions)
+          <code>checkoutSessionId</code> <code>cs_test_</code> or{" "}
+          <code>cs_live_</code> plus 10–250 letters or digits (Stripe)
+        </li>
+        <li>
+          <code>transactionId</code> <code>txn_</code> plus 26 lowercase letters
+          or digits (Paddle)
+        </li>
+        <li>
+          <code>storeProductId</code> exactly 12 uppercase letters or digits,
+          and <code>collectionsKey</code> / <code>purchaseKey</code> 100–8,000
+          chars (Microsoft Store)
+        </li>
+        <li>
+          <code>productId</code> ≤ 256 chars (catalog / subscriptions /
+          Microsoft Store verify)
         </li>
         <li>
           <code>expectedProductId</code> ≤ 256 chars (optional Apple / Google /
-          Amazon verify match guard)
+          Amazon / Stripe / Paddle verify match guard)
         </li>
       </ul>
       <p>

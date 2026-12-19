@@ -124,6 +124,9 @@ export const COMMERCE_STORES = [
   "google",
   "horizon",
   "amazon",
+  "stripe",
+  "paddle",
+  "microsoft",
 ] as const;
 export type CommerceStore = (typeof COMMERCE_STORES)[number];
 

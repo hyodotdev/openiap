@@ -3498,6 +3498,18 @@
               {
                 "type": "literal",
                 "value": "amazon"
+              },
+              {
+                "type": "literal",
+                "value": "stripe"
+              },
+              {
+                "type": "literal",
+                "value": "paddle"
+              },
+              {
+                "type": "literal",
+                "value": "microsoft"
               }
             ]
           },
@@ -4673,6 +4685,18 @@
               {
                 "type": "literal",
                 "value": "amazon"
+              },
+              {
+                "type": "literal",
+                "value": "stripe"
+              },
+              {
+                "type": "literal",
+                "value": "paddle"
+              },
+              {
+                "type": "literal",
+                "value": "microsoft"
               }
             ]
           },

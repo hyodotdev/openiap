@@ -1,36 +1,46 @@
 public final class dev/hyo/openiap/ActiveSubscription {
 	public static final field $stable I
 	public static final field Companion Ldev/hyo/openiap/ActiveSubscription$Companion;
-	public fun <init> (Ljava/lang/Boolean;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Double;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/hyo/openiap/RenewalInfoIOS;DLjava/lang/String;)V
-	public synthetic fun <init> (Ljava/lang/Boolean;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Double;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/hyo/openiap/RenewalInfoIOS;DLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/Boolean;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/hyo/openiap/RenewalInfoIOS;DLjava/lang/String;Ljava/lang/Boolean;)V
+	public synthetic fun <init> (Ljava/lang/Boolean;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/hyo/openiap/RenewalInfoIOS;DLjava/lang/String;Ljava/lang/Boolean;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/Boolean;
-	public final fun component10 ()Ljava/lang/String;
-	public final fun component11 ()Ldev/hyo/openiap/RenewalInfoIOS;
-	public final fun component12 ()D
+	public final fun component10 ()Z
+	public final fun component11 ()Ljava/lang/String;
+	public final fun component12 ()Ljava/lang/String;
 	public final fun component13 ()Ljava/lang/String;
+	public final fun component14 ()Ljava/lang/String;
+	public final fun component15 ()Ldev/hyo/openiap/RenewalInfoIOS;
+	public final fun component16 ()D
+	public final fun component17 ()Ljava/lang/String;
+	public final fun component18 ()Ljava/lang/Boolean;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/Double;
 	public final fun component5 ()Ljava/lang/String;
-	public final fun component6 ()Ljava/lang/Double;
-	public final fun component7 ()Z
-	public final fun component8 ()Ljava/lang/String;
-	public final fun component9 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/Boolean;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Double;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/hyo/openiap/RenewalInfoIOS;DLjava/lang/String;)Ldev/hyo/openiap/ActiveSubscription;
-	public static synthetic fun copy$default (Ldev/hyo/openiap/ActiveSubscription;Ljava/lang/Boolean;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Double;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/hyo/openiap/RenewalInfoIOS;DLjava/lang/String;ILjava/lang/Object;)Ldev/hyo/openiap/ActiveSubscription;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/lang/Double;
+	public final fun component8 ()Ljava/lang/Double;
+	public final fun component9 ()Ljava/lang/Double;
+	public final fun copy (Ljava/lang/Boolean;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/hyo/openiap/RenewalInfoIOS;DLjava/lang/String;Ljava/lang/Boolean;)Ldev/hyo/openiap/ActiveSubscription;
+	public static synthetic fun copy$default (Ldev/hyo/openiap/ActiveSubscription;Ljava/lang/Boolean;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/hyo/openiap/RenewalInfoIOS;DLjava/lang/String;Ljava/lang/Boolean;ILjava/lang/Object;)Ldev/hyo/openiap/ActiveSubscription;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAutoRenewingAndroid ()Ljava/lang/Boolean;
 	public final fun getBasePlanIdAndroid ()Ljava/lang/String;
 	public final fun getCurrentPlanId ()Ljava/lang/String;
 	public final fun getDaysUntilExpirationIOS ()Ljava/lang/Double;
 	public final fun getEnvironmentIOS ()Ljava/lang/String;
+	public final fun getEnvironmentWeb ()Ljava/lang/String;
 	public final fun getExpirationDateIOS ()Ljava/lang/Double;
+	public final fun getExpirationDateWeb ()Ljava/lang/Double;
+	public final fun getExpirationDateWindows ()Ljava/lang/Double;
+	public final fun getPendingProductIdWeb ()Ljava/lang/String;
 	public final fun getProductId ()Ljava/lang/String;
 	public final fun getPurchaseToken ()Ljava/lang/String;
 	public final fun getPurchaseTokenAndroid ()Ljava/lang/String;
 	public final fun getRenewalInfoIOS ()Ldev/hyo/openiap/RenewalInfoIOS;
 	public final fun getTransactionDate ()D
 	public final fun getTransactionId ()Ljava/lang/String;
+	public final fun getWillRenewWeb ()Ljava/lang/Boolean;
 	public fun hashCode ()I
 	public final fun isActive ()Z
 	public final fun toJson ()Ljava/util/Map;
@@ -1153,6 +1163,8 @@ public final class dev/hyo/openiap/IapPlatform : java/lang/Enum {
 	public static final field Android Ldev/hyo/openiap/IapPlatform;
 	public static final field Companion Ldev/hyo/openiap/IapPlatform$Companion;
 	public static final field Ios Ldev/hyo/openiap/IapPlatform;
+	public static final field Web Ldev/hyo/openiap/IapPlatform;
+	public static final field Windows Ldev/hyo/openiap/IapPlatform;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public final fun getRawValue ()Ljava/lang/String;
 	public final fun toJson ()Ljava/lang/String;
@@ -1171,6 +1183,9 @@ public final class dev/hyo/openiap/IapStore : java/lang/Enum {
 	public static final field Companion Ldev/hyo/openiap/IapStore$Companion;
 	public static final field Google Ldev/hyo/openiap/IapStore;
 	public static final field Horizon Ldev/hyo/openiap/IapStore;
+	public static final field Microsoft Ldev/hyo/openiap/IapStore;
+	public static final field Paddle Ldev/hyo/openiap/IapStore;
+	public static final field Stripe Ldev/hyo/openiap/IapStore;
 	public static final field Unknown Ldev/hyo/openiap/IapStore;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public final fun getRawValue ()Ljava/lang/String;
@@ -2692,6 +2707,92 @@ public final class dev/hyo/openiap/ProductSubscriptionIOS$Companion {
 	public final fun fromJson (Ljava/util/Map;)Ldev/hyo/openiap/ProductSubscriptionIOS;
 }
 
+public final class dev/hyo/openiap/ProductSubscriptionWeb : dev/hyo/openiap/ProductCommon, dev/hyo/openiap/ProductSubscription {
+	public static final field $stable I
+	public static final field Companion Ldev/hyo/openiap/ProductSubscriptionWeb$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/hyo/openiap/IapPlatform;Ljava/lang/Double;Ljava/util/List;Ldev/hyo/openiap/SubscriptionPeriod;Ljava/lang/Integer;Ljava/lang/String;Ldev/hyo/openiap/ProductType;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/hyo/openiap/IapPlatform;Ljava/lang/Double;Ljava/util/List;Ldev/hyo/openiap/SubscriptionPeriod;Ljava/lang/Integer;Ljava/lang/String;Ldev/hyo/openiap/ProductType;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Ldev/hyo/openiap/SubscriptionPeriod;
+	public final fun component11 ()Ljava/lang/Integer;
+	public final fun component12 ()Ljava/lang/String;
+	public final fun component13 ()Ldev/hyo/openiap/ProductType;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ldev/hyo/openiap/IapPlatform;
+	public final fun component8 ()Ljava/lang/Double;
+	public final fun component9 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/hyo/openiap/IapPlatform;Ljava/lang/Double;Ljava/util/List;Ldev/hyo/openiap/SubscriptionPeriod;Ljava/lang/Integer;Ljava/lang/String;Ldev/hyo/openiap/ProductType;)Ldev/hyo/openiap/ProductSubscriptionWeb;
+	public static synthetic fun copy$default (Ldev/hyo/openiap/ProductSubscriptionWeb;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/hyo/openiap/IapPlatform;Ljava/lang/Double;Ljava/util/List;Ldev/hyo/openiap/SubscriptionPeriod;Ljava/lang/Integer;Ljava/lang/String;Ldev/hyo/openiap/ProductType;ILjava/lang/Object;)Ldev/hyo/openiap/ProductSubscriptionWeb;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getCurrency ()Ljava/lang/String;
+	public fun getDebugDescription ()Ljava/lang/String;
+	public fun getDescription ()Ljava/lang/String;
+	public fun getDisplayName ()Ljava/lang/String;
+	public fun getDisplayPrice ()Ljava/lang/String;
+	public fun getId ()Ljava/lang/String;
+	public fun getPlatform ()Ldev/hyo/openiap/IapPlatform;
+	public fun getPrice ()Ljava/lang/Double;
+	public final fun getSubscriptionOffers ()Ljava/util/List;
+	public final fun getSubscriptionPeriodWeb ()Ldev/hyo/openiap/SubscriptionPeriod;
+	public final fun getSubscriptionTierWeb ()Ljava/lang/Integer;
+	public fun getTitle ()Ljava/lang/String;
+	public fun getType ()Ldev/hyo/openiap/ProductType;
+	public fun hashCode ()I
+	public fun toJson ()Ljava/util/Map;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/hyo/openiap/ProductSubscriptionWeb$Companion {
+	public final fun fromJson (Ljava/util/Map;)Ldev/hyo/openiap/ProductSubscriptionWeb;
+}
+
+public final class dev/hyo/openiap/ProductSubscriptionWindows : dev/hyo/openiap/ProductCommon, dev/hyo/openiap/ProductSubscription {
+	public static final field $stable I
+	public static final field Companion Ldev/hyo/openiap/ProductSubscriptionWindows$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/hyo/openiap/IapPlatform;Ljava/lang/Double;Ljava/lang/String;Ljava/util/List;Ldev/hyo/openiap/SubscriptionPeriod;Ljava/lang/String;Ldev/hyo/openiap/ProductType;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/hyo/openiap/IapPlatform;Ljava/lang/Double;Ljava/lang/String;Ljava/util/List;Ldev/hyo/openiap/SubscriptionPeriod;Ljava/lang/String;Ldev/hyo/openiap/ProductType;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Ljava/util/List;
+	public final fun component11 ()Ldev/hyo/openiap/SubscriptionPeriod;
+	public final fun component12 ()Ljava/lang/String;
+	public final fun component13 ()Ldev/hyo/openiap/ProductType;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ldev/hyo/openiap/IapPlatform;
+	public final fun component8 ()Ljava/lang/Double;
+	public final fun component9 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/hyo/openiap/IapPlatform;Ljava/lang/Double;Ljava/lang/String;Ljava/util/List;Ldev/hyo/openiap/SubscriptionPeriod;Ljava/lang/String;Ldev/hyo/openiap/ProductType;)Ldev/hyo/openiap/ProductSubscriptionWindows;
+	public static synthetic fun copy$default (Ldev/hyo/openiap/ProductSubscriptionWindows;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/hyo/openiap/IapPlatform;Ljava/lang/Double;Ljava/lang/String;Ljava/util/List;Ldev/hyo/openiap/SubscriptionPeriod;Ljava/lang/String;Ldev/hyo/openiap/ProductType;ILjava/lang/Object;)Ldev/hyo/openiap/ProductSubscriptionWindows;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getCurrency ()Ljava/lang/String;
+	public fun getDebugDescription ()Ljava/lang/String;
+	public fun getDescription ()Ljava/lang/String;
+	public fun getDisplayName ()Ljava/lang/String;
+	public fun getDisplayPrice ()Ljava/lang/String;
+	public fun getId ()Ljava/lang/String;
+	public fun getPlatform ()Ldev/hyo/openiap/IapPlatform;
+	public fun getPrice ()Ljava/lang/Double;
+	public final fun getStoreProductIdWindows ()Ljava/lang/String;
+	public final fun getSubscriptionOffers ()Ljava/util/List;
+	public final fun getSubscriptionPeriodWindows ()Ldev/hyo/openiap/SubscriptionPeriod;
+	public fun getTitle ()Ljava/lang/String;
+	public fun getType ()Ldev/hyo/openiap/ProductType;
+	public fun hashCode ()I
+	public fun toJson ()Ljava/util/Map;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/hyo/openiap/ProductSubscriptionWindows$Companion {
+	public final fun fromJson (Ljava/util/Map;)Ldev/hyo/openiap/ProductSubscriptionWindows;
+}
+
 public final class dev/hyo/openiap/ProductType : java/lang/Enum {
 	public static final field Companion Ldev/hyo/openiap/ProductType$Companion;
 	public static final field InApp Ldev/hyo/openiap/ProductType;
@@ -2726,6 +2827,90 @@ public final class dev/hyo/openiap/ProductTypeIOS : java/lang/Enum {
 public final class dev/hyo/openiap/ProductTypeIOS$Companion {
 	public final fun fromJson (Ljava/lang/String;)Ldev/hyo/openiap/ProductTypeIOS;
 	public final fun fromJsonStrict (Ljava/lang/String;)Ldev/hyo/openiap/ProductTypeIOS;
+}
+
+public final class dev/hyo/openiap/ProductWeb : dev/hyo/openiap/Product, dev/hyo/openiap/ProductCommon {
+	public static final field $stable I
+	public static final field Companion Ldev/hyo/openiap/ProductWeb$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLdev/hyo/openiap/IapPlatform;Ljava/lang/Double;Ljava/util/List;Ljava/lang/String;Ldev/hyo/openiap/ProductType;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLdev/hyo/openiap/IapPlatform;Ljava/lang/Double;Ljava/util/List;Ljava/lang/String;Ldev/hyo/openiap/ProductType;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Ljava/util/List;
+	public final fun component11 ()Ljava/lang/String;
+	public final fun component12 ()Ldev/hyo/openiap/ProductType;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Z
+	public final fun component8 ()Ldev/hyo/openiap/IapPlatform;
+	public final fun component9 ()Ljava/lang/Double;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLdev/hyo/openiap/IapPlatform;Ljava/lang/Double;Ljava/util/List;Ljava/lang/String;Ldev/hyo/openiap/ProductType;)Ldev/hyo/openiap/ProductWeb;
+	public static synthetic fun copy$default (Ldev/hyo/openiap/ProductWeb;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLdev/hyo/openiap/IapPlatform;Ljava/lang/Double;Ljava/util/List;Ljava/lang/String;Ldev/hyo/openiap/ProductType;ILjava/lang/Object;)Ldev/hyo/openiap/ProductWeb;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getCurrency ()Ljava/lang/String;
+	public fun getDebugDescription ()Ljava/lang/String;
+	public fun getDescription ()Ljava/lang/String;
+	public fun getDisplayName ()Ljava/lang/String;
+	public fun getDisplayPrice ()Ljava/lang/String;
+	public fun getId ()Ljava/lang/String;
+	public fun getPlatform ()Ldev/hyo/openiap/IapPlatform;
+	public fun getPrice ()Ljava/lang/Double;
+	public final fun getSubscriptionOffers ()Ljava/util/List;
+	public fun getTitle ()Ljava/lang/String;
+	public fun getType ()Ldev/hyo/openiap/ProductType;
+	public fun hashCode ()I
+	public final fun isConsumableWeb ()Z
+	public fun toJson ()Ljava/util/Map;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/hyo/openiap/ProductWeb$Companion {
+	public final fun fromJson (Ljava/util/Map;)Ldev/hyo/openiap/ProductWeb;
+}
+
+public final class dev/hyo/openiap/ProductWindows : dev/hyo/openiap/Product, dev/hyo/openiap/ProductCommon {
+	public static final field $stable I
+	public static final field Companion Ldev/hyo/openiap/ProductWindows$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLdev/hyo/openiap/IapPlatform;Ljava/lang/Double;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ldev/hyo/openiap/ProductType;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLdev/hyo/openiap/IapPlatform;Ljava/lang/Double;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ldev/hyo/openiap/ProductType;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Ljava/lang/String;
+	public final fun component11 ()Ljava/util/List;
+	public final fun component12 ()Ljava/lang/String;
+	public final fun component13 ()Ldev/hyo/openiap/ProductType;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Z
+	public final fun component8 ()Ldev/hyo/openiap/IapPlatform;
+	public final fun component9 ()Ljava/lang/Double;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLdev/hyo/openiap/IapPlatform;Ljava/lang/Double;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ldev/hyo/openiap/ProductType;)Ldev/hyo/openiap/ProductWindows;
+	public static synthetic fun copy$default (Ldev/hyo/openiap/ProductWindows;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLdev/hyo/openiap/IapPlatform;Ljava/lang/Double;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ldev/hyo/openiap/ProductType;ILjava/lang/Object;)Ldev/hyo/openiap/ProductWindows;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getCurrency ()Ljava/lang/String;
+	public fun getDebugDescription ()Ljava/lang/String;
+	public fun getDescription ()Ljava/lang/String;
+	public fun getDisplayName ()Ljava/lang/String;
+	public fun getDisplayPrice ()Ljava/lang/String;
+	public fun getId ()Ljava/lang/String;
+	public fun getPlatform ()Ldev/hyo/openiap/IapPlatform;
+	public fun getPrice ()Ljava/lang/Double;
+	public final fun getStoreProductIdWindows ()Ljava/lang/String;
+	public final fun getSubscriptionOffers ()Ljava/util/List;
+	public fun getTitle ()Ljava/lang/String;
+	public fun getType ()Ldev/hyo/openiap/ProductType;
+	public fun hashCode ()I
+	public final fun isConsumableWindows ()Z
+	public fun toJson ()Ljava/util/Map;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/hyo/openiap/ProductWindows$Companion {
+	public final fun fromJson (Ljava/util/Map;)Ldev/hyo/openiap/ProductWindows;
 }
 
 public final class dev/hyo/openiap/PromotionalOfferJWSInputIOS {
@@ -3071,6 +3256,94 @@ public final class dev/hyo/openiap/PurchaseVerificationProvider : java/lang/Enum
 public final class dev/hyo/openiap/PurchaseVerificationProvider$Companion {
 	public final fun fromJson (Ljava/lang/String;)Ldev/hyo/openiap/PurchaseVerificationProvider;
 	public final fun fromJsonStrict (Ljava/lang/String;)Ldev/hyo/openiap/PurchaseVerificationProvider;
+}
+
+public final class dev/hyo/openiap/PurchaseWeb : dev/hyo/openiap/Purchase, dev/hyo/openiap/PurchaseCommon {
+	public static final field $stable I
+	public static final field Companion Ldev/hyo/openiap/PurchaseWeb$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ZZLjava/lang/String;Ldev/hyo/openiap/PurchaseState;Ljava/lang/String;ILdev/hyo/openiap/IapStore;Ljava/lang/String;DLjava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ZZLjava/lang/String;Ldev/hyo/openiap/PurchaseState;Ljava/lang/String;ILdev/hyo/openiap/IapStore;Ljava/lang/String;DLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Ldev/hyo/openiap/IapStore;
+	public final fun component11 ()Ljava/lang/String;
+	public final fun component12 ()D
+	public final fun component13 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/List;
+	public final fun component4 ()Z
+	public final fun component5 ()Z
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ldev/hyo/openiap/PurchaseState;
+	public final fun component8 ()Ljava/lang/String;
+	public final fun component9 ()I
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ZZLjava/lang/String;Ldev/hyo/openiap/PurchaseState;Ljava/lang/String;ILdev/hyo/openiap/IapStore;Ljava/lang/String;DLjava/lang/String;)Ldev/hyo/openiap/PurchaseWeb;
+	public static synthetic fun copy$default (Ldev/hyo/openiap/PurchaseWeb;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ZZLjava/lang/String;Ldev/hyo/openiap/PurchaseState;Ljava/lang/String;ILdev/hyo/openiap/IapStore;Ljava/lang/String;DLjava/lang/String;ILjava/lang/Object;)Ldev/hyo/openiap/PurchaseWeb;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getCurrentPlanId ()Ljava/lang/String;
+	public fun getId ()Ljava/lang/String;
+	public fun getIds ()Ljava/util/List;
+	public fun getProductId ()Ljava/lang/String;
+	public fun getPurchaseState ()Ldev/hyo/openiap/PurchaseState;
+	public fun getPurchaseToken ()Ljava/lang/String;
+	public fun getQuantity ()I
+	public fun getStore ()Ldev/hyo/openiap/IapStore;
+	public fun getStoreId ()Ljava/lang/String;
+	public fun getTransactionDate ()D
+	public final fun getTransactionId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun isAutoRenewing ()Z
+	public final fun isFinishedWeb ()Z
+	public fun toJson ()Ljava/util/Map;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/hyo/openiap/PurchaseWeb$Companion {
+	public final fun fromJson (Ljava/util/Map;)Ldev/hyo/openiap/PurchaseWeb;
+}
+
+public final class dev/hyo/openiap/PurchaseWindows : dev/hyo/openiap/Purchase, dev/hyo/openiap/PurchaseCommon {
+	public static final field $stable I
+	public static final field Companion Ldev/hyo/openiap/PurchaseWindows$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/Double;Ljava/lang/String;Ljava/util/List;ZZLjava/lang/String;Ldev/hyo/openiap/PurchaseState;Ljava/lang/String;ILdev/hyo/openiap/IapStore;Ljava/lang/String;DLjava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Double;Ljava/lang/String;Ljava/util/List;ZZLjava/lang/String;Ldev/hyo/openiap/PurchaseState;Ljava/lang/String;ILdev/hyo/openiap/IapStore;Ljava/lang/String;DLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()I
+	public final fun component11 ()Ldev/hyo/openiap/IapStore;
+	public final fun component12 ()Ljava/lang/String;
+	public final fun component13 ()D
+	public final fun component14 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/Double;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/util/List;
+	public final fun component5 ()Z
+	public final fun component6 ()Z
+	public final fun component7 ()Ljava/lang/String;
+	public final fun component8 ()Ldev/hyo/openiap/PurchaseState;
+	public final fun component9 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/Double;Ljava/lang/String;Ljava/util/List;ZZLjava/lang/String;Ldev/hyo/openiap/PurchaseState;Ljava/lang/String;ILdev/hyo/openiap/IapStore;Ljava/lang/String;DLjava/lang/String;)Ldev/hyo/openiap/PurchaseWindows;
+	public static synthetic fun copy$default (Ldev/hyo/openiap/PurchaseWindows;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/String;Ljava/util/List;ZZLjava/lang/String;Ldev/hyo/openiap/PurchaseState;Ljava/lang/String;ILdev/hyo/openiap/IapStore;Ljava/lang/String;DLjava/lang/String;ILjava/lang/Object;)Ldev/hyo/openiap/PurchaseWindows;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getCurrentPlanId ()Ljava/lang/String;
+	public final fun getExpirationDateWindows ()Ljava/lang/Double;
+	public fun getId ()Ljava/lang/String;
+	public fun getIds ()Ljava/util/List;
+	public fun getProductId ()Ljava/lang/String;
+	public fun getPurchaseState ()Ldev/hyo/openiap/PurchaseState;
+	public fun getPurchaseToken ()Ljava/lang/String;
+	public fun getQuantity ()I
+	public fun getStore ()Ldev/hyo/openiap/IapStore;
+	public fun getStoreId ()Ljava/lang/String;
+	public fun getTransactionDate ()D
+	public final fun getTransactionId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun isAutoRenewing ()Z
+	public final fun isFinishedWindows ()Z
+	public fun toJson ()Ljava/util/Map;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/hyo/openiap/PurchaseWindows$Companion {
+	public final fun fromJson (Ljava/util/Map;)Ldev/hyo/openiap/PurchaseWindows;
 }
 
 public final class dev/hyo/openiap/QueryHandlers {
@@ -3621,6 +3894,52 @@ public final class dev/hyo/openiap/RequestVerifyPurchaseWithIapkitHorizonProps$C
 	public final fun fromJson (Ljava/util/Map;)Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitHorizonProps;
 }
 
+public final class dev/hyo/openiap/RequestVerifyPurchaseWithIapkitMicrosoftProps {
+	public static final field $stable I
+	public static final field Companion Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitMicrosoftProps$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitMicrosoftProps;
+	public static synthetic fun copy$default (Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitMicrosoftProps;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitMicrosoftProps;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCollectionsKey ()Ljava/lang/String;
+	public final fun getProductId ()Ljava/lang/String;
+	public final fun getPurchaseKey ()Ljava/lang/String;
+	public final fun getStoreProductId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun toJson ()Ljava/util/Map;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/hyo/openiap/RequestVerifyPurchaseWithIapkitMicrosoftProps$Companion {
+	public final fun fromJson (Ljava/util/Map;)Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitMicrosoftProps;
+}
+
+public final class dev/hyo/openiap/RequestVerifyPurchaseWithIapkitPaddleProps {
+	public static final field $stable I
+	public static final field Companion Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitPaddleProps$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitPaddleProps;
+	public static synthetic fun copy$default (Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitPaddleProps;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitPaddleProps;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getExpectedProductId ()Ljava/lang/String;
+	public final fun getTransactionId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun toJson ()Ljava/util/Map;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/hyo/openiap/RequestVerifyPurchaseWithIapkitPaddleProps$Companion {
+	public final fun fromJson (Ljava/util/Map;)Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitPaddleProps;
+}
+
 public final class dev/hyo/openiap/RequestVerifyPurchaseWithIapkitProps {
 	public static final field $stable I
 	public static final field Companion Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitProps$Companion;
@@ -3631,6 +3950,8 @@ public final class dev/hyo/openiap/RequestVerifyPurchaseWithIapkitProps {
 	public synthetic fun <init> (Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitAmazonProps;Ljava/lang/String;Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitAppleProps;Ljava/lang/String;Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitGoogleProps;Ljava/lang/Boolean;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun <init> (Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitAmazonProps;Ljava/lang/String;Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitAppleProps;Ljava/lang/String;Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitGoogleProps;Ljava/lang/Boolean;Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitHorizonProps;)V
 	public synthetic fun <init> (Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitAmazonProps;Ljava/lang/String;Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitAppleProps;Ljava/lang/String;Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitGoogleProps;Ljava/lang/Boolean;Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitHorizonProps;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitAmazonProps;Ljava/lang/String;Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitAppleProps;Ljava/lang/String;Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitGoogleProps;Ljava/lang/Boolean;Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitHorizonProps;Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitStripeProps;Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitPaddleProps;Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitMicrosoftProps;)V
+	public synthetic fun <init> (Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitAmazonProps;Ljava/lang/String;Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitAppleProps;Ljava/lang/String;Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitGoogleProps;Ljava/lang/Boolean;Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitHorizonProps;Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitStripeProps;Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitPaddleProps;Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitMicrosoftProps;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitAmazonProps;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitAppleProps;
@@ -3646,6 +3967,9 @@ public final class dev/hyo/openiap/RequestVerifyPurchaseWithIapkitProps {
 	public final fun getGoogle ()Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitGoogleProps;
 	public final fun getHorizon ()Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitHorizonProps;
 	public final fun getIncludeClientPayload ()Ljava/lang/Boolean;
+	public final fun getMicrosoft ()Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitMicrosoftProps;
+	public final fun getPaddle ()Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitPaddleProps;
+	public final fun getStripe ()Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitStripeProps;
 	public fun hashCode ()I
 	public final fun toJson ()Ljava/util/Map;
 	public fun toString ()Ljava/lang/String;
@@ -3686,13 +4010,37 @@ public final class dev/hyo/openiap/RequestVerifyPurchaseWithIapkitResult$Compani
 	public final fun fromJson (Ljava/util/Map;)Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitResult;
 }
 
+public final class dev/hyo/openiap/RequestVerifyPurchaseWithIapkitStripeProps {
+	public static final field $stable I
+	public static final field Companion Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitStripeProps$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitStripeProps;
+	public static synthetic fun copy$default (Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitStripeProps;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitStripeProps;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCheckoutSessionId ()Ljava/lang/String;
+	public final fun getExpectedProductId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun toJson ()Ljava/util/Map;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/hyo/openiap/RequestVerifyPurchaseWithIapkitStripeProps$Companion {
+	public final fun fromJson (Ljava/util/Map;)Ldev/hyo/openiap/RequestVerifyPurchaseWithIapkitStripeProps;
+}
+
 public final class dev/hyo/openiap/StoreIds {
 	public static final field $stable I
 	public static final field Amazon Ljava/lang/String;
 	public static final field Apple Ljava/lang/String;
 	public static final field Horizon Ljava/lang/String;
 	public static final field INSTANCE Ldev/hyo/openiap/StoreIds;
+	public static final field Microsoft Ljava/lang/String;
+	public static final field Paddle Ljava/lang/String;
 	public static final field Play Ljava/lang/String;
+	public static final field Stripe Ljava/lang/String;
 }
 
 public final class dev/hyo/openiap/StoreProviderDescriptor {

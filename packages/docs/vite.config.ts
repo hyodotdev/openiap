@@ -101,7 +101,7 @@ export default defineConfig({
           if (id.includes('/src/pages/docs/foundation/')) {
             return 'docs-foundation';
           }
-          if (id.includes('/src/pages/commerce-protocol/')) {
+          if (id.includes('/src/pages/protocols/commerce/')) {
             return 'commerce-protocol';
           }
         },

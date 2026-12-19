@@ -933,7 +933,15 @@ class OpenIapModule(
         val options = it.iapkit ?: throw OpenIapError.DeveloperError(
             "Missing IAPKit verification parameters"
         )
-        val payloadCount = listOfNotNull(options.apple, options.google, options.amazon).size
+        val payloadCount = listOfNotNull(
+            options.apple,
+            options.google,
+            options.horizon,
+            options.amazon,
+            options.stripe,
+            options.paddle,
+            options.microsoft
+        ).size
         val amazon = options.amazon
         if (payloadCount != 1 || amazon == null) {
             throw OpenIapError.DeveloperError(

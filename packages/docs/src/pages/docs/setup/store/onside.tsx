@@ -241,8 +241,8 @@ function StoreScreen() {
   return <ProductList products={products} onBuy={requestPurchase} />;
 }`}</CodeBlock>
         <p>
-          See <Link to="/docs/setup/expo">Expo Setup</Link> for the full config
-          plugin context.
+          See <Link to="/docs/setup/framework/expo">Expo Setup</Link> for the
+          full config plugin context.
         </p>
       </section>
     </div>

@@ -170,6 +170,8 @@ for ((attempt = 1; attempt <= max_attempts; attempt += 1)); do
   delay_seconds="$((base_delay_seconds * attempt))"
   if grep -qiE "$rate_limit_pattern" "$retry_log"; then
     delay_seconds="$((rate_limit_delay_seconds * attempt))"
+    # Read by maven-central-mirror.init.gradle; a plain retry asks Central again.
+    export OPENIAP_GRADLE_REFRESH_DEPENDENCIES=true
   fi
   echo "Transient Gradle dependency-network failure detected (attempt $attempt/$max_attempts)." >&2
   echo "Retrying in ${delay_seconds}s..." >&2

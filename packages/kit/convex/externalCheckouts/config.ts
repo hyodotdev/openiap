@@ -24,8 +24,18 @@ function config(): { integrations: Integration[]; profiles: Profile[] } {
   return raw ? JSON.parse(raw) : { integrations: [], profiles: [] };
 }
 
-export function findIntegration(id: string): Integration | undefined {
+export function findIntegration(id?: string): Integration | undefined {
   return config().integrations.find((item) => item.id === id);
+}
+
+export function requireIntegration(
+  id: string | undefined,
+  project: Doc<"projects">,
+): Integration {
+  const integration = findIntegration(id);
+  if (!integration || integration.projectId !== project._id)
+    fail("NOT_FOUND", "Stripe integration not found");
+  return integration;
 }
 
 export function requireProfile(

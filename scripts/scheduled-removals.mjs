@@ -40,7 +40,7 @@ const confirmationHelperRules = [
   {
     package: {
       name: "@hyodotdev/openiap-client-protocol",
-      major: 1,
+      major: 2,
       file: "specs/client/package.json",
       pattern: PACKAGE_JSON_VERSION,
     },
@@ -194,7 +194,7 @@ export const scheduledRemovalRules = [
     packages: [
       {
         name: "openiap-google",
-        major: 4,
+        major: 5,
         file: "openiap-versions.json",
         pattern: /"google":\s*"([^"]+)"/,
       },

@@ -2709,6 +2709,23 @@ describe('Public API (index.ts)', () => {
       jest.clearAllMocks();
     });
 
+    it.each([
+      ['stripe', {checkoutSessionId: 'cs_test_1'}],
+      ['paddle', {transactionId: 'txn_1'}],
+      [
+        'microsoft',
+        {productId: 'pro', storeProductId: '9NBLGGH4R315', collectionsKey: 'k'},
+      ],
+    ])('refuses a %s payload before any native call', async (store, payload) => {
+      await expect(
+        verifyPurchaseWithProvider({
+          provider: 'iapkit',
+          iapkit: {apiKey: 'key', apple: {jws: 'jws'}, [store]: payload},
+        }),
+      ).rejects.toMatchObject({code: ErrorCode.FeatureNotSupported});
+      expect(ExpoIapModule.verifyPurchaseWithProvider).not.toHaveBeenCalled();
+    });
+
     it('fills the IAPKit key from the app config', async () => {
       Object.assign(Platform, {OS: 'ios'});
       jest.resetModules();

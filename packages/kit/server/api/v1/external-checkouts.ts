@@ -19,35 +19,43 @@ const secured = new Hono<{
   Variables: { apiKey: string; apiKeyHash: string };
 }>();
 const text = v.string();
-const checkout = v.strictObject({
-  orderId: text,
-  userId: text,
-  productId: text,
-  payment: v.strictObject({
-    provider: v.literal("stripe"),
-    kind: v.picklist(["payment_intent", "invoice"]),
-    reference: text,
-  }),
-  price: v.strictObject({
-    currency: text,
-    netMinor: v.number(),
-    taxMinor: v.number(),
-    regionCode: text,
-  }),
-  reporting: v.variant("store", [
-    v.strictObject({
-      store: v.literal("apple"),
-      profileId: text,
-      tokenIds: v.array(text),
+const checkout = v.pipe(
+  v.strictObject({
+    orderId: text,
+    userId: text,
+    productId: text,
+    payment: v.strictObject({
+      provider: v.literal("stripe"),
+      kind: v.picklist(["payment_intent", "invoice"]),
+      reference: text,
     }),
-    v.strictObject({
-      store: v.literal("google"),
-      profileId: text,
-      externalTransactionToken: text,
+    price: v.strictObject({
+      currency: text,
+      netMinor: v.number(),
+      taxMinor: v.number(),
+      regionCode: text,
     }),
-  ]),
-  changeOf: v.optional(text),
-});
+    reporting: v.optional(
+      v.variant("store", [
+        v.strictObject({
+          store: v.literal("apple"),
+          profileId: text,
+          tokenIds: v.array(text),
+        }),
+        v.strictObject({
+          store: v.literal("google"),
+          profileId: text,
+          externalTransactionToken: text,
+        }),
+      ]),
+    ),
+    integrationId: v.optional(text),
+    changeOf: v.optional(text),
+  }),
+  v.description(
+    "Exactly one of reporting and integrationId is required: reporting for a checkout reported to Apple or Google, integrationId for a checkout with no store.",
+  ),
+);
 const token = v.strictObject({ profileId: text, userId: text, token: text });
 const accepted = v.object({ checkoutId: text });
 const status = v.object({
@@ -64,11 +72,20 @@ const status = v.object({
     "retrying",
     "reported",
     "action_required",
+    "not_required",
   ]),
   entitlement: v.object({
     active: v.boolean(),
     expiresAt: v.optional(v.number()),
   }),
+  unverified: v.optional(
+    v.pipe(
+      v.array(text),
+      v.description(
+        "Stripe invoice, refund and dispute IDs IAPKit could not verify for a checkout with no store, so paymentStatus and entitlement may miss them. Call verify to retry them.",
+      ),
+    ),
+  ),
 });
 
 function operation(
@@ -101,7 +118,7 @@ function operation(
       400: { description: "Invalid request" },
       401: { description: "Missing project secret key" },
       403: { description: "Invalid project secret key" },
-      404: { description: "Profile or checkout unavailable" },
+      404: { description: "Profile, integration, or checkout unavailable" },
       409: { description: "Conflicting replay" },
       429: { description: "Rate limit exceeded" },
       503: { description: "External checkout service unavailable" },
@@ -258,7 +275,11 @@ secured.post(
 );
 secured.post(
   "/external-checkouts/:checkoutId/verify",
-  operation("Enqueue Stripe payment verification", 202, accepted),
+  operation(
+    "Enqueue Stripe payment verification, or retry what a checkout with no store lists as unverified",
+    202,
+    accepted,
+  ),
   async (c) => {
     try {
       return c.json(

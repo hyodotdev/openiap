@@ -1,0 +1,126 @@
+# Microsoft Store: add-ons of a Windows app distributed through the Store.
+
+"""
+One-time add-on sold through the Microsoft Store.
+Available in Client Protocol 2.0.0.
+"""
+type ProductWindows implements ProductCommon {
+  # Common fields
+  """
+  The add-on's product ID in Partner Center.
+  """
+  id: ID!
+  title: String!
+  description: String!
+  type: ProductType!
+  displayName: String
+  displayPrice: String!
+  currency: String!
+  price: Float
+  debugDescription: String
+  platform: IapPlatform!
+
+  """
+  Standardized subscription offers; null for a one-time product.
+  """
+  subscriptionOffers: [SubscriptionOffer!]
+
+  # Windows-specific
+  """
+  Store ID of the add-on, the id the Store's own APIs take.
+  """
+  storeProductIdWindows: String!
+  """
+  Whether the add-on is a consumable; finishing its purchase reports it fulfilled, so it can be bought again.
+  """
+  isConsumableWindows: Boolean!
+}
+
+"""
+Subscription add-on sold through the Microsoft Store.
+Available in Client Protocol 2.0.0.
+"""
+type ProductSubscriptionWindows implements ProductCommon {
+  # Common fields
+  """
+  The add-on's product ID in Partner Center.
+  """
+  id: ID!
+  title: String!
+  description: String!
+  type: ProductType!
+  displayName: String
+  displayPrice: String!
+  currency: String!
+  price: Float
+  debugDescription: String
+  platform: IapPlatform!
+
+  """
+  Standardized subscription offers; null when the add-on has none.
+  """
+  subscriptionOffers: [SubscriptionOffer!]
+
+  # Windows-specific
+  """
+  Store ID of the add-on, the id the Store's own APIs take.
+  """
+  storeProductIdWindows: String!
+  """
+  Billing period of the subscription. A unit shorter than a day reads as Unknown.
+  """
+  subscriptionPeriodWindows: SubscriptionPeriod!
+}
+
+"""
+Purchase read from the Microsoft Store on the signed-in Microsoft account.
+The store is always Microsoft and storeId is microsoft.
+Available in Client Protocol 2.0.0.
+"""
+type PurchaseWindows implements PurchaseCommon {
+  # Common fields
+  """
+  Identifies the purchase on this device. The Store's client API issues no transaction id:
+  an owned add-on uses the Store ID of its license, a consumable an id the adapter generates.
+  """
+  id: ID!
+  productId: String!
+  ids: [String!]
+  """
+  Always null: the Store's client API issues no transaction id.
+  """
+  transactionId: String
+  """
+  When the app saw the purchase complete, in Unix milliseconds; 0 for a license read back from the Store.
+  """
+  transactionDate: Float!
+  """
+  Always null: the Store's client API returns no receipt.
+  """
+  purchaseToken: String
+  """
+  Store where purchase was made
+  """
+  store: IapStore!
+  """
+  Always microsoft.
+  """
+  storeId: String!
+  quantity: Int!
+  purchaseState: PurchaseState!
+  """
+  Legacy Boolean renewal hint; true for a subscription purchase.
+  """
+  isAutoRenewing: Boolean!
+  currentPlanId: String
+
+  # Windows-specific
+  """
+  False until finishTransaction; true for a license read back from the Store. Finishing a consumable reports it fulfilled.
+  """
+  isFinishedWindows: Boolean!
+  """
+  When the license expires, in Unix milliseconds; null for a license that never expires.
+  """
+  expirationDateWindows: Float
+}

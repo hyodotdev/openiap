@@ -998,6 +998,51 @@
       "granted": true
     },
     {
+      "name": "refuses a Stripe purchase, which only the web and Windows SDKs verify",
+      "purchase": {
+        "id": "tx-13-stripe",
+        "productId": "coins_100",
+        "purchaseState": "purchased",
+        "purchaseToken": "cs_test_13",
+        "store": "stripe",
+        "storeId": "stripe"
+      },
+      "isConsumable": true,
+      "props": null,
+      "error": true,
+      "granted": false
+    },
+    {
+      "name": "refuses a Paddle purchase, which only the web and Windows SDKs verify",
+      "purchase": {
+        "id": "tx-13-paddle",
+        "productId": "premium",
+        "purchaseState": "purchased",
+        "purchaseToken": "txn_13",
+        "store": "paddle",
+        "storeId": "paddle"
+      },
+      "isConsumable": false,
+      "props": null,
+      "error": true,
+      "granted": false
+    },
+    {
+      "name": "refuses a Microsoft Store purchase, which only the web and Windows SDKs verify",
+      "purchase": {
+        "id": "tx-13-microsoft",
+        "productId": "coins_100",
+        "purchaseState": "purchased",
+        "purchaseToken": "store-item-13",
+        "store": "microsoft",
+        "storeId": "microsoft"
+      },
+      "isConsumable": true,
+      "props": null,
+      "error": true,
+      "granted": false
+    },
+    {
       "name": "answers a pending payment",
       "purchase": {
         "id": "tx-14",

@@ -7,8 +7,11 @@ import {
   verifyAmazonReceipt as verifyAmazon,
 } from "./amazon";
 import { verifyAppStoreReceiptInternalV1 } from "./ios";
+import { DirectStorePurchaseNotFoundError } from "./errors";
 import { verifyHorizonReceipt } from "./horizon";
-import { action } from "../_generated/server";
+import { verifyPaddleReceipt } from "./paddle";
+import { verifyStripeReceipt } from "./stripe";
+import { action, type ActionCtx } from "../_generated/server";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { v } from "convex/values";
@@ -17,6 +20,38 @@ import {
   getProjectByApiKey,
 } from "./shared";
 
+/**
+ * Rechecks a Stripe or Paddle purchase. False when the project's account has no
+ * such checkout, as after a move from test to live keys: that is the store's
+ * answer, so the purchase grants nothing instead of failing every later read.
+ */
+async function hostedCheckoutExists(
+  ctx: ActionCtx,
+  apiKey: string,
+  evidence:
+    | { store: "stripe"; checkoutSessionId: string }
+    | { store: "paddle"; transactionId: string },
+): Promise<boolean> {
+  try {
+    if (evidence.store === "stripe")
+      await verifyStripeReceipt(
+        ctx,
+        { apiKey, checkoutSessionId: evidence.checkoutSessionId },
+        { recheck: true },
+      );
+    else
+      await verifyPaddleReceipt(
+        ctx,
+        { apiKey, transactionId: evidence.transactionId },
+        { recheck: true },
+      );
+    return true;
+  } catch (error) {
+    if (error instanceof DirectStorePurchaseNotFoundError) return false;
+    throw error;
+  }
+}
+
 export const readBoundPurchaseEntitlements = action({
   args: { apiKey: v.string(), userId: v.string() },
   returns: v.object({ productIds: v.array(v.string()) }),
@@ -24,15 +59,18 @@ export const readBoundPurchaseEntitlements = action({
     await assertCliScope(ctx, "write");
     const project = await getProjectByApiKey(ctx, args.apiKey, "admin");
     const queryArgs = { projectId: project._id, userId: args.userId };
-    // Amazon and Horizon rows only: Apple and Google one-time links are for
-    // attribution, and IAPKit cannot recheck them.
+    // Amazon, Horizon, Stripe and Paddle rows only: Apple and Google one-time
+    // links are for attribution, and IAPKit cannot recheck them.
     const purchases = (
       await ctx.runQuery(
         internal.purchases.internal.boundPurchasesForUser,
         queryArgs,
       )
     ).flatMap(({ _id, requestData: evidence }) =>
-      evidence.store === "amazon" || evidence.store === "horizon"
+      evidence.store === "amazon" ||
+      evidence.store === "horizon" ||
+      evidence.store === "stripe" ||
+      evidence.store === "paddle"
         ? [{ _id, evidence }]
         : [],
     );
@@ -61,12 +99,14 @@ export const readBoundPurchaseEntitlements = action({
           },
           { recheck: true },
         );
-      } else {
+      } else if (evidence.store === "horizon") {
         await verifyHorizonReceipt(
           ctx,
           { apiKey: args.apiKey, userId: evidence.userId, sku: evidence.sku },
           { recheck: true },
         );
+      } else if (!(await hostedCheckoutExists(ctx, args.apiKey, evidence))) {
+        continue;
       }
       rechecked.add(_id);
     }

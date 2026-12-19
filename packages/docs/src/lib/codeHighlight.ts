@@ -17,6 +17,7 @@ export const HIGHLIGHT_LANGUAGES = [
   'json',
   'yaml',
   'groovy',
+  'rust',
   'toml',
   'text',
   'properties',
@@ -915,6 +916,87 @@ const GROOVY_RULES: Rule[] = [
   CALL,
 ];
 
+// A Rust string may span lines; one failed search for a closer ends them all.
+const RUST_STRING_BODY = /(?:[^"\\]|\\[\s\S])*"/y;
+const rustStringSearch = perCall(() => ({ noCloser: false }));
+const RUST_DOUBLE_QUOTED: Rule = {
+  pattern: /"/y,
+  type: 'string',
+  end: (text, _start, afterOpener) => {
+    const seen = rustStringSearch(text);
+    if (!seen.noCloser) {
+      RUST_STRING_BODY.lastIndex = afterOpener;
+      const body = RUST_STRING_BODY.exec(text);
+      if (body) return afterOpener + body[0].length;
+      seen.noCloser = true;
+    }
+    return lineEnd(text, afterOpener);
+  },
+};
+// `r"…"` and `r#"…"#` take no escapes and close at a quote with the same hashes.
+const rustRawClosers = perCall(() => new Map<string, number>());
+const RUST_RAW_STRING: Rule = {
+  pattern: /b?r(#*)"/y,
+  type: 'string',
+  notAfter: IDENTIFIER_CHAR,
+  end: (text, _start, afterOpener) => {
+    let hashes = 0;
+    while (text[afterOpener - 2 - hashes] === '#') hashes++;
+    const close = `"${'#'.repeat(hashes)}`;
+    const closers = rustRawClosers(text);
+    let last = closers.get(close);
+    if (last === undefined) {
+      last = text.lastIndexOf(close);
+      closers.set(close, last);
+    }
+    return afterOpener > last
+      ? lineEnd(text, afterOpener)
+      : text.indexOf(close, afterOpener) + close.length;
+  },
+};
+// `'a'` is a character; `'a` and `'static` are lifetimes or labels and stay plain.
+const RUST_CHAR: Rule = {
+  pattern: /'(?:[^'\\\n]|\\(?:u\{[\da-fA-F_]{1,8}\}|x[\da-fA-F]{2}|.))'/y,
+  type: 'string',
+};
+const RUST_LIFETIME: Rule = { pattern: /'[A-Za-z_]\w*/y };
+// `#[derive(Debug)]` and `#![allow(unused)]`.
+const RUST_ATTRIBUTE: Rule = {
+  pattern: /#!?\[/y,
+  type: 'decorator',
+  end: endsAt(']'),
+};
+// `println!(…)`, `vec![…]`.
+const RUST_MACRO: Rule = {
+  pattern: /[a-zA-Z_]\w*!(?=[ \t]*[({[])/y,
+  type: 'function',
+  notAfter: IDENTIFIER_CHAR,
+};
+// A Rust type has its own shape, so it does not link to the Client Protocol page.
+const RUST_TYPE: Rule = {
+  pattern: /\b[A-Z]\w*/y,
+  type: 'class-name',
+  notAfter: IDENTIFIER_CHAR,
+};
+const RUST_INTEGER_SUFFIX = '(?:_?(?:[iu](?:8|16|32|64|128|size)|f(?:32|64)))?';
+
+const RUST_RULES: Rule[] = [
+  ...nestingComments,
+  RUST_ATTRIBUTE,
+  RUST_RAW_STRING,
+  RUST_DOUBLE_QUOTED,
+  RUST_CHAR,
+  RUST_LIFETIME,
+  RUST_MACRO,
+  keyword(
+    'as|async|await|break|const|continue|crate|dyn|else|enum|extern|false|fn|for|if|impl|in|let|loop|match|mod|move|mut|pub|ref|return|self|Self|static|struct|super|trait|true|type|union|unsafe|use|where|while|bool|char|str|u8|u16|u32|u64|u128|usize|i8|i16|i32|i64|i128|isize|f32|f64',
+    'await'
+  ),
+  number(RUST_INTEGER_SUFFIX),
+  CALL,
+  RUST_TYPE,
+];
+
 const JSON_RULES: Rule[] = [
   { pattern: /"(?:[^"\\\n]|\\.)*"(?=[ \t]*:)/y, type: 'attr-name' },
   DOUBLE_QUOTED,
@@ -1202,6 +1284,7 @@ const HIGHLIGHTERS: Record<HighlightLanguage, (text: string) => string> = {
   json: lexer(JSON_RULES),
   yaml: lexer(YAML_RULES),
   groovy: lexer(GROOVY_RULES),
+  rust: lexer(RUST_RULES),
   toml: lexer(TOML_RULES),
   text: escapeHtml,
   properties: lexer(PROPERTIES_RULES),

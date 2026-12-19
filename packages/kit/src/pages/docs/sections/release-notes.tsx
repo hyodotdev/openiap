@@ -26,9 +26,9 @@ const RELEASES: ReleaseEntry[] = [
     id: "week-2026-12-14",
     weekStart: "2026-12-14",
     date: "2026-12-15",
-    pullRequests: [660, 668, 669],
+    pullRequests: [660, 664, 668, 669],
     tagline:
-      "Create and update a whole product catalog from one file, charts and tables for IAPKit inside Claude and ChatGPT, named entitlements, promotional grants, offerings and a USD revenue estimate, a dashboard fix for translated pages, and a security update for IAPKit's sign-in library.",
+      "Create and update a whole product catalog from one file. Verify accepts Stripe and Paddle hosted checkouts and Microsoft Store add-ons in alpha, through /v1 and the Commerce Protocol, and external checkouts work for web and desktop apps that have no app store to report to. Also charts and tables for IAPKit inside Claude and ChatGPT, named entitlements, promotional grants, offerings and a USD revenue estimate, a dashboard fix for translated pages, and a security update for IAPKit's sign-in library.",
     items: [
       {
         kind: "feature",
@@ -39,6 +39,31 @@ const RELEASES: ReleaseEntry[] = [
         kind: "feature",
         topic: "MCP server",
         text: "New iapkit_get_catalog and iapkit_apply_catalog tools read the catalog as one file and plan or apply it from a chat. Applying pushes each store that is set up and has pending changes. The catalog read also returns each product's store status, including App Store Connect review states such as WAITING_FOR_REVIEW, which the dashboard now shows under each product's state. iapkit_get_catalog reads the catalog in pages with nextCursor, so a large catalog stays under the MCP response limit, and GET /v1/products/catalog takes the same limit and cursor parameters.",
+      },
+      {
+        kind: "feature",
+        topic: "Verification",
+        text: 'Alpha: run against Stripe and Paddle sandboxes and free Microsoft Store add-ons, not yet against a live payment. Store setup has a page for each. POST /v1/purchase/verify accepts store "stripe" with a Checkout Session id, "paddle" with a transaction id, and "microsoft" with the add-on\'s Store ID and Store ID keys the app makes from the new POST /v1/microsoft/service-tickets; the Store lists a subscription only by its Store ID, so that verdict is bound to storeProductId and carries no productId. IAPKit reads each purchase with the project\'s own credentials, set in the deployment\'s IAPKIT_DIRECT_STORES_CONFIG, and saves it with the dashboard, stats and purchase issues like the other stores. A full refund, a lost Stripe dispute or a standing Paddle chargeback makes a payment CANCELED, and a subscription follows its latest payment. With includeTransactionDetails, appAccountToken carries the account the store holds for the purchase: Stripe\'s metadata.accountId, else client_reference_id, Paddle\'s buyer-editable custom_data.accountId, or the publisherUserId in the Microsoft collections key; compare it with your own account before granting, and keep your own record of who started a Paddle transaction, since a session id or Store ID key verifies for whoever holds it. Service tickets take a publishable key only and have their own rate bucket. They get no subscription rows or commerce events yet.',
+      },
+      {
+        kind: "feature",
+        topic: "Commerce Protocol",
+        text: "Alpha: verifyPurchase takes the same Stripe, Paddle and Microsoft Store evidence. bindPurchase links a Stripe or Paddle purchase to your user, and each entitlements read checks it with the store again, so a refund or an ended subscription removes the product. A Microsoft Store purchase cannot be linked, because IAPKit keeps no Store ID key to check it with later. Requests for the other stores are unchanged.",
+      },
+      {
+        kind: "feature",
+        topic: "Dashboard",
+        text: "Project Settings says where Stripe, Paddle and Microsoft Store are set up, with a link to each setup page, including for a project that has no iOS or Android section. A user's timeline names each store as the Purchases tab does.",
+      },
+      {
+        kind: "security",
+        topic: "Verification",
+        text: "POST /v1/purchase/verify refuses a secret openiap-kit_sk_ key on a request with an Origin header, answering 403 SECRET_KEY_NOT_ALLOWED, so a secret key pasted into a web page stops working there. Pages verify with a publishable key; backends, which send no Origin, are unchanged. Rotate a secret key that was ever sent from a page.",
+      },
+      {
+        kind: "feature",
+        topic: "External checkouts",
+        text: 'Experimental: a checkout can leave out reporting and name its Stripe integration with integrationId. IAPKit verifies the payment, grants the entitlement, and applies refunds and lost disputes as before, sends no store report, and returns reportingStatus "not_required". The status read lists the Stripe invoices, refunds and disputes it could not verify in unverified, and a verify call retries them. The project needs no reporting profile or app ID. Requests that send reporting are unchanged.',
       },
       {
         kind: "feature",

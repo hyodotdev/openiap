@@ -84,6 +84,7 @@ const STORE_COLUMNS: DataTableColumn<ProviderListing>[] = [
     ),
   },
   { header: 'Id', cell: (store) => <code>{store.id}</code> },
+  { header: 'Platform', cell: (store) => store.platform },
   {
     header: 'Status',
     cell: (store) => (
@@ -423,15 +424,17 @@ android { defaultConfig { missingDimensionStrategy("platform", "provider") } }`}
           Preserve store identity
         </AnchorLink>
         <p>
-          <code>IapStore</code> has a fixed set of values. New stores use{' '}
-          <code>store = 'unknown'</code> and their own nonempty{' '}
-          <code>storeId</code>. A provider that serves an existing store reports
-          that store&apos;s canonical <code>storeId</code> and legacy{' '}
+          <code>IapStore</code> has a value for each store OpenIAP ships. A
+          store shipped elsewhere uses <code>store = 'unknown'</code> and its
+          own nonempty <code>storeId</code>. A provider that serves an existing
+          store reports that store&apos;s canonical <code>storeId</code> and{' '}
           <code>store</code> value in its purchases, independent of the
-          community id used to select it. Official ids are <code>apple</code>,{' '}
-          <code>play</code>, <code>horizon</code>, and <code>amazon</code>;
-          Play’s existing enum wire value remains <code>'google'</code>. A
-          community <code>storeId</code> is the same string the Commerce
+          community id used to select it. The ids with a value are{' '}
+          <code>apple</code>, <code>play</code>, <code>horizon</code>,{' '}
+          <code>amazon</code>, <code>microsoft</code>, <code>stripe</code>, and{' '}
+          <code>paddle</code>; Play’s existing enum wire value remains{' '}
+          <code>'google'</code>, and a community provider cannot use any of
+          them. A community <code>storeId</code> is the same string the Commerce
           Protocol uses as the store key: lowercase, starting with a letter,
           followed by letters, digits, or underscores. Play is the exception:
           the registry maps client <code>play</code> to Commerce{' '}
@@ -513,10 +516,25 @@ public final class YourStoreProviderFactory: NSObject, OpenIapProviderFactory {
           core version, Client Protocol version, and capability ids. Native
           builds require the same stable core major and a runtime at least as
           new as the declared build. Prerelease versions require an exact match.
-          Client Protocol 1.x providers require a 1.x runtime at least as new as
-          their build version. Pre-1.0 providers require the same minor version.
-          Declare the versions used to build the provider; rebuild providers
-          built against the 0.2.0 RC for 1.0.0.
+          A stable Client Protocol provider requires a runtime of the same
+          protocol major, at least as new as its build version. Pre-1.0
+          providers require the same minor version. Declare the versions used to
+          build the provider, and rebuild it for each core or protocol major:
+          the December 2026 train moves the cores to 5.0.0 and the Client
+          Protocol to 2.0.0, so a provider built for 4.x and 1.x is refused
+          until it is rebuilt (
+          <Link to="/docs/updates/migration#client-protocol-2-providers">
+            migration note
+          </Link>
+          ).
+        </p>
+        <p>
+          A provider&apos;s <code>storeId</code> names who charges the buyer. It
+          cannot be a selection word (<code>auto</code>, <code>none</code>),{' '}
+          <code>unknown</code>, a platform name (<code>ios</code>,{' '}
+          <code>android</code>, <code>windows</code>, <code>web</code>), or a
+          store that belongs to another platform (on Android: <code>apple</code>
+          , <code>microsoft</code>, <code>stripe</code>, <code>paddle</code>).
         </p>
         <p>
           Consume the <code>OpenIapConformance</code> Swift product in your test
@@ -779,7 +797,7 @@ class YourStoreFactory : OpenIapProviderFactory {
           </a>
           . Record verification, server notifications, subscriptions, and event
           support using vendor documentation and observed tests. Commerce{' '}
-          <Link to="/commerce-protocol/profiles">service profiles</Link>{' '}
+          <Link to="/protocols/commerce/profiles">service profiles</Link>{' '}
           describe a server&apos;s responsibilities; they are separate from
           these store facts and the native provider conformance report.
         </p>
@@ -805,6 +823,13 @@ class YourStoreFactory : OpenIapProviderFactory {
           as <code>storeId</code> with <code>store</code> unknown, match its
           declared capabilities, and cover the profile’s required behaviors.
         </p>
+        <p>
+          The Microsoft Store (<code>windows</code>) and hosted-checkout (Stripe
+          and Paddle, <code>web</code>) bindings have no conformance profile
+          yet. The Microsoft Store adapter and the hosted-checkout providers in
+          this monorepo register their id and package path only: no aliases, no
+          capabilities, no report, and the experimental tier.
+        </p>
         <CodeBlock
           language="bash"
           children={
@@ -825,6 +850,16 @@ class YourStoreFactory : OpenIapProviderFactory {
           {registry.maintenanceWindowDays} days. The current major adoption date
           is {registry.suiteMajorAdoptionDate}; update the report to restore
           current community status.
+        </p>
+        <p>
+          The Platform column is the purchase API a store bills through, not an
+          operating system. Stripe and Paddle bill through a hosted checkout the
+          app runs itself (<code>web</code>), which also sells in Linux apps and
+          in Windows apps distributed directly; see{' '}
+          <Link to="/docs/setup/platform/web#routes">
+            Where hosted checkout runs
+          </Link>
+          .
         </p>
         <DataTable
           columns={STORE_COLUMNS}

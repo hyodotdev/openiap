@@ -1629,11 +1629,12 @@ function checkReactNativeActiveSubscriptionPayloadContracts() {
   const nitroSpec = read(nitroSpecPath);
   const indexSource = read(indexPath);
   const swiftBridge = read(swiftBridgePath);
+  // The Nitro bridge carries Apple and Android stores only; hosted checkout and Windows fields never cross it.
   const activeFields = parseTypeScriptInterfaceFieldNames(
     generatedTypes,
     "ActiveSubscription",
     generatedTypesPath,
-  );
+  ).filter((field) => !/(Web|Windows)$/.test(field));
   const renewalFields = parseTypeScriptInterfaceFieldNames(
     generatedTypes,
     "RenewalInfoIOS",

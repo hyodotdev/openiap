@@ -9,6 +9,7 @@
  * - Platform-specific files should only contain platform-specific types
  */
 
+import { basename } from 'node:path';
 import { Kind, parse, type DefinitionNode, type TypeNode } from 'graphql';
 import type { ParsedSchema } from './parser.js';
 import { schemaMarkerIssueMessage, schemaMarkerIssueRule } from '../../schema-markers.mjs';
@@ -47,11 +48,35 @@ const PLATFORM_SELECTOR_TYPE_TOKENS: Record<string, readonly string[]> = {
   android: ['Google', 'Android'],
   horizon: ['Horizon'],
   amazon: ['Amazon'],
+  web: ['Web'],
+  windows: ['Windows'],
 };
 
-function isAllowedPlatformTypeName(typeName: string, platform: 'ios' | 'android'): boolean {
+// Platforms added with their suffix from the start, so they need no exception lists.
+const SUFFIX_ONLY_PLATFORMS = ['web', 'windows'] as const;
+
+type SuffixOnlyPlatform = (typeof SUFFIX_ONLY_PLATFORMS)[number];
+
+type SchemaPlatform = 'ios' | 'android' | SuffixOnlyPlatform;
+
+const PLATFORM_SUFFIX: Record<SchemaPlatform, string> = {
+  ios: 'IOS',
+  android: 'Android',
+  web: 'Web',
+  windows: 'Windows',
+};
+
+function isSuffixOnlyPlatform(platform: SchemaPlatform): platform is SuffixOnlyPlatform {
+  return platform !== 'ios' && platform !== 'android';
+}
+
+function isAllowedPlatformTypeName(typeName: string, platform: SchemaPlatform): boolean {
   if (typeName === 'Query' || typeName === 'Mutation' || typeName === 'Subscription') {
     return true;
+  }
+
+  if (isSuffixOnlyPlatform(platform)) {
+    return typeName.endsWith(PLATFORM_SUFFIX[platform]);
   }
 
   if (platform === 'ios') {
@@ -78,7 +103,11 @@ function platformTypeName(definition: DefinitionNode): string | null {
   return 'name' in definition && definition.kind.includes('Type') ? (definition.name?.value ?? null) : null;
 }
 
-function referencedPlatform(typeName: string): 'ios' | 'android' | null {
+function referencedPlatform(typeName: string): SchemaPlatform | null {
+  const suffixOnly = SUFFIX_ONLY_PLATFORMS.find((platform) => typeName.endsWith(PLATFORM_SUFFIX[platform]));
+  if (suffixOnly) {
+    return suffixOnly;
+  }
   if (
     typeName.includes('Android') ||
     typeName.includes('Horizon') ||
@@ -93,7 +122,7 @@ function referencedPlatform(typeName: string): 'ios' | 'android' | null {
   return null;
 }
 
-function parentProvidesPlatformContext(typeName: string, platform: 'ios' | 'android'): boolean {
+function parentProvidesPlatformContext(typeName: string, platform: SchemaPlatform): boolean {
   return referencedPlatform(typeName) === platform;
 }
 
@@ -122,7 +151,7 @@ export function lintSchema(parsedSchema: ParsedSchema): LintResult[] {
   for (const issue of parsedSchema.deprecations.issues) {
     results.push({
       level: 'error',
-      file: issue.file.split('/').pop() ?? issue.file,
+      file: basename(issue.file),
       line: issue.line,
       message: issue.message,
       rule: issue.rule,
@@ -130,9 +159,12 @@ export function lintSchema(parsedSchema: ParsedSchema): LintResult[] {
   }
 
   for (const [filePath, sdl] of parsedSchema.sdlContents.entries()) {
-    const fileName = filePath.split('/').pop() ?? filePath;
+    const fileName = basename(filePath);
     const isIOSFile = fileName.includes('-ios') || fileName.includes('_ios');
     const isAndroidFile = fileName.includes('-android') || fileName.includes('_android');
+    const filePlatforms = SUFFIX_ONLY_PLATFORMS.filter(
+      (platform) => fileName.includes(`-${platform}`) || fileName.includes(`_${platform}`),
+    );
 
     const document = parse(sdl);
 
@@ -156,6 +188,18 @@ export function lintSchema(parsedSchema: ParsedSchema): LintResult[] {
           message: `Type "${typeName}" in Android file should end with "Android" suffix`,
           rule: 'android-type-suffix',
         });
+      }
+
+      for (const platform of filePlatforms) {
+        if (typeName && !isAllowedPlatformTypeName(typeName, platform)) {
+          results.push({
+            level: 'error',
+            file: fileName,
+            line: 'name' in definition ? definition.name?.loc?.startToken.line : undefined,
+            message: `Type "${typeName}" in ${platform} file should end with "${PLATFORM_SUFFIX[platform]}" suffix`,
+            rule: `${platform}-type-suffix`,
+          });
+        }
       }
 
       if (!('name' in definition) || !definition.name || !('fields' in definition) || !definition.fields) {
@@ -182,7 +226,7 @@ export function lintSchema(parsedSchema: ParsedSchema): LintResult[] {
             type: namedTypeName(argument.type),
           })),
         ];
-        const reportedPlatforms = new Set<'ios' | 'android'>();
+        const reportedPlatforms = new Set<SchemaPlatform>();
 
         for (const reference of references) {
           const fieldPlatform = referencedPlatform(reference.type);
@@ -191,13 +235,13 @@ export function lintSchema(parsedSchema: ParsedSchema): LintResult[] {
             reportedPlatforms.has(fieldPlatform) ||
             parentProvidesPlatformContext(operationName, fieldPlatform) ||
             isPlatformSelectorField(reference.selector, reference.type) ||
-            fieldName.endsWith(fieldPlatform === 'ios' ? 'IOS' : 'Android')
+            fieldName.endsWith(PLATFORM_SUFFIX[fieldPlatform])
           ) {
             continue;
           }
 
           reportedPlatforms.add(fieldPlatform);
-          const suffix = fieldPlatform === 'ios' ? 'IOS' : 'Android';
+          const suffix = PLATFORM_SUFFIX[fieldPlatform];
           results.push({
             level: 'error',
             file: fileName,

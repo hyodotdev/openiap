@@ -136,9 +136,9 @@ test("init returns a role-specific brief without modifying or executing project 
   try {
     for (const [role, guide] of [
       ["app", "/docs/guides/ai-assistants"],
-      ["experience", "/commerce-protocol/ecosystem#experience"],
-      ["commerce", "/commerce-protocol/implementation"],
-      ["data", "/commerce-protocol/getting-started#receive-events"],
+      ["experience", "/protocols/commerce/ecosystem#experience"],
+      ["commerce", "/protocols/commerce/implementation"],
+      ["data", "/protocols/commerce/getting-started#receive-events"],
     ]) {
       const result = run(["init", root, "--role", role], { cwd: root });
       assert.equal(result.code, 0);

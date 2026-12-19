@@ -22,6 +22,35 @@ const schemaAnnotations = new Set([
   "deprecated",
 ]);
 
+// The store one `@storeEvidence` rule covers; undefined for any other rule.
+function evidenceRuleStore(rule) {
+  const store = rule?.if?.properties?.store?.const;
+  const [member, ...others] = rule?.then?.required ?? [];
+  if (typeof store !== "string" || !member || others.length) return undefined;
+  const generated = {
+    if: { properties: { store: { const: store } }, required: ["store"] },
+    then: { properties: { [member]: {} }, required: [member] },
+  };
+  return isDeepStrictEqual(rule, generated) ? store : undefined;
+}
+
+// SPEC.md §4.1: naming another store's evidence is MINOR. Every rule already
+// published must stay as it was, and a new one must be for a new store.
+function onlyAddsStores(before, after) {
+  if (!Array.isArray(before) || !Array.isArray(after)) return false;
+  const named = new Set(before.map(evidenceRuleStore));
+  if (named.has(undefined) || after.length <= before.length) return false;
+  return (
+    isDeepStrictEqual(after.slice(0, before.length), before) &&
+    after.slice(before.length).every((rule) => {
+      const store = evidenceRuleStore(rule);
+      if (store === undefined || named.has(store)) return false;
+      named.add(store);
+      return true;
+    })
+  );
+}
+
 // Compare the generated vocabulary conservatively. A changed assertion needs
 // review even when it might accept all previously valid documents.
 function compareSchemas(before, after, path, changes) {
@@ -62,6 +91,8 @@ function compareSchemas(before, after, path, changes) {
       } else if (!isDeepStrictEqual(oldValue, newValue)) {
         changes.push(`${path} changed ${keyword}`);
       }
+    } else if (keyword === "allOf" && onlyAddsStores(oldValue, newValue)) {
+      continue;
     } else {
       const setKeyword = ["required", "enum", "type"].includes(keyword);
       const normalize = (value) =>

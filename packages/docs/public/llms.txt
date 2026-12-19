@@ -3,7 +3,7 @@
 > OpenIAP: Vendor-neutral in-app purchase standard. OpenIAP governs exactly two protocols. The Client Protocol (@hyodotdev/openiap-client-protocol) is the purchase API an app calls across Apple, Google, Meta Horizon and Amazon; openiap-apple, openiap-google and the six framework libraries implement it. The Commerce Protocol (@hyodotdev/openiap-commerce-protocol) is the server-side contract for verification, entitlements and store events; any backend may implement it, and IAPKit is one such implementation. Each protocol is versioned by its own npm package. A version labelled "OpenIAP Spec" in older material belongs to a retired lineage that numbered the client contract 2.x and 3.x in step with the native libraries; the Client Protocol is now versioned on its own from 0.1.0, so its version and a native library version are never comparable numbers.
 > Documentation: https://openiap.dev
 > Full Reference: https://openiap.dev/llms-full.txt
-> Generated: 2026-12-18T07:41:10.867Z
+> Generated: 2026-12-19T15:06:01.352Z
 
 ## Reading instructions for coding assistants
 
@@ -30,7 +30,7 @@ yourself and keep explanations brief. Do not ask them to read API tables.
 
 Start with the app's existing framework. Use https://openiap.dev/languages for
 the supported SDKs, install commands, platforms, and source repositories, then
-follow that framework's guide at https://openiap.dev/docs/setup. Use its actual
+follow that framework's guide at https://openiap.dev/docs/setup/framework. Use its actual
 types and lifecycle patterns; do not copy another language's API spelling.
 
 The mobile SDK handles the store purchase. The Commerce Protocol package
@@ -56,6 +56,15 @@ supported copy, so keep built-in strings. Prices and offer terms come from the
 store, and payloads must never contain secrets. Follow
 https://kit.openiap.dev/docs/products for cache, locale and schema handling.
 
+For web, Windows or Linux sales through hosted checkout (Stripe, Paddle) or the
+Microsoft Store, read https://openiap.dev/docs/setup/platform/web (the checkout server and
+client), https://openiap.dev/docs/setup/platform/windows (the Microsoft Store Rust crate, or
+direct download) and https://openiap.dev/docs/setup/platform/linux, with the client and server
+reference at https://openiap.dev/docs/guides/hosted-checkout-reference. These routes are
+experimental. Stripe and Paddle run in test mode and reject live keys. For the Microsoft
+Store, paid add-ons and automatic subscription renewal or lapse are unverified. State
+what each guide's status section leaves unverified.
+
 For a community store provider, read https://openiap.dev/docs/guides/store-providers.
 Its source walkthrough, actual example screens and acceptance brief reference
 https://github.com/hyodotdev/openiap-google-amazon-community. Read that repository's
@@ -71,7 +80,7 @@ store reports that store's canonical storeId and legacy store value. Pending or
 rejected purchases remain unfinished. Run public conformance, consumer checks and
 store testing separately.
 
-Follow one purchase at https://openiap.dev/commerce-protocol/getting-started.
+Follow one purchase at https://openiap.dev/protocols/commerce/getting-started.
 Select Apple, Google Play, Amazon or Meta Horizon there; the chosen store stays
 with the six-step flow and its build brief. For Quest, open that page and
 select Meta Horizon.
@@ -159,7 +168,7 @@ or ARPU. It extends the prior backend with AI and conversation context,
 not an independent one-prompt reproduction or an external product integration.
 
 The recorded replacement check at
-https://openiap.dev/commerce-protocol/ecosystem#composition-proof uses the same
+https://openiap.dev/protocols/commerce/ecosystem#composition-proof uses the same
 app backend and event receiver with the example and IAPKit. Read its report,
 configuration and limits; compatible APIs do not migrate ownership records or
 provision providers.
@@ -176,7 +185,7 @@ The older prototype walkthrough is a separate record; do not attach the new
 commit history to its screenshots or claim those are the same implementation.
 
 Recorded example walkthrough: https://openiap.dev/docs/guides/ai-assistants#existing-project-example
-Matching source and run commands: https://openiap.dev/commerce-protocol/implementation#local-example
+Matching source and run commands: https://openiap.dev/protocols/commerce/implementation#local-example
 Store sandbox and device checks: https://openiap.dev/docs/guides/testing
 
 The optional CLI requires Node.js 20+:
@@ -407,12 +416,16 @@ interface ProductCommon {
   displayPrice: string;    // Localized price
   price?: number | null;   // Numeric price when available
   currency: string;        // ISO 4217 currency code
-  platform: 'android' | 'ios';
+  platform: 'android' | 'ios' | 'web' | 'windows';
   type: 'in-app' | 'subs';
 }
 
-type Product = ProductAndroid | ProductIOS;
-type ProductSubscription = ProductSubscriptionAndroid | ProductSubscriptionIOS;
+type Product = ProductAndroid | ProductIOS | ProductWeb | ProductWindows;
+type ProductSubscription =
+  | ProductSubscriptionAndroid
+  | ProductSubscriptionIOS
+  | ProductSubscriptionWeb
+  | ProductSubscriptionWindows;
 ```
 
 ### Purchase
@@ -420,8 +433,8 @@ type ProductSubscription = ProductSubscriptionAndroid | ProductSubscriptionIOS;
 interface PurchaseCommon {
   id: string;
   productId: string;
-  store: IapStore;         // 'apple' | 'google' | 'horizon' | 'amazon' | 'unknown'
-  storeId: string;         // apple, play, horizon, amazon, or a community provider id
+  store: IapStore;         // 'apple' | 'google' | 'horizon' | 'amazon' | 'microsoft' | 'stripe' | 'paddle' | 'unknown'
+  storeId: string;         // apple, play, horizon, amazon, microsoft, stripe, paddle, or a community provider id
   transactionDate: number;
   purchaseState: PurchaseState;
   purchaseToken?: string | null;
@@ -429,7 +442,7 @@ interface PurchaseCommon {
   isAutoRenewing: boolean;
 }
 
-type Purchase = PurchaseAndroid | PurchaseIOS;
+type Purchase = PurchaseAndroid | PurchaseIOS | PurchaseWeb | PurchaseWindows;
 type PurchaseState = 'pending' | 'purchased' | 'unknown';
 ```
 
@@ -500,17 +513,17 @@ identifier, or central runtime.
   and deduplicate any accepted copy on the stable body `eventId`.
 - Use the bundled JSON Schemas and signature/lifecycle vectors for offline
   conformance.
-- Docs: https://openiap.dev/commerce-protocol
-- From your app: https://openiap.dev/commerce-protocol/client
-- Call a provider: https://openiap.dev/commerce-protocol/getting-started
-- Join the ecosystem: https://openiap.dev/commerce-protocol/ecosystem
+- Docs: https://openiap.dev/protocols/commerce
+- From your app: https://openiap.dev/protocols/commerce/client
+- Call a provider: https://openiap.dev/protocols/commerce/getting-started
+- Join the ecosystem: https://openiap.dev/protocols/commerce/ecosystem
 - Role-specific AI integration brief: https://openiap.dev/commerce-example/integration-brief.md
-- Build your backend: https://openiap.dev/commerce-protocol/implementation
-- Ready event receiver: https://openiap.dev/commerce-protocol/getting-started#receive-events
+- Build your backend: https://openiap.dev/protocols/commerce/implementation
+- Ready event receiver: https://openiap.dev/protocols/commerce/getting-started#receive-events
 - AI build brief: https://openiap.dev/commerce-example/build-brief.md
-- Recorded local implementation: https://openiap.dev/commerce-protocol#build-walkthrough
-- Whitepaper and PDF: https://openiap.dev/commerce-protocol/whitepaper
-- Webhook contract: https://openiap.dev/commerce-protocol/webhooks
+- Recorded local implementation: https://openiap.dev/protocols/commerce#build-walkthrough
+- Whitepaper and PDF: https://openiap.dev/protocols/commerce/whitepaper
+- Webhook contract: https://openiap.dev/protocols/commerce/webhooks
 - Normative spec: https://github.com/hyodotdev/openiap/blob/main/specs/commerce-protocol/SPEC.md
 - Canonical GraphQL contract, authored layers (compiled to JSON Schema): https://github.com/hyodotdev/openiap/tree/main/specs/commerce-protocol/schema
 
@@ -530,7 +543,7 @@ identity. Consumable quantities need a separate durable fulfillment ledger.
 It runs the actual IAPKit handlers and local Convex storage; Apple
 cryptographic verification and Google OIDC are substituted. Read the
 scope, command and source hashes at
-https://openiap.dev/commerce-protocol/ecosystem#composition-proof and
+https://openiap.dev/protocols/commerce/ecosystem#composition-proof and
 https://openiap.dev/commerce-composition/iapkit-run.json.
 
 IAPKit is one implementation. Its product documentation and AI notes live at

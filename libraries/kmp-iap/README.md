@@ -17,7 +17,7 @@
 
 Visit the documentation site for installation guides, API reference, and examples:
 
-### **[openiap.dev/docs/setup/kmp](https://openiap.dev/docs/setup/kmp)**
+### **[openiap.dev/docs/setup/framework/kmp](https://openiap.dev/docs/setup/framework/kmp)**
 
 Starting with 4.0.3, iOS uses Swift Package Manager without CocoaPods. Use Kotlin
 2.4.20 or newer and follow the setup guide to link the generated Swift package
@@ -47,7 +47,7 @@ Use the latest version from
 
 kmp-iap publishes a Play, Horizon, and Amazon Android build. Apply the OpenIAP
 Gradle plugin in `settings.gradle.kts` so Gradle can pick one for every module;
-see [Pick the Android store](https://openiap.dev/docs/setup/kmp#android-store).
+see [Pick the Android store](https://openiap.dev/docs/setup/framework/kmp#android-store).
 
 ```kotlin
 // settings.gradle.kts — keep mavenCentral() in pluginManagement.repositories

@@ -169,8 +169,8 @@ describe("compiler rejections for the operation surface", () => {
 
   it("rejects @storeEvidence naming an unknown member", () => {
     const mutated = mutate(
-      '@storeEvidence(store: "amazon", member: "amazon") {\n  store: Store!\n  apple: AppleEvidence! @optional\n  google: GoogleEvidence! @optional\n  horizon: HorizonEvidence! @optional\n  amazon: AmazonEvidence! @optional\n}',
-      '@storeEvidence(store: "amazon", member: "missing") {\n  store: Store!\n  apple: AppleEvidence! @optional\n  google: GoogleEvidence! @optional\n  horizon: HorizonEvidence! @optional\n  amazon: AmazonEvidence! @optional\n}',
+      '@storeEvidence(store: "microsoft", member: "microsoft") {',
+      '@storeEvidence(store: "microsoft", member: "missing") {',
     );
     expect(compile(mutated)).toThrow(
       "@storeEvidence names unknown member missing",
@@ -535,6 +535,53 @@ describe("operation document schemas", () => {
     const request = example("verify-purchase-request.json");
     delete request.apple;
     expect(validator("VerifyPurchaseInput")(request)).toBe(false);
+  });
+
+  it.each([
+    ["stripe", { checkoutSessionId: "cs_test_1" }, "checkoutSessionId"],
+    ["paddle", { transactionId: "txn_1" }, "transactionId"],
+    [
+      "microsoft",
+      { productId: "pro", storeProductId: "9ABC", collectionsKey: "a.b.c" },
+      "collectionsKey",
+    ],
+  ])(
+    "requires the %s evidence a verification names",
+    (store, evidence, member) => {
+      const verify = validator("VerifyPurchaseInput");
+      expect(verify({ store, [store]: evidence })).toBe(true);
+      expect(verify({ store })).toBe(false);
+      const { [member]: _omitted, ...incomplete } = evidence;
+      expect(verify({ store, [store]: incomplete })).toBe(false);
+      expect(verify({ store, [store]: { ...evidence, [member]: "" } })).toBe(
+        false,
+      );
+      const oversized = "x".repeat(8001);
+      expect(
+        verify({ store, [store]: { ...evidence, [member]: oversized } }),
+      ).toBe(false);
+    },
+  );
+
+  it("takes hosted checkout evidence for a binding, and names none for the Microsoft Store", () => {
+    const bind = validator("BindPurchaseInput");
+    const request = { userId: "user-1", store: "stripe" };
+    expect(bind(request)).toBe(false);
+    expect(
+      bind({ ...request, stripe: { checkoutSessionId: "cs_test_1" } }),
+    ).toBe(true);
+    // Schema-valid like any store without evidence; a provider answers UNSUPPORTED_STORE.
+    expect(bind({ userId: "user-1", store: "microsoft" })).toBe(true);
+    const members = Object.keys(
+      JSON.parse(
+        readFileSync(
+          `${at("generated")}/schemas/operations.schema.json`,
+          "utf8",
+        ),
+      ).$defs.BindPurchaseInput.properties,
+    );
+    expect(members).toContain("paddle");
+    expect(members).not.toContain("microsoft");
   });
 
   it("accepts an unknown store with no named evidence, keeping the space open", () => {

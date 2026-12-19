@@ -513,7 +513,7 @@ test('raw IAPKit sample verifies an Amazon term under its parent SKU', async () 
 
 test('webhook receiver helper matches the signature vectors', async () => {
   const source = await readFile(
-    new URL('../src/pages/commerce-protocol/webhooks.tsx', import.meta.url),
+    new URL('../src/pages/protocols/commerce/webhooks.tsx', import.meta.url),
     'utf8'
   );
   const snippet = source.match(
@@ -628,7 +628,7 @@ test('webhook receiver helper matches the signature vectors', async () => {
 
 test('From your app evidence table matches the protocol schema', async () => {
   const source = await readFile(
-    new URL('../src/pages/commerce-protocol/client.tsx', import.meta.url),
+    new URL('../src/pages/protocols/commerce/client.tsx', import.meta.url),
     'utf8'
   );
   const rows = source.slice(
@@ -637,7 +637,7 @@ test('From your app evidence table matches the protocol schema', async () => {
   );
   const documented = {};
   for (const [, store, member] of rows.matchAll(
-    /<code>(apple|google|amazon|horizon)\.(\w+)<\/code>/g
+    /<code>(apple|google|amazon|horizon|stripe|paddle|microsoft)\.(\w+)<\/code>/g
   )) {
     (documented[store] ??= []).push(member);
   }

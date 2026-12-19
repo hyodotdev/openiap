@@ -539,6 +539,12 @@ the registries to serve the natives that tree pins
   source or the SwiftPM tag.
 - MAUI: no wait, since its NuGet package bundles natives built from source.
 
+A runner that Maven Central rate-limits (HTTP 429) accepts the copy on Google's
+Central mirror as proof of publication. The mirror can lag a new release by a
+day or more, so without a copy there the wait backs off and fails after ten
+limited minutes with `Rate limited, so publication is unconfirmed`: rerun the
+job to get another runner. A 404 from Central always keeps waiting.
+
 ### Godot Asset Library
 
 The GitHub Release does not update Asset Library entry 4627, so the last step

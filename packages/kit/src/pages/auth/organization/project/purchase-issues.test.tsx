@@ -45,6 +45,7 @@ vi.mock("convex/react", () => ({
 }));
 
 vi.mock("@/convex", () => ({
+  HarmonizedPurchaseState: {},
   api: {
     purchaseIssues: {
       query: {
@@ -95,6 +96,18 @@ describe("PurchaseIssues", () => {
     const [next] = mocks.setSearchParams.mock.calls[0] as [URLSearchParams];
     expect(next.get("issue")).toBe("purchaseIssues_1");
   });
+
+  it.each(["stripe", "paddle", "microsoft", "amazon"])(
+    "filters by %s from the URL and lists it",
+    (store) => {
+      mocks.searchParams = new URLSearchParams({ store });
+      render(<PurchaseIssues />);
+      expect(mocks.listArgs).toHaveBeenLastCalledWith(
+        expect.objectContaining({ store }),
+      );
+      expect(screen.getByRole("option", { name: store })).toBeTruthy();
+    },
+  );
 
   it("explains the selected issue and links its app user", () => {
     mocks.searchParams = new URLSearchParams("issue=purchaseIssues_1");

@@ -8,6 +8,9 @@ extension PurchaseHelpers on Purchase {
     } else if (this is PurchaseAndroid) {
       final value = (this as PurchaseAndroid).transactionId;
       return value == null || value.isEmpty ? null : value;
+    } else if (this is PurchaseWeb) {
+      final value = (this as PurchaseWeb).transactionId;
+      return value.isEmpty ? null : value;
     }
 
     return null;

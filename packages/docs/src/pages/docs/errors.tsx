@@ -22,7 +22,12 @@ function Errors() {
         <h2 id="error-structure">Error Structure</h2>
         <p>
           All purchase errors follow a consistent structure for easy handling.
-          The <code>PurchaseError</code> shape is defined below.
+          The <code>PurchaseError</code> shape is defined below. Web and desktop
+          purchases use the same codes; their reference lists{' '}
+          <Link to="/docs/guides/hosted-checkout-reference#errors">
+            what causes each one
+          </Link>
+          .
         </p>
         <p>
           React Native IAP rejects with an <code>Error</code> carrying these
@@ -252,7 +257,7 @@ public sealed record PurchaseError
               </td>
               <td>
                 Deprecated: no store reports it. Scheduled for removal in client
-                protocol 2.0.0.
+                protocol 3.0.0.
               </td>
               <td>
                 Handle <code>PurchaseInProgress</code> instead
@@ -741,7 +746,7 @@ function isUserCancellation(error: { code?: unknown }) {
   BillingUnavailable = 'billing-unavailable',
   FeatureNotSupported = 'feature-not-supported',
   EmptySkuList = 'empty-sku-list',
-  DuplicatePurchase = 'duplicate-purchase', // Deprecated; removal scheduled for client protocol 2.0.0
+  DuplicatePurchase = 'duplicate-purchase', // Deprecated; removal scheduled for client protocol 3.0.0
   PurchaseInProgress = 'purchase-in-progress',
 }`}</CodeBlock>
             ),
@@ -782,7 +787,7 @@ function isUserCancellation(error: { code?: unknown }) {
     case billingUnavailable
     case featureNotSupported
     case emptySkuList
-    case duplicatePurchase // Deprecated; removal scheduled for client protocol 2.0.0
+    case duplicatePurchase // Deprecated; removal scheduled for client protocol 3.0.0
     case purchaseInProgress
 }`}</CodeBlock>
             ),
@@ -823,7 +828,7 @@ function isUserCancellation(error: { code?: unknown }) {
     BillingUnavailable,
     FeatureNotSupported,
     EmptySkuList,
-    DuplicatePurchase, // Deprecated; removal scheduled for client protocol 2.0.0
+    DuplicatePurchase, // Deprecated; removal scheduled for client protocol 3.0.0
     PurchaseInProgress,
 }`}</CodeBlock>
             ),
@@ -864,7 +869,7 @@ function isUserCancellation(error: { code?: unknown }) {
     BillingUnavailable,
     FeatureNotSupported,
     EmptySkuList,
-    DuplicatePurchase, // Deprecated; removal scheduled for client protocol 2.0.0
+    DuplicatePurchase, // Deprecated; removal scheduled for client protocol 3.0.0
     PurchaseInProgress,
 }`}</CodeBlock>
             ),
@@ -905,7 +910,7 @@ function isUserCancellation(error: { code?: unknown }) {
   BillingUnavailable,
   FeatureNotSupported,
   EmptySkuList,
-  DuplicatePurchase, // Deprecated; removal scheduled for client protocol 2.0.0
+  DuplicatePurchase, // Deprecated; removal scheduled for client protocol 3.0.0
   PurchaseInProgress,
 }`}</CodeBlock>
             ),
@@ -949,7 +954,7 @@ public enum ErrorCode
     BillingUnavailable,
     FeatureNotSupported,
     EmptySkuList,
-    DuplicatePurchase, // Deprecated; removal scheduled for client protocol 2.0.0
+    DuplicatePurchase, // Deprecated; removal scheduled for client protocol 3.0.0
     PurchaseInProgress,
 }`}</CodeBlock>
             ),
@@ -990,7 +995,7 @@ public enum ErrorCode
     BILLING_UNAVAILABLE,
     FEATURE_NOT_SUPPORTED,
     EMPTY_SKU_LIST,
-    DUPLICATE_PURCHASE, # Deprecated; removal scheduled for client protocol 2.0.0
+    DUPLICATE_PURCHASE, # Deprecated; removal scheduled for client protocol 3.0.0
     PURCHASE_IN_PROGRESS,
 }`}</CodeBlock>
             ),

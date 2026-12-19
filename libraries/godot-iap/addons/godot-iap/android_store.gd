@@ -3,6 +3,8 @@
 extends RefCounted
 
 const STORES: PackedStringArray = ["auto", "play", "horizon", "amazon"]
+## Stores that bill on another platform, so never an Android store id.
+const OTHER_PLATFORM_STORES: PackedStringArray = ["apple", "microsoft", "stripe", "paddle"]
 const ALIASES := {
 	"play": "play",
 	"google": "play",
@@ -31,13 +33,13 @@ static func normalize(value: Variant, provider: String = "") -> String:
 	key = ALIASES.get(key, key)
 	if key in ["auto", "play", "horizon", "amazon"]:
 		return key if provider.is_empty() else ""
-	if key in ["apple", "none", "unknown"] or not valid_provider(provider):
+	if key in ["none", "unknown"] or key in OTHER_PLATFORM_STORES or not valid_provider(provider):
 		return ""
 	return key if valid_store_id(key) else ""
 
 
 static func valid_store_id(value: Variant) -> bool:
-	if not value is String or ALIASES.get(value, "") in ["auto", "none", "play", "horizon", "amazon"] or value in ["apple", "unknown"]:
+	if not value is String or ALIASES.get(value, "") in ["auto", "none", "play", "horizon", "amazon"] or value == "unknown" or value in OTHER_PLATFORM_STORES:
 		return false
 	var match = RegEx.create_from_string("^[a-z][a-z0-9_]*$").search(value)
 	return match != null and match.get_string() == value

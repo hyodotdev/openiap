@@ -18,6 +18,9 @@ interface OpenIapProviderFactory {
     fun create(context: Context): OpenIapProtocol
 }
 
+// Selection words, the unknown discriminator, Play's Commerce key, and the stores of other platforms.
+private val reservedStoreIds = setOf("auto", "none", "unknown", "google", "apple", "microsoft", "stripe", "paddle", "ios", "android", "windows", "web")
+
 /** The single discovery path used by official and external Android providers. */
 object OpenIapProvider {
     const val METADATA_KEY = "dev.hyo.openiap.PROVIDER"
@@ -67,7 +70,7 @@ object OpenIapProvider {
 
     // One version check serves both contracts; the flag only selects the wording.
     private fun validateVersion(storeId: String, providerVersion: String, runtimeVersion: String, clientProtocol: Boolean) {
-        if (!storeId.matches(Regex("[a-z][a-z0-9_]*")) || storeId in setOf("auto", "none", "apple", "google", "unknown")) {
+        if (!storeId.matches(Regex("[a-z][a-z0-9_]*")) || storeId in reservedStoreIds) {
             throw OpenIapError.ProviderConfiguration("Invalid Android provider storeId '$storeId'. Use a lowercase stable store id.")
         }
         val version = Regex("(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-([0-9A-Za-z.-]+))?(?:\\+[0-9A-Za-z.-]+)?")
