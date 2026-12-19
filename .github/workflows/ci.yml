@@ -375,6 +375,9 @@ jobs:
               - 'openiap-versions.json'
               - '.github/workflows/ci.yml'
               - 'libraries/maui-iap/src/OpenIap.Maui/Types.cs'
+              # scripts/ci/godot-versions.sh reads the Godot version the wire test runs.
+              - 'libraries/godot-iap/Makefile'
+              - 'libraries/godot-iap/addons/godot-iap/bin/godot_iap.gdextension'
               - '!**/*.md'
             android:
               - 'packages/google/**'

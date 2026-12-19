@@ -1146,9 +1146,10 @@ function Releases() {
             <li>Rebuild the native app after upgrading.</li>
             <li>
               If you copy the Kotlin types from the npm package, drop any local
-              patch that added the semicolons. If you read a file from the
-              package by its path under <code>src/</code>, import it through the
-              package export instead.
+              patch that added the semicolons. If you read a package file by its
+              path, the generated types, helper sources and vectors left{' '}
+              <code>src/</code> for the folders above; use the package export
+              where the file has one.
             </li>
           </ul>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>

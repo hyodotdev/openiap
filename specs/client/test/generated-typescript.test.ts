@@ -16,6 +16,7 @@ const schema: IRSchema = {
       name: "Receipt",
       description: "Ends a comment */ early.",
       fields: [
+        { name: "toString", type: scalar("String"), isOverride: false },
         {
           name: "tags",
           type: {
@@ -30,8 +31,21 @@ const schema: IRSchema = {
       unions: [],
       isResultUnion: false,
     },
+    {
+      name: "ReceiptArgs",
+      fields: [{ name: "id", type: scalar("String"), isOverride: false }],
+      interfaces: [],
+      unions: [],
+      isResultUnion: false,
+    },
   ],
   inputs: [
+    {
+      name: "LookupArgs",
+      fields: [{ name: "id", type: scalar("ID", true), isOverride: false }],
+      hasRequiredFields: false,
+      isCustomType: false,
+    },
     {
       name: "PromotionalOfferJWSInputIOS",
       fields: [
@@ -78,9 +92,15 @@ const schema: IRSchema = {
           resolvedReturnType: scalar("String"),
         },
         {
+          name: "defaulted",
+          args: [{ name: "limit", type: scalar("Int"), defaultValue: 10 }],
+          returnType: scalar("Boolean"),
+          resolvedReturnType: scalar("Boolean"),
+        },
+        {
           name: "twoArgs",
           args: [
-            { name: "second", type: scalar("Int", true) },
+            { name: "second", type: scalar("Int"), defaultValue: 2 },
             { name: "first", type: scalar("Int", true) },
           ],
           returnType: scalar("Boolean"),
@@ -120,13 +140,14 @@ describe("generated TypeScript", () => {
       [
         "export interface QueryTwoArgsArgs {",
         "  first?: (number | null);",
-        "  second?: (number | null);",
+        "  second?: number;",
         "}",
       ].join("\n"),
     );
     expect(output).toContain(
       [
         "export type QueryArgsMap = {",
+        "  defaulted: QueryDefaultedArgs;",
         "  noArgs: never;",
         "  oneArgIOS: QueryOneArgIosArgs;",
         "  twoArgs: QueryTwoArgsArgs | undefined;",
@@ -135,6 +156,23 @@ describe("generated TypeScript", () => {
       ].join("\n"),
     );
     expect(output).toContain("  oneArgIOS?: Promise<(string | null)>;");
+  });
+
+  it("lets an argument with a default be omitted without allowing null", () => {
+    expect(output).toContain(
+      "export type QueryDefaultedArgs = number | undefined;",
+    );
+  });
+
+  it("collapses a single-field Args wrapper to its field's type", () => {
+    expect(output).toContain("export type ReceiptArgs = string;");
+    expect(output).toContain(
+      "export type LookupArgs = (string | null) | undefined;",
+    );
+  });
+
+  it("types a field named like an Object.prototype member from the schema", () => {
+    expect(output).toContain("  toString: string;");
   });
 
   it("prints the return type the IR resolved", () => {

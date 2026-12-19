@@ -118,6 +118,7 @@ export class TypeScriptPlugin extends CodegenPlugin {
       this.declare(irObject.name, irObject.description, [`export type ${irObject.name} = ${this.resultUnion(irObject, false)};`]);
       return;
     }
+    if (this.declareArgsWrapper(irObject, 'output')) return;
     const defaults = PLATFORM_TYPE_DEFAULTS[irObject.name];
     const literals: Record<string, string> = defaults ? { platform: `'${defaults.platform}'`, type: `'${defaults.type}'` } : {};
     const heritage = irObject.interfaces.length > 0 ? ` extends ${irObject.interfaces.join(', ')}` : '';
@@ -135,6 +136,7 @@ export class TypeScriptPlugin extends CodegenPlugin {
       this.generateRequestPurchaseProps(irInput);
       return;
     }
+    if (this.declareArgsWrapper(irInput, 'input')) return;
     const name = this.typeName(irInput.name);
     this.declare(name, irInput.description, [`export interface ${name} {`, ...this.properties(irInput.fields, 'input'), '}']);
   }
@@ -159,8 +161,7 @@ export class TypeScriptPlugin extends CodegenPlugin {
       const name = this.argsTypeName(irOperation, field);
       const [only] = field.args;
       if (field.args.length === 1) {
-        const type = only.type.nullable ? `${this.nullableType(only.type, 'input')} | undefined` : this.mapType(only.type, 'input');
-        lines.push('', ...this.docComment(this.deprecationTag(only)), `export type ${name} = ${type};`);
+        lines.push('', ...this.docComment(this.deprecationTag(only)), `export type ${name} = ${this.wrappedType(only, 'input')};`);
       } else {
         const args = field.args.map((arg) => ({ ...arg, description: this.deprecationTag(arg) }));
         lines.push('', `export interface ${name} {`, ...this.properties(args, 'input'), '}');
@@ -238,11 +239,29 @@ export class TypeScriptPlugin extends CodegenPlugin {
     return type.nullable ? `(${mapped} | null)` : mapped;
   }
 
-  // An input field with an SDL default may be omitted even when it is non-null.
+  // A nullable value may be omitted, and so may an input or argument with an SDL default.
+  private omittable(field: IRField | IRArg, direction: Direction): boolean {
+    return field.type.nullable || (direction === 'input' && field.defaultValue !== undefined);
+  }
+
+  // The type of a value that stands alone instead of being a property.
+  private wrappedType(field: IRField | IRArg, direction: Direction): string {
+    const type = this.nullableType(field.type, direction);
+    return this.omittable(field, direction) ? `${type} | undefined` : type;
+  }
+
+  // A single-field `*Args` wrapper is its field's type, as the IR resolves it in return positions.
+  private declareArgsWrapper(wrapper: IRObject | IRInput, direction: Direction): boolean {
+    if (!wrapper.name.endsWith('Args') || wrapper.fields.length !== 1) return false;
+    this.declare(wrapper.name, wrapper.description, [`export type ${wrapper.name} = ${this.wrappedType(wrapper.fields[0], direction)};`]);
+    return true;
+  }
+
   private properties(fields: readonly (IRField | IRArg)[], direction: Direction, literals: Record<string, string> = {}): string[] {
     return byName(fields).flatMap((field) => {
-      const optional = field.type.nullable || (direction === 'input' && 'defaultValue' in field && field.defaultValue !== undefined);
-      return [...this.docComment(field.description, '  '), `  ${field.name}${optional ? '?' : ''}: ${literals[field.name] ?? this.nullableType(field.type, direction)};`];
+      // Own keys only: a field named `toString` must not pick up Object.prototype.
+      const type = Object.hasOwn(literals, field.name) ? literals[field.name] : this.nullableType(field.type, direction);
+      return [...this.docComment(field.description, '  '), `  ${field.name}${this.omittable(field, direction) ? '?' : ''}: ${type};`];
     });
   }
 
@@ -278,6 +297,6 @@ export class TypeScriptPlugin extends CodegenPlugin {
   private argsMapType(irOperation: IROperation, field: IROperationField): string {
     if (field.args.length === 0) return 'never';
     const name = this.argsTypeName(irOperation, field);
-    return field.args.length > 1 && field.args.every((arg) => arg.type.nullable) ? `${name} | undefined` : name;
+    return field.args.length > 1 && field.args.every((arg) => this.omittable(arg, 'input')) ? `${name} | undefined` : name;
   }
 }
