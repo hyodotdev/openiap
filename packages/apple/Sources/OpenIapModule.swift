@@ -118,6 +118,10 @@ public final class OpenIapModule: NSObject, OpenIapModuleProtocol {
         try await provider.getStorefront()
     }
 
+    public func canMakePaymentsIOS() async throws -> Bool {
+        try await provider.canMakePaymentsIOS()
+    }
+
     @available(iOS 16.0, macOS 14.0, tvOS 16.0, watchOS 9.0, *)
     public func getAppTransactionIOS() async throws -> AppTransaction? {
         try await provider.getAppTransactionIOS()

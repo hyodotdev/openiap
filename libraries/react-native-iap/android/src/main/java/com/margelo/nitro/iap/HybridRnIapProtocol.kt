@@ -169,6 +169,11 @@ class HybridRnIapProtocol: HybridRnIapProtocolSpec() {
             { NitroBooleanOutcome(value = it, error = null) },
             { NitroBooleanOutcome(value = null, error = it) })
 
+    override fun canMakePaymentsIOS(): Promise<NitroBooleanOutcome> =
+        lift({ implementation.canMakePaymentsIOS() },
+            { NitroBooleanOutcome(value = it, error = null) },
+            { NitroBooleanOutcome(value = null, error = it) })
+
     override fun getReceiptDataIOS(): Promise<NitroStringOutcome> =
         lift({ implementation.getReceiptDataIOS() },
             { NitroStringOutcome(value = it, error = null) },

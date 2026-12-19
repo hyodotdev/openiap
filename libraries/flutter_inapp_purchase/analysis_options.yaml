@@ -39,6 +39,9 @@ analyzer:
     - build/**
     - lib/types.dart
     - example/**
+    - android/**
+    - ios/**
+    - macos/**
 
 # Note: dart format doesn't respect analyzer excludes
 # To exclude from formatting, use:

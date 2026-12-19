@@ -1089,6 +1089,12 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
         return storefront.countryCode
     }
 
+    /// Whether this device allows purchases; false while Screen Time or MDM blocks them. Needs no connection.
+    /// See: https://openiap.dev/docs/apis/ios/can-make-payments-ios
+    public func canMakePaymentsIOS() async throws -> Bool {
+        AppStore.canMakePayments
+    }
+
     /// Get the app transaction that represents the user's purchase of the app
     /// - Note: Available on iOS 16.0+, macOS 14.0+, tvOS 16.0+, watchOS 9.0+
     /// - SeeAlso: https://developer.apple.com/documentation/storekit/apptransaction

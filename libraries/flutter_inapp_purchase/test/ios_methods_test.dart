@@ -10,10 +10,12 @@ void main() {
     late FlutterInappPurchase iap;
     late MethodChannel channel;
     final calls = <MethodCall>[];
+    var canMakePayments = true;
 
     setUp(() {
       iap = FlutterInappPurchase.private(FakePlatform(operatingSystem: 'ios'));
       channel = iap.channel;
+      canMakePayments = true;
 
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (MethodCall methodCall) async {
@@ -58,6 +60,8 @@ void main() {
             return true;
           case 'isEligibleForIntroOfferIOS':
             return true;
+          case 'canMakePaymentsIOS':
+            return canMakePayments;
           case 'subscriptionStatusIOS':
             return <Map<String, dynamic>>[
               <String, dynamic>{'state': 'active'},
@@ -351,6 +355,27 @@ void main() {
       expect(await androidIap.isEligibleForIntroOfferIOS('group'), isFalse);
     });
 
+    test('canMakePaymentsIOS reads the live value without a connection',
+        () async {
+      expect(await iap.canMakePaymentsIOS(), isTrue);
+      canMakePayments = false;
+      expect(await iap.canMakePaymentsIOS(), isFalse);
+
+      expect(
+        calls.map((call) => call.method),
+        <String>['canMakePaymentsIOS', 'canMakePaymentsIOS'],
+      );
+    });
+
+    test('canMakePaymentsIOS returns false on non-iOS', () async {
+      final androidIap = FlutterInappPurchase.private(
+        FakePlatform(operatingSystem: 'android'),
+      );
+
+      expect(await androidIap.canMakePaymentsIOS(), isFalse);
+      expect(calls, isEmpty);
+    });
+
     test('subscriptionStatusIOS parses list payload', () async {
       final statuses = await iap.subscriptionStatusIOS('sku');
       expect(statuses, hasLength(1));
@@ -493,6 +518,7 @@ void main() {
       expect(await macIap.getStorefront(), 'US');
       expect(await macIap.syncIOS(), isTrue);
       expect(await macIap.isEligibleForIntroOfferIOS('group'), isTrue);
+      expect(await macIap.canMakePaymentsIOS(), isTrue);
       expect(await macIap.subscriptionStatusIOS('sku'), hasLength(1));
       expect(await macIap.getAppTransactionIOS(), isNotNull);
       expect(await macIap.getPendingTransactionsIOS(), hasLength(1));
@@ -525,6 +551,7 @@ void main() {
           'getStorefront',
           'syncIOS',
           'isEligibleForIntroOfferIOS',
+          'canMakePaymentsIOS',
           'subscriptionStatusIOS',
           'getAppTransactionIOS',
           'getPendingTransactionsIOS',

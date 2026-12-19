@@ -85,14 +85,6 @@ interface ReleaseChange extends ReleaseMetadata {
   description: React.ReactNode;
 }
 
-const KOTLIN_TYPES_EXPORT_RELEASES: readonly ReleaseMetadata[] = [
-  {
-    name: '@hyodotdev/openiap-client-protocol',
-    version: '1.7.1',
-    tag: 'openiap-client-protocol-1.7.1',
-  },
-];
-
 const IAPKIT_ENTITLEMENTS_CLI_RELEASES: readonly ReleaseMetadata[] = [
   { name: '@hyodotdev/openiap', version: '0.5.1', tag: 'openiap-0.5.1' },
 ];
@@ -204,6 +196,30 @@ const REACT_NATIVE_NITRO_CAUSE_RELEASES: readonly ReleaseMetadata[] = [
     version: '17.3.4',
     tag: 'react-native-iap-17.3.4',
   },
+];
+
+const CAN_MAKE_PAYMENTS_IOS_RELEASES: readonly ReleaseMetadata[] = [
+  {
+    name: '@hyodotdev/openiap-client-protocol',
+    version: '1.8.0',
+    tag: 'openiap-client-protocol-1.8.0',
+  },
+  { name: 'openiap-apple', version: '4.5.0', tag: '4.5.0' },
+  { name: 'openiap-google', version: '4.5.0', tag: 'google-4.5.0' },
+  {
+    name: 'react-native-iap',
+    version: '17.7.0',
+    tag: 'react-native-iap-17.7.0',
+  },
+  { name: 'expo-iap', version: '6.8.0', tag: 'expo-iap-6.8.0' },
+  {
+    name: 'flutter_inapp_purchase',
+    version: '11.8.0',
+    tag: 'flutter-iap-11.8.0',
+  },
+  { name: 'godot-iap', version: '4.7.0', tag: 'godot-iap-4.7.0' },
+  { name: 'kmp-iap', version: '4.6.0', tag: 'kmp-iap-4.6.0' },
+  { name: 'OpenIap.Maui', version: '3.6.0', tag: 'maui-iap-3.6.0' },
 ];
 
 const IAPKIT_CATALOG_FILE_RELEASES: readonly ReleaseMetadata[] = [
@@ -1040,47 +1056,86 @@ function Releases() {
 
   const allNotes: Note[] = [
     {
-      id: 'client-protocol-kotlin-export-2026-12-20',
-      date: new Date('2026-12-20'),
+      id: 'can-make-payments-ios-2026-12-19',
+      date: new Date('2026-12-19'),
       element: (
-        <div
-          key="client-protocol-kotlin-export-2026-12-20"
-          style={noteCardStyle}
-        >
-          {KOTLIN_TYPES_EXPORT_RELEASES.map((release) => (
+        <div key="can-make-payments-ios-2026-12-19" style={noteCardStyle}>
+          {CAN_MAKE_PAYMENTS_IOS_RELEASES.map((release) => (
             <span key={release.tag} id={release.tag} aria-hidden="true" />
           ))}
-          <AnchorLink id="client-protocol-kotlin-export-2026-12-20" level="h4">
-            December 20, 2026 - The Kotlin types in the Client Protocol package
-            compile
+          <AnchorLink id="can-make-payments-ios-2026-12-19" level="h4">
+            December 19, 2026 - Check whether iOS purchases are blocked before
+            showing a buy button
           </AnchorLink>
           <p>
-            The Kotlin file that <code>@hyodotdev/openiap-client-protocol</code>{' '}
-            exports at <code>/kotlin</code> did not compile: every enum was
-            missing the semicolon Kotlin requires after its last entry.
-            openiap-google and kmp-iap ship their own corrected copy and were
-            not affected.
+            <Link to="/docs/apis/ios/can-make-payments-ios">
+              <code>canMakePaymentsIOS</code>
+            </Link>{' '}
+            tells the app whether Screen Time or MDM blocks purchases on this
+            device, so it can hide or disable a purchase button instead of
+            failing after the tap (
+            <a href="https://github.com/hyodotdev/openiap/issues/670">#670</a>
+            ). It needs no connection and reads the current value on every call.
           </p>
+          <ClientProtocolChange
+            version="1.8.0"
+            source="api-ios.graphql"
+            diff={`  extend type Query {
+    ...
++   canMakePaymentsIOS: Boolean!
+  }`}
+          >
+            Additive: an iOS-only read with no arguments.
+          </ClientProtocolChange>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>
             Protocols and native packages
           </h5>
           <ul>
             <li>
-              <strong>Client Protocol 1.7.1</strong>:{' '}
-              <code>src/generated/Types.kt</code> compiles as published. The
-              contract and the other generated languages are unchanged.
+              <strong>Client Protocol 1.8.0</strong>: the Kotlin file the npm
+              package exports at <code>/kotlin</code> compiles. Every enum was
+              missing the semicolon Kotlin requires after its last entry;
+              openiap-google and kmp-iap ship their own corrected copy and were
+              not affected.
+            </li>
+            <li>
+              <strong>openiap-apple 4.5.0</strong>:{' '}
+              <code>canMakePaymentsIOS()</code> returns{' '}
+              <code>AppStore.canMakePayments</code>. A custom{' '}
+              <code>OpenIapModuleProtocol</code> provider throws{' '}
+              <code>feature-not-supported</code> until it implements the method.
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Framework libraries</h5>
+          <ul>
+            <li>
+              <strong>
+                react-native-iap 17.7.0, expo-iap 6.8.0, flutter_inapp_purchase
+                11.8.0, godot-iap 4.7.0, kmp-iap 4.6.0 and OpenIap.Maui 3.6.0
+              </strong>
+              : expose the read as <code>canMakePaymentsIOS</code> (
+              <code>can_make_payments_ios</code> in Godot,{' '}
+              <code>CanMakePaymentsIOSAsync</code> in MAUI). On Android it
+              checks nothing: <code>expo-iap</code> throws and the others return{' '}
+              <code>false</code>.
+            </li>
+            <li>
+              <strong>kmp-iap 4.6.0</strong>: <code>canMakePayments()</code> is
+              deprecated in favour of <code>canMakePaymentsIOS()</code> and
+              keeps working until kmp-iap 5.0.0.
             </li>
           </ul>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Integration notes</h5>
           <ul>
+            <li>Rebuild the native app after upgrading.</li>
             <li>
-              If you copy the Kotlin types from the npm package, upgrade and
-              drop any local patch that added the semicolons. No other action.
+              If you copy the Kotlin types from the npm package, drop any local
+              patch that added the semicolons.
             </li>
           </ul>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
           <ul>
-            {KOTLIN_TYPES_EXPORT_RELEASES.map((release) => (
+            {CAN_MAKE_PAYMENTS_IOS_RELEASES.map((release) => (
               <li key={release.tag}>
                 <a
                   href={`https://github.com/hyodotdev/openiap/releases/tag/${release.tag}`}
@@ -4468,8 +4523,11 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
               returns <code>false</code> or emits <code>iap-not-available</code>
               . If you hid purchase UI based on it, handle{' '}
               <code>iap-not-available</code> from <code>requestPurchase</code>{' '}
-              or check <code>AppStore.canMakePayments</code> (KMP:{' '}
-              <code>canMakePayments()</code>).
+              or check{' '}
+              <a href="#can-make-payments-ios-2026-12-19">
+                <code>canMakePaymentsIOS</code>
+              </a>
+              , added in a later release.
             </li>
             <li>
               Update code that compares iOS <code>state</code>,{' '}

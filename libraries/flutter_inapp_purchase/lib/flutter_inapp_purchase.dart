@@ -131,7 +131,8 @@ class _SharedNativeState {
     final marked = productIds.toSet();
     // Distinct among the marks it joins, so the undo removes only its own.
     var now = DateTime.now().millisecondsSinceEpoch;
-    while (marked.any((id) => requestedProductIds[id]?.contains(now) ?? false)) {
+    while (
+        marked.any((id) => requestedProductIds[id]?.contains(now) ?? false)) {
       now += 1;
     }
     for (final productId in marked) {
@@ -1100,6 +1101,24 @@ class FlutterInappPurchase with RequestPurchaseBuilderApi {
               return result ?? false;
             });
           };
+
+  /// Whether this device allows purchases; false while Screen Time or MDM
+  /// blocks them. Needs no connection. Returns false off iOS and macOS without
+  /// checking.
+  ///
+  /// See: https://openiap.dev/docs/apis/ios/can-make-payments-ios
+  gentype.QueryCanMakePaymentsIOSHandler get canMakePaymentsIOS => () async {
+        if (!isIOS) {
+          return false;
+        }
+
+        return _guardNative('check whether payments are allowed', () async {
+          final result = await _channel.invokeMethod<bool>(
+            'canMakePaymentsIOS',
+          );
+          return result ?? false;
+        });
+      };
 
   /// Get subscription status objects from StoreKit 2.
   ///
@@ -2885,6 +2904,7 @@ class FlutterInappPurchase with RequestPurchaseBuilderApi {
 
   gentype.QueryHandlers get queryHandlers => gentype.QueryHandlers(
         verifyAppOwnership: verifyAppOwnership,
+        canMakePaymentsIOS: canMakePaymentsIOS,
         canPresentExternalPurchaseNoticeIOS:
             canPresentExternalPurchaseNoticeIOS,
         currentEntitlementIOS: currentEntitlementIOS,

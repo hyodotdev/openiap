@@ -956,6 +956,9 @@ final class ConnectOnDemandTests: XCTestCase {
             )
         }
 
+        // Device restrictions are readable before any connection.
+        XCTAssertFalse(try methodBody("canMakePaymentsIOS", in: source).contains("runConnectedOperation"))
+
         let requestPurchaseBody = try methodBody("requestPurchase", in: source)
         XCTAssertTrue(requestPurchaseBody.contains("runRequestPurchaseOperation"))
         let requestOperationBody = try methodBody(

@@ -352,6 +352,24 @@ export const scheduledRemovalRules = [
     ],
     catalog: ["NitroProduct.originalPriceAndroid"],
   },
+  {
+    label: "kmp-iap canMakePayments",
+    packages: [
+      {
+        name: "kmp-iap",
+        major: 4,
+        file: "libraries/kmp-iap/gradle.properties",
+        pattern: /^libraryVersion=(\S+)/m,
+      },
+    ],
+    sources: [
+      {
+        file: "libraries/kmp-iap/library/src/commonMain/kotlin/io/github/hyochan/kmpiap/KmpIap.kt",
+        tokens: ["suspend fun canMakePayments(): Boolean"],
+      },
+    ],
+    catalog: ["canMakePayments()"],
+  },
 ];
 
 // The tag each package's release cuts, by package name; version=current

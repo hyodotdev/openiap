@@ -57,6 +57,7 @@ internal sealed class UnsupportedOpenIap : IOpenIap, QueryResolver, MutationReso
     public Task<VerifyPurchaseWithProviderResult> VerifyPurchaseWithProviderAsync(VerifyPurchaseWithProviderProps options) => Unsupported<VerifyPurchaseWithProviderResult>();
 
     // QueryResolver
+    public Task<bool> CanMakePaymentsIOSAsync() => Unsupported<bool>();
     [Obsolete("Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.")]
     public Task<bool> CanPresentExternalPurchaseNoticeIOSAsync() => Unsupported<bool>();
     public Task<PurchaseIOS?> CurrentEntitlementIOSAsync(string sku) => Unsupported<PurchaseIOS?>();

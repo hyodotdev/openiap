@@ -68,6 +68,7 @@ public protocol OpenIapModuleProtocol {
 
     // Store Information
     func getStorefront() async throws -> String
+    func canMakePaymentsIOS() async throws -> Bool
     @available(iOS 16.0, macOS 14.0, tvOS 16.0, watchOS 9.0, *)
     func getAppTransactionIOS() async throws -> AppTransaction?
 
@@ -122,6 +123,13 @@ public extension OpenIapModuleProtocol {
 
     func verifyPurchaseWithProvider(_ props: VerifyPurchaseWithProviderProps) async throws -> VerifyPurchaseWithProviderResult {
         throw PurchaseError(code: .featureNotSupported, message: "verifyPurchaseWithProvider not supported")
+    }
+
+    func canMakePaymentsIOS() async throws -> Bool {
+        throw PurchaseError(
+            code: .featureNotSupported,
+            message: "canMakePaymentsIOS not supported"
+        )
     }
 
     func canPresentExternalPurchaseNoticeIOS() async throws -> Bool {

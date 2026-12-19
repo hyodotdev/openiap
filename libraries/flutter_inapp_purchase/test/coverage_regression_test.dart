@@ -41,6 +41,7 @@ void main() {
       'intro offer eligibility',
       (iap) => iap.isEligibleForIntroOfferIOS('group'),
     ),
+    _FailureCase('can make payments', (iap) => iap.canMakePaymentsIOS()),
     _FailureCase(
       'subscription status',
       (iap) => iap.subscriptionStatusIOS('premium'),
@@ -162,6 +163,7 @@ void main() {
 
       expect(await iap.syncIOS(), isFalse);
       expect(await iap.isEligibleForIntroOfferIOS('group'), isFalse);
+      expect(await iap.canMakePaymentsIOS(), isFalse);
       expect(await iap.subscriptionStatusIOS('premium'), isEmpty);
       expect(await iap.clearTransactionIOS(), isFalse);
       expect(await iap.getPromotedProductIOS(), isNull);

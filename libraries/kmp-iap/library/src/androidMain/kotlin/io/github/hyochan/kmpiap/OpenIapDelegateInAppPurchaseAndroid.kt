@@ -505,6 +505,7 @@ internal class OpenIapDelegateInAppPurchaseAndroid(
     override suspend fun showManageSubscriptionsIOS(): List<PurchaseIOS> = emptyList()
     override suspend fun syncIOS(): Boolean = false
     override suspend fun clearTransactionIOS(): Boolean = false
+    override suspend fun canMakePaymentsIOS(): Boolean = false
     @Deprecated("Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.")
     override suspend fun presentExternalPurchaseLinkIOS(url: String): ExternalPurchaseLinkResultIOS = failUnsupported("External purchase links are iOS only.")
     @Deprecated("Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.")
@@ -521,6 +522,7 @@ internal class OpenIapDelegateInAppPurchaseAndroid(
     override suspend fun subscriptionStatusIOS(sku: String): List<SubscriptionStatusIOS> = emptyList()
     override fun getVersion(): String = kmpIapVersionString(versionPlatform)
     override fun getStore(): Store = store
+    @Deprecated("Use canMakePaymentsIOS. Removed in the next major release.")
     override suspend fun canMakePayments(): Boolean = true
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {

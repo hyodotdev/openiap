@@ -27,8 +27,11 @@ function InitConnection() {
         <code>SKPaymentQueue</code> only on iOS 15–16.3) and starts a{' '}
         <code>Transaction.updates</code> listener that drives the purchase event
         stream. Safe to call repeatedly. It also connects when Screen Time or
-        MDM blocks purchases (<code>AppStore.canMakePayments</code> is{' '}
-        <code>false</code>): reads and restore keep working, and{' '}
+        MDM blocks purchases (
+        <Link to="/docs/apis/ios/can-make-payments-ios">
+          <code>canMakePaymentsIOS</code>
+        </Link>{' '}
+        returns <code>false</code>): reads and restore keep working, and{' '}
         <code>requestPurchase</code> rejects with <code>iap-not-available</code>
         .{' '}
         <a

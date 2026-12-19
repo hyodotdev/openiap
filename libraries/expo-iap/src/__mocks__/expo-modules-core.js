@@ -3,6 +3,7 @@ const mockNativeModule = {
   ERROR_CODES: {},
   // iOS-specific methods with IOS suffix
   syncIOS: jest.fn(),
+  canMakePaymentsIOS: jest.fn(),
   isEligibleForIntroOfferIOS: jest.fn(),
   subscriptionStatusIOS: jest.fn(),
   currentEntitlementIOS: jest.fn(),

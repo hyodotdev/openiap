@@ -196,6 +196,12 @@ final class HybridRnIapProtocol: HybridRnIapProtocolSpec {
              failure: { NitroBooleanOutcome(value: nil, error: $0) })
     }
 
+    func canMakePaymentsIOS() -> Promise<NitroBooleanOutcome> {
+        lift({ try implementation.canMakePaymentsIOS() },
+             success: { NitroBooleanOutcome(value: $0, error: nil) },
+             failure: { NitroBooleanOutcome(value: nil, error: $0) })
+    }
+
     func getReceiptDataIOS() -> Promise<NitroStringOutcome> {
         lift({ try implementation.getReceiptDataIOS() },
              success: { NitroStringOutcome(value: $0, error: nil) },

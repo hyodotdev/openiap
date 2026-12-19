@@ -6578,6 +6578,16 @@ public interface MutationResolver {
  */
 public interface QueryResolver {
     /**
+     * Whether this device allows purchases (StoreKit AppStore.canMakePayments).
+     * False while Screen Time or MDM blocks purchases; requestPurchase then
+     * rejects with iap-not-available. Reads the current value on every call and
+     * needs no connection, so check it before showing purchase UI.
+     * Available in Client Protocol 1.8.0 / openiap-apple 4.5.0.
+     * Reference: https://developer.apple.com/documentation/storekit/appstore/canmakepayments
+     * See: https://openiap.dev/docs/apis/ios/can-make-payments-ios
+     */
+    suspend fun canMakePaymentsIOS(): Boolean = throw UnsupportedOperationException("canMakePaymentsIOS is not supported by this resolver")
+    /**
      * Check eligibility for the external purchase notice sheet (iOS 17.4+).
      * Uses ExternalPurchase.canPresent.
      * See: https://openiap.dev/docs/apis/ios/can-present-external-purchase-notice-ios
@@ -7133,6 +7143,7 @@ public class MutationHandlers(
 
 // MARK: - Query Helpers
 
+public typealias QueryCanMakePaymentsIOSHandler = suspend () -> Boolean
 public typealias QueryCanPresentExternalPurchaseNoticeIOSHandler = suspend () -> Boolean
 public typealias QueryCurrentEntitlementIOSHandler = suspend (sku: String) -> PurchaseIOS?
 public typealias QueryFetchProductsHandler = suspend (params: ProductRequest) -> FetchProductsResult
@@ -7290,6 +7301,17 @@ public class QueryHandlers(
     val subscriptionStatusIOS: QuerySubscriptionStatusIOSHandler? = null
 ) {
     /**
+     * Whether this device allows purchases (StoreKit AppStore.canMakePayments).
+     * False while Screen Time or MDM blocks purchases; requestPurchase then
+     * rejects with iap-not-available. Reads the current value on every call and
+     * needs no connection, so check it before showing purchase UI.
+     * Available in Client Protocol 1.8.0 / openiap-apple 4.5.0.
+     * Reference: https://developer.apple.com/documentation/storekit/appstore/canmakepayments
+     * See: https://openiap.dev/docs/apis/ios/can-make-payments-ios
+     */
+    var canMakePaymentsIOS: QueryCanMakePaymentsIOSHandler? = null
+        private set
+    /**
      * Verify app acquisition independently of in-app purchases.
      * An integrity token requires backend verification; it is not a license verdict.
      * Available in Client Protocol 1.0.1 / openiap-apple 4.0.1 / openiap-google 4.0.1.
@@ -7324,6 +7346,9 @@ public class QueryHandlers(
     ) : this(canPresentExternalPurchaseNoticeIOS, currentEntitlementIOS, fetchProducts, getActiveSubscriptions, getAllTransactionsIOS, getAppTransactionIOS, getAvailablePurchases, getBillingChoiceInfoAndroid, getExternalPurchaseCustomLinkTokenIOS, getPendingTransactionsIOS, getPromotedProductIOS, getReceiptDataIOS, getStorefront, getTransactionJwsIOS, hasActiveSubscriptions, isEligibleForExternalPurchaseCustomLinkIOS, isEligibleForIntroOfferIOS, isExternalPurchaseLinkAvailable, isTransactionVerifiedIOS, latestTransactionIOS, subscriptionStatusIOS) {
         this.verifyAppOwnership = verifyAppOwnership
     }
+
+    fun withCanMakePaymentsIOS(canMakePaymentsIOS: QueryCanMakePaymentsIOSHandler?): QueryHandlers =
+        copy().also { it.canMakePaymentsIOS = canMakePaymentsIOS }
 
     operator fun component1(): QueryCanPresentExternalPurchaseNoticeIOSHandler? = canPresentExternalPurchaseNoticeIOS
     operator fun component2(): QueryCurrentEntitlementIOSHandler? = currentEntitlementIOS
@@ -7392,12 +7417,13 @@ public class QueryHandlers(
         latestTransactionIOS = latestTransactionIOS,
         subscriptionStatusIOS = subscriptionStatusIOS,
         verifyAppOwnership = this.verifyAppOwnership,
-    )
+    ).also { it.canMakePaymentsIOS = this.canMakePaymentsIOS }
 
     override fun equals(other: Any?): Boolean = other is QueryHandlers &&
-        canPresentExternalPurchaseNoticeIOS == other.canPresentExternalPurchaseNoticeIOS && currentEntitlementIOS == other.currentEntitlementIOS && fetchProducts == other.fetchProducts && getActiveSubscriptions == other.getActiveSubscriptions && getAllTransactionsIOS == other.getAllTransactionsIOS && getAppTransactionIOS == other.getAppTransactionIOS && getAvailablePurchases == other.getAvailablePurchases && getBillingChoiceInfoAndroid == other.getBillingChoiceInfoAndroid && getExternalPurchaseCustomLinkTokenIOS == other.getExternalPurchaseCustomLinkTokenIOS && getPendingTransactionsIOS == other.getPendingTransactionsIOS && getPromotedProductIOS == other.getPromotedProductIOS && getReceiptDataIOS == other.getReceiptDataIOS && getStorefront == other.getStorefront && getTransactionJwsIOS == other.getTransactionJwsIOS && hasActiveSubscriptions == other.hasActiveSubscriptions && isEligibleForExternalPurchaseCustomLinkIOS == other.isEligibleForExternalPurchaseCustomLinkIOS && isEligibleForIntroOfferIOS == other.isEligibleForIntroOfferIOS && isExternalPurchaseLinkAvailable == other.isExternalPurchaseLinkAvailable && isTransactionVerifiedIOS == other.isTransactionVerifiedIOS && latestTransactionIOS == other.latestTransactionIOS && subscriptionStatusIOS == other.subscriptionStatusIOS && verifyAppOwnership == other.verifyAppOwnership
+        canMakePaymentsIOS == other.canMakePaymentsIOS && canPresentExternalPurchaseNoticeIOS == other.canPresentExternalPurchaseNoticeIOS && currentEntitlementIOS == other.currentEntitlementIOS && fetchProducts == other.fetchProducts && getActiveSubscriptions == other.getActiveSubscriptions && getAllTransactionsIOS == other.getAllTransactionsIOS && getAppTransactionIOS == other.getAppTransactionIOS && getAvailablePurchases == other.getAvailablePurchases && getBillingChoiceInfoAndroid == other.getBillingChoiceInfoAndroid && getExternalPurchaseCustomLinkTokenIOS == other.getExternalPurchaseCustomLinkTokenIOS && getPendingTransactionsIOS == other.getPendingTransactionsIOS && getPromotedProductIOS == other.getPromotedProductIOS && getReceiptDataIOS == other.getReceiptDataIOS && getStorefront == other.getStorefront && getTransactionJwsIOS == other.getTransactionJwsIOS && hasActiveSubscriptions == other.hasActiveSubscriptions && isEligibleForExternalPurchaseCustomLinkIOS == other.isEligibleForExternalPurchaseCustomLinkIOS && isEligibleForIntroOfferIOS == other.isEligibleForIntroOfferIOS && isExternalPurchaseLinkAvailable == other.isExternalPurchaseLinkAvailable && isTransactionVerifiedIOS == other.isTransactionVerifiedIOS && latestTransactionIOS == other.latestTransactionIOS && subscriptionStatusIOS == other.subscriptionStatusIOS && verifyAppOwnership == other.verifyAppOwnership
     override fun hashCode(): Int {
         var result = 1
+        result = 31 * result + (canMakePaymentsIOS?.hashCode() ?: 0)
         result = 31 * result + (canPresentExternalPurchaseNoticeIOS?.hashCode() ?: 0)
         result = 31 * result + (currentEntitlementIOS?.hashCode() ?: 0)
         result = 31 * result + (fetchProducts?.hashCode() ?: 0)
@@ -7422,7 +7448,7 @@ public class QueryHandlers(
         result = 31 * result + (verifyAppOwnership?.hashCode() ?: 0)
         return result
     }
-    override fun toString(): String = "QueryHandlers(canPresentExternalPurchaseNoticeIOS=$canPresentExternalPurchaseNoticeIOS, currentEntitlementIOS=$currentEntitlementIOS, fetchProducts=$fetchProducts, getActiveSubscriptions=$getActiveSubscriptions, getAllTransactionsIOS=$getAllTransactionsIOS, getAppTransactionIOS=$getAppTransactionIOS, getAvailablePurchases=$getAvailablePurchases, getBillingChoiceInfoAndroid=$getBillingChoiceInfoAndroid, getExternalPurchaseCustomLinkTokenIOS=$getExternalPurchaseCustomLinkTokenIOS, getPendingTransactionsIOS=$getPendingTransactionsIOS, getPromotedProductIOS=$getPromotedProductIOS, getReceiptDataIOS=$getReceiptDataIOS, getStorefront=$getStorefront, getTransactionJwsIOS=$getTransactionJwsIOS, hasActiveSubscriptions=$hasActiveSubscriptions, isEligibleForExternalPurchaseCustomLinkIOS=$isEligibleForExternalPurchaseCustomLinkIOS, isEligibleForIntroOfferIOS=$isEligibleForIntroOfferIOS, isExternalPurchaseLinkAvailable=$isExternalPurchaseLinkAvailable, isTransactionVerifiedIOS=$isTransactionVerifiedIOS, latestTransactionIOS=$latestTransactionIOS, subscriptionStatusIOS=$subscriptionStatusIOS, verifyAppOwnership=$verifyAppOwnership)"
+    override fun toString(): String = "QueryHandlers(canMakePaymentsIOS=$canMakePaymentsIOS, canPresentExternalPurchaseNoticeIOS=$canPresentExternalPurchaseNoticeIOS, currentEntitlementIOS=$currentEntitlementIOS, fetchProducts=$fetchProducts, getActiveSubscriptions=$getActiveSubscriptions, getAllTransactionsIOS=$getAllTransactionsIOS, getAppTransactionIOS=$getAppTransactionIOS, getAvailablePurchases=$getAvailablePurchases, getBillingChoiceInfoAndroid=$getBillingChoiceInfoAndroid, getExternalPurchaseCustomLinkTokenIOS=$getExternalPurchaseCustomLinkTokenIOS, getPendingTransactionsIOS=$getPendingTransactionsIOS, getPromotedProductIOS=$getPromotedProductIOS, getReceiptDataIOS=$getReceiptDataIOS, getStorefront=$getStorefront, getTransactionJwsIOS=$getTransactionJwsIOS, hasActiveSubscriptions=$hasActiveSubscriptions, isEligibleForExternalPurchaseCustomLinkIOS=$isEligibleForExternalPurchaseCustomLinkIOS, isEligibleForIntroOfferIOS=$isEligibleForIntroOfferIOS, isExternalPurchaseLinkAvailable=$isExternalPurchaseLinkAvailable, isTransactionVerifiedIOS=$isTransactionVerifiedIOS, latestTransactionIOS=$latestTransactionIOS, subscriptionStatusIOS=$subscriptionStatusIOS, verifyAppOwnership=$verifyAppOwnership)"
 }
 
 // MARK: - Subscription Helpers

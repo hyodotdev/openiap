@@ -93,6 +93,7 @@ jest.mock('expo-iap', () => {
     // iOS functions with IOS suffix
     syncIOS: jest.fn(),
     isEligibleForIntroOfferIOS: jest.fn(),
+    canMakePaymentsIOS: jest.fn(),
     subscriptionStatusIOS: jest.fn(),
     currentEntitlementIOS: jest.fn(),
     latestTransactionIOS: jest.fn(),

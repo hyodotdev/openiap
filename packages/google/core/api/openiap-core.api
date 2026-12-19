@@ -3104,6 +3104,7 @@ public final class dev/hyo/openiap/QueryHandlers {
 	public final fun copy (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;)Ldev/hyo/openiap/QueryHandlers;
 	public static synthetic fun copy$default (Ldev/hyo/openiap/QueryHandlers;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Ldev/hyo/openiap/QueryHandlers;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCanMakePaymentsIOS ()Lkotlin/jvm/functions/Function1;
 	public final fun getCanPresentExternalPurchaseNoticeIOS ()Lkotlin/jvm/functions/Function1;
 	public final fun getCurrentEntitlementIOS ()Lkotlin/jvm/functions/Function2;
 	public final fun getFetchProducts ()Lkotlin/jvm/functions/Function2;
@@ -3128,9 +3129,11 @@ public final class dev/hyo/openiap/QueryHandlers {
 	public final fun isExternalPurchaseLinkAvailable ()Lkotlin/jvm/functions/Function1;
 	public final fun isTransactionVerifiedIOS ()Lkotlin/jvm/functions/Function2;
 	public fun toString ()Ljava/lang/String;
+	public final fun withCanMakePaymentsIOS (Lkotlin/jvm/functions/Function1;)Ldev/hyo/openiap/QueryHandlers;
 }
 
 public abstract interface class dev/hyo/openiap/QueryResolver {
+	public fun canMakePaymentsIOS (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun canPresentExternalPurchaseNoticeIOS (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun currentEntitlementIOS (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun fetchProducts (Ldev/hyo/openiap/ProductRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -3160,6 +3163,7 @@ public abstract interface class dev/hyo/openiap/QueryResolver {
 }
 
 public final class dev/hyo/openiap/QueryResolver$DefaultImpls {
+	public static fun canMakePaymentsIOS (Ldev/hyo/openiap/QueryResolver;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun getActiveSubscriptions$default (Ldev/hyo/openiap/QueryResolver;Ljava/util/List;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun getAvailablePurchases$default (Ldev/hyo/openiap/QueryResolver;Ldev/hyo/openiap/PurchaseOptions;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun hasActiveSubscriptions$default (Ldev/hyo/openiap/QueryResolver;Ljava/util/List;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
