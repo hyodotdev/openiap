@@ -97,10 +97,9 @@ code-generation SDL extensions (including nested union wrappers and comment
 markers), validates their ownership, and keeps every published SDK copy in
 sync. Update the schema files first, then run `bun run generate`.
 
-TypeScript uses graphql-codegen followed by guarded AST post-processing. The
-other five outputs use the strict parser, shared IR transformer, and language
-plugins under `codegen/`. Both paths consume the same schema inventory,
-marker/deprecation metadata, and typed custom-input contracts. Platform copies
+All six outputs use the strict parser, shared IR transformer, and language
+plugins under `codegen/`, over one schema inventory, marker/deprecation
+metadata, and typed custom-input contracts. Platform copies
 are distributed through `generated-sync-manifest.mjs`; do not add a second
 copy list or generator entrypoint.
 
@@ -121,18 +120,14 @@ Generated outputs:
 
 ## TypeScript
 
-Uses [`@graphql-codegen/cli`](https://www.the-guild.dev/graphql/codegen).
-
 1. Install the repository-pinned Bun version.
 2. Install dependencies once from the monorepo root: `bun install --frozen-lockfile`
 3. Run the complete canonical pipeline: `bun run generate`
 4. Generated TypeScript output: `src/generated/types.ts`
 
-Configuration lives in `codegen.ts`. The script merges every SDL file and
-emits a schema-first type layer that mirrors the documented shapes.
-`generate:ts` remains an internal diagnostic stage of the complete command;
-do not commit its partial output without the final native generation and
-manifest sync stages.
+`codegen/plugins/typescript.ts` prints the types from the shared IR.
+`generate:ts` writes only this file for diagnosis; do not commit its output
+without the complete command's manifest sync.
 
 ---
 

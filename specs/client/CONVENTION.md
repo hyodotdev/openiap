@@ -204,8 +204,8 @@ requires an approved design and migration guidance.
 
 ## Code Generation Architecture
 
-The client specification uses a guarded TypeScript lane and an IR-based
-native/framework lane over the same schema inventory and contract metadata.
+Every language, TypeScript included, is generated from one IR built from the
+schema inventory and contract metadata.
 
 ### Generation Flow
 
@@ -214,14 +214,11 @@ GraphQL Schema (src/*.graphql)
          ↓
     Inventory + metadata + custom-input contracts
          ↓
-    ┌────────────────────────────┬─────────────────────────────┐
-    │ TypeScript                 │ Native/framework languages  │
-    │ graphql-codegen            │ strict parser → IR          │
-    │ + guarded post-processor   │ → Swift/Kotlin/Dart/         │
-    │                            │   GDScript/C# plugins        │
-    └────────────────────────────┴─────────────────────────────┘
-                          ↓
-              Generated Files (src/generated/*)
+    Strict parser → IR
+         ↓
+    TypeScript/Swift/Kotlin/Dart/GDScript/C# plugins
+         ↓
+    Generated Files (src/generated/*)
                           ↓
       generated-sync-manifest.mjs → sync-to-platforms.mjs
                           ↓
@@ -246,6 +243,7 @@ codegen/
 ├── fixtures/                    # Runtime fixtures for generated-code tests
 └── plugins/
     ├── base-plugin.ts           # Shared rendering rules (enum spellings, deprecations)
+    ├── typescript.ts
     ├── swift.ts
     ├── kotlin.ts
     ├── dart.ts
@@ -266,13 +264,14 @@ codegen/
 
 ### Language Plugin Features
 
-| Plugin       | Key Features                                                    |
-| ------------ | --------------------------------------------------------------- |
-| **Swift**    | Codable structs, flat `__typename` union coding, input defaults |
-| **Kotlin**   | sealed interface, fromJson/toJson, nullable patterns            |
-| **Dart**     | sealed class, factory constructors, extends/implements          |
-| **GDScript** | \_init() pattern, from_json/to_json, Variant type               |
-| **C#**       | records, JsonConverter, [JsonPolymorphic] unions                |
+| Plugin         | Key Features                                                    |
+| -------------- | --------------------------------------------------------------- |
+| **TypeScript** | types only: literal-union enums, `Args` aliases, no decoders    |
+| **Swift**      | Codable structs, flat `__typename` union coding, input defaults |
+| **Kotlin**     | sealed interface, fromJson/toJson, nullable patterns            |
+| **Dart**       | sealed class, factory constructors, extends/implements          |
+| **GDScript**   | \_init() pattern, from_json/to_json, Variant type               |
+| **C#**         | records, JsonConverter, [JsonPolymorphic] unions                |
 
 Swift, Kotlin, Dart, and C# encode a union value flat: the member's own fields
 plus `__typename` set to the member's GraphQL type name (`PurchaseIOS`), and
@@ -298,12 +297,12 @@ bun run generate
 # Typecheck (strict) and run the test suite
 bun run test
 
-# Regenerate only the TypeScript lane, or only re-copy outputs to platforms
-bun run generate:ts
+# Only re-copy outputs to platforms
 bun run sync
 
 # Diagnostic single-plugin generation (always finish with `bun run generate`
 # before committing so every manifest target is synchronized)
+bun run generate:ts
 bun run generate:swift
 bun run generate:kotlin
 bun run generate:dart

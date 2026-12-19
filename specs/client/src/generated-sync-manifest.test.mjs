@@ -212,9 +212,7 @@ describe("generated sync manifest", () => {
       "specs/client/scripts/sync-to-platforms.mjs",
       "specs/client/scripts/assert-generated-staged.mjs",
       "specs/client/scripts/verify-generated-sync.mjs",
-      "specs/client/codegen.ts",
       "specs/client/codegen/index.ts",
-      "specs/client/scripts/fix-generated-types.mjs",
       "scripts/audit-docs.ts",
       "scripts/audit-non-godot-parity.mjs",
     ]) {
@@ -418,7 +416,7 @@ printf '%s|%s' "$GIT_INDEX_FILE" "$GIT_DIR" > "$HOOK_AFTER_FILE"
       "cd specs/client && bun run generate",
     );
     expect(gqlPackageJson.scripts.generate).toBe(
-      "bun run generate:ts && bun codegen/index.ts && bun scripts/generate-gdscript-runtime-fixture.ts && bun run sync",
+      "bun codegen/index.ts && bun scripts/generate-gdscript-runtime-fixture.ts && bun run sync",
     );
 
     for (const path of [

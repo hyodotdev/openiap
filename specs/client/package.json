@@ -56,8 +56,8 @@
   "scripts": {
     "build:package": "rm -rf dist && tsc -p tsconfig.publish.json",
     "prepack": "bun run build:package",
-    "generate": "bun run generate:ts && bun codegen/index.ts && bun scripts/generate-gdscript-runtime-fixture.ts && bun run sync",
-    "generate:ts": "graphql-codegen --config codegen.ts && bun scripts/fix-generated-types.mjs",
+    "generate": "bun codegen/index.ts && bun scripts/generate-gdscript-runtime-fixture.ts && bun run sync",
+    "generate:ts": "bun codegen/index.ts typescript",
     "generate:swift": "bun codegen/index.ts swift",
     "generate:kotlin": "bun codegen/index.ts kotlin",
     "generate:dart": "bun codegen/index.ts dart",
@@ -95,9 +95,6 @@
     }
   ],
   "devDependencies": {
-    "@graphql-codegen/add": "^7.1.1",
-    "@graphql-codegen/cli": "^7.4.6",
-    "@graphql-codegen/typescript": "^6.1.2",
     "@types/bun": "^1.2.0",
     "graphql": "^16.11.0",
     "typescript": "^5.9.2",
