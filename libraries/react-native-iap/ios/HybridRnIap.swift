@@ -1233,6 +1233,24 @@ class HybridRnIap: HybridRnIapSpec {
             return value
         }
     }
+
+    // Needs no connection, so it stays off the connect-on-demand queue.
+    func canMakePaymentsIOS() throws -> Promise<Bool> {
+        return Promise.async {
+            do {
+                RnIapLog.payload("canMakePaymentsIOS", nil)
+                let value = try await OpenIapModule.shared.canMakePaymentsIOS()
+                RnIapLog.result("canMakePaymentsIOS", value)
+                return value
+            } catch let purchaseError as PurchaseError {
+                RnIapLog.failure("canMakePaymentsIOS", error: purchaseError)
+                throw OpenIapException.from(purchaseError)
+            } catch {
+                RnIapLog.failure("canMakePaymentsIOS", error: error)
+                throw OpenIapException.make(code: .serviceError, message: error.localizedDescription)
+            }
+        }
+    }
     
     func getReceiptDataIOS() throws -> Promise<String> {
         return Promise.async {

@@ -191,8 +191,9 @@ internal class InAppPurchaseIOS : KmpInAppPurchase {
 
     override fun getStore(): Store = if (openIapModule.storeId == "apple") Store.APP_STORE else Store.UNKNOWN
 
-    // openiap-apple connects on restricted devices too, so ask StoreKit; AppStore.canMakePayments has no ObjC bridge.
+    // openiap-apple connects on restricted devices too, so ask StoreKit.
     @Suppress("DEPRECATION")
+    @Deprecated("Use canMakePaymentsIOS. Removed in the next major release.")
     override suspend fun canMakePayments(): Boolean =
         withContext(Dispatchers.Main) { isConnected && SKPaymentQueue.canMakePayments() }
 
@@ -1443,6 +1444,17 @@ internal class InAppPurchaseIOS : KmpInAppPurchase {
                 )
             }
         }
+
+    // Needs no connection; StoreKit is read on every call.
+    override suspend fun canMakePaymentsIOS(): Boolean = suspendCancellableCoroutine { continuation ->
+        openIapModule.canMakePaymentsIOSWithCompletion { canMakePayments, error ->
+            if (error != null) {
+                continuation.resumeWithExceptionIfActive(error.toPurchaseException())
+            } else {
+                continuation.resumeIfActive(canMakePayments)
+            }
+        }
+    }
 
     /**
      * Check eligibility for the external purchase notice sheet (iOS 17.4+).

@@ -2820,6 +2820,18 @@ describe('Public API (src/index.ts)', () => {
       await expect(IAP.isEligibleForIntroOfferIOS('group')).resolves.toBe(true);
     });
 
+    it('canMakePaymentsIOS returns the current native value', async () => {
+      Object.assign(Platform, {OS: 'ios'});
+      mockIap.canMakePaymentsIOS = jest
+        .fn()
+        .mockResolvedValueOnce(true)
+        .mockResolvedValueOnce(false);
+      await expect(IAP.canMakePaymentsIOS()).resolves.toBe(true);
+      await expect(IAP.canMakePaymentsIOS()).resolves.toBe(false);
+      expect(mockIap.canMakePaymentsIOS).toHaveBeenCalledTimes(2);
+      expect(mockIap.initConnection).not.toHaveBeenCalled();
+    });
+
     it('getReceiptDataIOS returns string', async () => {
       Object.assign(Platform, {OS: 'ios'});
       mockIap.getReceiptDataIOS = jest.fn(async () => 'r');
@@ -3148,6 +3160,13 @@ describe('Public API (src/index.ts)', () => {
       await expect(IAP.isEligibleForIntroOfferIOS('group')).resolves.toBe(
         false,
       );
+    });
+
+    it('canMakePaymentsIOS returns false on non‑iOS without a native call', async () => {
+      Object.assign(Platform, {OS: 'android'});
+      mockIap.canMakePaymentsIOS = jest.fn(async () => true);
+      await expect(IAP.canMakePaymentsIOS()).resolves.toBe(false);
+      expect(mockIap.canMakePaymentsIOS).not.toHaveBeenCalled();
     });
 
     it('getReceiptDataIOS throws on non‑iOS', async () => {
@@ -4866,6 +4885,11 @@ describe('Public API (src/index.ts)', () => {
         name: 'intro offer eligibility',
         nativeMethod: 'isEligibleForIntroOfferIOS',
         invoke: () => IAP.isEligibleForIntroOfferIOS('group'),
+      },
+      {
+        name: 'can make payments',
+        nativeMethod: 'canMakePaymentsIOS',
+        invoke: () => IAP.canMakePaymentsIOS(),
       },
       {
         name: 'receipt data',

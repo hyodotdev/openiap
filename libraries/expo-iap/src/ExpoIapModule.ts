@@ -46,6 +46,7 @@ type MutationFields<K extends keyof Mutation> = {[P in K]: MutationField<P>};
  */
 export type ExpoIapNativeModule = NativeEventModule &
   QueryFields<
+    | 'canMakePaymentsIOS'
     | 'canPresentExternalPurchaseNoticeIOS'
     | 'currentEntitlementIOS'
     | 'getActiveSubscriptions'

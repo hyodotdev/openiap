@@ -950,6 +950,12 @@ export interface RnIap extends HybridObject<{ios: 'swift'; android: 'kotlin'}> {
   isEligibleForIntroOfferIOS(groupID: string): Promise<boolean>;
 
   /**
+   * Whether this device allows purchases; needs no connection.
+   * @platform iOS
+   */
+  canMakePaymentsIOS(): Promise<boolean>;
+
+  /**
    * Get the App Store receipt (iOS only).
    *
    * The receipt is cumulative: it holds every transaction for the app, does not

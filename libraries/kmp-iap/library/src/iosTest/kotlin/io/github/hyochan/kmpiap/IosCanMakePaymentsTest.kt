@@ -8,12 +8,19 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.Test
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
+// Screen Time restrictions cannot be set on the simulator, so it always allows purchases.
 @OptIn(ExperimentalCoroutinesApi::class)
 class IosCanMakePaymentsTest {
-    // Screen Time restrictions cannot be set on the simulator; this covers the connection half.
     @Test
-    fun `payments are unavailable before the store connects`() = runTest {
+    fun `canMakePaymentsIOS answers before the store connects`() = runTest {
+        assertTrue(InAppPurchaseIOS().canMakePaymentsIOS())
+    }
+
+    @Test
+    @Suppress("DEPRECATION") // Pins the deprecated canMakePayments until kmp-iap 5.0.0 removes it.
+    fun `the deprecated canMakePayments stays false before the store connects`() = runTest {
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
         try {
             assertFalse(InAppPurchaseIOS().canMakePayments())

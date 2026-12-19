@@ -370,6 +370,15 @@ public final class ExpoIapModule: Module {
             }
         }
 
+        AsyncFunction("canMakePaymentsIOS") { () async throws -> Bool in
+            try await IapException.bridging("canMakePaymentsIOS") {
+                ExpoIapLog.payload("canMakePaymentsIOS", payload: nil)
+                let canMakePayments = try await OpenIapModule.shared.canMakePaymentsIOS()
+                ExpoIapLog.result("canMakePaymentsIOS", value: canMakePayments)
+                return canMakePayments
+            }
+        }
+
         AsyncFunction("isEligibleForIntroOfferIOS") { (groupID: String) async throws -> Bool in
             try await IapException.bridging("isEligibleForIntroOfferIOS") {
                 ExpoIapLog.payload("isEligibleForIntroOfferIOS", payload: ["groupID": groupID])

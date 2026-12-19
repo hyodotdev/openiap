@@ -243,6 +243,7 @@ internal sealed partial class OpenIapAndroid
 
     // ---- iOS-only queries (defaults / throw not-supported) --------------
 
+    public Task<bool> CanMakePaymentsIOSAsync() => Task.FromResult(false);
     [Obsolete("Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.")]
     public Task<bool> CanPresentExternalPurchaseNoticeIOSAsync() => Task.FromResult(false);
     public Task<PurchaseIOS?> CurrentEntitlementIOSAsync(string sku) => Task.FromResult<PurchaseIOS?>(null);

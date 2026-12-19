@@ -480,6 +480,9 @@ internal class OpenIapIOS : IOpenIap, QueryResolver, MutationResolver, IDisposab
 
     public Task<bool> IsExternalPurchaseLinkAvailableAsync() => InvokeBool(cb => _module.IsExternalPurchaseLinkAvailable(cb));
 
+    // No connection or OS-version gate: StoreKit answers on every supported iOS.
+    public Task<bool> CanMakePaymentsIOSAsync() => InvokeBool(cb => _module.CanMakePaymentsIOS(cb));
+
     [Obsolete("Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.")]
     public Task<bool> CanPresentExternalPurchaseNoticeIOSAsync()
     {

@@ -110,6 +110,7 @@ describe('iOS Functions Tests', () => {
     it('should export all iOS-specific functions', () => {
       expect(ExpoIap.syncIOS).toBeDefined();
       expect(ExpoIap.isEligibleForIntroOfferIOS).toBeDefined();
+      expect(ExpoIap.canMakePaymentsIOS).toBeDefined();
       expect(ExpoIap.subscriptionStatusIOS).toBeDefined();
       expect(ExpoIap.currentEntitlementIOS).toBeDefined();
       expect(ExpoIap.latestTransactionIOS).toBeDefined();

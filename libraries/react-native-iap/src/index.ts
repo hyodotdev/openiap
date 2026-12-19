@@ -1405,6 +1405,31 @@ export const isEligibleForIntroOfferIOS: QueryField<
 };
 
 /**
+ * Whether this device allows purchases; false while Screen Time or MDM blocks
+ * them. Needs no connection. Resolves false off iOS without checking.
+ * @platform iOS
+ *
+ * @see {@link https://openiap.dev/docs/apis/ios/can-make-payments-ios}
+ */
+export const canMakePaymentsIOS: QueryField<
+  'canMakePaymentsIOS'
+> = async () => {
+  if (Platform.OS !== 'ios') {
+    return false;
+  }
+
+  try {
+    return await IAP.instance.canMakePaymentsIOS();
+  } catch (error) {
+    const parsedError = parseErrorAndLogIfNeeded(
+      '[canMakePaymentsIOS] Failed:',
+      error,
+    );
+    throw createPurchaseError(parsedError);
+  }
+};
+
+/**
  * Get receipt data (iOS only)
  * @returns Promise<string> - Base64 encoded receipt data
  * @platform iOS
