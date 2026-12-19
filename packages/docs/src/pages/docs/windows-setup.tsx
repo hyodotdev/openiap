@@ -326,7 +326,7 @@ const PROBLEM_COLUMNS: DataTableColumn<Problem>[] = [
 ];
 
 const CARGO_EXAMPLE = `[target.'cfg(windows)'.dependencies]
-openiap-win = "0.1.0-alpha.1"
+openiap-win = "0.0.1"
 windows = { version = "0.62", features = ["Win32_Foundation"] }`;
 
 const PRODUCTS_EXAMPLE = `use openiap_win::store::MicrosoftStore;
@@ -551,9 +551,8 @@ export default function WindowsSetup() {
           Add the crate
         </AnchorLink>
         <p>
-          The crate is an alpha on{' '}
-          <a href="https://crates.io/crates/openiap-win">crates.io</a>. Cargo
-          does not pick a pre-release by itself, so name the version:
+          Add the crate from{' '}
+          <a href="https://crates.io/crates/openiap-win">crates.io</a>:
         </p>
         <CodeBlock language="toml" children={CARGO_EXAMPLE} />
       </section>
