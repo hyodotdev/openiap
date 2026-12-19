@@ -172,18 +172,23 @@ export class TypeScriptPlugin extends CodegenPlugin {
   // The purchase and subscription props are one request keyed by `type`.
   private generateRequestPurchaseProps(irInput: IRInput): void {
     const [purchase, subscription, type] = this.requireCustomInputFields(irInput);
-    const variant = (request: IRField, literal: string) => [
+    const wireValue = (valueName: string): string => {
+      const value = this.schema.enums.find((irEnum) => irEnum.name === type.type.name)?.values.find((candidate) => candidate.name === valueName);
+      if (!value) throw new Error(`${irInput.name} needs ${type.type.name}.${valueName}.`);
+      return value.rawValue;
+    };
+    const variant = (request: IRField, valueName: string) => [
       '  | {',
       ...this.docComment(request.description, '      '),
       `      request: ${request.type.name};`,
       ...this.docComment(type.description, '      '),
-      `      type: '${literal}';`,
+      `      type: '${wireValue(valueName)}';`,
     ];
     this.declare(irInput.name, irInput.description, [
       `export type ${irInput.name} =`,
-      ...variant(purchase, 'in-app'),
+      ...variant(purchase, 'InApp'),
       '    }',
-      ...variant(subscription, 'subs'),
+      ...variant(subscription, 'Subs'),
       '    };',
     ]);
   }
@@ -259,11 +264,10 @@ export class TypeScriptPlugin extends CodegenPlugin {
   }
 
   private returnType(field: IROperationField): string {
-    const type = field.returnType;
-    const wrapper = this.schema.objects.find((object) => object.name === type.name && object.isResultUnion);
-    if (wrapper) return `(${this.resultUnion(wrapper, type.nullable)})`;
-    if (type.name === 'VoidResult') return 'void';
-    return this.nullableType(type, 'output');
+    const wrapper = this.schema.objects.find((object) => object.name === field.returnType.name && object.isResultUnion);
+    if (wrapper) return `(${this.resultUnion(wrapper, field.returnType.nullable)})`;
+    // The resolved type already turns VoidResult into void and unwraps a single-field Args object.
+    return this.nullableType(field.resolvedReturnType, 'output');
   }
 
   private argsTypeName(irOperation: IROperation, field: IROperationField): string {

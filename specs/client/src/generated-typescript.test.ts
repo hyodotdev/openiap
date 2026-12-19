@@ -72,6 +72,12 @@ const schema: IRSchema = {
           resolvedReturnType: scalar("String", true),
         },
         {
+          name: "unwrapped",
+          args: [],
+          returnType: { kind: "object", name: "ReceiptArgs", nullable: false },
+          resolvedReturnType: scalar("String"),
+        },
+        {
           name: "twoArgs",
           args: [
             { name: "second", type: scalar("Int", true) },
@@ -124,9 +130,62 @@ describe("generated TypeScript", () => {
         "  noArgs: never;",
         "  oneArgIOS: QueryOneArgIosArgs;",
         "  twoArgs: QueryTwoArgsArgs | undefined;",
+        "  unwrapped: never;",
         "};",
       ].join("\n"),
     );
     expect(output).toContain("  oneArgIOS?: Promise<(string | null)>;");
+  });
+
+  it("prints the return type the IR resolved", () => {
+    expect(output).toContain("  unwrapped: Promise<string>;");
+  });
+
+  it("stops when the purchase request's type enum loses a value", () => {
+    const input = (name: string): IRType => ({
+      kind: "input",
+      name,
+      nullable: true,
+    });
+    const requestPurchase: IRSchema = {
+      ...schema,
+      enums: [
+        {
+          name: "ProductQueryType",
+          values: [{ name: "InApp", rawValue: "in-app", legacyAliases: [] }],
+          isErrorCode: false,
+        },
+      ],
+      inputs: [
+        {
+          name: "RequestPurchaseProps",
+          fields: [
+            {
+              name: "requestPurchase",
+              type: input("RequestPurchasePropsByPlatforms"),
+              isOverride: false,
+            },
+            {
+              name: "requestSubscription",
+              type: input("RequestSubscriptionPropsByPlatforms"),
+              isOverride: false,
+            },
+            {
+              name: "type",
+              type: { kind: "enum", name: "ProductQueryType", nullable: true },
+              isOverride: false,
+            },
+          ],
+          hasRequiredFields: false,
+          isCustomType: true,
+          customTypeKind: "RequestPurchaseProps",
+        },
+      ],
+    };
+    expect(() =>
+      new TypeScriptPlugin({ outputPath: "types.ts" }).generate(
+        requestPurchase,
+      ),
+    ).toThrow("RequestPurchaseProps needs ProductQueryType.Subs.");
   });
 });
