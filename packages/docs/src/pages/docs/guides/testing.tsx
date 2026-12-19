@@ -376,9 +376,11 @@ function Testing() {
           Web and Desktop Testing
         </AnchorLink>
         <p>
-          <Link to="/docs/guides/web-desktop">Web, Windows, and Linux</Link>{' '}
-          support is experimental. Hosted checkout runs only in the Stripe or
-          Paddle sandbox, so no real card is charged.
+          <Link to="/docs/web-setup">Web</Link>,{' '}
+          <Link to="/docs/windows-setup">Windows</Link>, and{' '}
+          <Link to="/docs/linux-setup">Linux</Link> support is experimental.
+          Hosted checkout runs only in the Stripe or Paddle sandbox, so no real
+          card is charged.
         </p>
 
         <AnchorLink id="stripe-sandbox" level="h3">
@@ -445,7 +447,7 @@ function Testing() {
           </li>
           <li>
             Add a webhook destination for <code>/v1/webhooks/paddle</code> with{' '}
-            <Link to="/docs/guides/web-desktop/reference#webhook-events">
+            <Link to="/docs/guides/hosted-checkout-reference#webhook-events">
               these events
             </Link>
             . Paddle cannot reach <code>localhost</code>, so set{' '}
@@ -503,10 +505,8 @@ function Testing() {
           The Store has no sandbox. Publish the app with a hidden listing and
           free add-ons, install it once from the Store, and buy from its real
           purchase sheet. The{' '}
-          <Link to="/docs/guides/web-desktop/microsoft-store#partner-center">
-            Microsoft Store guide
-          </Link>{' '}
-          has the steps and the common errors.
+          <Link to="/docs/windows-setup#partner-center">Windows Setup</Link> has
+          the steps and the common errors.
         </p>
       </section>
 

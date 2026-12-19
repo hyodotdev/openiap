@@ -119,9 +119,10 @@ import Versions from './updates/versions';
 import AIAssistants from './guides/ai-assistants';
 import Testing from './guides/testing';
 import StoreProviders from './guides/store-providers';
-import WebDesktop from './guides/web-desktop/index';
-import WebDesktopMicrosoftStore from './guides/web-desktop/microsoft-store';
-import WebDesktopReference from './guides/web-desktop/reference';
+import WebSetup from './web-setup';
+import WindowsSetup from './windows-setup';
+import LinuxSetup from './linux-setup';
+import HostedCheckoutReference from './guides/hosted-checkout-reference';
 import SecurityOverview from './security/overview';
 import SecuritySbom from './security/sbom';
 import SecurityCompliance from './security/compliance';
@@ -467,6 +468,15 @@ function Docs() {
                     },
                   ],
                 },
+                {
+                  label: 'Web Specific',
+                  items: [
+                    {
+                      to: '/docs/guides/hosted-checkout-reference',
+                      label: 'Hosted checkout reference',
+                    },
+                  ],
+                },
               ]}
               onItemClick={closeSidebar}
             />
@@ -523,24 +533,21 @@ function Docs() {
           </ul>
           <h3 style={{ marginTop: '2rem' }}>Setup Guide</h3>
           <ul>
-            <li>
-              <NavLink
-                to="/docs/ios-setup"
-                className={({ isActive }) => (isActive ? 'active' : '')}
-                onClick={closeSidebar}
-              >
-                iOS Setup
-              </NavLink>
-            </li>
-            <li>
-              <NavLink
-                to="/docs/android-setup"
-                className={({ isActive }) => (isActive ? 'active' : '')}
-                onClick={closeSidebar}
-              >
-                Android Setup
-              </NavLink>
-            </li>
+            <MenuDropdown
+              title="Platform Setup"
+              defaultExpanded
+              items={[
+                { to: '/docs/ios-setup', label: 'iOS' },
+                { to: '/docs/android-setup', label: 'Android' },
+                { to: '/docs/web-setup', label: 'Web (experimental)' },
+                {
+                  to: '/docs/windows-setup',
+                  label: 'Windows (experimental)',
+                },
+                { to: '/docs/linux-setup', label: 'Linux (experimental)' },
+              ]}
+              onItemClick={closeSidebar}
+            />
             <MenuDropdown
               title="Framework Setup"
               titleTo="/docs/setup"
@@ -571,15 +578,6 @@ function Docs() {
             />
             <li>
               <NavLink
-                to="/docs/guides/ai-assistants"
-                className={({ isActive }) => (isActive ? 'active' : '')}
-                onClick={closeSidebar}
-              >
-                AI Assistants
-              </NavLink>
-            </li>
-            <li>
-              <NavLink
                 to="/docs/guides/store-providers"
                 className={({ isActive }) => (isActive ? 'active' : '')}
                 onClick={closeSidebar}
@@ -596,21 +594,15 @@ function Docs() {
                 Testing & Sandbox
               </NavLink>
             </li>
-            <MenuDropdown
-              title="Web & Desktop (experimental)"
-              titleTo="/docs/guides/web-desktop"
-              items={[
-                {
-                  to: '/docs/guides/web-desktop/microsoft-store',
-                  label: 'Microsoft Store',
-                },
-                {
-                  to: '/docs/guides/web-desktop/reference',
-                  label: 'Hosted checkout reference',
-                },
-              ]}
-              onItemClick={closeSidebar}
-            />
+            <li>
+              <NavLink
+                to="/docs/guides/ai-assistants"
+                className={({ isActive }) => (isActive ? 'active' : '')}
+                onClick={closeSidebar}
+              >
+                AI Assistants
+              </NavLink>
+            </li>
             <li>
               <NavLink
                 to="/docs/example"
@@ -1147,6 +1139,9 @@ function Docs() {
         <Route path="features/debugging" element={<Debugging />} />
         <Route path="ios-setup" element={<IOSSetup />} />
         <Route path="android-setup" element={<AndroidSetup />} />
+        <Route path="web-setup" element={<WebSetup />} />
+        <Route path="windows-setup" element={<WindowsSetup />} />
+        <Route path="linux-setup" element={<LinuxSetup />} />
         <Route path="setup" element={<SetupIndex />} />
         <Route path="setup/store" element={<StoreSetup />} />
         <Route path="setup/store/horizon" element={<HorizonStoreSetup />} />
@@ -1186,14 +1181,9 @@ function Docs() {
         />
         <Route path="guides/testing" element={<Testing />} />
         <Route path="guides/store-providers" element={<StoreProviders />} />
-        <Route path="guides/web-desktop" element={<WebDesktop />} />
         <Route
-          path="guides/web-desktop/microsoft-store"
-          element={<WebDesktopMicrosoftStore />}
-        />
-        <Route
-          path="guides/web-desktop/reference"
-          element={<WebDesktopReference />}
+          path="guides/hosted-checkout-reference"
+          element={<HostedCheckoutReference />}
         />
         <Route path="security/overview" element={<SecurityOverview />} />
         <Route path="security/sbom" element={<SecuritySbom />} />

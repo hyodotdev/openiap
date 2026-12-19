@@ -208,9 +208,7 @@ plugins {
                 it yet: the app calls the <code>openiap-win</code> Rust crate.
               </td>
               <td>
-                <Link to="/docs/guides/web-desktop/microsoft-store">
-                  Microsoft Store guide
-                </Link>
+                <Link to="/docs/windows-setup">Windows Setup</Link>
               </td>
             </tr>
             <tr>
@@ -221,7 +219,7 @@ plugins {
                 uses <code>@hyodotdev/openiap-web</code>.
               </td>
               <td>
-                <Link to="/docs/guides/web-desktop">Web and desktop guide</Link>
+                <Link to="/docs/web-setup">Web Setup</Link>
               </td>
             </tr>
           </tbody>

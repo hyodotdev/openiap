@@ -7,7 +7,7 @@ default browser. The page is the same one the browser gets; it is wrapped in a
 WebView only so the example can reuse that page and its server. OpenIAP has
 no Linux store adapter, so every build is directly distributed and sells
 through hosted checkout (Stripe or Paddle). To sell in your own app, read the
-[Web and desktop guide](https://openiap.dev/docs/guides/web-desktop#desktop).
+[Linux Setup guide](https://openiap.dev/docs/linux-setup).
 
 Three separate things are named here:
 

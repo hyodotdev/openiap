@@ -1,113 +1,42 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import AnchorLink from '../../../../components/AnchorLink';
-import Callout from '../../../../components/Callout';
-import CodeBlock from '../../../../components/CodeBlock';
-import DataTable, {
-  type DataTableColumn,
-} from '../../../../components/DataTable';
-import SEO from '../../../../components/SEO';
-import { useScrollToHash } from '../../../../hooks/useScrollToHash';
+import AnchorLink from '../../components/AnchorLink';
+import Callout from '../../components/Callout';
+import CodeBlock from '../../components/CodeBlock';
+import DataTable, { type DataTableColumn } from '../../components/DataTable';
+import SEO from '../../components/SEO';
+import { useScrollToHash } from '../../hooks/useScrollToHash';
 
 const REPO = 'https://github.com/hyodotdev/openiap/tree/main/packages';
 
-interface Route {
+interface Channel {
   channel: string;
-  route: string;
-  store: string;
-  sdk: string;
   ui: string;
-  types: string;
+  next: ReactNode;
 }
 
-const ROUTES: Route[] = [
+const CHANNELS: Channel[] = [
   {
-    channel: 'Web',
-    route: 'Hosted checkout',
-    store: 'Stripe or Paddle',
-    sdk: '@hyodotdev/openiap-web',
+    channel: 'Web page',
     ui: 'Checkout page in the same tab',
-    types: 'ProductWeb, ProductSubscriptionWeb, PurchaseWeb',
+    next: <a href="#client">Buy from a web page</a>,
   },
   {
-    channel: 'Windows or Linux, direct download',
-    route: 'Hosted checkout',
-    store: 'Stripe or Paddle',
-    sdk: '@hyodotdev/openiap-web',
+    channel: 'Windows app you distribute yourself',
     ui: 'System browser, which returns to a loopback address',
-    types: 'ProductWeb, ProductSubscriptionWeb, PurchaseWeb',
+    next: <Link to="/docs/windows-setup#direct">Windows Setup</Link>,
   },
   {
-    channel: 'Windows, Microsoft Store',
-    route: 'Store add-ons',
-    store: 'Microsoft Store',
-    sdk: 'openiap-win crate, with the page from @hyodotdev/openiap-web',
-    ui: 'Store purchase sheet',
-    types: 'ProductWindows, ProductSubscriptionWindows, PurchaseWindows',
+    channel: 'Linux app',
+    ui: 'System browser, which returns to a loopback address',
+    next: <Link to="/docs/linux-setup">Linux Setup</Link>,
   },
 ];
 
-const ROUTE_COLUMNS: DataTableColumn<Route>[] = [
+const CHANNEL_COLUMNS: DataTableColumn<Channel>[] = [
   { header: 'Where the app runs', cell: (row) => row.channel },
-  { header: 'Route', cell: (row) => row.route },
-  { header: 'Store', cell: (row) => row.store },
-  { header: 'SDK', cell: (row) => row.sdk },
   { header: 'Payment UI', cell: (row) => row.ui },
-  { header: 'Types', cell: (row) => row.types },
-];
-
-interface Capability {
-  capability: string;
-  hosted: string;
-  microsoft: string;
-}
-
-const CAPABILITIES: Capability[] = [
-  {
-    capability: 'Non-consumable',
-    hosted: 'Yes',
-    microsoft: 'Yes, a durable add-on',
-  },
-  {
-    capability: 'Consumable',
-    hosted: 'Yes, consumed when finished',
-    microsoft: 'Yes, fulfilled when finished',
-  },
-  {
-    capability: 'Subscription',
-    hosted: 'Yes',
-    microsoft: 'Yes, a subscription add-on',
-  },
-  {
-    capability: 'Change the plan',
-    hosted: 'Upgrade now, downgrade at renewal',
-    microsoft: 'No. Each plan is a separate add-on',
-  },
-  {
-    capability: 'Manage or cancel',
-    hosted: 'In the app, or on the provider’s page',
-    microsoft: 'On the Microsoft account page',
-  },
-  {
-    capability: 'Restore',
-    hosted: 'Read from your server, by app account',
-    microsoft: 'Read from the Store, by Microsoft account',
-  },
-  {
-    capability: 'Receipt for your server',
-    hosted: 'Not needed: your server confirms the payment',
-    microsoft: 'None. Store ID keys take its place',
-  },
-  {
-    capability: 'Offers, trials, and offer codes',
-    hosted: 'No',
-    microsoft: 'No. Buyers redeem codes in the Store',
-  },
-];
-
-const CAPABILITY_COLUMNS: DataTableColumn<Capability>[] = [
-  { header: 'Capability', cell: (row) => row.capability },
-  { header: 'Hosted checkout', cell: (row) => row.hosted },
-  { header: 'Microsoft Store', cell: (row) => row.microsoft },
+  { header: 'Continue with', cell: (row) => row.next },
 ];
 
 interface PaddleDifference {
@@ -158,11 +87,6 @@ const EVIDENCE: Evidence[] = [
       'Unit tests pass on Windows 11 and Ubuntu 24.04 (WSL2); the type check and format check ran on Windows 11',
   },
   {
-    part: 'Windows and Linux example apps',
-    status:
-      'Build and run on Windows 11 (WebView2) and Ubuntu 24.04 under WSLg (WebKitGTK), not on a native Linux machine: each loads the page, reports the desktop-direct channel, issues a loopback return URL, opens a Stripe checkout URL in the system browser, and refuses other URLs',
-  },
-  {
     part: 'Hosted checkout with Stripe (experimental)',
     status:
       'Run end to end in the Stripe sandbox. On the web: one-time purchases, subscriptions with upgrade, downgrade, and renewal, refunds, and disputes. In the Windows example app: a non-consumable, a checkout the buyer left, and a subscription with an upgrade. In the Linux example app: one-time purchases and a subscription with upgrade, downgrade, and renewal. The checkout server refuses live keys, so no live payment has been taken',
@@ -171,11 +95,6 @@ const EVIDENCE: Evidence[] = [
     part: 'Hosted checkout with Paddle (experimental)',
     status:
       'Run in Paddle’s sandbox on the web and in the Windows and Linux example apps: one-time purchases and subscriptions with upgrade and downgrade; cancel, renewal, and a refund on the web, with webhooks Paddle sent. The checkout server refuses live keys. Its sandbox cannot make a chargeback, so that ran with a simulated event',
-  },
-  {
-    part: 'Microsoft Store adapter (experimental)',
-    status:
-      'Free consumables (developer-managed and Store-managed), a durable, and subscriptions bought from a hidden Store listing and read back as owned, and a subscription cancelled through Microsoft',
   },
   {
     part: 'React Native, Expo, Flutter, Godot, KMP, and MAUI SDKs',
@@ -307,21 +226,6 @@ const verified =
   iapkit.store === purchase.store &&
   iapkit.productId === purchase.productId;`;
 
-const VERIFY_MICROSOFT_EXAMPLE = `// Tickets from POST /v1/microsoft/service-tickets, turned into the signed-in
-// account's Store ID keys on the device (store_id_keys in the Windows example).
-const { iapkit } = await verifyPurchaseWithProvider({
-  provider: 'iapkit',
-  iapkit: {
-    apiKey: 'openiap-kit_pk_…',
-    microsoft: {
-      productId: 'premium_monthly', // the add-on's product id
-      storeProductId: '9NBLGGH4R315', // its 12-character Store ID
-      collectionsKey,
-      purchaseKey, // subscriptions only
-    },
-  },
-});`;
-
 const CLIENT_EXAMPLE = `import { HostedCheckoutClient } from '@hyodotdev/openiap-web';
 
 const { client, products } = await HostedCheckoutClient.connect({
@@ -401,25 +305,23 @@ function routeOf(purchase: Purchase): string {
   return purchase.store; // apple, google, horizon, amazon, or unknown
 }`;
 
-export default function WebDesktop() {
+export default function WebSetup() {
   useScrollToHash();
   return (
     <div className="doc-page">
       <SEO
-        title="Web and desktop"
-        description="Experimental: sell consumables, non-consumables, and subscriptions on the web and in Windows and Linux desktop apps with OpenIAP hosted checkout (Stripe, Paddle) or the Microsoft Store."
-        path="/docs/guides/web-desktop"
-        keywords="OpenIAP web, hosted checkout, Stripe, Paddle, Microsoft Store, Windows in-app purchase, Linux, desktop app payments, PurchaseWeb, PurchaseWindows"
+        title="Web Setup"
+        description="Experimental: sell consumables, non-consumables, and subscriptions on the web with OpenIAP hosted checkout (Stripe, Paddle). Windows and Linux apps you distribute yourself use the same checkout server."
+        path="/docs/web-setup"
+        keywords="OpenIAP web, hosted checkout, Stripe, Paddle, checkout server, web in-app purchase, desktop app payments, PurchaseWeb, ProductWeb"
       />
-      <h1>Web and desktop</h1>
+      <h1>Web Setup Guide</h1>
       <p>
-        The mobile stores bill through their own SDKs. On the web, and in a
-        desktop app you distribute yourself, there is no app store, so the app
-        sells through its own hosted checkout, and the store on each purchase is
-        the payment provider (Stripe or Paddle). A Windows app distributed
-        through the Microsoft Store sells add-ons through the Store. Both routes
-        return Client Protocol products and purchases, next to the iOS and
-        Android ones.
+        The mobile stores bill through their own SDKs. On the web there is no
+        app store, so the app sells through its own hosted checkout, and the
+        store on each purchase is the payment provider (Stripe or Paddle). The
+        checkout returns Client Protocol products and purchases, next to the iOS
+        and Android ones.
       </p>
       <Callout kind="important" title="Experimental, not published yet">
         Web, Windows, and Linux support is experimental.{' '}
@@ -429,23 +331,16 @@ export default function WebDesktop() {
         <a href={`${REPO}/web/CONTRACT.md`}>HTTP contract</a> can change before
         and between alpha releases. The checkout server in{' '}
         <code>@hyodotdev/openiap-web</code> runs Stripe and Paddle in test mode
-        only and refuses live keys, so no live payment has been taken. The
-        Microsoft Store adapter is not published either.{' '}
+        only and refuses live keys, so no live payment has been taken.{' '}
         <a href="#status">What is verified</a> lists the evidence for each part.
       </Callout>
       <p>This page builds one purchase from start to finish. Beside it:</p>
       <ul>
         <li>
-          <Link to="/docs/guides/web-desktop/reference">
+          <Link to="/docs/guides/hosted-checkout-reference">
             Hosted checkout reference
           </Link>
           : every option, call, status, error code, and webhook event
-        </li>
-        <li>
-          <Link to="/docs/guides/web-desktop/microsoft-store">
-            Microsoft Store
-          </Link>
-          : Partner Center setup and the Rust crate
         </li>
         <li>
           <Link to="/docs/guides/testing#web-desktop-testing">
@@ -457,18 +352,26 @@ export default function WebDesktop() {
 
       <section>
         <AnchorLink id="routes" level="h2">
-          Pick a route
+          Where hosted checkout runs
         </AnchorLink>
+        <p>
+          One checkout server sells to a web page and to desktop apps you
+          distribute yourself. Every one of them gets <code>ProductWeb</code>,{' '}
+          <code>ProductSubscriptionWeb</code>, and <code>PurchaseWeb</code>{' '}
+          values from <code>@hyodotdev/openiap-web</code>.
+        </p>
         <DataTable
-          columns={ROUTE_COLUMNS}
-          rows={ROUTES}
+          columns={CHANNEL_COLUMNS}
+          rows={CHANNELS}
           rowKey={(row) => row.channel}
         />
         <p>
-          The store is who takes the payment, the platform (<code>web</code> or{' '}
-          <code>windows</code>) is the purchase API the app calls, and neither
-          names the operating system: a Windows app sold directly uses the{' '}
-          <code>web</code> platform with Stripe or Paddle. None of the six
+          The store is who takes the payment, the platform (<code>web</code>) is
+          the purchase API the app calls, and neither names the operating
+          system: a Windows or Linux app sold directly uses the <code>web</code>{' '}
+          platform with Stripe or Paddle. A Windows app installed from the
+          Microsoft Store sells through the Store instead; see{' '}
+          <Link to="/docs/windows-setup">Windows Setup</Link>. None of the six
           framework SDKs (React Native, Expo, Flutter, Godot, KMP, MAUI) serves
           the web, Windows, or Linux target of its framework yet.
         </p>
@@ -483,14 +386,6 @@ export default function WebDesktop() {
           <Link to="/docs/types/active-subscription">Active subscription</Link>{' '}
           pages.
         </p>
-        <AnchorLink id="capabilities" level="h3">
-          What each route supports
-        </AnchorLink>
-        <DataTable
-          columns={CAPABILITY_COLUMNS}
-          rows={CAPABILITIES}
-          rowKey={(row) => row.capability}
-        />
       </section>
 
       <section>
@@ -567,7 +462,7 @@ export default function WebDesktop() {
           <li>
             Point the provider’s webhook at <code>/v1/webhooks/stripe</code> or{' '}
             <code>/v1/webhooks/paddle</code> on your server, with{' '}
-            <Link to="/docs/guides/web-desktop/reference#webhook-events">
+            <Link to="/docs/guides/hosted-checkout-reference#webhook-events">
               these events
             </Link>
             . A purchase is confirmed without them, but refunds and disputes
@@ -651,7 +546,7 @@ export default function WebDesktop() {
         </p>
         <p>
           A request that fails rejects with a <code>PurchaseError</code>. The{' '}
-          <Link to="/docs/guides/web-desktop/reference#errors">
+          <Link to="/docs/guides/hosted-checkout-reference#errors">
             error table
           </Link>{' '}
           says what to do for each code.
@@ -703,8 +598,9 @@ export default function WebDesktop() {
           </li>
         </ul>
         <p>
-          OpenIAP has no app-store adapter for Linux, so a Linux app always
-          sells through hosted checkout with Stripe or Paddle.
+          <Link to="/docs/windows-setup#direct">Windows Setup</Link> and{' '}
+          <Link to="/docs/linux-setup">Linux Setup</Link> add what is specific
+          to each system.
         </p>
       </section>
 
@@ -737,52 +633,6 @@ export default function WebDesktop() {
       </section>
 
       <section>
-        <AnchorLink id="microsoft-store" level="h2">
-          Microsoft Store
-        </AnchorLink>
-        <p>
-          The Rust crate <code>openiap-win</code> sells add-ons through the
-          Store’s purchase sheet. The{' '}
-          <Link to="/docs/guides/web-desktop/microsoft-store">
-            Microsoft Store guide
-          </Link>{' '}
-          covers the setup, the calls, and the errors. The Store differs from
-          the other stores in ways the Windows types record:
-        </p>
-        <ul>
-          <li>
-            The app needs package identity (MSIX), an association in Partner
-            Center, and a published listing. A hidden listing is enough.
-          </li>
-          <li>
-            A durable add-on is a non-consumable, a consumable add-on is
-            fulfilled when its purchase is finished, and a subscription add-on
-            reports its billing period.
-          </li>
-          <li>
-            The Store’s client API issues no transaction id and no receipt, so{' '}
-            <code>transactionId</code> and <code>purchaseToken</code> are null
-            on a{' '}
-            <Link to="/docs/types/purchase#purchase-windows">
-              <code>PurchaseWindows</code>
-            </Link>
-            .
-          </li>
-          <li>
-            An app cannot change or cancel a subscription. The buyer does that
-            on the Microsoft account page.
-          </li>
-          <li>
-            Ownership belongs to the Microsoft account, not to your app’s
-            account. IAPKit can verify the purchase with the Store’s collection
-            and purchase services (see{' '}
-            <a href="#verify-with-iapkit">Verify with IAPKit</a>); linking the
-            Store account to your app’s account stays your app server’s job.
-          </li>
-        </ul>
-      </section>
-
-      <section>
         <AnchorLink id="verify-with-iapkit" level="h2">
           Verify with IAPKit
         </AnchorLink>
@@ -805,13 +655,9 @@ export default function WebDesktop() {
         <p>
           This is in alpha on IAPKit too, and its deployment needs each store’s
           credentials. IAPKit has a setup page for{' '}
-          <a href="https://kit.openiap.dev/docs/verification/stripe">Stripe</a>,{' '}
-          <a href="https://kit.openiap.dev/docs/verification/paddle">Paddle</a>,
-          and the{' '}
-          <a href="https://kit.openiap.dev/docs/verification/microsoft">
-            Microsoft Store
-          </a>
-          .
+          <a href="https://kit.openiap.dev/docs/verification/stripe">Stripe</a>{' '}
+          and{' '}
+          <a href="https://kit.openiap.dev/docs/verification/paddle">Paddle</a>.
         </p>
         <p>
           A hosted-checkout purchase’s <code>purchaseToken</code> is the
@@ -822,24 +668,14 @@ export default function WebDesktop() {
         </p>
         <CodeBlock language="typescript" children={VERIFY_EXAMPLE} />
         <p>
-          A Microsoft Store purchase has no token. The app asks IAPKit for
-          service tickets (<code>POST /v1/microsoft/service-tickets</code>),
-          turns them into the signed-in account’s Store ID keys on the device (
-          <code>store_id_keys</code> in the{' '}
-          <a href={`${REPO}/win`}>Windows example</a>), and sends them with the
-          add-on’s product id and 12-character Store ID. A Store ID key lasts 30
-          days. A subscription also needs <code>purchaseKey</code>.
-        </p>
-        <CodeBlock language="typescript" children={VERIFY_MICROSOFT_EXAMPLE} />
-        <p>
-          A Stripe or Paddle purchase grants from <code>entitled</code>. A
-          developer-managed Microsoft Store consumable is{' '}
-          <code>ready-to-consume</code> until you fulfill it; IAPKit does not
-          verify Store-managed consumables. The fields are listed on{' '}
+          A Stripe or Paddle purchase grants from <code>entitled</code>. The
+          fields are listed on{' '}
           <Link to="/docs/types/verify-purchase-with-provider-props#request-verify-purchase-with-iapkit-stripe-props">
             VerifyPurchaseWithProviderProps
           </Link>
-          .
+          . A Microsoft Store purchase has no token and is verified with Store
+          ID keys instead; see{' '}
+          <Link to="/docs/windows-setup#verify">Windows Setup</Link>.
         </p>
         <p>
           The answer says that the purchase is real, not whose it is. Before you
@@ -849,15 +685,14 @@ export default function WebDesktop() {
         <p>
           A server can also use the{' '}
           <Link to="/commerce-protocol/client#evidence">Commerce Protocol</Link>
-          : it verifies all three, and links a Stripe or Paddle purchase to your
-          user so that each entitlements read checks it again. A Microsoft Store
-          purchase cannot be linked.
+          : it verifies a Stripe or Paddle purchase and links it to your user,
+          so that each entitlements read checks it again.
         </p>
       </section>
 
       <section>
         <AnchorLink id="narrowing" level="h2">
-          Tell the routes apart
+          Tell the stores apart
         </AnchorLink>
         <p>
           <code>store</code> is <code>stripe</code>, <code>paddle</code>, or{' '}
@@ -878,6 +713,11 @@ export default function WebDesktop() {
           rows={EVIDENCE}
           rowKey={(row) => row.part}
         />
+        <p>
+          <Link to="/docs/windows-setup#status">Windows Setup</Link> and{' '}
+          <Link to="/docs/linux-setup#status">Linux Setup</Link> say where each
+          example app was built and run.
+        </p>
         <p>Not covered in this alpha:</p>
         <ul>
           <li>Live payments: both providers refuse live keys</li>

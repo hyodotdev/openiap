@@ -78,10 +78,10 @@ export default function VerificationMicrosoftPage() {
       <p>
         The <code>openiap-win</code> crate makes both calls; see the{" "}
         <a
-          href="https://openiap.dev/docs/guides/web-desktop/microsoft-store"
+          href="https://openiap.dev/docs/windows-setup"
           className="text-primary underline"
         >
-          Microsoft Store guide
+          Windows setup guide
         </a>
         .
       </p>

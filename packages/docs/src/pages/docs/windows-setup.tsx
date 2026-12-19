@@ -1,16 +1,129 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import AnchorLink from '../../../../components/AnchorLink';
-import Callout from '../../../../components/Callout';
-import CodeBlock from '../../../../components/CodeBlock';
-import DataTable, {
-  type DataTableColumn,
-} from '../../../../components/DataTable';
-import SEO from '../../../../components/SEO';
-import { useScrollToHash } from '../../../../hooks/useScrollToHash';
+import AnchorLink from '../../components/AnchorLink';
+import Callout from '../../components/Callout';
+import CodeBlock from '../../components/CodeBlock';
+import DataTable, { type DataTableColumn } from '../../components/DataTable';
+import SEO from '../../components/SEO';
+import { useScrollToHash } from '../../hooks/useScrollToHash';
 
 const REPO = 'https://github.com/hyodotdev/openiap/tree/main/packages';
 const MICROSOFT_DOCS = 'https://learn.microsoft.com/en-us/windows/uwp/monetize';
+
+interface Route {
+  distribution: string;
+  store: string;
+  sdk: string;
+  ui: string;
+  types: string;
+  start: ReactNode;
+}
+
+const ROUTES: Route[] = [
+  {
+    distribution: 'Microsoft Store',
+    store: 'Microsoft Store',
+    sdk: 'openiap-win crate, with the page from @hyodotdev/openiap-web',
+    ui: 'Store purchase sheet',
+    types: 'ProductWindows, ProductSubscriptionWindows, PurchaseWindows',
+    start: <a href="#partner-center">Set up Partner Center</a>,
+  },
+  {
+    distribution: 'Direct download',
+    store: 'Stripe or Paddle',
+    sdk: '@hyodotdev/openiap-web',
+    ui: 'System browser, which returns to a loopback address',
+    types: 'ProductWeb, ProductSubscriptionWeb, PurchaseWeb',
+    start: <a href="#direct">Sell outside the Store</a>,
+  },
+];
+
+const ROUTE_COLUMNS: DataTableColumn<Route>[] = [
+  { header: 'How the app is distributed', cell: (row) => row.distribution },
+  { header: 'Store', cell: (row) => row.store },
+  { header: 'SDK', cell: (row) => row.sdk },
+  { header: 'Payment UI', cell: (row) => row.ui },
+  { header: 'Types', cell: (row) => row.types },
+  { header: 'Start at', cell: (row) => row.start },
+];
+
+interface Capability {
+  capability: string;
+  microsoft: string;
+  hosted: string;
+}
+
+const CAPABILITIES: Capability[] = [
+  {
+    capability: 'Non-consumable',
+    microsoft: 'Yes, a durable add-on',
+    hosted: 'Yes',
+  },
+  {
+    capability: 'Consumable',
+    microsoft: 'Yes, fulfilled when finished',
+    hosted: 'Yes, consumed when finished',
+  },
+  {
+    capability: 'Subscription',
+    microsoft: 'Yes, a subscription add-on',
+    hosted: 'Yes',
+  },
+  {
+    capability: 'Change the plan',
+    microsoft: 'No. Each plan is a separate add-on',
+    hosted: 'Upgrade now, downgrade at renewal',
+  },
+  {
+    capability: 'Manage or cancel',
+    microsoft: 'On the Microsoft account page',
+    hosted: 'In the app, or on the provider’s page',
+  },
+  {
+    capability: 'Restore',
+    microsoft: 'Read from the Store, by Microsoft account',
+    hosted: 'Read from your server, by app account',
+  },
+  {
+    capability: 'Receipt for your server',
+    microsoft: 'None. Store ID keys take its place',
+    hosted: 'Not needed: your server confirms the payment',
+  },
+  {
+    capability: 'Offers, trials, and offer codes',
+    microsoft: 'No. Buyers redeem codes in the Store',
+    hosted: 'No',
+  },
+];
+
+const CAPABILITY_COLUMNS: DataTableColumn<Capability>[] = [
+  { header: 'Capability', cell: (row) => row.capability },
+  { header: 'Microsoft Store', cell: (row) => row.microsoft },
+  { header: 'Direct download', cell: (row) => row.hosted },
+];
+
+interface Evidence {
+  part: string;
+  status: string;
+}
+
+const EVIDENCE: Evidence[] = [
+  {
+    part: 'Microsoft Store adapter (experimental)',
+    status:
+      'Free consumables (developer-managed and Store-managed), a durable, and subscriptions bought from a hidden Store listing and read back as owned, and a subscription cancelled through Microsoft',
+  },
+  {
+    part: 'Windows example app, direct download',
+    status:
+      'Builds and runs on Windows 11 (WebView2): it loads the page, reports the desktop-direct channel, issues a loopback return URL, opens a Stripe checkout URL in the system browser, and refuses other URLs',
+  },
+];
+
+const EVIDENCE_COLUMNS: DataTableColumn<Evidence>[] = [
+  { header: 'Part', cell: (row) => row.part },
+  { header: 'Status', cell: (row) => row.status },
+];
 
 interface AddOn {
   addOn: string;
@@ -281,38 +394,98 @@ fn active_product_ids(store: &MicrosoftStore) -> Result<Vec<String>, PurchaseErr
         .collect())
 }`;
 
+const VERIFY_EXAMPLE = `import { verifyPurchaseWithProvider } from '@hyodotdev/openiap-web';
+
+const { iapkit } = await verifyPurchaseWithProvider({
+  provider: 'iapkit',
+  iapkit: {
+    apiKey: 'openiap-kit_pk_…', // a publishable key; a secret key is refused
+    microsoft: {
+      productId: 'premium_monthly', // the add-on's product id
+      storeProductId: '9NBLGGH4R315', // its 12-character Store ID
+      collectionsKey,
+      purchaseKey, // subscriptions only
+    },
+  },
+});`;
+
 const REGISTER_EXAMPLE = `# In packages/win, with Developer Mode on and the identity in .env.local
 bun run store:register -Example
 
 # A package to upload in Partner Center, which signs it
 bun run store:register -Pack -Example -Version 1.2.0.0`;
 
-export default function MicrosoftStoreGuide() {
+export default function WindowsSetup() {
   useScrollToHash();
   return (
     <div className="doc-page">
       <SEO
-        title="Microsoft Store"
-        description="Experimental: sell durable, consumable, and subscription add-ons in a Windows app from the Microsoft Store with the OpenIAP Rust adapter: Partner Center setup, purchases, fulfillment, ownership, and verification."
-        path="/docs/guides/web-desktop/microsoft-store"
-        keywords="Microsoft Store in-app purchase, Windows.Services.Store, StoreContext, Rust, Tauri, MSIX, add-on, consumable fulfillment, Partner Center, 0x803F6107"
+        title="Windows Setup"
+        description="Experimental: sell durable, consumable, and subscription add-ons in a Windows app from the Microsoft Store with the OpenIAP Rust adapter (Partner Center setup, purchases, fulfillment, ownership, verification), or through hosted checkout in an app you distribute yourself."
+        path="/docs/windows-setup"
+        keywords="Windows in-app purchase, Microsoft Store in-app purchase, Windows.Services.Store, StoreContext, Rust, Tauri, MSIX, add-on, consumable fulfillment, Partner Center, 0x803F6107, direct download, hosted checkout"
       />
-      <h1>Microsoft Store</h1>
+      <h1>Windows Setup Guide</h1>
       <p>
         A Windows app installed from the Microsoft Store can sell add-ons
         through the Store’s own purchase sheet. The Rust crate{' '}
         <code>openiap-win</code> wraps <code>Windows.Services.Store</code> and
         returns OpenIAP product kinds and error codes. A Windows app you
-        distribute yourself uses{' '}
-        <Link to="/docs/guides/web-desktop#desktop">hosted checkout</Link>{' '}
+        distribute yourself has no store, and sells through hosted checkout
         instead.
       </p>
       <Callout kind="important" title="Experimental, not published yet">
         The crate is not on crates.io, and its API can change. Free add-ons have
         been bought, fulfilled, and read back from a hidden Store listing. Paid
         add-ons, and a subscription that renews or lapses by itself, have not
-        been tested.
+        been tested. <a href="#status">What is verified</a> lists the evidence.
       </Callout>
+
+      <section>
+        <AnchorLink id="routes" level="h2">
+          Pick a route
+        </AnchorLink>
+        <DataTable
+          columns={ROUTE_COLUMNS}
+          rows={ROUTES}
+          rowKey={(row) => row.distribution}
+        />
+        <p>
+          The platform names the purchase API, not the operating system: the
+          Store route is the <code>windows</code> platform, and an app sold
+          directly reports <code>web</code>.
+        </p>
+        <AnchorLink id="capabilities" level="h3">
+          What each route supports
+        </AnchorLink>
+        <DataTable
+          columns={CAPABILITY_COLUMNS}
+          rows={CAPABILITIES}
+          rowKey={(row) => row.capability}
+        />
+      </section>
+
+      <section>
+        <AnchorLink id="direct" level="h2">
+          Sell outside the Store
+        </AnchorLink>
+        <p>
+          An app you distribute yourself uses the same client and checkout
+          server as a web page. Follow{' '}
+          <Link to="/docs/web-setup">Web Setup</Link>:
+        </p>
+        <ol>
+          <li>
+            <Link to="/docs/web-setup#server">Run the checkout server</Link>.
+          </li>
+          <li>
+            <Link to="/docs/web-setup#desktop">Buy from a desktop app</Link>:
+            the app opens checkout in the system browser and waits for the
+            return on a loopback address.
+          </li>
+        </ol>
+        <p>The rest of this page is the Microsoft Store route.</p>
+      </section>
 
       <section>
         <AnchorLink id="partner-center" level="h2">
@@ -457,9 +630,14 @@ export default function MicrosoftStoreGuide() {
           Verify on a server
         </AnchorLink>
         <p>
-          The Store gives the app no receipt. A server checks a purchase with
-          the Store’s own services instead, using keys the app makes on the
-          device:
+          The Store’s client API issues no transaction id and no receipt, so{' '}
+          <code>transactionId</code> and <code>purchaseToken</code> are null on
+          a{' '}
+          <Link to="/docs/types/purchase#purchase-windows">
+            <code>PurchaseWindows</code>
+          </Link>
+          . A server checks a purchase with the Store’s own services instead,
+          using keys the app makes on the device:
         </p>
         <ol>
           <li>
@@ -473,17 +651,33 @@ export default function MicrosoftStoreGuide() {
             for a subscription.
           </li>
           <li>
-            The app sends the keys with the add-on’s product id and Store ID.
-            See{' '}
-            <Link to="/docs/guides/web-desktop#verify-with-iapkit">
-              Verify with IAPKit
-            </Link>{' '}
-            for the request.
+            The app sends the keys with the add-on’s product id and 12-character
+            Store ID.
           </li>
         </ol>
         <p>
           Microsoft documents a key as valid for 30 days. Anyone who holds it
           gets the same answer, so treat it as a secret of that user.
+        </p>
+        <p>
+          With IAPKit, the last step is the same{' '}
+          <Link to="/docs/web-setup#verify-with-iapkit">
+            <code>verifyPurchaseWithProvider</code>
+          </Link>{' '}
+          call that verifies a hosted-checkout purchase, with a{' '}
+          <code>microsoft</code> payload:
+        </p>
+        <CodeBlock language="typescript" children={VERIFY_EXAMPLE} />
+        <p>
+          A developer-managed consumable is <code>ready-to-consume</code> until
+          you fulfill it; IAPKit does not verify Store-managed consumables. Its{' '}
+          <a href="https://kit.openiap.dev/docs/verification/microsoft">
+            Microsoft Store page
+          </a>{' '}
+          lists the credentials its deployment needs. The{' '}
+          <Link to="/commerce-protocol/client#evidence">Commerce Protocol</Link>{' '}
+          verifies a Microsoft Store purchase too, but cannot link it to your
+          user.
         </p>
       </section>
 
@@ -514,6 +708,27 @@ export default function MicrosoftStoreGuide() {
           rows={PROBLEMS}
           rowKey={(row) => row.cause}
         />
+      </section>
+
+      <section>
+        <AnchorLink id="status" level="h2">
+          What is verified
+        </AnchorLink>
+        <DataTable
+          columns={EVIDENCE_COLUMNS}
+          rows={EVIDENCE}
+          rowKey={(row) => row.part}
+        />
+        <p>
+          The Stripe and Paddle sandbox runs of the example app are listed with
+          the rest of hosted checkout under{' '}
+          <Link to="/docs/web-setup#status">Web Setup</Link>. To try either
+          route, see{' '}
+          <Link to="/docs/guides/testing#web-desktop-testing">
+            Testing web and desktop
+          </Link>
+          .
+        </p>
       </section>
     </div>
   );

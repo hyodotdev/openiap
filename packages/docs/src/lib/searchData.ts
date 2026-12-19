@@ -686,28 +686,36 @@ export const apiData: ApiItem[] = [
     path: '/docs/guides/store-providers',
   },
   {
-    id: 'web-desktop-page',
-    title: 'Web and Desktop (experimental)',
-    category: 'Guides',
+    id: 'web-setup',
+    title: 'Web Setup (experimental)',
+    category: 'Setup Guide',
     description:
-      'Experimental: sell on the web and in Windows and Linux apps with hosted checkout (Stripe, Paddle) or the Microsoft Store',
-    path: '/docs/guides/web-desktop',
+      'Experimental: sell on the web with hosted checkout (Stripe, Paddle): the checkout server, the client, subscriptions, and verification',
+    path: '/docs/web-setup',
   },
   {
-    id: 'web-desktop-microsoft-store-page',
-    title: 'Microsoft Store',
-    category: 'Guides',
+    id: 'windows-setup',
+    title: 'Windows Setup (experimental)',
+    category: 'Setup Guide',
     description:
-      'Experimental: sell add-ons in a Windows app: Partner Center setup, purchases, fulfillment, and errors',
-    path: '/docs/guides/web-desktop/microsoft-store',
+      'Experimental: sell add-ons in a Windows app from the Microsoft Store (Partner Center setup, purchases, fulfillment, errors), or through hosted checkout in an app you distribute yourself',
+    path: '/docs/windows-setup',
   },
   {
-    id: 'web-desktop-reference-page',
+    id: 'linux-setup',
+    title: 'Linux Setup (experimental)',
+    category: 'Setup Guide',
+    description:
+      'Experimental: sell in a Linux desktop app through hosted checkout (Stripe, Paddle) opened in the default browser',
+    path: '/docs/linux-setup',
+  },
+  {
+    id: 'hosted-checkout-reference-page',
     title: 'Hosted Checkout Reference',
     category: 'Guides',
     description:
       'Alpha: HostedCheckoutClient and CheckoutServer options, calls, statuses, errors, and webhook events',
-    path: '/docs/guides/web-desktop/reference',
+    path: '/docs/guides/hosted-checkout-reference',
   },
   {
     id: 'ecosystem-page',

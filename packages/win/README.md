@@ -6,7 +6,7 @@ a Windows example app. The example app wraps the web sample from
 its web build to Windows, and bridges purchases to native code. The page is
 the same one the browser gets; it is wrapped in a WebView only so the example
 can reuse that page and its server. To use the adapter in your own app, read
-the [Microsoft Store guide](https://openiap.dev/docs/guides/web-desktop/microsoft-store).
+the [Windows Setup guide](https://openiap.dev/docs/windows-setup).
 
 Three separate things are named here:
 

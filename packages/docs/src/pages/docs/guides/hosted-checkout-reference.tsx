@@ -1,13 +1,11 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import AnchorLink from '../../../../components/AnchorLink';
-import Callout from '../../../../components/Callout';
-import CodeBlock from '../../../../components/CodeBlock';
-import DataTable, {
-  type DataTableColumn,
-} from '../../../../components/DataTable';
-import SEO from '../../../../components/SEO';
-import { useScrollToHash } from '../../../../hooks/useScrollToHash';
+import AnchorLink from '../../../components/AnchorLink';
+import Callout from '../../../components/Callout';
+import CodeBlock from '../../../components/CodeBlock';
+import DataTable, { type DataTableColumn } from '../../../components/DataTable';
+import SEO from '../../../components/SEO';
+import { useScrollToHash } from '../../../hooks/useScrollToHash';
 
 const REPO = 'https://github.com/hyodotdev/openiap/tree/main/packages';
 
@@ -604,22 +602,21 @@ try {
   else showMessage(error.message);
 }`;
 
-export default function WebDesktopReference() {
+export default function HostedCheckoutReference() {
   useScrollToHash();
   return (
     <div className="doc-page">
       <SEO
         title="Hosted checkout reference"
         description="Experimental: options, methods, statuses, error codes, and webhook events of the OpenIAP hosted-checkout client and server for web, Windows, and Linux apps."
-        path="/docs/guides/web-desktop/reference"
+        path="/docs/guides/hosted-checkout-reference"
         keywords="HostedCheckoutClient, CheckoutServer, StripeCheckoutProvider, PaddleCheckoutProvider, waitForAttempt, hosted checkout errors, Stripe webhook events, Paddle webhook events"
       />
       <h1>Hosted checkout reference</h1>
       <p>
         Look up the options, calls, and codes of{' '}
         <code>@hyodotdev/openiap-web</code> here. To build a purchase step by
-        step, start with the{' '}
-        <Link to="/docs/guides/web-desktop">Web and desktop guide</Link>.
+        step, start with <Link to="/docs/web-setup">Web Setup</Link>.
       </p>
       <Callout kind="important" title="Alpha">
         The package is not published yet, and anything on this page can change
@@ -744,7 +741,7 @@ export default function WebDesktopReference() {
           <code>sandboxRenewal: true</code>, which turns on{' '}
           <code>renewNow()</code>. <code>PaddleCheckoutProvider</code> needs{' '}
           <code>checkoutUrl</code>, the address of{' '}
-          <Link to="/docs/guides/web-desktop#paddle">its checkout page</Link>.
+          <Link to="/docs/web-setup#paddle">its checkout page</Link>.
         </p>
 
         <AnchorLink id="webhook-events" level="h3">

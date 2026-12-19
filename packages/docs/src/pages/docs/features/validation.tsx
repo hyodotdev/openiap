@@ -466,7 +466,7 @@ const iapkitPayloadFor = (purchase: Purchase) => {
     case 'horizon':
       return { horizon: { sku: purchase.productId } };
     // Stripe, Paddle, and Microsoft Store purchases never reach a mobile app;
-    // verify them with @hyodotdev/openiap-web (see the Web and desktop guide).
+    // verify them with @hyodotdev/openiap-web (see Web Setup and Windows Setup).
     default:
       return { google: { purchaseToken: token } };
   }
@@ -800,11 +800,11 @@ if (
             depends on the SDK and platform. Verify Stripe, Paddle, and
             Microsoft Store purchases with{' '}
             <code>verifyPurchaseWithProvider</code> from{' '}
-            <code>@hyodotdev/openiap-web</code> or from your server; the{' '}
-            <Link to="/docs/guides/web-desktop#verify-with-iapkit">
-              Web and desktop guide
-            </Link>{' '}
-            shows each payload and where the Store ID keys come from.
+            <code>@hyodotdev/openiap-web</code> or from your server:{' '}
+            <Link to="/docs/web-setup#verify-with-iapkit">Web Setup</Link> shows
+            the Stripe and Paddle payloads, and{' '}
+            <Link to="/docs/windows-setup#verify">Windows Setup</Link> the
+            Microsoft one and where the Store ID keys come from.
           </li>
           <li>
             The result reports one <code>state</code> (<code>entitled</code>,{' '}

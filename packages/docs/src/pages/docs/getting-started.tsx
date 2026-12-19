@@ -94,8 +94,9 @@ function GettingStarted() {
           </ul>
           <p>
             For a web page or a Windows or Linux app, use the experimental{' '}
-            <Link to="/docs/guides/web-desktop">Web and desktop guide</Link>{' '}
-            instead.
+            <Link to="/docs/web-setup">Web</Link>,{' '}
+            <Link to="/docs/windows-setup">Windows</Link>, or{' '}
+            <Link to="/docs/linux-setup">Linux</Link> setup guide instead.
           </p>
         </section>
 

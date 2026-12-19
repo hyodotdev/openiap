@@ -29,10 +29,10 @@ export default function VerificationPaddlePage() {
         <li>
           A server that creates the transaction. The{" "}
           <a
-            href="https://openiap.dev/docs/guides/web-desktop"
+            href="https://openiap.dev/docs/web-setup"
             className="text-primary underline"
           >
-            web and desktop guide
+            web setup guide
           </a>{" "}
           sets one up with <code>@hyodotdev/openiap-web</code>.
         </li>

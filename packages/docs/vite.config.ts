@@ -92,7 +92,10 @@ export default defineConfig({
           if (id.includes('/src/pages/docs/features/')) {
             return 'docs-features';
           }
-          if (id.includes('/src/pages/docs/setup/')) {
+          if (
+            id.includes('/src/pages/docs/setup/') ||
+            /\/src\/pages\/docs\/[a-z]+-setup\.tsx$/.test(id)
+          ) {
             return 'docs-setup';
           }
           if (id.includes('/src/pages/docs/guides/')) {

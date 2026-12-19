@@ -23,8 +23,8 @@ function Errors() {
         <p>
           All purchase errors follow a consistent structure for easy handling.
           The <code>PurchaseError</code> shape is defined below. Web and desktop
-          purchases use the same codes; their guide lists{' '}
-          <Link to="/docs/guides/web-desktop/reference#errors">
+          purchases use the same codes; their reference lists{' '}
+          <Link to="/docs/guides/hosted-checkout-reference#errors">
             what causes each one
           </Link>
           .

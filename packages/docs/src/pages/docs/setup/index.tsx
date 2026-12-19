@@ -67,7 +67,9 @@ function SetupIndex() {
         <p>
           Selling on the web, or in a Windows or Linux app? None of these SDKs
           covers that yet. Follow the experimental{' '}
-          <Link to="/docs/guides/web-desktop">Web and desktop guide</Link>.
+          <Link to="/docs/web-setup">Web</Link>,{' '}
+          <Link to="/docs/windows-setup">Windows</Link>, or{' '}
+          <Link to="/docs/linux-setup">Linux</Link> setup guide.
         </p>
       </section>
 

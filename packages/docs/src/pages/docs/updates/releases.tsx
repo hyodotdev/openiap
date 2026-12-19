@@ -1502,10 +1502,8 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
             Linux app sends them with <code>verifyPurchaseWithProvider</code>{' '}
             from <code>@hyodotdev/openiap-web</code>, or its server calls
             IAPKit; see{' '}
-            <Link to="/docs/guides/web-desktop#verify-with-iapkit">
-              Verify with IAPKit
-            </Link>
-            .
+            <Link to="/docs/web-setup#verify-with-iapkit">Web Setup</Link> and{' '}
+            <Link to="/docs/windows-setup#verify">Windows Setup</Link>.
           </p>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>
             Protocols and native packages
@@ -1615,11 +1613,11 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
               each one.
             </li>
             <li>
-              The{' '}
-              <Link to="/docs/guides/web-desktop">Web and desktop guide</Link>{' '}
-              shows the hosted-checkout client and server that return the web
-              types, and what the Microsoft Store adapter covers. Stripe and
-              Paddle checkout run in sandbox only: the server refuses live keys.
+              <Link to="/docs/web-setup">Web Setup</Link> shows the
+              hosted-checkout client and server that return the web types, and{' '}
+              <Link to="/docs/windows-setup">Windows Setup</Link> what the
+              Microsoft Store adapter covers. Stripe and Paddle checkout run in
+              sandbox only: the server refuses live keys.
             </li>
             <li>
               Experimental: IAPKit can verify a hosted checkout that reports to
