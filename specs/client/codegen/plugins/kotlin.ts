@@ -1132,7 +1132,7 @@ export class KotlinPlugin extends CodegenPlugin {
     const helperClass = `${irOperation.name}Handlers`;
     const additionalNames = ADDITIONAL_OPERATION_FIELDS[irOperation.name] ?? [];
     const primaryFields = sortedFields.filter(field => !additionalNames.includes(field.name));
-    const additionalFields = sortedFields.filter(field => additionalNames.includes(field.name));
+    const additionalFields = additionalNames.flatMap(name => sortedFields.filter(field => field.name === name));
     this.emit('');
     this.emit(`public ${additionalFields.length ? 'class' : 'data class'} ${helperClass}(`);
 
@@ -1158,20 +1158,24 @@ export class KotlinPlugin extends CodegenPlugin {
         this.emit(`    var ${field.name}: ${irOperation.name}${capitalize(field.name)}Handler? = null`);
         this.emit('        private set');
       }
-      this.emit('');
-      this.emit('    constructor(');
-      primaryFields.forEach(field => {
-        this.emit(`        ${this.escapeKeyword(field.name)}: ${irOperation.name}${capitalize(field.name)}Handler? = null,`);
+      // One constructor per added handler, its own parameter required, so earlier ones keep their signature.
+      additionalFields.forEach((_, last) => {
+        const accepted = additionalFields.slice(0, last + 1);
+        this.emit('');
+        this.emit('    constructor(');
+        primaryFields.forEach(field => {
+          this.emit(`        ${this.escapeKeyword(field.name)}: ${irOperation.name}${capitalize(field.name)}Handler? = null,`);
+        });
+        accepted.forEach((field, index) => {
+          const defaultValue = index === last ? '' : ' = null';
+          this.emit(`        ${field.name}: ${irOperation.name}${capitalize(field.name)}Handler?${defaultValue},`);
+        });
+        this.emit(`    ) : this(${primaryFields.map(field => this.escapeKeyword(field.name)).join(', ')}) {`);
+        for (const field of accepted) {
+          this.emit(`        this.${field.name} = ${field.name}`);
+        }
+        this.emit('    }');
       });
-      additionalFields.forEach((field, index) => {
-        const defaultValue = index === 0 ? '' : ' = null';
-        this.emit(`        ${field.name}: ${irOperation.name}${capitalize(field.name)}Handler?${defaultValue},`);
-      });
-      this.emit(`    ) : this(${primaryFields.map(field => this.escapeKeyword(field.name)).join(', ')}) {`);
-      for (const field of additionalFields) {
-        this.emit(`        this.${field.name} = ${field.name}`);
-      }
-      this.emit('    }');
       this.emit('');
       primaryFields.forEach((field, index) => {
         this.emit(`    operator fun component${index + 1}(): ${irOperation.name}${capitalize(field.name)}Handler? = ${this.escapeKeyword(field.name)}`);

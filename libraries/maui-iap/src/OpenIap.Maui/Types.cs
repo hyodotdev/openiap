@@ -5674,7 +5674,7 @@ public interface QueryResolver
     /// Reference: https://developer.apple.com/documentation/storekit/appstore/canmakepayments
     /// See: https://openiap.dev/docs/apis/ios/can-make-payments-ios
     /// </summary>
-    Task<bool> CanMakePaymentsIOSAsync();
+    Task<bool> CanMakePaymentsIOSAsync() => Task.FromException<bool>(new NotSupportedException("canMakePaymentsIOS is not supported by this resolver"));
 
     /// <summary>
     /// Check eligibility for the external purchase notice sheet (iOS 17.4+).

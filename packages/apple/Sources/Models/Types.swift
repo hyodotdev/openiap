@@ -5022,6 +5022,9 @@ public protocol QueryResolver {
 }
 
 public extension QueryResolver {
+    func canMakePaymentsIOS() async throws -> Bool {
+        throw CocoaError(.featureUnsupported)
+    }
     func verifyAppOwnership(_ options: VerifyAppOwnershipProps?) async throws -> AppOwnershipVerificationResult {
         throw CocoaError(.featureUnsupported)
     }

@@ -6586,7 +6586,7 @@ public interface QueryResolver {
      * Reference: https://developer.apple.com/documentation/storekit/appstore/canmakepayments
      * See: https://openiap.dev/docs/apis/ios/can-make-payments-ios
      */
-    suspend fun canMakePaymentsIOS(): Boolean
+    suspend fun canMakePaymentsIOS(): Boolean = throw UnsupportedOperationException("canMakePaymentsIOS is not supported by this resolver")
     /**
      * Check eligibility for the external purchase notice sheet (iOS 17.4+).
      * Uses ExternalPurchase.canPresent.
@@ -7169,16 +7169,6 @@ public typealias QueryVerifyAppOwnershipHandler = suspend (options: VerifyAppOwn
 
 public class QueryHandlers(
     /**
-     * Whether this device allows purchases (StoreKit AppStore.canMakePayments).
-     * False while Screen Time or MDM blocks purchases; requestPurchase then
-     * rejects with iap-not-available. Reads the current value on every call and
-     * needs no connection, so check it before showing purchase UI.
-     * Available in Client Protocol 1.8.0 / openiap-apple 4.5.0.
-     * Reference: https://developer.apple.com/documentation/storekit/appstore/canmakepayments
-     * See: https://openiap.dev/docs/apis/ios/can-make-payments-ios
-     */
-    val canMakePaymentsIOS: QueryCanMakePaymentsIOSHandler? = null,
-    /**
      * Check eligibility for the external purchase notice sheet (iOS 17.4+).
      * Uses ExternalPurchase.canPresent.
      * See: https://openiap.dev/docs/apis/ios/can-present-external-purchase-notice-ios
@@ -7318,9 +7308,19 @@ public class QueryHandlers(
      */
     var verifyAppOwnership: QueryVerifyAppOwnershipHandler? = null
         private set
+    /**
+     * Whether this device allows purchases (StoreKit AppStore.canMakePayments).
+     * False while Screen Time or MDM blocks purchases; requestPurchase then
+     * rejects with iap-not-available. Reads the current value on every call and
+     * needs no connection, so check it before showing purchase UI.
+     * Available in Client Protocol 1.8.0 / openiap-apple 4.5.0.
+     * Reference: https://developer.apple.com/documentation/storekit/appstore/canmakepayments
+     * See: https://openiap.dev/docs/apis/ios/can-make-payments-ios
+     */
+    var canMakePaymentsIOS: QueryCanMakePaymentsIOSHandler? = null
+        private set
 
     constructor(
-        canMakePaymentsIOS: QueryCanMakePaymentsIOSHandler? = null,
         canPresentExternalPurchaseNoticeIOS: QueryCanPresentExternalPurchaseNoticeIOSHandler? = null,
         currentEntitlementIOS: QueryCurrentEntitlementIOSHandler? = null,
         fetchProducts: QueryFetchProductsHandler? = null,
@@ -7343,35 +7343,62 @@ public class QueryHandlers(
         latestTransactionIOS: QueryLatestTransactionIOSHandler? = null,
         subscriptionStatusIOS: QuerySubscriptionStatusIOSHandler? = null,
         verifyAppOwnership: QueryVerifyAppOwnershipHandler?,
-    ) : this(canMakePaymentsIOS, canPresentExternalPurchaseNoticeIOS, currentEntitlementIOS, fetchProducts, getActiveSubscriptions, getAllTransactionsIOS, getAppTransactionIOS, getAvailablePurchases, getBillingChoiceInfoAndroid, getExternalPurchaseCustomLinkTokenIOS, getPendingTransactionsIOS, getPromotedProductIOS, getReceiptDataIOS, getStorefront, getTransactionJwsIOS, hasActiveSubscriptions, isEligibleForExternalPurchaseCustomLinkIOS, isEligibleForIntroOfferIOS, isExternalPurchaseLinkAvailable, isTransactionVerifiedIOS, latestTransactionIOS, subscriptionStatusIOS) {
+    ) : this(canPresentExternalPurchaseNoticeIOS, currentEntitlementIOS, fetchProducts, getActiveSubscriptions, getAllTransactionsIOS, getAppTransactionIOS, getAvailablePurchases, getBillingChoiceInfoAndroid, getExternalPurchaseCustomLinkTokenIOS, getPendingTransactionsIOS, getPromotedProductIOS, getReceiptDataIOS, getStorefront, getTransactionJwsIOS, hasActiveSubscriptions, isEligibleForExternalPurchaseCustomLinkIOS, isEligibleForIntroOfferIOS, isExternalPurchaseLinkAvailable, isTransactionVerifiedIOS, latestTransactionIOS, subscriptionStatusIOS) {
         this.verifyAppOwnership = verifyAppOwnership
     }
 
-    operator fun component1(): QueryCanMakePaymentsIOSHandler? = canMakePaymentsIOS
-    operator fun component2(): QueryCanPresentExternalPurchaseNoticeIOSHandler? = canPresentExternalPurchaseNoticeIOS
-    operator fun component3(): QueryCurrentEntitlementIOSHandler? = currentEntitlementIOS
-    operator fun component4(): QueryFetchProductsHandler? = fetchProducts
-    operator fun component5(): QueryGetActiveSubscriptionsHandler? = getActiveSubscriptions
-    operator fun component6(): QueryGetAllTransactionsIOSHandler? = getAllTransactionsIOS
-    operator fun component7(): QueryGetAppTransactionIOSHandler? = getAppTransactionIOS
-    operator fun component8(): QueryGetAvailablePurchasesHandler? = getAvailablePurchases
-    operator fun component9(): QueryGetBillingChoiceInfoAndroidHandler? = getBillingChoiceInfoAndroid
-    operator fun component10(): QueryGetExternalPurchaseCustomLinkTokenIOSHandler? = getExternalPurchaseCustomLinkTokenIOS
-    operator fun component11(): QueryGetPendingTransactionsIOSHandler? = getPendingTransactionsIOS
-    operator fun component12(): QueryGetPromotedProductIOSHandler? = getPromotedProductIOS
-    operator fun component13(): QueryGetReceiptDataIOSHandler? = getReceiptDataIOS
-    operator fun component14(): QueryGetStorefrontHandler? = getStorefront
-    operator fun component15(): QueryGetTransactionJwsIOSHandler? = getTransactionJwsIOS
-    operator fun component16(): QueryHasActiveSubscriptionsHandler? = hasActiveSubscriptions
-    operator fun component17(): QueryIsEligibleForExternalPurchaseCustomLinkIOSHandler? = isEligibleForExternalPurchaseCustomLinkIOS
-    operator fun component18(): QueryIsEligibleForIntroOfferIOSHandler? = isEligibleForIntroOfferIOS
-    operator fun component19(): QueryIsExternalPurchaseLinkAvailableHandler? = isExternalPurchaseLinkAvailable
-    operator fun component20(): QueryIsTransactionVerifiedIOSHandler? = isTransactionVerifiedIOS
-    operator fun component21(): QueryLatestTransactionIOSHandler? = latestTransactionIOS
-    operator fun component22(): QuerySubscriptionStatusIOSHandler? = subscriptionStatusIOS
+    constructor(
+        canPresentExternalPurchaseNoticeIOS: QueryCanPresentExternalPurchaseNoticeIOSHandler? = null,
+        currentEntitlementIOS: QueryCurrentEntitlementIOSHandler? = null,
+        fetchProducts: QueryFetchProductsHandler? = null,
+        getActiveSubscriptions: QueryGetActiveSubscriptionsHandler? = null,
+        getAllTransactionsIOS: QueryGetAllTransactionsIOSHandler? = null,
+        getAppTransactionIOS: QueryGetAppTransactionIOSHandler? = null,
+        getAvailablePurchases: QueryGetAvailablePurchasesHandler? = null,
+        getBillingChoiceInfoAndroid: QueryGetBillingChoiceInfoAndroidHandler? = null,
+        getExternalPurchaseCustomLinkTokenIOS: QueryGetExternalPurchaseCustomLinkTokenIOSHandler? = null,
+        getPendingTransactionsIOS: QueryGetPendingTransactionsIOSHandler? = null,
+        getPromotedProductIOS: QueryGetPromotedProductIOSHandler? = null,
+        getReceiptDataIOS: QueryGetReceiptDataIOSHandler? = null,
+        getStorefront: QueryGetStorefrontHandler? = null,
+        getTransactionJwsIOS: QueryGetTransactionJwsIOSHandler? = null,
+        hasActiveSubscriptions: QueryHasActiveSubscriptionsHandler? = null,
+        isEligibleForExternalPurchaseCustomLinkIOS: QueryIsEligibleForExternalPurchaseCustomLinkIOSHandler? = null,
+        isEligibleForIntroOfferIOS: QueryIsEligibleForIntroOfferIOSHandler? = null,
+        isExternalPurchaseLinkAvailable: QueryIsExternalPurchaseLinkAvailableHandler? = null,
+        isTransactionVerifiedIOS: QueryIsTransactionVerifiedIOSHandler? = null,
+        latestTransactionIOS: QueryLatestTransactionIOSHandler? = null,
+        subscriptionStatusIOS: QuerySubscriptionStatusIOSHandler? = null,
+        verifyAppOwnership: QueryVerifyAppOwnershipHandler? = null,
+        canMakePaymentsIOS: QueryCanMakePaymentsIOSHandler?,
+    ) : this(canPresentExternalPurchaseNoticeIOS, currentEntitlementIOS, fetchProducts, getActiveSubscriptions, getAllTransactionsIOS, getAppTransactionIOS, getAvailablePurchases, getBillingChoiceInfoAndroid, getExternalPurchaseCustomLinkTokenIOS, getPendingTransactionsIOS, getPromotedProductIOS, getReceiptDataIOS, getStorefront, getTransactionJwsIOS, hasActiveSubscriptions, isEligibleForExternalPurchaseCustomLinkIOS, isEligibleForIntroOfferIOS, isExternalPurchaseLinkAvailable, isTransactionVerifiedIOS, latestTransactionIOS, subscriptionStatusIOS) {
+        this.verifyAppOwnership = verifyAppOwnership
+        this.canMakePaymentsIOS = canMakePaymentsIOS
+    }
+
+    operator fun component1(): QueryCanPresentExternalPurchaseNoticeIOSHandler? = canPresentExternalPurchaseNoticeIOS
+    operator fun component2(): QueryCurrentEntitlementIOSHandler? = currentEntitlementIOS
+    operator fun component3(): QueryFetchProductsHandler? = fetchProducts
+    operator fun component4(): QueryGetActiveSubscriptionsHandler? = getActiveSubscriptions
+    operator fun component5(): QueryGetAllTransactionsIOSHandler? = getAllTransactionsIOS
+    operator fun component6(): QueryGetAppTransactionIOSHandler? = getAppTransactionIOS
+    operator fun component7(): QueryGetAvailablePurchasesHandler? = getAvailablePurchases
+    operator fun component8(): QueryGetBillingChoiceInfoAndroidHandler? = getBillingChoiceInfoAndroid
+    operator fun component9(): QueryGetExternalPurchaseCustomLinkTokenIOSHandler? = getExternalPurchaseCustomLinkTokenIOS
+    operator fun component10(): QueryGetPendingTransactionsIOSHandler? = getPendingTransactionsIOS
+    operator fun component11(): QueryGetPromotedProductIOSHandler? = getPromotedProductIOS
+    operator fun component12(): QueryGetReceiptDataIOSHandler? = getReceiptDataIOS
+    operator fun component13(): QueryGetStorefrontHandler? = getStorefront
+    operator fun component14(): QueryGetTransactionJwsIOSHandler? = getTransactionJwsIOS
+    operator fun component15(): QueryHasActiveSubscriptionsHandler? = hasActiveSubscriptions
+    operator fun component16(): QueryIsEligibleForExternalPurchaseCustomLinkIOSHandler? = isEligibleForExternalPurchaseCustomLinkIOS
+    operator fun component17(): QueryIsEligibleForIntroOfferIOSHandler? = isEligibleForIntroOfferIOS
+    operator fun component18(): QueryIsExternalPurchaseLinkAvailableHandler? = isExternalPurchaseLinkAvailable
+    operator fun component19(): QueryIsTransactionVerifiedIOSHandler? = isTransactionVerifiedIOS
+    operator fun component20(): QueryLatestTransactionIOSHandler? = latestTransactionIOS
+    operator fun component21(): QuerySubscriptionStatusIOSHandler? = subscriptionStatusIOS
 
     fun copy(
-        canMakePaymentsIOS: QueryCanMakePaymentsIOSHandler? = this.canMakePaymentsIOS,
         canPresentExternalPurchaseNoticeIOS: QueryCanPresentExternalPurchaseNoticeIOSHandler? = this.canPresentExternalPurchaseNoticeIOS,
         currentEntitlementIOS: QueryCurrentEntitlementIOSHandler? = this.currentEntitlementIOS,
         fetchProducts: QueryFetchProductsHandler? = this.fetchProducts,
@@ -7394,7 +7421,6 @@ public class QueryHandlers(
         latestTransactionIOS: QueryLatestTransactionIOSHandler? = this.latestTransactionIOS,
         subscriptionStatusIOS: QuerySubscriptionStatusIOSHandler? = this.subscriptionStatusIOS,
     ): QueryHandlers = QueryHandlers(
-        canMakePaymentsIOS = canMakePaymentsIOS,
         canPresentExternalPurchaseNoticeIOS = canPresentExternalPurchaseNoticeIOS,
         currentEntitlementIOS = currentEntitlementIOS,
         fetchProducts = fetchProducts,
@@ -7417,6 +7443,7 @@ public class QueryHandlers(
         latestTransactionIOS = latestTransactionIOS,
         subscriptionStatusIOS = subscriptionStatusIOS,
         verifyAppOwnership = this.verifyAppOwnership,
+        canMakePaymentsIOS = this.canMakePaymentsIOS,
     )
 
     override fun equals(other: Any?): Boolean = other is QueryHandlers &&

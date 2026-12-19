@@ -1,5 +1,6 @@
 // Preserve resolver implementations and handler constructors shipped in Client Protocol 1.0.
+// Append in the order operations were added: each one gets its own Kotlin constructor.
 export const ADDITIONAL_OPERATION_FIELDS: Record<string, readonly string[]> = {
-  Query: ['verifyAppOwnership'],
+  Query: ['verifyAppOwnership', 'canMakePaymentsIOS'],
   Mutation: ['showAlternativeBillingOnlyInformationDialogAndroid'],
 };

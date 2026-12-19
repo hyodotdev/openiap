@@ -678,4 +678,16 @@ describe('app ownership handler compatibility', () => {
     expect(handlers).toContain('verifyAppOwnership: QueryVerifyAppOwnershipHandler?,');
     expect(kotlin).toContain('AppOwnershipVerificationResult = throw UnsupportedOperationException("verifyAppOwnership is not supported by this resolver")');
   });
+
+  it('adds a later handler without moving the ones already published', () => {
+    const kotlin = generated('Types.kt');
+    const handlers = kotlin.slice(kotlin.indexOf('public class QueryHandlers('), kotlin.indexOf('// MARK: - Subscription Helpers', kotlin.indexOf('public class QueryHandlers(')));
+    const primary = handlers.slice(0, handlers.indexOf(') {'));
+    expect(primary).not.toContain('canMakePaymentsIOS');
+    expect(handlers).toContain('operator fun component1(): QueryCanPresentExternalPurchaseNoticeIOSHandler?');
+    // The 1.0.1 constructor ends at verifyAppOwnership; the new handler has its own.
+    expect(handlers).toContain('        verifyAppOwnership: QueryVerifyAppOwnershipHandler?,\n    ) : this(');
+    expect(handlers).toContain('        verifyAppOwnership: QueryVerifyAppOwnershipHandler? = null,\n        canMakePaymentsIOS: QueryCanMakePaymentsIOSHandler?,\n    ) : this(');
+    expect(kotlin).toContain('suspend fun canMakePaymentsIOS(): Boolean = throw UnsupportedOperationException("canMakePaymentsIOS is not supported by this resolver")');
+  });
 });
