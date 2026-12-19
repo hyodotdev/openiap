@@ -561,7 +561,7 @@ export default function WindowsSetup() {
         <AnchorLink id="products" level="h2">
           List the add-ons
         </AnchorLink>
-        <CodeBlock language="text" children={PRODUCTS_EXAMPLE} />
+        <CodeBlock language="rust" children={PRODUCTS_EXAMPLE} />
         <p>
           A product has two ids. <code>id</code> is the product id you chose in
           Partner Center; <code>store_id</code> is the one the Store calls take.
@@ -572,7 +572,7 @@ export default function WindowsSetup() {
         <AnchorLink id="purchase" level="h2">
           Buy and fulfill
         </AnchorLink>
-        <CodeBlock language="text" children={PURCHASE_EXAMPLE} />
+        <CodeBlock language="rust" children={PURCHASE_EXAMPLE} />
         <p>
           A durable or a subscription needs no fulfillment: stop after{' '}
           <code>Succeeded</code>. If the app closes between the purchase and the
@@ -586,7 +586,7 @@ export default function WindowsSetup() {
         <AnchorLink id="ownership" level="h2">
           Read what the buyer owns
         </AnchorLink>
-        <CodeBlock language="text" children={OWNERSHIP_EXAMPLE} />
+        <CodeBlock language="rust" children={OWNERSHIP_EXAMPLE} />
         <p>
           The license belongs to the Microsoft account, not to your app’s
           account. On a shared PC, another user of your app sees the same
