@@ -14,6 +14,7 @@ import { KotlinPlugin } from './plugins/kotlin.js';
 import { DartPlugin } from './plugins/dart.js';
 import { GDScriptPlugin } from './plugins/gdscript.js';
 import { CSharpPlugin } from './plugins/csharp.js';
+import { TypeScriptPlugin } from './plugins/typescript.js';
 import type { CodegenPlugin } from './plugins/base-plugin.js';
 import type { IRSchema } from './core/types.js';
 import { lintSchema, formatLintResults } from './core/schema-linter.js';
@@ -27,6 +28,7 @@ const __dirname = dirname(__filename);
 // ============================================================================
 
 const LANGUAGE_PLUGIN_FACTORIES = {
+  typescript: (outputPath: string) => new TypeScriptPlugin({ outputPath }),
   swift: (outputPath: string) => new SwiftPlugin({ outputPath }),
   kotlin: (outputPath: string) => new KotlinPlugin({ outputPath }),
   dart: (outputPath: string) => new DartPlugin({ outputPath }),
@@ -64,7 +66,7 @@ export function normalizeLanguages(languages: readonly string[] | undefined = un
 export interface GenerateConfig {
   /** Languages to generate (default: all) */
   languages?: SupportedLanguage[];
-  /** Output directory (default: specs/client/src/generated) */
+  /** Output directory (default: specs/client/generated) */
   outputDir?: string;
   /** Whether to log progress */
   verbose?: boolean;
@@ -196,6 +198,7 @@ export { KotlinPlugin } from './plugins/kotlin.js';
 export { DartPlugin } from './plugins/dart.js';
 export { GDScriptPlugin } from './plugins/gdscript.js';
 export { CSharpPlugin } from './plugins/csharp.js';
+export { TypeScriptPlugin } from './plugins/typescript.js';
 export type { IRSchema, IREnum, IRObject, IRUnion, IRType } from './core/types.js';
 export { lintSchema, formatLintResults } from './core/schema-linter.js';
 export type { LintResult } from './core/schema-linter.js';

@@ -1,5 +1,5 @@
-// The shared groups run specs/client/src/purchase-flow.vectors.json, the cases
-// every purchase-flow port runs, the way specs/client/src/purchase-flow.test.ts
+// The shared groups run specs/client/vectors/purchase-flow.vectors.json, the cases
+// every purchase-flow port runs, the way specs/client/test/purchase-flow.test.ts
 // does; the rest cover what is specific to Dart and this SDK.
 import 'dart:async';
 import 'dart:convert';

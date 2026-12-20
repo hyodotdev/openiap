@@ -25,14 +25,18 @@ function ClientProtocolChange({
   children,
 }: {
   version: string;
-  /** One path under specs/client/src, or one per file the diff touches. */
+  /**
+   * One path, or one per file the diff touches. A bare file name is under
+   * specs/client/src, where every file lived through 1.7.0; a path with a
+   * folder is relative to specs/client.
+   */
   source: string | readonly string[];
   diff?: string;
   children: React.ReactNode;
 }): React.JSX.Element {
   const sources = typeof source === 'string' ? [source] : source;
   const sourceUrl = (path: string) =>
-    `https://github.com/hyodotdev/openiap/blob/openiap-client-protocol-${version}/specs/client/src/${path}`;
+    `https://github.com/hyodotdev/openiap/blob/openiap-client-protocol-${version}/specs/client/${path.includes('/') ? path : `src/${path}`}`;
 
   return (
     <>
@@ -1079,7 +1083,7 @@ function Releases() {
           </p>
           <ClientProtocolChange
             version="1.8.0"
-            source="api-ios.graphql"
+            source="schema/api-ios.graphql"
             diff={`  extend type Query {
     ...
 +   canMakePaymentsIOS: Boolean!
@@ -1087,6 +1091,18 @@ function Releases() {
           >
             Additive: an iOS-only read with no arguments.
           </ClientProtocolChange>
+          <ul>
+            <li>
+              Fixes the Kotlin types exported at <code>/kotlin</code>, which did
+              not compile: each enum lacked the semicolon after its last entry.
+            </li>
+            <li>
+              Moves the SDL to <code>schema/</code>, generated types to{' '}
+              <code>generated/</code> and the purchase-flow vectors to{' '}
+              <code>vectors/</code> inside the npm package; export names and{' '}
+              <code>dist/</code> are unchanged.
+            </li>
+          </ul>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>
             Protocols and native packages
           </h5>
@@ -1121,6 +1137,11 @@ function Releases() {
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Integration notes</h5>
           <ul>
             <li>Rebuild the native app after upgrading.</li>
+            <li>
+              Remove any local patch that adds the Kotlin enum semicolons, and
+              update code that reads Client Protocol files under{' '}
+              <code>src/</code> by path.
+            </li>
           </ul>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
           <ul>

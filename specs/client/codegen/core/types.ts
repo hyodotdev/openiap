@@ -164,6 +164,8 @@ export interface IRArg {
   description?: string;
   /** Argument type */
   type: IRType;
+  /** Default value from SDL. */
+  defaultValue?: unknown;
 }
 
 export interface IROperationField {

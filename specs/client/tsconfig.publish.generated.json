@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.publish.json",
+  "compilerOptions": { "outDir": "dist/generated", "rootDir": "generated" },
+  "include": ["generated/types.ts"]
+}

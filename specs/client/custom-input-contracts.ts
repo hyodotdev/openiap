@@ -91,15 +91,4 @@ export const GENERATOR_INPUT_CONTRACTS = Object.freeze({
   ...REQUEST_PLATFORM_INPUT_CONTRACTS,
 });
 
-/**
- * Generated declarations that intentionally project a custom input's fields
- * rather than retaining the input as a nested property.
- */
-export const TYPESCRIPT_CUSTOM_INPUT_PROJECTIONS = Object.freeze({
-  RequestPurchaseProps: Object.freeze({
-    operationArgsOwner: 'MutationRequestPurchaseArgs',
-    sourceProperty: 'params',
-  }),
-});
-
 export type CustomInputKind = keyof typeof CUSTOM_INPUT_CONTRACTS;

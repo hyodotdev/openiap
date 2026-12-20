@@ -580,7 +580,7 @@ export const cases = Object.freeze([
   },
   {
     name: "generated-typescript-types",
-    files: ["specs/client/src/generated/types.ts"],
+    files: ["specs/client/generated/types.ts"],
     jobs: [
       "ci:audit-parity",
       "ci-expo-iap.yml",

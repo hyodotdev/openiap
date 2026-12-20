@@ -27,6 +27,11 @@ Keep the published `/purchase-flow-vectors` keys and optional adapter-evidence
 fields in `PurchaseFlowPurchase` compatible through minor releases. Removing
 them requires a separately reviewed major design.
 
+- The layout matches `specs/commerce-protocol`: `schema/` holds the authored
+  SDL (`*.graphql`) and nothing else, `src/` the hand-written code the package
+  publishes (`kit-api`, `purchase-flow*`), `generated/` the generated types,
+  `vectors/` the shared purchase-flow vectors, and `test/` the tests. `data/`
+  holds the store registry and capability matrix, which are not published.
 - `schema-files.mjs` is the ordered production schema inventory SSOT. Generator
   code must import it directly. Do not add parallel schema lists or external
   generator manifests.
@@ -44,12 +49,12 @@ them requires a separately reviewed major design.
   `errorMapping.ts` into expo-iap) that the client package does not publish.
   Expo owns its `src/purchase-flow.ts` compatibility facade so its deep imports
   can retire independently; its core and adapters remain generated mirrors.
-- `src/store-registry.json` owns provider ids, aliases, tiers, and reports; see
+- `data/store-registry.json` owns provider ids, aliases, tiers, and reports; see
   [02-architecture.md](../../knowledge/internal/02-architecture.md#store-providers)
   and regenerate consumers with `bun run stores:generate` from the repo root.
-- `src/type.graphql`: common cross‑platform SDL only.
-- `src/type-ios.graphql`: iOS‑specific SDL only.
-- `src/type-android.graphql`: Android‑specific SDL only.
+- `schema/type.graphql`: common cross‑platform SDL only.
+- `schema/type-ios.graphql`: iOS‑specific SDL only.
+- `schema/type-android.graphql`: Android‑specific SDL only.
 
 ## Released compatibility
 
@@ -194,34 +199,30 @@ requires an approved design and migration guidance.
   The IR transformer rejects an omitted or conflicting concrete projection
   and emits only one generated deprecation tag per concrete field.
 - Resolver fields (Query/Mutation) model asynchronous behavior. The docs refer
-  to these as `Future`. Use a `# Future` inline comment in the SDL to make that
-  intent explicit for documentation tooling and generated Promise signatures.
-  - When feeding new APIs into the openiap.dev docs, always add this `# Future`
-    comment so the codegen post-processing rewrites the generated types to
-    return `Promise<…>` and the documentation stays accurate.
+  to these as `Future`. Mark each one with a `# Future` comment in the SDL; the
+  schema linter rejects a Query or Mutation field without it. Every generator
+  makes Query and Mutation fields asynchronous (`Promise<…>` in TypeScript), so
+  the marker documents that and does not select it.
 
 ---
 
 ## Code Generation Architecture
 
-The client specification uses a guarded TypeScript lane and an IR-based
-native/framework lane over the same schema inventory and contract metadata.
+Every language, TypeScript included, is generated from one IR built from the
+schema inventory and contract metadata.
 
 ### Generation Flow
 
 ```text
-GraphQL Schema (src/*.graphql)
+GraphQL Schema (schema/*.graphql)
          ↓
     Inventory + metadata + custom-input contracts
          ↓
-    ┌────────────────────────────┬─────────────────────────────┐
-    │ TypeScript                 │ Native/framework languages  │
-    │ graphql-codegen            │ strict parser → IR          │
-    │ + guarded post-processor   │ → Swift/Kotlin/Dart/         │
-    │                            │   GDScript/C# plugins        │
-    └────────────────────────────┴─────────────────────────────┘
-                          ↓
-              Generated Files (src/generated/*)
+    Strict parser → IR
+         ↓
+    TypeScript/Swift/Kotlin/Dart/GDScript/C# plugins
+         ↓
+    Generated Files (generated/*)
                           ↓
       generated-sync-manifest.mjs → sync-to-platforms.mjs
                           ↓
@@ -246,6 +247,7 @@ codegen/
 ├── fixtures/                    # Runtime fixtures for generated-code tests
 └── plugins/
     ├── base-plugin.ts           # Shared rendering rules (enum spellings, deprecations)
+    ├── typescript.ts
     ├── swift.ts
     ├── kotlin.ts
     ├── dart.ts
@@ -266,13 +268,14 @@ codegen/
 
 ### Language Plugin Features
 
-| Plugin       | Key Features                                                    |
-| ------------ | --------------------------------------------------------------- |
-| **Swift**    | Codable structs, flat `__typename` union coding, input defaults |
-| **Kotlin**   | sealed interface, fromJson/toJson, nullable patterns            |
-| **Dart**     | sealed class, factory constructors, extends/implements          |
-| **GDScript** | \_init() pattern, from_json/to_json, Variant type               |
-| **C#**       | records, JsonConverter, [JsonPolymorphic] unions                |
+| Plugin         | Key Features                                                    |
+| -------------- | --------------------------------------------------------------- |
+| **TypeScript** | types only: literal-union enums, `Args` aliases, no decoders    |
+| **Swift**      | Codable structs, flat `__typename` union coding, input defaults |
+| **Kotlin**     | sealed interface, fromJson/toJson, nullable patterns            |
+| **Dart**       | sealed class, factory constructors, extends/implements          |
+| **GDScript**   | \_init() pattern, from_json/to_json, Variant type               |
+| **C#**         | records, JsonConverter, [JsonPolymorphic] unions                |
 
 Swift, Kotlin, Dart, and C# encode a union value flat: the member's own fields
 plus `__typename` set to the member's GraphQL type name (`PurchaseIOS`), and
@@ -280,9 +283,16 @@ decode by dispatching on that name. A nested union (`ProductOrSubscription`)
 dispatches on the leaf name. GDScript has no union classes: a union-typed field
 holds the dictionary it received as a `Variant`, so it keeps whatever
 `__typename` the native bridge sent but never adds or checks one.
-`src/generated-wire.test.ts` round-trips one payload through every installed
-Swift, Dart, and .NET toolchain; CI's `test-gql` job, which installs all three,
-sets `OPENIAP_WIRE_TOOLCHAINS=required` to fail when one is missing.
+`test/generated-wire.test.ts` builds a value for every object, input, and union
+from the SDL (`codegen/fixtures/wire-cases.ts`), round-trips it through every
+installed Swift, Kotlin, Dart, .NET, and Godot toolchain, and feeds each
+language's output to the others. The Kotlin run compiles
+`generated/Types.kt` itself, the file the npm package exports. `VoidResult`,
+`# => Union` wrappers, and `PurchaseInput` are left out: they have no plain
+JSON round trip. `RequestPurchaseProps` gets one case per request branch, and
+Dart, which builds it in code, skips it. CI's `test-gql` job, which has all
+five toolchains, sets `OPENIAP_WIRE_TOOLCHAINS=required` to fail when one is
+missing.
 
 ### Scripts
 
@@ -293,12 +303,12 @@ bun run generate
 # Typecheck (strict) and run the test suite
 bun run test
 
-# Regenerate only the TypeScript lane, or only re-copy outputs to platforms
-bun run generate:ts
+# Only re-copy outputs to platforms
 bun run sync
 
 # Diagnostic single-plugin generation (always finish with `bun run generate`
 # before committing so every manifest target is synchronized)
+bun run generate:ts
 bun run generate:swift
 bun run generate:kotlin
 bun run generate:dart

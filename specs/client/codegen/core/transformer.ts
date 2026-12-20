@@ -630,11 +630,11 @@ class SchemaTransformer {
     const fields: IROperationField[] = graphqlFields.map((field) => {
       const args: IRArg[] = field.args.map((arg) => {
         const label = `${operationType.name}.${field.name}(${arg.name})`;
-        this.validatedDefault(arg, label);
         return {
           name: arg.name,
           description: this.descriptionWithDeprecation(arg.description, arg.deprecationReason, label),
           type: this.transformType(arg.type),
+          defaultValue: this.validatedDefault(arg, label),
         };
       });
 

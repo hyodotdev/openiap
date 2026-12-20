@@ -55,7 +55,7 @@ object ConformanceBehaviors {
     const val APPLE_PROVIDER_SUBSCRIPTION_BILLING_ISSUE = "apple-provider.subscription-billing-issue"
     const val APPLE_PROVIDER_OFFER_CODE_REDEMPTION = "apple-provider.offer-code-redemption"
 
-    /** Capability level per store, from specs/client/src/capability-matrix.mjs. */
+    /** Capability level per store, from specs/client/data/capability-matrix.mjs. */
     val CAPABILITY_MATRIX: Map<String, Map<String, String>> = mapOf(
         "pendingPurchases" to mapOf("Google" to "required", "Horizon" to "required", "Amazon" to "required"),
         "subscriptionBillingIssue" to mapOf("Google" to "required", "Horizon" to "unsupported", "Amazon" to "unsupported"),

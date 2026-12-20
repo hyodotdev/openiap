@@ -22,7 +22,7 @@ on:
       - "packages/google/gradle/robolectric-runtimes.gradle"
       - "packages/conformance/android/**"
       - "specs/client/codegen/plugins/gdscript.ts"
-      - "specs/client/src/generated/types.gd"
+      - "specs/client/generated/types.gd"
       - "openiap-versions.json"
       - "!**/*.md"
   push:
@@ -46,7 +46,7 @@ on:
       - "packages/google/gradle/robolectric-runtimes.gradle"
       - "packages/conformance/android/**"
       - "specs/client/codegen/plugins/gdscript.ts"
-      - "specs/client/src/generated/types.gd"
+      - "specs/client/generated/types.gd"
       - "openiap-versions.json"
       - "!**/*.md"
 

@@ -65,7 +65,7 @@ version, not a protocol version.
 ## Store Providers
 
 Apple and Android share one provider contract. `StoreProviderDescriptor`
-(`specs/client/src/type.graphql`) names the store id, platform, native core
+(`specs/client/schema/type.graphql`) names the store id, platform, native core
 version, Client Protocol version, and capability ids. Each native binding
 exposes a factory (`OpenIapProviderFactory`) with a public no-argument
 initializer; the app selects one provider and every SDK dispatches its
@@ -83,7 +83,7 @@ and `amazon` (Play keeps the `google` enum wire value). A new external store
 uses `unknown` with its own stable id; a provider serving an existing store
 reports that store's canonical id and legacy value.
 
-Registration is optional. `specs/client/src/store-registry.json` owns ids,
+Registration is optional. `specs/client/data/store-registry.json` owns ids,
 aliases, tiers, maintainers, repositories, coordinates, and latest conformance
 reports. `experimental` entries have at least one platform binding without a
 passing report; `community` entries carry a passing report for every platform
@@ -203,12 +203,12 @@ cd specs/client && bun run generate
 
 Generated files:
 
-- TypeScript: `src/generated/types.ts`
-- Swift: `src/generated/Types.swift`
-- Kotlin: `src/generated/Types.kt`
-- Dart: `src/generated/types.dart`
-- GDScript: `src/generated/types.gd`
-- C#: `src/generated/Types.cs`
+- TypeScript: `generated/types.ts`
+- Swift: `generated/Types.swift`
+- Kotlin: `generated/Types.kt`
+- Dart: `generated/types.dart`
+- GDScript: `generated/types.gd`
+- C#: `generated/Types.cs`
 
 ### specs/commerce-protocol
 
@@ -422,7 +422,9 @@ fun fetchProducts(
 
 **CRITICAL**: All async/Promise-returning operations in the GraphQL schema MUST include `# Future` comment above the field definition.
 
-The `# Future` comment tells the type generator to wrap the return type appropriately:
+The schema linter rejects a Query or Mutation field without the comment. Every
+generator makes those fields asynchronous, so the marker documents the behavior
+and does not select it:
 
 - TypeScript: `Promise<T>`
 - Swift: `async`

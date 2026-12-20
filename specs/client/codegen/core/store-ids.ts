@@ -1,4 +1,4 @@
-import registry from "../../src/store-registry.json";
+import registry from "../../data/store-registry.json";
 import { storeConstantName } from "../../store-registry.mjs";
 import { SWIFT_KEYWORDS } from "./utils.js";
 

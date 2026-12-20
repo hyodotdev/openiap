@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { kitApi, KitApiError, resolveLocalizedPayload } from "./kit-api";
+import { kitApi, KitApiError, resolveLocalizedPayload } from "../src/kit-api";
 
 function fakeFetch(
   recipe: (

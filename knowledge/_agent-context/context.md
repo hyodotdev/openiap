@@ -1,7 +1,7 @@
 # OpenIAP Project Context
 
 > **Auto-generated shared context for AI assistants**
-> Last updated: 2026-12-18T11:45:04.828Z
+> Last updated: 2026-12-19T20:09:04.741Z
 >
 > Canonical file: `knowledge/_agent-context/context.md`
 
@@ -72,7 +72,7 @@ fun buildModuleAndroid()
 the schema name exactly, including `Android` when the operation is Android-only.
 For example, `MutationHandlers.isBillingProgramAvailableAndroid` must
 be wired in `packages/google` because it is generated from
-`specs/client/src/api-android.graphql`; the hand-written implementation it
+`specs/client/schema/api-android.graphql`; the hand-written implementation it
 delegates to should still be suffix-free, such as
 `isBillingProgramAvailable()`.
 
@@ -344,7 +344,7 @@ version, not a protocol version.
 ## Store Providers
 
 Apple and Android share one provider contract. `StoreProviderDescriptor`
-(`specs/client/src/type.graphql`) names the store id, platform, native core
+(`specs/client/schema/type.graphql`) names the store id, platform, native core
 version, Client Protocol version, and capability ids. Each native binding
 exposes a factory (`OpenIapProviderFactory`) with a public no-argument
 initializer; the app selects one provider and every SDK dispatches its
@@ -362,7 +362,7 @@ and `amazon` (Play keeps the `google` enum wire value). A new external store
 uses `unknown` with its own stable id; a provider serving an existing store
 reports that store's canonical id and legacy value.
 
-Registration is optional. `specs/client/src/store-registry.json` owns ids,
+Registration is optional. `specs/client/data/store-registry.json` owns ids,
 aliases, tiers, maintainers, repositories, coordinates, and latest conformance
 reports. `experimental` entries have at least one platform binding without a
 passing report; `community` entries carry a passing report for every platform
@@ -482,12 +482,12 @@ cd specs/client && bun run generate
 
 Generated files:
 
-- TypeScript: `src/generated/types.ts`
-- Swift: `src/generated/Types.swift`
-- Kotlin: `src/generated/Types.kt`
-- Dart: `src/generated/types.dart`
-- GDScript: `src/generated/types.gd`
-- C#: `src/generated/Types.cs`
+- TypeScript: `generated/types.ts`
+- Swift: `generated/Types.swift`
+- Kotlin: `generated/Types.kt`
+- Dart: `generated/types.dart`
+- GDScript: `generated/types.gd`
+- C#: `generated/Types.cs`
 
 ### specs/commerce-protocol
 
@@ -701,7 +701,9 @@ fun fetchProducts(
 
 **CRITICAL**: All async/Promise-returning operations in the GraphQL schema MUST include `# Future` comment above the field definition.
 
-The `# Future` comment tells the type generator to wrap the return type appropriately:
+The schema linter rejects a Query or Mutation field without the comment. Every
+generator makes those fields asynchronous, so the marker documents the behavior
+and does not select it:
 
 - TypeScript: `Promise<T>`
 - Swift: `async`
@@ -1202,7 +1204,7 @@ Version is managed in `openiap-versions.json`:
 
 **To update GQL types:**
 
-1. Edit the canonical schema under `specs/client/src/`.
+1. Edit the canonical schema under `specs/client/schema/`.
 2. Run `cd specs/client && bun run generate`.
 3. Run `cd packages/apple && swift test` to verify compatibility.
 
@@ -1795,7 +1797,7 @@ The purchase flow is the worked example. `createPurchaseFlow`,
 `confirmWithIapkit`, and `confirmOnDeviceIOS` own duplicate deliveries,
 finishing, recovery, store and on-device verdicts, and pending plan changes,
 so purchase screens only subscribe to outcomes. Every SDK runs
-`specs/client/src/purchase-flow.vectors.json` against its own implementation,
+`specs/client/vectors/purchase-flow.vectors.json` against its own implementation,
 including the generated React Native and Expo core mirrors.
 
 The TypeScript SDKs import the dependency-free `purchase-flow-core.ts` directly.
@@ -1828,7 +1830,7 @@ Kotlin (or Swift) code references the affected symbol.
 Before committing any change that touches the following surfaces:
 
 - `packages/google/openiap/src/main/java/dev/hyo/openiap/OpenIapError.kt`
-- `specs/client/src/error.graphql` (ErrorCode enum additions — ripples
+- `specs/client/schema/error.graphql` (ErrorCode enum additions — ripples
   through every generated `Types.*`)
 - `packages/apple/Sources/Models/OpenIapError.swift`
 - `packages/apple/Sources/OpenIapModule.swift` (public function
@@ -3300,7 +3302,7 @@ When two places disagree, the upstream wins:
 ```
 GraphQL schema  →  generated Types  →  hand-written wrapper SDK  →  docs page
 (specs/client      (libraries/*/src       (Swift / Kotlin /          (packages/docs/
- /src/*.graphql)   /types.{ts,kt,...})    Dart / TS / GDScript)        src/pages/...)
+ /schema/*.graphql) /types.{ts,kt,...})   Dart / TS / GDScript)        src/pages/...)
 ```
 
 - `specs/client/schema-files.mjs` — ordered inventory of every production SDL
@@ -3309,7 +3311,7 @@ GraphQL schema  →  generated Types  →  hand-written wrapper SDK  →  docs p
 - `specs/client/schema-source-utils.mjs` — shared source identity normalization
   and block-string line detection. Metadata extractors must not duplicate this
   lexical bookkeeping.
-- `specs/client/src/*.graphql` — schema descriptions ARE the canonical doc
+- `specs/client/schema/*.graphql` — schema descriptions ARE the canonical doc
   string. Edits propagate via `bun run generate` to every generated
   `types.ts`, `Types.kt`, `Types.swift`, `types.dart`, `types.gd`, and
   `Types.cs`.
@@ -3391,7 +3393,7 @@ When changing a default, update:
 
 When a Type doc page lists fields in a `<table>` or `<ul>`, every field name
 MUST exist in the canonical generated
-`specs/client/src/generated/types.ts` shape, which is synchronized into Expo
+`specs/client/generated/types.ts` shape, which is synchronized into Expo
 and React Native. The audit parses that TypeScript SSOT with the compiler AST
 and flags fields that do not appear in the declaration.
 

@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - "libraries/flutter_inapp_purchase/**"
-      - "specs/client/src/generated/types.dart"
+      - "specs/client/generated/types.dart"
       - "packages/apple/Sources/**"
       - "packages/apple/Package.swift"
       - "openiap-versions.json"
@@ -31,7 +31,7 @@ on:
     branches: [main]
     paths:
       - "libraries/flutter_inapp_purchase/**"
-      - "specs/client/src/generated/types.dart"
+      - "specs/client/generated/types.dart"
       - "packages/apple/Sources/**"
       - "packages/apple/Package.swift"
       - "openiap-versions.json"

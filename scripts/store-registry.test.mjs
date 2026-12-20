@@ -14,7 +14,7 @@ import { SUITE_VERSION } from "../packages/conformance/src/spec/suite-version.mj
 const registry = () =>
   JSON.parse(
     readFileSync(
-      new URL("../specs/client/src/store-registry.json", import.meta.url),
+      new URL("../specs/client/data/store-registry.json", import.meta.url),
       "utf8",
     ),
   );

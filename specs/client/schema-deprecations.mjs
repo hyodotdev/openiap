@@ -55,13 +55,12 @@ const canonicalReason = ({ directive, issues, label, line, sourceId }) => {
 
 /**
  * Extract and validate the canonical deprecation metadata shared by linting,
- * IR generation, TypeScript post-processing, and generated-output tests.
+ * IR generation, and generated-output tests.
  */
 export const extractSchemaDeprecations = (sources) => {
   const entries = [];
   const issues = [];
   const typeReasons = new Map();
-  const operationArguments = [];
   const entryOwners = new Map();
 
   for (const { sourceId, sdl } of normalizeSchemaSources(sources)) {
@@ -193,21 +192,12 @@ export const extractSchemaDeprecations = (sources) => {
         if (!('arguments' in field)) continue;
         for (const argument of field.arguments ?? []) {
           const argumentPath = `${fieldPath}.${argument.name.value}`;
-          const entry = processNode({
+          processNode({
             node: argument,
             ownerPath: argumentPath,
             parentKind: field.kind,
             parentName: fieldPath,
           });
-          const directive = (argument.directives ?? []).find((candidate) => candidate.name.value === 'deprecated');
-          if (entry && directive && (typeName === 'Query' || typeName === 'Mutation' || typeName === 'Subscription')) {
-            operationArguments.push({
-              rootName: typeName,
-              fieldName: field.name.value,
-              argumentName: argument.name.value,
-              reason: entry.reason,
-            });
-          }
         }
       }
     }
@@ -216,7 +206,6 @@ export const extractSchemaDeprecations = (sources) => {
   return {
     entries,
     issues,
-    operationArguments,
     typeReasons: new Map([...typeReasons].map(([name, metadata]) => [name, metadata.reason])),
   };
 };

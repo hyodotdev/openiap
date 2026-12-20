@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 function generated(name: string): string {
-  return readFileSync(new URL(`./generated/${name}`, import.meta.url), 'utf8');
+  return readFileSync(new URL(`../generated/${name}`, import.meta.url), 'utf8');
 }
 
 describe('RequestPurchaseProps generated invariants', () => {

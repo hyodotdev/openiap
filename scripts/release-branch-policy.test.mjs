@@ -2747,7 +2747,7 @@ test("the client protocol's purchase-flow helper and its mirrors need a release 
     published.map(([, file]) => file),
   );
   assert.equal(
-    shipsInAnyPackage("specs/client/src/purchase-flow.test.ts"),
+    shipsInAnyPackage("specs/client/test/purchase-flow.test.ts"),
     false,
   );
 });

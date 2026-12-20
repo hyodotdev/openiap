@@ -72,7 +72,7 @@ The generator runs from a checkout of the OpenIAP repository; it is not included
 in the npm package. Run the commands below from `specs/client` unless stated otherwise.
 
 This package is the single source of truth for the OpenIAP client GraphQL schema. The SDL
-files live in `src/` and are split into common (`type.graphql`, `api.graphql`), error
+files live in `schema/` and are split into common (`type.graphql`, `api.graphql`), error
 taxonomy (`error.graphql`), and platform-specific (`*-ios.graphql`, `*-android.graphql`)
 definitions.
 
@@ -97,10 +97,9 @@ code-generation SDL extensions (including nested union wrappers and comment
 markers), validates their ownership, and keeps every published SDK copy in
 sync. Update the schema files first, then run `bun run generate`.
 
-TypeScript uses graphql-codegen followed by guarded AST post-processing. The
-other five outputs use the strict parser, shared IR transformer, and language
-plugins under `codegen/`. Both paths consume the same schema inventory,
-marker/deprecation metadata, and typed custom-input contracts. Platform copies
+All six outputs use the strict parser, shared IR transformer, and language
+plugins under `codegen/`, over one schema inventory, marker/deprecation
+metadata, and typed custom-input contracts. Platform copies
 are distributed through `generated-sync-manifest.mjs`; do not add a second
 copy list or generator entrypoint.
 
@@ -110,35 +109,31 @@ and required fields stop every language generator.
 
 Generated outputs:
 
-- `src/generated/types.ts` — TypeScript
-- `src/generated/Types.swift` — Swift
-- `src/generated/Types.kt` — Kotlin
-- `src/generated/types.dart` — Dart
-- `src/generated/types.gd` — GDScript
-- `src/generated/Types.cs` — C# / .NET MAUI
+- `generated/types.ts` — TypeScript
+- `generated/Types.swift` — Swift
+- `generated/Types.kt` — Kotlin
+- `generated/types.dart` — Dart
+- `generated/types.gd` — GDScript
+- `generated/Types.cs` — C# / .NET MAUI
 
 ---
 
 ## TypeScript
 
-Uses [`@graphql-codegen/cli`](https://www.the-guild.dev/graphql/codegen).
-
 1. Install the repository-pinned Bun version.
 2. Install dependencies once from the monorepo root: `bun install --frozen-lockfile`
 3. Run the complete canonical pipeline: `bun run generate`
-4. Generated TypeScript output: `src/generated/types.ts`
+4. Generated TypeScript output: `generated/types.ts`
 
-Configuration lives in `codegen.ts`. The script merges every SDL file and
-emits a schema-first type layer that mirrors the documented shapes.
-`generate:ts` remains an internal diagnostic stage of the complete command;
-do not commit its partial output without the final native generation and
-manifest sync stages.
+`codegen/plugins/typescript.ts` prints the types from the shared IR.
+`generate:ts` writes only this file for diagnosis; do not commit its output
+without the complete command's manifest sync.
 
 ---
 
 ## Workflow Tips
 
-- Treat the SDL files in `src/` as the canonical schema. Commit schema updates
+- Treat the SDL files in `schema/` as the canonical schema. Commit schema updates
   before shipping generated code.
 - Do not feed the SDL directly to general-purpose GraphQL client generators.
   `ProductOrSubscription` intentionally composes generated union wrappers, so

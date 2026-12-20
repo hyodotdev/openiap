@@ -75,7 +75,7 @@ describe("generated sync manifest", () => {
       expectedFileNames,
     );
     expect(gqlPackageRelativePath(GQL_GENERATED_SOURCE_DIRECTORY)).toBe(
-      "src/generated",
+      "generated",
     );
     expect(() => generatedSourceFileName("missingGroup")).toThrow(
       "Expected a generated manifest group",
@@ -95,7 +95,7 @@ describe("generated sync manifest", () => {
   });
 
   it("distinguishes canonical generator inputs from generated outputs", () => {
-    expect(isGqlGenerationInputPath("specs/client/src/schema.graphql")).toBe(
+    expect(isGqlGenerationInputPath("specs/client/schema/schema.graphql")).toBe(
       true,
     );
     expect(
@@ -105,7 +105,7 @@ describe("generated sync manifest", () => {
     expect(isGqlGenerationInputPath("package.json")).toBe(true);
     expect(isGqlGenerationInputPath("bun.lock")).toBe(true);
     expect(
-      isGqlGenerationInputPath("specs/client/src/generated/types.ts"),
+      isGqlGenerationInputPath("specs/client/generated/types.ts"),
     ).toBe(false);
     expect(
       isGqlGenerationInputPath("libraries/react-native-iap/src/types.ts"),
@@ -212,9 +212,7 @@ describe("generated sync manifest", () => {
       "specs/client/scripts/sync-to-platforms.mjs",
       "specs/client/scripts/assert-generated-staged.mjs",
       "specs/client/scripts/verify-generated-sync.mjs",
-      "specs/client/codegen.ts",
       "specs/client/codegen/index.ts",
-      "specs/client/scripts/fix-generated-types.mjs",
       "scripts/audit-docs.ts",
       "scripts/audit-non-godot-parity.mjs",
     ]) {
@@ -418,7 +416,7 @@ printf '%s|%s' "$GIT_INDEX_FILE" "$GIT_DIR" > "$HOOK_AFTER_FILE"
       "cd specs/client && bun run generate",
     );
     expect(gqlPackageJson.scripts.generate).toBe(
-      "bun run generate:ts && bun codegen/index.ts && bun scripts/generate-gdscript-runtime-fixture.ts && bun run sync",
+      "bun codegen/index.ts && bun scripts/generate-gdscript-runtime-fixture.ts && bun run sync",
     );
 
     for (const path of [

@@ -6,7 +6,7 @@
  *   1. Walks every `packages/docs/src/pages/docs/apis/**\/*.tsx` and
  *      `packages/docs/src/pages/docs/types/**\/*.tsx` page.
  *   2. Loads the generated TypeScript SSOT from
- *      `specs/client/src/generated/types.ts` and indexes every exported
+ *      `specs/client/generated/types.ts` and indexes every exported
  *      `interface` and object-shaped `type` alias field.
  *   3. For each doc page, extracts:
  *        - `<Link to="/docs/...">` targets

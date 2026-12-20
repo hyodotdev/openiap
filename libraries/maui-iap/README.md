@@ -196,7 +196,7 @@ manifest entries.
 
 - **Generated:** [`src/OpenIap.Maui/Types.cs`](src/OpenIap.Maui/Types.cs) is
   synced from
-  [`specs/client/src/generated/Types.cs`](../../specs/client/src/generated/Types.cs).
+  [`specs/client/generated/Types.cs`](../../specs/client/generated/Types.cs).
   Do not edit it by hand.
 - **Hand-written:** [`OpenIap.cs`](src/OpenIap.Maui/OpenIap.cs),
   [`ObservableExtensions.cs`](src/OpenIap.Maui/ObservableExtensions.cs), native

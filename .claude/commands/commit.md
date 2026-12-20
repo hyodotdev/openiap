@@ -24,7 +24,7 @@ Commit the current changes; push or open a PR only when requested.
 
 ```bash
 # Full workflow: commit gql spec, push, create PR
-/commit specs/client/src/*.graphql --pr
+/commit specs/client/schema/*.graphql --pr
 
 # Commit all and create PR
 /commit --all --pr
@@ -144,13 +144,13 @@ complete change. Include any missing release-note work in this batch.
 **GQL schema only (FIRST COMMIT):**
 
 ```bash
-git add specs/client/src/*.graphql
+git add specs/client/schema/*.graphql
 ```
 
 **Generated types (SECOND COMMIT):**
 
 ```bash
-git add specs/client/src/generated/
+git add specs/client/generated/
 ```
 
 **Specific path:**
@@ -271,8 +271,8 @@ When making cross-package changes, commit in this order:
 
 | Order | Path                          | Description                              |
 | ----- | ----------------------------- | ---------------------------------------- |
-| 1     | `specs/client/src/*.graphql`  | GraphQL schema ONLY (no generated types) |
-| 2     | `specs/client/src/generated/` | Generated types (after schema review)    |
+| 1     | `specs/client/schema/*.graphql`  | GraphQL schema ONLY (no generated types) |
+| 2     | `specs/client/generated/` | Generated types (after schema review)    |
 | 3     | `packages/apple/`             | iOS implementation                       |
 | 4     | `packages/google/`            | Android implementation                   |
 | 5     | `packages/docs/`              | Documentation updates                    |
@@ -283,13 +283,13 @@ When making cross-package changes, commit in this order:
 
 ```bash
 # Stage ONLY .graphql files (not generated/)
-git add specs/client/src/*.graphql
+git add specs/client/schema/*.graphql
 
 # Verify - should only show .graphql files
 git diff --cached --name-only
-# specs/client/src/type-android.graphql
-# specs/client/src/type-ios.graphql
-# specs/client/src/type.graphql
+# specs/client/schema/type-android.graphql
+# specs/client/schema/type-ios.graphql
+# specs/client/schema/type.graphql
 
 # Commit schema changes
 git commit -m "feat(gql): add new types..."
@@ -385,9 +385,9 @@ Checks: swift build, the three Gradle flavor compiles, docs typecheck.
 ```bash
 # Full workflow from main
 git checkout -b feat/my-feature
-git add specs/client/src/*.graphql
+git add specs/client/schema/*.graphql
 git commit -m "feat(gql): add new types"
-git add specs/client/src/generated/
+git add specs/client/generated/
 git commit -m "chore(gql): regenerate types"
 git add packages/apple/
 git commit -m "feat(apple): implement new types"

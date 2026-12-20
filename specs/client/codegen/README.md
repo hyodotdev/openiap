@@ -1,8 +1,7 @@
 # Code Generation System
 
-IR-based code generation system for Swift, Kotlin, Dart, GDScript, and C#.
-TypeScript uses the sibling graphql-codegen plus guarded AST pipeline described
-in `../CONVENTION.md`.
+IR-based code generation system for TypeScript, Swift, Kotlin, Dart, GDScript,
+and C#.
 
 ## Architecture
 
@@ -37,7 +36,7 @@ bun codegen/index.ts swift
 bun codegen/index.ts kotlin dart
 
 # Package scripts from specs/client
-bun run generate            # TypeScript + all IR plugins + sync
+bun run generate            # All plugins + sync
 bun run generate:csharp     # Single-language example
 ```
 
@@ -88,6 +87,7 @@ cd specs/client
 bun run test
 ```
 
-This typechecks `codegen/` and `src/` in strict mode, then runs the Vitest
+This typechecks `codegen/`, `src/` and `test/` in strict mode, then runs the Vitest
 suite: schema parsing, transformation, generated fixtures, and a wire
-round trip through every installed Swift, Dart, and .NET toolchain.
+round trip of every schema type through every installed Swift, Kotlin, Dart,
+.NET, and Godot toolchain.

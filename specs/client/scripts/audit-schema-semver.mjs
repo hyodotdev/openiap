@@ -20,8 +20,23 @@ import { validateVersion } from "../../../scripts/release-branch-policy.mjs";
 
 const scriptPath = fileURLToPath(import.meta.url);
 const repositoryRoot = path.resolve(path.dirname(scriptPath), "..", "..", "..");
-const SCHEMA_DIR = "specs/client/src";
+const SCHEMA_DIR = "specs/client/schema";
 const SCHEMA_PACKAGE_ROOTS = ["specs/client", "packages/gql"];
+// The SDL lived in src/ through client protocol 1.7.0; a ref keeps the folder it had.
+const SCHEMA_DIRECTORY_NAMES = ["schema", "src"];
+
+const sdlDirectory = (readSource, packageRoot, names) =>
+  SCHEMA_DIRECTORY_NAMES.map((name) => `${packageRoot}/${name}`).find(
+    (directory) =>
+      names.some((name) => {
+        try {
+          readSource(`${directory}/${name}`);
+          return true;
+        } catch {
+          return false;
+        }
+      }),
+  );
 
 function runGit(args, root) {
   return execFileSync("git", args, {
@@ -148,7 +163,12 @@ export function selectSchemaSnapshot(readSource) {
         readSource(`${packageRoot}/schema-files.mjs`),
       );
       if (names.length > 0) {
-        return { directory: `${packageRoot}/src`, names };
+        return {
+          directory:
+            sdlDirectory(readSource, packageRoot, names) ??
+            `${packageRoot}/schema`,
+          names,
+        };
       }
     } catch {
       // Try the prior canonical location so a directory-move PR is comparable.
@@ -157,16 +177,8 @@ export function selectSchemaSnapshot(readSource) {
   // Refs older than the inventory file keep the SDL under the canonical
   // directory of their time, so pick the first root that still holds it.
   for (const packageRoot of SCHEMA_PACKAGE_ROOTS) {
-    const directory = `${packageRoot}/src`;
-    const present = SCHEMA_FILE_NAMES.some((name) => {
-      try {
-        readSource(`${directory}/${name}`);
-        return true;
-      } catch {
-        return false;
-      }
-    });
-    if (present) return { directory, names: SCHEMA_FILE_NAMES };
+    const directory = sdlDirectory(readSource, packageRoot, SCHEMA_FILE_NAMES);
+    if (directory) return { directory, names: SCHEMA_FILE_NAMES };
   }
   return { directory: SCHEMA_DIR, names: SCHEMA_FILE_NAMES };
 }

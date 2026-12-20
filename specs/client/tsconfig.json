@@ -10,5 +10,5 @@
     "target": "ES2022",
     "types": ["bun"]
   },
-  "include": ["*.ts", "codegen/**/*.ts", "src/*.ts", "scripts/*.ts"]
+  "include": ["*.ts", "codegen/**/*.ts", "generated/*.ts", "src/*.ts", "test/*.ts", "scripts/*.ts"]
 }

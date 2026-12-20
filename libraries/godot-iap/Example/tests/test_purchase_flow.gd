@@ -9,7 +9,7 @@ const PurchaseConfirmers = preload("res://addons/godot-iap/purchase_confirmers.g
 const GodotIapWrapper = preload("res://addons/godot-iap/godot_iap.gd")
 const EnvelopeTests = preload("res://tests/test_envelope_parsing.gd")
 const Types = preload("res://addons/godot-iap/types.gd")
-# A copy synced from specs/client/src/purchase-flow.vectors.json.
+# A copy synced from specs/client/vectors/purchase-flow.vectors.json.
 const VECTORS_PATH := "res://tests/fixtures/purchase-flow.vectors.json"
 
 var _passed := 0

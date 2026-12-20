@@ -4,7 +4,7 @@ import { nullableEnumListSchema } from "../codegen/fixtures/nullable-enum-list.j
 import { GDScriptPlugin } from "../codegen/plugins/gdscript.js";
 
 const generated = readFileSync(
-  new URL("./generated/types.gd", import.meta.url),
+  new URL("../generated/types.gd", import.meta.url),
   "utf8",
 );
 const nullableEnumListFixture = readFileSync(

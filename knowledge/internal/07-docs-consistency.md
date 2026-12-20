@@ -13,7 +13,7 @@ When two places disagree, the upstream wins:
 ```
 GraphQL schema  →  generated Types  →  hand-written wrapper SDK  →  docs page
 (specs/client      (libraries/*/src       (Swift / Kotlin /          (packages/docs/
- /src/*.graphql)   /types.{ts,kt,...})    Dart / TS / GDScript)        src/pages/...)
+ /schema/*.graphql) /types.{ts,kt,...})   Dart / TS / GDScript)        src/pages/...)
 ```
 
 - `specs/client/schema-files.mjs` — ordered inventory of every production SDL
@@ -22,7 +22,7 @@ GraphQL schema  →  generated Types  →  hand-written wrapper SDK  →  docs p
 - `specs/client/schema-source-utils.mjs` — shared source identity normalization
   and block-string line detection. Metadata extractors must not duplicate this
   lexical bookkeeping.
-- `specs/client/src/*.graphql` — schema descriptions ARE the canonical doc
+- `specs/client/schema/*.graphql` — schema descriptions ARE the canonical doc
   string. Edits propagate via `bun run generate` to every generated
   `types.ts`, `Types.kt`, `Types.swift`, `types.dart`, `types.gd`, and
   `Types.cs`.
@@ -104,7 +104,7 @@ When changing a default, update:
 
 When a Type doc page lists fields in a `<table>` or `<ul>`, every field name
 MUST exist in the canonical generated
-`specs/client/src/generated/types.ts` shape, which is synchronized into Expo
+`specs/client/generated/types.ts` shape, which is synchronized into Expo
 and React Native. The audit parses that TypeScript SSOT with the compiler AST
 and flags fields that do not appear in the declaration.
 

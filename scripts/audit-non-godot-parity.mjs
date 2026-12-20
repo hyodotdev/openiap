@@ -375,7 +375,7 @@ function checkNoOutboundWebhookStream() {
   const forbiddenFiles = [
     "packages/kit/server/api/v1/webhookStreamDrain.ts",
     "packages/kit/convex/webhooks/query.ts",
-    "specs/client/src/webhook.graphql",
+    "specs/client/schema/webhook.graphql",
     "specs/client/src/webhook-client.ts",
     "libraries/react-native-iap/src/webhook-client.ts",
     "libraries/react-native-iap/src/hooks/useWebhookEvents.ts",
@@ -458,7 +458,12 @@ function checkNoOutboundWebhookStream() {
   }
 
   const activeRoots = [
+    "specs/client/schema",
+    "specs/client/generated",
     "specs/client/src",
+    "specs/client/data",
+    "specs/client/vectors",
+    "specs/client/test",
     "packages/apple/Sources",
     "packages/apple/Example",
     "packages/google/openiap/src",
@@ -1615,7 +1620,7 @@ function checkConformanceSuite() {
     "packages/conformance/src/runner/report.mjs",
     "packages/conformance/scripts/generate-behavior-ids.mjs",
     "packages/conformance/scripts/coverage-report.mjs",
-    "specs/client/src/capability-matrix.mjs",
+    "specs/client/data/capability-matrix.mjs",
     // Per-implementation adapters. Deleting one silently drops that
     // implementation from the coverage report instead of failing.
     "packages/apple/Tests/OpenIapTests/StoreConformanceTests.swift",
@@ -3367,7 +3372,7 @@ function checkBillingChoiceFieldBindings() {
     "type-ios.graphql",
   ]) {
     expectNotIncludes(
-      `specs/client/src/${schema}`,
+      `specs/client/schema/${schema}`,
       ["OpenIAP Spec"],
       "published annotations name the OpenIAP level, not a spec",
     );
@@ -3844,7 +3849,7 @@ function checkBillingChoiceFieldBindings() {
 
   for (const [file, bindings] of [
     [
-      "specs/client/src/error.graphql",
+      "specs/client/schema/error.graphql",
       ["subResponseCodeAndroid: SubResponseCodeAndroid"],
     ],
     [
@@ -6786,7 +6791,7 @@ function checkFrameworkDependencyHygiene() {
     const facadeSkips = new Set([
       "auto",
       "none",
-      ...JSON.parse(read("specs/client/src/store-registry.json"))
+      ...JSON.parse(read("specs/client/data/store-registry.json"))
         .stores.filter((store) =>
           storeBindings(store).some(
             (binding) => binding.platform === "android",
@@ -8501,12 +8506,12 @@ function checkFrameworkDependencyHygiene() {
 
 function checkXcode27StoreKitCoverage() {
   expectIncludes(
-    "specs/client/src/api.graphql",
+    "specs/client/schema/api.graphql",
     ["openRedeemOfferCode: Purchase"],
     "Xcode 27 offer-code redemption result contract",
   );
   expectIncludes(
-    "specs/client/src/type-ios.graphql",
+    "specs/client/schema/type-ios.graphql",
     [
       "SubscriptionBundle",
       "SubscriptionSuite",
@@ -8765,7 +8770,7 @@ function checkXcode27StoreKitCoverage() {
     );
   }
   expectNotIncludes(
-    "specs/client/src/type-ios.graphql",
+    "specs/client/schema/type-ios.graphql",
     ["GroupPurchase", "groupPurchase", "seatCount"],
     "unpublished Group Purchase contract must stay out of the public schema",
   );

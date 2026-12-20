@@ -208,7 +208,7 @@ test('applies the theme before first paint, even with storage blocked', async ()
 
 test('search signatures match the client schema', async () => {
   const { apiData } = await vite.ssrLoadModule('/src/lib/searchData.ts');
-  const schemaDir = new URL('../../../specs/client/src/', import.meta.url);
+  const schemaDir = new URL('../../../specs/client/schema/', import.meta.url);
   let schema = '';
   for (const file of (await readdir(schemaDir)).sort()) {
     if (file.endsWith('.graphql'))
