@@ -197,7 +197,7 @@
     },
     "specs/client": {
       "name": "@hyodotdev/openiap-client-protocol",
-      "version": "1.7.0",
+      "version": "1.8.0",
       "devDependencies": {
         "@types/bun": "^1.2.0",
         "graphql": "^16.11.0",
