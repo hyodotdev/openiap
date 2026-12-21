@@ -19,6 +19,11 @@ ignoreUntil = 2027-01-07
 reason = "The fix is minimatch 11.0.8. Expo fingerprint and glob 13 require minimatch 10, and so does the resolved TypeScript-ESLint parser, which accepts 11 from 8.73.0. The flaw is in minimatch.escape(); glob only re-exports it and nothing in this lock calls it. These copies serve local project discovery, fingerprinting and lint; the published expo-iap mobile entry points do not import them. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-c859-jr93-m5j4. Rechecked 2026-12-07: Expo fingerprint 0.22.0 and glob 13.0.7 still require minimatch 10."
 
 [[IgnoredVulns]]
-id = "GHSA-c6wh-w8c3-cv3g"
+id = "GHSA-wp8c-jm64-5g84"
 ignoreUntil = 2027-01-07
-reason = "The fix is glob 14.0.6. This lock resolves glob 13 for expo-module-scripts and glob 7 for Babel CLI 7, Jest 29 and test-exclude 6; each requires its line. An absolute ignore pattern is dropped only when the root or cwd path contains braces. These copies run builds, lint and tests in the trusted checkout, where a missed exclusion exposes nothing, and the published expo-iap mobile entry points do not import glob. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-c6wh-w8c3-cv3g. Rechecked 2026-12-07: expo-module-scripts 56.0.8 still requires glob 13."
+reason = "The fix is parse5 8.1.1. This lock resolves parse5 7 for jsdom 20 under jest-environment-jsdom 29 and for @types/jsdom 20, which require parse5 ^7. The bug is a denial of service on crafted HTML; these copies run unit tests in the trusted checkout on fixtures the repository writes, and the published package does not import parse5. Recheck jsdom before expiry: https://github.com/advisories/GHSA-wp8c-jm64-5g84. Rechecked 2026-12-22: jest-environment-jsdom 30.5.2 requires jsdom ^26.1.0, which requires parse5 ^7.2.1."
+
+[[IgnoredVulns]]
+id = "GHSA-rwwr-mcmf-whxp"
+ignoreUntil = 2027-01-07
+reason = "The fix is plist 5.0.1, a new major. This lock reaches plist 3 through @expo/config-plugins 58, xcode 4.0.0 and simple-plist 1.3.1, and simple-plist requires plist ^3.0.5. The bug is uncontrolled recursion on a crafted property list. expo-iap does not bundle plist: its config plugin reaches it through the app's own expo at prebuild, where it edits the app's Info.plist and Xcode project on the developer's machine, and the mobile entry points do not import it. Recheck simple-plist and xcode before expiry: https://github.com/advisories/GHSA-rwwr-mcmf-whxp. Rechecked 2026-12-22: xcode 4.0.0 requires simple-plist ^1.3.1, its latest release, which requires plist ^3.0.5."

@@ -19,6 +19,11 @@ ignoreUntil = 2027-01-07
 reason = "The fix is minimatch 11.0.8. Glob 11, glob 13, test-exclude and Expo fingerprint require minimatch 10, and the coverage tooling's glob 10 requires minimatch 9. The flaw is in minimatch.escape(); glob only re-exports it and nothing in this lock calls it. These copies serve local project discovery, test coverage and fingerprinting; the example mobile entry points and published expo-iap runtime do not import them. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-c859-jr93-m5j4. Rechecked 2026-12-07: glob 11.1.0, glob 13.0.7, test-exclude 8.0.0 and Expo fingerprint 0.22.0 still require minimatch 10."
 
 [[IgnoredVulns]]
-id = "GHSA-c6wh-w8c3-cv3g"
+id = "GHSA-wp8c-jm64-5g84"
 ignoreUntil = 2027-01-07
-reason = "The fix is glob 14.0.6. This lock resolves glob 13 for Jest 30, glob 11 for the React Native TV config plugin, glob 10 for test-exclude 7, and glob 7 for rimraf 3 and test-exclude 6; each requires its line. An absolute ignore pattern is dropped only when the root or cwd path contains braces. These copies run tests, coverage and project setup in the trusted checkout, where a missed exclusion exposes nothing, and the example mobile entry points and published expo-iap runtime do not import glob. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-c6wh-w8c3-cv3g. Rechecked 2026-12-07: Jest 30.5.2 still requires glob 13 and the React Native TV config plugin 0.1.7 requires glob 11."
+reason = "The fix is parse5 8.1.1. This lock resolves parse5 7 for jsdom 26 under jest-environment-jsdom 30 and for @types/jsdom 21, which require parse5 ^7. The bug is a denial of service on crafted HTML; these copies run unit tests in the trusted checkout on fixtures the repository writes, and the example app bundle does not import parse5. Recheck jsdom before expiry: https://github.com/advisories/GHSA-wp8c-jm64-5g84. Rechecked 2026-12-22: jest-environment-jsdom 30.5.2 requires jsdom ^26.1.0, which requires parse5 ^7.2.1."
+
+[[IgnoredVulns]]
+id = "GHSA-rwwr-mcmf-whxp"
+ignoreUntil = 2027-01-07
+reason = "The fix is plist 5.0.1, a new major. This lock reaches plist 3 through @expo/config-plugins 58, xcode 4.0.0 and simple-plist 1.3.1, and simple-plist requires plist ^3.0.5. The bug is uncontrolled recursion on a crafted property list. The example's expo runs it at prebuild, where the config plugin edits the example's own Info.plist and Xcode project on the developer's machine; the app bundle does not import plist. Recheck simple-plist and xcode before expiry: https://github.com/advisories/GHSA-rwwr-mcmf-whxp. Rechecked 2026-12-22: xcode 4.0.0 requires simple-plist ^1.3.1, its latest release, which requires plist ^3.0.5."
