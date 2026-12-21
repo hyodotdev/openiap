@@ -1,5 +1,13 @@
 # Changelog
 
+## 11.8.0 (2026-12-21)
+
+- fix(spec): one generation path, Kotlin types that compile, a wire test for every type, and a schema/src layout (#675)
+- feat: add canMakePaymentsIOS so apps can tell when iOS purchases are blocked (#674)
+- feat(apple): serve openiap pods from openiap.dev after Trunk went read-only
+- See the consolidated OpenIAP release notes: https://openiap.dev/docs/updates/releases#flutter-iap-11.8.0
+
+
 ## 11.7.2 (2026-12-18)
 
 - fix(google): wait for Play's setup answer when a new client reports ready (#672)
