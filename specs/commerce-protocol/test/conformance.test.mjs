@@ -532,6 +532,48 @@ describe("the portable conformance runner", () => {
     expect(failures[0].failures.join(" ")).toContain("REST status");
   });
 
+  it("lets an error message change between repeated calls, but not its code (SPEC 8)", async () => {
+    const run = async (errorFor) => {
+      const provider = createMockProvider();
+      let call = 0;
+      const report = await runConformance({
+        adapters: [
+          createRestAdapter({
+            baseUrl: BASE_URL,
+            fetch: async (url, options) => {
+              const response = await provider.fetch(url, options);
+              if (!response.ok || !new URL(url).pathname.endsWith("/verify")) {
+                return response;
+              }
+              return new Response(
+                JSON.stringify({ error: errorFor((call += 1)) }),
+                {
+                  status: 502,
+                  headers: { "Content-Type": "application/json" },
+                },
+              );
+            },
+            credentials: provider.credentials,
+          }),
+        ],
+        Ajv,
+        credentials: provider.credentials,
+      });
+      return report.results
+        .flatMap((result) => result.failures)
+        .filter((failure) => failure.includes("not idempotent"));
+    };
+    expect(
+      await run((call) => ({
+        code: "VERIFICATION_FAILED",
+        message: `Request ${call} failed`,
+      })),
+    ).toEqual([]);
+    expect(
+      await run((call) => ({ code: `CODE_${call}`, message: "Failed" })),
+    ).not.toEqual([]);
+  });
+
   it("fails parity when the two bindings answer differently", async () => {
     const provider = createMockProvider();
     const skewedFetch = async (url, options) => {
