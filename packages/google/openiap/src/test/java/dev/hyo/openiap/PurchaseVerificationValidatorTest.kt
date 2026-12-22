@@ -299,6 +299,19 @@ class PurchaseVerificationValidatorTest {
     }
 
     @Test
+    fun `verifyPurchaseWithHorizon rejects an empty success body`() = runTest {
+        val props = VerifyPurchaseProps(
+            horizon = VerifyPurchaseHorizonOptions(accessToken = "token", sku = "premium_monthly", userId = "user-1")
+        )
+
+        val failure = runCatching {
+            verifyPurchaseWithHorizon(props, "app-id", "TEST_TAG") { _ -> FakeHttpURLConnection(200, "") }
+        }.exceptionOrNull()
+
+        assertEquals(OpenIapError.InvalidPurchaseVerification, failure)
+    }
+
+    @Test
     fun `verifyPurchaseWithIapkit throws without android store props`() = runTest {
         val props = RequestVerifyPurchaseWithIapkitProps(
             apiKey = null,

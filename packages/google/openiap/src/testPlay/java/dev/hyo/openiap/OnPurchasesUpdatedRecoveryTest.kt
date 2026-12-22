@@ -47,6 +47,7 @@ import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryProductDetailsResult
 import com.android.billingclient.api.QueryPurchasesParams
 import dev.hyo.openiap.helpers.finishPurchaseToken
+import dev.hyo.openiap.listener.OpenIapDeveloperProvidedBillingListener
 import dev.hyo.openiap.listener.OpenIapPurchaseErrorListener
 import dev.hyo.openiap.listener.OpenIapPurchaseUpdateListener
 import dev.hyo.openiap.listener.OpenIapUserChoiceBillingListener
@@ -2131,6 +2132,92 @@ class OnPurchasesUpdatedRecoveryTest {
         assertNull(pendingPurchaseField().get(module))
     }
 
+    @Test
+    fun `developer billing completes the Play request without a purchase or error`() {
+        // External payments can send neither a token nor products.
+        for (details in listOf(developerBillingDetails(), developerBillingDetails(token = null, products = emptyList()))) {
+            val client = RecordingBillingClient()
+            val module = module()
+            setBillingClient(module, client)
+            val results = mutableListOf<Result<List<Purchase>>>()
+            val choices = mutableListOf<DeveloperProvidedBillingDetailsAndroid>()
+            val errors = mutableListOf<OpenIapError>()
+            installPendingPurchase(module, client, { results += it }, setOf("product-id"), "inapp", 1.0)
+            module.addDeveloperProvidedBillingListener(OpenIapDeveloperProvidedBillingListener {
+                assertNull("the next request must not be blocked", pendingPurchaseField().get(module))
+                choices += it
+            })
+            module.addPurchaseErrorListener(OpenIapPurchaseErrorListener { errors += it })
+
+            module.handleDeveloperProvidedBilling(client, 0L, details)
+
+            assertEquals(listOf(details), choices)
+            assertTrue(results.single().getOrThrow().isEmpty())
+            assertTrue(errors.isEmpty())
+            assertNull(pendingPurchaseField().get(module))
+        }
+    }
+
+    @Test
+    fun `developer billing for another product or an old token keeps the request in flight`() {
+        val client = RecordingBillingClient()
+        val module = module()
+        setBillingClient(module, client)
+        val results = mutableListOf<Result<List<Purchase>>>()
+        val choices = mutableListOf<DeveloperProvidedBillingDetailsAndroid>()
+        module.addDeveloperProvidedBillingListener(OpenIapDeveloperProvidedBillingListener { choices += it })
+
+        installPendingPurchase(module, client, { results += it }, setOf("product-id"), "inapp", 1.0)
+        module.handleDeveloperProvidedBilling(client, 0L, developerBillingDetails(products = listOf("other-id")))
+        assertTrue(results.isEmpty())
+        module.handleDeveloperProvidedBilling(client, 0L, developerBillingDetails())
+        assertEquals(1, results.size)
+
+        installPendingPurchase(module, client, { results += it }, setOf("product-id"), "inapp", 2.0)
+        module.handleDeveloperProvidedBilling(client, 0L, developerBillingDetails())
+        assertEquals("a repeated token must not complete the next request", 1, results.size)
+        assertEquals("listeners hear every choice", 3, choices.size)
+    }
+
+    @Test
+    fun `a subscription replacement keeps both obfuscated ids`() {
+        val client = RecordingBillingClient(
+            productDetails = listOf(prepaidProductDetails("premium")),
+            launchResponseCode = BillingClient.BillingResponseCode.OK,
+        )
+        val props = RequestPurchaseProps(
+            request = RequestPurchaseProps.Request.Subscription(
+                RequestSubscriptionPropsByPlatforms(
+                    google = RequestSubscriptionAndroidProps(
+                        skus = listOf("premium"),
+                        purchaseToken = "basic-token",
+                        obfuscatedAccountId = "account-1",
+                        obfuscatedProfileId = "profile-1",
+                    ),
+                ),
+            ),
+            type = ProductQueryType.Subs,
+        )
+
+        startPurchase(module(), client, props)
+
+        // BillingFlowParams keeps both ids in private fields with obfuscated names.
+        val launched = checkNotNull(client.launchParams)
+        val values = BillingFlowParams::class.java.declaredFields
+            .filter { it.type == String::class.java }
+            .map { it.isAccessible = true; it.get(launched) }
+        assertTrue("account id", "account-1" in values)
+        assertTrue("profile id", "profile-1" in values)
+    }
+
+    private fun developerBillingDetails(
+        token: String? = "external-token",
+        products: List<String> = listOf("product-id"),
+    ) = DeveloperProvidedBillingDetailsAndroid(
+        externalTransactionToken = token,
+        products = products.map { DeveloperProvidedBillingProductAndroid(id = it, type = ProductType.InApp) },
+    )
+
     private fun userChoiceDetails(
         token: String = "external-token",
         products: List<String> = listOf("product-id"),
@@ -2327,6 +2414,7 @@ class OnPurchasesUpdatedRecoveryTest {
         val queryPurchasesCalls = AtomicInteger(0)
         val queriedProductTypes = mutableListOf<String>()
         val launchCalls = AtomicInteger(0)
+        @Volatile var launchParams: BillingFlowParams? = null
         var onLaunch: (() -> Unit)? = null
         var beforeQueryPurchasesResponse: (() -> Unit)? = null
         var answersQueryPurchases = true
@@ -2364,6 +2452,7 @@ class OnPurchasesUpdatedRecoveryTest {
             activity: Activity,
             params: BillingFlowParams
         ): BillingResult {
+            launchParams = params
             launchCalls.incrementAndGet()
             onLaunch?.invoke()
             return BillingResult.newBuilder().setResponseCode(launchResponseCode).build()

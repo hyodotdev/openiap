@@ -2,6 +2,7 @@ package dev.hyo.openiap
 
 import android.app.Activity
 import androidx.test.core.app.ApplicationProvider
+import com.amazon.device.iap.PurchasingService
 import com.amazon.device.iap.internal.model.PurchaseResponseBuilder
 import com.amazon.device.iap.internal.model.ReceiptBuilder
 import com.amazon.device.iap.internal.model.UserDataBuilder
@@ -14,7 +15,10 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -23,6 +27,8 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowLooper
 
 /** The 2-second cancel fallback for an Appstore purchase UI that closes without a response. */
@@ -52,6 +58,32 @@ class AmazonPurchaseCancelFallbackTest {
     }
 
     @Test
+    @Config(sdk = [29], instrumentedPackages = ["com.amazon"], shadows = [IssuingPurchasingService::class])
+    fun `a success after the caller is cancelled still reaches purchase listeners`() {
+        val module = OpenIapModule(ApplicationProvider.getApplicationContext())
+        OpenIapModule::class.java.getDeclaredField("isRegistered").apply { isAccessible = true }.set(module, true)
+        val updates = CopyOnWriteArrayList<Purchase>()
+        module.addPurchaseUpdateListener(OpenIapPurchaseUpdateListener { updates += it })
+        val waiting = privateMap<CompletableDeferred<PurchaseResponse>>(module, "purchaseRequests")
+        val props = RequestPurchaseProps(
+            request = RequestPurchaseProps.Request.Purchase(
+                RequestPurchasePropsByPlatforms(google = RequestPurchaseAndroidProps(skus = listOf(SKU))),
+            ),
+            type = ProductQueryType.InApp,
+        )
+
+        val caller = CoroutineScope(Dispatchers.IO).launch { module.requestPurchase(props) }
+        pumpMainLooperUntil { waiting.containsKey(REQUEST_ID) }
+        caller.cancel()
+        pumpMainLooperUntil { caller.isCompleted }
+        assertTrue("the Appstore dialog outlives its caller", caller.isCancelled && waiting.isEmpty())
+
+        module.onPurchaseResponse(successfulResponse())
+
+        assertEquals(listOf(RECEIPT_ID), updates.map { it.purchaseToken })
+    }
+
+    @Test
     fun `setting the activity does not arm the cancel fallback`() {
         val module = OpenIapModule(ApplicationProvider.getApplicationContext())
         val pending = trackPurchase(module)
@@ -60,6 +92,15 @@ class AmazonPurchaseCancelFallbackTest {
         ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS)
 
         assertFalse("only a resume after the Appstore UI arms the fallback", pending.isCompleted)
+    }
+
+    private fun pumpMainLooperUntil(condition: () -> Boolean) {
+        repeat(500) {
+            if (condition()) return
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(10)
+        }
+        throw AssertionError("condition not met in time")
     }
 
     /** Puts the module in the state requestAmazonPurchase leaves while the Appstore UI is open. */
@@ -97,5 +138,16 @@ class AmazonPurchaseCancelFallbackTest {
         const val REQUEST_ID = "purchase-request-1"
         const val SKU = "coins"
         const val RECEIPT_ID = "receipt-1"
+    }
+}
+
+/** Accepts a purchase without the Appstore and issues a fixed request id. */
+@Implements(PurchasingService::class)
+class IssuingPurchasingService {
+    companion object {
+        @JvmStatic
+        @Implementation
+        @Suppress("UNUSED_PARAMETER")
+        fun purchase(sku: String): RequestId = RequestId.fromString("purchase-request-1")
     }
 }

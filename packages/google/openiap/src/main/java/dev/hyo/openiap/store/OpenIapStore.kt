@@ -237,11 +237,18 @@ class OpenIapStore(private val module: OpenIapProtocol) {
         releasePurchasing(purchaseClaim.get())
     }
 
+    // The same for developer billing, whose details can name another product or none.
+    private val developerProvidedBillingListener =
+        dev.hyo.openiap.listener.OpenIapDeveloperProvidedBillingListener { details ->
+            endRequestFor(details.products.map { it.id })
+        }
+
     private fun attachPurchaseListeners() {
         if (purchaseListenersAttached) return
         module.addPurchaseUpdateListener(purchaseUpdateListener)
         module.addPurchaseErrorListener(purchaseErrorListener)
         module.addUserChoiceBillingListener(userChoiceBillingListener)
+        module.addDeveloperProvidedBillingListener(developerProvidedBillingListener)
         module.addConnectionStateListener(connectionStateListener)
         purchaseListenersAttached = true
     }
@@ -251,6 +258,7 @@ class OpenIapStore(private val module: OpenIapProtocol) {
         module.removePurchaseUpdateListener(purchaseUpdateListener)
         module.removePurchaseErrorListener(purchaseErrorListener)
         module.removeUserChoiceBillingListener(userChoiceBillingListener)
+        module.removeDeveloperProvidedBillingListener(developerProvidedBillingListener)
         module.removeConnectionStateListener(connectionStateListener)
         purchaseListenersAttached = false
     }

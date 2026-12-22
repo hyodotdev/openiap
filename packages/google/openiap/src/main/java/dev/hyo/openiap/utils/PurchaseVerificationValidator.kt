@@ -209,6 +209,7 @@ suspend fun verifyPurchaseWithHorizon(
             // Response: {"success":true,"grant_time":1744148687}
             val mapType = object : TypeToken<Map<String, Any?>>() {}.type
             val parsed = gson.fromJson<Map<String, Any?>>(responseBody, mapType)
+                ?: throw OpenIapError.InvalidPurchaseVerification
             val success = parsed["success"] as? Boolean ?: false
             val grantTime = (parsed["grant_time"] as? Number)?.toDouble()
 

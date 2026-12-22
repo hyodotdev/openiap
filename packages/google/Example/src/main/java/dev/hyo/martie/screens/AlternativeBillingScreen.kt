@@ -471,9 +471,9 @@ fun AlternativeBillingScreen(navController: NavController) {
                                     "• Flow:\n" +
                                     "  1. enableBillingProgram() before init\n" +
                                     "  2. isBillingProgramAvailable() check\n" +
-                                    "  3. launchExternalLink() to browser\n" +
-                                    "  4. Process payment in your system\n" +
-                                    "  5. createBillingProgramReportingDetails()\n\n" +
+                                    "  3. createBillingProgramReportingDetails()\n" +
+                                    "  4. launchExternalLink() to browser\n" +
+                                    "  5. Process payment in your system\n\n" +
                                     "• Must report token to Google within 24h"
                                 }
                                 BillingModeOption.USER_CHOICE -> {
@@ -687,7 +687,6 @@ fun AlternativeBillingScreen(navController: NavController) {
                                                     return@launch
                                                 }
 
-                                                // Step 2: Launch external link
                                                 val currentActivity = activity
                                                 if (currentActivity == null) {
                                                     iapStore.postStatusMessage(
@@ -697,6 +696,10 @@ fun AlternativeBillingScreen(navController: NavController) {
                                                     return@launch
                                                 }
 
+                                                // Step 2: Create a fresh reporting token for this redirect
+                                                val reportingDetails = iapStore.createBillingProgramReportingDetails(selectedBillingProgram)
+
+                                                // Step 3: Launch external link
                                                 val launched = iapStore.launchExternalLink(
                                                     currentActivity,
                                                     LaunchExternalLinkParamsAndroid(
@@ -715,11 +718,9 @@ fun AlternativeBillingScreen(navController: NavController) {
                                                     return@launch
                                                 }
 
-                                                // Step 3: Process payment (DEMO - not implemented)
+                                                // Step 4: Process payment (DEMO - not implemented)
                                                 OpenIapLog.debug("⚠️ Payment processing not implemented - this is a demo", tag = "BillingPrograms")
 
-                                                // Step 4: Create reporting details
-                                                val reportingDetails = iapStore.createBillingProgramReportingDetails(selectedBillingProgram)
                                                 iapStore.postStatusMessage(
                                                     "✅ Billing Programs flow completed (DEMO)\n\n" +
                                                     "Program: ${reportingDetails.billingProgram}\n" +

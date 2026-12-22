@@ -348,7 +348,7 @@ class OpenIapModule(
     private val emittedBillingIssueTokens: MutableSet<String> =
         java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
     // Deduplicate callbacks across reconnects for this module's lifetime.
-    private val handledUserChoiceTokens = mutableSetOf<String>()
+    private val handledBillingChoiceTokens = mutableSetOf<String>()
     private val purchaseDeliveryClaims = PurchaseDeliveryClaims()
     // Purchase updates in the order Play sent them: one waiting for the subscription list holds back later ones.
     private val purchaseUpdateQueue = ArrayDeque<PurchaseUpdateSlot>()
@@ -2016,6 +2016,7 @@ class OpenIapModule(
                         .setIsOfferPersonalized(androidArgs.isOfferPersonalized == true)
 
                     androidArgs.obfuscatedAccountId?.let { flowBuilder.setObfuscatedAccountId(it) }
+                    androidArgs.obfuscatedProfileId?.let { flowBuilder.setObfuscatedProfileId(it) }
 
                     val hasSubscriptionUpdateSource =
                         !androidArgs.purchaseToken.isNullOrBlank() ||
@@ -2055,12 +2056,6 @@ class OpenIapModule(
                         val updateParams = updateParamsBuilder.build()
                         flowBuilder.setSubscriptionUpdateParams(updateParams)
                         OpenIapLog.debug("=== Subscription Update Params Set ===", TAG)
-                    } else {
-                        // Only set obfuscatedProfileId for new purchases, not upgrades
-                        androidArgs.obfuscatedProfileId?.let {
-                            OpenIapLog.debug("Setting obfuscatedProfileId for new purchase", TAG)
-                            flowBuilder.setObfuscatedProfileId(it)
-                        }
                     }
 
                     // Apply developer billing option for external payments flow (8.3.0+)
@@ -3034,38 +3029,80 @@ class OpenIapModule(
             return
         }
         val pending = owner.claim {
-            if (details.externalTransactionToken in handledUserChoiceTokens) return@claim null
+            if (details.externalTransactionToken in handledBillingChoiceTokens) return@claim null
             val request = pendingPurchase?.takeIf {
                 it.generation == sourceGeneration &&
                     details.products.any(it.requestedSkus::contains)
             } ?: return@claim null
             claimPurchaseCallback(sourceClient, request.callback, requireLaunched = true)?.also {
-                handledUserChoiceTokens.add(details.externalTransactionToken)
+                handledBillingChoiceTokens.add(details.externalTransactionToken)
             }
         } ?: return
 
-        // Alternative billing ends the Play request before app listeners can start another.
-        var result = Result.success(emptyList<Purchase>())
-        try {
-            OpenIapLog.debug("User selected alternative billing", TAG)
-            val delivered = owner.deliver {
-                for (listener in userChoiceBillingListeners) {
-                    try {
-                        listener.onUserChoiceBilling(details)
-                    } catch (e: Exception) {
-                        OpenIapLog.warn("UserChoiceBilling listener error: ${e.message}", TAG)
-                    }
+        OpenIapLog.debug("User selected alternative billing", TAG)
+        endRequestWithBillingChoice(owner, pending, "user choice billing details") {
+            for (listener in userChoiceBillingListeners) {
+                try {
+                    listener.onUserChoiceBilling(details)
+                } catch (e: Exception) {
+                    OpenIapLog.warn("UserChoiceBilling listener error: ${e.message}", TAG)
                 }
             }
-            if (!delivered) {
+        }
+    }
+
+    /**
+     * Play reports developer billing here only and sends no purchase update, so this ends the
+     * request. Listeners still hear a choice that matches no request in flight.
+     */
+    internal fun handleDeveloperProvidedBilling(
+        sourceClient: BillingClient,
+        sourceGeneration: Long,
+        details: DeveloperProvidedBillingDetailsAndroid,
+    ) {
+        val owner = listenerOwner(sourceClient, sourceGeneration)
+        val products = details.products
+        val pending = owner.claim {
+            val token = details.externalTransactionToken
+            if (token != null && token in handledBillingChoiceTokens) return@claim null
+            pendingPurchase?.takeIf { request ->
+                request.generation == sourceGeneration &&
+                    (products.isEmpty() || products.any { it.id in request.requestedSkus })
+            }?.let {
+                claimPurchaseCallback(sourceClient, it.callback, requireLaunched = true)
+            }?.also {
+                token?.let(handledBillingChoiceTokens::add)
+            }
+        }
+        endRequestWithBillingChoice(owner, pending, "developer billing details") {
+            for (listener in developerProvidedBillingListeners) {
+                try {
+                    listener.onDeveloperProvidedBilling(details)
+                } catch (e: Exception) {
+                    OpenIapLog.warn("DeveloperProvidedBilling listener error: ${e.message}", TAG)
+                }
+            }
+        }
+    }
+
+    /** Runs [notify], then resolves the already claimed [pending] request with no purchases. */
+    private fun endRequestWithBillingChoice(
+        owner: ActiveStoreListenerOwner<BillingClient>,
+        pending: PendingPurchaseSnapshot?,
+        payload: String,
+        notify: () -> Unit,
+    ) {
+        var result = Result.success(emptyList<Purchase>())
+        try {
+            if (!owner.deliver(notify) && pending != null) {
                 val error = OpenIapError.ServiceDisconnected(
-                    "Billing connection ended before user choice billing details could be delivered"
+                    "Billing connection ended before $payload could be delivered"
                 ).withProductId(pending.requestedSkus.singleOrNull())
                 result = Result.failure(error)
                 pending.errorEventGate.publishOnce(error)
             }
         } finally {
-            pending.callback(result)
+            pending?.callback?.invoke(result)
         }
     }
 
@@ -3214,7 +3251,8 @@ class OpenIapModule(
                             builder,
                             program,
                             programConstant,
-                            eventOwner,
+                            clientRef::get,
+                            sourceGeneration,
                         )
                         OpenIapLog.debug("✓ Billing program enabled with developer listener: $program", TAG)
                     } catch (e: NoSuchMethodException) {
@@ -3288,7 +3326,8 @@ class OpenIapModule(
         builder: BillingClient.Builder,
         program: BillingProgramAndroid,
         programConstant: Int,
-        listenerOwner: ActiveStoreListenerOwner<BillingClient>,
+        sourceClient: () -> BillingClient?,
+        sourceGeneration: Long,
     ) {
         OpenIapLog.debug("=== BILLING PROGRAM INITIALIZATION WITH DEVELOPER LISTENER: $program ===", TAG)
 
@@ -3347,14 +3386,8 @@ class OpenIapModule(
                         products = products
                     )
 
-                    listenerOwner.deliver {
-                        for (listener in developerProvidedBillingListeners) {
-                            try {
-                                listener.onDeveloperProvidedBilling(details)
-                            } catch (e: Exception) {
-                                OpenIapLog.warn("DeveloperProvidedBilling listener error: ${e.message}", TAG)
-                            }
-                        }
+                    sourceClient()?.let { client ->
+                        handleDeveloperProvidedBilling(client, sourceGeneration, details)
                     }
                 } catch (e: Exception) {
                     OpenIapLog.error("Error processing developer billing details", e, TAG)
