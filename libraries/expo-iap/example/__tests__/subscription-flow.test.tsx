@@ -417,8 +417,13 @@ describe('SubscriptionFlow Component', () => {
   it.each([
     ['ios', 'premium_year', 'Downgrade', 'at next renewal date'],
     ['ios', 'premium', 'Upgrade', 'Pro-rated refund'],
-    ['android', 'premium_year', 'Downgrade', 'Takes effect immediately'],
-    ['android', 'premium', 'Upgrade', 'from the next renewal'],
+    [
+      'android',
+      'premium_year',
+      'Downgrade',
+      'Google Play: takes effect immediately',
+    ],
+    ['android', 'premium', 'Upgrade', 'Other stores: may wait'],
   ] as const)(
     'on %s from %s, the %s dialog says when the plan changes',
     async (os, current, action, timing) => {

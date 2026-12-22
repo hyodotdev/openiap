@@ -60,9 +60,10 @@ const TIER_MAP: Record<string, number> = {
   'dev.hyo.martie.premium_year': 2, // Yearly tier (higher)
 };
 
-// The request below replaces the plan at once on Android, up or down.
+// The request below replaces a Google Play plan at once, up or down. Amazon
+// can hold a term change until the next renewal.
 const ANDROID_PLAN_CHANGE_NOTE =
-  '✅ Takes effect immediately\n💰 The new price applies from the next renewal, or now for a prepaid plan';
+  '✅ Google Play: takes effect immediately; the new price applies from the next renewal, or now for a prepaid plan\n⏰ Other stores: may wait until the next renewal';
 
 const getSubscriptionTier = (productId: string): number => {
   return TIER_MAP[productId] ?? 0;
