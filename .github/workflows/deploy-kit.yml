@@ -294,6 +294,9 @@ jobs:
       (github.event_name == 'push' && needs.verify.outputs.deploy == 'true'))
     environment: kit-production
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: read
     concurrency:
       group: deploy-kit-${{ github.ref }}
       cancel-in-progress: false
@@ -303,16 +306,20 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # A slow run can reach this job after a newer commit already deployed.
+      # A slow run can reach this job after a newer commit started deploying.
+      # GitHub records each deploy when it starts, so this also covers one that
+      # published Convex functions and then failed before Fly.
       - name: Refuse to replace a newer deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          deployed="$(curl --fail --silent --show-error --retry 3 --max-time 10 \
-            https://kit.openiap.dev/health | jq -r '.revision // empty')" || true
-          if [ -n "$deployed" ] && [ "$deployed" != "${GITHUB_SHA::12}" ] &&
-            git merge-base --is-ancestor "$GITHUB_SHA" "$deployed"; then
-            echo "::error::Production already runs $deployed, which is newer than $GITHUB_SHA. Revert on main to roll back."
-            exit 1
-          fi
+          started="$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=kit-production&per_page=30" --jq '.[].sha')"
+          for sha in $started; do
+            if [ "$sha" != "$GITHUB_SHA" ] && git merge-base --is-ancestor "$GITHUB_SHA" "$sha"; then
+              echo "::error::A deploy of $sha, which is newer than $GITHUB_SHA, already started. Rerun that one, or revert on main to roll back."
+              exit 1
+            fi
+          done
 
       - name: Validate deployment credentials
         env:

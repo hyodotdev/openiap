@@ -1,6 +1,9 @@
 package com.margelo.nitro.iap
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -34,6 +37,22 @@ class ConnectionOwnerTest {
         owner.claim(new, owner.nextOrder()) {}
         assertFalse(owner.owns(old))
         assertTrue(owner.owns(new))
+    }
+
+    @Test
+    fun `a cancelled takeover still closes the connection it replaced`() = runBlocking {
+        val ended = mutableListOf<String>()
+        val owner = ConnectionOwner()
+
+        owner.claim(Any(), owner.nextOrder()) {
+            yield()
+            ended += "old"
+        }
+        val takeover = launch(start = CoroutineStart.UNDISPATCHED) { owner.claim(Any(), owner.nextOrder()) {} }
+        takeover.cancel()
+        takeover.join()
+
+        assertEquals(listOf("old"), ended)
     }
 
     @Test

@@ -1,5 +1,8 @@
 package com.margelo.nitro.iap
 
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+
 /**
  * The runtime whose store connection is open. A JS reload builds a new module
  * and never tells the old one, so the next init closes what it left behind.
@@ -21,7 +24,8 @@ internal class ConnectionOwner {
             claimedOrder = order
             current.also { current = Claim(runtime, end) }
         }
-        if (previous != null && previous.runtime !== runtime) previous.end()
+        // The record is already replaced, so nobody else would close it if this were cancelled.
+        if (previous != null && previous.runtime !== runtime) withContext(NonCancellable) { previous.end() }
         return true
     }
 
