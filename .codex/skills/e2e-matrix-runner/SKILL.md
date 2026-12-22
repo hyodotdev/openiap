@@ -157,6 +157,11 @@ once. The one purchase a reset can make is on Play: it buys Certified back with
 a test purchase if the run consumed it. A reset that fails is a `FAIL` row and a
 nonzero exit.
 
+A runner `PASS` matches the verification by store, time, and the product or
+state when the log has it, not by transaction id. It does not read the app's
+finish result or the Convex rows. For the Local (IAPKit) row, still check those
+as `e2e-tests` describes.
+
 **Android.** `bun run e2e:android -- --store play|amazon|horizon`
 (`scripts/e2e/android/run.mjs`) builds each example for that store, maps the
 device's `tcp:3100` to a local IAPKit server on host port 3101, and drives

@@ -435,12 +435,20 @@ async function waitForExpiry() {
   if (state.subscription === "prepaid") state.subscription = null;
 }
 
-/** The products whose renewal to turn off. A plan change moves some examples to another product, so Play is asked. */
+const renewedBefore = (sub) =>
+  state.before.subscriptions.some(
+    (old) => old.autoRenewing && old.product === sub.product,
+  );
+
+/**
+ * The products whose renewal to turn off, never one that renewed before the run.
+ * A plan change moves some examples to another product, so Play is asked.
+ */
 async function renewingProducts(cellCtx) {
   if (state.subscription !== "yearly") return [PRODUCT.monthly];
   const { subscriptions } = await playOwnership(cellCtx);
   return subscriptions
-    .filter((sub) => sub.autoRenewing)
+    .filter((sub) => sub.autoRenewing && !renewedBefore(sub))
     .map((sub) => sub.product);
 }
 
@@ -833,10 +841,6 @@ async function resetAccount(note, fail) {
           `Certified is ${now.certified ? "still owned" : "no longer owned"}, unlike before the run`,
         );
     }
-    const renewedBefore = (sub) =>
-      state.before.subscriptions.some(
-        (old) => old.autoRenewing && old.product === sub.product,
-      );
     const active = now.subscriptions.filter(
       (sub) => sub.autoRenewing && !renewedBefore(sub),
     );
