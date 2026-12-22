@@ -1062,6 +1062,20 @@ test("a key in eas.json reaches the binary EAS builds", () => {
   );
 });
 
+test("eas.json is read with comments and trailing commas, and named when it cannot be", () => {
+  const eas = (key) =>
+    `{\n  // production build\n  "build": {"production": {"env": {"EXPO_PUBLIC_IAPKIT_API_KEY": "${key}"},}},\n}`;
+  withProject({ ...EXPO, "eas.json": eas(SECRET_KEY) }, (root) =>
+    assert.ok(ids(root).includes("iapkit-secret-key-in-client")),
+  );
+  withProject({ ...EXPO, "eas.json": eas("openiap-kit_pk_1") }, (root) =>
+    assert.deepEqual(ids(root), []),
+  );
+  withProject({ ...EXPO, "eas.json": '{"build": {{' }, (root) =>
+    assert.deepEqual(ids(root), ["project-file-unreadable"]),
+  );
+});
+
 test("a key inside an env comment is not shipped", () => {
   withProject(
     {

@@ -15,6 +15,7 @@ import {
   isGeneratedDir,
   pubspecAssets,
   quoted,
+  unreadable,
   walkFiles,
 } from "./project.mjs";
 import { finding } from "./findings.mjs";
@@ -391,6 +392,19 @@ function reachesBundle(root, framework, name, file) {
   return pubspecAssets(root).includes(file);
 }
 
+/** EAS accepts comments and trailing commas in eas.json, so this does too. */
+function parseEasConfig(text) {
+  const json = text.replace(/^\uFEFF/, "");
+  try {
+    return JSON.parse(json);
+  } catch {
+    const code = codeLines(json)
+      .map(({ line }) => line)
+      .join("\n");
+    return JSON.parse(code.replace(/,(\s*[}\]])/g, "$1"));
+  }
+}
+
 /** Distinguish bundled secrets from values used only during configuration. */
 export function secretKeyChecks(root, framework) {
   const findings = [];
@@ -402,8 +416,8 @@ export function secretKeyChecks(root, framework) {
       let entries;
       if (file === "eas.json") {
         try {
-          const config = JSON.parse(text);
-          entries = Object.values(config.build ?? {}).flatMap((profile) =>
+          const config = parseEasConfig(text);
+          entries = Object.values(config?.build ?? {}).flatMap((profile) =>
             ["ios", "android"].flatMap((platform) =>
               Object.entries({
                 ...profile?.env,
@@ -417,6 +431,7 @@ export function secretKeyChecks(root, framework) {
             ).values(),
           ];
         } catch {
+          unreadable.add(file);
           continue;
         }
       } else {
