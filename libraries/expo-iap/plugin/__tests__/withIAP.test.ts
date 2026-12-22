@@ -1456,7 +1456,7 @@ describe('local OpenIAP configuration', () => {
 
 describe('ios module selection', () => {
   const createConfig = (ios?: ExpoConfig['ios']): ExpoConfig =>
-    ({name: 'test-app', slug: 'test-app', ios}) as ExpoConfig;
+    ({name: 'test-app', slug: 'test-app', ios} as ExpoConfig);
 
   it('defaults to Expo IAP only when no options provided', () => {
     const result = resolveModuleSelection(createConfig(), undefined);
@@ -1705,8 +1705,8 @@ describe('vega project generation', () => {
     );
     expect(manifest).toContain('id = "/com.amazon.vega.os@IVega_1_2"');
     expect(manifest).toContain('[os.version]\ntarget = "1.2"\nmin = "1.2"');
-    expect(createVegaEntryPoint()).toContain(
-      'AppRegistry.registerComponent(appName, () => App);',
+    expect(createVegaEntryPoint(settings)).toContain(
+      'AppRegistry.registerComponent("dev.hyo.martie.main", () => App);',
     );
     expect(createVegaAppJson(settings)).toEqual({
       name: 'ExpoIAPExample',
@@ -1917,7 +1917,9 @@ describe('vega project generation', () => {
         await prebuildAndroid(projectRoot, {});
         expect(
           fs.readFileSync(path.join(projectRoot, 'index.js'), 'utf8'),
-        ).toContain('AppRegistry.registerComponent(appName, () => App);');
+        ).toMatch(
+          /AppRegistry\.registerComponent\("[\w.]+\.main", \(\) => App\);/,
+        );
         expect(
           JSON.parse(
             fs.readFileSync(path.join(projectRoot, 'app.json'), 'utf8'),

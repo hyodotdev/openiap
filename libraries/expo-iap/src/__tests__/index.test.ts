@@ -665,6 +665,24 @@ describe('Public API (index.ts)', () => {
       expect(listener).toHaveBeenCalledTimes(1);
     });
 
+    it('promotedProductListenerIOS reports every tap on the same product', async () => {
+      Object.assign(Platform, {OS: 'ios'});
+      const product = {id: 'promoted-product', platform: 'ios'};
+      (ExpoIapModule.getPromotedProductIOS as jest.Mock).mockResolvedValue(
+        product,
+      );
+      const listener = jest.fn();
+
+      promotedProductListenerIOS(listener);
+      await Promise.resolve();
+      expect(listener).toHaveBeenCalledTimes(1);
+
+      const nativeListener = registeredListener(0);
+      nativeListener(product);
+      nativeListener(product);
+      expect(listener).toHaveBeenCalledTimes(3);
+    });
+
     it('promotedProductListenerIOS resolves native SKU payloads', async () => {
       Object.assign(Platform, {OS: 'ios'});
       const product = {id: 'promoted-product', platform: 'ios'};

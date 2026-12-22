@@ -25,6 +25,7 @@ import {
   deepLinkToSubscriptions,
   type ActiveSubscription,
   type ProductSubscription,
+  type SubscriptionOffer,
   type Purchase,
   ErrorCode,
   type ExpoPurchaseError as PurchaseError,
@@ -88,6 +89,13 @@ function stringifyForDisplay(value: unknown): string {
           : item,
       2,
     ) ?? ''
+  );
+}
+
+function isPrepaidOffer(offer?: SubscriptionOffer): boolean {
+  const phases = offer?.pricingPhasesAndroid?.pricingPhaseList ?? [];
+  return (
+    phases.length > 0 && phases.every((phase) => phase.recurrenceMode === 3)
   );
 }
 
@@ -1637,6 +1645,15 @@ function SubscriptionFlowContainer() {
             )
           : [];
 
+      // Without the current plan's token, Play sells a second subscription.
+      const playPlan = availablePurchases.find(
+        (purchase) =>
+          purchase.store === 'google' &&
+          purchase.purchaseState === 'purchased' &&
+          Boolean(purchase.purchaseToken) &&
+          Boolean(subscriptionProductId(purchase)),
+      );
+
       const purchaseWithOffer = (offerToken?: string | null): void => {
         beginPurchase(itemId);
         const request = startStore(itemId);
@@ -1652,6 +1669,20 @@ function SubscriptionFlowContainer() {
               subscriptionOffers: offerToken
                 ? [{sku: itemId, offerToken}]
                 : undefined,
+              ...(playPlan && {
+                purchaseToken: playPlan.purchaseToken,
+                subscriptionProductReplacementParams: {
+                  oldProductId: playPlan.productId,
+                  // Play only allows a full-price change into a prepaid plan.
+                  replacementMode: isPrepaidOffer(
+                    androidOffers.find(
+                      (offer) => offer.offerTokenAndroid === offerToken,
+                    ),
+                  )
+                    ? 'charge-full-price'
+                    : 'without-proration',
+                },
+              }),
             },
           },
           type: 'subs',
@@ -1662,9 +1693,7 @@ function SubscriptionFlowContainer() {
         const options = androidOffers.map((offer) => {
           const phases = offer.pricingPhasesAndroid?.pricingPhaseList ?? [];
           const recurring = phases.some((phase) => phase.recurrenceMode === 1);
-          const prepaid =
-            phases.length > 0 &&
-            phases.every((phase) => phase.recurrenceMode === 3);
+          const prepaid = isPrepaidOffer(offer);
           const planType = offer.installmentPlanDetailsAndroid
             ? 'Installments'
             : recurring
@@ -1702,6 +1731,7 @@ function SubscriptionFlowContainer() {
     },
     [
       activeSubscriptions,
+      availablePurchases,
       showActionSheetWithOptions,
       subscriptions,
       beginPurchase,

@@ -808,6 +808,17 @@ export function createExpoIapVegaModule(
     }
   };
 
+  // Plans can share one base SKU; the receipt's term says which one it is.
+  const getKnownTermSku = (receipt: VegaReceipt): string | undefined => {
+    const termSku = nonBlankString(receipt.termSku);
+    const receiptSku = getReceiptSku(receipt);
+    if (!termSku || !receiptSku) return undefined;
+    return subscriptionBasesBySku.get(termSku) === receiptSku ||
+      subscriptionParentsBySku.get(termSku) === receiptSku
+      ? termSku
+      : undefined;
+  };
+
   const receiptMatchesRequestedSku = (
     receipt: VegaReceipt,
     sku: string,
@@ -815,6 +826,7 @@ export function createExpoIapVegaModule(
     const receiptSku = getReceiptSku(receipt);
     if (!receiptSku) return false;
     if (receiptSku === sku || receipt.termSku === sku) return true;
+    if (getKnownTermSku(receipt)) return false;
     if (receiptSku === subscriptionBasesBySku.get(sku)) return true;
     if (receiptSku === subscriptionParentsBySku.get(sku)) return true;
     return receiptSku === `${sku}.base`;
@@ -825,6 +837,9 @@ export function createExpoIapVegaModule(
     productIdOverride?: string,
   ): string => {
     if (productIdOverride) return productIdOverride;
+
+    const termSku = getKnownTermSku(receipt);
+    if (termSku) return termSku;
 
     const receiptSku = getReceiptSku(receipt);
     if (!receiptSku) return '';

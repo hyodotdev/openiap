@@ -383,18 +383,9 @@ export const promotedProductListenerIOS = (
     return {remove: () => {}};
   }
 
-  let deliveredProductId: string | undefined;
-  const deliver = (product: Product) => {
-    const productId =
-      product.id ?? (product as Product & {productId?: string}).productId;
-    if (productId && productId === deliveredProductId) {
-      return;
-    }
-    deliveredProductId = productId;
-    listener(product);
-  };
+  let receivedEvent = false;
 
-  const replayPendingProduct = () => {
+  const deliverPendingProduct = (shouldDeliver: () => boolean) => {
     let pendingProduct: Promise<Product | null> | undefined;
     try {
       pendingProduct = ExpoIapModule.getPromotedProductIOS() as
@@ -410,8 +401,8 @@ export const promotedProductListenerIOS = (
 
     return pendingProduct
       .then((product: Product | null) => {
-        if (product) {
-          deliver(product);
+        if (product && shouldDeliver()) {
+          listener(product);
         }
       })
       .catch(() => {});
@@ -420,16 +411,18 @@ export const promotedProductListenerIOS = (
   const subscription = emitter.addListener(
     OpenIapEvent.PromotedProductIOS,
     (payload) => {
+      receivedEvent = true;
       if (typeof payload === 'string') {
-        void replayPendingProduct();
+        void deliverPendingProduct(() => true);
         return;
       }
 
-      deliver(payload as Product);
+      listener(payload as Product);
     },
   );
 
-  void replayPendingProduct();
+  // A tap from before this listener; skip it when its own event also arrives.
+  void deliverPendingProduct(() => !receivedEvent);
 
   return subscription;
 };

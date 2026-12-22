@@ -1436,6 +1436,46 @@ describe('Amazon Vega Expo adapter', () => {
     ]);
   });
 
+  it('tells two terms of one Vega subscription apart', async () => {
+    const service = createService();
+    const term = (sku: string) => ({
+      sku,
+      productType: 3,
+      subscriptionBase: 'premium.base',
+    });
+    service.getProductData.mockResolvedValue({
+      responseCode: 1,
+      productData: new Map([
+        ['premium_monthly', term('premium_monthly')],
+        ['premium_yearly', term('premium_yearly')],
+      ]),
+    });
+    service.getPurchaseUpdates.mockResolvedValue({
+      responseCode: 1,
+      receiptList: [
+        {
+          receiptId: 'yearly',
+          sku: 'premium.base',
+          termSku: 'premium_yearly',
+          productType: 3,
+        },
+      ],
+    });
+    const module = createExpoIapVegaModule(service);
+    await module.fetchProducts('subs', ['premium_monthly', 'premium_yearly']);
+
+    await expect(module.getAvailableItems()).resolves.toEqual([
+      expect.objectContaining({
+        id: 'yearly',
+        productId: 'premium_yearly',
+        currentPlanId: 'premium_yearly',
+      }),
+    ]);
+    await expect(
+      module.hasActiveSubscriptions(['premium_monthly']),
+    ).resolves.toBe(false);
+  });
+
   it('ignores blank Vega subscription identifiers', async () => {
     const service = createService();
     service.getPurchaseUpdates.mockResolvedValue({

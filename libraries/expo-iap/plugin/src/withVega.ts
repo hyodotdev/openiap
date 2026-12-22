@@ -164,12 +164,14 @@ target = ${escapeTomlString(VEGA_OS_VERSION)}
 min = ${escapeTomlString(VEGA_OS_VERSION)}
 `;
 
-export const createVegaEntryPoint = (): string => `${GENERATED_JS_MARKER}
+// Vega launches the component whose name is the manifest's component id.
+export const createVegaEntryPoint = (
+  settings: VegaProjectSettings,
+): string => `${GENERATED_JS_MARKER}
 import {AppRegistry} from 'react-native';
 import App from './App';
-import {name as appName} from './app.json';
 
-AppRegistry.registerComponent(appName, () => App);
+AppRegistry.registerComponent(${JSON.stringify(settings.componentId)}, () => App);
 `;
 
 export const createVegaAppJson = (
@@ -466,7 +468,7 @@ const withVega: ConfigPlugin<VegaProjectOptions | void> = (config, options) => {
       );
       const changedEntry = syncGeneratedFile(
         path.join(projectRoot, 'index.js'),
-        createVegaEntryPoint(),
+        createVegaEntryPoint(settings),
         GENERATED_JS_MARKER,
       );
       const changedAppJson = syncAppJson(projectRoot, settings);

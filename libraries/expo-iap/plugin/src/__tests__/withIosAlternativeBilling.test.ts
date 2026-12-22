@@ -1,6 +1,14 @@
 import {withIosAlternativeBilling} from '../withIosAlternativeBilling';
 import type {IOSAlternativeBillingConfig} from '../withIosAlternativeBilling';
 import type {ExpoConfig} from '@expo/config';
+import {WarningAggregator} from 'expo/config-plugins';
+
+jest.mock('expo/config-plugins', () => ({
+  ...jest.requireActual<typeof import('expo/config-plugins')>(
+    'expo/config-plugins',
+  ),
+  WarningAggregator: {addWarningAndroid: jest.fn(), addWarningIOS: jest.fn()},
+}));
 
 describe('withIosAlternativeBilling', () => {
   const baseConfig: ExpoConfig = {
@@ -16,12 +24,18 @@ describe('withIosAlternativeBilling', () => {
     expect(result).toBe(baseConfig);
   });
 
-  it('should skip configuration when countries array is empty', () => {
+  it('should warn and skip configuration when countries is empty', () => {
+    const warn = jest.mocked(WarningAggregator.addWarningIOS);
     const options: IOSAlternativeBillingConfig = {
       countries: [],
+      enableExternalPurchaseLink: true,
     };
     const result = withIosAlternativeBilling(baseConfig, options);
     expect(result).toBe(baseConfig);
+    expect(warn).toHaveBeenCalledWith(
+      'expo-iap',
+      expect.stringContaining('"countries"'),
+    );
   });
 
   it('should add basic entitlement and Info.plist when countries provided', () => {
