@@ -122,11 +122,23 @@ export function pushJobs(files, root = repositoryRoot) {
   ].sort();
 }
 
-export function localSteps(jobId, root = repositoryRoot) {
+function ciJob(jobId, root) {
   const workflow = parseYaml(
     fs.readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8"),
   );
-  const job = workflow.jobs[jobId];
+  return workflow.jobs[jobId];
+}
+
+// The job's run steps this script leaves to CI.
+export function uncoveredSteps(jobId, root = repositoryRoot) {
+  const covered = LOCAL_STEPS[jobId].map((entry) => entry.step ?? entry);
+  return ciJob(jobId, root)
+    .steps.filter((step) => step.run && !covered.includes(step.name))
+    .map((step) => step.name);
+}
+
+export function localSteps(jobId, root = repositoryRoot) {
+  const job = ciJob(jobId, root);
 
   return LOCAL_STEPS[jobId].map((entry) => {
     const { step: name, tool } =
@@ -201,6 +213,7 @@ function main([base, head]) {
         ciOnly.push(job);
         continue;
       }
+      ciOnly.push(...uncoveredSteps(jobId).map((name) => `${job} › ${name}`));
       for (const step of localSteps(jobId)) {
         if (step.tool && !hasTool(step.tool)) {
           ciOnly.push(`${job} › ${step.name} (no ${step.tool} here)`);

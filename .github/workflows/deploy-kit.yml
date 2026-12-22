@@ -80,8 +80,15 @@ jobs:
         id: scope
         working-directory: ${{ github.workspace }}
         env:
-          BASE: ${{ github.event_name == 'push' && github.event.before || github.event.pull_request.base.sha }}
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
+          # A push is compared with what production runs, so a change whose
+          # own deploy failed or was cancelled still ships. An unreadable
+          # revision deploys.
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            BASE="$(curl --fail --silent --show-error --retry 3 --max-time 10 \
+              https://kit.openiap.dev/health | jq -r '.revision // empty')" || true
+          fi
           deploy=true
           if [ -n "$BASE" ]; then
             deploy="$(bun scripts/ci/kit-deploy-needed.mjs "$BASE")"
@@ -287,7 +294,19 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          fetch-depth: 0
           persist-credentials: false
+
+      # A slow run can reach this job after a newer commit already deployed.
+      - name: Refuse to replace a newer deployment
+        run: |
+          deployed="$(curl --fail --silent --show-error --retry 3 --max-time 10 \
+            https://kit.openiap.dev/health | jq -r '.revision // empty')" || true
+          if [ -n "$deployed" ] && [ "$deployed" != "${GITHUB_SHA::12}" ] &&
+            git merge-base --is-ancestor "$GITHUB_SHA" "$deployed"; then
+            echo "::error::Production already runs $deployed, which is newer than $GITHUB_SHA. Revert on main to roll back."
+            exit 1
+          fi
 
       - name: Validate deployment credentials
         env:

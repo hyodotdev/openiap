@@ -1,12 +1,24 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { LOCAL_STEPS, localSteps, pushJobs } from "./verify-main-push.mjs";
+import {
+  LOCAL_STEPS,
+  localSteps,
+  pushJobs,
+  uncoveredSteps,
+} from "./verify-main-push.mjs";
 
 test("every local step is a ci.yml run step that needs no Actions context", () => {
   for (const jobId of Object.keys(LOCAL_STEPS)) {
     assert.equal(localSteps(jobId).length, LOCAL_STEPS[jobId].length);
   }
+});
+
+test("reports the run steps it leaves to CI", () => {
+  const uncovered = uncoveredSteps("test-android");
+
+  assert.ok(uncovered.includes("Build Horizon flavor"));
+  assert.ok(!uncovered.includes("Run tests"));
 });
 
 test("no local step installs anything or writes an Actions file", () => {
