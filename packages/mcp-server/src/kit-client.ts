@@ -469,6 +469,17 @@ export function normalizeKitBaseUrl(baseUrl?: string): string {
   return url.href.replace(/\/+$/, "");
 }
 
+/** Whether a normalized kit URL points at this machine. */
+export function isLoopbackUrl(url: string): boolean {
+  const { hostname } = new URL(url);
+  return (
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname === "[::1]" ||
+    hostname === "::1"
+  );
+}
+
 function isJsonContentType(contentType: string | null): boolean {
   if (!contentType) return false;
 
@@ -531,12 +542,7 @@ export class KitHttpError extends Error {
 
 export function kitClient({ baseUrl, apiKey }: KitClientOptions) {
   const root = normalizeKitBaseUrl(baseUrl);
-  const hostname = new URL(root).hostname;
-  const loopback =
-    hostname === "localhost" ||
-    hostname === "127.0.0.1" ||
-    hostname === "[::1]" ||
-    hostname === "::1";
+  const loopback = isLoopbackUrl(root);
 
   async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     const { response, text } = await fetchKit(`${root}${path}`, {

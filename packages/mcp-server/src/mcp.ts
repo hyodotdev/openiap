@@ -23,6 +23,7 @@ import {
 } from "./auth.js";
 import {
   fetchKit,
+  isLoopbackUrl,
   KIT_PURCHASE_ISSUE_CAUSES,
   kitClient,
   KitHttpError,
@@ -753,7 +754,9 @@ function registerIapKitTools(
       try {
         const client = withClient(args, extra);
         const publicBaseUrl = normalizeKitBaseUrl(
-          callerBaseUrl(args.baseUrl) ?? process.env.IAPKIT_PUBLIC_BASE_URL,
+          callerBaseUrl(args.baseUrl) ??
+            process.env.IAPKIT_PUBLIC_BASE_URL ??
+            process.env.IAPKIT_BASE_URL,
         );
         const [metrics, products] = await Promise.all([
           client
@@ -769,7 +772,9 @@ function registerIapKitTools(
           webhookUrls: {
             lifecycle: `${publicBaseUrl}/v1/webhooks/${PUBLISHABLE_KEY_PLACEHOLDER}`,
           },
-          note: "Use webhookUrls.lifecycle for inbound Apple ASN v2 and Google Pub/Sub RTDN delivery. IAPKit does not expose an outbound webhook stream.",
+          note: isLoopbackUrl(publicBaseUrl)
+            ? "webhookUrls.lifecycle is a loopback address, which Apple and Google cannot reach. Set IAPKIT_PUBLIC_BASE_URL to this kit's public URL."
+            : "Use webhookUrls.lifecycle for inbound Apple ASN v2 and Google Pub/Sub RTDN delivery. IAPKit does not expose an outbound webhook stream.",
         });
       } catch (error) {
         return err(error, resolveApiKey(args, extra));
