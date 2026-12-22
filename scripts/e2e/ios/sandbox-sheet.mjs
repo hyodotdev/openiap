@@ -105,7 +105,8 @@ export async function closeEverything(wda) {
  * "alert-dismissed" means an alert (Local Network, or the app's own) covered the
  * app before any sheet, so the tap that should have opened it was lost; the
  * caller repeats its flow. `onPurchase` runs once the store sold the product, or may
- * have when a later step throws.
+ * have when a later step throws. `stopCheck` may throw to end the drive; it no
+ * longer runs once the sheet is confirmed, so that purchase's outcome is known.
  */
 export async function completeSandboxSheet(
   wda,
@@ -134,6 +135,7 @@ async function driveSheet(
     resubmitAfterMs = RESUBMIT_AFTER_MS,
     sandboxAccount,
     onAccount = () => {},
+    stopCheck = () => {},
     onConfirm,
     onPurchase,
     log = () => {},
@@ -155,6 +157,7 @@ async function driveSheet(
   let closedAt = 0;
   while (Date.now() < deadline) {
     const sheet = await snapshot(wda, account);
+    if (!confirmed) await stopCheck();
     if (sheet.state === "payment" || sheet.state === "password") closedAt = 0;
     if (sheet.state === "local-network" && sheet.allow) {
       note("Local Network alert: tap Allow");

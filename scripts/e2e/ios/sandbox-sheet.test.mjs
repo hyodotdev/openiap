@@ -306,6 +306,38 @@ test("reports a purchase as soon as the store may have sold it", async () => {
   assert.equal(await buy(lost), 0);
 });
 
+test("an interrupt stops the drive before Confirm, but not after it", async () => {
+  const drive = async (interruptedAfter) => {
+    const tapped = [];
+    let checks = 0;
+    const appScreen = {
+      type: "XCUIElementTypeApplication",
+      rect,
+      children: [node("StaticText", "You're all set."), node("Button", "OK")],
+    };
+    const screens = [paymentSheet(), appScreen];
+    const result = await completeSandboxSheet(
+      {
+        tree: async () => (screens.length > 1 ? screens.shift() : screens[0]),
+        tapNode: async (target) => tapped.push(target.label),
+      },
+      {
+        mode: "purchase",
+        stopCheck: () => {
+          checks += 1;
+          if (checks > interruptedAfter) throw new Error("interrupted");
+        },
+      },
+    ).catch((error) => ({ outcome: error.message }));
+    return { outcome: result.outcome, tapped };
+  };
+  assert.deepEqual(await drive(0), { outcome: "interrupted", tapped: [] });
+  assert.deepEqual(await drive(1), {
+    outcome: "purchased",
+    tapped: ["Purchase", "OK"],
+  });
+});
+
 test("waits for the result alert that follows the sheet and dismisses it", async () => {
   const appScreen = { type: "XCUIElementTypeApplication", rect, children: [] };
   const resultAlert = {

@@ -151,8 +151,9 @@ agents run it that way. Narrow a run with `--cells apple,rn,...` (also `expo`,
 a cell by hand.
 
 Both runners replace the installed `dev.hyo.martie` app, which erases its local
-data, so use a test device. Ctrl-C ends the current step and still resets the
-device and account; a second one stops at once. A reset that fails is a `FAIL`
+data, so use a test device. Ctrl-C ends the current step without confirming
+another purchase and still resets the device and account; a second one stops at
+once. A reset that fails is a `FAIL`
 row and a nonzero exit.
 
 **Android.** `bun run e2e:android -- --store play|amazon|horizon`

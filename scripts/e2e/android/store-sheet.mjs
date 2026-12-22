@@ -157,10 +157,11 @@ async function backOut(device, store, steps) {
 /**
  * Completes one purchase UI. Returns { outcome, steps, detail? } where outcome is
  * "purchased" | "no-sheet" | "not-test" | "blocked" | "store-error" | "timeout".
+ * `stopCheck` may throw to end the drive until the buy button is tapped.
  */
 export async function completeStorePurchase(
   device,
-  { store, timeoutMs = 90_000, log = () => {} },
+  { store, timeoutMs = 90_000, stopCheck = () => {}, log = () => {} },
 ) {
   const steps = [];
   const note = (step) => {
@@ -173,6 +174,14 @@ export async function completeStorePurchase(
   let text = "";
   while (Date.now() < deadline) {
     const ui = classifyStoreUi(await device.nodes(), store);
+    if (!tapped) {
+      try {
+        await stopCheck();
+      } catch (error) {
+        await backOut(device, store, steps);
+        throw error;
+      }
+    }
     if (ui.state === "credential") {
       note(`credential prompt "${ui.prompt}"; backing out without typing`);
       await backOut(device, store, steps);

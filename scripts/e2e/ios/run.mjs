@@ -206,6 +206,7 @@ const sheetOptions = (log) => ({
     state.otherAccount ||=
       account.toLowerCase() !== state.account.toLowerCase();
   },
+  stopCheck: stopIfInterrupted,
   log,
 });
 
@@ -393,9 +394,10 @@ async function purchaseScenario(cell, scenario, cellOut, kitLog) {
   let flowError;
   // Recorded as soon as the store may have sold it, so a later failure still resets it.
   const onPurchase = () => {
-    if (scenario === "subscription") state.subscription = "monthly";
-    if (scenario === "upgrade") state.subscription = "yearly";
     if (owned) state.purchasedNonConsumable = true;
+    const plan = { subscription: "monthly", upgrade: "yearly" }[scenario];
+    if (!plan) return;
+    state.subscription = plan;
     state.cancelTried = false;
   };
   const outcome = await flowThenSheet(
@@ -719,8 +721,8 @@ async function reset() {
     notes.push(
       `a ${state.subscription} sandbox subscription is still active; cancel it in Settings > Developer > Sandbox Apple Account`,
     );
-  // An interrupted run does not wait; the cancelled plan expires by itself.
-  if (!(await wasInterrupted())) await waitForExpiry();
+  // An interrupt ends this wait, not the reset; the cancelled plan expires by itself.
+  await waitForExpiry().catch(() => {});
   if (values["clear-sandbox-history"] && state.account) {
     if (state.otherAccount)
       throw new Error(

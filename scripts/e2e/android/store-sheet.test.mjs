@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { parseUiXml } from "./adb.mjs";
-import { classifyStoreUi, endDate } from "./store-sheet.mjs";
+import {
+  classifyStoreUi,
+  completeStorePurchase,
+  endDate,
+} from "./store-sheet.mjs";
 import { parseAppTesterTransactions } from "./app-tester.mjs";
 
 const node = (attributes) =>
@@ -409,4 +413,27 @@ test("reads a prepaid test plan's expiry from the Play sheet", () => {
     "Entering list. Item 1 of 2. Your plan will expire on Dec 20, 2026, 7:07:17\u202fPM GMT+9";
   assert.equal(endDate(text), Date.parse("2026-12-20T10:07:17Z"));
   assert.equal(endDate("This is a test order, you will not be charged."), null);
+});
+
+test("an interrupt closes the store sheet instead of buying", async () => {
+  const actions = [];
+  let open = true;
+  const device = {
+    nodes: async () => parseUiXml(open ? playSheet() : dump()),
+    tap: () => actions.push("tap"),
+    key: (key) => {
+      actions.push(key);
+      open = false;
+    },
+  };
+  await assert.rejects(
+    completeStorePurchase(device, {
+      store: "play",
+      stopCheck: () => {
+        throw new Error("interrupted");
+      },
+    }),
+    /interrupted/,
+  );
+  assert.deepEqual(actions, ["KEYCODE_BACK"]);
 });

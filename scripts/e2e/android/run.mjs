@@ -380,6 +380,7 @@ async function purchaseOnce(
   maestro(cellCtx, flow);
   const sheet = await completeStorePurchase(device, {
     store,
+    stopCheck: stopIfInterrupted,
     log: (step) => say(`${cellCtx.cell} ${flow}:   ${step}`),
   });
   fs.appendFileSync(
@@ -443,6 +444,7 @@ async function renewingProducts(cellCtx) {
     .map((sub) => sub.product);
 }
 
+/** Turns renewal off; without a cell (reset), the example is neither put back nor checked. */
 async function cancelSubscription(cellCtx) {
   let outcome;
   if (store === "amazon") {
@@ -732,11 +734,11 @@ async function runCell(cell, ctx) {
 // ---------- reset ----------
 
 /** Cancels what this run bought and puts the test account back; reports what it could not. */
-async function resetAccount(lastCtx, note, fail) {
+async function resetAccount(note, fail) {
   if (state.subscription && state.subscription !== "prepaid") {
     const { subscription } = state;
     // Whether anything still renews is decided below, from what the store lists.
-    const outcome = await cancelSubscription(lastCtx).catch((error) => ({
+    const outcome = await cancelSubscription().catch((error) => ({
       result: "FAIL",
       detail: error.message,
     }));
@@ -744,14 +746,12 @@ async function resetAccount(lastCtx, note, fail) {
       `cancel the ${subscription} subscription this run bought: ${outcome.result} (${outcome.detail})`,
     );
   }
+  const maxWait = Number(values["max-expiry-wait"]) * 60_000;
+  // An interrupt ends this wait, not the reset.
+  if (state.expiresAfter - Date.now() <= maxWait)
+    await waitForExpiry().catch(() => {});
   const remaining = state.expiresAfter - Date.now();
-  if (
-    remaining > 0 &&
-    remaining <= Number(values["max-expiry-wait"]) * 60_000 &&
-    !(await wasInterrupted())
-  )
-    await waitForExpiry();
-  else if (remaining > 0)
+  if (remaining > 0)
     note(
       `a cancelled test subscription stays active for up to ${Math.ceil(remaining / 60_000)} more min (renewal off; it expires by itself)`,
     );
@@ -876,7 +876,7 @@ async function resetDevice(note, attempt) {
 }
 
 /** Undoes the run; a step that fails is a FAIL row and does not stop the others. */
-async function reset(lastCtx) {
+async function reset() {
   const notes = [];
   const note = (line) => {
     notes.push(line);
@@ -891,7 +891,7 @@ async function reset(lastCtx) {
     }
   };
   if (state.before)
-    await attempt("test account", () => resetAccount(lastCtx, note, fail));
+    await attempt("test account", () => resetAccount(note, fail));
   await resetDevice(note, attempt);
   return notes;
 }
@@ -903,7 +903,6 @@ const ctx = { repoRoot, store, serial, kitLog: null };
 const results = [];
 let resetNotes = [];
 let kit = null;
-let lastCtx = null;
 function failed(scenario, detail) {
   results.push({ store, cell: "-", scenario, result: "FAIL", detail });
   say(`${scenario}: FAIL (${detail})`);
@@ -964,14 +963,13 @@ try {
     if (await wasInterrupted()) break;
     const rows = await runCell(cell, ctx);
     results.push(...rows);
-    lastCtx = { ...ctx, cell, cellOut: path.join(out, cell) };
   }
   if (await wasInterrupted()) failed("run", "interrupted");
 } catch (error) {
   failed("run", error.message);
 }
 try {
-  if (device) resetNotes = await reset(lastCtx);
+  if (device) resetNotes = await reset();
 } finally {
   kit?.stop();
 }
