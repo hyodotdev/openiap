@@ -153,8 +153,9 @@ a cell by hand.
 Both runners replace the installed `dev.hyo.martie` app, which erases its local
 data, so use a test device. Ctrl-C ends the current step without confirming
 another purchase and still resets the device and account; a second one stops at
-once. A reset that fails is a `FAIL`
-row and a nonzero exit.
+once. The one purchase a reset can make is on Play: it buys Certified back with
+a test purchase if the run consumed it. A reset that fails is a `FAIL` row and a
+nonzero exit.
 
 **Android.** `bun run e2e:android -- --store play|amazon|horizon`
 (`scripts/e2e/android/run.mjs`) builds each example for that store, maps the
