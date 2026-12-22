@@ -313,7 +313,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          started="$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=kit-production&per_page=30" --jq '.[].sha')"
+          started="$(gh api --paginate "repos/$GITHUB_REPOSITORY/deployments?environment=kit-production&per_page=100" --jq '.[].sha')"
           for sha in $started; do
             if [ "$sha" != "$GITHUB_SHA" ] && git merge-base --is-ancestor "$GITHUB_SHA" "$sha"; then
               echo "::error::A deploy of $sha, which is newer than $GITHUB_SHA, already started. Rerun that one, or revert on main to roll back."
