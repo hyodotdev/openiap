@@ -67,9 +67,9 @@ function ShowInAppMessagesAndroid() {
 ): Promise<InAppMessageResultAndroid>`}</CodeBlock>
           ),
           dart: (
-            <CodeBlock language="dart">{`Future<InAppMessageResultAndroid> showInAppMessagesAndroid({
-  List<InAppMessageCategoryAndroid>? categories,
-});`}</CodeBlock>
+            <CodeBlock language="dart">{`Future<InAppMessageResultAndroid> showInAppMessagesAndroid([
+  InAppMessageParamsAndroid? params,
+]);`}</CodeBlock>
           ),
           csharp: (
             <CodeBlock language="csharp">{`Task<InAppMessageResultAndroid> ShowInAppMessagesAndroidAsync(
@@ -176,7 +176,9 @@ if (Platform.OS === 'android') {
           dart: (
             <CodeBlock language="dart">{`if (Platform.isAndroid) {
   final result = await FlutterInappPurchase.instance.showInAppMessagesAndroid(
-    categories: [InAppMessageCategoryAndroid.Transactional],
+    const InAppMessageParamsAndroid(
+      categories: [InAppMessageCategoryAndroid.Transactional],
+    ),
   );
 }`}</CodeBlock>
           ),

@@ -128,7 +128,7 @@ function SubscriptionStatusIos() {
                 <code>inBillingRetryPeriod</code>
               </td>
               <td>Billing retry in progress</td>
-              <td>Consider granting access</td>
+              <td>No access until the renewal succeeds</td>
             </tr>
             <tr>
               <td>

@@ -123,13 +123,13 @@ const STORE_TARGETS = [
   {
     store: 'Apple',
     api: 'StoreKit 2',
-    targets: 'iOS 15+ · macOS 12+ · visionOS 1+',
+    targets: 'iOS 15+ · macOS 14+ · visionOS 1+',
     to: '/docs/ios-setup',
   },
   {
     store: 'Google Play',
     api: 'Billing 9.1',
-    targets: 'Android API 21+',
+    targets: 'Android API 23+',
     to: '/docs/android-setup',
   },
   {

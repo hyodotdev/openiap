@@ -159,8 +159,8 @@ try await OpenIapModule.shared.requestPurchase(
         request: .subscription(
             RequestSubscriptionPropsByPlatforms(
                 apple: RequestSubscriptionIosProps(
-                    sku: "premium_annual",
-                    billingPlanType: .monthly
+                    billingPlanType: .monthly,
+                    sku: "premium_annual"
                 )
             )
         ),
@@ -577,8 +577,8 @@ if subscription:
   }
 };
 
-// Check eligibility
-const isEligible = await isEligibleForIntroOfferIOS('premium_monthly');
+// Check eligibility for the whole subscription group
+const isEligible = await isEligibleForIntroOfferIOS(subscriptionGroupId);
 if (isEligible) {
   console.log(displayIntroOffer(subscription));
 }`}</CodeBlock>
@@ -594,8 +594,8 @@ if (isEligible) {
     return offer.displayPrice
 }
 
-// Check eligibility
-let isEligible = try await iapStore.isEligibleForIntroOfferIOS(sku: "premium_monthly")
+// Check eligibility for the whole subscription group
+let isEligible = try await iapStore.isEligibleForIntroOfferIOS(groupID: subscriptionGroupId)
 if isEligible, let offerText = displayIntroOffer(subscription) {
     print(offerText)
 }`}</CodeBlock>
@@ -617,8 +617,8 @@ fun displayIntroOffer(subscription: ProductSubscriptionIOS): String? {
     return offer.displayPrice
 }
 
-// Check eligibility
-val isEligible = kmpIAP.isEligibleForIntroOfferIOS(sku = "premium_monthly")
+// Check eligibility for the whole subscription group
+val isEligible = kmpIAP.isEligibleForIntroOfferIOS(groupID = subscriptionGroupId)
 if (isEligible) {
     subscription?.let { displayIntroOffer(it)?.let(::println) }
 }`}</CodeBlock>
@@ -633,8 +633,8 @@ if (isEligible) {
   return null;
 }
 
-// Check eligibility
-final isEligible = await iap.isEligibleForIntroOfferIOS('premium_monthly');
+// Check eligibility for the whole subscription group
+final isEligible = await iap.isEligibleForIntroOfferIOS(subscriptionGroupId);
 if (isEligible) {
   print(displayIntroOffer(subscription));
 }`}</CodeBlock>
@@ -657,9 +657,9 @@ string? DisplayIntroOffer(ProductSubscriptionIOS subscription)
     return offer.DisplayPrice;
 }
 
-// Check eligibility
+// Check eligibility for the whole subscription group
 var isEligible = await OpenIapClient.Query
-    .IsEligibleForIntroOfferIOSAsync("premium_monthly");
+    .IsEligibleForIntroOfferIOSAsync(subscriptionGroupId);
 
 if (isEligible && subscription is not null)
 {
@@ -677,8 +677,8 @@ if (isEligible && subscription is not null)
             return offer.display_price
     return ""
 
-# Check eligibility
-var is_eligible = await iap.is_eligible_for_intro_offer_ios("premium_monthly")
+# Check eligibility for the whole subscription group
+var is_eligible = await iap.is_eligible_for_intro_offer_ios(subscription_group_id)
 if is_eligible:
     print(display_intro_offer(subscription))`}</CodeBlock>
                     ),
@@ -762,14 +762,14 @@ func purchaseWithPromoOffer(
     _ = try await iapStore.requestPurchase(
         sku: subscriptionId,
         type: .subs,
+        autoFinish: false,
         withOffer: DiscountOfferInputIOS(
             identifier: offerId,
             keyIdentifier: signatureResponse.keyIdentifier,
             nonce: nonce,
             signature: signatureResponse.signature,
-            timestamp: timestamp
-        ),
-        autoFinish: false
+            timestamp: Double(timestamp)
+        )
     )
 }`}</CodeBlock>
                     ),
@@ -3107,7 +3107,7 @@ for subscription in active_subscriptions:
                         <code>inBillingRetryPeriod</code>
                       </td>
                       <td>Billing retry in progress</td>
-                      <td>⚠️ Consider granting access</td>
+                      <td>❌ No access until the renewal succeeds</td>
                     </tr>
                   </tbody>
                 </table>
@@ -3141,7 +3141,7 @@ const checkSubscriptionStatus = async (sku: string) => {
 
       case 'inBillingRetryPeriod':
         console.log('🔄 Billing retry in progress');
-        return { hasAccess: true, status: 'billing_retry' };
+        return { hasAccess: false, status: 'billing_retry' };
     }
   }
 
@@ -3206,7 +3206,7 @@ func checkSubscriptionStatus(sku: String) async throws -> (hasAccess: Bool, stat
 
         case "inBillingRetryPeriod":
             print("🔄 Billing retry in progress")
-            return (true, "billing_retry")
+            return (false, "billing_retry")
 
         default:
             continue
@@ -3277,7 +3277,7 @@ suspend fun checkSubscriptionStatus(sku: String): Pair<Boolean, String> {
             }
             "inBillingRetryPeriod" -> {
                 println("🔄 Billing retry in progress")
-                true to "billing_retry"
+                false to "billing_retry"
             }
             else -> continue
         }
@@ -3341,7 +3341,7 @@ Future<Map<String, dynamic>> checkSubscriptionStatus(String sku) async {
 
       case 'inBillingRetryPeriod':
         print('🔄 Billing retry in progress');
-        return {'hasAccess': true, 'status': 'billing_retry'};
+        return {'hasAccess': false, 'status': 'billing_retry'};
     }
   }
 
@@ -3404,7 +3404,7 @@ async Task<(bool IsActive, string Status)> CheckSubscriptionStatusAsync(string s
                 return (true, "grace_period");
             case "inBillingRetryPeriod":
                 Console.WriteLine("Billing retry in progress");
-                return (true, "billing_retry");
+                return (false, "billing_retry");
         }
     }
 
@@ -3461,7 +3461,7 @@ func check_subscription_status(sku: String) -> Dictionary:
 
             "inBillingRetryPeriod":
                 print("Billing retry in progress")
-                return {"has_access": true, "status": "billing_retry"}
+                return {"has_access": false, "status": "billing_retry"}
 
     return {"has_access": false, "status": "unknown"}
 
@@ -3561,7 +3561,8 @@ const checkAndroidSubscription = async () => {
     body: JSON.stringify({
       purchaseToken: purchase.purchaseToken,
       productId: purchase.productId,
-      packageName: purchase.packageNameAndroid,
+      packageName:
+        'packageNameAndroid' in purchase ? purchase.packageNameAndroid : null,
     }),
   }).then(res => res.json());
 
@@ -3614,7 +3615,7 @@ suspend fun checkAndroidSubscription(): Map<String, Any> {
         verifyOnServer(
             purchaseToken = purchase.purchaseToken ?: "",
             productId = purchase.productId,
-            packageName = purchase.packageNameAndroid ?: ""
+            packageName = (purchase as? PurchaseAndroid)?.packageNameAndroid.orEmpty()
         )
     }
 
@@ -3664,7 +3665,7 @@ suspend fun checkAndroidSubscription(): Map<String, Any> {
         verifyOnServer(
             purchaseToken = purchase.purchaseToken ?: "",
             productId = purchase.productId,
-            packageName = purchase.packageNameAndroid ?: ""
+            packageName = (purchase as? PurchaseAndroid)?.packageNameAndroid.orEmpty()
         )
     }
 
@@ -3716,7 +3717,8 @@ Future<Map<String, dynamic>> checkAndroidSubscription() async {
     body: jsonEncode({
       'purchaseToken': purchase.purchaseToken,
       'productId': purchase.productId,
-      'packageName': purchase.packageNameAndroid,
+      'packageName':
+          purchase is PurchaseAndroid ? purchase.packageNameAndroid : null,
     }),
   );
   final serverResult = jsonDecode(response.body);
@@ -3980,18 +3982,19 @@ func manageSubscriptions() async throws {
 }`}</CodeBlock>
             ),
             kotlin: (
-              <CodeBlock language="kotlin">{`import dev.hyo.openiap.store.OpenIapStore
+              <CodeBlock language="kotlin">{`import dev.hyo.openiap.DeepLinkOptions
+import dev.hyo.openiap.store.OpenIapStore
 
 // Open subscription management page
-fun manageSubscriptions() {
-    iapStore.deepLinkToSubscriptions()
+suspend fun manageSubscriptions() {
+    iapStore.deepLinkToSubscriptions(DeepLinkOptions())
 }`}</CodeBlock>
             ),
             kmp: (
               <CodeBlock language="kotlin">{`import io.github.hyochan.kmpiap.KmpIAP
 
 // Open subscription management page
-fun manageSubscriptions() {
+suspend fun manageSubscriptions() {
     kmpIAP.deepLinkToSubscriptions()
 }`}</CodeBlock>
             ),

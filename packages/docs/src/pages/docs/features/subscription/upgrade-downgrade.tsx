@@ -1192,7 +1192,7 @@ func format_date(timestamp: int) -> String:
           android: (
             <>
               <section>
-                <AnchorLink id="key-fields" level="h2">
+                <AnchorLink id="android-key-fields" level="h2">
                   Key Fields to Understand
                 </AnchorLink>
 
@@ -1208,7 +1208,9 @@ func format_date(timestamp: int) -> String:
                   <ul>
                     <li>
                       <strong>
-                        <code>prorationMode</code>
+                        <code>
+                          subscriptionProductReplacementParams.replacementMode
+                        </code>
                       </strong>
                       : Determines when the change takes effect and how billing
                       is handled
@@ -1409,7 +1411,7 @@ func format_date(timestamp: int) -> String:
               </section>
 
               <section>
-                <AnchorLink id="upgrade-behavior" level="h2">
+                <AnchorLink id="android-upgrade-behavior" level="h2">
                   Upgrade Behavior (Immediate with Proration)
                 </AnchorLink>
 
@@ -1458,15 +1460,18 @@ func format_date(timestamp: int) -> String:
                       difference immediately
                     </li>
                     <li>
-                      <strong>WITHOUT_PRORATION</strong>: User pays full price
-                      for new subscription
+                      <strong>WITHOUT_PRORATION</strong>: New plan starts
+                      immediately; the new price is charged at the next renewal
                     </li>
                   </ul>
                 </Accordion>
 
                 <p>
-                  Specify the <code>prorationModeAndroid</code> parameter when
-                  calling{' '}
+                  Set{' '}
+                  <code>
+                    subscriptionProductReplacementParams.replacementMode
+                  </code>{' '}
+                  in the <code>google</code> request when calling{' '}
                   <Link to="/docs/apis/request-purchase">
                     <code>requestPurchase()</code>
                   </Link>{' '}
@@ -1663,7 +1668,7 @@ if current_sub:
               </section>
 
               <section>
-                <AnchorLink id="downgrade-behavior" level="h2">
+                <AnchorLink id="android-downgrade-behavior" level="h2">
                   Downgrade Behavior (Deferred to Next Billing)
                 </AnchorLink>
 
@@ -2268,7 +2273,7 @@ for purchase in purchases:
               </section>
 
               <section>
-                <AnchorLink id="best-practices" level="h2">
+                <AnchorLink id="android-best-practices" level="h2">
                   Best Practices
                 </AnchorLink>
 
@@ -2426,6 +2431,7 @@ suspend fun changeSubscription(
                         <CodeBlock language="kotlin">{`// Complete Android example: Subscription change
 import io.github.hyochan.kmpiap.kmpIapInstance
 import io.github.hyochan.kmpiap.PurchaseException
+import io.github.hyochan.kmpiap.requestPurchase
 import io.github.hyochan.kmpiap.openiap.*
 
 suspend fun changeSubscription(
@@ -2653,7 +2659,7 @@ func change_subscription(new_sku: String, is_upgrade: bool) -> void:
               </section>
 
               <section>
-                <AnchorLink id="references" level="h2">
+                <AnchorLink id="android-references" level="h2">
                   Official References
                 </AnchorLink>
 

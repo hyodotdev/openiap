@@ -29,7 +29,8 @@ function Debugging() {
           <li>Logging is disabled by default in production</li>
           <li>
             <a href="#enable-logging">
-              Enable with <code>OpenIapLog.enable(true)</code>
+              Enable with <code>OpenIapLog.setEnabled(true)</code> on Apple and{' '}
+              <code>OpenIapLog.enable(true)</code> on Android
             </a>
           </li>
           <li>
@@ -53,14 +54,14 @@ function Debugging() {
             ios: (
               <CodeBlock language="swift">{`// Enable logging for debug builds only
 #if DEBUG
-OpenIapLog.enable(true)
+OpenIapLog.setEnabled(true)
 #endif
 
 // Or enable unconditionally
-OpenIapLog.enable(true)
+OpenIapLog.setEnabled(true)
 
 // Disable logging
-OpenIapLog.enable(false)`}</CodeBlock>
+OpenIapLog.setEnabled(false)`}</CodeBlock>
             ),
             android: (
               <CodeBlock language="kotlin">{`// Enable logging for debug builds only

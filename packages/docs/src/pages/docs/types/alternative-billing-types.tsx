@@ -656,15 +656,17 @@ final products = await iap.fetchProducts<ProductSubscription>(
 
 // Step 4: Create reporting details immediately before redirecting.
 final reportingDetails = await iap.createBillingProgramReportingDetailsAndroid(
-  program: BillingProgramAndroid.ExternalOffer,
+  BillingProgramAndroid.ExternalOffer,
 );
 
 // Step 5: Play shows the disclosure and launches the checkout URL.
 final launched = await iap.launchExternalLinkAndroid(
-  billingProgram: BillingProgramAndroid.ExternalOffer,
-  launchMode: ExternalLinkLaunchModeAndroid.LaunchInExternalBrowserOrApp,
-  linkType: ExternalLinkTypeAndroid.LinkToDigitalContentOffer,
-  linkUri: 'https://your-payment-site.com/checkout',
+  LaunchExternalLinkParamsAndroid(
+    billingProgram: BillingProgramAndroid.ExternalOffer,
+    launchMode: ExternalLinkLaunchModeAndroid.LaunchInExternalBrowserOrApp,
+    linkType: ExternalLinkTypeAndroid.LinkToDigitalContentOffer,
+    linkUri: 'https://your-payment-site.com/checkout',
+  ),
 );
 if (!launched) return;
 

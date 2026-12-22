@@ -1,7 +1,7 @@
 # OpenIAP Project Context
 
 > **Auto-generated shared context for AI assistants**
-> Last updated: 2026-12-19T20:09:04.741Z
+> Last updated: 2026-12-22T09:55:49.130Z
 >
 > Canonical file: `knowledge/_agent-context/context.md`
 
@@ -3071,7 +3071,7 @@ the registries to serve the natives that tree pins
   Fire OS flavors, and the Gradle plugin) and the `Package.swift` of the apple
   version tag. Before publishing, the React Native and Expo `validate-ios` jobs
   also build the example against that published Swift package
-  (`scripts/verify-ios-swiftpm-consumer.sh`), since the example itself builds
+  (each library's `scripts/verify-ios-swiftpm-consumer.sh`), since the example itself builds
   the local `packages/apple`.
 - Flutter installs on iOS and macOS as a Swift package only. Its podspecs
   raise a message that sends a CocoaPods build to Swift Package Manager, so no
@@ -4692,8 +4692,8 @@ val productDetailsParams = BillingFlowParams.ProductDetailsParams.newBuilder()
 | `WITH_TIME_PRORATION`   | Immediate, expiration time prorated   |
 | `CHARGE_PRORATED_PRICE` | Immediate, same billing cycle         |
 | `CHARGE_FULL_PRICE`     | Immediate, full price charged         |
-| `WITHOUT_PRORATION`     | Takes effect on old plan expiration   |
-| `DEFERRED`              | Deferred, no charge                   |
+| `WITHOUT_PRORATION`     | Immediate, new price at next renewal  |
+| `DEFERRED`              | At old plan expiration, charged then  |
 | `KEEP_EXISTING`         | Keep existing payment schedule (8.1+) |
 
 ## User Choice Billing Details (9.1+ fields)
