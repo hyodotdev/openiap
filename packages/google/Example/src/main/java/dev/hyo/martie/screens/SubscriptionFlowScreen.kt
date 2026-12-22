@@ -212,15 +212,6 @@ fun SubscriptionFlowScreen(
         }
     }
 
-    // Auto-refresh purchases after products are loaded (like React Native implementation)
-    LaunchedEffect(androidSubscriptions.size) {
-        if (androidSubscriptions.isNotEmpty() && androidPurchases.isEmpty()) {
-            println("SubscriptionFlow: Products loaded, checking for existing purchases...")
-            delay(500)
-            iapStore.getAvailablePurchases(null)
-        }
-    }
-
     // Modal states
     var selectedProduct by remember { mutableStateOf<ProductAndroid?>(null) }
     var selectedPurchase by remember { mutableStateOf<PurchaseAndroid?>(null) }

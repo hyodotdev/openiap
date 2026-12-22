@@ -947,7 +947,7 @@ class OpenIapModule(
         val resolvedOptions = if (amazon.userId.isNullOrBlank()) {
             val userDataResponse = requestUserData()
             val userId = userDataResponse.userData?.userId
-                ?: throw OpenIapError.DeveloperError("Amazon IAPKit verification could not resolve userId")
+                ?: throw OpenIapError.PurchaseVerificationFailed("Amazon returned no user id")
             withResolvedAmazonUserId(options, userId)
         } else {
             options
@@ -1403,28 +1403,31 @@ class OpenIapModule(
         val caller = currentCoroutineContext()
         val issuedRequest = try {
             // Once Amazon has the request, a cancelled caller still has to reach the wait below,
-            // which keeps the SKU for a late success.
-            withContext(NonCancellable + Dispatchers.Main) {
-                caller.ensureActive()
-                ensureRegistered()
-                issueAmazonRequest(
-                    operation = "purchase",
-                    missingRequestError = {
-                        OpenIapError.PurchaseFailed(
-                            "Amazon purchase request did not return a requestId"
-                        ).withProductId(sku)
-                    },
-                    onRegistered = { requestId ->
-                        purchaseSkuByRequestId[requestId] = sku
-                        trackPurchaseRequest(requestId)
-                    },
-                    expectedGeneration = issuance.generation,
-                ) {
-                    runCatching { PurchasingService.purchase(sku) }
-                        .getOrElse { error ->
-                            throw error.toOpenIapError("Amazon purchase request failed")
-                                .withProductId(sku)
-                        }
+            // which keeps the SKU for a late success. A context that also switches dispatcher
+            // checks for cancellation on the way back, so NonCancellable stays outside.
+            withContext(NonCancellable) {
+                withContext(Dispatchers.Main) {
+                    caller.ensureActive()
+                    ensureRegistered()
+                    issueAmazonRequest(
+                        operation = "purchase",
+                        missingRequestError = {
+                            OpenIapError.PurchaseFailed(
+                                "Amazon purchase request did not return a requestId"
+                            ).withProductId(sku)
+                        },
+                        onRegistered = { requestId ->
+                            purchaseSkuByRequestId[requestId] = sku
+                            trackPurchaseRequest(requestId)
+                        },
+                        expectedGeneration = issuance.generation,
+                    ) {
+                        runCatching { PurchasingService.purchase(sku) }
+                            .getOrElse { error ->
+                                throw error.toOpenIapError("Amazon purchase request failed")
+                                    .withProductId(sku)
+                            }
+                    }
                 }
             }
         } finally {

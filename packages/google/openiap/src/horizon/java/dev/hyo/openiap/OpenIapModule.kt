@@ -726,14 +726,20 @@ class OpenIapModule(
                 OpenIapLog.warn("Horizon startConnection failed: ${error.message}", TAG)
                 finishConnectionAttempt(attempt, client, false)
             }
-            val connected = withTimeoutOrNull(15_000) { attempt.completion.await() }
-            if (connected == null) {
-                finishConnectionAttempt(attempt, client, false)
-                false
-            } else {
-                connected
-            }
+            awaitBillingSetup(attempt, client)
         }
+    }
+
+    /** Waits for Horizon's setup answer; a timeout or a cancelled caller settles the attempt as failed. */
+    internal suspend fun awaitBillingSetup(attempt: ConnectionAttempt, client: BillingClient): Boolean {
+        val connected = try {
+            withTimeoutOrNull(15_000) { attempt.completion.await() }
+        } catch (e: CancellationException) {
+            finishConnectionAttempt(attempt, client, false)
+            throw e
+        }
+        if (connected == null) finishConnectionAttempt(attempt, client, false)
+        return connected ?: false
     }
 
     override val endConnection: MutationEndConnectionHandler = {

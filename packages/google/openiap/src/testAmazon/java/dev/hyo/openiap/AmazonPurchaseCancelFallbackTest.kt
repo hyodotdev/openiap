@@ -16,6 +16,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -65,14 +66,7 @@ class AmazonPurchaseCancelFallbackTest {
         val updates = CopyOnWriteArrayList<Purchase>()
         module.addPurchaseUpdateListener(OpenIapPurchaseUpdateListener { updates += it })
         val waiting = privateMap<CompletableDeferred<PurchaseResponse>>(module, "purchaseRequests")
-        val props = RequestPurchaseProps(
-            request = RequestPurchaseProps.Request.Purchase(
-                RequestPurchasePropsByPlatforms(google = RequestPurchaseAndroidProps(skus = listOf(SKU))),
-            ),
-            type = ProductQueryType.InApp,
-        )
-
-        val caller = CoroutineScope(Dispatchers.IO).launch { module.requestPurchase(props) }
+        val caller = CoroutineScope(Dispatchers.IO).launch { module.requestPurchase(purchaseProps()) }
         pumpMainLooperUntil { waiting.containsKey(REQUEST_ID) }
         caller.cancel()
         pumpMainLooperUntil { caller.isCompleted }
@@ -82,6 +76,36 @@ class AmazonPurchaseCancelFallbackTest {
 
         assertEquals(listOf(RECEIPT_ID), updates.map { it.purchaseToken })
     }
+
+    @Test
+    @Config(sdk = [29], instrumentedPackages = ["com.amazon"], shadows = [IssuingPurchasingService::class])
+    fun `a success still reaches listeners when the caller is cancelled as Amazon accepts it`() {
+        val module = OpenIapModule(ApplicationProvider.getApplicationContext())
+        OpenIapModule::class.java.getDeclaredField("isRegistered").apply { isAccessible = true }.set(module, true)
+        val updates = CopyOnWriteArrayList<Purchase>()
+        module.addPurchaseUpdateListener(OpenIapPurchaseUpdateListener { updates += it })
+
+        val caller = CoroutineScope(Dispatchers.IO).launch(start = CoroutineStart.LAZY) {
+            module.requestPurchase(purchaseProps())
+        }
+        IssuingPurchasingService.onPurchase = { caller.cancel() }
+        try {
+            caller.start()
+            pumpMainLooperUntil { caller.isCompleted }
+        } finally {
+            IssuingPurchasingService.onPurchase = {}
+        }
+        module.onPurchaseResponse(successfulResponse())
+
+        assertEquals(listOf(RECEIPT_ID), updates.map { it.purchaseToken })
+    }
+
+    private fun purchaseProps() = RequestPurchaseProps(
+        request = RequestPurchaseProps.Request.Purchase(
+            RequestPurchasePropsByPlatforms(google = RequestPurchaseAndroidProps(skus = listOf(SKU))),
+        ),
+        type = ProductQueryType.InApp,
+    )
 
     @Test
     fun `setting the activity does not arm the cancel fallback`() {
@@ -145,9 +169,14 @@ class AmazonPurchaseCancelFallbackTest {
 @Implements(PurchasingService::class)
 class IssuingPurchasingService {
     companion object {
+        var onPurchase: () -> Unit = {}
+
         @JvmStatic
         @Implementation
         @Suppress("UNUSED_PARAMETER")
-        fun purchase(sku: String): RequestId = RequestId.fromString("purchase-request-1")
+        fun purchase(sku: String): RequestId {
+            onPurchase()
+            return RequestId.fromString("purchase-request-1")
+        }
     }
 }

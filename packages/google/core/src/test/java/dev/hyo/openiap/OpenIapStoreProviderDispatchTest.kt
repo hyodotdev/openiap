@@ -45,7 +45,7 @@ class OpenIapStoreProviderDispatchTest {
                 "getRequestPurchase" -> request
                 "getFinishTransaction" -> finish
                 "addPurchaseUpdateListener", "addPurchaseErrorListener", "addUserChoiceBillingListener",
-                "addConnectionStateListener" -> null
+                "addDeveloperProvidedBillingListener", "addConnectionStateListener" -> null
                 else -> error("Unexpected call: ${method.name}")
             }
         } as OpenIapProtocol

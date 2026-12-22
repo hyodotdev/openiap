@@ -777,8 +777,7 @@ fun AlternativeBillingScreen(navController: NavController) {
                                                     type = ProductQueryType.InApp
                                                 )
 
-                                                iapStore.requestPurchase(props)
-
+                                                // Posted first: the listeners below replace it with the result.
                                                 // If user selects Google Play → onPurchaseUpdated callback
                                                 // If user selects alternative → UserChoiceBillingListener callback
                                             } catch (e: Exception) {
@@ -854,12 +853,13 @@ fun AlternativeBillingScreen(navController: NavController) {
                                                 // If user selects Google Play → onPurchaseSuccess callback
                                                 // If user selects Developer billing → DeveloperProvidedBillingListener callback
                                                 iapStore.postStatusMessage(
-                                                    "Purchase dialog launched with External Payments option\n\n" +
+                                                    "Opening the purchase dialog with the External Payments option\n\n" +
                                                     "• If user selects Google Play → Normal purchase flow\n" +
                                                     "• If user selects Developer billing → DeveloperProvidedBillingListener fires",
                                                     PurchaseResultStatus.Info,
                                                     selectedProduct!!.id
                                                 )
+                                                iapStore.requestPurchase(props)
                                             } catch (e: Exception) {
                                                 OpenIapLog.error("External Payments error: ${e.message}", e, tag = "ExternalPayments")
                                                 iapStore.postStatusMessage(

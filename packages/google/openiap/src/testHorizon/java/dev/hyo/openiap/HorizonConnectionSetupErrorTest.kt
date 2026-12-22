@@ -3,6 +3,9 @@ package dev.hyo.openiap
 import androidx.test.core.app.ApplicationProvider
 import com.meta.horizon.billingclient.api.BillingClient.BillingResponseCode
 import com.meta.horizon.billingclient.api.BillingResult
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -47,6 +50,21 @@ class HorizonConnectionSetupErrorTest {
         assertThrows(OpenIapError.BillingUnavailable::class.java) {
             runBlocking { attempt.completion.await() }
         }
+    }
+
+    @Test
+    fun `a cancelled setup wait frees the attempt for the next connection`() = runBlocking {
+        val module = OpenIapModule(ApplicationProvider.getApplicationContext<android.content.Context>())
+        val client = RecordingBillingClient()
+        val attempt = OpenIapModule.ConnectionAttempt(generation = field(module, "connectionGeneration") as Long)
+        setField(module, "billingClient", client)
+        setField(module, "connectionAttempt", attempt)
+
+        val waiter = launch(start = CoroutineStart.UNDISPATCHED) { module.awaitBillingSetup(attempt, client) }
+        waiter.cancelAndJoin()
+
+        assertEquals(false, attempt.completion.await())
+        assertNull(field(module, "connectionAttempt"))
     }
 
     private fun field(module: OpenIapModule, name: String): Any? =

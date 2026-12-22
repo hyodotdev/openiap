@@ -376,7 +376,12 @@ class OpenIapModule(
         val selectedBasePlanIdsBySku: Map<String, String?> = emptyMap(),
         val launchStartedAtMillis: Double? = null,
         val tokensBeforeLaunch: Set<String> = emptySet(),
-    )
+        /** The product a deferred plan change replaces; Play keeps the new purchase on it until renewal. */
+        val deferredFromSku: String? = null,
+    ) {
+        /** Products whose new purchase completes this request. */
+        val answeringSkus: Set<String> get() = requestedSkus + setOfNotNull(deferredFromSku)
+    }
     private var pendingPurchase: PendingPurchaseSnapshot? = null
 
     private class PurchaseErrorEventGate(
@@ -500,6 +505,7 @@ class OpenIapModule(
         requestedSkus: Set<String>,
         requestedProductType: String,
         tokensBeforeLaunch: Set<String>,
+        deferredFromSku: String?,
         errorEventGate: PurchaseErrorEventGate,
         callback: (Result<List<Purchase>>) -> Unit
     ): OpenIapError? = synchronized(connectionLifecycleLock) {
@@ -516,6 +522,7 @@ class OpenIapModule(
                 requestedSkus = requestedSkus.toSet(),
                 requestedProductType = requestedProductType,
                 tokensBeforeLaunch = tokensBeforeLaunch,
+                deferredFromSku = deferredFromSku,
             )
             null
         }
@@ -1884,6 +1891,9 @@ class OpenIapModule(
                     requestedSkus = androidArgs.skus.toSet(),
                     requestedProductType = desiredType,
                     tokensBeforeLaunch = tokensBeforeLaunch,
+                    deferredFromSku = androidArgs.subscriptionProductReplacementParams
+                        ?.takeIf { it.replacementMode == SubscriptionReplacementModeAndroid.Deferred }
+                        ?.oldProductId,
                     errorEventGate = errorEventGate,
                     callback = callback,
                 )
@@ -2653,7 +2663,8 @@ class OpenIapModule(
         queryAlreadyOwnedPurchases(
             sourceClient,
             desiredType,
-            pendingRequest.requestedSkus.toList(),
+            // Without a launch snapshot the replaced plan's existing purchase would match too.
+            (if (tokensBeforeLaunch != null) pendingRequest.answeringSkus else pendingRequest.requestedSkus).toList(),
             pendingRequest.selectedBasePlanIdsBySku,
             tokensBeforeLaunch,
             maxAttempts = if (tokensBeforeLaunch != null) {
@@ -2728,7 +2739,7 @@ class OpenIapModule(
     /** The purchase, or the plan change it carries, is a product this request asked for. */
     private fun PendingPurchaseSnapshot.asksFor(purchase: BillingPurchase): Boolean {
         val changeTo = runCatching { purchase.pendingPurchaseUpdate?.products }.getOrNull().orEmpty()
-        return (purchase.products + changeTo).any { it in requestedSkus }
+        return (purchase.products + changeTo).any { it in answeringSkus }
     }
 
     /**
@@ -2757,7 +2768,7 @@ class OpenIapModule(
                     purchaseToken = purchase.purchaseToken,
                     pendingUpdateProductIds = pendingUpdate?.products,
                     pendingUpdateToken = pendingUpdate?.purchaseToken,
-                    requestedSkus = request.requestedSkus,
+                    requestedSkus = request.answeringSkus,
                     tokensBeforeLaunch = request.tokensBeforeLaunch,
                 )
             }
@@ -2886,8 +2897,8 @@ class OpenIapModule(
         }
 
         if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-            // DEFERRED replacement returns null purchases; the change applies at the next renewal.
-            if (purchases != null) {
+            // A deferred plan change can arrive without a purchase; Play does not document the list.
+            if (!purchases.isNullOrEmpty()) {
                 val slot = PurchaseUpdateSlot()
                 synchronized(purchaseUpdateQueue) { purchaseUpdateQueue.addLast(slot) }
                 if (purchases.all { knownProductType(it, pendingRequest) != null }) {
@@ -2910,8 +2921,7 @@ class OpenIapModule(
                     mainHandler.postDelayed({ deliver(null) }, SUBSCRIPTION_LOOKUP_TIMEOUT_MILLIS)
                 }
             } else {
-                // Purchases is null - likely DEFERRED mode
-                OpenIapLog.debug("Purchase successful but purchases list is null (DEFERRED mode)", TAG)
+                OpenIapLog.debug("Purchase flow succeeded without a purchase (deferred plan change)", TAG)
                 if (pendingRequest?.launchStartedAtMillis != null) {
                     finishPurchaseCallback(
                         sourceClient,

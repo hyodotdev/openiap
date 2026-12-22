@@ -1101,6 +1101,44 @@ class OnPurchasesUpdatedRecoveryTest {
     }
 
     @Test
+    fun `a deferred plan change resolves with the new purchase on the old product`() {
+        val client = RecordingBillingClient()
+        val module = module()
+        setBillingClient(module, client)
+        val results = mutableListOf<Result<List<Purchase>>>()
+        fun install() = installPendingPurchase(
+            module = module,
+            client = client,
+            callback = { results += it },
+            skus = setOf("basic-id"),
+            productType = BillingClient.ProductType.SUBS,
+            launchStartedAtMillis = 1_000.0,
+            tokensBeforeLaunch = setOf("premium-token"),
+            deferredFromSku = "premium-id",
+        )
+
+        install()
+        module.onPurchasesUpdated(
+            billingResult(BillingClient.BillingResponseCode.OK),
+            listOf(billingPurchase("premium-id", "premium-token", purchaseTime = 500, acknowledged = true)),
+        )
+        assertTrue("the replaced purchase does not answer the request", results.isEmpty())
+
+        module.onPurchasesUpdated(
+            billingResult(BillingClient.BillingResponseCode.OK),
+            listOf(billingPurchase("premium-id", "deferred-token", purchaseTime = 1_500)),
+        )
+        val resolved = results.single().getOrThrow().single()
+        assertEquals("premium-id" to "deferred-token", resolved.productId to resolved.purchaseToken)
+        assertNull(pendingPurchaseField().get(module))
+
+        results.clear()
+        install()
+        module.onPurchasesUpdated(billingResult(BillingClient.BillingResponseCode.OK), emptyList())
+        assertEquals(emptyList<Purchase>(), results.single().getOrThrow())
+    }
+
+    @Test
     fun `a pending plan change does not give the existing purchase the unpaid plan`() {
         val client = RecordingBillingClient()
         val module = module()
@@ -2264,6 +2302,7 @@ class OnPurchasesUpdatedRecoveryTest {
         selectedBasePlanIdsBySku: Map<String, String?> = emptyMap(),
         generation: Long = 0L,
         tokensBeforeLaunch: Set<String> = emptySet(),
+        deferredFromSku: String? = null,
     ) {
         val snapshotClass = Class.forName("dev.hyo.openiap.OpenIapModule\$PendingPurchaseSnapshot")
         val gateClass = Class.forName("dev.hyo.openiap.OpenIapModule\$PurchaseErrorEventGate")
@@ -2292,6 +2331,7 @@ class OnPurchasesUpdatedRecoveryTest {
             selectedBasePlanIdsBySku,
             launchStartedAtMillis,
             tokensBeforeLaunch,
+            deferredFromSku,
         )
         pendingPurchaseField().set(module, snapshot)
     }

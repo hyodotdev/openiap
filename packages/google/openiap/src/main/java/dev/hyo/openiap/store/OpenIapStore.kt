@@ -132,9 +132,9 @@ class OpenIapStore(private val module: OpenIapProtocol) {
     private val _status = MutableStateFlow(IapStatus())
     val status: StateFlow<IapStatus> = _status.asStateFlow()
 
-    // Finish attempt per purchase token; see finishOncePerToken.
+    // Finish attempt per purchase token and whether it consumes; see finishOncePerToken.
     private val finishesByToken =
-        java.util.concurrent.ConcurrentHashMap<String, CompletableDeferred<Unit>>()
+        java.util.concurrent.ConcurrentHashMap<Pair<String, Boolean>, CompletableDeferred<Unit>>()
 
     // Listeners added through this store, which hear the refusals it makes itself.
     private val purchaseErrorListeners = java.util.concurrent.CopyOnWriteArraySet<OpenIapPurchaseErrorListener>()
@@ -510,12 +510,16 @@ class OpenIapStore(private val module: OpenIapProtocol) {
     /**
      * Finishes each purchase token once: concurrent callers share one attempt and its failure,
      * and a failure allows a retry. A cancelled attempt is no result, so its waiters run their own.
+     * An acknowledged purchase can still be consumed; a consumed one needs no acknowledgement.
      */
     private suspend fun finishOncePerToken(purchase: PurchaseInput, isConsumable: Boolean?) {
-        val token = purchase.purchaseToken
+        val consume = isConsumable == true
+        val key = purchase.purchaseToken?.let { it to consume }
         while (true) {
             val attempt = CompletableDeferred<Unit>()
-            val shared = token?.let { finishesByToken.putIfAbsent(it, attempt) }
+            val shared = key?.let { (token, _) ->
+                finishesByToken[token to true] ?: finishesByToken.putIfAbsent(key, attempt)
+            }
             if (shared != null) {
                 try {
                     shared.await()
@@ -531,11 +535,11 @@ class OpenIapStore(private val module: OpenIapProtocol) {
                 attempt.complete(Unit)
                 return
             } catch (e: CancellationException) {
-                token?.let { finishesByToken.remove(it, attempt) }
+                key?.let { finishesByToken.remove(it, attempt) }
                 attempt.cancel()
                 throw e
             } catch (e: Exception) {
-                token?.let { finishesByToken.remove(it, attempt) }
+                key?.let { finishesByToken.remove(it, attempt) }
                 attempt.completeExceptionally(e)
                 setError(e.message)
                 throw e

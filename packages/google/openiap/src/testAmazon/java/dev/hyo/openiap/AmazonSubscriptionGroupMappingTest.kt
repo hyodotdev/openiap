@@ -184,5 +184,8 @@ class AmazonSubscriptionGroupMappingTest {
         assertNull(active.single().autoRenewingAndroid)
         assertEquals(active, purchases.activeSubscriptions(setOf("premium.monthly")))
         assertTrue(purchases.activeSubscriptions(setOf("other.plan")).isEmpty())
+        // A receipt can name the base SKU while the app asks by the plan it sold.
+        val basePlan = subscription.copy(productId = "premium.base")
+        assertEquals("premium.monthly", listOf(basePlan).activeSubscriptions(setOf("premium.monthly")).single().currentPlanId)
     }
 }
