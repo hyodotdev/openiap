@@ -3976,7 +3976,7 @@ public sealed record PurchaseIOS : Purchase, IJsonOnDeserialized
     public double? OriginalTransactionDateIOS { get; init; }
     [JsonPropertyName("originalTransactionIdentifierIOS")]
     public string? OriginalTransactionIdentifierIOS { get; init; }
-    /// <summary>StoreKit ownership raw value. Xcode 27 adds the back-deployed assigned value.</summary>
+    /// <summary>purchased, family_shared, or the back-deployed assigned value Xcode 27 adds.</summary>
     [JsonPropertyName("ownershipTypeIOS")]
     public string? OwnershipTypeIOS { get; init; }
     /// <summary>
@@ -4028,6 +4028,7 @@ public sealed record PurchaseIOS : Purchase, IJsonOnDeserialized
     public override required double TransactionDate { get; init; }
     [JsonPropertyName("transactionId")]
     public required string TransactionId { get; init; }
+    /// <summary>PURCHASE, RENEWAL or UPGRADE; for a revoked transaction, the revocation reason.</summary>
     [JsonPropertyName("transactionReasonIOS")]
     public string? TransactionReasonIOS { get; init; }
     [JsonPropertyName("webOrderLineItemIdIOS")]

@@ -3688,7 +3688,7 @@ class PurchaseIOS extends Purchase implements PurchaseCommon {
   final PurchaseOfferIOS? offerIOS;
   final double? originalTransactionDateIOS;
   final String? originalTransactionIdentifierIOS;
-  /// StoreKit ownership raw value. Xcode 27 adds the back-deployed assigned value.
+  /// purchased, family_shared, or the back-deployed assigned value Xcode 27 adds.
   final String? ownershipTypeIOS;
   /// Original transaction identifier replaced when moving between a standalone
   /// subscription and a subscription bundle.
@@ -3716,6 +3716,7 @@ class PurchaseIOS extends Purchase implements PurchaseCommon {
   /// Unix timestamp in milliseconds since January 1, 1970 UTC.
   final double transactionDate;
   final String transactionId;
+  /// PURCHASE, RENEWAL or UPGRADE; for a revoked transaction, the revocation reason.
   final String? transactionReasonIOS;
   final String? webOrderLineItemIdIOS;
   @Deprecated('Not part of the OpenIAP schema and never set by native code. It will be removed in the next major release.')

@@ -2459,7 +2459,7 @@ public struct PurchaseIOS: Codable, PurchaseCommon {
     public var offerIOS: PurchaseOfferIOS? = nil
     public var originalTransactionDateIOS: Double? = nil
     public var originalTransactionIdentifierIOS: String? = nil
-    /// StoreKit ownership raw value. Xcode 27 adds the back-deployed assigned value.
+    /// purchased, family_shared, or the back-deployed assigned value Xcode 27 adds.
     public var ownershipTypeIOS: String? = nil
     /// Original transaction identifier replaced when moving between a standalone
     /// subscription and a subscription bundle.
@@ -2487,6 +2487,7 @@ public struct PurchaseIOS: Codable, PurchaseCommon {
     /// Unix timestamp in milliseconds since January 1, 1970 UTC.
     public var transactionDate: Double
     public var transactionId: String
+    /// PURCHASE, RENEWAL or UPGRADE; for a revoked transaction, the revocation reason.
     public var transactionReasonIOS: String? = nil
     public var webOrderLineItemIdIOS: String? = nil
 
