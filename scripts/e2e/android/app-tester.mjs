@@ -5,6 +5,7 @@
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 export const APP_TESTER = "com.amazon.sdktestclient";
+const MAX_PAGES = 60;
 const FIELDS = {
   item_type: "type",
   sku: "sku",
@@ -44,9 +45,10 @@ export function parseAppTesterTransactions(nodes) {
 }
 
 export class AppTester {
-  constructor(device, log = () => {}) {
+  constructor(device, log = () => {}, wait = sleep) {
     this.device = device;
     this.log = log;
+    this.wait = wait;
   }
 
   async findText(pattern) {
@@ -64,33 +66,29 @@ export class AppTester {
       `monkey -p ${APP_TESTER} -c android.intent.category.LAUNCHER 1`,
       { allowFailure: true },
     );
-    await sleep(2500);
+    await this.wait(2500);
     const api = await this.findText(/^Appstore SDK API/);
     if (!api)
       throw new Error('App Tester home has no "Appstore SDK API\'s" entry');
     device.tap(api);
-    await sleep(1500);
+    await this.wait(1500);
     if (!(await this.findText(/^Refresh$/))) {
       const manage = await this.findText(/Manage Transactions/);
       if (!manage)
         throw new Error("App Tester has no Manage Transactions section");
       device.tap(manage);
-      await sleep(1500);
+      await this.wait(1500);
     }
     const refresh = await this.findText(/^Refresh$/);
     if (!refresh)
       throw new Error("App Tester Manage Transactions shows no Refresh button");
     device.tap(refresh);
-    await sleep(1500);
+    await this.wait(1500);
   }
 
   scrollDown() {
     const { device } = this;
-    const [width, height] = device
-      .shell("wm size")
-      .match(/(\d+)x(\d+)/)
-      .slice(1)
-      .map(Number);
+    const { width, height } = device.displaySize();
     device.swipe(
       Math.round(width / 2),
       Math.round(height * 0.8),
@@ -100,12 +98,12 @@ export class AppTester {
     );
   }
 
-  /** Every transaction row, read by scrolling the list once. */
+  /** Every transaction row, read by scrolling to the end of the list; throws rather than return part of it. */
   async transactions() {
     await this.open();
     const byReceipt = new Map();
     let unchanged = 0;
-    for (let page = 0; page < 60 && unchanged < 2; page += 1) {
+    for (let page = 0; page < MAX_PAGES && unchanged < 2; page += 1) {
       const before = byReceipt.size;
       for (const row of parseAppTesterTransactions(await this.device.nodes())) {
         if (row.receipt && row.status)
@@ -119,15 +117,36 @@ export class AppTester {
       }
       unchanged = byReceipt.size === before ? unchanged + 1 : 0;
       this.scrollDown();
-      await sleep(700);
+      await this.wait(700);
     }
+    if (unchanged < 2)
+      throw new Error(
+        `App Tester's list did not end within ${MAX_PAGES} pages; delete old transactions first`,
+      );
     return [...byReceipt.values()];
   }
 
-  /** Taps the row's Cancel or Delete button and accepts App Tester's confirmation. */
+  /** App Tester's confirmation button, or undefined when it does not ask within about 5 s. */
+  async confirmation() {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await this.wait(1000);
+      // Only a dialog's own button counts: another row's Delete must never be mistaken for a confirmation.
+      const button = (await this.device.nodes()).find(
+        (node) =>
+          node.pkg === APP_TESTER &&
+          (node.id === "button1" ||
+            (/^(ok|yes|confirm)$/i.test(node.text) &&
+              !node.id.endsWith("_button"))),
+      );
+      if (button) return button;
+    }
+    return undefined;
+  }
+
+  /** Taps the row's Cancel or Delete button; true only when a fresh list shows it took effect. */
   async act(receipt, action) {
     await this.open();
-    for (let page = 0; page < 60; page += 1) {
+    for (let page = 0; page < MAX_PAGES; page += 1) {
       const row = parseAppTesterTransactions(await this.device.nodes()).find(
         (entry) => entry.receipt === receipt,
       );
@@ -135,25 +154,22 @@ export class AppTester {
       if (button) {
         this.log(`App Tester: ${action} ${row.sku} (${row.status})`);
         this.device.tap(button);
-        await sleep(1500);
-        // Only a dialog's own button counts: another row's Delete must never be mistaken for a confirmation.
-        const confirm = (await this.device.nodes()).find(
-          (node) =>
-            node.pkg === APP_TESTER &&
-            (node.id === "button1" ||
-              (/^(ok|yes|confirm)$/i.test(node.text) &&
-                !node.id.endsWith("_button"))),
-        );
+        const confirm = await this.confirmation();
         if (confirm) {
           this.device.tap(confirm);
-          await sleep(1500);
+          await this.wait(1500);
         }
-        return true;
+        const after = (await this.transactions()).find(
+          (entry) => entry.receipt === receipt,
+        );
+        return action === "delete"
+          ? !after
+          : /CANCEL/i.test(after?.status ?? "");
       }
       // A cancelled subscription row never gets Cancel or Delete buttons.
       if (row && !button && /CANCEL/i.test(row.status ?? "")) return false;
       this.scrollDown();
-      await sleep(700);
+      await this.wait(700);
     }
     return false;
   }

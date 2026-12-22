@@ -259,7 +259,9 @@ async function releaseCertified(cellCtx, apk) {
     const rows = (await appTester.transactions()).filter(
       (row) => row.sku === PRODUCT.certified,
     );
-    for (const row of rows) await appTester.act(row.receipt, "delete");
+    for (const row of rows)
+      if (!(await appTester.act(row.receipt, "delete")))
+        throw new Error("App Tester did not delete the Certified row");
     appTester.close();
     return `deleted ${rows.length} Certified row(s) in App Tester`;
   }
@@ -449,10 +451,10 @@ async function cancelSubscription(cellCtx) {
     const cancel = await cancelPlaySubscriptions(device, {
       appId: APP_ID,
       products,
-      log: (step) => say(`${cellCtx.cell} cancel:   ${step}`),
+      log: (step) => say(`${cellCtx?.cell ?? "reset"} cancel:   ${step}`),
     });
     fs.appendFileSync(
-      path.join(cellCtx.cellOut, "sheets.jsonl"),
+      path.join(cellCtx?.cellOut ?? out, "sheets.jsonl"),
       `${JSON.stringify({ flow: "cancel-subscription", ...cancel })}\n`,
     );
     if (cancel.outcome === "blocked")
@@ -741,9 +743,15 @@ async function reset(lastCtx) {
       (old) => !after.some((row) => row.receipt === old.receipt),
     );
     note(`App Tester: deleted ${deleted} transaction(s) this run created`);
-    if (extra.length)
+    const uncancelled = extra.filter((row) => !/CANCEL/i.test(row.status));
+    if (uncancelled.length)
       note(
-        `App Tester keeps ${extra.length} cancelled subscription row(s) from this run (${extra.map((row) => `${row.sku} ${row.status}`).join(", ")}): it offers no per-row Delete for them; nothing renews`,
+        `App Tester STILL HOLDS ${uncancelled.length} row(s) from this run (${uncancelled.map((row) => `${row.sku} ${row.status}`).join(", ")}); delete them there`,
+      );
+    const cancelled = extra.filter((row) => /CANCEL/i.test(row.status));
+    if (cancelled.length)
+      note(
+        `App Tester keeps ${cancelled.length} cancelled subscription row(s) from this run (${cancelled.map((row) => `${row.sku} ${row.status}`).join(", ")}): it offers no per-row Delete for them; nothing renews`,
       );
     if (missing.length)
       note(

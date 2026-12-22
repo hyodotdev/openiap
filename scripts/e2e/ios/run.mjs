@@ -187,6 +187,8 @@ const state = {
   expiresAfter: 0,
   account: process.env.E2E_IOS_SANDBOX_ACCOUNT ?? null,
   purchasedNonConsumable: false,
+  app: null, // { cell, appPath }: the last example that installed and launched
+  installed: false, // whether that example is still on the device
 };
 const sheetOptions = (log) => ({
   mode,
@@ -540,6 +542,32 @@ async function cancelScenario(cell, cellOut) {
   return { result: "PASS", detail: cancel.steps.join("; ") };
 }
 
+async function installExample(cell, cellOut, appPath) {
+  say(`${cell}: install`);
+  state.installed = false;
+  // Every example shares the bundle id; a leftover install keeps stale scene state.
+  spawnSync(
+    "xcrun",
+    ["devicectl", "device", "uninstall", "app", "--device", udid, BUNDLE_ID],
+    { stdio: "ignore" },
+  );
+  run(
+    "xcrun",
+    ["devicectl", "device", "install", "app", "--device", udid, appPath],
+    { logFile: path.join(cellOut, "install.log") },
+  );
+  // Most examples touch the LAN at launch; answer the one-time Local Network alert before any flow.
+  await withWda(cellOut, async (wda) => {
+    await wda.request("POST", `${await wda.session()}/wda/apps/launch`, {
+      bundleId: BUNDLE_ID,
+    });
+    if (await allowLocalNetwork(wda, 15_000))
+      say(`${cell}: allowed Local Network access`);
+  });
+  state.installed = true;
+  state.app = { cell, appPath };
+}
+
 async function runCell(cell, ctx) {
   const cellOut = path.join(out, cell);
   fs.mkdirSync(cellOut, { recursive: true });
@@ -580,26 +608,12 @@ async function runCell(cell, ctx) {
     row("build", { result: "PASS (build only)", detail: "built" });
     return rows;
   }
-  say(`${cell}: install`);
-  // Every example shares the bundle id; a leftover install keeps stale scene state.
-  spawnSync(
-    "xcrun",
-    ["devicectl", "device", "uninstall", "app", "--device", udid, BUNDLE_ID],
-    { stdio: "ignore" },
-  );
-  run(
-    "xcrun",
-    ["devicectl", "device", "install", "app", "--device", udid, appPath],
-    { logFile: path.join(cellOut, "install.log") },
-  );
-  // Most examples touch the LAN at launch; answer the one-time Local Network alert before any flow.
-  await withWda(cellOut, async (wda) => {
-    await wda.request("POST", `${await wda.session()}/wda/apps/launch`, {
-      bundleId: BUNDLE_ID,
-    });
-    if (await allowLocalNetwork(wda, 15_000))
-      say(`${cell}: allowed Local Network access`);
-  });
+  try {
+    await installExample(cell, cellOut, appPath);
+  } catch (error) {
+    row("install", { result: "FAIL", detail: error.message });
+    return rows;
+  }
 
   for (const scenario of scenarios) {
     const flow = scenario === "cancel-subscription" ? "manage" : scenario;
@@ -639,19 +653,20 @@ async function runCell(cell, ctx) {
 }
 
 /** Puts the sandbox account back: no active subscription, and history cleared when asked. */
-async function reset(lastCell) {
+async function reset() {
   const notes = [];
-  if (
-    state.subscription &&
-    lastCell &&
-    fs.existsSync(flowFile(lastCell, "manage"))
-  ) {
+  if (state.subscription) {
     say("reset: cancel the subscription this run left active");
-    fs.mkdirSync(path.join(out, "reset"), { recursive: true });
-    const outcome = await cancelScenario(
-      lastCell,
-      path.join(out, "reset"),
-    ).catch((error) => ({ result: "FAIL", detail: error.message }));
+    const resetOut = path.join(out, "reset");
+    fs.mkdirSync(resetOut, { recursive: true });
+    const { cell, appPath } = state.app;
+    let outcome;
+    try {
+      if (!state.installed) await installExample(cell, resetOut, appPath);
+      outcome = await cancelScenario(cell, resetOut);
+    } catch (error) {
+      outcome = { result: "FAIL", detail: error.message };
+    }
     notes.push(`cancel the leftover subscription: ${outcome.result}`);
   }
   if (state.subscription)
@@ -696,9 +711,14 @@ const results = [];
 let resetNotes = [];
 try {
   for (const cell of cells) results.push(...(await runCell(cell, ctx)));
-  resetNotes = await reset(
-    cells.filter((cell) => !CELLS[cell].buildOnly).at(-1),
-  );
+  resetNotes = await reset();
+} catch (error) {
+  results.push({
+    cell: "-",
+    scenario: "run",
+    result: "FAIL",
+    detail: error.message,
+  });
 } finally {
   kit.stop();
 }

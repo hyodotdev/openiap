@@ -112,6 +112,14 @@ export class Device {
     this.shell(`input swipe ${x1} ${y1} ${x2} ${y2} ${ms}`);
   }
 
+  /** The size taps and swipes use; `wm size` lists an override after the physical size. */
+  displaySize() {
+    const [, width, height] = [
+      ...this.shell("wm size").matchAll(/(\d+)x(\d+)/g),
+    ].at(-1);
+    return { width: Number(width), height: Number(height) };
+  }
+
   wake() {
     this.shell("input keyevent KEYCODE_WAKEUP", { allowFailure: true });
     this.shell("wm dismiss-keyguard", { allowFailure: true });
