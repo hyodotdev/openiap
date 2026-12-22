@@ -207,9 +207,15 @@ export const upsertFromStore = internalMutation({
       // delete pass sees it.
       return existing._id;
     }
-    if (existing && args.state !== "Removed" && hasUnpushedKitEdit(existing)) {
+    if (
+      existing &&
+      args.state !== "Removed" &&
+      hasUnpushedKitEdit(existing) &&
+      (existing.type === "Subscription") === (args.type === "Subscription")
+    ) {
       // A `both` sync pulls first; overwriting the row would lose the edit
-      // before the push half sends it.
+      // before the push half sends it. A subscription drafted as a one-time
+      // product, or the reverse, can never be pushed, so the store's row wins.
       await ctx.db.patch(existing._id, {
         storeRef: args.storeRef,
         storeStatus: args.storeStatus ?? null,

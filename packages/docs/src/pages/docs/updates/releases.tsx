@@ -1159,7 +1159,11 @@ function Releases() {
                 <li>
                   Amazon delivers a purchase that completes after its request
                   timed out or was cancelled by the app, and{' '}
-                  <code>getActiveSubscriptions</code> accepts a term SKU.
+                  <code>getActiveSubscriptions</code> accepts a term SKU. When
+                  Amazon returns no user ID,{' '}
+                  <code>verifyPurchaseWithProvider</code> fails with{' '}
+                  <code>purchase-verification-failed</code> instead of{' '}
+                  <code>developer-error</code>.
                 </li>
                 <li>
                   Horizon reports the recurring price instead of the free trial
@@ -1204,7 +1208,9 @@ function Releases() {
                 11.8.1, kmp-iap 4.6.1 and OpenIap.Maui 3.6.1
               </strong>
               : a tap on a promoted App Store product is kept until the app adds
-              its promoted product listener, and is delivered once.
+              its promoted product listener, and is delivered once. A listener
+              added after that reads the product with{' '}
+              <code>getPromotedProductIOS</code>.
             </li>
             <li>
               <strong>expo-iap 6.8.1</strong>: every tap on a promoted App Store

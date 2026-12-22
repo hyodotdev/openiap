@@ -542,6 +542,47 @@ describe('Amazon Vega Expo adapter', () => {
     }
   });
 
+  it('does not recover a receipt for a plan the app never fetched', async () => {
+    const service = createService();
+    service.getProductData.mockResolvedValueOnce({
+      responseCode: 1,
+      productData: new Map([
+        [
+          'premium_monthly',
+          {
+            sku: 'premium_monthly',
+            productType: 3,
+            title: 'Monthly',
+            price: '$4.99',
+            subscriptionBase: 'premium.base',
+          },
+        ],
+      ]),
+    });
+    service.purchase.mockResolvedValueOnce({
+      responseCode: 'FAILED',
+      receipt: null,
+    });
+    service.getPurchaseUpdates.mockResolvedValue({
+      responseCode: 1,
+      receiptList: [
+        {
+          receiptId: 'yearly-receipt',
+          sku: 'premium.base',
+          termSku: 'premium_yearly',
+          productType: 3,
+          purchaseDate: new Date('2026-06-10T00:00:00.000Z'),
+        },
+      ],
+    });
+    const module = createExpoIapVegaModule(service);
+    await module.fetchProducts('subs', ['premium_monthly']);
+
+    await expect(
+      module.requestPurchase({skus: ['premium_monthly'], type: 'subs'}),
+    ).rejects.toMatchObject({productId: 'premium_monthly'});
+  });
+
   it('recovers fulfillable receipts after Amazon Vega purchase failures', async () => {
     const service = createService();
     service.purchase.mockResolvedValueOnce({

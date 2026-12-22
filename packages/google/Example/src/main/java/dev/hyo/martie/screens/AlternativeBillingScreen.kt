@@ -777,7 +777,8 @@ fun AlternativeBillingScreen(navController: NavController) {
                                                     type = ProductQueryType.InApp
                                                 )
 
-                                                // Posted first: the listeners below replace it with the result.
+                                                iapStore.requestPurchase(props)
+
                                                 // If user selects Google Play → onPurchaseUpdated callback
                                                 // If user selects alternative → UserChoiceBillingListener callback
                                             } catch (e: Exception) {
@@ -848,8 +849,7 @@ fun AlternativeBillingScreen(navController: NavController) {
                                                 )
 
                                                 OpenIapLog.debug("Launching purchase with External Payments option", tag = "ExternalPayments")
-                                                iapStore.requestPurchase(props)
-
+                                                // Posted first, so the result replaces it.
                                                 // If user selects Google Play → onPurchaseSuccess callback
                                                 // If user selects Developer billing → DeveloperProvidedBillingListener callback
                                                 iapStore.postStatusMessage(

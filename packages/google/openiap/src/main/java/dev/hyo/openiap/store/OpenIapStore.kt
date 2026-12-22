@@ -29,6 +29,7 @@ import dev.hyo.openiap.RequestSubscriptionPropsByPlatforms
 import dev.hyo.openiap.RequestPurchaseResultPurchase
 import dev.hyo.openiap.RequestPurchaseResultPurchases
 import dev.hyo.openiap.RequestPurchaseResult
+import dev.hyo.openiap.SubscriptionReplacementModeAndroid
 import dev.hyo.openiap.MutationRequestPurchaseHandler
 import dev.hyo.openiap.QueryFetchProductsHandler
 import dev.hyo.openiap.QueryGetAvailablePurchasesHandler
@@ -83,6 +84,13 @@ internal object OpenIapStorePurchaseRequestResolver {
             is RequestPurchaseProps.Request.Purchase -> request.value.google?.skus
             is RequestPurchaseProps.Request.Subscription -> request.value.google?.skus
         }.orEmpty()
+
+    /** The product a deferred plan change replaces; Play reports the change under it until renewal. */
+    fun deferredFromSku(props: RequestPurchaseProps): String? =
+        (props.request as? RequestPurchaseProps.Request.Subscription)
+            ?.value?.google?.subscriptionProductReplacementParams
+            ?.takeIf { it.replacementMode == SubscriptionReplacementModeAndroid.Deferred }
+            ?.oldProductId
 }
 
 /** Exposes provider operations and observable StateFlows for UI layers. */
@@ -464,7 +472,9 @@ class OpenIapStore(private val module: OpenIapProtocol) {
         // sku. Like a native refusal, it reaches the error listeners too.
         val skus = OpenIapStorePurchaseRequestResolver.skus(props)
         val sku = skus.firstOrNull()
-        val claim = sku?.let { claimPurchasing(skus) }
+        val claim = sku?.let {
+            claimPurchasing(skus + listOfNotNull(OpenIapStorePurchaseRequestResolver.deferredFromSku(props)))
+        }
         if (sku != null && claim == null) {
             val refusal = OpenIapError.PurchaseInProgress().withProductId(sku)
             for (listener in purchaseErrorListeners) runCatching { listener.onPurchaseError(refusal) }

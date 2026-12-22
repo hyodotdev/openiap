@@ -81,10 +81,9 @@ public class FlutterInappPurchasePlugin: NSObject, FlutterPlugin {
         // packages/apple holds a promoted product until then.
     }
 
-    /// A destroyed engine must not keep listeners that swallow later events.
-    public func detachFromEngine(for registrar: FlutterPluginRegistrar) {
+    /// A destroyed engine releases the plugin, whose listeners would swallow later events.
+    deinit {
         removeOpenIapListeners()
-        channel = nil
     }
     
     public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {

@@ -53,7 +53,7 @@ class HorizonConnectionSetupErrorTest {
     }
 
     @Test
-    fun `a cancelled setup wait frees the attempt for the next connection`() = runBlocking {
+    fun `a cancelled setup wait still connects the callers that joined it`() = runBlocking {
         val module = OpenIapModule(ApplicationProvider.getApplicationContext<android.content.Context>())
         val client = RecordingBillingClient()
         val attempt = OpenIapModule.ConnectionAttempt(generation = field(module, "connectionGeneration") as Long)
@@ -61,6 +61,26 @@ class HorizonConnectionSetupErrorTest {
         setField(module, "connectionAttempt", attempt)
 
         val waiter = launch(start = CoroutineStart.UNDISPATCHED) { module.awaitBillingSetup(attempt, client) }
+        waiter.cancelAndJoin()
+        module.handleBillingSetupFinished(
+            attempt,
+            client,
+            BillingResult.newBuilder().setResponseCode(BillingResponseCode.OK).build(),
+        )
+
+        assertEquals(true, attempt.completion.await())
+        assertEquals(client, field(module, "billingClient"))
+    }
+
+    @Test
+    fun `a cancelled setup wait frees an unanswered attempt at its timeout`() = runBlocking {
+        val module = OpenIapModule(ApplicationProvider.getApplicationContext<android.content.Context>())
+        val client = RecordingBillingClient()
+        val attempt = OpenIapModule.ConnectionAttempt(generation = field(module, "connectionGeneration") as Long)
+        setField(module, "billingClient", client)
+        setField(module, "connectionAttempt", attempt)
+
+        val waiter = launch(start = CoroutineStart.UNDISPATCHED) { module.awaitBillingSetup(attempt, client, timeoutMs = 50) }
         waiter.cancelAndJoin()
 
         assertEquals(false, attempt.completion.await())

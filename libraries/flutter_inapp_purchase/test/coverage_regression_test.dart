@@ -639,23 +639,37 @@ void main() {
         await subscription.cancel();
       }
 
+      Future<void> deliverCoins(String id) => send(
+            'purchase-updated',
+            jsonEncode(<String, dynamic>{
+              'id': id,
+              'transactionId': id,
+              'productId': 'coins',
+              'platform': 'ios',
+              'store': 'apple',
+              'storeId': 'apple',
+              'purchaseState': 'purchased',
+              'quantity': 1,
+              'isAutoRenewing': false,
+              'transactionDate': 1.0,
+            }),
+          );
+
       await iap.initConnection();
       await send('iap-promoted-product', 'coins');
-      await send(
-        'purchase-updated',
-        jsonEncode(<String, dynamic>{
-          'id': 'tx-1',
-          'transactionId': 'tx-1',
-          'productId': 'coins',
-          'platform': 'ios',
-          'store': 'apple',
-          'storeId': 'apple',
-          'purchaseState': 'purchased',
-          'quantity': 1,
-          'isAutoRenewing': false,
-          'transactionDate': 1.0,
-        }),
+      await deliverCoins('unfinished-tx');
+      await listenBriefly();
+      expect(received, ['coins'], reason: 'an old transaction keeps the tap');
+      received.clear();
+
+      await send('iap-promoted-product', 'coins');
+      await iap.requestPurchase(
+        const types.RequestPurchaseProps.inApp((
+          apple: types.RequestPurchaseIosProps(sku: 'coins'),
+          google: null,
+        )),
       );
+      await deliverCoins('tx-1');
       await listenBriefly();
 
       await send('iap-promoted-product', 'coins');
@@ -664,6 +678,29 @@ void main() {
       await listenBriefly();
 
       expect(received, isEmpty);
+    });
+
+    test('an instance that never connected leaves the live connection open',
+        () async {
+      final calls = <String>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        // Android reports a normal connect with the same event as a reconnect.
+        if (call.method == 'initConnection') {
+          await send('connection-updated', '{"connected":true}');
+        }
+        return true;
+      });
+      final platform = FakePlatform(operatingSystem: 'android');
+      final connected = FlutterInappPurchase.private(platform);
+      await connected.initConnection();
+
+      expect(
+        await FlutterInappPurchase.private(platform).endConnection(),
+        isFalse,
+      );
+      expect(calls, ['initConnection']);
     });
 
     test('closes a client Android reopened after a drop', () async {

@@ -239,9 +239,10 @@ func _immediate_status(purchase: Dictionary, reconfirm: bool) -> Status:
 
 func _confirm_and_finish(purchase: Dictionary) -> Status:
 	# A callback that failed answers null, which a typed variable would not take.
-	var is_consumable = _options.is_consumable.call(purchase.productId)
-	if not is_consumable is bool:
+	var consumable = _options.is_consumable.call(purchase.productId)
+	if not (consumable is bool or consumable is int or consumable is float):
 		return _failed(Failure.new("is_consumable must return true or false"))
+	var is_consumable := bool(consumable)
 	var answer = await _confirm(purchase, is_consumable)
 	if answer is Failure:
 		return _failed(answer)

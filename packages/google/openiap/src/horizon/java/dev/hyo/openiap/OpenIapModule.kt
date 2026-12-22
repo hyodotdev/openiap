@@ -730,12 +730,17 @@ class OpenIapModule(
         }
     }
 
-    /** Waits for Horizon's setup answer; a timeout or a cancelled caller settles the attempt as failed. */
-    internal suspend fun awaitBillingSetup(attempt: ConnectionAttempt, client: BillingClient): Boolean {
+    /** Waits for Horizon's setup answer; a timeout settles the attempt as failed. */
+    internal suspend fun awaitBillingSetup(
+        attempt: ConnectionAttempt,
+        client: BillingClient,
+        timeoutMs: Long = 15_000,
+    ): Boolean {
         val connected = try {
-            withTimeoutOrNull(15_000) { attempt.completion.await() }
+            withTimeoutOrNull(timeoutMs) { attempt.completion.await() }
         } catch (e: CancellationException) {
-            finishConnectionAttempt(attempt, client, false)
+            // Callers that joined this attempt still wait for it, so the module takes over the timeout.
+            scope.launch { runCatching { awaitBillingSetup(attempt, client, timeoutMs) } }
             throw e
         }
         if (connected == null) finishConnectionAttempt(attempt, client, false)

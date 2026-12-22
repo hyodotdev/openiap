@@ -579,8 +579,10 @@ class FlutterInappPurchase with RequestPurchaseBuilderApi {
             _shared.acknowledgedAndroidPurchaseTokens,
       );
 
-      // A bought promotion no longer waits to be shown.
-      if (purchase.productId == _shared.pendingPromotedProductIOS) {
+      // A promotion the app itself bought no longer waits to be shown; an old
+      // transaction for the same product does not answer the tap.
+      if (purchase.productId == _shared.pendingPromotedProductIOS &&
+          _shared.requestedProductIds.containsKey(purchase.productId)) {
         _shared.pendingPromotedProductIOS = null;
       }
       controller.add(purchase);
@@ -652,6 +654,8 @@ class FlutterInappPurchase with RequestPurchaseBuilderApi {
               );
               final connected = nativeResult != false;
               _isInitialized = connected;
+              // Native also reports a normal connect, which this instance owns.
+              if (connected) _shared.nativeReconnected = false;
               _isIapUnavailable = !connected;
               return connected;
             } on PlatformException catch (error) {

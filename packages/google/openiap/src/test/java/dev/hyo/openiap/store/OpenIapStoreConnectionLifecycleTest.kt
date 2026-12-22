@@ -208,6 +208,38 @@ class OpenIapStoreConnectionLifecycleTest {
     }
 
     @Test
+    fun `a deferred plan change reported under the old product ends its request`() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val module = FakeOpenIapProtocol()
+        val store = OpenIapStore(module.protocol)
+        val nativeResult = CompletableDeferred<RequestPurchaseResult?>()
+        module.onRequestPurchase = { nativeResult.await() }
+        val change = RequestPurchaseProps.fromJson(mapOf(
+            "requestSubscription" to mapOf("google" to mapOf(
+                "skus" to listOf("basic"),
+                "subscriptionProductReplacementParams" to mapOf(
+                    "oldProductId" to "premium",
+                    "replacementMode" to "deferred",
+                ),
+            )),
+            "type" to "subs",
+        ))
+
+        try {
+            val request = async { store.requestPurchase(change) }
+            runCurrent()
+            assertEquals(setOf("basic"), store.status.value.loadings.purchasing)
+            module.emitPurchase(purchase("premium"))
+            assertTrue(store.status.value.loadings.purchasing.isEmpty())
+            nativeResult.complete(RequestPurchaseResultPurchases(emptyList()))
+            request.await()
+        } finally {
+            store.clear()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun `a purchase that answers the request under another id ends it`() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val module = FakeOpenIapProtocol()

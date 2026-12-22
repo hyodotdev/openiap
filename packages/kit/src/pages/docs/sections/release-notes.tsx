@@ -32,22 +32,22 @@ const RELEASES: ReleaseEntry[] = [
       {
         kind: "fix",
         topic: "Entitlements",
-        text: "A refund for a period the subscription has already renewed past keeps the current period active. The subscription.refunded webhook still arrives; it carries no subscription snapshot in that case, because the subscription is not refunded. A refund that Apple later reverses for such a period leaves the current one unchanged too, and choosing another plan during billing retry no longer restores access.",
+        text: "An Apple refund for a period the subscription has already renewed past keeps the current period active. The subscription.refunded webhook still arrives; it carries no subscription snapshot in that case, because the subscription is not refunded. A refund that Apple later reverses for such a period leaves the current one unchanged too, and choosing another plan during billing retry no longer restores access.",
       },
       {
         kind: "fix",
         topic: "Products",
-        text: "A sync that pulls from the store no longer overwrites a dashboard edit that has not been pushed yet. Editing a subscription keeps its stored billing period, and a price that is not a dollar amount is refused instead of being dropped. Apple prices use the exact price point when there is one, a product that needs a manual App Review step picks up its approval on the next pull, and a product already in a store keeps its type.",
+        text: "A sync that pulls from the store no longer overwrites a dashboard edit that has not been pushed yet. Editing a subscription keeps its stored billing period, and a price that is not a dollar amount is refused instead of being dropped. Apple prices use the exact price point when there is one, a product that needs a manual App Review step picks up its approval on the next pull, and a product already in a store keeps its type, except that a Play one-time product can still be marked consumable or not.",
       },
       {
         kind: "fix",
         topic: "Dashboard",
-        text: "The purchases list applies its store, state and validity filters together and sorts only by the columns the current filters support. The subscriptions list stays on screen while a filter loads, and clearing a stored App Store Connect Key ID is refused instead of appearing to save. Settings keep what you are typing when something else in the project changes, errors show their own message instead of a wrapped one, and a project or organization name without Latin letters gets a working address.",
+        text: "The purchases list applies its store, state and validity filters together and sorts only by the columns the current filters support. The subscriptions list stays on screen while a filter loads, and clearing a stored App Store Connect Key ID is refused instead of appearing to save. Settings keep what you are typing when an unrelated part of the project changes, errors show their own message instead of a wrapped one, and a project or organization name without Latin letters gets a working address.",
       },
       {
         kind: "fix",
         topic: "MCP server",
-        text: "iapkit_setup warns when the server's own address is a loopback URL, which a store cannot reach with webhooks. iapkit_revenue_analytics works for larger catalogs: a response can now be 16 MiB instead of 1 MiB.",
+        text: "iapkit_inspect_state warns when the server's own address is a loopback URL, which a store cannot reach with webhooks. iapkit_revenue_analytics works for larger catalogs: a response can now be 16 MiB instead of 1 MiB.",
       },
       {
         kind: "fix",

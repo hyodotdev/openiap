@@ -42,6 +42,13 @@ const REGION_MODE_OPTIONS = [
   { value: "list", label: "Only these regions…" },
 ];
 
+type ProductType = Doc<"products">["type"];
+const PRODUCT_TYPE_OPTIONS: Array<{ value: ProductType; label: string }> = [
+  { value: "Subscription", label: "Subscription" },
+  { value: "NonConsumable", label: "Non-consumable" },
+  { value: "Consumable", label: "Consumable" },
+];
+
 type DashboardProject = Omit<
   Doc<"projects">,
   "apiKey" | "horizonAppSecret" | "amazonSharedSecret"
@@ -99,7 +106,8 @@ export default function ProjectProducts() {
   const [draft, setDraft] = useState({
     productId: "",
     platform: "IOS" as "IOS" | "Android",
-    type: "Subscription" as "Subscription" | "NonConsumable" | "Consumable",
+    // Unset until chosen, so an edit keeps the stored type.
+    type: undefined as ProductType | undefined,
     title: "",
     description: "",
     priceUsd: "", // operator types "9.99"; converted to micros on submit
@@ -133,10 +141,20 @@ export default function ProjectProducts() {
       ),
     [products, draft.productId, draft.platform],
   );
-  // A product already in the store keeps its type: neither store can change it.
-  const typeIsFixed = Boolean(editingExisting?.storeRef);
+  // A store never changes a product's type, but Play does not say whether a
+  // one-time product is consumable, so that choice stays with the operator.
+  const typeOptions = PRODUCT_TYPE_OPTIONS.filter(
+    ({ value }) =>
+      !editingExisting?.storeRef ||
+      value === editingExisting.type ||
+      (editingExisting.platform === "Android" &&
+        value !== "Subscription" &&
+        editingExisting.type !== "Subscription"),
+  );
   const productType =
-    editingExisting && typeIsFixed ? editingExisting.type : draft.type;
+    typeOptions.find(({ value }) => value === draft.type)?.value ??
+    editingExisting?.type ??
+    "Subscription";
   // Only the Android one-time push applies regions: ASC prices territories
   // through a resource this flow doesn't touch, and Play fixes a base plan's
   // regions at create. The field is hidden rather than rejected on save.
@@ -338,6 +356,7 @@ export default function ProjectProducts() {
     setDraft({
       ...draft,
       productId: "",
+      type: undefined,
       title: "",
       description: "",
       priceUsd: "",
@@ -489,21 +508,14 @@ export default function ProjectProducts() {
               <Select
                 className="py-1.5 pl-2"
                 value={productType}
-                disabled={typeIsFixed}
+                disabled={typeOptions.length === 1}
                 onChange={({ target: { value } }) =>
                   setDraft({
                     ...draft,
-                    type: value as
-                      | "Subscription"
-                      | "NonConsumable"
-                      | "Consumable",
+                    type: value as ProductType,
                   })
                 }
-                options={[
-                  { value: "Subscription", label: "Subscription" },
-                  { value: "NonConsumable", label: "Non-consumable" },
-                  { value: "Consumable", label: "Consumable" },
-                ]}
+                options={typeOptions}
               />
             </Field>
           </div>

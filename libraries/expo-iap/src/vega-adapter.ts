@@ -832,7 +832,8 @@ export function createExpoIapVegaModule(
     const receiptSku = getReceiptSku(receipt);
     if (!receiptSku) return false;
     if (receiptSku === sku || receipt.termSku === sku) return true;
-    if (getKnownTermSku(receipt)) return false;
+    // Another term under the same base or parent is another plan.
+    if (nonBlankString(receipt.termSku)) return false;
     if (receiptSku === subscriptionBasesBySku.get(sku)) return true;
     if (receiptSku === subscriptionParentsBySku.get(sku)) return true;
     return receiptSku === `${sku}.base`;

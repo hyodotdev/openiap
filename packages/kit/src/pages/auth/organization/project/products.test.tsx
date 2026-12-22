@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 
 const mocks = vi.hoisted(() => ({
@@ -114,6 +115,29 @@ describe("ProjectProducts editor", () => {
       productId: "com.example.yearly",
       type: "Consumable",
     });
+  });
+
+  it("lets the operator mark an imported Play product consumable", async () => {
+    mocks.products = [
+      {
+        ...mocks.products[0],
+        platform: "Android",
+        type: "NonConsumable",
+        storeRef: "coins",
+      },
+    ];
+    render(<ProjectProducts />);
+    fireEvent.change(screen.getByDisplayValue("iOS"), {
+      target: { value: "Android" },
+    });
+    fill("com.example.premium", "com.example.yearly");
+    fill("Premium Monthly", "Coins");
+    const type = screen.getByDisplayValue("Non-consumable");
+    expect(within(type).queryByText("Subscription")).toBeNull();
+    fireEvent.change(type, { target: { value: "Consumable" } });
+    save();
+    await waitFor(() => expect(mocks.upsert).toHaveBeenCalledTimes(1));
+    expect(mocks.upsert.mock.calls[0][0]).toMatchObject({ type: "Consumable" });
   });
 
   it("rejects a price it cannot read instead of dropping it", () => {

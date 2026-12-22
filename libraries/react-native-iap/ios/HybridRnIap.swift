@@ -76,6 +76,7 @@ class HybridRnIap: HybridRnIapSpec {
     private var purchaseUpdatedListenerRegistrations: [PurchaseUpdatedListenerRegistration] = []
     private var purchaseErrorListeners: [(NitroPurchaseResult) -> Void] = []
     private var promotedProductListeners: [(NitroProduct) -> Void] = []
+    private var isObservingPromotedProduct = false
     private var subscriptionBillingIssueListeners: [(NitroPurchase) -> Void] = []
     private var subscriptionBillingIssueSub: Subscription?
     private var lastPurchaseErrorKey: String? = nil
@@ -1360,7 +1361,9 @@ class HybridRnIap: HybridRnIapSpec {
     
     func addPromotedProductListenerIOS(listener: @escaping (NitroProduct) -> Void) throws {
         let epoch = listenerLock.withLock {
-            promotedProductListeners.append(listener)
+            // JS always passes the same handler, and removal keeps it.
+            if promotedProductListeners.isEmpty { promotedProductListeners.append(listener) }
+            isObservingPromotedProduct = true
             return isInitialized ? connectionEpoch : nil
         }
         guard let epoch else { return }
@@ -1368,7 +1371,7 @@ class HybridRnIap: HybridRnIapSpec {
     }
 
     private func deliverPromotedProduct(_ product: NitroProduct) async {
-        let listeners = listenerLock.withLock { promotedProductListeners }
+        let listeners = listenerLock.withLock { isObservingPromotedProduct ? promotedProductListeners : [] }
         await MainActor.run {
             for listener in listeners { listener(product) }
         }
@@ -1376,7 +1379,8 @@ class HybridRnIap: HybridRnIapSpec {
 
     func removePromotedProductListenerIOS(listener: @escaping (NitroProduct) -> Void) throws {
         let subscription = listenerLock.withLock {
-            promotedProductListeners.removeAll()
+            // Releasing the JS callback here can race a dispatch on another thread; endConnection releases it.
+            isObservingPromotedProduct = false
             defer { promotedProductSub = nil }
             return promotedProductSub
         }
@@ -1870,7 +1874,7 @@ class HybridRnIap: HybridRnIapSpec {
     private func attachPromotedProductSubIfNeeded(expectedEpoch: UInt64) {
         listenerLock.withLock {
             guard isInitialized,
-                  !promotedProductListeners.isEmpty,
+                  isObservingPromotedProduct,
                   connectionEpoch == expectedEpoch,
                   promotedProductSub == nil else { return }
             RnIapLog.payload("promotedProductListenerIOS.register", nil)
@@ -2150,6 +2154,11 @@ class HybridRnIap: HybridRnIapSpec {
         sendPurchaseError(error, productId: productId)
     }
     
+    /// A JS reload drops this object without endConnection; a leftover subscription would swallow later taps.
+    deinit {
+        removeSubscriptions(detachConnectionState())
+    }
+
     private func detachConnectionState() -> [(label: String, subscription: Subscription)] {
         listenerLock.withLock {
             connectionEpoch &+= 1
@@ -2182,6 +2191,7 @@ class HybridRnIap: HybridRnIapSpec {
             purchaseUpdatedListenerRegistrations.removeAll()
             purchaseErrorListeners.removeAll()
             promotedProductListeners.removeAll()
+            isObservingPromotedProduct = false
             subscriptionBillingIssueListeners.removeAll()
             lastPurchaseErrorKey = nil
             lastPurchaseErrorTimestamp = 0

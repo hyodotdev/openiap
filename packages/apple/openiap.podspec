@@ -44,11 +44,6 @@ Pod::Spec.new do |s|
   s.resource_bundles = {
     'OpenIAP_Privacy' => File.directory?(sources_dir) ? "Sources/#{privacy_manifest}" : "packages/apple/Sources/#{privacy_manifest}"
   }
-  # In a bundle: an app with static pods already has its own manifest at the root.
-  privacy_manifest = 'PrivacyInfo.xcprivacy'
-  s.resource_bundles = {
-    'OpenIAP_Privacy' => File.directory?(sources_dir) ? "Sources/#{privacy_manifest}" : "packages/apple/Sources/#{privacy_manifest}"
-  }
 
   s.frameworks = 'StoreKit'
   s.requires_arc = true

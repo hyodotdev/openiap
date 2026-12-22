@@ -2191,8 +2191,8 @@ async function performIosSync(
         if (eligibilityActions.length > 0) {
           manualActions.push(...eligibilityActions);
           // Keep this row retryable. If another concurrent worker aborts the
-          // job, the in-memory manual action is lost; leaving the row Draft
-          // guarantees the next run surfaces the operator action again.
+          // job, the in-memory manual action is lost; a Draft row surfaces it
+          // again on the next push, unless a pull replaces the row first.
           await markNeedsManualReview(row, storeRef);
           return null;
         }
