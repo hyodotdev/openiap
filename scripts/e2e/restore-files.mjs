@@ -6,18 +6,29 @@ import path from "node:path";
 
 import { onInterrupt } from "./on-interrupt.mjs";
 
+/** The file's bytes, or null when it does not exist. */
+export function readIfPresent(file) {
+  try {
+    return fs.readFileSync(file);
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
 /** Runs `fn`, then restores each path's content (or absence) as it was before. */
 export async function withRestoredFiles(repoRoot, relativePaths, fn) {
   const saved = relativePaths.map((relative) => {
     const file = path.join(repoRoot, relative);
-    if (!fs.existsSync(file)) return { file, content: null };
-    if (fs.statSync(file).isDirectory()) {
+    try {
+      return { file, content: readIfPresent(file) };
+    } catch (error) {
+      if (error.code !== "EISDIR") throw error;
       // Outside the tree, so an export or a build never picks the copy up.
       const backup = fs.mkdtempSync(path.join(os.tmpdir(), "openiap-e2e-ios-"));
       fs.cpSync(file, backup, { recursive: true });
       return { file, backup };
     }
-    return { file, content: fs.readFileSync(file) };
   });
   const restore = () => {
     for (const { file, content, backup } of saved) {

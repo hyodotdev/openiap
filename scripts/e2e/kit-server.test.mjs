@@ -11,11 +11,9 @@ test("reads verify_request lines after a byte offset, past non-ASCII build outpu
     fs.mkdtempSync(path.join(os.tmpdir(), "kit-log-")),
     "kit.log",
   );
-  fs.writeFileSync(
-    log,
-    `✓ built in 8s\n${JSON.stringify({ kind: "verify_request", isValid: false, corrId: "before" })}\n`,
-  );
-  const offset = fs.statSync(log).size;
+  const before = `✓ built in 8s\n${JSON.stringify({ kind: "verify_request", isValid: false, corrId: "before" })}\n`;
+  fs.writeFileSync(log, before);
+  const offset = Buffer.byteLength(before);
   fs.appendFileSync(
     log,
     `noise ✓\n${JSON.stringify({ kind: "verify_request", store: "apple", isValid: true, corrId: "after" })}\n`,

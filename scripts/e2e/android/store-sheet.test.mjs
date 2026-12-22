@@ -137,12 +137,14 @@ test("a password field in a system dialog counts even without words", () => {
           package: "com.android.systemui",
           class: "android.widget.EditText",
           password: "true",
+          text: "typed password",
         }),
       ),
     ),
     "play",
   );
   assert.equal(ui.state, "credential");
+  assert.equal(ui.prompt, "password field in com.android.systemui");
 });
 
 test("a password field inside the example app is not a store prompt", () => {

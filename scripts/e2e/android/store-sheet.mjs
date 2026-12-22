@@ -53,12 +53,15 @@ export function classifyStoreUi(nodes, store) {
   const credentialNodes = nodes.filter((node) =>
     CREDENTIAL_PACKAGES.has(node.pkg),
   );
-  const passwordField = nodes.find((node) => node.password && node.pkg !== APP);
-  if (passwordField || CREDENTIAL.test(allText(credentialNodes))) {
+  const masked = nodes.find((node) => node.password && node.pkg !== APP);
+  if (masked || CREDENTIAL.test(allText(credentialNodes))) {
+    // The prompt is logged, so it never comes from the masked field itself.
     const prompt =
-      credentialNodes.map(label).find((text) => CREDENTIAL.test(text)) ??
-      (passwordField &&
-        (label(passwordField) || `password field in ${passwordField.pkg}`));
+      credentialNodes
+        .filter((node) => !node.password)
+        .map(label)
+        .find((text) => CREDENTIAL.test(text)) ??
+      (masked && `password field in ${masked.pkg}`);
     return { state: "credential", prompt };
   }
   if (!storeNodes.length) return { state: "none" };

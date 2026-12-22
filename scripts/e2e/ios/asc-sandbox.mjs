@@ -53,7 +53,7 @@ export async function clearSandboxPurchaseHistory(email) {
       item.attributes?.acAccountName?.toLowerCase() === email.toLowerCase(),
   );
   if (!tester)
-    throw new Error(`No sandbox tester ${email} in App Store Connect`);
+    throw new Error("The sandbox account is not a tester in App Store Connect");
   await call("POST", "/v2/sandboxTestersClearPurchaseHistoryRequest", {
     data: {
       type: "sandboxTestersClearPurchaseHistoryRequest",

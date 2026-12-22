@@ -7,7 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { withRestoredFiles } from "../restore-files.mjs";
+import { readIfPresent, withRestoredFiles } from "../restore-files.mjs";
 
 // StoreKit returns products in no fixed order, so tap the monthly plan's button by its title.
 const SUBSCRIBE_MONTHLY = { below: /^Premium(\n|$)/, target: /^Subscribe$/ };
@@ -120,9 +120,9 @@ export const CELLS = {
       });
       // A stale NODE_BINARY (an uninstalled Homebrew node) fails the Hermes build phase.
       const xcodeEnvLocal = path.join(example, "ios/.xcode.env.local");
-      const nodeBinary =
-        fs.existsSync(xcodeEnvLocal) &&
-        fs.readFileSync(xcodeEnvLocal, "utf8").match(/NODE_BINARY=(\S+)/)?.[1];
+      const nodeBinary = readIfPresent(xcodeEnvLocal)
+        ?.toString()
+        .match(/NODE_BINARY=(\S+)/)?.[1];
       if (!nodeBinary || !fs.existsSync(nodeBinary)) {
         fs.writeFileSync(
           xcodeEnvLocal,

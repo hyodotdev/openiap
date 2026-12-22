@@ -24,6 +24,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import { health, startKitServer, verifyRequestsSince } from "../kit-server.mjs";
+import { createRunDir, tableCell } from "../run-output.mjs";
 import { Device, listDevices } from "./adb.mjs";
 import { AppTester } from "./app-tester.mjs";
 import { CELLS } from "./cells.mjs";
@@ -108,15 +109,7 @@ for (const name of list(values.scenarios))
 const buildOnly = store === "horizon";
 const verifyStore = store === "amazon" ? "amazon" : "google";
 
-const out = path.resolve(
-  values.out ??
-    path.join(
-      os.tmpdir(),
-      "openiap-e2e-android",
-      `${store}-${new Date().toISOString().replace(/[:.]/g, "-")}`,
-    ),
-);
-fs.mkdirSync(out, { recursive: true });
+const out = createRunDir(`openiap-e2e-android-${store}`, values.out);
 const maestroPath = `${path.join(os.homedir(), ".maestro-runner/bin")}:${process.env.PATH}`;
 const flowFile = (cell, flow) => path.join(here, "flows", cell, `${flow}.yaml`);
 const gitStatus = () =>
@@ -919,7 +912,7 @@ const summary = [
   "| --- | --- | --- | --- | --- |",
   ...results.map(
     ({ cell, scenario, result, detail }) =>
-      `| ${store} | ${cell} | ${scenario} | ${result} | ${String(detail).replace(/\|/g, "\\|").replace(/\n/g, " ")} |`,
+      `| ${store} | ${cell} | ${scenario} | ${result} | ${tableCell(detail)} |`,
   ),
   "",
   "Reset:",

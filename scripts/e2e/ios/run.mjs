@@ -25,6 +25,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import { health, startKitServer, verifyRequestsSince } from "../kit-server.mjs";
+import { createRunDir, tableCell } from "../run-output.mjs";
 import { clearSandboxPurchaseHistory } from "./asc-sandbox.mjs";
 import { cancelSubscription } from "./cancel-subscription.mjs";
 import { CELLS } from "./cells.mjs";
@@ -91,12 +92,13 @@ const list = (value) =>
     .filter(Boolean);
 
 function firstWiredIphone() {
-  const json = path.join(os.tmpdir(), `devicectl-${process.pid}.json`);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "openiap-devicectl-"));
+  const json = path.join(dir, "devices.json");
   spawnSync("xcrun", ["devicectl", "list", "devices", "--json-output", json], {
     stdio: "ignore",
   });
   const devices = JSON.parse(fs.readFileSync(json, "utf8")).result.devices;
-  fs.rmSync(json, { force: true });
+  fs.rmSync(dir, { recursive: true });
   const iphone = devices.find(
     (device) =>
       device.hardwareProperties?.reality === "physical" &&
@@ -174,15 +176,7 @@ for (const name of list(values.scenarios))
       `Unknown scenario "${name}"; known: ${SCENARIO_ORDER.join(", ")}`,
     );
 
-const out = path.resolve(
-  values.out ??
-    path.join(
-      os.tmpdir(),
-      "openiap-e2e-ios",
-      new Date().toISOString().replace(/[:.]/g, "-"),
-    ),
-);
-fs.mkdirSync(out, { recursive: true });
+const out = createRunDir("openiap-e2e-ios", values.out);
 const maestroPath = `${path.join(os.homedir(), ".maestro-runner/bin")}:${process.env.PATH}`;
 const flowFile = (cell, flow) => path.join(here, "flows", cell, `${flow}.yaml`);
 
@@ -667,7 +661,7 @@ async function reset(lastCell) {
   await waitForExpiry();
   if (values["clear-sandbox-history"] && state.account) {
     await clearSandboxPurchaseHistory(state.account);
-    notes.push(`cleared the purchase history of ${state.account}`);
+    notes.push("cleared the sandbox account's purchase history");
   } else if (state.purchasedNonConsumable) {
     notes.push(
       "Certified Badge stays owned, as it was before the run or since this run bought it; only --clear-sandbox-history makes it purchasable again",
@@ -724,7 +718,7 @@ const summary = [
   "| --- | --- | --- | --- |",
   ...results.map(
     ({ cell, scenario, result, detail }) =>
-      `| ${cell} | ${scenario} | ${result} | ${detail.replace(/\|/g, "\\|")} |`,
+      `| ${cell} | ${scenario} | ${result} | ${tableCell(detail)} |`,
   ),
   "",
   ...(resetNotes.length
