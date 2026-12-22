@@ -58,6 +58,7 @@ func _run() -> void:
 	await _test_synchronous_callbacks()
 	await _test_requested_delivery_joins_run()
 	await _test_joined_run_publishes_latest_delivery()
+	await _test_failing_is_consumable_reports_a_failure()
 	await _test_dispose_silences_late_subscribers()
 	await _test_dispose_stops_recovery()
 	await _test_restore_takes_what_the_listener_settled_meanwhile()
@@ -87,6 +88,24 @@ func _test_amazon_environment_types() -> void:
 		var answer = await confirm.call(_purchase("lat", {"store": "amazon"}), true)
 		_check(answer is PurchaseFlow.Failure, "Non-string Amazon environment is rejected")
 	_check(calls.is_empty(), "Invalid Amazon configuration never verifies or grants")
+
+
+func _test_failing_is_consumable_reports_a_failure() -> void:
+	var finishes := []
+	var flow := PurchaseFlow.new({
+		"confirm_with_backend": func(_p: Dictionary, _c: bool) -> Dictionary: return {"status": "entitled"},
+		"finish_transaction": func(purchase: Dictionary, _c: bool) -> Types.VoidResult:
+			finishes.append(purchase.id)
+			return _void_result(true),
+		"is_consumable": func(_product_id: String) -> Variant: return null,
+		"get_available_purchases": func() -> Array: return [],
+		"listen_for_purchases": func(_on_purchase: Callable) -> Callable: return func() -> void: pass,
+		"was_requested": func(_purchase: Dictionary) -> bool: return true,
+	})
+	var status = await flow.process_purchase(_purchase("no-answer"))
+	_check(status != null and status.status == "failed", "An unanswered is_consumable fails the purchase")
+	_check(finishes.is_empty(), "An unanswered is_consumable leaves the purchase unfinished")
+	flow.dispose()
 
 
 func _run_process_vector(vector: Dictionary) -> void:

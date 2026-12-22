@@ -246,13 +246,13 @@ func purchase_subscription(subscription_id: String):
         return
 
     var props = Types.RequestPurchaseProps.new()
-    props.request = Types.RequestPurchasePropsByPlatforms.new()
+    props.request_subscription = Types.RequestSubscriptionPropsByPlatforms.new()
     props.type = Types.ProductQueryType.SUBS
 
     # Android configuration with offer token (required for subscriptions)
-    props.request.google = Types.RequestPurchaseAndroidProps.new()
+    props.request_subscription.google = Types.RequestSubscriptionAndroidProps.new()
     var skus: Array[String] = [subscription_id]
-    props.request.google.skus = skus
+    props.request_subscription.google.skus = skus
 
     # Use cross-platform subscription_offers field
     if subscription.subscription_offers and subscription.subscription_offers.size() > 0:
@@ -263,11 +263,11 @@ func purchase_subscription(subscription_id: String):
             offer.sku = subscription_id
             offer.offer_token = first_offer.offer_token_android
             sub_offers.append(offer)
-            props.request.google.subscription_offers = sub_offers
+            props.request_subscription.google.subscription_offers = sub_offers
 
     # iOS configuration
-    props.request.apple = Types.RequestPurchaseIosProps.new()
-    props.request.apple.sku = subscription_id
+    props.request_subscription.apple = Types.RequestSubscriptionIosProps.new()
+    props.request_subscription.apple.sku = subscription_id
 
     iap.request_purchase(props)
 
@@ -377,7 +377,7 @@ func _display_discount_offer(offer: Types.DiscountOffer):
     # Android-specific fields
     if OS.get_name() == "Android":
         print("    Offer token selected")
-        if offer.percentage_discount_android > 0:
+        if offer.percentage_discount_android != null:
             print("    Discount: %d%% off" % offer.percentage_discount_android)
 
 func _display_subscription_offer(offer: Types.SubscriptionOffer):
@@ -428,13 +428,13 @@ On Android, subscription offers require an offer token:
 ```gdscript
 func purchase_subscription_with_offer(subscription_id: String, offer: Types.SubscriptionOffer):
     var props = Types.RequestPurchaseProps.new()
-    props.request = Types.RequestPurchasePropsByPlatforms.new()
+    props.request_subscription = Types.RequestSubscriptionPropsByPlatforms.new()
     props.type = Types.ProductQueryType.SUBS
 
     # Android configuration with offer
-    props.request.google = Types.RequestPurchaseAndroidProps.new()
+    props.request_subscription.google = Types.RequestSubscriptionAndroidProps.new()
     var skus: Array[String] = [subscription_id]
-    props.request.google.skus = skus
+    props.request_subscription.google.skus = skus
 
     # Add subscription offer with token
     var sub_offers: Array[Types.AndroidSubscriptionOfferInput] = []
@@ -442,11 +442,11 @@ func purchase_subscription_with_offer(subscription_id: String, offer: Types.Subs
     offer_input.sku = subscription_id
     offer_input.offer_token = offer.offer_token_android
     sub_offers.append(offer_input)
-    props.request.google.subscription_offers = sub_offers
+    props.request_subscription.google.subscription_offers = sub_offers
 
     # iOS configuration
-    props.request.apple = Types.RequestPurchaseIosProps.new()
-    props.request.apple.sku = subscription_id
+    props.request_subscription.apple = Types.RequestSubscriptionIosProps.new()
+    props.request_subscription.apple.sku = subscription_id
 
     iap.request_purchase(props)
 ```
@@ -456,22 +456,22 @@ func purchase_subscription_with_offer(subscription_id: String, offer: Types.Subs
 On iOS, promotional offers require server-side signature generation:
 
 ```gdscript
-func purchase_with_promotional_offer_ios(sku: String, offer: Types.SubscriptionOffer):
-    # Note: Signature must be generated server-side with your App Store Connect credentials
+# signed: your server's answer for this offer; StoreKit products carry no signature.
+func purchase_with_promotional_offer_ios(sku: String, offer: Types.SubscriptionOffer, signed: Dictionary):
     var discount_input = Types.DiscountOfferInputIOS.new()
     discount_input.identifier = offer.id
-    discount_input.key_identifier = offer.key_identifier_ios
-    discount_input.nonce = offer.nonce_ios
-    discount_input.signature = offer.signature_ios
-    discount_input.timestamp = offer.timestamp_ios
+    discount_input.key_identifier = signed.keyIdentifier
+    discount_input.nonce = signed.nonce
+    discount_input.signature = signed.signature
+    discount_input.timestamp = signed.timestamp
 
     var props = Types.RequestPurchaseProps.new()
-    props.request = Types.RequestPurchasePropsByPlatforms.new()
+    props.request_subscription = Types.RequestSubscriptionPropsByPlatforms.new()
     props.type = Types.ProductQueryType.SUBS
 
-    props.request.apple = Types.RequestPurchaseIosProps.new()
-    props.request.apple.sku = sku
-    props.request.apple.with_offer = discount_input
+    props.request_subscription.apple = Types.RequestSubscriptionIosProps.new()
+    props.request_subscription.apple.sku = sku
+    props.request_subscription.apple.with_offer = discount_input
 
     iap.request_purchase(props)
 ```
@@ -509,7 +509,7 @@ func create_offer_ui(product) -> Control:
                 _:
                     offer_label.text = "Offer: %s" % best_offer.display_price
         else:  # DiscountOffer
-            if best_offer.percentage_discount_android > 0:
+            if best_offer.percentage_discount_android != null:
                 offer_label.text = "%d%% OFF!" % best_offer.percentage_discount_android
             else:
                 offer_label.text = "Special: %s" % best_offer.display_price
@@ -654,6 +654,7 @@ func _grant_purchase(purchase: Dictionary, _is_consumable: bool) -> bool:
     return true
 
 # Public API
+# One-time products only; see 3.3 for subscriptions.
 func buy(product_id: String):
     if not is_connected:
         purchase_failed.emit({"code": "not-prepared", "message": "Store not available"})
