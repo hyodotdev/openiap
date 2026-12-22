@@ -14,12 +14,12 @@ class ConnectionOwnerTest {
         val old = Any()
         val new = Any()
 
-        owner.claim(old) { ended += "old" }
-        owner.claim(old) { ended += "old" }
+        owner.claim(old, owner.nextOrder()) { ended += "old" }
+        owner.claim(old, owner.nextOrder()) { ended += "old" }
         assertEquals(emptyList<String>(), ended)
 
-        owner.claim(new) { ended += "new" }
-        owner.claim(new) { ended += "new" }
+        owner.claim(new, owner.nextOrder()) { ended += "new" }
+        owner.claim(new, owner.nextOrder()) { ended += "new" }
         assertEquals(listOf("old"), ended)
     }
 
@@ -29,9 +29,9 @@ class ConnectionOwnerTest {
         val old = Any()
         val new = Any()
 
-        owner.claim(old) {}
+        owner.claim(old, owner.nextOrder()) {}
         assertTrue(owner.owns(old))
-        owner.claim(new) {}
+        owner.claim(new, owner.nextOrder()) {}
         assertFalse(owner.owns(old))
         assertTrue(owner.owns(new))
     }
@@ -42,10 +42,30 @@ class ConnectionOwnerTest {
         val owner = ConnectionOwner()
         val old = Any()
 
-        owner.claim(old) { ended += "old" }
+        owner.claim(old, owner.nextOrder()) { ended += "old" }
         owner.release(old)
-        owner.claim(Any()) { ended += "new" }
+        owner.claim(Any(), owner.nextOrder()) { ended += "new" }
 
         assertEquals(emptyList<String>(), ended)
+    }
+
+    @Test
+    fun `a request the old runtime queued before the reload cannot take the connection back`() = runBlocking {
+        val ended = mutableListOf<String>()
+        val owner = ConnectionOwner()
+        val old = Any()
+        val new = Any()
+
+        owner.claim(old, owner.nextOrder()) { ended += "old" }
+        val queued = owner.nextOrder()
+        assertTrue(owner.claim(new, owner.nextOrder()) { ended += "new" })
+
+        assertFalse(owner.claim(old, queued) { ended += "old again" })
+        assertTrue(owner.owns(new))
+        assertEquals(listOf("old"), ended)
+
+        owner.release(new)
+        assertFalse(owner.claim(old, queued) { ended += "old again" })
+        assertFalse(owner.owns(old))
     }
 }

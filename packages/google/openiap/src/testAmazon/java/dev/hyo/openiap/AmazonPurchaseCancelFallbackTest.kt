@@ -9,6 +9,7 @@ import com.amazon.device.iap.internal.model.UserDataBuilder
 import com.amazon.device.iap.model.ProductType as AmazonProductType
 import com.amazon.device.iap.model.PurchaseResponse
 import com.amazon.device.iap.model.RequestId
+import com.amazon.device.iap.model.UserData
 import dev.hyo.openiap.listener.OpenIapPurchaseUpdateListener
 import java.util.Date
 import java.util.concurrent.ConcurrentHashMap
@@ -99,6 +100,29 @@ class AmazonPurchaseCancelFallbackTest {
 
         assertEquals(listOf(RECEIPT_ID), updates.map { it.purchaseToken })
     }
+
+    @Test
+    fun `a late success leaves no user behind once its connection ends`() {
+        assertEquals("amazon-user", cachedUserIdAfterLateSuccess(endWhileDelivering = false))
+        assertEquals(null, cachedUserIdAfterLateSuccess(endWhileDelivering = true))
+    }
+
+    private fun cachedUserIdAfterLateSuccess(endWhileDelivering: Boolean): String? {
+        val module = OpenIapModule(ApplicationProvider.getApplicationContext())
+        val lifecycle = privateField(module, "requestLifecycle").get(module) as AmazonRequestLifecycle
+        val skus = object : LinkedHashMap<String, String>(mapOf(REQUEST_ID to SKU)) {
+            override fun remove(key: String): String? =
+                super.remove(key).also { if (endWhileDelivering) lifecycle.endGeneration() }
+        }
+        privateField(module, "unansweredPurchaseSkus").set(module, skus)
+
+        module.onPurchaseResponse(successfulResponse())
+
+        return (privateField(module, "cachedAmazonUserData").get(module) as UserData?)?.userId
+    }
+
+    private fun privateField(module: OpenIapModule, name: String) =
+        module.javaClass.getDeclaredField(name).apply { isAccessible = true }
 
     private fun purchaseProps() = RequestPurchaseProps(
         request = RequestPurchaseProps.Request.Purchase(

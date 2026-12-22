@@ -858,7 +858,7 @@ class OpenIapModule(
                         deliverSuccessfulPurchase(
                             response = response,
                             sku = sku,
-                            rememberUserData = requestLifecycle.isGenerationCurrent(purchaseGeneration),
+                            generation = purchaseGeneration,
                         ) ?: emitPurchaseErrorAndThrow(
                             OpenIapError.PurchaseFailed("Amazon purchase response did not include a receipt")
                                 .withProductId(sku)
@@ -1166,12 +1166,13 @@ class OpenIapModule(
         throw OpenIapError.FeatureNotSupported("Amazon Appstore does not support Google Play billing in-app messages")
     }
 
-    private fun rememberAmazonUserData(userData: UserData) {
+    private fun rememberAmazonUserData(userData: UserData, generation: Long) {
         if (userData.userId.isNullOrBlank()) return
-        cachedAmazonUserData = userData
+        requestLifecycle.runIfGenerationCurrent(generation) { cachedAmazonUserData = userData }
     }
 
     override fun onUserDataResponse(userDataResponse: UserDataResponse) {
+        val generation = requestLifecycle.currentGeneration()
         val accepted = completeOrCache(
             userDataRequests,
             earlyUserDataResponses,
@@ -1181,7 +1182,7 @@ class OpenIapModule(
         // Cache only lifecycle-accepted callbacks so a late response cannot
         // overwrite the active identity after endConnection or a newer request.
         if (accepted && userDataResponse.requestStatus == UserDataResponse.RequestStatus.SUCCESSFUL) {
-            userDataResponse.userData?.let { rememberAmazonUserData(it) }
+            userDataResponse.userData?.let { rememberAmazonUserData(it, generation) }
         }
     }
 
@@ -1207,10 +1208,12 @@ class OpenIapModule(
     /** Handles the answer to a purchase nobody waits for anymore; false when a caller still does. */
     private fun deliverUnansweredPurchase(response: PurchaseResponse): Boolean {
         val requestId = response.requestId.toString()
+        // Read first: ending the connection clears the SKU, so a found one is from this generation.
+        val generation = requestLifecycle.currentGeneration()
         val sku = unansweredPurchaseSkus.remove(requestId) ?: return false
         if (response.requestStatus == PurchaseResponse.RequestStatus.SUCCESSFUL) {
             OpenIapLog.warn("Amazon purchase $requestId succeeded after its request ended", TAG)
-            deliverSuccessfulPurchase(response, sku, rememberUserData = true)
+            deliverSuccessfulPurchase(response, sku, generation)
         }
         return true
     }
@@ -1223,7 +1226,7 @@ class OpenIapModule(
     private fun deliverSuccessfulPurchase(
         response: PurchaseResponse,
         sku: String,
-        rememberUserData: Boolean,
+        generation: Long,
     ): PurchaseAndroid? {
         val receipt = response.receipt ?: return null
         if (!receipt.sku.isNullOrBlank() && receipt.sku != sku) {
@@ -1235,7 +1238,7 @@ class OpenIapModule(
             )
         }
         cacheReceiptProduct(receipt, receipt.productTypeOrNull())
-        if (rememberUserData) response.userData?.let { rememberAmazonUserData(it) }
+        response.userData?.let { rememberAmazonUserData(it, generation) }
         val purchase = receipt.toPurchase(
             productTypeOverride = receipt.productTypeOrNull(),
             productIdOverride = sku,
@@ -1487,9 +1490,7 @@ class OpenIapModule(
                     PurchaseUpdatesResponse.RequestStatus.SUCCESSFUL -> {
                         response.userData?.let {
                             responseUserData = it
-                            if (requestLifecycle.isGenerationCurrent(operationGeneration)) {
-                                rememberAmazonUserData(it)
-                            }
+                            rememberAmazonUserData(it, operationGeneration)
                         }
                         receipts += response.receipts.orEmpty()
                             .filter {

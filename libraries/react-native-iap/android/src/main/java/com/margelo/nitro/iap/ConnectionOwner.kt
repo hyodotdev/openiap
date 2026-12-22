@@ -8,12 +8,21 @@ internal class ConnectionOwner {
     private class Claim(val runtime: Any, val end: suspend () -> Unit)
 
     private var current: Claim? = null
+    private var issuedOrder = 0L
+    private var claimedOrder = 0L
 
-    suspend fun claim(runtime: Any, end: suspend () -> Unit) {
+    /** Call when JS asks for a connection; the operation itself may run much later. */
+    fun nextOrder(): Long = synchronized(this) { ++issuedOrder }
+
+    /** False, changing nothing, when a later request already claimed the connection. */
+    suspend fun claim(runtime: Any, order: Long, end: suspend () -> Unit): Boolean {
         val previous = synchronized(this) {
+            if (order < claimedOrder) return false
+            claimedOrder = order
             current.also { current = Claim(runtime, end) }
         }
         if (previous != null && previous.runtime !== runtime) previous.end()
+        return true
     }
 
     fun owns(runtime: Any): Boolean = synchronized(this) { current?.runtime === runtime }

@@ -367,11 +367,12 @@ class HybridRnIap : HybridRnIapSpec() {
     // Connection methods
     override fun initConnection(config: Variant_NullType_InitConnectionConfig?): Promise<Boolean> {
         val configValue = (config as? Variant_NullType_InitConnectionConfig.Second)?.value
+        val order = connectionOwner.nextOrder()
         val performInit: suspend () -> Boolean = initOperation@{
             RnIapLog.payload("initConnection", configValue)
-            connectionOwner.claim(this) {
-                runCatching { openIap.endConnection() }
-                    .onFailure { RnIapLog.failure("endConnection.reload", it) }
+            // A reload can replace this runtime while the request waits in the queue.
+            if (!connectionOwner.claim(this, order) { closeReplacedConnection("endConnection.reload") }) {
+                throw replacedByReload()
             }
 
             // Set the Activity before initConnection: Horizon's OVRPlatform init needs it
@@ -543,13 +544,8 @@ class HybridRnIap : HybridRnIapSpec() {
                 }
                 // A reload can replace this runtime while it connects, before there is anything to close.
                 if (!connectionOwner.owns(this)) {
-                    runCatching { openIap.endConnection() }
-                        .onFailure { RnIapLog.failure("endConnection.replaced", it) }
-                    throw OpenIapException(
-                        toPurchaseError(
-                            OpenIapError.ServiceDisconnected("A newer React Native runtime took over the store connection")
-                        )
-                    )
+                    closeReplacedConnection("endConnection.replaced")
+                    throw replacedByReload()
                 }
                 true
             } catch (e: Exception) {
@@ -571,6 +567,22 @@ class HybridRnIap : HybridRnIapSpec() {
         }
     }
     
+    private suspend fun closeReplacedConnection(operation: String) {
+        try {
+            openIap.endConnection()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            RnIapLog.failure(operation, e)
+        }
+    }
+
+    private fun replacedByReload() = OpenIapException(
+        toPurchaseError(
+            OpenIapError.ServiceDisconnected("A newer React Native runtime took over the store connection")
+        )
+    )
+
     override fun endConnection(): Promise<Boolean> {
         val pendingInitError = OpenIapException(
             toPurchaseError(
