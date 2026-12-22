@@ -249,6 +249,7 @@ async function playOwnership(cellCtx) {
       .map((item) => ({
         product: item.product,
         autoRenewing: item.autoRenewing,
+        time: item.time,
       })),
   };
 }
@@ -435,9 +436,11 @@ async function waitForExpiry() {
   if (state.subscription === "prepaid") state.subscription = null;
 }
 
+// Play keeps a subscription's purchase time across renewals, so a newer one is this run's.
 const renewedBefore = (sub) =>
   state.before.subscriptions.some(
-    (old) => old.autoRenewing && old.product === sub.product,
+    (old) =>
+      old.autoRenewing && old.product === sub.product && old.time === sub.time,
   );
 
 /**
