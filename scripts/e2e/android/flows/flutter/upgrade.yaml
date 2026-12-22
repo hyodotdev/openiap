@@ -1,0 +1,9 @@
+# flutter_inapp_purchase example: Subscription Flow, change to the other plan.
+appId: dev.hyo.martie
+---
+- launchApp
+- tapOn: "Subscription Flow"
+- extendedWaitUntil:
+    visible: "Upgrade/Downgrade"
+    timeout: 30000
+- tapOn: "Upgrade/Downgrade"

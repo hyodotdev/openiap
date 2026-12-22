@@ -1,0 +1,12 @@
+# packages/google Example: Subscription Flow, buy Premium (the example picks the offer).
+appId: dev.hyo.martie
+---
+- launchApp
+- tapOn: "Subscription\nFlow"
+- extendedWaitUntil:
+    visible: "dev.hyo.martie.premium"
+    timeout: 30000
+- assertVisible: ".*Local \\(IAPKit\\)"
+- tapOn:
+    text: "Buy"
+    index: 0

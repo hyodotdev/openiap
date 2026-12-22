@@ -1,0 +1,15 @@
+# kmp-iap example: Available Purchases, Restore Purchases.
+appId: dev.hyo.martie
+---
+- launchApp
+- scrollUntilVisible:
+    element: "Available Purchases"
+    direction: DOWN
+- tapOn: "Available Purchases"
+- scrollUntilVisible:
+    element: "Restore Purchases"
+    direction: DOWN
+    centerElement: true
+    timeout: 30000
+- tapOn: "Restore Purchases"
+- waitForAnimationToEnd

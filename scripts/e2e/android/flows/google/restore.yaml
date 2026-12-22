@@ -1,0 +1,12 @@
+# packages/google Example: Available Purchases, Restore Purchases.
+appId: dev.hyo.martie
+---
+- launchApp
+- tapOn: "Available\nPurchases"
+- scrollUntilVisible:
+    element: "Restore Purchases"
+    direction: DOWN
+    centerElement: true
+    timeout: 30000
+- tapOn: "Restore Purchases"
+- waitForAnimationToEnd

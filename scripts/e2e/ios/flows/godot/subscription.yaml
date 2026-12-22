@@ -1,0 +1,14 @@
+# Store, then Premium (monthly). Positions come from main.tscn mapped onto a 390x844 screen.
+appId: dev.hyo.martie
+---
+- launchApp:
+    stopApp: true
+- tapOn:
+    text: "Allow"
+    optional: true
+- waitForAnimationToEnd
+- tapOn:
+    point: "77%,14%"
+- waitForAnimationToEnd
+- tapOn:
+    point: "49%,49%"

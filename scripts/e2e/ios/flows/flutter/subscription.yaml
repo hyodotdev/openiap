@@ -1,0 +1,9 @@
+appId: dev.hyo.martie
+---
+- launchApp:
+    stopApp: true
+- tapOn:
+    text: "Allow"
+    optional: true
+- tapOn: "Subscription Flow"
+# The runner scrolls to the monthly plan and taps its Subscribe (cells.mjs).

@@ -1,0 +1,17 @@
+# react-native-iap example: Subscription Flow, change the plan monthly -> yearly and confirm.
+appId: dev.hyo.martie
+---
+- launchApp
+# The previous purchase's "Success" alert can survive a relaunch on Fire OS.
+- runFlow:
+    when:
+      visible: "Purchase completed successfully!"
+    commands:
+      - tapOn: "OK"
+- tapOn: "Subscription Flow"
+- scrollUntilVisible:
+    element: ".*Upgrade to Yearly Plan"
+    direction: DOWN
+    timeout: 30000
+- tapOn: ".*Upgrade to Yearly Plan"
+- tapOn: "Confirm"

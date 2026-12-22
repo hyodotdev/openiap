@@ -1,0 +1,7 @@
+# The restored list shows ${PRODUCT} (a product id regex; items render their id, some with a prefix).
+appId: dev.hyo.martie
+---
+- scrollUntilVisible:
+    element: ".*${PRODUCT}"
+    direction: DOWN
+    timeout: 30000

@@ -1,0 +1,13 @@
+# Purchase (Local (IAPKit) default), buy Certified Badge. The example hides it once owned.
+appId: dev.hyo.martie
+---
+- launchApp:
+    stopApp: true
+- tapOn: "Buy a product"
+- tapOn:
+    text: "Allow"
+    optional: true
+- extendedWaitUntil:
+    visible: "Purchase 30 Bulbs"
+    timeout: 30000
+# The runner then scrolls to Purchase Certified Badge (cells.mjs).

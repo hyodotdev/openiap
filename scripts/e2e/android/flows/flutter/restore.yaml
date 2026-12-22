@@ -1,0 +1,15 @@
+# flutter_inapp_purchase example: Available Purchases, Restore Purchases.
+appId: dev.hyo.martie
+---
+- launchApp
+- tapOn: "Available Purchases"
+- scrollUntilVisible:
+    element: "Restore Purchases"
+    direction: DOWN
+    centerElement: true
+    timeout: 30000
+- tapOn: "Restore Purchases"
+- scrollUntilVisible:
+    element: "Purchases restored."
+    direction: DOWN
+    timeout: 60000

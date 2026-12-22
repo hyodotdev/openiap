@@ -1,0 +1,10 @@
+# godot-iap example (a canvas, so taps are positions calibrated on the 1080x2640 Play phone): Store, then Restore Purchases.
+appId: dev.hyo.martie
+---
+- launchApp
+- waitForAnimationToEnd
+- tapOn:
+    point: "77%,18%"
+- waitForAnimationToEnd
+- tapOn:
+    point: "50%,60.1%"

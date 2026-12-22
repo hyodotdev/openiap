@@ -1,0 +1,15 @@
+# react-native-iap example: Purchase Flow (Local (IAPKit) is the default), buy 10 Bulbs.
+appId: dev.hyo.martie
+---
+- launchApp:
+    stopApp: true
+- tapOn:
+    text: "Allow"
+    optional: true
+- tapOn: "Purchase Flow"
+- extendedWaitUntil:
+    visible: "10 Bulbs"
+    timeout: 30000
+- tapOn:
+    text: "Purchase"
+    index: 0

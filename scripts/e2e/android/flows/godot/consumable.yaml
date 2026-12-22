@@ -1,0 +1,10 @@
+# godot-iap example (a canvas, so taps are positions calibrated on the 1080x2640 Play phone): Store, then 10 Bulbs (Local (IAPKit) is the default).
+appId: dev.hyo.martie
+---
+- launchApp
+- waitForAnimationToEnd
+- tapOn:
+    point: "77%,18%"
+- waitForAnimationToEnd
+- tapOn:
+    point: "50%,34.6%"

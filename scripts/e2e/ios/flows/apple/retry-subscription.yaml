@@ -1,0 +1,12 @@
+# Verifies the receipt a subscription left retained when the Local Network
+# alert blocked its first request.
+appId: dev.hyo.martie
+---
+- launchApp:
+    stopApp: true
+- tapOn: "Subscription\nFlow"
+- extendedWaitUntil:
+    visible: "Purchase Verification"
+    timeout: 30000
+- tapOn: "❌ None (Retain receipt)"
+- tapOn: "☁️ IAPKit (Server)"

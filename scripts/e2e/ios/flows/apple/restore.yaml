@@ -1,0 +1,7 @@
+# The runner then scrolls to Restore Purchases and taps it (cells.mjs taps.restore):
+# the list loads late and moves the button.
+appId: dev.hyo.martie
+---
+- launchApp:
+    stopApp: true
+- tapOn: "My\nPurchases"

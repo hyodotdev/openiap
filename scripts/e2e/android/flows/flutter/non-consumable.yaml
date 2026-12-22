@@ -1,0 +1,15 @@
+# flutter_inapp_purchase example: Purchase Flow, buy Certified Badge.
+appId: dev.hyo.martie
+---
+- launchApp
+- tapOn: "Purchase Flow"
+- extendedWaitUntil:
+    visible: "Buy"
+    timeout: 30000
+- scrollUntilVisible:
+    element: "Certified.*"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    text: "Buy"
+    below: "Certified.*"

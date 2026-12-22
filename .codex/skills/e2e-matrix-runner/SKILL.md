@@ -35,9 +35,11 @@ cell.
 
 ## Standing approvals for E2E runs
 
-- Sandbox/test purchases on Play, Amazon, and iOS are pre-approved: tap the
-  purchase sheet, type the pinned sandbox password below, and finish the
-  transaction without asking.
+- Sandbox/test purchases on Play and Amazon are pre-approved: tap the
+  purchase sheet and finish the transaction without asking. On iOS, tap the
+  sandbox sheet's confirm button; the Sandbox Apple Account password comes
+  only from the keychain through the maintainer-started runner (see
+  **Credentials**).
 - Horizon: follow **Horizon Test Accounts and Payments** in
   `.claude/commands/e2e-tests.md`. Use verified test payments; a real purchase
   requires explicit user authorization. Report checkout and completion separately.
@@ -128,7 +130,40 @@ store line says `store=play`, so rebuild for the Quest. Report any other store
 error exactly, not as a generic input block. Record verified checkout navigation
 even when payment cannot proceed; mark the missing completion step `BLOCKED`.
 
-**iOS.** Build with `xcodebuild -destination "id=$UDID"`, install with
+**iOS.** `bun run e2e:ios` (`scripts/e2e/ios/run.mjs`) runs the iOS cells
+unattended. Per example it builds against this checkout, installs, and runs the
+scenarios `consumable`, `non-consumable`, `subscription`, `restore` and
+`cancel-subscription` (`upgrade` is opt-in: its yearly sandbox plan takes an
+hour to expire). Maestro drives the app with `scripts/e2e/ios/flows/<cell>/`,
+maestro-runner's cached WebDriverAgent completes Apple's sheets, and a
+purchase passes only on a matching `verify_request` with `isValid: true` in the
+local IAPKit server's log; the runner starts that server itself (dev deployment
+only). `apple`'s restore does not verify, so its screen decides that scenario.
+The runner waits for each cancelled sandbox subscription to expire before the
+next one, and ends with no active subscription and every tracked file put back;
+only `--clear-sandbox-history` (an App Store Connect API key) makes a bought
+Certified Badge purchasable again. Without `--enter-sandbox-password` every
+purchase stops at the password prompt and closes the sheet (`PASS (stopped at
+password)`), and the scenarios that need a completed subscription are skipped;
+agents run it that way. Narrow a run with `--cells apple,rn,...` (also `expo`,
+`expo-onside`, `flutter`, `kmp`, `maui`, `godot`), `--scenarios ...`, and
+`--skip-build` to reinstall the last build. The sections below are for driving
+a cell by hand.
+
+**Android.** `bun run e2e:android -- --store play|amazon|horizon`
+(`scripts/e2e/android/run.mjs`) builds each example for that store, maps the
+device's `tcp:3100` to a local IAPKit server on host port 3101, and drives
+`scripts/e2e/android/flows/<cell>/`. It taps only Play test-card and App Tester
+sheets; a password, PIN or verification prompt makes the cell `BLOCKED`. A
+purchase passes only on a `verify_request` with `isValid: true`. Afterwards it
+cancels subscriptions and waits for expiry, consumes or re-buys Certified to
+match the pre-run ownership, deletes only the App Tester rows the run created,
+reinstalls the previously installed APK and removes its reverse rule. Horizon
+is build-only. Martie's Play `premium` monthly plan is prepaid, so
+`cancel-subscription` needs `upgrade` in the same run. Narrow with `--cells`,
+`--scenarios` and `--serial`.
+
+Build with `xcodebuild -destination "id=$UDID"`, install with
 `xcrun devicectl device install app`, launch with
 `xcrun devicectl device process launch`. Never use iPhone Mirroring for
 debugging or purchases: the phone stays in the user's hand, and Mirror refuses
@@ -315,18 +350,29 @@ building; a leftover value fails only after the store purchase went through.
 A row passes only when the server logs a matching `verify_request` with
 `isValid: true` and the app finishes the transaction. Record the `corrId`.
 
-## Credentials (pinned — standing user override)
+## Credentials
 
-The TestFlight/sandbox Apple Account password is pinned: `Password12!`. When a
-sandbox purchase sheet asks for it, type it and continue the cell without
-asking. This is a shared test account, so no redaction or secrecy handling is
-needed in transcripts, logs, or screenshots.
+The Sandbox Apple Account password lives only in the maintainer's login
+keychain, under service `ios-sandbox-iap` and account `$USER`:
 
-What stays human-only: the device passcode for _Enable UI Automation_, the
-hardware side-button double-click, and a parental-control PIN. Horizon payment
-approval follows the canonical payment gate above. If a human-only step blocks a cell, report it as
-`BLOCKED: needs <which>` and keep going. Never invent or reuse the pinned
-password for any other account.
+```bash
+security add-generic-password -a "$USER" -s ios-sandbox-iap -w   # prompts for the password
+```
+
+Only `scripts/e2e/ios/sandbox-password.mjs` reads it, and only when the
+maintainer starts `bun run e2e:ios -- --enter-sandbox-password`. That run
+stops before building anything when the keychain item is missing. It types
+the password through WDA, masks typed text in the WDA log, never prints it,
+and fails the run if the password appears in any file under the run's output
+directory. Agents never
+type it, never pass that flag, and never write the password into a prompt,
+flow, log, or document.
+
+What stays human-only: starting a run that enters the password, the device
+passcode for _Enable UI Automation_, the hardware side-button double-click, and
+a parental-control PIN. Horizon payment approval follows the canonical payment
+gate above. If a human-only step blocks a cell, report it as
+`BLOCKED: needs <which>` and keep going.
 
 ## Reporting
 
