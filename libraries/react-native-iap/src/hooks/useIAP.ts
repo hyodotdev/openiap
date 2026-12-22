@@ -431,7 +431,8 @@ export function useIAP(options?: UseIapOptions): UseIap {
     started: 0,
     published: 0,
   });
-  const productRequestOwnersRef = useRef(new Map<string, number>());
+  // The request whose result each product shows; an older one never replaces it.
+  const productSourcesRef = useRef(new Map<string, number>());
 
   // Helper function to invoke onError callback
   const invokeOnError = useCallback((error: unknown) => {
@@ -448,9 +449,6 @@ export function useIAP(options?: UseIapOptions): UseIap {
       type?: ProductQueryType | null;
     }): Promise<void> => {
       const generation = ++productRequestGenerationRef.current;
-      for (const sku of params.skus) {
-        productRequestOwnersRef.current.set(sku, generation);
-      }
 
       try {
         const requestType = params.type ?? 'in-app';
@@ -469,8 +467,11 @@ export function useIAP(options?: UseIapOptions): UseIap {
         const items = (
           (result ?? []) as (Product | ProductSubscription)[]
         ).filter(
-          (item) => productRequestOwnersRef.current.get(item.id) === generation,
+          (item) => (productSourcesRef.current.get(item.id) ?? 0) < generation,
         );
+        for (const item of items) {
+          productSourcesRef.current.set(item.id, generation);
+        }
         if (items.length === 0) return;
 
         // fetchProducts already returns properly filtered results based on type
@@ -524,12 +525,6 @@ export function useIAP(options?: UseIapOptions): UseIap {
         RnIapConsole.error('Error fetching products:', error);
         invokeOnError(error);
         throw error;
-      } finally {
-        for (const sku of params.skus) {
-          if (productRequestOwnersRef.current.get(sku) === generation) {
-            productRequestOwnersRef.current.delete(sku);
-          }
-        }
       }
     },
     [invokeOnError],

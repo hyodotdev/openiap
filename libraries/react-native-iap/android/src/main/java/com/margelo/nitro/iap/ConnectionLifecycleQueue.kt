@@ -4,8 +4,9 @@ import kotlinx.coroutines.CompletableDeferred
 
 /**
  * Preserves invocation order for connection lifecycle calls before their
- * coroutine bodies are scheduled. Consecutive init calls share one flight;
- * an intervening end call invalidates that flight and closes the join window.
+ * coroutine bodies are scheduled. Consecutive init calls share one flight
+ * unless a later one asks for another configuration, which runs next. An end
+ * call invalidates every pending flight and closes the join window.
  */
 internal class ConnectionLifecycleQueue {
     internal class Invocation<T> internal constructor(
@@ -14,7 +15,8 @@ internal class ConnectionLifecycleQueue {
         suspend fun await(): T = awaitResult()
     }
 
-    private data class InitFlight(
+    private class InitFlight(
+        val config: Any?,
         val predecessor: CompletableDeferred<Unit>,
         val completion: CompletableDeferred<Unit>,
         val result: CompletableDeferred<Boolean>,
@@ -23,27 +25,32 @@ internal class ConnectionLifecycleQueue {
 
     private val lock = Any()
     private var tail = CompletableDeferred(Unit)
-    private var joinableInit: InitFlight? = null
+    private val pendingInits = mutableListOf<InitFlight>()
 
     fun enqueueInit(
         operation: suspend () -> Boolean,
         onCommitted: (Boolean) -> Unit,
         onFailed: (Throwable) -> Unit,
+        config: Any? = null,
     ): Invocation<Boolean> {
         synchronized(lock) {
-            joinableInit?.let { flight ->
-                return Invocation { flight.result.await() }
-            }
+            pendingInits
+                .lastOrNull()
+                ?.takeIf { config == null || it.config == config }
+                ?.let { flight ->
+                    return Invocation { flight.result.await() }
+                }
 
             val completion = CompletableDeferred<Unit>()
             val flight =
                 InitFlight(
+                    config = config,
                     predecessor = tail,
                     completion = completion,
                     result = CompletableDeferred(),
                 )
             tail = completion
-            joinableInit = flight
+            pendingInits += flight
 
             return Invocation {
                 try {
@@ -75,7 +82,7 @@ internal class ConnectionLifecycleQueue {
                     flight.result.completeExceptionally(effectiveError)
                 } finally {
                     synchronized(lock) {
-                        if (joinableInit === flight) joinableInit = null
+                        pendingInits -= flight
                     }
                     flight.completion.complete(Unit)
                 }
@@ -92,11 +99,11 @@ internal class ConnectionLifecycleQueue {
         val predecessor: CompletableDeferred<Unit>
         val completion = CompletableDeferred<Unit>()
         synchronized(lock) {
-            joinableInit?.let { flight ->
+            for (flight in pendingInits) {
                 flight.invalidation = pendingInitError
                 flight.result.completeExceptionally(pendingInitError)
             }
-            joinableInit = null
+            pendingInits.clear()
             predecessor = tail
             tail = completion
         }

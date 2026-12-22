@@ -545,7 +545,8 @@ class HybridRnIap : HybridRnIapSpec() {
                 readiness.committed(value)
                 RnIapLog.result("initConnection", value)
             },
-            onFailed = readiness::failed
+            onFailed = readiness::failed,
+            config = configValue
         )
         return Promise.async {
             invocation.await()

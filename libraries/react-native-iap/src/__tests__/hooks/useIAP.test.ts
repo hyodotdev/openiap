@@ -665,6 +665,42 @@ describe('hooks/useIAP (renderer)', () => {
     ]);
   });
 
+  it('keeps an older result when the newer overlapping fetch fails or omits it', async () => {
+    let resolveFirst: ((value: FetchProductsResult) => void) | undefined;
+    mockFetchProducts
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFirst = resolve;
+          }),
+      )
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValueOnce([inAppProduct('product2')]);
+
+    let api: any;
+    const Harness = () => {
+      api = useIAP();
+      return null;
+    };
+    await act(async () => {
+      TestRenderer.create(React.createElement(Harness));
+    });
+
+    const request = {skus: ['product1', 'product2']};
+    await act(async () => {
+      const first = api.fetchProducts(request);
+      await expect(api.fetchProducts(request)).rejects.toThrow('network');
+      await api.fetchProducts(request);
+      resolveFirst?.([inAppProduct('product1')]);
+      await first;
+    });
+
+    expect(api.products.map(({id}: {id: string}) => id).sort()).toEqual([
+      'product1',
+      'product2',
+    ]);
+  });
+
   it('delegates product fetches while the hook is disconnected', async () => {
     jest.spyOn(IAP, 'initConnection').mockResolvedValueOnce(false);
     mockFetchProducts.mockResolvedValueOnce([inAppProduct('product1')]);

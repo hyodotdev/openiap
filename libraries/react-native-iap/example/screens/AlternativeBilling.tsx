@@ -50,8 +50,8 @@ import {
  * Android (Billing Programs API - Recommended for 8.2.0+):
  * - Step 1: Set enableBillingProgramAndroid in InitConnectionConfig
  * - Step 2: Check availability with isBillingProgramAvailableAndroid()
- * - Step 3: Launch external link with launchExternalLinkAndroid()
- * - Step 4: Create reporting token with createBillingProgramReportingDetailsAndroid()
+ * - Step 3: Create a reporting token with createBillingProgramReportingDetailsAndroid()
+ * - Step 4: Launch external link with launchExternalLinkAndroid()
  * - Must report token to Google Play backend within 24 hours
  *
  * Android (User Choice Billing - 7.0+):
@@ -110,6 +110,12 @@ function AlternativeBillingScreen() {
       if (error.code !== 'user-cancelled') {
         Alert.alert('Error', error.message);
       }
+    },
+    onUserChoiceBillingAndroid: ({products: productIds}) => {
+      setIsProcessing(false);
+      setPurchaseResult(
+        `✅ User selected alternative billing\n\nProducts: ${productIds.join(', ')}\n\n⚠️ Process the payment, then report the external transaction token within 24 hours`,
+      );
     },
   });
 
@@ -271,9 +277,15 @@ function AlternativeBillingScreen() {
         return;
       }
 
-      setPurchaseResult('Launching external link...');
+      // Step 2: Create a fresh reporting token for this redirect
+      setPurchaseResult('Creating reporting token...');
+      const details =
+        await createBillingProgramReportingDetailsAndroid(billingProgram);
+      const hasReportingToken = Boolean(details.externalTransactionToken);
+      console.log('[Android] Reporting token created:', hasReportingToken);
 
-      // Step 2: Launch external link
+      // Step 3: Launch external link
+      setPurchaseResult('Launching external link...');
       const success = await launchExternalLinkAndroid({
         billingProgram,
         launchMode: 'launch-in-external-browser-or-app',
@@ -283,14 +295,6 @@ function AlternativeBillingScreen() {
       console.log('[Android] External link launched:', success);
 
       if (success) {
-        setPurchaseResult('Creating reporting token...');
-
-        // Step 3: Create reporting token (after user completes external purchase)
-        const details =
-          await createBillingProgramReportingDetailsAndroid(billingProgram);
-        const hasReportingToken = Boolean(details.externalTransactionToken);
-        console.log('[Android] Reporting token created:', hasReportingToken);
-
         setPurchaseResult(
           `✅ Billing Programs API completed\n\nProgram: ${billingProgram}\nURL: ${externalUrl}\nToken: ${hasReportingToken ? 'Present' : 'Missing'}\n\n⚠️ Important:\n1. User completes purchase externally\n2. Report token to Google Play within 24h`,
         );
@@ -312,39 +316,34 @@ function AlternativeBillingScreen() {
     }
   }, [billingProgram, externalUrl]);
 
-  // Handle Android External Payments (8.3.0+ - Japan only)
-  const handleAndroidExternalPayments = useCallback(
+  // User Choice Billing, and External Payments (8.3.0+ - Japan only): Google
+  // Play shows the choice during a normal purchase.
+  const handleAndroidBillingChoice = useCallback(
     async (product: Product) => {
-      console.log('[Android] Starting External Payments flow:', product.id);
-      console.log('[Android] External URL:', externalUrl);
+      const isExternalPayments = androidBillingMode === 'external-payments';
+      console.log('[Android] Starting billing choice:', product.id);
 
       setIsProcessing(true);
-      setPurchaseResult('Starting External Payments purchase...');
+      setPurchaseResult('Starting purchase...');
 
       try {
-        // Request purchase with developerBillingOption
-        // This shows a side-by-side choice dialog in Japan
         await requestPurchase({
           request: {
             google: {
               skus: [product.id],
-              developerBillingOption: {
-                billingProgram: 'external-payments',
-                linkUri: externalUrl,
-                launchMode: 'launch-in-external-browser-or-app',
-              },
+              ...(isExternalPayments && {
+                developerBillingOption: {
+                  billingProgram: 'external-payments',
+                  linkUri: externalUrl,
+                  launchMode: 'launch-in-external-browser-or-app',
+                },
+              }),
             },
           },
           type: 'in-app',
         });
-
-        // If user selects Google Play, the purchase listener will handle it
-        // If user selects developer billing, the developerProvidedBillingListenerAndroid will fire
-        setPurchaseResult(
-          `🔄 External Payments dialog shown\n\nProduct: ${product.id}\n\nWaiting for user choice:\n- Google Play → purchaseUpdatedListener\n- Developer billing → developerProvidedBillingListener`,
-        );
       } catch (error: any) {
-        console.log('[Android] External Payments error:', error);
+        console.log('[Android] Billing choice error:', error);
         setIsProcessing(false);
 
         if (error.code !== 'user-cancelled') {
@@ -355,7 +354,7 @@ function AlternativeBillingScreen() {
         }
       }
     },
-    [externalUrl],
+    [androidBillingMode, externalUrl],
   );
 
   // Handle purchase based on platform and mode
@@ -371,18 +370,22 @@ function AlternativeBillingScreen() {
       if (Platform.OS === 'ios') {
         handleIosAlternativeBillingPurchase(product);
       } else if (Platform.OS === 'android') {
-        if (androidBillingMode === 'billing-programs') {
+        if (
+          androidBillingMode === 'external-payments' ||
+          billingProgram === 'user-choice-billing'
+        ) {
+          void handleAndroidBillingChoice(product);
+        } else {
           void handleAndroidBillingPrograms();
-        } else if (androidBillingMode === 'external-payments') {
-          void handleAndroidExternalPayments(product);
         }
       }
     },
     [
       androidBillingMode,
+      billingProgram,
       handleIosAlternativeBillingPurchase,
       handleAndroidBillingPrograms,
-      handleAndroidExternalPayments,
+      handleAndroidBillingChoice,
       isVega,
     ],
   );

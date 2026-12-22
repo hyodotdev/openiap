@@ -26,7 +26,7 @@
 - Seeing Swift 6 C++ interop errors in Nitro (e.g., `AnyMap.swift` with `cppPart.pointee.*`)? Temporarily pin Swift to **5.10** for the `NitroModules` pod (see Installation docs) or upgrade RN and Nitro deps.
 - Recommended: upgrade to RN 0.79+, update `react-native-nitro-modules`/`nitro-codegen`, then `pod install` and clean build.
 
-More details and the Podfile snippet are in the docs: https://openiap.dev/docs/setup/react-native#ios
+More details and the Podfile snippet are in the docs: https://openiap.dev/docs/setup/react-native#ios-setup
 
 ## ✨ Features
 
