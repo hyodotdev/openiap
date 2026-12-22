@@ -7,3 +7,28 @@ reason = "The fix is minimatch 11.0.1. The resolved TypeScript-ESLint parser req
 id = "GHSA-c859-jr93-m5j4"
 ignoreUntil = 2027-01-07
 reason = "The fix is minimatch 11.0.8. The resolved TypeScript-ESLint parser requires minimatch 10 and accepts 11 from 8.73.0. The flaw is in minimatch.escape(), which it does not call. This lock reaches these copies only through development tools, not the Kit runtime, and they read repository-owned patterns for trusted builds, lint and tests. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-c859-jr93-m5j4. Rechecked 2026-12-20: GraphQL config left the locks with graphql-codegen; TypeScript-ESLint 8.67.0 still requires minimatch 10."
+
+[[IgnoredVulns]]
+id = "GHSA-42h4-gpjh-8xhf"
+ignoreUntil = 2027-01-07
+reason = "The fix is domutils 4.1.0. Resend 4 reaches domutils 3 through @react-email/render and html-to-text, whose latest release 10.0.1 still requires domutils 3. Resend loads that renderer only for the `react` email option; the Kit passes finished HTML and text, so this code never runs. Resend 6 drops the dependency; recheck that upgrade before expiry: https://github.com/advisories/GHSA-42h4-gpjh-8xhf."
+
+[[IgnoredVulns]]
+id = "GHSA-5pwf-qwq7-cwxj"
+ignoreUntil = 2027-01-07
+reason = "The fix is domutils 4.1.0. Resend 4 reaches domutils 3 through @react-email/render and html-to-text, whose latest release 10.0.1 still requires domutils 3. Resend loads that renderer only for the `react` email option; the Kit passes finished HTML and text, so this code never runs. Resend 6 drops the dependency; recheck that upgrade before expiry: https://github.com/advisories/GHSA-5pwf-qwq7-cwxj."
+
+[[IgnoredVulns]]
+id = "GHSA-f3vc-4w2g-4762"
+ignoreUntil = 2027-01-07
+reason = "The fix is domutils 4.1.0. Resend 4 reaches domutils 3 through @react-email/render and html-to-text, whose latest release 10.0.1 still requires domutils 3. Resend loads that renderer only for the `react` email option; the Kit passes finished HTML and text, so this code never runs. Resend 6 drops the dependency; recheck that upgrade before expiry: https://github.com/advisories/GHSA-f3vc-4w2g-4762."
+
+[[IgnoredVulns]]
+id = "GHSA-pvqx-4ghw-x6gp"
+ignoreUntil = 2027-01-07
+reason = "The fix is domutils 4.1.0. Resend 4 reaches domutils 3 through @react-email/render and html-to-text, whose latest release 10.0.1 still requires domutils 3. Resend loads that renderer only for the `react` email option; the Kit passes finished HTML and text, so this code never runs. Resend 6 drops the dependency; recheck that upgrade before expiry: https://github.com/advisories/GHSA-pvqx-4ghw-x6gp."
+
+[[IgnoredVulns]]
+id = "GHSA-qx47-vpjg-465w"
+ignoreUntil = 2027-01-07
+reason = "The fix is domutils 4.1.0. Resend 4 reaches domutils 3 through @react-email/render and html-to-text, whose latest release 10.0.1 still requires domutils 3. Resend loads that renderer only for the `react` email option; the Kit passes finished HTML and text, so this code never runs. Resend 6 drops the dependency; recheck that upgrade before expiry: https://github.com/advisories/GHSA-qx47-vpjg-465w."
