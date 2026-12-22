@@ -413,6 +413,49 @@ describe('SubscriptionFlow Component', () => {
     expect(queryByText('Free')).toBeNull();
   });
 
+  it.each([
+    ['ios', 'premium_year', 'Downgrade', 'at next renewal date'],
+    ['ios', 'premium', 'Upgrade', 'Pro-rated refund'],
+    ['android', 'premium_year', 'Downgrade', 'Takes effect immediately'],
+    ['android', 'premium', 'Upgrade', 'from the next renewal'],
+  ] as const)(
+    'on %s from %s, the %s dialog says when the plan changes',
+    async (os, current, action, timing) => {
+      const previousOS = Platform.OS;
+      Platform.OS = os;
+      try {
+        const target = current === 'premium' ? 'premium_year' : 'premium';
+        mockUseIAP.mockReturnValue({
+          ...mockUseIAP(),
+          subscriptions: [
+            createMockSubscription({
+              id: `dev.hyo.martie.${target}`,
+              platform: os,
+            }),
+          ],
+          activeSubscriptions: [
+            {
+              productId: `dev.hyo.martie.${current}`,
+              isActive: true,
+              autoRenewingAndroid: true,
+            },
+          ],
+        });
+
+        const {getByText} = await renderConnectedSubscriptionFlow();
+        await fireEvent.press(getByText(new RegExp(`${action}$`)));
+
+        expect(Alert.alert).toHaveBeenCalledWith(
+          `${action} Subscription`,
+          expect.stringContaining(timing),
+          expect.anything(),
+        );
+      } finally {
+        Platform.OS = previousOS;
+      }
+    },
+  );
+
   it('should display active subscriptions when available', async () => {
     const activeSubscription = {
       productId: 'dev.hyo.martie.premium',

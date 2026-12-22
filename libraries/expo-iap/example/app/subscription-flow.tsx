@@ -59,6 +59,10 @@ const TIER_MAP: Record<string, number> = {
   'dev.hyo.martie.premium_year': 2, // Yearly tier (higher)
 };
 
+// The request below replaces the plan at once on Android, up or down.
+const ANDROID_PLAN_CHANGE_NOTE =
+  '✅ Takes effect immediately\n💰 The new price applies from the next renewal, or now for a prepaid plan';
+
 const getSubscriptionTier = (productId: string): number => {
   return TIER_MAP[productId] ?? 0;
 };
@@ -362,7 +366,11 @@ function SubscriptionFlow({
           'Upgrade Subscription',
           `Upgrade from ${currentProduct?.title || 'current plan'} to ${
             targetProduct?.title || 'new plan'
-          }?\n\n✅ Takes effect immediately\n💰 Pro-rated refund applied`,
+          }?\n\n${
+            Platform.OS === 'android'
+              ? ANDROID_PLAN_CHANGE_NOTE
+              : '✅ Takes effect immediately\n💰 Pro-rated refund applied'
+          }`,
           [
             {text: 'Cancel', style: 'cancel'},
             {text: 'Upgrade Now', onPress: () => onSubscribe(itemId)},
@@ -382,7 +390,11 @@ function SubscriptionFlow({
           'Downgrade Subscription',
           `Downgrade from ${currentProduct?.title || 'current plan'} to ${
             targetProduct?.title || 'new plan'
-          }?\n\n⏰ Takes effect at next renewal date\n📅 Current subscription continues until then`,
+          }?\n\n${
+            Platform.OS === 'android'
+              ? ANDROID_PLAN_CHANGE_NOTE
+              : '⏰ Takes effect at next renewal date\n📅 Current subscription continues until then'
+          }`,
           [
             {text: 'Cancel', style: 'cancel'},
             {text: 'Downgrade', onPress: () => onSubscribe(itemId)},
