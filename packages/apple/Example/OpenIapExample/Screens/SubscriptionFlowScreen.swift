@@ -648,6 +648,13 @@ struct SubscriptionFlowScreen: View {
                     provider: .iapkit
                 )
                 let result = try await iapStore.verifyPurchaseWithProvider(props)
+                if purchase.isSettledInvalidIapkitVerification(result) {
+                    try await iapStore.finishTransaction(purchase: purchase, isConsumable: false)
+                    pendingPurchases.removeValue(forKey: purchase.id)
+                    if recentPurchase?.id == purchase.id { recentPurchase = nil }
+                    verificationResultMessage = "IAPKit reports this subscription \(result?.state.rawValue ?? ""); transaction finished without access."
+                    return false
+                }
                 guard purchase.acceptsIapkitVerification(result, isConsumable: false) else {
                     verificationResultMessage = "Subscription verification, identity, environment or state check failed; receipt retained."
                     return false

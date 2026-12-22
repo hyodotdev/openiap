@@ -22,9 +22,20 @@ extension PurchaseIOS {
     }
 
     func acceptsIapkitVerification(_ result: RequestVerifyPurchaseWithIapkitResult?, isConsumable: Bool) -> Bool {
-        guard let result, result.isValid, result.store == .apple, result.storeId == storeId,
-              result.productId == productId,
-              result.state == (isConsumable ? .readyToConsume : .entitled) else { return false }
+        guard let result, result.isValid, matchesIapkitIdentity(result) else { return false }
+        return result.state == (isConsumable ? .readyToConsume : .entitled)
+    }
+
+    /// IAPKit's settled no: this transaction expired or was refunded. The App Store
+    /// hands an unfinished transaction back instead of selling the product again,
+    /// so it is finished without granting anything.
+    func isSettledInvalidIapkitVerification(_ result: RequestVerifyPurchaseWithIapkitResult?) -> Bool {
+        guard let result, !result.isValid, matchesIapkitIdentity(result) else { return false }
+        return result.state == .expired || result.state == .canceled
+    }
+
+    private func matchesIapkitIdentity(_ result: RequestVerifyPurchaseWithIapkitResult) -> Bool {
+        guard result.store == .apple, result.storeId == storeId, result.productId == productId else { return false }
         if let expected = environmentIOS { return result.environment == expected }
         return true
     }
