@@ -24,7 +24,6 @@ import dev.hyo.martie.util.IapkitConfig
 import dev.hyo.martie.screens.uis.*
 import dev.hyo.openiap.ProductAndroid
 import dev.hyo.openiap.ProductQueryType
-import dev.hyo.openiap.ProductType
 import dev.hyo.openiap.ProductSubscriptionAndroid
 import dev.hyo.openiap.PurchaseAndroid
 import dev.hyo.openiap.PurchaseState
@@ -33,8 +32,6 @@ import dev.hyo.openiap.ErrorCode
 import dev.hyo.openiap.OpenIapError
 import dev.hyo.openiap.ProductRequest
 import dev.hyo.openiap.RequestPurchaseProps
-import dev.hyo.openiap.RequestPurchaseAndroidProps
-import dev.hyo.openiap.RequestPurchasePropsByPlatforms
 import dev.hyo.openiap.RequestSubscriptionAndroidProps
 import dev.hyo.openiap.RequestSubscriptionPropsByPlatforms
 import dev.hyo.openiap.AndroidSubscriptionOfferInput
@@ -209,6 +206,99 @@ fun SubscriptionFlowScreen(
         println("SubscriptionFlow: Purchases changed, count=${androidPurchases.size}")
         androidPurchases.forEach { purchase ->
             println("SubscriptionFlow: - Purchase: productId=${purchase.productId}, state=${purchase.purchaseState}")
+        }
+    }
+
+    suspend fun subscribe(product: ProductAndroid) {
+        // Without the current plan's token the store sells a second subscription,
+        // so this reads what it owns now, not a list that may not have loaded.
+        val owned = try {
+            iapStore.getAvailablePurchases(null)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            iapStore.postStatusMessage(
+                message = "Could not read the current plan: ${e.message}",
+                status = PurchaseResultStatus.Error,
+                productId = product.id
+            )
+            return
+        }.filterIsInstance<PurchaseAndroid>().filter { it.purchaseState == PurchaseState.Purchased }
+        if (owned.any { IapkitConfig.subscriptionProductId(it) == product.id }) {
+            iapStore.postStatusMessage(
+                message = "Already subscribed to ${product.id}",
+                status = PurchaseResultStatus.Info,
+                productId = product.id
+            )
+            return
+        }
+
+        // Note: In Horizon, purchasing Tier 1 (premium) automatically upgrades to Tier 2 (premium_year)
+        val currentPlan = owned.find {
+            IapkitConfig.subscriptionProductId(it) in listOf(IapConstants.PREMIUM_PRODUCT_ID, IapConstants.PREMIUM_YEARLY_PRODUCT_ID_PLAY)
+        }
+        println("SubscriptionFlow: ${currentPlan?.productId ?: "new subscription"} -> ${product.id}")
+
+        // Platform-specific offer selection
+        val subscriptionOffers = if (isHorizon && product.id == "dev.hyo.martie.premium") {
+            // HORIZON ONLY: Premium product has multiple offers (MONTHLY and ANNUAL)
+            // We default to MONTHLY offer for initial purchase
+            val monthlyOffer = product.subscriptionOffers.orEmpty().find { offer ->
+                offer.pricingPhasesAndroid?.pricingPhaseList?.any { phase ->
+                    phase.billingPeriod == "P1M"
+                } == true
+            }
+            if (monthlyOffer != null) {
+                println("SubscriptionFlow: Using MONTHLY offer")
+                listOf(AndroidSubscriptionOfferInput(
+                    offerToken = monthlyOffer.offerTokenAndroid
+                        ?: return,
+                    sku = product.id
+                ))
+            } else {
+                println("SubscriptionFlow: No MONTHLY offer found, using default")
+                null
+            }
+        } else {
+            // PLAY STORE: Uses base plan IDs, no special offer selection needed
+            null
+        }
+
+        val result = iapStore.requestPurchase(
+            RequestPurchaseProps(
+                request = RequestPurchaseProps.Request.Subscription(
+                    RequestSubscriptionPropsByPlatforms(
+                        google = RequestSubscriptionAndroidProps(
+                            isOfferPersonalized = null,
+                            obfuscatedAccountId = null,
+                            obfuscatedProfileId = null,
+                            purchaseToken = currentPlan?.purchaseToken,
+                            subscriptionProductReplacementParams = currentPlan?.purchaseToken?.let {
+                                SubscriptionProductReplacementParamsAndroid(
+                                    oldProductId = currentPlan.productId,
+                                    replacementMode = SubscriptionReplacementModeAndroid.ChargeFullPrice
+                                )
+                            },
+                            skus = listOf(product.id),
+                            subscriptionOffers = subscriptionOffers
+                        )
+                    )
+                ),
+                type = ProductQueryType.Subs
+            )
+        )
+        val purchases = when (result) {
+            is dev.hyo.openiap.RequestPurchaseResultPurchases -> result.value.orEmpty()
+            is dev.hyo.openiap.RequestPurchaseResultPurchase -> result.value?.let { listOf(it) }.orEmpty()
+            else -> emptyList()
+        }
+        // If this is a new subscription to dev.hyo.martie.premium, save the offer
+        if (purchases.isNotEmpty() && product.id == PREMIUM_SUBSCRIPTION_PRODUCT_ID) {
+            // Default to monthly offer for new purchases
+            // In a production app, you'd want to let the user select the offer
+            val defaultOffer = IapConstants.PREMIUM_MONTHLY_BASE_PLAN
+            prefs.savePremiumOffer(PREMIUM_SUBSCRIPTION_PRODUCT_ID, defaultOffer)
+            println("SubscriptionFlow: New subscription purchase completed, saved offer: $defaultOffer")
         }
     }
 
@@ -859,112 +949,7 @@ fun SubscriptionFlowScreen(
                         isPurchasing = status.isPurchasing(product.id),
                         isSubscribed = androidPurchases.any { IapkitConfig.subscriptionProductId(it) == product.id && it.purchaseState == PurchaseState.Purchased },
                         onPurchase = {
-                            // Check if already subscribed to this product
-                            val alreadySubscribed = androidPurchases.any { IapkitConfig.subscriptionProductId(it) == product.id && it.purchaseState == PurchaseState.Purchased }
-                            if (alreadySubscribed) {
-                                iapStore.postStatusMessage(
-                                    message = "Already subscribed to ${product.id}",
-                                    status = PurchaseResultStatus.Info,
-                                    productId = product.id
-                                )
-                                return@ProductCard
-                            }
-
-                            // Check if subscribed to other premium product (for upgrade/downgrade)
-                            // Note: In Horizon, purchasing Tier 1 (premium) automatically upgrades to Tier 2 (premium_year)
-                            val otherPremiumSubscription = androidPurchases.find { purchase ->
-                                purchase.purchaseState == PurchaseState.Purchased &&
-                                IapkitConfig.subscriptionProductId(purchase) in listOf(IapConstants.PREMIUM_PRODUCT_ID, IapConstants.PREMIUM_YEARLY_PRODUCT_ID_PLAY) &&
-                                IapkitConfig.subscriptionProductId(purchase) != product.id
-                            }
-
-                            scope.launch {
-                                val props = if (product.type == ProductType.Subs) {
-                                    // Determine if this is an upgrade or downgrade
-                                    val purchaseToken = otherPremiumSubscription?.purchaseToken
-                                    val replacementParams = if (purchaseToken != null) {
-                                        println("SubscriptionFlow: Changing subscription from ${otherPremiumSubscription.productId} to ${product.id}")
-                                        SubscriptionProductReplacementParamsAndroid(
-                                            oldProductId = otherPremiumSubscription.productId,
-                                            replacementMode = SubscriptionReplacementModeAndroid.ChargeFullPrice
-                                        )
-                                    } else {
-                                        println("SubscriptionFlow: New subscription: ${product.id}")
-                                        null
-                                    }
-
-                                    // Platform-specific offer selection
-                                    val subscriptionOffers = if (isHorizon && product.id == "dev.hyo.martie.premium") {
-                                        // HORIZON ONLY: Premium product has multiple offers (MONTHLY and ANNUAL)
-                                        // We default to MONTHLY offer for initial purchase
-                                        val monthlyOffer = product.subscriptionOffers.orEmpty().find { offer ->
-                                            offer.pricingPhasesAndroid?.pricingPhaseList?.any { phase ->
-                                                phase.billingPeriod == "P1M"
-                                            } == true
-                                        }
-                                        if (monthlyOffer != null) {
-                                            println("SubscriptionFlow: Using MONTHLY offer")
-                                            listOf(AndroidSubscriptionOfferInput(
-                                                offerToken = monthlyOffer.offerTokenAndroid
-                                                    ?: return@launch,
-                                                sku = product.id
-                                            ))
-                                        } else {
-                                            println("SubscriptionFlow: No MONTHLY offer found, using default")
-                                            null
-                                        }
-                                    } else {
-                                        // PLAY STORE: Uses base plan IDs, no special offer selection needed
-                                        null
-                                    }
-
-                                    RequestPurchaseProps(
-                                        request = RequestPurchaseProps.Request.Subscription(
-                                            RequestSubscriptionPropsByPlatforms(
-                                                google = RequestSubscriptionAndroidProps(
-                                                    isOfferPersonalized = null,
-                                                    obfuscatedAccountId = null,
-                                                    obfuscatedProfileId = null,
-                                                    purchaseToken = purchaseToken,
-                                                    subscriptionProductReplacementParams = replacementParams,
-                                                    skus = listOf(product.id),
-                                                    subscriptionOffers = subscriptionOffers
-                                                )
-                                            )
-                                        ),
-                                        type = ProductQueryType.Subs
-                                    )
-                                } else {
-                                    RequestPurchaseProps(
-                                        request = RequestPurchaseProps.Request.Purchase(
-                                            RequestPurchasePropsByPlatforms(
-                                                google = RequestPurchaseAndroidProps(
-                                                    isOfferPersonalized = null,
-                                                    obfuscatedAccountId = null,
-                                                    obfuscatedProfileId = null,
-                                                    skus = listOf(product.id)
-                                                )
-                                            )
-                                        ),
-                                        type = ProductQueryType.InApp
-                                    )
-                                }
-
-                                val result = iapStore.requestPurchase(props)
-                                val purchases = when (result) {
-                                    is dev.hyo.openiap.RequestPurchaseResultPurchases -> result.value.orEmpty()
-                                    is dev.hyo.openiap.RequestPurchaseResultPurchase -> result.value?.let { listOf(it) }.orEmpty()
-                                    else -> emptyList()
-                                }
-                                // If this is a new subscription to dev.hyo.martie.premium, save the offer
-                                if (purchases.isNotEmpty() && product.id == PREMIUM_SUBSCRIPTION_PRODUCT_ID) {
-                                    // Default to monthly offer for new purchases
-                                    // In a production app, you'd want to let the user select the offer
-                                    val defaultOffer = IapConstants.PREMIUM_MONTHLY_BASE_PLAN
-                                    prefs.savePremiumOffer(PREMIUM_SUBSCRIPTION_PRODUCT_ID, defaultOffer)
-                                    println("SubscriptionFlow: New subscription purchase completed, saved offer: $defaultOffer")
-                                }
-                            }
+                            scope.launch { subscribe(product) }
                         },
                         onClick = {
                             selectedProduct = product
@@ -1308,40 +1293,7 @@ fun SubscriptionFlowScreen(
             product = product,
             onDismiss = { selectedProduct = null },
             onPurchase = {
-                uiScope.launch {
-                    val props = if (product.type == ProductType.Subs) {
-                        RequestPurchaseProps(
-                            request = RequestPurchaseProps.Request.Subscription(
-                                RequestSubscriptionPropsByPlatforms(
-                                    google = RequestSubscriptionAndroidProps(
-                                        isOfferPersonalized = null,
-                                        obfuscatedAccountId = null,
-                                        obfuscatedProfileId = null,
-                                        purchaseToken = null,
-                                        skus = listOf(product.id),
-                                        subscriptionOffers = null
-                                    )
-                                )
-                            ),
-                            type = ProductQueryType.Subs
-                        )
-                    } else {
-                        RequestPurchaseProps(
-                            request = RequestPurchaseProps.Request.Purchase(
-                                RequestPurchasePropsByPlatforms(
-                                    google = RequestPurchaseAndroidProps(
-                                        isOfferPersonalized = null,
-                                        obfuscatedAccountId = null,
-                                        obfuscatedProfileId = null,
-                                        skus = listOf(product.id)
-                                    )
-                                )
-                            ),
-                            type = ProductQueryType.InApp
-                        )
-                    }
-                    iapStore.requestPurchase(props)
-                }
+                uiScope.launch { subscribe(product) }
             },
             isPurchasing = status.isPurchasing(product.id)
         )

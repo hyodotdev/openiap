@@ -284,6 +284,49 @@ void main() {
     }
   });
 
+  testWidgets('sends the plan Play owns even when the screen has not loaded it',
+      (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    active = [];
+    try {
+      await tester.pumpWidget(screen('android'));
+      await tester.pumpAndSettle();
+      ownership = [
+        PurchaseAndroid(
+          id: 'current',
+          productId: 'dev.hyo.martie.premium_year',
+          purchaseToken: 'current-token',
+          purchaseState: PurchaseState.Purchased,
+          isAcknowledgedAndroid: true,
+          transactionDate: 1,
+          quantity: 1,
+          isAutoRenewing: true,
+          store: IapStore.Google,
+          storeId: 'play',
+        ).toJson(),
+      ];
+
+      await tester.ensureVisible(find.text('Subscribe'));
+      await tester.tap(find.text('Subscribe'));
+      await tester.pumpAndSettle();
+
+      final request =
+          log.singleWhere((call) => call.method == 'requestPurchase');
+      final arguments = request.arguments as Map<dynamic, dynamic>;
+      expect(arguments['purchaseToken'], 'current-token');
+      expect(
+        arguments['subscriptionProductReplacementParams'],
+        {
+          'oldProductId': 'dev.hyo.martie.premium_year',
+          'replacementMode': 'with-time-proration',
+        },
+      );
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+      await closeScreen(tester);
+    }
+  });
+
   for (final store in [IapStore.Google, IapStore.Amazon]) {
     testWidgets('replaces the current plan in place only on Play ($store)',
         (tester) async {

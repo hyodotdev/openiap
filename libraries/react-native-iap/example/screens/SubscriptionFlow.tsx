@@ -13,6 +13,7 @@ import {
 import Clipboard from '@react-native-clipboard/clipboard';
 import {
   requestPurchase,
+  getAvailablePurchases,
   useIAP,
   deepLinkToSubscriptions,
   type ActiveSubscription,
@@ -55,6 +56,20 @@ function subscriptionProductId(purchase: Purchase): string | undefined {
   return productId && SUBSCRIPTION_PRODUCT_IDS.includes(productId)
     ? productId
     : undefined;
+}
+
+// Without the current plan's token, Play sells a second subscription, so this
+// asks the store instead of trusting a list that may not have loaded.
+async function currentPlayPlan(): Promise<Purchase | undefined> {
+  if (Platform.OS !== 'android') return undefined;
+  const purchases = await getAvailablePurchases();
+  return purchases.find(
+    (purchase) =>
+      purchase.store === 'google' &&
+      purchase.purchaseState === 'purchased' &&
+      Boolean(purchase.purchaseToken) &&
+      Boolean(subscriptionProductId(purchase)),
+  );
 }
 
 function stringifyForDisplay(value: unknown): string {
@@ -1738,15 +1753,28 @@ function SubscriptionFlowContainer() {
       setProcessingProductId(itemId);
       setPurchaseResult('Processing subscription...');
 
-      requestPurchase({
-        request: {
-          apple: {sku: itemId},
-          // Without subscriptionOffers the store picks the default offer;
-          // Amazon subscriptions have none.
-          google: {skus: [itemId]},
-        },
-        type: 'subs',
-      }).catch(showPurchaseError);
+      currentPlayPlan()
+        .then((playPlan) =>
+          requestPurchase({
+            request: {
+              apple: {sku: itemId},
+              // Without subscriptionOffers the store picks the default offer;
+              // Amazon subscriptions have none.
+              google: {
+                skus: [itemId],
+                ...(playPlan && {
+                  purchaseToken: playPlan.purchaseToken,
+                  subscriptionProductReplacementParams: {
+                    oldProductId: playPlan.productId,
+                    replacementMode: 'without-proration',
+                  },
+                }),
+              },
+            },
+            type: 'subs',
+          }),
+        )
+        .catch(showPurchaseError);
     },
     [showPurchaseError],
   );

@@ -499,7 +499,7 @@ public partial class SubscriptionFlowPage : ContentPage
                         SubscriptionProductReplacementParams = playPlan is null ? null : new SubscriptionProductReplacementParamsAndroid
                         {
                             OldProductId = playPlan.ProductId,
-                            ReplacementMode = GetUpgradeInfo(sub.Id).IsDowngrade
+                            ReplacementMode = GetSubscriptionTier(playPlan.ProductId) > GetSubscriptionTier(sub.Id)
                                 ? SubscriptionReplacementModeAndroid.Deferred
                                 : SubscriptionReplacementModeAndroid.WithTimeProration,
                         },
@@ -521,14 +521,16 @@ public partial class SubscriptionFlowPage : ContentPage
     }
 
     // The Play purchase a plan change replaces. Amazon rejects replacement params, and iOS changes plans within the group.
+    // Asks the store instead of trusting a list that may not have loaded.
     private async Task<Purchase?> CurrentPlayPlanAsync(ProductSubscription target)
     {
-        var current = GetCurrentSubscription();
-        if (!IsAndroidPlatform || current is null || current.ProductId == target.Id) return null;
+        if (!IsAndroidPlatform) return null;
         var purchases = await OpenIapClient.Query.GetAvailablePurchasesAsync();
         return purchases.FirstOrDefault(purchase =>
             purchase.Store == IapStore.Google &&
-            purchase.ProductId == current.ProductId &&
+            purchase.PurchaseState == PurchaseState.Purchased &&
+            purchase.ProductId != target.Id &&
+            Constants.SubscriptionProductIds.Contains(purchase.ProductId) &&
             !string.IsNullOrEmpty(purchase.PurchaseToken));
     }
 

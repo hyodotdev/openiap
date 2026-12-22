@@ -43,7 +43,7 @@ class _SubscriptionFlowScreenState extends State<SubscriptionFlowScreen> {
   late final StreamSubscription<PurchaseError> _purchaseErrorSubscription;
 
   // Google Play replaces the current plan with this mode on an upgrade.
-  SubscriptionReplacementModeAndroid? _replacementMode =
+  SubscriptionReplacementModeAndroid _replacementMode =
       SubscriptionReplacementModeAndroid.WithTimeProration;
   final Map<String, SubscriptionReplacementModeAndroid> _replacementModes = {
     'Immediate with Time Proration':
@@ -284,10 +284,23 @@ class _SubscriptionFlowScreenState extends State<SubscriptionFlowScreen> {
     }
   }
 
-  Future<void> _purchaseSubscription(
-    ProductCommon item, {
-    bool isUpgrade = false,
-  }) async {
+  // Without the current plan's token, Play sells a second subscription, so this
+  // asks the store instead of trusting a list that may not have loaded.
+  Future<Purchase?> _currentPlayPlan() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return null;
+    final purchases = await _iap.getAvailablePurchases();
+    return purchases
+        .where(
+          (purchase) =>
+              purchase.store == IapStore.Google &&
+              purchase.purchaseState == PurchaseState.Purchased &&
+              purchase.purchaseToken?.isNotEmpty == true &&
+              subscriptionIds.contains(purchase.productId),
+        )
+        .firstOrNull;
+  }
+
+  Future<void> _purchaseSubscription(ProductCommon item) async {
     if (_isProcessing) {
       debugPrint('⚠️ Already processing a purchase, ignoring');
       return;
@@ -299,23 +312,19 @@ class _SubscriptionFlowScreenState extends State<SubscriptionFlowScreen> {
     });
 
     try {
-      final current = _currentActiveSubscription;
-      final mode = _replacementMode;
-      // iOS upgrades within the subscription group on its own.
-      final replacing =
-          isUpgrade && _currentPlanOnPlay && current != null && mode != null;
+      final current = await _currentPlayPlan();
       await _iap.requestPurchase(
         RequestPurchaseProps.subs((
           apple: RequestSubscriptionIosProps(sku: item.id),
           google: RequestSubscriptionAndroidProps(
             skus: [item.id],
-            purchaseToken: replacing ? current.purchaseToken : null,
-            subscriptionProductReplacementParams: replacing
-                ? SubscriptionProductReplacementParamsAndroid(
+            purchaseToken: current?.purchaseToken,
+            subscriptionProductReplacementParams: current == null
+                ? null
+                : SubscriptionProductReplacementParamsAndroid(
                     oldProductId: current.productId,
-                    replacementMode: mode,
-                  )
-                : null,
+                    replacementMode: _replacementMode,
+                  ),
           ),
         )),
       );
@@ -836,11 +845,8 @@ class _SubscriptionFlowScreenState extends State<SubscriptionFlowScreen> {
                             style: const TextStyle(fontSize: 10),
                           ),
                           selected: isSelected,
-                          onSelected: (selected) {
-                            setState(() {
-                              _replacementMode = selected ? entry.value : null;
-                            });
-                          },
+                          onSelected: (_) =>
+                              setState(() => _replacementMode = entry.value),
                         ),
                       );
                     }).toList(),
@@ -856,10 +862,7 @@ class _SubscriptionFlowScreenState extends State<SubscriptionFlowScreen> {
                     child: ElevatedButton(
                       onPressed: _isProcessing || isCurrentSubscription
                           ? null
-                          : () => _purchaseSubscription(
-                                subscription,
-                                isUpgrade: _hasActiveSubscription,
-                              ),
+                          : () => _purchaseSubscription(subscription),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _hasActiveSubscription
                             ? Colors.orange.shade600

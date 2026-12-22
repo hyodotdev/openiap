@@ -25,6 +25,7 @@ jest.mock(
 );
 
 const requestPurchaseMock = RNIap.requestPurchase as jest.Mock;
+const getAvailablePurchasesMock = RNIap.getAvailablePurchases as jest.Mock;
 const deepLinkToSubscriptionsMock = RNIap.deepLinkToSubscriptions as jest.Mock;
 
 // The extra token-like field exercises the console redaction.
@@ -334,6 +335,47 @@ describe('SubscriptionFlow Screen', () => {
       'Subscription Failed',
       'Store unavailable',
     );
+  });
+
+  it('sends the plan Play owns even when the screen has not loaded it', async () => {
+    Platform.OS = 'android';
+    const {getByText} = await render(<SubscriptionFlow />);
+    getAvailablePurchasesMock.mockResolvedValueOnce([
+      {
+        ...premium,
+        productId: 'dev.hyo.martie.premium_year',
+        store: 'google',
+        storeId: 'google',
+      },
+    ]);
+    await fireEvent.press(getByText('Subscribe'));
+
+    await waitFor(() =>
+      expect(requestPurchaseMock).toHaveBeenCalledWith({
+        request: {
+          apple: {sku: premium.productId},
+          google: {
+            skus: [premium.productId],
+            purchaseToken: 'token',
+            subscriptionProductReplacementParams: {
+              oldProductId: 'dev.hyo.martie.premium_year',
+              replacementMode: 'without-proration',
+            },
+          },
+        },
+        type: 'subs',
+      }),
+    );
+  });
+
+  it('sells nothing when the current plan cannot be read', async () => {
+    Platform.OS = 'android';
+    const {getByText} = await render(<SubscriptionFlow />);
+    getAvailablePurchasesMock.mockRejectedValueOnce(new Error('offline'));
+    await fireEvent.press(getByText('Subscribe'));
+
+    expect(await waitFor(() => getByText(/offline/))).toBeTruthy();
+    expect(requestPurchaseMock).not.toHaveBeenCalled();
   });
 
   it('handles upgrade/downgrade plan change for premium subscription (Android only)', async () => {

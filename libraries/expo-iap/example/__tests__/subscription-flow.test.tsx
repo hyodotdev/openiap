@@ -108,6 +108,7 @@ jest.mock('../../src', () => ({
   })),
   // The module loads at import, before these mocks are initialized.
   requestPurchase: (...args: unknown[]) => mockRequestPurchase(...args),
+  getAvailablePurchases: () => mockGetAvailablePurchases(),
   useIAP: (options?: UseIAPOptions) => {
     mockOptions = options;
     return mockUseIAP();
@@ -455,6 +456,54 @@ describe('SubscriptionFlow Component', () => {
       }
     },
   );
+
+  describe('on Android', () => {
+    const previousOS = Platform.OS;
+    beforeEach(() => {
+      Platform.OS = 'android';
+    });
+    afterEach(() => {
+      Platform.OS = previousOS;
+    });
+
+    it('sends the plan the store owns even when the screen has not loaded it', async () => {
+      const {getByText} = await renderConnectedSubscriptionFlow();
+      mockGetAvailablePurchases.mockResolvedValue([
+        {
+          productId: 'dev.hyo.martie.premium_year',
+          purchaseState: 'purchased',
+          purchaseToken: 'current-token',
+          store: 'google',
+        },
+      ]);
+      await fireEvent.press(getByText('Subscribe'));
+
+      await waitFor(() =>
+        expect(mockRequestPurchase).toHaveBeenCalledWith(
+          expect.objectContaining({
+            request: expect.objectContaining({
+              google: expect.objectContaining({
+                purchaseToken: 'current-token',
+                subscriptionProductReplacementParams: {
+                  oldProductId: 'dev.hyo.martie.premium_year',
+                  replacementMode: 'without-proration',
+                },
+              }),
+            }),
+          }),
+        ),
+      );
+    });
+
+    it('sells nothing when the current plan cannot be read', async () => {
+      const {getByText} = await renderConnectedSubscriptionFlow();
+      mockGetAvailablePurchases.mockRejectedValue(new Error('offline'));
+      await fireEvent.press(getByText('Subscribe'));
+
+      expect(await waitFor(() => getByText(/offline/))).toBeTruthy();
+      expect(mockRequestPurchase).not.toHaveBeenCalled();
+    });
+  });
 
   it('should display active subscriptions when available', async () => {
     const activeSubscription = {

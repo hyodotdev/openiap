@@ -20,6 +20,7 @@ import * as Clipboard from 'expo-clipboard';
 import {useActionSheet} from '@expo/react-native-action-sheet';
 import {
   requestPurchase,
+  getAvailablePurchases,
   useIAP,
   showManageSubscriptionsIOS,
   deepLinkToSubscriptions,
@@ -79,6 +80,20 @@ function subscriptionProductId(purchase: Purchase): string | undefined {
   return productId && SUBSCRIPTION_PRODUCT_IDS.includes(productId)
     ? productId
     : undefined;
+}
+
+// Without the current plan's token, Play sells a second subscription, so this
+// asks the store instead of trusting a list that may not have loaded.
+async function currentPlayPlan(): Promise<Purchase | undefined> {
+  if (Platform.OS !== 'android') return undefined;
+  const purchases = await getAvailablePurchases();
+  return purchases.find(
+    (purchase) =>
+      purchase.store === 'google' &&
+      purchase.purchaseState === 'purchased' &&
+      Boolean(purchase.purchaseToken) &&
+      Boolean(subscriptionProductId(purchase)),
+  );
 }
 
 function stringifyForDisplay(value: unknown): string {
@@ -1634,48 +1649,43 @@ function SubscriptionFlowContainer() {
             )
           : [];
 
-      // Without the current plan's token, Play sells a second subscription.
-      const playPlan = availablePurchases.find(
-        (purchase) =>
-          purchase.store === 'google' &&
-          purchase.purchaseState === 'purchased' &&
-          Boolean(purchase.purchaseToken) &&
-          Boolean(subscriptionProductId(purchase)),
-      );
-
       const purchaseWithOffer = (offerToken?: string | null): void => {
         beginPurchase(itemId);
         const request = startStore(itemId);
-        requestPurchase({
-          request: {
-            // Apple subscription request
-            apple: {
-              sku: itemId,
-            },
-            // Google subscription request (requires subscriptionOffers)
-            google: {
-              skus: [itemId],
-              subscriptionOffers: offerToken
-                ? [{sku: itemId, offerToken}]
-                : undefined,
-              ...(playPlan && {
-                purchaseToken: playPlan.purchaseToken,
-                subscriptionProductReplacementParams: {
-                  oldProductId: playPlan.productId,
-                  // Play only allows a full-price change into a prepaid plan.
-                  replacementMode: isPrepaidOffer(
-                    androidOffers.find(
-                      (offer) => offer.offerTokenAndroid === offerToken,
-                    ),
-                  )
-                    ? 'charge-full-price'
-                    : 'without-proration',
+        currentPlayPlan()
+          .then((playPlan) =>
+            requestPurchase({
+              request: {
+                // Apple subscription request
+                apple: {
+                  sku: itemId,
                 },
-              }),
-            },
-          },
-          type: 'subs',
-        }).catch((error: PurchaseError) => reportStoreError(error, request));
+                // Google subscription request (requires subscriptionOffers)
+                google: {
+                  skus: [itemId],
+                  subscriptionOffers: offerToken
+                    ? [{sku: itemId, offerToken}]
+                    : undefined,
+                  ...(playPlan && {
+                    purchaseToken: playPlan.purchaseToken,
+                    subscriptionProductReplacementParams: {
+                      oldProductId: playPlan.productId,
+                      // Play only allows a full-price change into a prepaid plan.
+                      replacementMode: isPrepaidOffer(
+                        androidOffers.find(
+                          (offer) => offer.offerTokenAndroid === offerToken,
+                        ),
+                      )
+                        ? 'charge-full-price'
+                        : 'without-proration',
+                    },
+                  }),
+                },
+              },
+              type: 'subs',
+            }),
+          )
+          .catch((error: PurchaseError) => reportStoreError(error, request));
       };
 
       if (androidOffers.length > 1) {
@@ -1720,7 +1730,6 @@ function SubscriptionFlowContainer() {
     },
     [
       activeSubscriptions,
-      availablePurchases,
       showActionSheetWithOptions,
       subscriptions,
       beginPurchase,
