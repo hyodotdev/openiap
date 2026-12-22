@@ -1106,9 +1106,9 @@ public enum SubscriptionReplacementModeAndroid: String, Codable, CaseIterable {
     case chargeProratedPrice = "charge-prorated-price"
     /// Replacement takes effect immediately, and the user is charged full price immediately.
     case chargeFullPrice = "charge-full-price"
-    /// Replacement takes effect when the old plan expires.
+    /// Replacement takes effect immediately, and the new price is charged at the next renewal.
     case withoutProration = "without-proration"
-    /// Replacement takes effect when the old plan expires, and the user is not charged.
+    /// Replacement takes effect when the old plan expires, and the new price is charged then.
     case deferred = "deferred"
     /// Keep the existing payment schedule unchanged for the item (8.1.0+)
     case keepExisting = "keep-existing"

@@ -1589,11 +1589,11 @@ public enum class SubscriptionReplacementModeAndroid(val rawValue: String) {
      */
     ChargeFullPrice("charge-full-price"),
     /**
-     * Replacement takes effect when the old plan expires.
+     * Replacement takes effect immediately, and the new price is charged at the next renewal.
      */
     WithoutProration("without-proration"),
     /**
-     * Replacement takes effect when the old plan expires, and the user is not charged.
+     * Replacement takes effect when the old plan expires, and the new price is charged then.
      */
     Deferred("deferred"),
     /**

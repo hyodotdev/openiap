@@ -2637,9 +2637,9 @@ public enum SubscriptionReplacementModeAndroid
     ChargeProratedPrice,
     /// <summary>Replacement takes effect immediately, and the user is charged full price immediately.</summary>
     ChargeFullPrice,
-    /// <summary>Replacement takes effect when the old plan expires.</summary>
+    /// <summary>Replacement takes effect immediately, and the new price is charged at the next renewal.</summary>
     WithoutProration,
-    /// <summary>Replacement takes effect when the old plan expires, and the user is not charged.</summary>
+    /// <summary>Replacement takes effect when the old plan expires, and the new price is charged then.</summary>
     Deferred,
     /// <summary>Keep the existing payment schedule unchanged for the item (8.1.0+)</summary>
     KeepExisting
