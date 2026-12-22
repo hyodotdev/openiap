@@ -36,6 +36,11 @@ import io.github.hyochan.kmpiap.openiap.ActiveSubscription
 import io.github.hyochan.kmpiap.openiap.SubscriptionOffer
 import io.github.hyochan.kmpiap.openiap.ProductSubscriptionAndroid
 import io.github.hyochan.kmpiap.openiap.ProductSubscriptionIOS
+import io.github.hyochan.kmpiap.openiap.IapStore
+import io.github.hyochan.kmpiap.openiap.Purchase
+import io.github.hyochan.kmpiap.openiap.PurchaseState
+import io.github.hyochan.kmpiap.openiap.SubscriptionProductReplacementParamsAndroid
+import io.github.hyochan.kmpiap.openiap.SubscriptionReplacementModeAndroid
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.filter
 import kotlin.time.Instant
@@ -59,6 +64,15 @@ private suspend fun loadActiveSubscriptions(): List<ActiveSubscription> =
         subscriptionProductId(subscription.productId, subscription.currentPlanId)?.let {
             subscription.copy(productId = it)
         }
+    }
+
+/** Without the current plan's token, Google Play sells a second subscription. */
+private suspend fun currentPlayPlan(): Purchase? =
+    kmpIapInstance.getAvailablePurchases().firstOrNull {
+        it.store == IapStore.Google &&
+            it.purchaseState == PurchaseState.Purchased &&
+            it.productId in SubscriptionQueryIds &&
+            !it.purchaseToken.isNullOrEmpty()
     }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -660,12 +674,22 @@ fun SubscriptionFlowScreen(navController: NavController) {
                                     isProcessing = true
                                     purchaseResult = null
                                     try {
+                                        val playPlan = currentPlayPlan()
                                         kmpIapInstance.requestPurchase(
                                             RequestPurchaseProps(
                                                 request = RequestPurchaseProps.Request.Subscription(
                                                     RequestSubscriptionPropsByPlatforms(
                                                         apple = RequestSubscriptionIosProps(sku = subscription.id, quantity = 1),
-                                                        google = RequestSubscriptionAndroidProps(skus = listOf(subscription.id)),
+                                                        google = RequestSubscriptionAndroidProps(
+                                                            skus = listOf(subscription.id),
+                                                            purchaseToken = playPlan?.purchaseToken,
+                                                            subscriptionProductReplacementParams = playPlan?.let {
+                                                                SubscriptionProductReplacementParamsAndroid(
+                                                                    oldProductId = it.productId,
+                                                                    replacementMode = SubscriptionReplacementModeAndroid.WithoutProration,
+                                                                )
+                                                            },
+                                                        ),
                                                     )
                                                 ),
                                                 type = ProductQueryType.Subs,

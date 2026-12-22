@@ -6,7 +6,6 @@
 When "IAP" (In-App Purchase) appears in names, it should follow these rules:
 - **As suffix**: Use all caps - `KmpIAP`, `SomeClassIAP`
 - **As prefix or middle**: Use Pascal case - `IapPlatform`, `IapHelper`, `IapEventManager`
-- **NOT**: `IapPlatform` (incorrect), should be `IapPlatform`
 
 ### Examples
 ✅ Correct:
@@ -16,7 +15,7 @@ When "IAP" (In-App Purchase) appears in names, it should follow these rules:
 - `IapEventManager` - IAP as prefix
 
 ❌ Incorrect:
-- `IapPlatform` - Should be `IapPlatform`
+- `IAPPlatform` - Should be `IapPlatform`
 - `KmpIap` - Should be `KmpIAP`
 
 ## API Design Patterns
@@ -62,11 +61,11 @@ val products = kmpIapInstance.fetchProducts(...)
 ## Error Handling
 
 ### Error Code Naming
-Error codes use snake_case with E_ prefix:
+Use the generated `ErrorCode` enum; its entries are PascalCase:
 ```kotlin
-ErrorCode.E_USER_CANCELLED
-ErrorCode.E_NETWORK_ERROR
-ErrorCode.E_ITEM_UNAVAILABLE
+ErrorCode.UserCancelled
+ErrorCode.NetworkError
+ErrorCode.ItemUnavailable
 ```
 
 ### Error Messages
@@ -161,12 +160,11 @@ if (BuildConfig.DEBUG) {
 
 ### Package Organization
 ```
-io.github.hyochan.kmpiap/
-├── types/          # Data classes and types
-├── utils/          # Utility functions and error codes
-├── android/        # Android-specific implementation
-├── ios/            # iOS-specific implementation
-└── common/         # Common interfaces and logic
+library/src/<source set>/kotlin/io/github/hyochan/kmpiap/
+├── openiap/        # Generated OpenIAP types (commonMain)
+├── dsl/            # Purchase request builders (commonMain)
+├── utils/          # Error mapping (commonMain)
+└── *.kt            # Public API in commonMain; store code in androidMain and iosMain
 ```
 
 ### File Naming
