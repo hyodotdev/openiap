@@ -135,20 +135,21 @@ unattended. Per example it builds against this checkout, installs, and runs the
 scenarios `consumable`, `non-consumable`, `subscription`, `restore` and
 `cancel-subscription` (`upgrade` is opt-in: its yearly sandbox plan takes an
 hour to expire). Maestro drives the app with `scripts/e2e/ios/flows/<cell>/`,
-maestro-runner's cached WebDriverAgent completes Apple's sheets, and a
-purchase passes only on a matching `verify_request` with `isValid: true` in the
-local IAPKit server's log; the runner starts that server itself (dev deployment
-only). `apple`'s restore does not verify, so its screen decides that scenario.
-The runner waits for each cancelled sandbox subscription to expire before the
-next one, and ends with no active subscription and every tracked file put back;
-only `--clear-sandbox-history` (an App Store Connect API key) makes a bought
-Certified Badge purchasable again. Without `--enter-sandbox-password` every
-purchase stops at the password prompt and closes the sheet (`PASS (stopped at
-password)`), and the scenarios that need a completed subscription are skipped;
-agents run it that way. Narrow a run with `--cells apple,rn,...` (also `expo`,
-`expo-onside`, `flutter`, `kmp`, `maui`, `godot`), `--scenarios ...`, and
-`--skip-build` to reinstall the last build. The sections below are for driving
-a cell by hand.
+maestro-runner's cached WebDriverAgent completes Apple's sheets, and a purchase
+passes only on a matching `verify_request` with `isValid: true` in the local
+IAPKit server's log; the runner starts that server itself (dev deployment only).
+`apple`'s restore does not verify, so its screen decides that scenario. The
+runner waits for each cancelled sandbox subscription to expire before the next
+one, and ends with no active subscription and every tracked file put back. It
+cannot tell an older Premium sandbox plan from its own and may cancel it, so
+start with none active. Only `--clear-sandbox-history` (an App Store Connect API
+key) makes a bought Certified Badge purchasable again. Without
+`--enter-sandbox-password` every purchase stops at the password prompt and
+closes the sheet (`PASS (stopped at password)`), and the scenarios that need a
+completed subscription are skipped; agents run it that way. Narrow a run with
+`--cells apple,rn,...` (also `expo`, `expo-onside`, `flutter`, `kmp`, `maui`,
+`godot`), `--scenarios ...`, and `--skip-build` to reinstall the last build. The
+sections below are for driving a cell by hand.
 
 Both runners replace the installed `dev.hyo.martie` app, which erases its local
 data, so use a test device. Ctrl-C ends the current step without confirming
@@ -169,7 +170,8 @@ device's `tcp:3100` to a local IAPKit server on host port 3101, and drives
 sheets; a password, PIN or verification prompt makes the cell `BLOCKED`. A
 purchase passes only on a `verify_request` with `isValid: true`. Afterwards it
 cancels subscriptions and waits for expiry, consumes or re-buys Certified to
-match the pre-run ownership, deletes only the App Tester rows the run created,
+match the pre-run ownership, deletes only the App Tester rows the run created
+(a Certified row from before the run makes `non-consumable` a `SKIP`),
 reinstalls the previously installed APK and removes its reverse rule. Horizon
 is build-only. Martie's Play `premium` monthly plan is prepaid, so
 `cancel-subscription` needs `upgrade` in the same run. Narrow with `--cells`,

@@ -271,7 +271,7 @@ async function amazonOwnership() {
 const ownership = () =>
   store === "amazon" ? amazonOwnership() : playOwnership();
 
-/** Makes Certified purchasable again: Play consumes it through the probe, App Tester deletes its rows. */
+/** Makes Certified purchasable again: Play consumes it through the probe, App Tester deletes this run's rows. */
 async function releaseCertified(cellCtx) {
   if (store === "amazon") {
     const rows = (await appTester.transactions()).filter(
@@ -557,6 +557,13 @@ async function runScenario(cellCtx, scenario) {
       };
     }
     case "non-consumable": {
+      // App Tester cannot recreate a deleted row, so one from before the run stays.
+      if (store === "amazon" && state.before.certified)
+        return {
+          result: "SKIP",
+          detail:
+            "App Tester already held a Certified row before the run; delete it there to test this purchase",
+        };
       let note = "";
       if (state.certifiedOwned) {
         note = `${await releaseCertified(cellCtx)}; `;
