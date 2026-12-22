@@ -23,6 +23,35 @@ const CHANGE_GROUPS = [
 
 const RELEASES: ReleaseEntry[] = [
   {
+    id: "week-2026-12-21",
+    weekStart: "2026-12-21",
+    date: "2026-12-22",
+    tagline:
+      "A refund for an earlier period no longer ends a renewed subscription, a product sync keeps unsent edits, and dashboard list and form fixes.",
+    items: [
+      {
+        kind: "fix",
+        topic: "Entitlements",
+        text: "A refund for a period the subscription has already renewed past keeps the current period active. The subscription.refunded webhook still arrives; it carries no subscription snapshot in that case, because the subscription is not refunded.",
+      },
+      {
+        kind: "fix",
+        topic: "Products",
+        text: "A sync that pulls from the store no longer overwrites a dashboard edit that has not been pushed yet. Editing a subscription keeps its stored billing period, and a price that is not a dollar amount is refused instead of being dropped.",
+      },
+      {
+        kind: "fix",
+        topic: "Dashboard",
+        text: "The purchases list applies its store, state and validity filters together and sorts only by the columns the current filters support. The subscriptions list stays on screen while a filter loads, and clearing a stored App Store Connect Key ID is refused instead of appearing to save.",
+      },
+      {
+        kind: "fix",
+        topic: "MCP server",
+        text: "iapkit_setup warns when the server's own address is a loopback URL, which a store cannot reach with webhooks.",
+      },
+    ],
+  },
+  {
     id: "week-2026-12-14",
     weekStart: "2026-12-14",
     date: "2026-12-15",
