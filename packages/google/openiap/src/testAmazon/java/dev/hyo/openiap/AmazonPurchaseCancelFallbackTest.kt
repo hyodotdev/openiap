@@ -15,6 +15,7 @@ import java.util.Date
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -102,12 +103,34 @@ class AmazonPurchaseCancelFallbackTest {
     }
 
     @Test
+    fun `the cancel fallback leaves a purchase that already ended as it was`() {
+        val module = OpenIapModule(ApplicationProvider.getApplicationContext())
+        val updates = CopyOnWriteArrayList<Purchase>()
+        module.addPurchaseUpdateListener(OpenIapPurchaseUpdateListener { updates += it })
+        val skus = privateMap<String>(module, "unansweredPurchaseSkus")
+
+        trackPurchase(module).complete(successfulResponse())
+        Robolectric.buildActivity(Activity::class.java).setup()
+        ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS)
+        assertTrue("an answered purchase is not marked unanswered", skus.isEmpty())
+
+        // What a timed-out or cancelled caller leaves when the fallback runs at the same moment.
+        val pending = trackPurchase(module)
+        skus[REQUEST_ID] = SKU
+        pending.completeExceptionally(CancellationException("caller gone"))
+        Robolectric.buildActivity(Activity::class.java).setup()
+        ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS)
+        module.onPurchaseResponse(successfulResponse())
+
+        assertEquals(listOf(RECEIPT_ID), updates.map { it.purchaseToken })
+    }
+
+    @Test
     fun `a late success is delivered however many purchases ended unanswered after it`() {
         val module = OpenIapModule(ApplicationProvider.getApplicationContext())
         val updates = CopyOnWriteArrayList<Purchase>()
         module.addPurchaseUpdateListener(OpenIapPurchaseUpdateListener { updates += it })
-        @Suppress("UNCHECKED_CAST")
-        val skus = privateField(module, "unansweredPurchaseSkus").get(module) as MutableMap<String, String>
+        val skus = privateMap<String>(module, "unansweredPurchaseSkus")
         skus[REQUEST_ID] = SKU
         repeat(100) { skus["later-$it"] = SKU }
 

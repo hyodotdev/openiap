@@ -1274,13 +1274,14 @@ class OpenIapModule(
         purchaseCancelFallback?.let(mainHandler::removeCallbacks)
         val fallback = Runnable {
             val pending = purchaseRequests[requestId] ?: return@Runnable
-            purchaseSkuByRequestId[requestId]?.let { sku ->
-                requestLifecycle.runIfGenerationCurrent(generation) { unansweredPurchaseSkus[requestId] = sku }
+            val sku = purchaseSkuByRequestId[requestId]
+            // Responses complete under the same lock, so a late one finds the waiter or the SKU.
+            requestLifecycle.runIfGenerationCurrent(generation) {
+                val cancelled = pending.completeExceptionally(
+                    OpenIapError.UserCancelled("Amazon purchase failed or was cancelled")
+                )
+                if (cancelled && sku != null) unansweredPurchaseSkus[requestId] = sku
             }
-            val cancelled = pending.completeExceptionally(
-                OpenIapError.UserCancelled("Amazon purchase failed or was cancelled")
-            )
-            if (!cancelled) unansweredPurchaseSkus.remove(requestId)
         }
         purchaseCancelFallback = fallback
         mainHandler.postDelayed(fallback, AMAZON_PURCHASE_CANCEL_FALLBACK_MS)
