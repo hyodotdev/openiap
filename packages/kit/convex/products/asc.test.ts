@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { getFunctionName } from "convex/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -394,6 +396,7 @@ describe("iOS push-sync storeRef ownership", () => {
     removals: Row[];
     drafts?: Row[];
     dryRun?: boolean;
+    screenshot?: Record<string, unknown>;
   }) {
     const requests: Array<{ method: string; path: string; body: string }> = [];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -437,8 +440,9 @@ describe("iOS push-sync storeRef ownership", () => {
             return options.removals;
           case "products/sync:listDraftIosProducts":
             return options.drafts ?? [];
-          case "products/jobs:isCancelRequested":
           case "files/internal:getAppleReviewScreenshotByProjectInternal":
+            return options.screenshot ?? null;
+          case "products/jobs:isCancelRequested":
             return null;
           default:
             throw new Error(`Unexpected query: ${getFunctionName(ref)}`);
@@ -470,11 +474,136 @@ describe("iOS push-sync storeRef ownership", () => {
         .map((w) => w.args.productId),
       failures: writes.find((w) => w.name === "products/jobs:markJobSucceeded")
         ?.args.failures,
+      manualActions: writes.find(
+        (w) => w.name === "products/jobs:markJobSucceeded",
+      )?.args.manualActions,
+      pushedRows: writes
+        .filter((w) => w.name === "products/sync:markPushed")
+        .map((w) => w.args),
       plannedWrites: writes.find(
         (w) => w.name === "products/jobs:markJobSucceeded",
       )?.args.plannedWrites,
     };
   }
+
+  describe("a review step only a person can finish", () => {
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+    const screenshot = {
+      fileId: "file",
+      fileName: "shot.jpg",
+      fileType: "image/jpeg",
+      fileSize: jpeg.byteLength,
+      storageUrl: "https://files.test/shot.jpg",
+    };
+    const withScreenshot = () => ({
+      "GET https://files.test/shot.jpg": new Response(jpeg),
+      "GET /v2/inAppPurchases/iap-own/appStoreReviewScreenshot": {
+        data: {
+          id: "shot",
+          attributes: {
+            sourceFileChecksum: createHash("md5").update(jpeg).digest("hex"),
+            assetDeliveryState: { state: "COMPLETE" },
+          },
+        },
+      },
+    });
+
+    it.each([
+      {
+        name: "another submission holds the version",
+        versionState: "READY_FOR_REVIEW",
+        code: "review_submission_conflict",
+      },
+      {
+        name: "the first product needs an app version",
+        versionState: "PREPARE_FOR_SUBMISSION",
+        code: "app_version_required",
+        screenshot,
+        catalog: withScreenshot,
+      },
+      {
+        name: "App Store Connect refuses the submission",
+        versionState: "PREPARE_FOR_SUBMISSION",
+        iapState: "APPROVED",
+        code: "review_submission_conflict",
+        screenshot,
+        catalog: () => ({
+          ...withScreenshot(),
+          "POST /v1/reviewSubmissions": Response.json(
+            {
+              errors: [
+                {
+                  status: "409",
+                  detail: "A review submission is already active",
+                },
+              ],
+            },
+            { status: 409 },
+          ),
+        }),
+      },
+    ])("keeps the row for the next push when $name", async (scenario) => {
+      const iap = {
+        id: "iap-own",
+        attributes: {
+          productId: "coins",
+          inAppPurchaseType: "CONSUMABLE",
+          state: scenario.iapState,
+        },
+      };
+      const { failures, manualActions, pushedRows } = await runPushSync({
+        screenshot: scenario.screenshot,
+        catalog: {
+          "GET /v1/apps/app-1/inAppPurchasesV2?limit=200": { data: [iap] },
+          "GET /v2/inAppPurchases/iap-own": { data: iap },
+          "GET /v2/inAppPurchases/iap-own/versions?limit=200": {
+            data: [
+              { id: "version", attributes: { state: scenario.versionState } },
+            ],
+          },
+          "GET /v1/inAppPurchaseVersions/version/localizations?limit=200": {
+            data: [
+              {
+                id: "en",
+                attributes: {
+                  locale: "en-US",
+                  name: "Coins",
+                  description: "Coins",
+                },
+              },
+            ],
+          },
+          ...scenario.catalog?.(),
+        },
+        removals: [],
+        drafts: [
+          {
+            productId: "coins",
+            type: "Consumable",
+            title: "Coins",
+            state: "Draft",
+            storeRef: "iap-own",
+            updatedAt: 7,
+          },
+        ],
+      });
+
+      expect(failures).toEqual([]);
+      expect(manualActions).toEqual([
+        expect.objectContaining({ productId: "coins", code: scenario.code }),
+      ]);
+      expect(pushedRows).toEqual([
+        {
+          projectId: "project",
+          productId: "coins",
+          platform: "IOS",
+          storeRef: "iap-own",
+          pushedUpdatedAt: 7,
+          needsManualReview: true,
+        },
+      ]);
+    });
+  });
 
   it("previews only the deletions the live sync would send", async () => {
     const { requests, deletedRows, plannedWrites } = await runPushSync({

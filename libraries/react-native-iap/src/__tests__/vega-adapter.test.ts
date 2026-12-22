@@ -1687,6 +1687,35 @@ describe('Amazon Vega adapter', () => {
     consoleError.mockRestore();
   });
 
+  it('names a receipt for a parent SKU after its cached plan', async () => {
+    const service = createService();
+    service.getProductData.mockResolvedValue({
+      responseCode: 1,
+      productData: new Map([
+        [
+          'premium_monthly',
+          {
+            sku: 'premium_monthly',
+            productType: 3,
+            subscriptionParent: 'premium.parent',
+          },
+        ],
+      ]),
+    });
+    service.getPurchaseUpdates.mockResolvedValue({
+      responseCode: 1,
+      receiptList: [
+        {receiptId: 'monthly', sku: 'premium.parent', productType: 3},
+      ],
+    });
+    const module = createVegaIapModule(service);
+    await module.fetchProducts(['premium_monthly'], 'subs');
+
+    await expect(module.getAvailablePurchases()).resolves.toEqual([
+      expect.objectContaining({productId: 'premium_monthly'}),
+    ]);
+  });
+
   it('does not name an uncached Vega term after a cached plan', async () => {
     const service = createService();
     service.getProductData.mockResolvedValue({
