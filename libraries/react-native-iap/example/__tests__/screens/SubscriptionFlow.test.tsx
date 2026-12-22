@@ -368,6 +368,26 @@ describe('SubscriptionFlow Screen', () => {
     );
   });
 
+  it('does not ask Play to replace a plan with itself', async () => {
+    Platform.OS = 'android';
+    const {getByText} = await render(<SubscriptionFlow />);
+    getAvailablePurchasesMock.mockResolvedValueOnce([
+      {...premium, store: 'google', storeId: 'google'},
+    ]);
+    await fireEvent.press(getByText('Subscribe'));
+
+    await waitFor(() =>
+      expect(requestPurchaseMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          request: {
+            apple: {sku: premium.productId},
+            google: {skus: [premium.productId]},
+          },
+        }),
+      ),
+    );
+  });
+
   it('sells nothing when the current plan cannot be read', async () => {
     Platform.OS = 'android';
     const {getByText} = await render(<SubscriptionFlow />);

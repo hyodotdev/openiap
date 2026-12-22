@@ -65,7 +65,6 @@ private const val AMAZON_PURCHASE_CANCEL_FALLBACK_MS = 2_000L
 private const val AMAZON_PRODUCT_DATA_BATCH_SIZE = 100
 private const val AMAZON_PURCHASE_UPDATES_MAX_PAGES = 100
 private const val AMAZON_EARLY_RESPONSE_CACHE_MAX = 128
-private const val AMAZON_FALLBACK_CANCELLED_PURCHASES_MAX = 32
 
 internal fun withResolvedAmazonUserId(
     options: RequestVerifyPurchaseWithIapkitProps,
@@ -557,13 +556,8 @@ class OpenIapModule(
     private var pendingPurchaseRequestId: String? = null
     private var purchaseCancelFallback: Runnable? = null
     // Requested SKU of each purchase that ended before Amazon answered (cancel fallback, timeout,
-    // or a cancelled caller); a late success still reaches listeners.
-    private val unansweredPurchaseSkus: MutableMap<String, String> = Collections.synchronizedMap(
-        object : LinkedHashMap<String, String>() {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>) =
-                size > AMAZON_FALLBACK_CANCELLED_PURCHASES_MAX
-        }
-    )
+    // or a cancelled caller); a late success still reaches listeners. endConnection clears it.
+    private val unansweredPurchaseSkus: MutableMap<String, String> = ConcurrentHashMap()
     private var purchaseLifecycleCallbacks: Application.ActivityLifecycleCallbacks? = null
 
     private val productDataRequests = ConcurrentHashMap<String, CompletableDeferred<ProductDataResponse>>()

@@ -102,6 +102,21 @@ class AmazonPurchaseCancelFallbackTest {
     }
 
     @Test
+    fun `a late success is delivered however many purchases ended unanswered after it`() {
+        val module = OpenIapModule(ApplicationProvider.getApplicationContext())
+        val updates = CopyOnWriteArrayList<Purchase>()
+        module.addPurchaseUpdateListener(OpenIapPurchaseUpdateListener { updates += it })
+        @Suppress("UNCHECKED_CAST")
+        val skus = privateField(module, "unansweredPurchaseSkus").get(module) as MutableMap<String, String>
+        skus[REQUEST_ID] = SKU
+        repeat(100) { skus["later-$it"] = SKU }
+
+        module.onPurchaseResponse(successfulResponse())
+
+        assertEquals(listOf(RECEIPT_ID), updates.map { it.purchaseToken })
+    }
+
+    @Test
     fun `a late success leaves no user behind once its connection ends`() {
         assertEquals("amazon-user", cachedUserIdAfterLateSuccess(endWhileDelivering = false))
         assertEquals(null, cachedUserIdAfterLateSuccess(endWhileDelivering = true))

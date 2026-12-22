@@ -500,6 +500,25 @@ describe('SubscriptionFlow Component', () => {
       );
     });
 
+    it('does not ask Play to replace a plan with itself', async () => {
+      const {getByText} = await renderConnectedSubscriptionFlow();
+      mockGetAvailablePurchases.mockResolvedValue([
+        {
+          productId: 'dev.hyo.martie.premium',
+          purchaseState: 'purchased',
+          purchaseToken: 'current-token',
+          store: 'google',
+        },
+      ]);
+      await fireEvent.press(getByText('Subscribe'));
+
+      await waitFor(() => expect(mockRequestPurchase).toHaveBeenCalled());
+      const {google} = mockRequestPurchase.mock.calls[0][0].request;
+      expect(google.skus).toEqual(['dev.hyo.martie.premium']);
+      expect(google.purchaseToken).toBeUndefined();
+      expect(google.subscriptionProductReplacementParams).toBeUndefined();
+    });
+
     it('sells nothing when the current plan cannot be read', async () => {
       const {getByText} = await renderConnectedSubscriptionFlow();
       mockGetAvailablePurchases.mockRejectedValue(new Error('offline'));

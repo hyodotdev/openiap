@@ -285,8 +285,9 @@ class _SubscriptionFlowScreenState extends State<SubscriptionFlowScreen> {
   }
 
   // Without the current plan's token, Play sells a second subscription, so this
-  // asks the store instead of trusting a list that may not have loaded.
-  Future<Purchase?> _currentPlayPlan() async {
+  // asks the store instead of trusting a list that may not have loaded. The
+  // target itself is no replacement: Play reports it as already owned.
+  Future<Purchase?> _currentPlayPlan(String targetProductId) async {
     if (defaultTargetPlatform != TargetPlatform.android) return null;
     final purchases = await _iap.getAvailablePurchases();
     return purchases
@@ -295,6 +296,7 @@ class _SubscriptionFlowScreenState extends State<SubscriptionFlowScreen> {
               purchase.store == IapStore.Google &&
               purchase.purchaseState == PurchaseState.Purchased &&
               purchase.purchaseToken?.isNotEmpty == true &&
+              purchase.productId != targetProductId &&
               subscriptionIds.contains(purchase.productId),
         )
         .firstOrNull;
@@ -312,7 +314,7 @@ class _SubscriptionFlowScreenState extends State<SubscriptionFlowScreen> {
     });
 
     try {
-      final current = await _currentPlayPlan();
+      final current = await _currentPlayPlan(item.id);
       await _iap.requestPurchase(
         RequestPurchaseProps.subs((
           apple: RequestSubscriptionIosProps(sku: item.id),

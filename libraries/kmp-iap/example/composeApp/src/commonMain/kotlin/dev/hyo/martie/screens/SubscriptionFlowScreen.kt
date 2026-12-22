@@ -67,10 +67,11 @@ private suspend fun loadActiveSubscriptions(): List<ActiveSubscription> =
     }
 
 /** Without the current plan's token, Google Play sells a second subscription. */
-private suspend fun currentPlayPlan(): Purchase? =
+private suspend fun currentPlayPlan(targetProductId: String): Purchase? =
     kmpIapInstance.getAvailablePurchases().firstOrNull {
         it.store == IapStore.Google &&
             it.purchaseState == PurchaseState.Purchased &&
+            it.productId != targetProductId &&
             it.productId in SubscriptionQueryIds &&
             !it.purchaseToken.isNullOrEmpty()
     }
@@ -666,7 +667,7 @@ fun SubscriptionFlowScreen(navController: NavController) {
                                     isProcessing = true
                                     purchaseResult = null
                                     try {
-                                        val playPlan = currentPlayPlan()
+                                        val playPlan = currentPlayPlan(subscription.id)
                                         kmpIapInstance.requestPurchase(
                                             RequestPurchaseProps(
                                                 request = RequestPurchaseProps.Request.Subscription(

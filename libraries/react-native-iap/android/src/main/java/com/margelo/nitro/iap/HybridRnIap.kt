@@ -527,7 +527,9 @@ class HybridRnIap : HybridRnIapSpec() {
                 val ok = try {
                     RnIapLog.payload("initConnection.native", openIapConfig)
                     withContext(Dispatchers.Main) {
-                        openIap.initConnection(openIapConfig)
+                        // Amazon registers its one listener in this same main-thread step, so a
+                        // replaced runtime that stops here cannot take it from the new one.
+                        if (connectionOwner.owns(this@HybridRnIap)) openIap.initConnection(openIapConfig) else null
                     }
                 } catch (err: CancellationException) {
                     throw err
@@ -535,6 +537,7 @@ class HybridRnIap : HybridRnIapSpec() {
                     RnIapLog.failure("initConnection.native", err)
                     throw nativeInitFailure(err, context)
                 }
+                if (ok == null) throw replacedByReload()
                 if (!ok) {
                     val error = OpenIapError.InitConnection.forProvider(context)
                     RnIapLog.failure("initConnection.native", Exception(error.message))

@@ -234,8 +234,9 @@ fun SubscriptionFlowScreen(
         }
 
         // Note: In Horizon, purchasing Tier 1 (premium) automatically upgrades to Tier 2 (premium_year)
+        // Amazon rejects replacement parameters.
         val currentPlan = owned.find {
-            IapkitConfig.subscriptionProductId(it) in listOf(IapConstants.PREMIUM_PRODUCT_ID, IapConstants.PREMIUM_YEARLY_PRODUCT_ID_PLAY)
+            it.store != IapStore.Amazon && IapkitConfig.subscriptionProductId(it) in listOf(IapConstants.PREMIUM_PRODUCT_ID, IapConstants.PREMIUM_YEARLY_PRODUCT_ID_PLAY)
         }
         println("SubscriptionFlow: ${currentPlan?.productId ?: "new subscription"} -> ${product.id}")
 

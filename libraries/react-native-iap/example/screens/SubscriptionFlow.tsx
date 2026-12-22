@@ -59,8 +59,11 @@ function subscriptionProductId(purchase: Purchase): string | undefined {
 }
 
 // Without the current plan's token, Play sells a second subscription, so this
-// asks the store instead of trusting a list that may not have loaded.
-async function currentPlayPlan(): Promise<Purchase | undefined> {
+// asks the store instead of trusting a list that may not have loaded. The
+// target itself is no replacement: Play reports it as already owned.
+async function currentPlayPlan(
+  targetProductId: string,
+): Promise<Purchase | undefined> {
   if (Platform.OS !== 'android') return undefined;
   const purchases = await getAvailablePurchases();
   return purchases.find(
@@ -68,6 +71,7 @@ async function currentPlayPlan(): Promise<Purchase | undefined> {
       purchase.store === 'google' &&
       purchase.purchaseState === 'purchased' &&
       Boolean(purchase.purchaseToken) &&
+      purchase.productId !== targetProductId &&
       Boolean(subscriptionProductId(purchase)),
   );
 }
@@ -1753,7 +1757,7 @@ function SubscriptionFlowContainer() {
       setProcessingProductId(itemId);
       setPurchaseResult('Processing subscription...');
 
-      currentPlayPlan()
+      currentPlayPlan(itemId)
         .then((playPlan) =>
           requestPurchase({
             request: {
