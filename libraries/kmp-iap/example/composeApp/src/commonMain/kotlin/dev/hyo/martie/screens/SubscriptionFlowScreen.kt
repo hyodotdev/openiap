@@ -141,37 +141,29 @@ fun SubscriptionFlowScreen(navController: NavController) {
                 isConnecting = false
                 isLoadingProducts = true
                 
-                // Load active subscriptions and subscription products in parallel
-                val activeSubscriptionsDeferred = async {
-                    try {
-                        loadActiveSubscriptions()
-                    } catch (e: Exception) {
-                        println("Failed to get active subscriptions: ${e.message}")
-                        emptyList()
-                    }
-                }
-                
-                val subscriptionProductsDeferred = async {
-                    try {
-                        val result = (kmpIapInstance as QueryResolver).fetchProducts(
-                            ProductRequest(
-                                skus = SUBSCRIPTION_IDS,
-                                type = ProductQueryType.Subs
-                            )
-                        )
-                        when (result) {
-                            is FetchProductsResultSubscriptions -> result.value.orEmpty()
-                            else -> emptyList()
-                        }
-                    } catch (e: Exception) {
-                        println("Failed to load subscription products: ${e.message}")
-                        throw e
-                    }
-                }
-                
-                // Wait for all results with timeout
+                // Load active subscriptions and subscription products in parallel.
+                // The timeout's scope owns both, so a failure reaches the catch below.
                 val results = withTimeoutOrNull(10000) {
-                    Pair(activeSubscriptionsDeferred.await(), subscriptionProductsDeferred.await())
+                    val active = async {
+                        try {
+                            loadActiveSubscriptions()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            println("Failed to get active subscriptions: ${e.message}")
+                            emptyList()
+                        }
+                    }
+                    val result = (kmpIapInstance as QueryResolver).fetchProducts(
+                        ProductRequest(
+                            skus = SUBSCRIPTION_IDS,
+                            type = ProductQueryType.Subs
+                        )
+                    )
+                    Pair(
+                        active.await(),
+                        (result as? FetchProductsResultSubscriptions)?.value.orEmpty()
+                    )
                 } ?: Pair(emptyList(), emptyList())
                 
                 // Process results

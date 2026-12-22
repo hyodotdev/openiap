@@ -24,7 +24,6 @@ import dev.hyo.martie.utils.swipeToBack
 import io.github.hyochan.kmpiap.PurchaseException
 import io.github.hyochan.kmpiap.kmpIapInstance
 import io.github.hyochan.kmpiap.openiap.*
-import io.github.hyochan.kmpiap.requestPurchase
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlin.time.Instant
@@ -427,19 +426,25 @@ fun AlternativeBillingScreen(navController: NavController) {
             purchaseResult = "Showing user choice dialog..."
 
             try {
-                kmpIapInstance.requestPurchase {
-                    type = ProductType.InApp
-                    google {
-                        skus = listOf(product.id)
-                        if (billingProgram == BillingProgramAndroid.ExternalPayments) {
-                            developerBillingOption = DeveloperBillingOptionParamsAndroid(
-                                billingProgram = billingProgram,
-                                launchMode = DeveloperBillingLaunchModeAndroid.LaunchInExternalBrowserOrApp,
-                                linkUri = externalUrl.ifBlank { "https://openiap.dev/purchase/${product.id}" }
+                // The DSL call returns a purchase and throws without one, which is
+                // what choosing your own payment looks like. This call returns null.
+                kmpIapInstance.requestPurchase(
+                    RequestPurchaseProps(
+                        request = RequestPurchaseProps.Request.Purchase(
+                            RequestPurchasePropsByPlatforms(
+                                google = RequestPurchaseAndroidProps(
+                                    skus = listOf(product.id),
+                                    developerBillingOption = DeveloperBillingOptionParamsAndroid(
+                                        billingProgram = billingProgram,
+                                        launchMode = DeveloperBillingLaunchModeAndroid.LaunchInExternalBrowserOrApp,
+                                        linkUri = externalUrl.ifBlank { "https://openiap.dev/purchase/${product.id}" }
+                                    ).takeIf { billingProgram == BillingProgramAndroid.ExternalPayments }
+                                )
                             )
-                        }
-                    }
-                }
+                        ),
+                        type = ProductQueryType.InApp
+                    )
+                )
             } catch (e: PurchaseException) {
                 if (e.error.code != ErrorCode.UserCancelled) {
                     purchaseResult = "❌ Error: ${e.message}"

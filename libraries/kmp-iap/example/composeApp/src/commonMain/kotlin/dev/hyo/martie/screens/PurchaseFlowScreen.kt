@@ -90,25 +90,11 @@ fun PurchaseFlowScreen(navController: NavController) {
                 isLoadingProducts = true
                 catalogResult = "Loading products from store..."
                 
-                // Load products with timeout
-                val loadJob = async {
-                    try {
-                        println("[KMP-IAP Example] Requesting products: ${PRODUCT_IDS.joinToString()}")
-                        val result = kmpIapInstance.fetchProducts {
-                            skus = PRODUCT_IDS
-                            type = ProductQueryType.InApp
-                        }
-                        println("[KMP-IAP Example] Products loaded: ${result.size} products")
-                        result
-                    } catch (e: Exception) {
-                        println("[KMP-IAP Example] Error loading products: ${e.message}")
-                        throw e
-                    }
-                }
-                
-                // Wait for products or timeout after 10 seconds
                 val productsResult = withTimeoutOrNull(10000) {
-                    loadJob.await()
+                    kmpIapInstance.fetchProducts {
+                        skus = PRODUCT_IDS
+                        type = ProductQueryType.InApp
+                    }
                 }
                 
                 if (productsResult != null) {

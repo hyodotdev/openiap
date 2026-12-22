@@ -120,8 +120,11 @@ internal class InAppPurchaseIOS : KmpInAppPurchase {
     private val _purchaseErrorFlow = eventFlow<PurchaseError>()
     override val purchaseErrorListener: Flow<PurchaseError> = _purchaseErrorFlow.asSharedFlow()
 
-    private val _promotedProductFlow = eventFlow<String?>()
-    override val promotedProductListener: Flow<String?> = _promotedProductFlow.asSharedFlow()
+    // Each collector registers natively: openiap-apple keeps a tap only while no listener exists.
+    override val promotedProductListener: Flow<String?> = callbackFlow {
+        val subscription = openIapModule.addPromotedProductListener { sku -> trySend(sku) }
+        awaitClose { openIapModule.removeListener(subscription) }
+    }
 
     // StoreKit 2 Message.billingIssue bridge (iOS / Mac Catalyst 16.4+).
     // Reference: https://developer.apple.com/documentation/storekit/message/reason/4123328-billingissue
@@ -137,7 +140,6 @@ internal class InAppPurchaseIOS : KmpInAppPurchase {
     // Listener subscriptions
     private var purchaseSubscription: NSObject? = null
     private var errorSubscription: NSObject? = null
-    private var promotedProductSubscription: NSObject? = null
     private var subscriptionBillingIssueSubscription: NSObject? = null
 
     init {
@@ -166,13 +168,6 @@ internal class InAppPurchaseIOS : KmpInAppPurchase {
             val error = purchaseErrorFromNative(map)
             coroutineScope.launch {
                 _purchaseErrorFlow.emit(error)
-            }
-        }
-
-        // Promoted product listener
-        promotedProductSubscription = openIapModule.addPromotedProductListener { sku ->
-            coroutineScope.launch {
-                _promotedProductFlow.emit(sku)
             }
         }
 
@@ -215,6 +210,8 @@ internal class InAppPurchaseIOS : KmpInAppPurchase {
     override suspend fun initConnection(config: InitConnectionConfig?): Boolean =
         connectionLifecycle.run {
             withContext(Dispatchers.Main) {
+                // Before native init, which redelivers unfinished transactions.
+                setupListeners()
                 val success = suspendCancellableCoroutine { continuation ->
                     // iOS doesn't use alternative billing config, it's Android only
                     openIapModule.initConnectionWithCompletion { result, error ->
@@ -226,7 +223,6 @@ internal class InAppPurchaseIOS : KmpInAppPurchase {
                     }
                 }
                 isConnected = success
-                if (success) setupListeners()
                 success
             }
         }
@@ -243,8 +239,6 @@ internal class InAppPurchaseIOS : KmpInAppPurchase {
             purchaseSubscription = null
             errorSubscription?.let { openIapModule.removeListener(it) }
             errorSubscription = null
-            promotedProductSubscription?.let { openIapModule.removeListener(it) }
-            promotedProductSubscription = null
             subscriptionBillingIssueSubscription?.let { openIapModule.removeListener(it) }
             subscriptionBillingIssueSubscription = null
 

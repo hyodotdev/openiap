@@ -38,15 +38,6 @@ if %errorlevel% equ 0 (
     ) else (
         echo ⚠️  No GPG secret keys found. See gpg-key-spec.md for setup instructions
     )
-    
-    :: Create GPG key file if it doesn't exist
-    if not exist "gpg_key_content.gpg" (
-        echo 📝 Creating gpg_key_content.gpg from template...
-        copy "gpg_key_content.gpg.template" "gpg_key_content.gpg" >nul
-        echo ⚠️  Please replace gpg_key_content.gpg with your actual GPG private key
-    ) else (
-        echo ✅ gpg_key_content.gpg already exists
-    )
 ) else (
     echo ⚠️  GPG not found. Install GPG for signing releases (optional for development)
 )
