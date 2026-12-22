@@ -804,19 +804,23 @@ async function resetAccount(note, fail) {
   } else {
     let now = await playOwnership();
     if (!state.before.certified && now.certified) {
-      const probe = await probePlay({ consume: PRODUCT.certified });
-      note(
-        `Certified was not owned before the run: ${probe.consume} through the Play probe`,
-      );
+      const { consume } = await probePlay({ consume: PRODUCT.certified });
+      if (consume === "consumed")
+        note("consumed Certified, which was not owned before the run");
+      else fail(`could not consume Certified again: ${consume}`);
     } else if (state.before.certified && !now.certified) {
       // The run consumed it for a purchase that did not complete; buy it back with a test purchase.
       const probe = await probePlay({
         buy: PRODUCT.certified,
         log: (step) => say(`reset:   ${step}`),
       });
-      note(
-        `Certified was owned before the run but was consumed: bought back through the Play probe (${probe.buy ?? probe.sheet?.outcome})`,
-      );
+      // Play refunds a purchase that was not acknowledged.
+      if (probe.buy === "acknowledged")
+        note("bought back Certified, which the run had consumed");
+      else
+        fail(
+          `could not buy Certified back: ${probe.buy ?? probe.sheet.outcome}`,
+        );
     } else {
       note(
         `Certified ownership unchanged (${now.certified ? "owned" : "not owned"})`,

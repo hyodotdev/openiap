@@ -19,6 +19,7 @@ function fakeDevice({
   dialogAfter = 1,
   endless = false,
   leaves = false,
+  stuck = false,
   status = "FULFILLED",
 }) {
   let page = 0;
@@ -39,6 +40,7 @@ function fakeDevice({
     },
     displaySize: () => ({ width: 800, height: 1280 }),
     swipe() {
+      if (stuck) return;
       if (endless || leaves) page += 1;
       else
         page = Math.min(page + 1, Math.max(0, Math.ceil(rows.length / 2) - 1));
@@ -57,10 +59,15 @@ function fakeDevice({
       const shown = endless
         ? [`receipt-${page}`]
         : rows.slice(page * 2, page * 2 + 2);
+      const ended = !endless && (page + 1) * 2 >= rows.length;
       return [
         node("", "Appstore SDK API's", 0),
-        node("refresh_button", "Refresh", 5),
+        node("accordiontitle_textview", "8. Manage Transactions", 2),
+        node("refresh_button", "Refresh", 30),
         ...shown.flatMap((receipt, index) => row(receipt, 100 + index * 50)),
+        ...(ended
+          ? [node("accordiontitle_textview", "9. Manage Metrics", 300)]
+          : []),
       ];
     },
   };
@@ -79,6 +86,14 @@ test("reads every page of the list", async () => {
 test("a list that does not end is an error, never a partial list", async () => {
   const device = fakeDevice({ receipts: [], endless: true });
   await assert.rejects(appTester(device).transactions(), /did not end/);
+});
+
+test("a screen that stops moving before the end is an error, never a partial list", async () => {
+  const device = fakeDevice({ receipts: ["a", "b", "c"], stuck: true });
+  await assert.rejects(
+    appTester(device).transactions(),
+    /before the end of its list/,
+  );
 });
 
 test("an empty list is empty", async () => {

@@ -44,6 +44,17 @@ export function parseAppTesterTransactions(nodes) {
   return rows.filter((entry) => entry.sku);
 }
 
+/** Whether the screen shows the section that follows Manage Transactions, so no row is left below. */
+function showsListEnd(nodes) {
+  const last = nodes.findLast(({ id }) =>
+    /^(transaction_list|refresh_button)$/.test(id),
+  );
+  return nodes.some(
+    (node) =>
+      node.id === "accordiontitle_textview" && node.bounds.y1 >= last.bounds.y2,
+  );
+}
+
 export class AppTester {
   constructor(device, log = () => {}, wait = sleep) {
     this.device = device;
@@ -105,6 +116,7 @@ export class AppTester {
     const seen = new Set();
     let position = null;
     let unchanged = 0;
+    let ended = false;
     for (let page = 0; page < MAX_PAGES && unchanged < 2; page += 1) {
       const nodes = (await this.device.nodes()).filter(
         (node) => node.pkg === APP_TESTER,
@@ -124,7 +136,8 @@ export class AppTester {
             date: row.date,
           });
       }
-      // Only a screen that no longer moves is the end; a page without new rows is not.
+      ended = showsListEnd(nodes);
+      // Read on until the screen stops moving, so rows still loading are not missed.
       const now = JSON.stringify(
         nodes.map(({ id, text, bounds }) => [id, text, bounds]),
       );
@@ -136,6 +149,10 @@ export class AppTester {
     if (unchanged < 2)
       throw new Error(
         `App Tester's list did not end within ${MAX_PAGES} pages; delete old transactions first`,
+      );
+    if (!ended)
+      throw new Error(
+        "App Tester stopped scrolling before the end of its list",
       );
     if (seen.size !== byReceipt.size)
       throw new Error("App Tester showed a transaction without its status");

@@ -17,6 +17,22 @@ const CANCEL = /^Cancel (Subscription|Free Trial)$/;
 const CANCELLED =
   /\bExpires\b|will expire|Resubscribe|cancelled your subscription|subscription ended/i;
 
+/** Whether a cancelled notice is the product's own: in the same label, or the text right after its name. */
+function showsProductCancelled(nodes, productPattern) {
+  const texts = nodes.filter((node) => node.type === "StaticText");
+  return (
+    nodes.some(
+      ({ label }) => CANCELLED.test(label) && productPattern.test(label),
+    ) ||
+    texts.some(
+      ({ label }, index) =>
+        CANCELLED.test(label) &&
+        index > 0 &&
+        productPattern.test(texts[index - 1].label),
+    )
+  );
+}
+
 /** What the subscription UI shows now. Pure, for tests. */
 export function classifyManageScreen(nodes, productPattern = /Premium/) {
   const buttons = nodes.filter(
@@ -52,7 +68,7 @@ export function classifyManageScreen(nodes, productPattern = /Premium/) {
       state: "cancelled",
       // Whether this is the product, with no plan of it still renewing.
       product:
-        nodes.some((node) => productPattern.test(node.label)) &&
+        showsProductCancelled(nodes, productPattern) &&
         !nodes.some((node) => /\bRenews\b/i.test(node.label)),
     };
   const row = nodes.find(

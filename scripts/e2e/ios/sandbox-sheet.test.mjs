@@ -279,8 +279,29 @@ test("an already cancelled subscription counts only for the product, and only wh
       outcomeOf(false, "Premium", ended),
       outcomeOf(true, "Another app", ended),
       outcomeOf(true, "Premium", ended, "Renews 21 Dec"),
+      outcomeOf(true, "Premium", "Another app", ended),
+      outcomeOf(true, "Another app", ended, "Premium"),
+      // Texts of the iOS 27.3 sheet for an ended plan, recorded on 2026-12-22.
+      outcomeOf(
+        true,
+        "Edit Subscription",
+        "[Sandbox]",
+        "Martie - Daily Trivia Quiz",
+        "Premium",
+        "You have cancelled your subscription.",
+        "Your subscription ended on 22 December.",
+        "About Subscriptions and Privacy",
+      ),
     ]),
-    ["cancelled", "not-found", "not-found", "not-found"],
+    [
+      "cancelled",
+      "not-found",
+      "not-found",
+      "not-found",
+      "not-found",
+      "not-found",
+      "cancelled",
+    ],
   );
 });
 

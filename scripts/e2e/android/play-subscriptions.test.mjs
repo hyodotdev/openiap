@@ -90,7 +90,8 @@ test("endDate reads both wordings and rejects others", () => {
   assert.equal(endDate("Next payment: ₩140,000 on Dec 20, 2026"), null);
 });
 
-test("a product whose page never resolves is a timeout, even after another was cancelled", async () => {
+test("a product whose page never resolves is a timeout, even after another was cancelled", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"] });
   const outcomeOf = async (pages) => {
     let shown = [];
     const device = {
@@ -103,8 +104,7 @@ test("a product whose page never resolves is a timeout, even after another was c
     const result = await cancelPlaySubscriptions(device, {
       appId: "app",
       products: Object.keys(pages),
-      timeoutMs: 50,
-      wait: async () => {},
+      wait: async (ms) => t.mock.timers.tick(ms),
     });
     return result.outcome;
   };
