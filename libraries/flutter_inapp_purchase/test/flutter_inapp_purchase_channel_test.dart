@@ -2331,6 +2331,51 @@ void main() {
       },
     );
 
+    test('delivers once after an immediate cancel and relisten', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+        channel,
+        (call) async => call.method == 'initConnection' ? true : null,
+      );
+      final iap = FlutterInappPurchase.private(
+        FakePlatform(operatingSystem: 'ios'),
+      );
+      await iap.initConnection();
+      final stream = iap.purchaseUpdatedListenerWithOptions(
+        const types.PurchaseUpdatedListenerOptions(dedupeTransactionIOS: false),
+      );
+      final purchases = <types.Purchase>[];
+      unawaited(stream.listen((_) {}).cancel());
+      final second = stream.listen(purchases.add);
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+        channel.name,
+        codec.encodeMethodCall(
+          MethodCall(
+            'purchase-updated',
+            jsonEncode(<String, dynamic>{
+              'platform': 'ios',
+              'store': 'apple',
+              'storeId': 'apple',
+              'id': 'relisten',
+              'productId': 'coins',
+              'transactionId': 'relisten',
+              'purchaseState': 'purchased',
+              'purchaseToken': 'receipt',
+              'transactionDate': 1700000000000,
+            }),
+          ),
+        ),
+        (_) {},
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(purchases, hasLength(1));
+      await second.cancel();
+    });
+
     test(
       'resets native dedupe option after last non-deduping iOS listener cancels',
       () async {

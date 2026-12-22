@@ -1052,6 +1052,9 @@ public class FlutterInappPurchasePlugin: NSObject, FlutterPlugin {
                         }
                         iapkitDict["amazon"] = amazonDict
                     }
+                    if let horizon = iapkit["horizon"] as? [String: Any] {
+                        iapkitDict["horizon"] = horizon.compactMapValues { $0 is NSNull ? nil : $0 }
+                    }
                     propsDict["iapkit"] = iapkitDict
                 }
 

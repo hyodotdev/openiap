@@ -275,8 +275,11 @@ class FlutterInappPurchase with RequestPurchaseBuilderApi {
     StreamSubscription<gentype.Purchase>? subscription;
     late StreamController<gentype.Purchase> controller;
     var retainedNonDedupingListener = false;
+    // Listening again while the native call below runs must not attach twice.
+    var listenAttempt = 0;
     controller = StreamController<gentype.Purchase>.broadcast(
       onListen: () async {
+        final attempt = ++listenAttempt;
         try {
           if (dedupeTransactionIOS) {
             await _setDedupingPurchaseUpdatedListenerOptionsIOS(options);
@@ -284,7 +287,7 @@ class FlutterInappPurchase with RequestPurchaseBuilderApi {
             retainedNonDedupingListener = true;
             await _retainNonDedupingPurchaseUpdatedListenerIOS();
           }
-          if (!controller.hasListener) return;
+          if (attempt != listenAttempt || !controller.hasListener) return;
           subscription = _purchaseUpdatedListenerStreamIOS(
             dedupeTransactionIOS: dedupeTransactionIOS,
           ).listen(
@@ -299,11 +302,13 @@ class FlutterInappPurchase with RequestPurchaseBuilderApi {
       onCancel: () async {
         final activeSubscription = subscription;
         subscription = null;
+        // Read before the await: a new listener can retain again meanwhile.
+        final releaseNonDedupingListener = retainedNonDedupingListener;
+        retainedNonDedupingListener = false;
         try {
           await activeSubscription?.cancel();
         } finally {
-          if (retainedNonDedupingListener) {
-            retainedNonDedupingListener = false;
+          if (releaseNonDedupingListener) {
             await _releaseNonDedupingPurchaseUpdatedListenerIOS();
           }
         }
