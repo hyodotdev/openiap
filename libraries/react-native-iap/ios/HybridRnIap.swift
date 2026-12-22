@@ -1365,25 +1365,22 @@ class HybridRnIap: HybridRnIapSpec {
         }
         guard let epoch else { return }
         attachPromotedProductSubIfNeeded(expectedEpoch: epoch)
+    }
 
-        // If a promoted product is already available from OpenIAP, notify immediately
-        Task {
-            guard self.isCurrentConnection(epoch) else { return }
-            RnIapLog.payload("promotedProductListenerIOS.fetch", nil)
-            if let product = try? await self.enqueueConnectedOperation({
-                try await OpenIapModule.shared.getPromotedProductIOS()
-            }).value {
-                guard self.isCurrentConnection(epoch) else { return }
-                let payload = RnIapHelper.sanitizeDictionary(OpenIapSerialization.encode(product))
-                RnIapLog.result("promotedProductListenerIOS.fetch", payload)
-                let nitro = RnIapHelper.convertProductDictionary(payload)
-                await MainActor.run { listener(nitro) }
-            }
+    private func deliverPromotedProduct(_ product: NitroProduct) async {
+        let listeners = listenerLock.withLock { promotedProductListeners }
+        await MainActor.run {
+            for listener in listeners { listener(product) }
         }
     }
 
     func removePromotedProductListenerIOS(listener: @escaping (NitroProduct) -> Void) throws {
-        listenerLock.withLock { promotedProductListeners.removeAll() }
+        let subscription = listenerLock.withLock {
+            promotedProductListeners.removeAll()
+            defer { promotedProductSub = nil }
+            return promotedProductSub
+        }
+        if let subscription { OpenIapModule.shared.removeListener(subscription) }
     }
 
     // MARK: - Event Listener Methods
@@ -1869,9 +1866,11 @@ class HybridRnIap: HybridRnIapSpec {
         }
     }
 
+    /// openiap-apple keeps a tap only while no listener exists, so subscribe only for a JS listener.
     private func attachPromotedProductSubIfNeeded(expectedEpoch: UInt64) {
         listenerLock.withLock {
             guard isInitialized,
+                  !promotedProductListeners.isEmpty,
                   connectionEpoch == expectedEpoch,
                   promotedProductSub == nil else { return }
             RnIapLog.payload("promotedProductListenerIOS.register", nil)
@@ -1893,20 +1892,12 @@ class HybridRnIap: HybridRnIapSpec {
                         if let payload = payloads.first {
                             guard self.isCurrentConnection(expectedEpoch) else { return }
                             let nitro = RnIapHelper.convertProductDictionary(payload)
-                            let snapshot = self.listenerLock.withLock { Array(self.promotedProductListeners) }
-                            await MainActor.run {
-                                for listener in snapshot { listener(nitro) }
-                            }
+                            await self.deliverPromotedProduct(nitro)
                         }
                     } catch {
                         guard self.isCurrentConnection(expectedEpoch) else { return }
                         RnIapLog.failure("promotedProductListenerIOS", error: error)
-                        let id = productId
-                        let snapshot = self.listenerLock.withLock { Array(self.promotedProductListeners) }
-                        await MainActor.run {
-                            let minimal = RnIapHelper.makeMinimalProduct(id: id)
-                            for listener in snapshot { listener(minimal) }
-                        }
+                        await self.deliverPromotedProduct(RnIapHelper.makeMinimalProduct(id: productId))
                     }
                 }
             }

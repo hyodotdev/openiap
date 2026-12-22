@@ -306,6 +306,10 @@ internal inline fun <T> catchNonCancellation(
 private const val MAX_PENDING_EVENTS = 200
 
 class HybridRnIap : HybridRnIapSpec() {
+    private companion object {
+        val connectionOwner = ConnectionOwner()
+    }
+
     // Get ReactApplicationContext lazily from NitroModules
     private val context: ReactApplicationContext by lazy {
         NitroModules.applicationContext as ReactApplicationContext
@@ -365,6 +369,10 @@ class HybridRnIap : HybridRnIapSpec() {
         val configValue = (config as? Variant_NullType_InitConnectionConfig.Second)?.value
         val performInit: suspend () -> Boolean = initOperation@{
             RnIapLog.payload("initConnection", configValue)
+            connectionOwner.claim(this) {
+                runCatching { openIap.endConnection() }
+                    .onFailure { RnIapLog.failure("endConnection.reload", it) }
+            }
 
             // Set the Activity before initConnection: Horizon's OVRPlatform init needs it
             // for the right returnComponent.
@@ -568,6 +576,7 @@ class HybridRnIap : HybridRnIapSpec() {
                     provider = openIapLazy,
                     endConnection = { openIap.endConnection() },
                     cleanup = {
+                        connectionOwner.release(this)
                         productTypeBySku.clear()
                         readiness.isInitialized = false
                         // Native listener sets persist; clear only bridge callbacks and

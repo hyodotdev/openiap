@@ -702,36 +702,6 @@ function SubscriptionFlow({
     return 'subscription';
   };
 
-  const renderSubscriptionPrice = (subscription: ProductSubscription) => {
-    // Use cross-platform subscriptionOffers first
-    if (
-      'subscriptionOffers' in subscription &&
-      subscription.subscriptionOffers
-    ) {
-      const offers = subscription.subscriptionOffers;
-      if (offers && offers.length > 0) {
-        const firstOffer = offers[0];
-        // Use displayPrice from offer if available
-        if (firstOffer?.displayPrice) {
-          return firstOffer.displayPrice;
-        }
-        // Fallback to pricingPhasesAndroid
-        if (firstOffer?.pricingPhasesAndroid?.pricingPhaseList) {
-          const pricingPhaseList =
-            firstOffer.pricingPhasesAndroid.pricingPhaseList;
-          if (pricingPhaseList.length > 0) {
-            const firstPhase = pricingPhaseList[0];
-            if (firstPhase) {
-              return firstPhase.formattedPrice;
-            }
-          }
-        }
-      }
-      return subscription.displayPrice;
-    }
-    return subscription.displayPrice;
-  };
-
   return (
     <ScrollView style={styles.container}>
       <View style={styles.header}>
@@ -1329,7 +1299,6 @@ function SubscriptionFlow({
           subscriptions.map((subscription, index) => {
             const introOffer = renderIntroductoryOffer(subscription);
             const periodLabel = renderSubscriptionPeriod(subscription);
-            const priceLabel = renderSubscriptionPrice(subscription);
             const owned = ownedSubscriptions.has(subscription.id);
 
             return (
@@ -1353,7 +1322,9 @@ function SubscriptionFlow({
                 </View>
 
                 <View style={styles.subscriptionMeta}>
-                  <Text style={styles.subscriptionPrice}>{priceLabel}</Text>
+                  <Text style={styles.subscriptionPrice}>
+                    {subscription.displayPrice}
+                  </Text>
                   <Text style={styles.subscriptionPeriod}>{periodLabel}</Text>
                 </View>
 

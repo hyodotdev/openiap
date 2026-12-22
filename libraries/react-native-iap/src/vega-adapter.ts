@@ -11,6 +11,7 @@ import type {
   RnIap,
 } from './specs/RnIap.nitro';
 import {ErrorCode} from './types';
+import {RnIapConsole} from './utils/debug';
 import type {
   PricingPhaseAndroid,
   SubResponseCodeAndroid,
@@ -852,15 +853,24 @@ export function createVegaIapModule(service: VegaPurchasingService): RnIap {
   let cachedUserData: VegaUserData | null = null;
   let nextPurchaseUpdateListenerToken = 1;
 
+  // A listener's own error must not fail a purchase the store completed.
+  const notify = (deliver: () => void): void => {
+    try {
+      deliver();
+    } catch (error) {
+      RnIapConsole.error('Vega purchase listener failed:', error);
+    }
+  };
+
   const emitPurchaseUpdated = (purchase: NitroPurchase): void => {
     for (const listener of purchaseUpdateListeners.values()) {
-      listener(purchase);
+      notify(() => listener(purchase));
     }
   };
 
   const emitPurchaseError = (error: NitroPurchaseResult): void => {
     for (const listener of purchaseErrorListeners) {
-      listener(error);
+      notify(() => listener(error));
     }
   };
 
@@ -916,12 +926,15 @@ export function createVegaIapModule(service: VegaPurchasingService): RnIap {
     const receiptSku = getReceiptSku(receipt);
     if (!receiptSku) return '';
 
-    for (const [productSku, subscriptionBase] of subscriptionBasesBySku) {
-      if (receiptSku === subscriptionBase) return productSku;
-    }
+    // A term that is not in the catalog cache is some other plan of this base.
+    if (!nonBlankString(receipt.termSku)) {
+      for (const [productSku, subscriptionBase] of subscriptionBasesBySku) {
+        if (receiptSku === subscriptionBase) return productSku;
+      }
 
-    for (const [productSku, subscriptionParent] of subscriptionParentsBySku) {
-      if (receiptSku === subscriptionParent) return productSku;
+      for (const [productSku, subscriptionParent] of subscriptionParentsBySku) {
+        if (receiptSku === subscriptionParent) return productSku;
+      }
     }
 
     if (receiptSku.endsWith('.base')) {
@@ -1592,7 +1605,9 @@ export function createVegaIapModule(service: VegaPurchasingService): RnIap {
       return purchases
         .filter(
           (purchase) =>
-            requestedIds.size === 0 || requestedIds.has(purchase.productId),
+            requestedIds.size === 0 ||
+            requestedIds.has(purchase.productId) ||
+            requestedIds.has(purchase.currentPlanId ?? ''),
         )
         .map((purchase) => ({
           productId: purchase.productId,
