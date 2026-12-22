@@ -756,7 +756,7 @@ function registerIapKitTools(
         const publicBaseUrl = normalizeKitBaseUrl(
           callerBaseUrl(args.baseUrl) ??
             process.env.IAPKIT_PUBLIC_BASE_URL ??
-            process.env.IAPKIT_BASE_URL,
+            kitBaseUrl(),
         );
         const [metrics, products] = await Promise.all([
           client
@@ -773,7 +773,7 @@ function registerIapKitTools(
             lifecycle: `${publicBaseUrl}/v1/webhooks/${PUBLISHABLE_KEY_PLACEHOLDER}`,
           },
           note: isLoopbackUrl(publicBaseUrl)
-            ? `webhookUrls.lifecycle is a loopback address, which Apple and Google cannot reach. ${callerBaseUrl(args.baseUrl) ? "Pass this kit's public URL as baseUrl." : "Set IAPKIT_PUBLIC_BASE_URL to this kit's public URL."}`
+            ? `webhookUrls.lifecycle is a loopback address, which Apple and Google cannot reach. Set IAPKIT_PUBLIC_BASE_URL to this kit's public URL${callerBaseUrl(args.baseUrl) ? " and omit baseUrl" : ""}.`
             : "Use webhookUrls.lifecycle for inbound Apple ASN v2 and Google Pub/Sub RTDN delivery. IAPKit does not expose an outbound webhook stream.",
         });
       } catch (error) {

@@ -639,7 +639,7 @@ void main() {
         await subscription.cancel();
       }
 
-      Future<void> deliverCoins(String id) => send(
+      Future<void> deliverCoins(String id, {double at = 1}) => send(
             'purchase-updated',
             jsonEncode(<String, dynamic>{
               'id': id,
@@ -651,7 +651,7 @@ void main() {
               'purchaseState': 'purchased',
               'quantity': 1,
               'isAutoRenewing': false,
-              'transactionDate': 1.0,
+              'transactionDate': at,
             }),
           );
 
@@ -669,7 +669,16 @@ void main() {
           google: null,
         )),
       );
-      await deliverCoins('tx-1');
+      await deliverCoins('older-tx');
+      await listenBriefly();
+      expect(received, ['coins'], reason: 'so does one during the request');
+      received.clear();
+
+      await send('iap-promoted-product', 'coins');
+      await deliverCoins(
+        'tx-1',
+        at: DateTime.now().millisecondsSinceEpoch.toDouble(),
+      );
       await listenBriefly();
 
       await send('iap-promoted-product', 'coins');

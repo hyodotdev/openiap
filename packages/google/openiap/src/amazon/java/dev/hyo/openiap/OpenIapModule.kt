@@ -139,6 +139,11 @@ internal class AmazonRequestLifecycle {
         generation == capturedGeneration
     }
 
+    /** Runs [action] unless that connection has ended; [endGeneration] waits for it, then clears. */
+    fun runIfGenerationCurrent(capturedGeneration: Long, action: () -> Unit) {
+        synchronized(lock) { if (generation == capturedGeneration) action() }
+    }
+
     fun issueIfCurrent(
         expectedGeneration: Long? = null,
         issue: () -> Any?,
@@ -1267,11 +1272,14 @@ class OpenIapModule(
     }
 
     private fun schedulePurchaseCancelFallback() {
+        val generation = requestLifecycle.currentGeneration()
         val requestId = pendingPurchaseRequestId ?: return
         purchaseCancelFallback?.let(mainHandler::removeCallbacks)
         val fallback = Runnable {
             val pending = purchaseRequests[requestId] ?: return@Runnable
-            purchaseSkuByRequestId[requestId]?.let { unansweredPurchaseSkus[requestId] = it }
+            purchaseSkuByRequestId[requestId]?.let { sku ->
+                requestLifecycle.runIfGenerationCurrent(generation) { unansweredPurchaseSkus[requestId] = sku }
+            }
             val cancelled = pending.completeExceptionally(
                 OpenIapError.UserCancelled("Amazon purchase failed or was cancelled")
             )
@@ -1654,7 +1662,7 @@ class OpenIapModule(
         }
 
         suspend fun abandon(cause: CancellationException) {
-            if (requestLifecycle.isGenerationCurrent(issuedRequest.generation)) onUnanswered()
+            requestLifecycle.runIfGenerationCurrent(issuedRequest.generation, onUnanswered)
             // Losing this race means Amazon answered before the caller could read it.
             if (!deferred.completeExceptionally(cause)) {
                 withContext(NonCancellable) { runCatching { deferred.await() } }.onSuccess(onAnswerUnread)

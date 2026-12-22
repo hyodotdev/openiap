@@ -16,6 +16,8 @@ internal class ConnectionOwner {
         if (previous != null && previous.runtime !== runtime) previous.end()
     }
 
+    fun owns(runtime: Any): Boolean = synchronized(this) { current?.runtime === runtime }
+
     fun release(runtime: Any) = synchronized(this) {
         if (current?.runtime === runtime) current = null
     }

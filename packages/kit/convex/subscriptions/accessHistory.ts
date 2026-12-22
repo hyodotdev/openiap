@@ -100,6 +100,25 @@ export function foldAccessHistory(
   return { ...(latest ? { latest } : {}), checkpoints };
 }
 
+// Where proof of a period ending after `expiresAt` begins; `expiresAt` without one.
+export function laterPeriodStart(
+  history: AccessHistory | undefined,
+  expiresAt: number,
+): number {
+  const proofs = [
+    history?.latest,
+    ...(history?.checkpoints.map((point) => point.evidence) ?? []),
+  ];
+  return Math.min(
+    expiresAt,
+    ...proofs.flatMap((proof) =>
+      proof?.expiresAt !== undefined && proof.expiresAt > expiresAt
+        ? [proof.effectiveAt]
+        : [],
+    ),
+  );
+}
+
 // A predecessor's later expiry is never authority over its successor.
 export function replaceAccessHistory(
   predecessor: AccessHistory | undefined,

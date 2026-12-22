@@ -32,6 +32,7 @@ import {
 } from 'expo-iap';
 import Loading from '../src/components/Loading';
 import {SUBSCRIPTION_PRODUCT_IDS} from '../src/utils/constants';
+import {billingPeriod} from '../src/utils/subscriptionDisplay';
 import PurchaseDetails from '../src/components/PurchaseDetails';
 import PurchaseSummaryRow from '../src/components/PurchaseSummaryRow';
 import {
@@ -520,14 +521,11 @@ function SubscriptionFlow({
     ) {
       const offers = subscription.subscriptionOffers;
       if (offers.length > 0) {
-        // Use period from offer if available
+        // The last phase is the plan itself, which displayPrice also names.
+        const plan = offers[0].pricingPhasesAndroid?.pricingPhaseList.at(-1);
+        if (plan) return billingPeriod(plan.billingPeriod);
         if (offers[0].period) {
           return `${offers[0].period.value} ${offers[0].period.unit}`;
-        }
-        // Fallback to pricingPhasesAndroid
-        const pricingPhases = offers[0].pricingPhasesAndroid;
-        if (pricingPhases && pricingPhases.pricingPhaseList.length > 0) {
-          return pricingPhases.pricingPhaseList[0].billingPeriod || 'Unknown';
         }
       }
       return 'Unknown';

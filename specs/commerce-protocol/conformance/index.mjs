@@ -2078,6 +2078,20 @@ export async function runConformance({
         input: vector.input,
         credentials,
       });
+      // Repeats are compared by status and code only, so check their envelopes here.
+      for (const repeat of attempts.slice(1)) {
+        if (repeat.kind !== "error") continue;
+        const repeated = evaluateExpectation({
+          outcome: repeat,
+          expect: vector.expect,
+          operationName: vector.operation,
+          adapter,
+          validate,
+          input: vector.input,
+          credentials,
+        });
+        failures.push(...repeated.map((failure) => `repeat: ${failure}`));
+      }
       if (
         vector.operation === "providerCapabilities" &&
         outcome.kind === "result" &&

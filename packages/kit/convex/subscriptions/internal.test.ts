@@ -4161,6 +4161,80 @@ describe("observed subscription access history", () => {
     });
     expect(current(db).state).toBe("Refunded");
   });
+  it("corrects access history before the renewal when a refund arrives late", async () => {
+    const db = new MemDb();
+    const day = (date: string) => at(date) - 1;
+    vi.setSystemTime(at("2026-01-10"));
+    await apply(db, {
+      type: "SubscriptionStarted",
+      occurredAt: Date.now(),
+      purchaseDate: at("2026-01-10"),
+      expiresAt: at("2026-02-10"),
+      transactionId: "first",
+    });
+    // The renewal can start before the refunded period would have ended.
+    vi.setSystemTime(at("2026-02-09"));
+    await apply(db, {
+      type: "SubscriptionRenewed",
+      occurredAt: Date.now(),
+      purchaseDate: at("2026-02-09"),
+      expiresAt: at("2026-03-10"),
+      transactionId: "second",
+    });
+    vi.setSystemTime(at("2026-02-12"));
+    await apply(db, {
+      type: "PurchaseRefunded",
+      occurredAt: Date.now(),
+      purchaseDate: at("2026-01-10"),
+      expiresAt: at("2026-02-10"),
+      revocationDate: at("2026-01-20"),
+      cancellationReason: "Refunded",
+      transactionId: "first",
+    });
+
+    const history = current(db).analytics?.accessHistory;
+    expect(accessAt(history, day("2026-01-19"))).toBe(true);
+    expect(accessAt(history, day("2026-01-25"))).toBe(false);
+    expect(accessAt(history, day("2026-02-09"))).toBe(false);
+    expect(accessAt(history, day("2026-02-10"))).toBe(true);
+    expect(accessAt(history, at("2026-02-12"))).toBe(true);
+  });
+  it("keeps an upgrade active when Apple refunds the plan it replaced", async () => {
+    const db = new MemDb();
+    vi.setSystemTime(at("2026-01-01"));
+    await apply(db, {
+      type: "SubscriptionStarted",
+      occurredAt: Date.now(),
+      purchaseDate: at("2026-01-01"),
+      expiresAt: at("2026-02-01"),
+      transactionId: "basic",
+    });
+    vi.setSystemTime(at("2026-01-15"));
+    await apply(db, {
+      type: "SubscriptionProductChanged",
+      subscriptionState: "Active",
+      effectiveImmediately: true,
+      occurredAt: Date.now(),
+      purchaseDate: at("2026-01-15"),
+      expiresAt: at("2026-02-15"),
+      transactionId: "premium",
+    });
+    vi.setSystemTime(at("2026-01-20"));
+    await apply(db, {
+      type: "PurchaseRefunded",
+      occurredAt: Date.now(),
+      purchaseDate: at("2026-01-01"),
+      expiresAt: at("2026-02-01"),
+      revocationDate: at("2026-01-16"),
+      cancellationReason: "Refunded",
+      transactionId: "basic",
+    });
+
+    const history = current(db).analytics?.accessHistory;
+    expect(accessAt(history, at("2026-01-15") - 1)).toBe(true);
+    expect(accessAt(history, at("2026-01-18") - 1)).toBe(true);
+    expect(accessAt(history, at("2026-01-20"))).toBe(true);
+  });
   it("keeps billing retry when Apple reports a renewal preference change", async () => {
     const db = new MemDb();
     vi.setSystemTime(at("2026-02-01"));

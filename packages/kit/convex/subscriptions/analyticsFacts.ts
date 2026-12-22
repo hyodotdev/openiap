@@ -6,6 +6,7 @@
 import {
   eventAccessEvidence,
   foldAccessHistory,
+  laterPeriodStart,
   replaceAccessHistory,
 } from "./accessHistory";
 import { refundsEarlierPeriod } from "./stateMachine";
@@ -319,10 +320,15 @@ export async function recordSubscriptionAnalyticsFacts(
     const sub = await ctx.db.get(subscriptionId);
     if (!sub) return;
     const financial = nextAnalyticsFacts(sub.analytics, event);
-    const evidence =
-      historyBefore === null || refundsEarlierPeriod(sub, event)
-        ? []
-        : eventAccessEvidence(event);
+    const evidence = historyBefore === null ? [] : eventAccessEvidence(event);
+    // A late refund corrects its own period, never the one renewed since.
+    const before =
+      event.expiresAt !== undefined && refundsEarlierPeriod(sub, event)
+        ? Math.min(
+            historyBefore ?? Infinity,
+            laterPeriodStart(sub.analytics?.accessHistory, event.expiresAt),
+          )
+        : historyBefore;
     if (!financial && evidence.length === 0) return;
     const next = {
       ...(financial ?? sub.analytics ?? { paidMicros: 0, refundedMicros: 0 }),
@@ -332,7 +338,7 @@ export async function recordSubscriptionAnalyticsFacts(
         next.accessHistory,
         evidence,
         Date.now(),
-        historyBefore,
+        before,
       );
     await ctx.db.patch(subscriptionId, { analytics: next });
     await reconcilePaidStart(ctx, [sub.analytics], next);

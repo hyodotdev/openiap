@@ -282,6 +282,30 @@ describe("ProjectSettings", () => {
     );
   });
 
+  it("hides the Horizon secret again once it is saved", async () => {
+    mocks.otherMutation.mockResolvedValue({ success: true });
+    render(<ProjectSettings />);
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: /Enable Meta Horizon/ }),
+    );
+    fireEvent.change(screen.getByLabelText("Meta App ID"), {
+      target: { value: "123456789" },
+    });
+    fireEvent.change(screen.getByLabelText(/App Secret/), {
+      target: { value: "test-horizon-value-0123456789abcdef" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Horizon/ }));
+
+    await waitFor(() =>
+      expect(mocks.toastSuccess).toHaveBeenCalledWith(
+        "Horizon configuration saved.",
+      ),
+    );
+    expect(
+      screen.queryByDisplayValue("test-horizon-value-0123456789abcdef"),
+    ).toBeNull();
+  });
+
   it("keeps typed input when another field of the project changes", () => {
     const { rerender } = render(<ProjectSettings />);
     const topic = () =>

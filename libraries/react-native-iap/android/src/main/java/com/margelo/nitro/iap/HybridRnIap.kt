@@ -541,6 +541,16 @@ class HybridRnIap : HybridRnIapSpec() {
                     // which a fixed string here would throw away.
                     throw OpenIapException(toPurchaseError(error = error))
                 }
+                // A reload can replace this runtime while it connects, before there is anything to close.
+                if (!connectionOwner.owns(this)) {
+                    runCatching { openIap.endConnection() }
+                        .onFailure { RnIapLog.failure("endConnection.replaced", it) }
+                    throw OpenIapException(
+                        toPurchaseError(
+                            OpenIapError.ServiceDisconnected("A newer React Native runtime took over the store connection")
+                        )
+                    )
+                }
                 true
             } catch (e: Exception) {
                 RnIapLog.failure("initConnection", e)

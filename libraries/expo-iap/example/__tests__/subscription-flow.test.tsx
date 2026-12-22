@@ -355,6 +355,19 @@ describe('SubscriptionFlow Component', () => {
     },
   );
 
+  it('shows the renewing plan period on Android, not the trial', async () => {
+    const subscription = createMockAndroidSubscription();
+    subscription.subscriptionOffers[0].pricingPhasesAndroid.pricingPhaseList.unshift(
+      {formattedPrice: 'Free', billingPeriod: 'P1W'},
+    );
+    mockUseIAP.mockReturnValue({
+      ...mockUseIAP(),
+      subscriptions: [subscription],
+    });
+    const {getByText} = await renderConnectedSubscriptionFlow();
+    expect(getByText('per 1 month')).toBeDefined();
+  });
+
   it('shows the iOS base price and billing period instead of a discount', async () => {
     mockUseIAP.mockReturnValue({
       ...mockUseIAP(),

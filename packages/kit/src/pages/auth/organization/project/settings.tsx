@@ -674,6 +674,8 @@ export default function ProjectSettings() {
 
       await updateProject(payload);
 
+      setHorizonAppSecret("");
+      setIsReplacingHorizonAppSecret(false);
       toast.success("Horizon configuration saved.");
     } catch (error) {
       console.error("Horizon config update error:", error);

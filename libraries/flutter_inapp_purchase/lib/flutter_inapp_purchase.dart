@@ -148,13 +148,19 @@ class _SharedNativeState {
     };
   }
 
+  /// Whether [purchase] was made after a request for its product that is still
+  /// waiting. Leaves that request's mark.
+  bool boughtAfterRequest(gentype.Purchase purchase) {
+    final askedAt = requestedProductIds[purchase.productId]?.first;
+    return askedAt != null &&
+        purchase.transactionDate >= askedAt - _purchaseRequestClockSkewMs;
+  }
+
   /// Whether the app asked for [purchase]: bought after the request, or a
   /// plan change to what it asked for. Clears that request's mark.
   bool wasRequested(gentype.Purchase purchase) {
-    final askedAt = requestedProductIds[purchase.productId]?.first;
-    final bought = askedAt != null &&
-        purchase.transactionDate >= askedAt - _purchaseRequestClockSkewMs &&
-        _takeMark(purchase.productId);
+    final bought =
+        boughtAfterRequest(purchase) && _takeMark(purchase.productId);
     final changeTargets = purchase is gentype.PurchaseAndroid
         ? purchase.pendingPurchaseUpdateAndroid?.products
         : null;
@@ -303,8 +309,9 @@ class FlutterInappPurchase with RequestPurchaseBuilderApi {
           }
         } catch (error, stackTrace) {
           if (attempt == listenAttempt) {
-            await subscription?.cancel();
+            final failed = subscription;
             subscription = null;
+            await failed?.cancel();
           }
           controller.addError(error, stackTrace);
         }
@@ -582,7 +589,7 @@ class FlutterInappPurchase with RequestPurchaseBuilderApi {
       // A promotion the app itself bought no longer waits to be shown; an old
       // transaction for the same product does not answer the tap.
       if (purchase.productId == _shared.pendingPromotedProductIOS &&
-          _shared.requestedProductIds.containsKey(purchase.productId)) {
+          _shared.boughtAfterRequest(purchase)) {
         _shared.pendingPromotedProductIOS = null;
       }
       controller.add(purchase);

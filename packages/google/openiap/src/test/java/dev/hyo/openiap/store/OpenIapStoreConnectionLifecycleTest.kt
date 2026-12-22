@@ -179,6 +179,34 @@ class OpenIapStoreConnectionLifecycleTest {
     }
 
     @Test
+    fun `a repeated developer billing choice leaves the next request in flight`() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val module = FakeOpenIapProtocol()
+        val store = OpenIapStore(module.protocol)
+        val nativeResults = ArrayDeque<CompletableDeferred<RequestPurchaseResult?>>()
+        module.onRequestPurchase = { CompletableDeferred<RequestPurchaseResult?>().also(nativeResults::add).await() }
+        val choice = DeveloperProvidedBillingDetailsAndroid(externalTransactionToken = "token", products = emptyList())
+        fun choose() = module.developerProvidedBillingListeners.toList().forEach { it.onDeveloperProvidedBilling(choice) }
+
+        try {
+            val first = async { store.requestPurchase(purchaseProps("coins")) }
+            runCurrent()
+            choose()
+            assertTrue(store.status.value.loadings.purchasing.isEmpty())
+            val next = async { store.requestPurchase(purchaseProps("coins")) }
+            runCurrent()
+            choose()
+            assertEquals(setOf("coins"), store.status.value.loadings.purchasing)
+            nativeResults.forEach { it.complete(RequestPurchaseResultPurchases(emptyList())) }
+            first.await()
+            next.await()
+        } finally {
+            store.clear()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun `an event for another product leaves the purchase in flight untouched`() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val module = FakeOpenIapProtocol()

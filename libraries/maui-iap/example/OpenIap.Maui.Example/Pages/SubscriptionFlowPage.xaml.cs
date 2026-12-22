@@ -791,14 +791,17 @@ public partial class SubscriptionFlowPage : ContentPage
         }
 
         // The base plan has a single phase; an offer's first phase is its trial or discount.
-        var basePlan = (sub as ProductSubscriptionAndroid)?.SubscriptionOffers
+        var offers = (sub as ProductSubscriptionAndroid)?.SubscriptionOffers;
+        var basePlan = offers?
             .FirstOrDefault(offer => offer.PricingPhasesAndroid?.PricingPhaseList.Count is null or 1);
         if (basePlan?.Period is { } period)
         {
             return $"{period.Value} {period.Unit.ToJson()}";
         }
 
-        return "Unknown";
+        // Without one, an offer's last phase is the plan it renews on.
+        return offers?.FirstOrDefault()?.PricingPhasesAndroid?.PricingPhaseList.LastOrDefault()?.BillingPeriod
+            ?? "Unknown";
     }
 
     private static string? GetIntroductoryOffer(ProductSubscription sub)

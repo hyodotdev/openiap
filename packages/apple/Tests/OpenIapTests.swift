@@ -456,6 +456,18 @@ final class OpenIapTests: XCTestCase {
     }
 
     @available(iOS 15.0, macOS 14.0, tvOS 16.0, watchOS 8.0, *)
+    func testAFailedLookupKeepsAPromotionThatReplacedIt() async {
+        let state = IapState()
+        _ = await state.recordPromotedProductAndSnapshotListeners("dev.hyo.first")
+        _ = await state.recordPromotedProductAndSnapshotListeners("dev.hyo.second")
+
+        await state.clearPromotedProduct("dev.hyo.first")
+
+        let pending = await state.promotedProductIdentifier()
+        XCTAssertEqual(pending, "dev.hyo.second")
+    }
+
+    @available(iOS 15.0, macOS 14.0, tvOS 16.0, watchOS 8.0, *)
     func testPurchaseUpdateEmissionDeduplicatesTransactionIds() async {
         let state = IapState()
 

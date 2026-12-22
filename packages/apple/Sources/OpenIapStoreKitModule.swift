@@ -387,7 +387,6 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
         guard let sku else { return nil }
 
         try await ensureConnection()
-        await state.setPromotedProductId(sku)
 
         do {
             let product = try await storeProduct(for: sku, emitsLookupFailure: true)
@@ -395,7 +394,7 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
         } catch is CancellationError {
             throw CancellationError()
         } catch {
-            await state.setPromotedProductId(nil)
+            await state.clearPromotedProduct(sku)
             throw error
         }
         #else

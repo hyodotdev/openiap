@@ -104,6 +104,23 @@ class OpenIapStoreStateTest {
     }
 
     @Test
+    fun `an acknowledged token is not acknowledged again while its consume runs`() = runBlocking {
+        store.finishTransaction(purchase("token"), false)
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        module.finishGate = gate
+        val consume = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            store.finishTransaction(purchase("token"), true)
+        }
+
+        // The finished acknowledgement answers this; the running consume must not hold it.
+        kotlinx.coroutines.withTimeout(1_000) { store.finishTransaction(purchase("token"), false) }
+
+        gate.complete(Unit)
+        consume.join()
+        assertEquals(2, module.finishTransactionCalls.get())
+    }
+
+    @Test
     fun `concurrent finishes of one token reach the store once`() {
         module.finishDelayMillis = 50
 

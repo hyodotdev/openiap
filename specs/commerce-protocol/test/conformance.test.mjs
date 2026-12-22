@@ -561,7 +561,7 @@ describe("the portable conformance runner", () => {
       });
       return report.results
         .flatMap((result) => result.failures)
-        .filter((failure) => failure.includes("not idempotent"));
+        .filter((failure) => /not idempotent|^repeat: /.test(failure));
     };
     expect(
       await run((call) => ({
@@ -571,6 +571,13 @@ describe("the portable conformance runner", () => {
     ).toEqual([]);
     expect(
       await run((call) => ({ code: `CODE_${call}`, message: "Failed" })),
+    ).not.toEqual([]);
+    // A repeat must still carry a message.
+    expect(
+      await run((call) => ({
+        code: "VERIFICATION_FAILED",
+        message: call % 2 === 1 ? "Failed" : "",
+      })),
     ).not.toEqual([]);
   });
 

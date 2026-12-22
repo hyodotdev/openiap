@@ -337,10 +337,16 @@ enum ExpoIapHelper {
 
         let owner = ObjectIdentifier(module)
         guard promotedProductSubs[owner] == nil else { return }
-        promotedProductSubs[owner] = OpenIapModule.shared.promotedProductListenerIOS { [weak module] productId in
+        promotedProductSubs[owner] = OpenIapModule.shared.promotedProductListenerIOS { [weak module] _ in
             Task { @MainActor in
-                let payload = await promotedProductPayload(productId)
-                module?.sendEvent(IapEvent.promotedProductIos.rawValue, payload)
+                do {
+                    // A Product needs StoreKit's price and type, so a failed load sends nothing.
+                    guard let product = try await OpenIapModule.shared.getPromotedProductIOS() else { return }
+                    let payload = sanitizeDictionary(OpenIapSerialization.encode(product))
+                    module?.sendEvent(IapEvent.promotedProductIos.rawValue, payload)
+                } catch {
+                    ExpoIapLog.failure("promotedProductListenerIOS", error: error)
+                }
             }
         }
     }
@@ -351,18 +357,6 @@ enum ExpoIapHelper {
 
         guard let subscription = promotedProductSubs.removeValue(forKey: ObjectIdentifier(module)) else { return }
         OpenIapModule.shared.removeListener(subscription)
-    }
-
-    private static func promotedProductPayload(_ productId: String) async -> [String: Any] {
-        do {
-            if let product = try await OpenIapModule.shared.getPromotedProductIOS() {
-                return sanitizeDictionary(OpenIapSerialization.encode(product))
-            }
-        } catch {
-            ExpoIapLog.failure("promotedProductListenerIOS", error: error)
-        }
-        // StoreKit could not load the product; the id still lets the app buy it.
-        return ["id": productId, "title": productId, "description": "", "type": "in-app", "platform": "ios"]
     }
 
     static func setupStore(module: ExpoIapModule) -> UInt64 {

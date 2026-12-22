@@ -1213,13 +1213,15 @@ function Releases() {
               <code>getPromotedProductIOS</code>.
             </li>
             <li>
-              <strong>expo-iap 6.8.1</strong>: every tap on a promoted App Store
-              product reaches the listener. On Onside, product requests can
-              overlap, an unknown product ID no longer fails the whole request,
-              and errors carry OpenIAP codes such as <code>user-cancelled</code>
-              . Invalid Android purchase arguments reject with{' '}
-              <code>developer-error</code>, and the config plugin keeps the
-              app&apos;s own Vega dependency versions.
+              <strong>expo-iap 6.8.1</strong>: repeated taps on a promoted App
+              Store product all reach the listener. A product StoreKit cannot
+              load sends no event, where the listener used to get an incomplete
+              one. On Onside, product requests can overlap, an unknown product
+              ID no longer fails the whole request, and errors carry OpenIAP
+              codes such as <code>user-cancelled</code>. Invalid Android
+              purchase arguments reject with <code>developer-error</code>, and
+              the config plugin keeps the app&apos;s own Vega dependency
+              versions.
             </li>
             <li>
               <strong>flutter_inapp_purchase 11.8.1</strong>: the request

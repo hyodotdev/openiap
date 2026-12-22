@@ -81,6 +81,7 @@ jobs:
         working-directory: ${{ github.workspace }}
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
+          PREVIOUS: ${{ github.event.before }}
         run: |
           # A push is compared with what production runs, so a change whose
           # own deploy failed or was cancelled still ships. An unreadable
@@ -92,6 +93,11 @@ jobs:
           deploy=true
           if [ -n "$BASE" ]; then
             deploy="$(bun scripts/ci/kit-deploy-needed.mjs "$BASE")"
+          fi
+          # That revision is Fly's. Convex deploys first and can be ahead of it,
+          # so what this push itself changes, a revert included, ships too.
+          if [ "$deploy" = false ] && [ -n "$PREVIOUS" ]; then
+            deploy="$(bun scripts/ci/kit-deploy-needed.mjs "$PREVIOUS")"
           fi
           # Only an explicit `false` skips the deploy.
           [ "$deploy" = false ] || deploy=true

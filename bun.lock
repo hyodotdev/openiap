@@ -30,6 +30,7 @@
         "openiap": "bin/openiap.mjs",
       },
       "dependencies": {
+        "json5": "^2.2.3",
         "yaml": "^2.9.0",
       },
     },

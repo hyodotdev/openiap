@@ -28,7 +28,8 @@ export type VegaProjectOptions = {
    */
   title?: string;
   /**
-   * Main interactive component id. Defaults to `${packageId}.main`.
+   * Main interactive component id. Defaults to `${packageId}.main`. Must match
+   * the id in manifest.toml when the app keeps its own.
    */
   componentId?: string;
   /**

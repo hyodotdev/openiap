@@ -945,6 +945,30 @@ describe("upsertFromStore localization preservation", () => {
     });
   });
 
+  it.each([
+    ["IOS", "NonConsumable", "Old"],
+    ["Android", "Consumable", "Edited"],
+  ] as const)(
+    "on %s a one-time draft of the other kind ends as %s",
+    async (platform, type, title) => {
+      const store = db();
+      Object.assign(store.tables.products[0], {
+        platform,
+        state: "Draft",
+        type: "Consumable",
+        title: "Edited",
+        syncedAt: 1,
+        updatedAt: 2,
+      });
+      await upsertFromStore._handler(
+        { db: store },
+        pull({ platform, type: "NonConsumable", title: "Old" }),
+      );
+
+      expect(store.tables.products[0]).toMatchObject({ type, title });
+    },
+  );
+
   it("takes the store's approval of an edit that waited for manual review", async () => {
     const store = db();
     const row = store.tables.products[0];

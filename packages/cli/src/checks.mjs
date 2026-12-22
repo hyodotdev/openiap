@@ -1,3 +1,5 @@
+import JSON5 from "json5";
+
 import {
   BUNDLED_FILES,
   clientFiles,
@@ -392,32 +394,6 @@ function reachesBundle(root, framework, name, file) {
   return pubspecAssets(root).includes(file);
 }
 
-/** EAS reads eas.json as JSON5: comments, trailing commas, bare keys and '…'. */
-function parseEasConfig(text) {
-  const json = text.replace(/^\uFEFF/, "");
-  try {
-    return JSON.parse(json);
-  } catch {
-    // Strings match first, so a `//` or a comma inside one is left alone.
-    const code = json.replace(
-      /"(?:\\.|[^"\\])*"|'((?:\\.|[^'\\])*)'|\/\/[^\n]*|\/\*[\s\S]*?\*\//g,
-      (match, quoted) =>
-        quoted !== undefined
-          ? `"${quoted.replace(/\\'/g, "'").replace(/(?<!\\)"/g, '\\"')}"`
-          : match.startsWith("/")
-            ? " "
-            : match,
-    );
-    return JSON.parse(
-      code.replace(
-        /"(?:\\.|[^"\\])*"|,(?=\s*[}\]])|[A-Za-z_$][\w$]*(?=\s*:)/g,
-        (match) =>
-          match.startsWith('"') ? match : match === "," ? "" : `"${match}"`,
-      ),
-    );
-  }
-}
-
 /** Distinguish bundled secrets from values used only during configuration. */
 export function secretKeyChecks(root, framework) {
   const findings = [];
@@ -429,7 +405,7 @@ export function secretKeyChecks(root, framework) {
       let entries;
       if (file === "eas.json") {
         try {
-          const config = parseEasConfig(text);
+          const config = JSON5.parse(text);
           entries = Object.values(config?.build ?? {}).flatMap((profile) =>
             ["ios", "android"].flatMap((platform) =>
               Object.entries({

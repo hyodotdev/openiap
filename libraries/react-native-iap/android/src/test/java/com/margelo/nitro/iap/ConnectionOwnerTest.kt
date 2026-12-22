@@ -2,6 +2,8 @@ package com.margelo.nitro.iap
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ConnectionOwnerTest {
@@ -19,6 +21,19 @@ class ConnectionOwnerTest {
         owner.claim(new) { ended += "new" }
         owner.claim(new) { ended += "new" }
         assertEquals(listOf("old"), ended)
+    }
+
+    @Test
+    fun `only the newest runtime owns the connection`() = runBlocking {
+        val owner = ConnectionOwner()
+        val old = Any()
+        val new = Any()
+
+        owner.claim(old) {}
+        assertTrue(owner.owns(old))
+        owner.claim(new) {}
+        assertFalse(owner.owns(old))
+        assertTrue(owner.owns(new))
     }
 
     @Test

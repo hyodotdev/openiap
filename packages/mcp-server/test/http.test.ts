@@ -526,6 +526,21 @@ describe("remote MCP HTTP server", () => {
         `${process.env.IAPKIT_BASE_URL}/v1/webhooks/<IAPKIT_PUBLISHABLE_KEY>`,
       );
       expect(selfHosted.note).toContain("IAPKIT_PUBLIC_BASE_URL");
+      expect(selfHosted.note).not.toContain("omit baseUrl");
+
+      // The caller's own loopback address must not win over the public one.
+      const passed = await callTool<{ note: string }>(
+        baseUrl,
+        sessionId,
+        "iapkit_inspect_state",
+        {
+          apiKey: "openiap-kit_sk_inspect",
+          baseUrl: process.env.IAPKIT_BASE_URL,
+        },
+      );
+      expect(passed.note).toContain(
+        "Set IAPKIT_PUBLIC_BASE_URL to this kit's public URL and omit baseUrl.",
+      );
     } finally {
       if (previousBaseUrl === undefined) delete process.env.IAPKIT_BASE_URL;
       else process.env.IAPKIT_BASE_URL = previousBaseUrl;

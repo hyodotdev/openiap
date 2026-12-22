@@ -75,11 +75,12 @@ test("--version preserves prerelease identifiers", (context) => {
     cpSync(path.join(packageRoot, directory), path.join(root, directory), {
       recursive: true,
     });
-  cpSync(
-    path.dirname(fileURLToPath(import.meta.resolve("yaml/package.json"))),
-    path.join(root, "node_modules/yaml"),
-    { recursive: true },
-  );
+  for (const name of ["json5", "yaml"])
+    cpSync(
+      path.dirname(fileURLToPath(import.meta.resolve(`${name}/package.json`))),
+      path.join(root, "node_modules", name),
+      { recursive: true },
+    );
   for (const version of ["0.1.0-alpha.0", "0.1.0-beta.0", "0.1.0"]) {
     writeFileSync(path.join(root, "package.json"), JSON.stringify({ version }));
     assert.equal(

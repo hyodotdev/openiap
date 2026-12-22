@@ -245,10 +245,14 @@ class OpenIapStore(private val module: OpenIapProtocol) {
         releasePurchasing(purchaseClaim.get())
     }
 
+    // Play can repeat a choice, which must not end a newer request for the same product.
+    private val endedByChoiceTokens = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+
     // The same for developer billing, whose details can name another product or none.
     private val developerProvidedBillingListener =
         dev.hyo.openiap.listener.OpenIapDeveloperProvidedBillingListener { details ->
-            endRequestFor(details.products.map { it.id })
+            val token = details.externalTransactionToken
+            if (token == null || endedByChoiceTokens.add(token)) endRequestFor(details.products.map { it.id })
         }
 
     private fun attachPurchaseListeners() {
@@ -528,7 +532,7 @@ class OpenIapStore(private val module: OpenIapProtocol) {
         while (true) {
             val attempt = CompletableDeferred<Unit>()
             val shared = key?.let { (token, _) ->
-                finishesByToken[token to true] ?: finishesByToken.putIfAbsent(key, attempt)
+                finishesByToken[key] ?: finishesByToken[token to true] ?: finishesByToken.putIfAbsent(key, attempt)
             }
             if (shared != null) {
                 try {

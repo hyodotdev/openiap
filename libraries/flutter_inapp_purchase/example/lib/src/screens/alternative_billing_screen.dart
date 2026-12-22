@@ -394,7 +394,16 @@ Important:
 
     setState(() {
       _isProcessing = true;
-      _purchaseResult = 'Starting External Payments purchase...';
+      // Before the request: its listener writes the result while this waits.
+      _purchaseResult = '''
+External Payments dialog shown
+
+Product: ${product.id}
+
+Waiting for user choice:
+- Google Play -> purchaseUpdatedListener
+- Developer billing -> developerProvidedBillingListener
+''';
     });
 
     try {
@@ -412,18 +421,6 @@ Important:
           ),
         )),
       );
-
-      setState(() {
-        _purchaseResult = '''
-External Payments dialog shown
-
-Product: ${product.id}
-
-Waiting for user choice:
-- Google Play -> purchaseUpdatedListener
-- Developer billing -> developerProvidedBillingListener
-''';
-      });
     } catch (e) {
       debugPrint('[Android] External Payments error: $e');
       setState(() {

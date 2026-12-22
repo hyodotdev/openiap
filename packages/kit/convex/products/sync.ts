@@ -211,11 +211,15 @@ export const upsertFromStore = internalMutation({
       existing &&
       args.state !== "Removed" &&
       hasUnpushedKitEdit(existing) &&
-      (existing.type === "Subscription") === (args.type === "Subscription")
+      (existing.type === args.type ||
+        (args.platform === "Android" &&
+          existing.type !== "Subscription" &&
+          args.type !== "Subscription"))
     ) {
       // A `both` sync pulls first; overwriting the row would lose the edit
-      // before the push half sends it. A subscription drafted as a one-time
-      // product, or the reverse, can never be pushed, so the store's row wins.
+      // before the push half sends it. A draft of another type can never be
+      // pushed, so the store's row wins; Play does not tell consumables from
+      // non-consumables, so there that choice is the draft's.
       await ctx.db.patch(existing._id, {
         storeRef: args.storeRef,
         storeStatus: args.storeStatus ?? null,
