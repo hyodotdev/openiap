@@ -57,11 +57,12 @@ export function classifySubscriptionPage(nodes) {
 
 /**
  * Cancels each of `products` that renews. Returns { outcome, steps, endsAt?, detail? } with
- * outcome "cancelled" | "blocked" | "not-found" | "timeout"; endsAt is the latest end date Play shows.
+ * outcome "cancelled" | "blocked" | "nothing-renews" | "timeout" (a product's page never said
+ * whether it renews); endsAt is the latest end date Play shows.
  */
 export async function cancelPlaySubscriptions(
   device,
-  { appId, products, timeoutMs = 120_000, log = () => {} },
+  { appId, products, timeoutMs = 120_000, log = () => {}, wait = sleep },
 ) {
   const steps = [];
   const note = (step) => {
@@ -69,13 +70,14 @@ export async function cancelPlaySubscriptions(
     log(step);
   };
   let cancelledAny = false;
+  let unresolved = false;
   let endsAt = null;
   for (const product of products) {
     device.wake();
     device.shell(
       `am start -a android.intent.action.VIEW -d 'https://play.google.com/store/account/subscriptions?sku=${product}&package=${appId}' ${PLAY}`,
     );
-    await sleep(4000);
+    await wait(4000);
     const deadline = Date.now() + timeoutMs;
     let tappedCancel = 0;
     let done = false;
@@ -102,7 +104,7 @@ export async function cancelPlaySubscriptions(
             note(`${product}: survey: choose "${label(page.radio)}"`);
             device.tap(page.radio);
             surveyed = true;
-            await sleep(800);
+            await wait(800);
           }
           if (page.next) {
             note(`${product}: survey: tap ${label(page.next)}`);
@@ -126,15 +128,20 @@ export async function cancelPlaySubscriptions(
         if (page.endsAt) endsAt = Math.max(endsAt ?? 0, page.endsAt);
         done = true;
       }
-      await sleep(2000);
+      await wait(2000);
     }
     if (!done) {
       note(
         `${product}: no cancellable subscription page${tappedCancel ? " after cancelling" : ""}`,
       );
-      if (tappedCancel) return { outcome: "timeout", steps };
+      unresolved = true;
     }
   }
   device.key("KEYCODE_BACK");
-  return { outcome: cancelledAny ? "cancelled" : "not-found", steps, endsAt };
+  if (unresolved) return { outcome: "timeout", steps, endsAt };
+  return {
+    outcome: cancelledAny ? "cancelled" : "nothing-renews",
+    steps,
+    endsAt,
+  };
 }

@@ -48,7 +48,13 @@ export function classifyManageScreen(nodes, productPattern = /Premium/) {
     };
   }
   if (nodes.some((node) => CANCELLED.test(node.label)))
-    return { state: "cancelled" };
+    return {
+      state: "cancelled",
+      // Whether this is the product, with no plan of it still renewing.
+      product:
+        nodes.some((node) => productPattern.test(node.label)) &&
+        !nodes.some((node) => /\bRenews\b/i.test(node.label)),
+    };
   const row = nodes.find(
     (node) =>
       (node.type === "Cell" || node.type === "Button") &&
@@ -64,10 +70,17 @@ export function classifyManageScreen(nodes, productPattern = /Premium/) {
  * sandbox account's; any other mode stops there. Returns { outcome:
  * "cancelled" | "stopped-at-password" | "not-sandbox" |
  * "password-not-entered" | "password-rejected" | "not-found", steps }.
+ * `mayBeCancelled` says an earlier attempt may have cancelled it already.
  */
 export async function cancelSubscription(
   wda,
-  { mode, sandboxAccount, timeoutMs = 90_000, log = () => {} },
+  {
+    mode,
+    sandboxAccount,
+    mayBeCancelled = false,
+    timeoutMs = 90_000,
+    log = () => {},
+  },
 ) {
   const steps = [];
   const note = (step) => {
@@ -79,7 +92,10 @@ export async function cancelSubscription(
   let typed = false;
   while (Date.now() < deadline) {
     const screen = classifyManageScreen(flatten(await wda.tree()));
-    if (screen.state === "cancelled" && sawCancel) {
+    if (
+      screen.state === "cancelled" &&
+      (sawCancel || (mayBeCancelled && screen.product))
+    ) {
       note("subscription shows it is cancelled");
       return { outcome: "cancelled", steps };
     }

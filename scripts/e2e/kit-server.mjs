@@ -9,22 +9,26 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+import { readEnv } from "./env-file.mjs";
 import { onInterrupt } from "./on-interrupt.mjs";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function readEnvFile(file) {
-  if (!fs.existsSync(file)) return {};
-  return Object.fromEntries(
-    fs
-      .readFileSync(file, "utf8")
-      .split("\n")
-      .map((line) =>
-        line.match(/^\s*(?:export\s+)?([A-Z0-9_]+)\s*=\s*"?([^"\n]*)"?\s*$/),
-      )
-      .filter(Boolean)
-      .map(([, key, value]) => [key, value]),
-  );
+/** The dev deployment `convexUrl` names; throws when it is production or production cannot be ruled out. */
+export function devDeployment(convexUrl, production) {
+  const name = production.IAPKIT_PRODUCTION_CONVEX_DEPLOYMENT;
+  const url = production.IAPKIT_PRODUCTION_CONVEX_URL;
+  if (!/^[a-z]+-[a-z]+-\d+$/.test(name ?? "") || !URL.canParse(url ?? ""))
+    throw new Error(
+      "packages/kit/production.env does not name the production deployment and URL; production cannot be ruled out",
+    );
+  const { hostname } = new URL(convexUrl);
+  const deployment = hostname.split(".")[0];
+  if (deployment === name || hostname === new URL(url).hostname)
+    throw new Error(
+      "packages/kit/.env.local points at the production deployment",
+    );
+  return deployment;
 }
 
 export async function health(url) {
@@ -41,32 +45,15 @@ export async function health(url) {
 /** Starts the server on `port` and returns { url, logFile, stop }. */
 export async function startKitServer({ repoRoot, port = 3100, logFile }) {
   const kit = path.join(repoRoot, "packages/kit");
-  const convexUrl = readEnvFile(
-    path.join(kit, ".env.local"),
-  ).VITE_KIT_CONVEX_URL;
+  const convexUrl = readEnv(path.join(kit, ".env.local")).VITE_KIT_CONVEX_URL;
   if (!convexUrl)
     throw new Error(
       "packages/kit/.env.local has no VITE_KIT_CONVEX_URL (the dev deployment)",
     );
-  const host = new URL(convexUrl).hostname.toLowerCase();
-  const name = host.split(".")[0];
-  const production = readEnvFile(path.join(kit, "production.env"));
-  if (!production.IAPKIT_PRODUCTION_CONVEX_DEPLOYMENT) {
-    throw new Error(
-      "packages/kit/production.env is missing; production cannot be ruled out",
-    );
-  }
-  const productionHost = (
-    production.IAPKIT_PRODUCTION_CONVEX_URL ?? ""
-  ).replace(/^https:\/\//, "");
-  if (
-    name === production.IAPKIT_PRODUCTION_CONVEX_DEPLOYMENT ||
-    host === productionHost
-  ) {
-    throw new Error(
-      "packages/kit/.env.local points at the production deployment",
-    );
-  }
+  const name = devDeployment(
+    convexUrl,
+    readEnv(path.join(kit, "production.env")),
+  );
 
   const env = {
     ...process.env,

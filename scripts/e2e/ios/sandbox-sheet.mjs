@@ -104,9 +104,28 @@ export async function closeEverything(wda) {
  * "password-not-entered" | "password-rejected" | "alert-dismissed", steps }.
  * "alert-dismissed" means an alert (Local Network, or the app's own) covered the
  * app before any sheet, so the tap that should have opened it was lost; the
- * caller repeats its flow.
+ * caller repeats its flow. `onPurchase` runs once the store sold the product, or may
+ * have when a later step throws.
  */
 export async function completeSandboxSheet(
+  wda,
+  { onPurchase = () => {}, ...options },
+) {
+  let confirmed = false;
+  try {
+    return await driveSheet(wda, {
+      ...options,
+      onConfirm: () => (confirmed = true),
+      onPurchase,
+    });
+  } catch (error) {
+    // The store may have completed a confirmed purchase before this failed.
+    if (confirmed) onPurchase();
+    throw error;
+  }
+}
+
+async function driveSheet(
   wda,
   {
     mode,
@@ -115,6 +134,8 @@ export async function completeSandboxSheet(
     resubmitAfterMs = RESUBMIT_AFTER_MS,
     sandboxAccount,
     onAccount = () => {},
+    onConfirm,
+    onPurchase,
     log = () => {},
   },
 ) {
@@ -156,6 +177,7 @@ export async function completeSandboxSheet(
       // Tap once; the sheet stays up while StoreKit processes the purchase.
       if (sheet.confirm && !confirmed) {
         note(`payment sheet: tap ${sheet.confirm.label}`);
+        onConfirm();
         await wda.tapNode(sheet.confirm);
         confirmed = true;
       }
@@ -197,16 +219,19 @@ export async function completeSandboxSheet(
       }
       // A restore alert's OK is enabled even while empty, so the bullets prove the text landed.
       let held;
+      let gone = false;
       for (let attempt = 1; attempt <= 2 && !held; attempt += 1) {
+        // The screen may have changed since it was classified; type only into a prompt that still qualifies.
+        const now = await snapshot(wda, account);
+        gone = now.state !== "password" || !now.sandbox;
+        if (gone) break;
         note(`password prompt: typing from keychain (attempt ${attempt})`);
-        await typeSandboxPassword(
-          wda,
-          (await snapshot(wda, account)).field ?? sheet.field,
-        );
+        await typeSandboxPassword(wda, now.field);
         await sleep(1000);
         const after = await snapshot(wda, account);
         if (holdsSandboxPassword(after.field)) held = after;
       }
+      if (gone) continue;
       if (!held) {
         note("password field did not take the text; closing");
         await closeEverything(wda);
@@ -218,6 +243,7 @@ export async function completeSandboxSheet(
         `password prompt: ${await submitSandboxPassword(wda, held.confirm)}`,
       );
     } else if (sheet.state === "done") {
+      onPurchase();
       note(`result: tap ${sheet.done.label}`);
       await wda.tapNode(sheet.done);
       return { outcome: "purchased", account, steps };
@@ -225,6 +251,7 @@ export async function completeSandboxSheet(
       closedAt ||= Date.now();
       // No result alert came, which StoreKit does for some flows.
       if (Date.now() - closedAt > RESULT_ALERT_WAIT_MS) {
+        onPurchase();
         note("sheet closed");
         return { outcome: "purchased", account, steps };
       }

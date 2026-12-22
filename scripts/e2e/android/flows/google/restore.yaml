@@ -3,10 +3,15 @@ appId: dev.hyo.martie
 ---
 - launchApp
 - tapOn: "Available\nPurchases"
+# Anchored, since plain text matches any part and "View and restore purchases" comes first.
 - scrollUntilVisible:
-    element: "Restore Purchases"
+    element: "^Restore Purchases$"
     direction: DOWN
     centerElement: true
     timeout: 30000
-- tapOn: "Restore Purchases"
-- waitForAnimationToEnd
+- tapOn: "^Restore Purchases$"
+# The result card is above the list.
+- scrollUntilVisible:
+    element: "Purchases restored."
+    direction: UP
+    timeout: 60000

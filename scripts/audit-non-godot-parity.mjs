@@ -65,7 +65,9 @@ execFileSync(
   [
     "--test",
     ...[
+      "scripts/e2e/env-file.test.mjs",
       "scripts/e2e/kit-server.test.mjs",
+      "scripts/e2e/on-interrupt.test.mjs",
       "scripts/e2e/restore-files.test.mjs",
       "scripts/e2e/run-output.test.mjs",
       "scripts/e2e/ios/sandbox-sheet.test.mjs",

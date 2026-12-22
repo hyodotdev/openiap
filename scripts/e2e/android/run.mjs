@@ -24,6 +24,11 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import { health, startKitServer, verifyRequestsSince } from "../kit-server.mjs";
+import {
+  finishOnInterrupt,
+  stopIfInterrupted,
+  wasInterrupted,
+} from "../on-interrupt.mjs";
 import { createRunDir, tableCell } from "../run-output.mjs";
 import { Device, listDevices } from "./adb.mjs";
 import { AppTester } from "./app-tester.mjs";
@@ -171,6 +176,7 @@ const state = {
   reverseCreated: false,
   uiautomatorPreinstalled: true,
   preexistingApks: [],
+  exampleReplaced: false, // whether the app on the device is no longer the one found there
 };
 
 // ---------- device bookkeeping ----------
@@ -212,19 +218,30 @@ function removeReverse() {
 
 function installExample(cellCtx, apk) {
   say(`${cellCtx.cell}: install ${path.relative(repoRoot, apk)}`);
+  state.exampleReplaced = true;
   device.uninstall(APP_ID);
   device.install(apk);
 }
 
 // ---------- store state ----------
 
-async function playOwnership() {
+/** Runs the Play probe, which takes the example's place on the device; `cellCtx` names the example to put back. */
+async function probePlay(options, cellCtx) {
   state.probeApk ??= buildProbe(
     repoRoot,
     out,
     path.join(out, "play-probe-build.log"),
   );
-  const probe = await runProbe(device, state.probeApk);
+  state.exampleReplaced = true;
+  try {
+    return await runProbe(device, state.probeApk, options);
+  } finally {
+    if (cellCtx) installExample(cellCtx, CELLS[cellCtx.cell].apk(cellCtx));
+  }
+}
+
+async function playOwnership(cellCtx) {
+  const probe = await probePlay({}, cellCtx);
   return {
     certified: probe.owned.some((item) => item.product === PRODUCT.certified),
     subscriptions: probe.owned
@@ -254,7 +271,7 @@ const ownership = () =>
   store === "amazon" ? amazonOwnership() : playOwnership();
 
 /** Makes Certified purchasable again: Play consumes it through the probe, App Tester deletes its rows. */
-async function releaseCertified(cellCtx, apk) {
+async function releaseCertified(cellCtx) {
   if (store === "amazon") {
     const rows = (await appTester.transactions()).filter(
       (row) => row.sku === PRODUCT.certified,
@@ -265,15 +282,7 @@ async function releaseCertified(cellCtx, apk) {
     appTester.close();
     return `deleted ${rows.length} Certified row(s) in App Tester`;
   }
-  state.probeApk ??= buildProbe(
-    repoRoot,
-    out,
-    path.join(out, "play-probe-build.log"),
-  );
-  const probe = await runProbe(device, state.probeApk, {
-    consume: PRODUCT.certified,
-  });
-  if (apk) installExample(cellCtx, apk);
+  const probe = await probePlay({ consume: PRODUCT.certified }, cellCtx);
   if (!["consumed", "not-owned"].includes(probe.consume))
     throw new Error(`could not consume Certified: ${probe.consume}`);
   return `Certified ${probe.consume} through the Play probe`;
@@ -311,6 +320,7 @@ async function awaitVerification(
   const deadline = Date.now() + timeoutMs;
   let last = null;
   while (Date.now() < deadline) {
+    await stopIfInterrupted();
     const products = new Map(
       debugLinesSince(kitLog, offset).map((line) => [
         line.corrId,
@@ -358,7 +368,13 @@ function maestro(cellCtx, flow, env = {}) {
   });
 }
 
-async function purchaseOnce(cellCtx, flow, productPattern) {
+/** Buys once; `onBought` runs when the store sold it, before the verification that may still fail. */
+async function purchaseOnce(
+  cellCtx,
+  flow,
+  productPattern,
+  onBought = () => {},
+) {
   ensureReverse();
   const offset = logLength(cellCtx.kitLog);
   maestro(cellCtx, flow);
@@ -386,6 +402,7 @@ async function purchaseOnce(cellCtx, flow, productPattern) {
   if (/plan will expire on|extend your plan/i.test(sheet.text ?? ""))
     cellCtx.prepaid =
       endDate(sheet.text) ?? Date.now() + EXPIRY_WAIT_MS.monthly;
+  onBought();
   const verified = await awaitVerification(
     cellCtx.kitLog,
     offset,
@@ -408,17 +425,25 @@ async function waitForExpiry() {
     say(
       `wait ${Math.ceil(remaining / 60_000)} min for the test subscription to expire`,
     );
-    await sleep(remaining);
+    while (Date.now() < state.expiresAfter) {
+      await stopIfInterrupted();
+      await sleep(1000);
+    }
   }
   state.expiresAfter = 0;
   if (state.subscription === "prepaid") state.subscription = null;
 }
 
+/** The products whose renewal to turn off. A plan change moves some examples to another product, so Play is asked. */
+async function renewingProducts(cellCtx) {
+  if (state.subscription !== "yearly") return [PRODUCT.monthly];
+  const { subscriptions } = await playOwnership(cellCtx);
+  return subscriptions
+    .filter((sub) => sub.autoRenewing)
+    .map((sub) => sub.product);
+}
+
 async function cancelSubscription(cellCtx) {
-  const products =
-    state.subscription === "yearly"
-      ? [PRODUCT.monthly, PRODUCT.yearly]
-      : [PRODUCT.monthly];
   let outcome;
   if (store === "amazon") {
     const rows = (await appTester.transactions()).filter(
@@ -450,7 +475,7 @@ async function cancelSubscription(cellCtx) {
   } else {
     const cancel = await cancelPlaySubscriptions(device, {
       appId: APP_ID,
-      products,
+      products: await renewingProducts(cellCtx),
       log: (step) => say(`${cellCtx?.cell ?? "reset"} cancel:   ${step}`),
     });
     fs.appendFileSync(
@@ -501,7 +526,7 @@ async function cancelSubscription(cellCtx) {
   return outcome;
 }
 
-async function runScenario(cellCtx, scenario, apk) {
+async function runScenario(cellCtx, scenario) {
   switch (scenario) {
     case "consumable": {
       // Twice: a second purchase of the same product only succeeds if the first was consumed.
@@ -521,15 +546,15 @@ async function runScenario(cellCtx, scenario, apk) {
     case "non-consumable": {
       let note = "";
       if (state.certifiedOwned) {
-        note = `${await releaseCertified(cellCtx, apk)}; `;
+        note = `${await releaseCertified(cellCtx)}; `;
         state.certifiedOwned = false;
       }
       const outcome = await purchaseOnce(
         cellCtx,
         "non-consumable",
         /certified/,
+        () => (state.certifiedOwned = true),
       );
-      if (outcome.result === "PASS") state.certifiedOwned = true;
       return { ...outcome, detail: note + outcome.detail };
     }
     case "subscription": {
@@ -540,17 +565,21 @@ async function runScenario(cellCtx, scenario, apk) {
         };
       await waitForExpiry();
       cellCtx.prepaid = false;
-      const outcome = await purchaseOnce(cellCtx, "subscription", /premium/);
-      if (outcome.result !== "PASS") return outcome;
-      if (cellCtx.prepaid) {
-        state.subscription = "prepaid";
-        state.expiresAfter = cellCtx.prepaid + 30_000;
+      const outcome = await purchaseOnce(
+        cellCtx,
+        "subscription",
+        /premium/,
+        () => {
+          state.subscription = cellCtx.prepaid ? "prepaid" : "monthly";
+          if (cellCtx.prepaid) state.expiresAfter = cellCtx.prepaid + 30_000;
+        },
+      );
+      if (outcome.result === "PASS" && cellCtx.prepaid) {
         return {
           ...outcome,
           detail: `${outcome.detail}; a prepaid plan (no auto-renew), expires ${new Date(cellCtx.prepaid).toLocaleTimeString()}`,
         };
       }
-      state.subscription = "monthly";
       return outcome;
     }
     case "upgrade": {
@@ -559,9 +588,12 @@ async function runScenario(cellCtx, scenario, apk) {
           result: "SKIP",
           detail: "needs the monthly plan from the subscription scenario",
         };
-      const outcome = await purchaseOnce(cellCtx, "upgrade", /premium/);
-      if (outcome.result === "PASS") state.subscription = "yearly";
-      return outcome;
+      return purchaseOnce(
+        cellCtx,
+        "upgrade",
+        /premium/,
+        () => (state.subscription = "yearly"),
+      );
     }
     case "restore": {
       const subscribed =
@@ -613,6 +645,8 @@ async function runCell(cell, ctx) {
   const cellOut = path.join(out, cell);
   fs.mkdirSync(cellOut, { recursive: true });
   const buildLog = path.join(cellOut, "build.log");
+  // With a reused --out, an earlier build's store line must not count for this one.
+  fs.rmSync(buildLog, { force: true });
   const cellCtx = {
     ...ctx,
     cell,
@@ -665,6 +699,12 @@ async function runCell(cell, ctx) {
   }
 
   for (const scenario of scenarios) {
+    if (await wasInterrupted()) break;
+    const unavailable = CELLS[cell].unavailable?.[store]?.[scenario];
+    if (unavailable) {
+      row(scenario, { result: "N/A", detail: unavailable });
+      continue;
+    }
     // Cancelling happens in the store's own UI, so it needs no example flow.
     if (
       scenario !== "cancel-subscription" &&
@@ -678,7 +718,7 @@ async function runCell(cell, ctx) {
     }
     say(`${cell} ${scenario}`);
     try {
-      row(scenario, await runScenario(cellCtx, scenario, apk));
+      row(scenario, await runScenario(cellCtx, scenario));
     } catch (error) {
       row(scenario, {
         result: error.message.startsWith("BLOCKED") ? "BLOCKED" : "FAIL",
@@ -691,23 +731,25 @@ async function runCell(cell, ctx) {
 
 // ---------- reset ----------
 
-async function reset(lastCtx) {
-  const notes = [];
-  const note = (line) => {
-    notes.push(line);
-    say(`reset: ${line}`);
-  };
+/** Cancels what this run bought and puts the test account back; reports what it could not. */
+async function resetAccount(lastCtx, note, fail) {
   if (state.subscription && state.subscription !== "prepaid") {
+    const { subscription } = state;
+    // Whether anything still renews is decided below, from what the store lists.
     const outcome = await cancelSubscription(lastCtx).catch((error) => ({
       result: "FAIL",
       detail: error.message,
     }));
     note(
-      `cancel the ${state.subscription ?? "leftover"} subscription this run bought: ${outcome.result} (${outcome.detail})`,
+      `cancel the ${subscription} subscription this run bought: ${outcome.result} (${outcome.detail})`,
     );
   }
   const remaining = state.expiresAfter - Date.now();
-  if (remaining > 0 && remaining <= Number(values["max-expiry-wait"]) * 60_000)
+  if (
+    remaining > 0 &&
+    remaining <= Number(values["max-expiry-wait"]) * 60_000 &&
+    !(await wasInterrupted())
+  )
     await waitForExpiry();
   else if (remaining > 0)
     note(
@@ -745,7 +787,7 @@ async function reset(lastCtx) {
     note(`App Tester: deleted ${deleted} transaction(s) this run created`);
     const uncancelled = extra.filter((row) => !/CANCEL/i.test(row.status));
     if (uncancelled.length)
-      note(
+      fail(
         `App Tester STILL HOLDS ${uncancelled.length} row(s) from this run (${uncancelled.map((row) => `${row.sku} ${row.status}`).join(", ")}); delete them there`,
       );
     const cancelled = extra.filter((row) => /CANCEL/i.test(row.status));
@@ -754,23 +796,21 @@ async function reset(lastCtx) {
         `App Tester keeps ${cancelled.length} cancelled subscription row(s) from this run (${cancelled.map((row) => `${row.sku} ${row.status}`).join(", ")}): it offers no per-row Delete for them; nothing renews`,
       );
     if (missing.length)
-      note(
+      fail(
         `App Tester LOST ${missing.length} row(s) that existed before the run`,
       );
     if (!extra.length && !missing.length)
       note("App Tester rows match the start of the run");
-  } else if (state.before) {
-    const now = await playOwnership();
+  } else {
+    let now = await playOwnership();
     if (!state.before.certified && now.certified) {
-      const probe = await runProbe(device, state.probeApk, {
-        consume: PRODUCT.certified,
-      });
+      const probe = await probePlay({ consume: PRODUCT.certified });
       note(
         `Certified was not owned before the run: ${probe.consume} through the Play probe`,
       );
     } else if (state.before.certified && !now.certified) {
       // The run consumed it for a purchase that did not complete; buy it back with a test purchase.
-      const probe = await runProbe(device, state.probeApk, {
+      const probe = await probePlay({
         buy: PRODUCT.certified,
         log: (step) => say(`reset:   ${step}`),
       });
@@ -782,10 +822,23 @@ async function reset(lastCtx) {
         `Certified ownership unchanged (${now.certified ? "owned" : "not owned"})`,
       );
     }
-    const active = now.subscriptions.filter((sub) => sub.autoRenewing);
+    if (now.certified !== state.before.certified) {
+      now = await playOwnership();
+      if (now.certified !== state.before.certified)
+        fail(
+          `Certified is ${now.certified ? "still owned" : "no longer owned"}, unlike before the run`,
+        );
+    }
+    const renewedBefore = (sub) =>
+      state.before.subscriptions.some(
+        (old) => old.autoRenewing && old.product === sub.product,
+      );
+    const active = now.subscriptions.filter(
+      (sub) => sub.autoRenewing && !renewedBefore(sub),
+    );
     const lapsing = now.subscriptions.filter((sub) => !sub.autoRenewing);
     if (active.length)
-      note(
+      fail(
         `STILL AUTO-RENEWING: ${active.map((sub) => sub.product).join(", ")}; cancel it in Play Store > Payments & subscriptions`,
       );
     if (lapsing.length)
@@ -794,24 +847,52 @@ async function reset(lastCtx) {
       );
     if (!now.subscriptions.length) note("no test subscription is active");
   }
+}
 
-  device.uninstall(APP_ID);
-  if (state.preexistingApks.length) {
-    device.install(state.preexistingApks);
-    device.shell(`monkey -p ${APP_ID} -c android.intent.category.LAUNCHER 1`, {
-      allowFailure: true,
+/** Puts the device back: the example found on it, the UIAutomator2 driver, and the reverse rule. */
+async function resetDevice(note, attempt) {
+  if (state.exampleReplaced)
+    await attempt("reinstall the example", () => {
+      device.uninstall(APP_ID);
+      if (!state.preexistingApks.length)
+        return note(
+          "no example was installed before the run; left none installed",
+        );
+      device.install(state.preexistingApks);
+      device.shell(
+        `monkey -p ${APP_ID} -c android.intent.category.LAUNCHER 1`,
+        { allowFailure: true },
+      );
+      note(
+        `reinstalled and launched the example that was on the device before the run (${state.preexistingApks.map((file) => path.basename(file)).join(", ")})`,
+      );
     });
-    note(
-      `reinstalled and launched the example that was on the device before the run (${state.preexistingApks.map((file) => path.basename(file)).join(", ")})`,
-    );
-  } else {
-    note("no example was installed before the run; left none installed");
-  }
-  if (!state.uiautomatorPreinstalled) {
-    for (const pkg of UIAUTOMATOR_PACKAGES) device.uninstall(pkg);
-    note("uninstalled the UIAutomator2 driver maestro-runner installed");
-  }
-  note(removeReverse());
+  if (!state.uiautomatorPreinstalled)
+    await attempt("remove the UIAutomator2 driver", () => {
+      for (const pkg of UIAUTOMATOR_PACKAGES) device.uninstall(pkg);
+      note("uninstalled the UIAutomator2 driver maestro-runner installed");
+    });
+  await attempt("remove the reverse rule", () => note(removeReverse()));
+}
+
+/** Undoes the run; a step that fails is a FAIL row and does not stop the others. */
+async function reset(lastCtx) {
+  const notes = [];
+  const note = (line) => {
+    notes.push(line);
+    say(`reset: ${line}`);
+  };
+  const fail = (detail) => failed("reset", detail);
+  const attempt = async (what, step) => {
+    try {
+      await step();
+    } catch (error) {
+      fail(`${what}: ${error.message}`);
+    }
+  };
+  if (state.before)
+    await attempt("test account", () => resetAccount(lastCtx, note, fail));
+  await resetDevice(note, attempt);
   return notes;
 }
 
@@ -822,7 +903,16 @@ const ctx = { repoRoot, store, serial, kitLog: null };
 const results = [];
 let resetNotes = [];
 let kit = null;
-let started = false;
+let lastCtx = null;
+function failed(scenario, detail) {
+  results.push({ store, cell: "-", scenario, result: "FAIL", detail });
+  say(`${scenario}: FAIL (${detail})`);
+}
+finishOnInterrupt(() =>
+  say(
+    "interrupted: resetting after this step (interrupt again to stop at once)",
+  ),
+);
 try {
   if (device) {
     say(
@@ -860,7 +950,6 @@ try {
     say("read what the test account owns before the run");
     state.before = await ownership();
     state.certifiedOwned = state.before.certified;
-    started = true;
     fs.writeFileSync(
       path.join(out, "before.json"),
       `${JSON.stringify(state.before, null, 2)}\n`,
@@ -871,27 +960,18 @@ try {
       );
     }
   }
-  let lastCtx = null;
   for (const cell of cells) {
+    if (await wasInterrupted()) break;
     const rows = await runCell(cell, ctx);
     results.push(...rows);
     lastCtx = { ...ctx, cell, cellOut: path.join(out, cell) };
   }
-  if (started) resetNotes = await reset(lastCtx);
+  if (await wasInterrupted()) failed("run", "interrupted");
 } catch (error) {
-  results.push({
-    store,
-    cell: "-",
-    scenario: "run",
-    result: "FAIL",
-    detail: error.message,
-  });
-  say(`FAIL: ${error.message}`);
-  if (started)
-    resetNotes = await reset(null).catch((resetError) => [
-      `reset failed: ${resetError.message}`,
-    ]);
-  else if (device) resetNotes = [removeReverse()];
+  failed("run", error.message);
+}
+try {
+  if (device) resetNotes = await reset(lastCtx);
 } finally {
   kit?.stop();
 }

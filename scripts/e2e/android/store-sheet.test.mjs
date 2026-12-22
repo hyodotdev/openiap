@@ -182,6 +182,21 @@ test("Play success and errors are told apart", () => {
     ).state,
     "done",
   );
+  const continued = classifyStoreUi(
+    parseUiXml(
+      dump(
+        vending({ text: "Payment successful" }),
+        vending({
+          text: "Continue",
+          class: "android.widget.Button",
+          clickable: "true",
+        }),
+      ),
+    ),
+    "play",
+  );
+  assert.equal(continued.state, "done");
+  assert.equal(continued.dismiss.text, "Continue");
   const error = classifyStoreUi(
     parseUiXml(
       dump(

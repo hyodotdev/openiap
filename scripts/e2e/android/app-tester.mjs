@@ -102,10 +102,19 @@ export class AppTester {
   async transactions() {
     await this.open();
     const byReceipt = new Map();
+    const seen = new Set();
+    let position = null;
     let unchanged = 0;
     for (let page = 0; page < MAX_PAGES && unchanged < 2; page += 1) {
-      const before = byReceipt.size;
-      for (const row of parseAppTesterTransactions(await this.device.nodes())) {
+      const nodes = (await this.device.nodes()).filter(
+        (node) => node.pkg === APP_TESTER,
+      );
+      if (
+        !nodes.some(({ id }) => /^(transaction_list|refresh_button)$/.test(id))
+      )
+        throw new Error("App Tester left Manage Transactions while reading it");
+      for (const row of parseAppTesterTransactions(nodes)) {
+        if (row.receipt) seen.add(row.receipt);
         if (row.receipt && row.status)
           byReceipt.set(row.receipt, {
             type: row.type,
@@ -115,7 +124,12 @@ export class AppTester {
             date: row.date,
           });
       }
-      unchanged = byReceipt.size === before ? unchanged + 1 : 0;
+      // Only a screen that no longer moves is the end; a page without new rows is not.
+      const now = JSON.stringify(
+        nodes.map(({ id, text, bounds }) => [id, text, bounds]),
+      );
+      unchanged = now === position ? unchanged + 1 : 0;
+      position = now;
       this.scrollDown();
       await this.wait(700);
     }
@@ -123,6 +137,8 @@ export class AppTester {
       throw new Error(
         `App Tester's list did not end within ${MAX_PAGES} pages; delete old transactions first`,
       );
+    if (seen.size !== byReceipt.size)
+      throw new Error("App Tester showed a transaction without its status");
     return [...byReceipt.values()];
   }
 

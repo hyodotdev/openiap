@@ -259,6 +259,53 @@ test("manage screen: iOS 27's cancelled notice, the sign-in sheet, and the promp
   );
 });
 
+test("an already cancelled subscription counts only for the product, and only when an earlier attempt may have cancelled it", async () => {
+  const { cancelSubscription } = await import("./cancel-subscription.mjs");
+  const outcomeOf = async (mayBeCancelled, ...labels) => {
+    const wda = {
+      tree: async () => ({
+        type: "XCUIElementTypeApplication",
+        rect,
+        children: labels.map((label) => node("StaticText", label)),
+      }),
+    };
+    const options = { mode: "purchase", mayBeCancelled, timeoutMs: 10 };
+    return (await cancelSubscription(wda, options)).outcome;
+  };
+  const ended = "Expires 21 Dec";
+  assert.deepEqual(
+    await Promise.all([
+      outcomeOf(true, "Premium", ended),
+      outcomeOf(false, "Premium", ended),
+      outcomeOf(true, "Another app", ended),
+      outcomeOf(true, "Premium", ended, "Renews 21 Dec"),
+    ]),
+    ["cancelled", "not-found", "not-found", "not-found"],
+  );
+});
+
+test("reports a purchase as soon as the store may have sold it", async () => {
+  const buy = async (...screens) => {
+    let bought = 0;
+    const wda = {
+      tree: async () => {
+        const next = screens.length > 1 ? screens.shift() : screens[0];
+        if (next instanceof Error) throw next;
+        return next;
+      },
+      tapNode: async () => {},
+    };
+    await completeSandboxSheet(wda, {
+      mode: "purchase",
+      onPurchase: () => (bought += 1),
+    }).catch(() => {});
+    return bought;
+  };
+  const lost = new Error("WebDriverAgent went away");
+  assert.equal(await buy(paymentSheet(), lost), 1);
+  assert.equal(await buy(lost), 0);
+});
+
 test("waits for the result alert that follows the sheet and dismisses it", async () => {
   const appScreen = { type: "XCUIElementTypeApplication", rect, children: [] };
   const resultAlert = {

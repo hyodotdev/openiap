@@ -90,28 +90,32 @@ export async function runProbe(
   { consume, buy, log = () => {} } = {},
 ) {
   device.uninstall(APP_ID);
-  device.install(apk);
-  device.wake();
-  device.logcatClear();
-  const extra = consume
-    ? ` --es consume ${consume}`
-    : buy
-      ? ` --es buy ${buy}`
-      : "";
-  device.shell(`am start -W -n ${APP_ID}/.e2eprobe.ProbeActivity${extra}`);
-  let sheet = null;
-  if (buy) sheet = await completeStorePurchase(device, { store: "play", log });
-  let result = parseProbeLog("");
-  for (
-    let attempt = 0;
-    attempt < 30 && !result.done && !result.error;
-    attempt += 1
-  ) {
-    await sleep(1000);
-    result = parseProbeLog(device.logcat(["-s", "OpenIapE2E:I"]));
+  try {
+    device.install(apk);
+    device.wake();
+    device.logcatClear();
+    const extra = consume
+      ? ` --es consume ${consume}`
+      : buy
+        ? ` --es buy ${buy}`
+        : "";
+    device.shell(`am start -W -n ${APP_ID}/.e2eprobe.ProbeActivity${extra}`);
+    const sheet = buy
+      ? await completeStorePurchase(device, { store: "play", log })
+      : null;
+    let result = parseProbeLog("");
+    for (
+      let attempt = 0;
+      attempt < 30 && !result.done && !result.error;
+      attempt += 1
+    ) {
+      await sleep(1000);
+      result = parseProbeLog(device.logcat(["-s", "OpenIapE2E:I"]));
+    }
+    if (result.error) throw new Error(`play probe: ${result.error}`);
+    if (!result.done) throw new Error("play probe did not finish within 30s");
+    return { ...result, sheet };
+  } finally {
+    device.uninstall(APP_ID);
   }
-  device.uninstall(APP_ID);
-  if (result.error) throw new Error(`play probe: ${result.error}`);
-  if (!result.done) throw new Error("play probe did not finish within 30s");
-  return { ...result, sheet };
 }

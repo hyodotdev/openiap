@@ -312,7 +312,10 @@ export const CELLS = {
             "build",
             "ios",
             "--release",
-            `--dart-define=IAPKIT_API_KEY=${ctx.iapkitApiKey}`,
+            // Without a key here the example falls back to its own .env.
+            ...(ctx.iapkitApiKey
+              ? [`--dart-define=IAPKIT_API_KEY=${ctx.iapkitApiKey}`]
+              : []),
             `--dart-define=IAPKIT_BASE_URL=${ctx.iapkitUrl}`,
           ],
           { cwd: example },
@@ -409,6 +412,8 @@ export const CELLS = {
   },
 
   godot: {
+    // The canvas is letterboxed, so the flows' positions only fit tall iPhones.
+    screenRatio: { min: 2.05, max: 2.27 },
     app: (ctx) =>
       path.join(
         ctx.repoRoot,

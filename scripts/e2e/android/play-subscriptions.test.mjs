@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { parseUiXml } from "./adb.mjs";
-import { classifySubscriptionPage } from "./play-subscriptions.mjs";
+import {
+  cancelPlaySubscriptions,
+  classifySubscriptionPage,
+} from "./play-subscriptions.mjs";
 import { endDate } from "./store-sheet.mjs";
 
 const vending = (text, bounds, extra = {}) =>
@@ -85,4 +88,32 @@ test("endDate reads both wordings and rejects others", () => {
     Date.parse("2026-12-20T10:07:17Z"),
   );
   assert.equal(endDate("Next payment: ₩140,000 on Dec 20, 2026"), null);
+});
+
+test("a product whose page never resolves is a timeout, even after another was cancelled", async () => {
+  const outcomeOf = async (pages) => {
+    let shown = [];
+    const device = {
+      wake() {},
+      key() {},
+      shell: (command) => (shown = [...pages[command.match(/sku=(\w+)/)[1]]]),
+      tap: () => shown.shift(),
+      nodes: async () => shown[0],
+    };
+    const result = await cancelPlaySubscriptions(device, {
+      appId: "app",
+      products: Object.keys(pages),
+      timeoutMs: 50,
+      wait: async () => {},
+    });
+    return result.outcome;
+  };
+  const loading = page(vending("Subscriptions", "[0,0][100,50]"));
+  const renewing = [details, reason, cancelled];
+  assert.equal(await outcomeOf({ monthly: renewing }), "cancelled");
+  assert.equal(
+    await outcomeOf({ monthly: renewing, yearly: [loading] }),
+    "timeout",
+  );
+  assert.equal(await outcomeOf({ monthly: [prepaid] }), "nothing-renews");
 });

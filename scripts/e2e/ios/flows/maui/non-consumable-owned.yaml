@@ -6,6 +6,6 @@ appId: dev.hyo.martie
 - tapOn: "Available Purchases"
 - scrollUntilVisible:
     element:
-      text: "Certified"
+      text: ".*dev.hyo.martie.certified.*"
     direction: DOWN
     timeout: 60000

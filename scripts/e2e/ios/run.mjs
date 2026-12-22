@@ -25,6 +25,11 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import { health, startKitServer, verifyRequestsSince } from "../kit-server.mjs";
+import {
+  finishOnInterrupt,
+  stopIfInterrupted,
+  wasInterrupted,
+} from "../on-interrupt.mjs";
 import { createRunDir, tableCell } from "../run-output.mjs";
 import { clearSandboxPurchaseHistory } from "./asc-sandbox.mjs";
 import { cancelSubscription } from "./cancel-subscription.mjs";
@@ -161,6 +166,7 @@ function run(command, args, { cwd = repoRoot, logFile, env } = {}) {
 const udid = values.device ?? firstWiredIphone();
 const mode = values["enter-sandbox-password"] ? "purchase" : "stop-at-password";
 if (mode === "purchase") assertSandboxPasswordStored();
+const apiKey = iapkitApiKey();
 const cells = list(values.cells);
 const scenarios = SCENARIO_ORDER.filter((name) =>
   list(values.scenarios).includes(name),
@@ -184,8 +190,10 @@ const flowFile = (cell, flow) => path.join(here, "flows", cell, `${flow}.yaml`);
 // E2E_IOS_SANDBOX_ACCOUNT names the tester up front; otherwise the first Sandbox sheet does.
 const state = {
   subscription: null,
+  cancelTried: false, // whether that subscription may already be cancelled
   expiresAfter: 0,
   account: process.env.E2E_IOS_SANDBOX_ACCOUNT ?? null,
+  otherAccount: false, // whether a Sandbox sheet named an account other than that one
   purchasedNonConsumable: false,
   app: null, // { cell, appPath }: the last example that installed and launched
   installed: false, // whether that example is still on the device
@@ -193,7 +201,11 @@ const state = {
 const sheetOptions = (log) => ({
   mode,
   sandboxAccount: state.account,
-  onAccount: (account) => (state.account ??= account),
+  onAccount: (account) => {
+    state.account ??= account;
+    state.otherAccount ||=
+      account.toLowerCase() !== state.account.toLowerCase();
+  },
   log,
 });
 
@@ -247,8 +259,16 @@ async function allowLocalNetwork(wda, waitMs) {
   return false;
 }
 
-/** Saves what the device shows, for a failure the steps alone cannot explain. */
+/** Saves what the device shows, for a failure the steps alone cannot explain; never one with an account or a password prompt. */
 async function saveScreen(wda, cellOut, name) {
+  const nodes = flatten(await wda.tree());
+  if (
+    nodes.some(
+      ({ type, label, value }) =>
+        type === "SecureTextField" || /\S@\S/.test(`${label}\n${value}`),
+    )
+  )
+    return "not saved, it shows an account or a password prompt";
   const file = path.join(cellOut, `${name}-screen.png`);
   const png = await wda.request("GET", "/screenshot");
   fs.writeFileSync(file, Buffer.from(png, "base64"));
@@ -261,7 +281,10 @@ async function waitForExpiry() {
     say(
       `wait ${Math.ceil(remaining / 60_000)} min for the cancelled sandbox subscription to expire`,
     );
-    await sleep(remaining);
+    while (Date.now() < state.expiresAfter) {
+      await stopIfInterrupted();
+      await sleep(1000);
+    }
   }
   state.expiresAfter = 0;
 }
@@ -272,6 +295,7 @@ async function waitForExpiry() {
  */
 async function verifiedSince(kitLog, logOffset, { attempts = 20, state } = {}) {
   for (let attempt = 0; attempt < attempts; attempt += 1) {
+    await stopIfInterrupted();
     const verified = verifyRequestsSince(kitLog, logOffset).filter(
       (line) =>
         line.store === "apple" &&
@@ -291,7 +315,9 @@ async function verifiedSince(kitLog, logOffset, { attempts = 20, state } = {}) {
 async function flowThenSheet(cell, flow, cellOut, options, withSheet) {
   const tap = CELLS[cell].taps?.[flow];
   const log = (step) => say(`${cell} ${flow}:   ${step}`);
+  const { onPurchase } = options;
   for (let attempt = 1; ; attempt += 1) {
+    await stopIfInterrupted();
     let flowError = null;
     try {
       maestro(cell, flow, cellOut);
@@ -303,6 +329,7 @@ async function flowThenSheet(cell, flow, cellOut, options, withSheet) {
       if (flowError) {
         const sheet = await completeSandboxSheet(wda, {
           ...sheetOptions(log),
+          onPurchase,
           appearWithinMs: 3000,
         });
         if (sheet.outcome === "alert-dismissed" && attempt < 3) return null;
@@ -312,6 +339,7 @@ async function flowThenSheet(cell, flow, cellOut, options, withSheet) {
         // An alert raised by the flow's last screen would swallow the tap.
         const pending = await completeSandboxSheet(wda, {
           ...sheetOptions(log),
+          onPurchase,
           appearWithinMs: 2000,
         });
         if (pending.outcome === "alert-dismissed" && attempt < 3) return null;
@@ -363,11 +391,18 @@ async function purchaseScenario(cell, scenario, cellOut, kitLog) {
   // StoreKit hands an owned non-consumable back without a sheet or a password.
   const owned = scenario === "non-consumable";
   let flowError;
+  // Recorded as soon as the store may have sold it, so a later failure still resets it.
+  const onPurchase = () => {
+    if (scenario === "subscription") state.subscription = "monthly";
+    if (scenario === "upgrade") state.subscription = "yearly";
+    if (owned) state.purchasedNonConsumable = true;
+    state.cancelTried = false;
+  };
   const outcome = await flowThenSheet(
     cell,
     scenario,
     cellOut,
-    {},
+    { onPurchase },
     async (wda, sheet) => {
       if (sheet.outcome === "stopped-at-password")
         return {
@@ -401,11 +436,6 @@ async function purchaseScenario(cell, scenario, cellOut, kitLog) {
           result: "FAIL",
           detail: `sheet: ${sheet.outcome}; screen: ${shot}`,
         };
-      }
-      if (sheet.steps.length) {
-        if (scenario === "subscription") state.subscription = "monthly";
-        if (scenario === "upgrade") state.subscription = "yearly";
-        if (owned) state.purchasedNonConsumable = true;
       }
       const alertBlockedVerification = await allowLocalNetwork(wda, 15_000);
       // The app verifies with the local IAPKit server before finishing the transaction.
@@ -445,11 +475,15 @@ async function purchaseScenario(cell, scenario, cellOut, kitLog) {
   if (outcome) return outcome;
   // Some examples hide a non-consumable the tester owns; their owned check finds it in Available Purchases.
   if (owned && fs.existsSync(flowFile(cell, "non-consumable-owned"))) {
-    maestro(cell, "non-consumable-owned", cellOut);
+    try {
+      maestro(cell, "non-consumable-owned", cellOut);
+    } catch {
+      throw flowError;
+    }
     return {
-      result: "PASS",
+      result: "SKIP",
       detail:
-        "already owned: the example hides it and lists it in Available Purchases",
+        "already owned: the example hides it and lists it in Available Purchases, so nothing was bought or verified",
     };
   }
   throw flowError;
@@ -510,7 +544,9 @@ async function restoreScenario(cell, cellOut, kitLog) {
 }
 
 async function cancelScenario(cell, cellOut) {
+  const { cancelTried } = state;
   maestro(cell, "manage", cellOut);
+  state.cancelTried = true;
   const log = (step) => say(`${cell} cancel:   ${step}`);
   const tap = CELLS[cell].taps?.manage;
   const cancel = await withWda(cellOut, async (wda) => {
@@ -518,6 +554,7 @@ async function cancelScenario(cell, cellOut) {
     const result = await cancelSubscription(wda, {
       mode,
       sandboxAccount: state.account,
+      mayBeCancelled: cancelTried,
       log,
     });
     if (result.outcome !== "cancelled")
@@ -563,6 +600,14 @@ async function installExample(cell, cellOut, appPath) {
     });
     if (await allowLocalNetwork(wda, 15_000))
       say(`${cell}: allowed Local Network access`);
+    const { screenRatio } = CELLS[cell];
+    if (!screenRatio) return;
+    const { width, height } = flatten(await wda.tree())[0].rect;
+    const ratio = height / width;
+    if (ratio < screenRatio.min || ratio > screenRatio.max)
+      throw new Error(
+        `the ${cell} flows tap positions for a tall iPhone (height/width ${screenRatio.min} to ${screenRatio.max}); this one is ${ratio.toFixed(2)}`,
+      );
   });
   state.installed = true;
   state.app = { cell, appPath };
@@ -616,6 +661,7 @@ async function runCell(cell, ctx) {
   }
 
   for (const scenario of scenarios) {
+    if (await wasInterrupted()) break;
     const flow = scenario === "cancel-subscription" ? "manage" : scenario;
     if (!fs.existsSync(flowFile(cell, flow))) {
       row(scenario, {
@@ -673,8 +719,13 @@ async function reset() {
     notes.push(
       `a ${state.subscription} sandbox subscription is still active; cancel it in Settings > Developer > Sandbox Apple Account`,
     );
-  await waitForExpiry();
+  // An interrupted run does not wait; the cancelled plan expires by itself.
+  if (!(await wasInterrupted())) await waitForExpiry();
   if (values["clear-sandbox-history"] && state.account) {
+    if (state.otherAccount)
+      throw new Error(
+        "a Sandbox sheet named a different account than the one this run would clear; purchase history left as it is",
+      );
     await clearSandboxPurchaseHistory(state.account);
     notes.push("cleared the sandbox account's purchase history");
   } else if (state.purchasedNonConsumable) {
@@ -703,22 +754,32 @@ const ctx = {
   team: values.team,
   repoRoot,
   iapkitUrl,
-  iapkitApiKey: iapkitApiKey(),
+  iapkitApiKey: apiKey,
   kitLog: kit.logFile,
 };
 
 const results = [];
 let resetNotes = [];
+const failed = (scenario, detail) =>
+  results.push({ cell: "-", scenario, result: "FAIL", detail });
+finishOnInterrupt(() =>
+  say(
+    "interrupted: resetting after this step (interrupt again to stop at once)",
+  ),
+);
 try {
-  for (const cell of cells) results.push(...(await runCell(cell, ctx)));
-  resetNotes = await reset();
+  for (const cell of cells)
+    if (!(await wasInterrupted())) results.push(...(await runCell(cell, ctx)));
+  if (await wasInterrupted()) failed("run", "interrupted");
 } catch (error) {
-  results.push({
-    cell: "-",
-    scenario: "run",
-    result: "FAIL",
-    detail: error.message,
-  });
+  failed("run", error.message);
+}
+try {
+  resetNotes = await reset();
+  if (state.subscription)
+    failed("reset", "the subscription this run bought is still active");
+} catch (error) {
+  failed("reset", error.message);
 } finally {
   kit.stop();
 }

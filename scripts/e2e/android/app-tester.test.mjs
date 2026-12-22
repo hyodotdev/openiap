@@ -14,7 +14,13 @@ const node = (id, text, y) => ({
 });
 
 /** An App Tester list that shows two rows per page and applies a tapped Delete once confirmed. */
-function fakeDevice({ receipts, dialogAfter = 1, endless = false }) {
+function fakeDevice({
+  receipts,
+  dialogAfter = 1,
+  endless = false,
+  leaves = false,
+  status = "FULFILLED",
+}) {
   let page = 0;
   let dialog = null;
   const rows = [...receipts];
@@ -22,7 +28,7 @@ function fakeDevice({ receipts, dialogAfter = 1, endless = false }) {
     node("item_type", "CONSUMABLE", y),
     node("sku", "bulbs", y + 1),
     node("receipt_id", receipt, y + 2),
-    node("status", "FULFILLED", y + 3),
+    ...(status ? [node("status", status, y + 3)] : []),
     { ...node("delete_button", "Delete", y + 4), receipt },
   ];
   return {
@@ -33,7 +39,7 @@ function fakeDevice({ receipts, dialogAfter = 1, endless = false }) {
     },
     displaySize: () => ({ width: 800, height: 1280 }),
     swipe() {
-      if (endless) page += 1;
+      if (endless || leaves) page += 1;
       else
         page = Math.min(page + 1, Math.max(0, Math.ceil(rows.length / 2) - 1));
     },
@@ -47,12 +53,13 @@ function fakeDevice({ receipts, dialogAfter = 1, endless = false }) {
     async nodes() {
       if (dialog && (dialog.polls += 1) >= dialogAfter)
         return [node("button1", "OK", 600)];
+      if (leaves && page) return [node("", "Appstore SDK API's", 0)];
       const shown = endless
         ? [`receipt-${page}`]
         : rows.slice(page * 2, page * 2 + 2);
       return [
         node("", "Appstore SDK API's", 0),
-        node("", "Refresh", 5),
+        node("refresh_button", "Refresh", 5),
         ...shown.flatMap((receipt, index) => row(receipt, 100 + index * 50)),
       ];
     },
@@ -72,6 +79,31 @@ test("reads every page of the list", async () => {
 test("a list that does not end is an error, never a partial list", async () => {
   const device = fakeDevice({ receipts: [], endless: true });
   await assert.rejects(appTester(device).transactions(), /did not end/);
+});
+
+test("an empty list is empty", async () => {
+  const device = fakeDevice({ receipts: [] });
+  assert.deepEqual(await appTester(device).transactions(), []);
+});
+
+test("leaving the list or missing a status is an error, never a partial list", async () => {
+  await assert.rejects(
+    appTester(fakeDevice({ receipts: ["a"], leaves: true })).transactions(),
+    /left Manage Transactions/,
+  );
+  await assert.rejects(
+    appTester(fakeDevice({ receipts: ["a"], status: null })).transactions(),
+    /without its status/,
+  );
+});
+
+test("a page that shows only known rows is not the end", async () => {
+  const device = fakeDevice({ receipts: ["a", "b", "b", "a", "a", "b", "c"] });
+  const rows = await appTester(device).transactions();
+  assert.deepEqual(
+    rows.map((row) => row.receipt),
+    ["a", "b", "c"],
+  );
 });
 
 test("a confirmation that appears late is still accepted", async () => {

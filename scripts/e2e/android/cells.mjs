@@ -8,25 +8,11 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { readEnv } from "../env-file.mjs";
 import { withRestoredFiles } from "../restore-files.mjs";
 
 const LOOPBACK = "http://127.0.0.1:3100";
 const FLAVOR = { play: "Play", amazon: "Amazon", horizon: "Horizon" };
-
-/** KEY=value pairs of an env-style file, or {} when it is missing. */
-export function readEnv(file) {
-  if (!fs.existsSync(file)) return {};
-  return Object.fromEntries(
-    fs
-      .readFileSync(file, "utf8")
-      .split("\n")
-      .map((line) =>
-        line.match(/^\s*(?:export\s+)?([\w.]+)\s*=\s*"?([^"\n]*?)"?\s*$/),
-      )
-      .filter(Boolean)
-      .map(([, key, value]) => [key, value]),
-  );
-}
 
 /** Throws a preflight error naming every problem with the example's ignored IAPKit config. */
 function requireConfig(
@@ -125,6 +111,11 @@ export const CELLS = {
 
   rn: {
     title: "react-native-iap example",
+    unavailable: {
+      amazon: {
+        upgrade: "the example offers plan changes only for Play base plans",
+      },
+    },
     preflight(ctx) {
       const example = path.join(
         ctx.repoRoot,
@@ -284,11 +275,18 @@ export const CELLS = {
   kmp: {
     title: "kmp-iap example",
     preflight(ctx) {
-      const env = readEnv(
-        path.join(ctx.repoRoot, "libraries/kmp-iap/example/.env"),
-      );
-      requireConfig(
+      // composeApp/build.gradle.kts reads only the first of these that exists.
+      const candidates = [
+        "libraries/kmp-iap/.env",
         "libraries/kmp-iap/example/.env",
+      ];
+      const file =
+        candidates.find((name) =>
+          fs.existsSync(path.join(ctx.repoRoot, name)),
+        ) ?? candidates[1];
+      const env = readEnv(path.join(ctx.repoRoot, file));
+      requireConfig(
+        file,
         {
           apiKey: env.IAPKIT_API_KEY,
           baseUrl: env.IAPKIT_BASE_URL,
@@ -407,14 +405,15 @@ export const CELLS = {
       ];
       await withRestoredFiles(ctx.repoRoot, touched, async () => {
         const file = path.join(ctx.repoRoot, config);
+        const cfg = fs
+          .readFileSync(file, "utf8")
+          .replace(/^\s*amazon_rvs_sandbox\s*=.*\n?/gm, "");
         fs.writeFileSync(
           file,
-          fs
-            .readFileSync(file, "utf8")
-            .replace(
-              /^amazon_rvs_sandbox=.*$/m,
-              `amazon_rvs_sandbox=${ctx.store === "amazon"}`,
-            ),
+          cfg.replace(
+            /^\[iapkit\][^\S\n]*$/m,
+            `[iapkit]\namazon_rvs_sandbox=${ctx.store === "amazon"}`,
+          ),
         );
         if (ctx.store === "horizon") {
           const presetFile = path.join(ctx.repoRoot, presets);

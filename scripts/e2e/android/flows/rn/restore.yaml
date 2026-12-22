@@ -15,4 +15,7 @@ appId: dev.hyo.martie
     centerElement: true
     timeout: 30000
 - tapOn: "Restore Purchases"
-- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Purchases restored."
+    direction: DOWN
+    timeout: 60000

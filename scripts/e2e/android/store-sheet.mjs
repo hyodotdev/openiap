@@ -104,8 +104,13 @@ export function classifyStoreUi(nodes, store) {
     return { state: "none" };
   }
 
+  const done = PLAY_DONE.test(text);
+  // A success screen can close with Continue, which is a buy button elsewhere.
   const buy = storeNodes.find(
-    (node) => isButton(node) && PLAY_BUY.test(label(node)),
+    (node) =>
+      isButton(node) &&
+      PLAY_BUY.test(label(node)) &&
+      !(done && /^continue$/i.test(label(node))),
   );
   const test = PLAY_TEST_MARKERS.some((marker) => marker.test(text));
   if (buy) {
@@ -115,7 +120,7 @@ export function classifyStoreUi(nodes, store) {
     )?.text;
     return { state: "sheet", test, buy, product, text };
   }
-  if (PLAY_DONE.test(text)) {
+  if (done) {
     const ok = storeNodes.find(
       (node) =>
         isButton(node) &&
