@@ -2307,7 +2307,8 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
         duplicateSource: String? = nil,
         duplicateTransactionId: String? = nil
     ) {
-        Task { [state] in
+        // Detached: listeners must not inherit requestPurchase's error suppression.
+        Task.detached(priority: Task.currentPriority) { [state] in
             let listeners = state.snapshotPurchaseUpdated(isDuplicate: isDuplicate)
             if isDuplicate {
                 self.logDuplicatePurchaseUpdate(

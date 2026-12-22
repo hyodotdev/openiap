@@ -140,6 +140,20 @@ final class OpenIapTests: XCTestCase {
         XCTAssertNil(lifecycle.currentConnectedGeneration())
     }
 
+    func testLateInitDoesNotReplaceAConnectedGeneration() throws {
+        // A second initConnection can pass its connected check just before the first one
+        // finishes. Its init must not silence the listener that is already running.
+        let lifecycle = OpenIapConnectionLifecycle()
+        let first = try XCTUnwrap(lifecycle.makeInitTask { _ in true })
+        try lifecycle.startTransactionListenerTask(generation: first.generation) {
+            Task<Void, Error> {}
+        }
+        lifecycle.clearInitTask(generation: first.generation)
+
+        XCTAssertNil(lifecycle.makeInitTask { _ in true })
+        XCTAssertTrue(lifecycle.isCurrentGeneration(first.generation))
+    }
+
     private enum TaskLocalProbe {
         @TaskLocal static var value = false
     }
