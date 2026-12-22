@@ -704,7 +704,14 @@ public final class OpenIapStore: ObservableObject {
                 || (iosPurchase.subscriptionGroupIdIOS?.isEmpty == false)
 
             if isSubscription == false {
-                nonSubscriptionPurchases.append(purchase)
+                // A replayed transaction replaces its earlier copy.
+                if let index = nonSubscriptionPurchases.firstIndex(where: {
+                    $0.asIOS()?.transactionId == iosPurchase.transactionId
+                }) {
+                    nonSubscriptionPurchases[index] = purchase
+                } else {
+                    nonSubscriptionPurchases.append(purchase)
+                }
                 continue
             }
 

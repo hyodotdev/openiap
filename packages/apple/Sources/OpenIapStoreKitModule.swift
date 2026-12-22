@@ -548,6 +548,7 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
             let transaction = try checkVerified(verification)
             let purchase = await StoreKitTypesBridge.purchase(from: transaction, jwsRepresentation: verification.jwsRepresentation)
             let transactionId = String(transaction.id)
+            await state.clearPromotedProduct(sku)
             let shouldAutoFinish = iosProps.andDangerouslyFinishTransactionAutomatically == true
 
             let isSubscription = StoreKitTypesBridge.isAutoRenewingSubscriptionProductType(product.type)
@@ -1699,6 +1700,10 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
 
     public func openExternalPurchaseLink(_ request: ExternalPurchaseLinkRequest) async throws -> ExternalPurchaseLinkResult {
         #if os(iOS) || os(tvOS) || os(visionOS)
+        // Refuse an unsupported token type before the disclosure sheet, not after it.
+        if let tokenType = request.apple?.tokenType, try await externalPurchaseLinkRoute() == .customLink {
+            try Self.requireSupported(tokenType)
+        }
         return try await openExternalPurchaseLinkFlow(request)
         #else
         return ExternalPurchaseLinkResult(platform: .ios, status: .unavailable)
@@ -1720,29 +1725,23 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
         }
     }
 
+    private static func requireSupported(_ tokenType: ExternalPurchaseCustomLinkTokenTypeIOS) throws {
+        guard tokenType == .inApp || tokenType == .linkOut else { return }
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        if #available(iOS 26.4, *) { return }
+        #endif
+        throw PurchaseError.make(
+            code: .featureNotSupported,
+            message: "in-app and link-out external purchase tokens require iOS 26.4+"
+        )
+    }
+
     /// Fetch a token for Apple's External Purchase Server reporting API (iOS 18.1+).
     /// See: https://openiap.dev/docs/apis/ios/get-external-purchase-custom-link-token-ios
     public func getExternalPurchaseCustomLinkTokenIOS(
         _ tokenType: ExternalPurchaseCustomLinkTokenTypeIOS
     ) async throws -> ExternalPurchaseCustomLinkTokenResultIOS {
-        if tokenType == .inApp || tokenType == .linkOut {
-            let supported: Bool
-            #if os(iOS) && !targetEnvironment(macCatalyst)
-            if #available(iOS 26.4, *) {
-                supported = true
-            } else {
-                supported = false
-            }
-            #else
-            supported = false
-            #endif
-            guard supported else {
-                throw PurchaseError.make(
-                    code: .featureNotSupported,
-                    message: "in-app and link-out external purchase tokens require iOS 26.4+"
-                )
-            }
-        }
+        try Self.requireSupported(tokenType)
         try await ensureConnection()
         // iOS 18.1+: ExternalPurchaseCustomLink.token(for:)
         // Reference: https://developer.apple.com/documentation/storekit/externalpurchasecustomlink/token(for:)

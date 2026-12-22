@@ -269,13 +269,32 @@ enum StoreKitTypesBridge {
               let groupId = transaction.subscriptionGroupID else {
             return nil
         }
-        // Only this product's status: another product in the group renews on its own terms.
-        for status in await statusCache.statuses(for: groupId) {
-            guard case .verified(let statusTransaction) = status.transaction,
-                  statusTransaction.productID == transaction.productID else { continue }
-            return renewalInfoIOS(from: status.renewalInfo.unsafePayloadValue)
+        return status(of: transaction, in: await statusCache.statuses(for: groupId))
+            .map { renewalInfoIOS(from: $0.renewalInfo.unsafePayloadValue) }
+    }
+
+    /// The status of the transaction's own subscription; another product in the group renews on its own terms.
+    private static func status(
+        of transaction: StoreKit.Transaction,
+        in statuses: [SubscriptionStatusCache.Status]
+    ) -> SubscriptionStatusCache.Status? {
+        let verified = statuses.compactMap { status -> (status: SubscriptionStatusCache.Status, key: SubscriptionKey)? in
+            guard case .verified(let current) = status.transaction else { return nil }
+            return (status, SubscriptionKey(productId: current.productID, originalId: current.originalID))
         }
-        return nil
+        let key = SubscriptionKey(productId: transaction.productID, originalId: transaction.originalID)
+        return key.bestMatch(in: verified.map(\.key)).map { verified[$0].status }
+    }
+
+    struct SubscriptionKey {
+        let productId: String
+        let originalId: UInt64
+
+        /// Family Sharing can report one product for several members, so the same original purchase wins.
+        func bestMatch(in keys: [SubscriptionKey]) -> Int? {
+            keys.firstIndex { $0.productId == productId && $0.originalId == originalId }
+                ?? keys.firstIndex { $0.productId == productId }
+        }
     }
 
     static func renewalInfoIOS(from info: StoreKit.Product.SubscriptionInfo.RenewalInfo) -> RenewalInfoIOS {
@@ -667,11 +686,7 @@ enum StoreKitTypesBridge {
     static func isInBillingGraceIOS(_ transaction: StoreKit.Transaction) async throws -> Bool {
         guard let groupId = transaction.subscriptionGroupID else { return false }
         let statuses = try await StoreKit.Product.SubscriptionInfo.status(for: groupId)
-        return statuses.contains { status in
-            guard status.state == .inGracePeriod,
-                  case .verified(let current) = status.transaction else { return false }
-            return current.productID == transaction.productID
-        }
+        return status(of: transaction, in: statuses)?.state == .inGracePeriod
     }
 
     static func renewalOfferInfoIOS(from info: StoreKit.Product.SubscriptionInfo.RenewalInfo) -> (id: String?, type: String?)? {

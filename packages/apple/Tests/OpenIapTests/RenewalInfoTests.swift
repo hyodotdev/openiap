@@ -4,6 +4,18 @@ import XCTest
 /// Tests for RenewalInfoIOS, specifically the pendingUpgradeProductId logic
 final class RenewalInfoTests: XCTestCase {
 
+    /// Family Sharing reports one product once per member who bought it.
+    @available(iOS 15.0, macOS 14.0, tvOS 16.0, watchOS 8.0, *)
+    func testSubscriptionStatusPrefersTheTransactionsOwnPurchase() {
+        typealias Key = StoreKitTypesBridge.SubscriptionKey
+        let own = Key(productId: "premium", originalId: 2)
+        let others = [Key(productId: "basic", originalId: 2), Key(productId: "premium", originalId: 1)]
+
+        XCTAssertEqual(own.bestMatch(in: others + [own]), 2)
+        XCTAssertEqual(own.bestMatch(in: others), 1)
+        XCTAssertNil(own.bestMatch(in: [others[0]]))
+    }
+
     // MARK: - pendingUpgradeProductId Logic Tests
 
     func testPendingUpgradeProductId_CancelledSubscription_ShouldBeNil() {

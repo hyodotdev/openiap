@@ -76,6 +76,20 @@ final class ExternalPurchaseLinkTests: XCTestCase {
         XCTAssertEqual(module.calls, ["notice", "token:link-out", "open:https://example.com/checkout"])
     }
 
+    func testInvalidURLThrowsBeforeTheDisclosure() async throws {
+        let module = FakeExternalLinkModule(customLinkEligible: true, noticeContinues: true)
+
+        for url in ["", "example.com/checkout"] {
+            do {
+                _ = try await module.openExternalPurchaseLink(ExternalPurchaseLinkRequest(url: url))
+                XCTFail("Expected a service error for \(url)")
+            } catch let error as PurchaseError {
+                XCTAssertEqual(error.code, .serviceError)
+            }
+        }
+        XCTAssertEqual(module.calls, [])
+    }
+
     func testCancelledNoticeSheetOpensNothing() async throws {
         let module = FakeExternalLinkModule(noticeSheetAvailable: true, noticeContinues: false)
 

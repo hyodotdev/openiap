@@ -203,6 +203,10 @@ actor IapState {
             listenerRegistry.clearPendingPromotedProduct()
         }
     }
+    /// A bought promotion no longer waits to be shown.
+    func clearPromotedProduct(_ id: String) {
+        if promotedProductId == id { setPromotedProductId(nil) }
+    }
     func promotedProductIdentifier() -> String? { promotedProductId }
     func recordPromotedProductAndSnapshotListeners(_ id: String) -> [PromotedProductListener] {
         promotedProductId = id

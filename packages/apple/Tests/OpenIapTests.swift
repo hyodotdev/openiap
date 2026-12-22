@@ -441,6 +441,21 @@ final class OpenIapTests: XCTestCase {
     }
 
     @available(iOS 15.0, macOS 14.0, tvOS 16.0, watchOS 8.0, *)
+    func testBuyingThePromotedProductClearsIt() async {
+        let state = IapState()
+        _ = await state.recordPromotedProductAndSnapshotListeners("dev.hyo.promoted")
+
+        await state.clearPromotedProduct("dev.hyo.other")
+        let afterOther = await state.promotedProductIdentifier()
+        await state.clearPromotedProduct("dev.hyo.promoted")
+        let afterPurchase = await state.promotedProductIdentifier()
+
+        XCTAssertEqual(afterOther, "dev.hyo.promoted")
+        XCTAssertNil(afterPurchase)
+        XCTAssertNil(state.addPromotedProductListener((UUID(), { _ in })))
+    }
+
+    @available(iOS 15.0, macOS 14.0, tvOS 16.0, watchOS 8.0, *)
     func testPurchaseUpdateEmissionDeduplicatesTransactionIds() async {
         let state = IapState()
 

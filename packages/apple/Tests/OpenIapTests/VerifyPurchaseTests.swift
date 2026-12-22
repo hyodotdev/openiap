@@ -145,6 +145,21 @@ final class VerifyPurchaseTests: XCTestCase {
     }
 
     @MainActor
+    func testRestoreListsAReplayedOneTimePurchaseOnce() async throws {
+        let module = FakeOpenIapModule(
+            validateResult: .verifyPurchaseResultIos(makeVerifyPurchaseResult()),
+            availablePurchasesResult: ["coins-1", "coins-2", "coins-1"].map { id in
+                .purchaseIos(makePurchase(id: id, productId: "coins", expirationDate: nil))
+            }
+        )
+        let store = OpenIapStore(module: module)
+
+        try await store.restorePurchases()
+
+        XCTAssertEqual(store.iosAvailablePurchases.map(\.id).sorted(), ["coins-1", "coins-2"])
+    }
+
+    @MainActor
     func testConveniencePurchaseUsesCanonicalAppleField() async throws {
         let module = FakeOpenIapModule(
             validateResult: .verifyPurchaseResultIos(makeVerifyPurchaseResult())
