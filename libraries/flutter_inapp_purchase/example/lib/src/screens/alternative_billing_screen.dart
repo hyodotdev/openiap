@@ -45,6 +45,12 @@ class AlternativeBillingScreen extends StatefulWidget {
 }
 
 class _AlternativeBillingScreenState extends State<AlternativeBillingScreen> {
+  // Store calls can finish after the user leaves the screen.
+  @override
+  void setState(VoidCallback fn) {
+    if (mounted) super.setState(fn);
+  }
+
   final TextEditingController _urlController = TextEditingController(
     text: 'https://openiap.dev',
   );
@@ -485,6 +491,7 @@ If user selects:
   }
 
   void _showAlert(String title, String message) {
+    if (!mounted) return;
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(

@@ -220,7 +220,7 @@ isRecoverableError: ${isRecoverableError(error)}
 
                 return errors
                     .map((code) =>
-                        '${code.toString().split('.').last}:\n  "${getUserFriendlyErrorMessage(code)}"')
+                        '${code.toString().split('.').last}:\n  "${code.userFriendlyMessage}"')
                     .join('\n\n');
               },
             ),

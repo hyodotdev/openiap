@@ -80,6 +80,12 @@ public class FlutterInappPurchasePlugin: NSObject, FlutterPlugin {
         // Listeners attach in initConnection, once Dart can receive events;
         // packages/apple holds a promoted product until then.
     }
+
+    /// A destroyed engine must not keep listeners that swallow later events.
+    public func detachFromEngine(for registrar: FlutterPluginRegistrar) {
+        removeOpenIapListeners()
+        channel = nil
+    }
     
     public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
         Task { @MainActor [weak self] in

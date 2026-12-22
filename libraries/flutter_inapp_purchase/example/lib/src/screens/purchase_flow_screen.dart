@@ -19,6 +19,12 @@ class PurchaseFlowScreen extends StatefulWidget {
 }
 
 class _PurchaseFlowScreenState extends State<PurchaseFlowScreen> {
+  // Store calls can finish after the user leaves the screen.
+  @override
+  void setState(VoidCallback fn) {
+    if (mounted) super.setState(fn);
+  }
+
   late final AppPurchaseFlow _purchases =
       widget.purchases ?? AppPurchaseFlow.instance;
   FlutterInappPurchase get _iap => _purchases.iap;

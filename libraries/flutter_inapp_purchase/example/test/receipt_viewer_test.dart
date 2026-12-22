@@ -7,11 +7,20 @@ import 'package:flutter_inapp_purchase/flutter_inapp_purchase.dart';
 import 'package:flutter_inapp_purchase_example/src/screens/all_products_screen.dart';
 import 'package:flutter_inapp_purchase_example/src/screens/alternative_billing_screen.dart';
 import 'package:flutter_inapp_purchase_example/src/screens/builder_demo_screen.dart';
+import 'package:platform/platform.dart' show FakePlatform;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('flutter_inapp');
   final calls = <MethodCall>[];
+
+  setUpAll(() {
+    // The last instance to listen parses native events for every other one, so
+    // the screens' purchases parse as iOS on a Linux CI host too.
+    FlutterInappPurchase.instance.purchaseUpdatedListener;
+    FlutterInappPurchase(platform: FakePlatform(operatingSystem: 'ios'))
+        .purchaseUpdatedListener;
+  });
 
   setUp(() {
     calls.clear();
