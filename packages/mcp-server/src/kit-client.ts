@@ -447,7 +447,8 @@ export interface KitHealthResponse {
 const DEFAULT_BASE_URL = "https://kit.openiap.dev";
 export const IAPKIT_MCP_LOOPBACK_HEADER = "x-iapkit-mcp-loopback";
 const KIT_REQUEST_TIMEOUT_MS = 30_000;
-const MAX_KIT_RESPONSE_BYTES = 1024 * 1024;
+// Revenue rows grow with the catalog; the CLI allows the same size.
+const MAX_KIT_RESPONSE_BYTES = 16 * 1024 * 1024;
 
 export function normalizeKitBaseUrl(baseUrl?: string): string {
   let url: URL;
