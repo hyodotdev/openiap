@@ -392,16 +392,29 @@ function reachesBundle(root, framework, name, file) {
   return pubspecAssets(root).includes(file);
 }
 
-/** EAS accepts comments and trailing commas in eas.json, so this does too. */
+/** EAS reads eas.json as JSON5: comments, trailing commas, bare keys and '…'. */
 function parseEasConfig(text) {
   const json = text.replace(/^\uFEFF/, "");
   try {
     return JSON.parse(json);
   } catch {
-    const code = codeLines(json)
-      .map(({ line }) => line)
-      .join("\n");
-    return JSON.parse(code.replace(/,(\s*[}\]])/g, "$1"));
+    // Strings match first, so a `//` or a comma inside one is left alone.
+    const code = json.replace(
+      /"(?:\\.|[^"\\])*"|'((?:\\.|[^'\\])*)'|\/\/[^\n]*|\/\*[\s\S]*?\*\//g,
+      (match, quoted) =>
+        quoted !== undefined
+          ? `"${quoted.replace(/\\'/g, "'").replace(/(?<!\\)"/g, '\\"')}"`
+          : match.startsWith("/")
+            ? " "
+            : match,
+    );
+    return JSON.parse(
+      code.replace(
+        /"(?:\\.|[^"\\])*"|,(?=\s*[}\]])|[A-Za-z_$][\w$]*(?=\s*:)/g,
+        (match) =>
+          match.startsWith('"') ? match : match === "," ? "" : `"${match}"`,
+      ),
+    );
   }
 }
 
@@ -431,7 +444,15 @@ export function secretKeyChecks(root, framework) {
             ).values(),
           ];
         } catch {
-          unreadable.add(file);
+          findings.push(
+            finding(
+              "eas-json-invalid",
+              "warning",
+              file,
+              "eas.json is not valid JSON, so its env values were not checked for secret keys.",
+              "Fix the syntax, then run doctor again.",
+            ),
+          );
           continue;
         }
       } else {

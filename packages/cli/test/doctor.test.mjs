@@ -1072,7 +1072,23 @@ test("eas.json is read with comments and trailing commas, and named when it cann
     assert.deepEqual(ids(root), []),
   );
   withProject({ ...EXPO, "eas.json": '{"build": {{' }, (root) =>
-    assert.deepEqual(ids(root), ["project-file-unreadable"]),
+    assert.deepEqual(ids(root), ["eas-json-invalid"]),
+  );
+});
+
+test("eas.json is read as JSON5, the way EAS reads it", () => {
+  const eas = (key) => `{
+  build: { /* shipped */
+    'production': {
+      "env": { "API_URL": "https://a//b", 'NOTE': 'it\\'s "quoted", }', EXPO_PUBLIC_IAPKIT_API_KEY: "${key}", },
+    },
+  },
+}`;
+  withProject({ ...EXPO, "eas.json": eas(SECRET_KEY) }, (root) =>
+    assert.ok(ids(root).includes("iapkit-secret-key-in-client")),
+  );
+  withProject({ ...EXPO, "eas.json": eas("openiap-kit_pk_1") }, (root) =>
+    assert.deepEqual(ids(root), []),
   );
 });
 
