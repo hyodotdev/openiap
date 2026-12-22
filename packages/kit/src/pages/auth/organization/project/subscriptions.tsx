@@ -65,12 +65,27 @@ export default function ProjectSubscriptions() {
     projectId: project._id,
     refreshAt,
   });
-  const subscriptions = useQuery(api.subscriptions.query.listSubscriptions, {
+  const latest = useQuery(api.subscriptions.query.listSubscriptions, {
     projectId: project._id,
     state: filter === "all" ? undefined : filter,
     userId: userFilter.trim() || undefined,
     limit: 200,
   });
+  // Keep the last list while a filter change loads, or the page would swap to
+  // its spinner and take the focused filter input with it.
+  const [shownList, setShownList] = useState({
+    projectId: project._id,
+    list: latest,
+  });
+  if (
+    shownList.projectId !== project._id ||
+    (latest !== undefined && latest !== shownList.list)
+  ) {
+    setShownList({ projectId: project._id, list: latest });
+  }
+  const subscriptions =
+    latest ??
+    (shownList.projectId === project._id ? shownList.list : undefined);
   const canManage = useQuery(api.commerce.destinations.canManage, {
     projectId: project._id,
   });
@@ -294,7 +309,7 @@ export default function ProjectSubscriptions() {
                 {canManage ? <th className="px-4 py-2 text-left" /> : null}
               </tr>
             </thead>
-            <tbody>
+            <tbody aria-busy={latest === undefined}>
               {subscriptions.items.length === 0 && (
                 <tr>
                   <td

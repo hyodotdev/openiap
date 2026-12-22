@@ -1,6 +1,13 @@
 /** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 
 const mocks = vi.hoisted(() => ({
   project: {
@@ -11,6 +18,7 @@ const mocks = vi.hoisted(() => ({
     reportingCurrency: "USD",
   },
   metricsPending: false,
+  listPending: false,
   metrics: {
     stats: {
       state: "current",
@@ -49,7 +57,9 @@ vi.mock("convex/react", () => ({
         : mocks.metrics
       : reference === "commerce.destinations.canManage"
         ? false
-        : mocks.subscriptions,
+        : mocks.listPending
+          ? undefined
+          : mocks.subscriptions,
   ),
 }));
 
@@ -78,6 +88,7 @@ describe("ProjectSubscriptions responsive metrics", () => {
     mocks.metrics.recentCountsTruncated = false;
     mocks.metrics.stats.validUntil = Number.MAX_SAFE_INTEGER;
     mocks.metricsPending = false;
+    mocks.listPending = false;
     vi.useRealTimers();
   });
 
@@ -116,6 +127,20 @@ describe("ProjectSubscriptions responsive metrics", () => {
     expect(screen.getByText("Total tracked")).toBeTruthy();
     expect(screen.getByRole("status").textContent).toContain("Updating");
     expect(screen.getAllByText("—")).toHaveLength(6);
+  });
+
+  it("keeps the focused filter input while a new filter loads", () => {
+    render(<ProjectSubscriptions />);
+    const input = screen.getByLabelText("Filter by app user ID");
+    input.focus();
+    mocks.listPending = true;
+    fireEvent.change(input, { target: { value: "u" } });
+
+    expect(document.activeElement).toBe(input);
+    expect(screen.getByLabelText("Filter by app user ID")).toBe(input);
+    expect(document.querySelector("tbody")?.getAttribute("aria-busy")).toBe(
+      "true",
+    );
   });
 
   it.each(["rebuilding", "incomplete"] as const)(

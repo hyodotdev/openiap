@@ -70,6 +70,20 @@ const ENTITLED_STATES: ReadonlySet<string> = new Set<SubscriptionState>([
   "InGracePeriod",
 ]);
 
+/** Whether a refund is for a period the subscription has already renewed past. */
+export function refundsEarlierPeriod(
+  current: { state: SubscriptionState; expiresAt?: number },
+  event: { type: string; expiresAt?: number },
+): boolean {
+  return (
+    event.type === "PurchaseRefunded" &&
+    current.state === "Active" &&
+    event.expiresAt !== undefined &&
+    current.expiresAt !== undefined &&
+    event.expiresAt < current.expiresAt
+  );
+}
+
 export function applySubscriptionTransition(
   current: CurrentSubscription,
   event: SubscriptionEventInput,
@@ -322,6 +336,13 @@ export function applySubscriptionTransition(
         transition: "Revoked",
       };
     case "PurchaseRefunded":
+      if (current && refundsEarlierPeriod(current, event)) {
+        return {
+          next: current,
+          active: entitlementActive(current),
+          transition: "Refunded",
+        };
+      }
       return {
         next: carryForward(
           {

@@ -712,17 +712,27 @@ async function applyLifecycleEvent(
     ...(previousProductId && previousProductId !== next.productId
       ? { previousProductId }
       : {}),
-    subscription: {
-      state: next.state,
-      productId: next.productId,
-      ...(next.expiresAt !== undefined ? { expiresAt: next.expiresAt } : {}),
-      ...(next.renewsAt !== undefined ? { renewsAt: next.renewsAt } : {}),
-      ...(next.willRenew !== undefined ? { willRenew: next.willRenew } : {}),
-      ...(next.cancellationReason
-        ? { cancellationReason: next.cancellationReason }
-        : {}),
-      ...(existing?.userId ? { userId: existing.userId } : {}),
-    },
+    // A `refunded` snapshot must say Refunded (SPEC 9.1), so a refund that
+    // leaves the current period running is reported without one.
+    ...(commerceTransition === "Refunded" && next.state !== "Refunded"
+      ? {}
+      : {
+          subscription: {
+            state: next.state,
+            productId: next.productId,
+            ...(next.expiresAt !== undefined
+              ? { expiresAt: next.expiresAt }
+              : {}),
+            ...(next.renewsAt !== undefined ? { renewsAt: next.renewsAt } : {}),
+            ...(next.willRenew !== undefined
+              ? { willRenew: next.willRenew }
+              : {}),
+            ...(next.cancellationReason
+              ? { cancellationReason: next.cancellationReason }
+              : {}),
+            ...(existing?.userId ? { userId: existing.userId } : {}),
+          },
+        }),
   });
 
   return {

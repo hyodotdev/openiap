@@ -14,6 +14,7 @@ vi.mock("@/convex", () => ({
 }));
 
 import { PurchasesTable } from "./PurchasesTable";
+import { PURCHASE_SORT_FIELDS, sortablePurchaseFields } from "./receipt-utils";
 
 const noop = () => {};
 
@@ -44,6 +45,16 @@ function renderTable(environments: Array<string | undefined>) {
     />,
   );
 }
+
+describe("sortablePurchaseFields", () => {
+  it("offers only the order the filtered query can return", () => {
+    const fields = (requestIp: string, ...creationOrdered: unknown[]) =>
+      sortablePurchaseFields({ requestIp, creationOrdered });
+    expect(fields("", undefined, undefined)).toEqual(PURCHASE_SORT_FIELDS);
+    expect(fields("", undefined, false)).toEqual(["_creationTime"]);
+    expect(fields("203.0.113.7", "apple")).toEqual([]);
+  });
+});
 
 describe("PurchasesTable", () => {
   afterEach(cleanup);

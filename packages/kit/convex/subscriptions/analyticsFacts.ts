@@ -8,6 +8,7 @@ import {
   foldAccessHistory,
   replaceAccessHistory,
 } from "./accessHistory";
+import { refundsEarlierPeriod } from "./stateMachine";
 import type { Infer } from "convex/values";
 
 import type { MutationCtx } from "../_generated/server";
@@ -318,7 +319,10 @@ export async function recordSubscriptionAnalyticsFacts(
     const sub = await ctx.db.get(subscriptionId);
     if (!sub) return;
     const financial = nextAnalyticsFacts(sub.analytics, event);
-    const evidence = historyBefore === null ? [] : eventAccessEvidence(event);
+    const evidence =
+      historyBefore === null || refundsEarlierPeriod(sub, event)
+        ? []
+        : eventAccessEvidence(event);
     if (!financial && evidence.length === 0) return;
     const next = {
       ...(financial ?? sub.analytics ?? { paidMicros: 0, refundedMicros: 0 }),

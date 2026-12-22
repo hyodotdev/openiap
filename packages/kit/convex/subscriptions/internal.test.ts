@@ -4076,6 +4076,69 @@ describe("observed subscription access history", () => {
       ),
     ).toBe(true);
   });
+  it("keeps a renewed period when Apple refunds an earlier one", async () => {
+    const db = new MemDb();
+    vi.setSystemTime(at("2026-01-01"));
+    await apply(db, {
+      type: "SubscriptionStarted",
+      occurredAt: Date.now(),
+      purchaseDate: at("2026-01-01"),
+      expiresAt: at("2026-02-01"),
+      transactionId: "january",
+    });
+    await db.patch(current(db)._id, { userId: "user_1" });
+    vi.setSystemTime(at("2026-02-01"));
+    await apply(db, {
+      type: "SubscriptionRenewed",
+      occurredAt: Date.now(),
+      purchaseDate: at("2026-02-01"),
+      expiresAt: at("2026-03-01"),
+      transactionId: "february",
+      willRenew: true,
+    });
+    vi.setSystemTime(at("2026-02-10"));
+    const refund = {
+      type: "PurchaseRefunded",
+      occurredAt: Date.now(),
+      purchaseDate: at("2026-01-01"),
+      expiresAt: at("2026-02-01"),
+      revocationDate: Date.now(),
+      cancellationReason: "Refunded",
+      transactionId: "january",
+    } as const;
+    await apply(db, refund);
+
+    expect(current(db)).toMatchObject({
+      state: "Active",
+      expiresAt: at("2026-03-01"),
+      willRenew: true,
+      analytics: { refundedMicros: 9_990_000 },
+    });
+    expect(
+      accessAt(current(db).analytics?.accessHistory, at("2026-02-11")),
+    ).toBe(true);
+    const reported = db.rows("commerceEvents").slice(-1)[0];
+    expect(reported).toMatchObject({
+      eventType: "subscription.refunded",
+      transactionId: "january",
+      entitlementActive: true,
+    });
+    expect(reported).not.toHaveProperty("subscription");
+    expect(
+      db
+        .rows("commerceEvents")
+        .filter((event) => event.eventType === "entitlement.revoked"),
+    ).toEqual([]);
+
+    // Refunding the period in use still ends access.
+    await apply(db, {
+      ...refund,
+      purchaseDate: at("2026-02-01"),
+      expiresAt: at("2026-03-01"),
+      transactionId: "february",
+    });
+    expect(current(db).state).toBe("Refunded");
+  });
   it("keeps unknown verified state unverified, not confirmed inactive", async () => {
     const db = new MemDb();
     vi.setSystemTime(asOf);

@@ -126,6 +126,23 @@ export function shouldPreserveKitRemovedDuringPull(
   return existing?.state === "Removed" && existing.origin === "kit";
 }
 
+/**
+ * Whether the row holds a dashboard edit that no push has sent. A pull stamps
+ * `updatedAt` and `syncedAt` together, so a Draft it wrote itself is not one.
+ */
+export function hasUnpushedKitEdit(
+  existing: Pick<
+    Doc<"products">,
+    "state" | "origin" | "updatedAt" | "syncedAt"
+  >,
+): boolean {
+  return (
+    existing.state === "Draft" &&
+    existing.origin === "kit" &&
+    existing.updatedAt !== existing.syncedAt
+  );
+}
+
 // Store-to-kit upsert for the sync workers; internal, unlike `upsertProduct`,
 // so an apiKey alone cannot trigger it.
 export const upsertFromStore = internalMutation({
@@ -188,6 +205,16 @@ export const upsertFromStore = internalMutation({
       // A kit-authored removal is a pending upstream delete. In a `both` sync
       // the pull runs first and would otherwise resurrect the row before the
       // delete pass sees it.
+      return existing._id;
+    }
+    if (existing && args.state !== "Removed" && hasUnpushedKitEdit(existing)) {
+      // A `both` sync pulls first; overwriting the row would lose the edit
+      // before the push half sends it.
+      await ctx.db.patch(existing._id, {
+        storeRef: args.storeRef,
+        storeStatus: args.storeStatus ?? null,
+        syncedAt: now,
+      });
       return existing._id;
     }
     // Null, since a patch ignores undefined: clears group fields on

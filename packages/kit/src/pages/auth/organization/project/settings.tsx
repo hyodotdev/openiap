@@ -503,10 +503,11 @@ export default function ProjectSettings() {
     trimmedIosIssuerId.length > 0 && trimmedIosKeyId.length > 0;
   const isIosCredentialPairValid = !showAppleSection || iosCredentialsProvided;
   // ASC API Key ID — optional (only required for push-sync). The
-  // matching Issuer ID is shared with the Server API one above.
+  // matching Issuer ID is shared with the Server API one above. A stored ID
+  // can be replaced but not cleared: the save skips a blank field.
   const isIosAscKeyIdValid =
     !showAppleSection ||
-    trimmedIosAscKeyId.length === 0 ||
+    (trimmedIosAscKeyId === "" && !originalIosAscKeyId) ||
     appStoreKeyPattern.test(trimmedIosAscKeyId);
   const androidSectionHasChanges =
     showAndroidSection &&

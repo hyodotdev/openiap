@@ -102,7 +102,8 @@ export default function ProjectProducts() {
     title: "",
     description: "",
     priceUsd: "", // operator types "9.99"; converted to micros on submit
-    billingPeriod: "P1M" as "P1W" | "P1M" | "P2M" | "P3M" | "P6M" | "P1Y",
+    // Unset until chosen, so an edit keeps the stored period.
+    billingPeriod: undefined as Doc<"products">["billingPeriod"],
     subscriptionGroupName: "",
     reviewNote: "",
   });
@@ -136,6 +137,8 @@ export default function ProjectProducts() {
       ),
     [products, draft.productId, draft.platform],
   );
+  const billingPeriod =
+    draft.billingPeriod ?? editingExisting?.billingPeriod ?? "P1M";
   const baseListingLocale = editingExisting?.baseLocale ?? "en-US";
   // The stored row the editors were loaded from, or null. Loading is a button,
   // not an effect: inferring it from a matching id overwrote half-typed work,
@@ -290,6 +293,10 @@ export default function ProjectProducts() {
     const description = draft.description.trim() || undefined;
     const reviewNote = draft.reviewNote.trim() || undefined;
     const priceAmountMicros = usdPriceToMicros(draft.priceUsd);
+    if (draft.priceUsd.trim() && priceAmountMicros === undefined) {
+      toast.error("Enter the price as a US dollar amount, such as 9.99");
+      return;
+    }
     const isSubIos = draft.type === "Subscription" && draft.platform === "IOS";
     if (isSubIos && !draft.subscriptionGroupName.trim()) {
       toast.error("Subscription group is required for iOS subscriptions");
@@ -298,8 +305,6 @@ export default function ProjectProducts() {
     const subscriptionGroupName = isSubIos
       ? draft.subscriptionGroupName.trim()
       : undefined;
-    const billingPeriod =
-      draft.type === "Subscription" ? draft.billingPeriod : undefined;
     const resolvedDraft = resolveProductListingDraft({
       rows: localizations,
       regionsInput,
@@ -322,7 +327,8 @@ export default function ProjectProducts() {
         description,
         priceAmountMicros,
         currency: priceAmountMicros !== undefined ? "USD" : undefined,
-        billingPeriod,
+        billingPeriod:
+          draft.type === "Subscription" ? billingPeriod : undefined,
         subscriptionGroupName,
         reviewNote,
         localizations: resolvedDraft.localizations,
@@ -341,6 +347,7 @@ export default function ProjectProducts() {
       title: "",
       description: "",
       priceUsd: "",
+      billingPeriod: undefined,
       subscriptionGroupName: "",
       reviewNote: "",
     });
@@ -524,17 +531,11 @@ export default function ProjectProducts() {
               <Field label="Billing period">
                 <Select
                   className="py-1.5 pl-2"
-                  value={draft.billingPeriod}
+                  value={billingPeriod}
                   onChange={({ target: { value } }) =>
                     setDraft({
                       ...draft,
-                      billingPeriod: value as
-                        | "P1W"
-                        | "P1M"
-                        | "P2M"
-                        | "P3M"
-                        | "P6M"
-                        | "P1Y",
+                      billingPeriod: value as typeof billingPeriod,
                     })
                   }
                   options={[

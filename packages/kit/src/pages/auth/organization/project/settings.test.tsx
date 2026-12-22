@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
     iosBundleId: "com.example.test",
     iosAppStoreIssuerId: "12345678-ABCD-1234-ABCD-1234567890AB",
     iosAppStoreKeyId: "ABCDE12345",
+    iosAscKeyId: undefined as string | undefined,
     androidPackageName: "com.markhub.markly",
     amazonSandboxEnabled: false,
     amazonRtnTopicArn: undefined as string | undefined,
@@ -135,6 +136,7 @@ describe("ProjectSettings", () => {
     mocks.canEdit = true;
     mocks.project.amazonSandboxEnabled = false;
     mocks.project.amazonRtnTopicArn = undefined;
+    mocks.project.iosAscKeyId = undefined;
     mocks.downloadFile.mockReset();
     mocks.fetch.mockReset();
     mocks.generateUploadUrl.mockReset();
@@ -198,6 +200,20 @@ describe("ProjectSettings", () => {
     expect(mocks.toastSuccess).toHaveBeenCalledWith(
       "Identifiers updated successfully",
     );
+  });
+
+  it("does not offer to save a cleared Connect API Key ID", () => {
+    mocks.project.iosAscKeyId = "FGHIJ67890";
+    render(<ProjectSettings />);
+
+    fireEvent.change(screen.getByDisplayValue("FGHIJ67890"), {
+      target: { value: "" },
+    });
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", {
+        name: "Save identifiers",
+      }).disabled,
+    ).toBe(true);
   });
 
   it("locks every settings control for a viewer", () => {

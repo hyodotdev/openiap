@@ -11,6 +11,8 @@ import {
   formatReceiptDate,
   getPurchaseStateDisplay,
   NO_PRODUCT_REASON,
+  PURCHASE_SORT_FIELDS,
+  type PurchaseSortField,
   storeIndicatorConfig,
   type StoreIndicatorKey,
 } from "./receipt-utils";
@@ -44,12 +46,11 @@ type Props = {
   projectSlug: string;
   navigate: ReturnType<typeof useNavigate>;
   searchQuery: string;
-  sortField: "_creationTime" | "updatedAt" | "verificationDurationMs";
+  sortField: PurchaseSortField;
   sortDirection: "asc" | "desc";
-  onSortChange: (
-    field: "_creationTime" | "updatedAt" | "verificationDurationMs",
-    direction: "asc" | "desc",
-  ) => void;
+  /** Columns the current filters can sort by; all of them by default. */
+  sortableFields?: readonly PurchaseSortField[];
+  onSortChange: (field: PurchaseSortField, direction: "asc" | "desc") => void;
   /** "preview" clips wide tables and drops paging, for the static landing visual. */
   variant?: "page" | "preview";
 };
@@ -94,23 +95,37 @@ export function PurchasesTable({
   searchQuery,
   sortField,
   sortDirection,
+  sortableFields = PURCHASE_SORT_FIELDS,
   onSortChange,
   variant = "page",
 }: Props) {
   const rows = useMemo(() => purchases, [purchases]);
 
-  const toggleSort = (
-    field: "_creationTime" | "updatedAt" | "verificationDurationMs",
-  ) => {
-    if (sortField === field) {
-      onSortChange(field, sortDirection === "asc" ? "desc" : "asc");
-    } else {
-      onSortChange(field, "desc");
-    }
+  const sortHeader = (label: string, field: PurchaseSortField) => {
+    const sortable = sortableFields.includes(field);
+    const indicator =
+      sortField !== field ? "↕" : sortDirection === "asc" ? "↑" : "↓";
+    return (
+      <th className={HEAD_CELL}>
+        <button
+          type="button"
+          className="inline-flex items-center gap-1 disabled:cursor-default"
+          disabled={!sortable}
+          onClick={() =>
+            onSortChange(
+              field,
+              sortField === field && sortDirection === "desc" ? "asc" : "desc",
+            )
+          }
+        >
+          {label}
+          {sortable && (
+            <span className="text-muted-foreground text-xs">{indicator}</span>
+          )}
+        </button>
+      </th>
+    );
   };
-
-  const sortIndicator = (field: typeof sortField) =>
-    sortField === field ? (sortDirection === "asc" ? "↑" : "↓") : "↕";
 
   return (
     <>
@@ -130,42 +145,9 @@ export function PurchasesTable({
               <th className={HEAD_CELL}>{"Environment"}</th>
               <th className={HEAD_CELL}>{"Product ID"}</th>
               <th className={HEAD_CELL}>{"Request IP"}</th>
-              <th className={HEAD_CELL}>
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-1"
-                  onClick={() => toggleSort("verificationDurationMs")}
-                >
-                  {"Res. time"}
-                  <span className="text-muted-foreground text-xs">
-                    {sortIndicator("verificationDurationMs")}
-                  </span>
-                </button>
-              </th>
-              <th className={HEAD_CELL}>
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-1"
-                  onClick={() => toggleSort("_creationTime")}
-                >
-                  {"Created"}
-                  <span className="text-muted-foreground text-xs">
-                    {sortIndicator("_creationTime")}
-                  </span>
-                </button>
-              </th>
-              <th className={HEAD_CELL}>
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-1"
-                  onClick={() => toggleSort("updatedAt")}
-                >
-                  {"Updated"}
-                  <span className="text-muted-foreground text-xs">
-                    {sortIndicator("updatedAt")}
-                  </span>
-                </button>
-              </th>
+              {sortHeader("Res. time", "verificationDurationMs")}
+              {sortHeader("Created", "_creationTime")}
+              {sortHeader("Updated", "updatedAt")}
             </tr>
           </thead>
           <tbody aria-busy={isLoading}>
