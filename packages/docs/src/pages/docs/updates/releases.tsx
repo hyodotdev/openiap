@@ -1124,6 +1124,17 @@ function Releases() {
                   Purchase updates keep arriving when two{' '}
                   <code>initConnection</code> calls overlap.
                 </li>
+                <li>
+                  <code>openExternalPurchaseLink</code> refuses an invalid URL
+                  or an unsupported token type before it shows Apple&apos;s
+                  disclosure sheet, not after.
+                </li>
+                <li>
+                  Buying a promoted product clears it from{' '}
+                  <code>getPromotedProductIOS</code>, and a subscriber in Family
+                  Sharing gets the renewal info of their own subscription.
+                </li>
+                <li>The package ships Apple&apos;s privacy manifest.</li>
               </ul>
             </li>
             <li>
@@ -1138,13 +1149,23 @@ function Releases() {
                   upgrades and downgrades too.
                 </li>
                 <li>
+                  A deferred plan change on Play completes the purchase request
+                  instead of leaving it in progress.
+                </li>
+                <li>
+                  <code>OpenIapStore</code> can consume a purchase it has
+                  already acknowledged.
+                </li>
+                <li>
                   Amazon delivers a purchase that completes after its request
-                  timed out.
+                  timed out or was cancelled by the app, and{' '}
+                  <code>getActiveSubscriptions</code> accepts a term SKU.
                 </li>
                 <li>
                   Horizon reports the recurring price instead of the free trial
-                  price, and an empty verification response fails with an error
-                  instead of a crash.
+                  price, an empty verification response fails with an error
+                  instead of a crash, and a cancelled connection no longer
+                  blocks the next one.
                 </li>
               </ul>
             </li>
@@ -1159,7 +1180,12 @@ function Releases() {
             </li>
             <li>
               <strong>OpenIAP CLI 0.6.1</strong>: <code>openiap doctor</code>{' '}
-              reads an <code>eas.json</code> that contains comments.
+              reads <code>eas.json</code> as JSON5, the way EAS does.{' '}
+              <code>openiap kit login</code> works when this computer&apos;s
+              clock is wrong, and marking a product <code>Removed</code> with{' '}
+              <code>products create</code> or <code>products update</code> now
+              needs <code>--yes</code>, because the next push deletes it from
+              the store.
             </li>
           </ul>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Framework libraries</h5>
@@ -1167,25 +1193,47 @@ function Releases() {
             <li>
               <strong>react-native-iap 17.7.1 and expo-iap 6.8.1</strong>: the
               Vega entry loads and sends subscription term SKUs, and{' '}
-              <code>useIAP</code> keeps the newest product result.
+              <code>useIAP</code> keeps the newest product result. On Vega, a
+              listener that throws no longer stops the others. On Android, a
+              JavaScript reload closes the store connection it replaces. The
+              IAPKit client works on React Native below 0.80.
+            </li>
+            <li>
+              <strong>
+                react-native-iap 17.7.1, expo-iap 6.8.1, flutter_inapp_purchase
+                11.8.1, kmp-iap 4.6.1 and OpenIap.Maui 3.6.1
+              </strong>
+              : a tap on a promoted App Store product is kept until the app adds
+              its promoted product listener, and is delivered once.
             </li>
             <li>
               <strong>expo-iap 6.8.1</strong>: every tap on a promoted App Store
-              product reaches the listener.
+              product reaches the listener. On Onside, product requests can
+              overlap, an unknown product ID no longer fails the whole request,
+              and errors carry OpenIAP codes such as <code>user-cancelled</code>
+              . Invalid Android purchase arguments reject with{' '}
+              <code>developer-error</code>, and the config plugin keeps the
+              app&apos;s own Vega dependency versions.
             </li>
             <li>
               <strong>flutter_inapp_purchase 11.8.1</strong>: the request
-              builder sends subscription offer tokens, and Horizon verification
-              fields work from iOS and macOS.
+              builder sends subscription offer tokens, Horizon verification
+              fields work from iOS and macOS, and a purchase that arrives while{' '}
+              <code>purchaseUpdatedListenerWithOptions</code> is being set up is
+              no longer missed. <code>endConnection</code> also closes a
+              connection the store client reopened by itself.
             </li>
             <li>
               <strong>godot-iap 4.7.1</strong>: failed billing program calls on
-              Android emit an error.
+              Android emit an error, a purchase flow whose{' '}
+              <code>is_consumable</code> callback fails reports a failed status,
+              and the iOS framework includes the privacy manifest.
             </li>
             <li>
               <strong>kmp-iap 4.6.1</strong>: iOS returns the{' '}
               <code>externalPurchaseToken</code> from the external purchase
-              notice.
+              notice, and delivers transactions that arrive while{' '}
+              <code>initConnection</code> runs.
             </li>
           </ul>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>

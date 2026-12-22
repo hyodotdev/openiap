@@ -889,6 +889,7 @@ Library build and native binding prerequisites:
 ```bash
 cd packages/google
 ./gradlew \
+  :openiap-core:assembleRelease \
   :openiap:assemblePlayRelease \
   :openiap:assembleAmazonRelease \
   :openiap:assembleHorizonRelease

@@ -241,6 +241,12 @@ function StoreScreen() {
   return <ProductList products={products} onBuy={requestPurchase} />;
 }`}</CodeBlock>
         <p>
+          <code>getActiveSubscriptions</code> and{' '}
+          <code>hasActiveSubscriptions</code> are not available on Onside:
+          OnsideKit lists transactions, not which subscriptions are still
+          running. Decide access from your backend.
+        </p>
+        <p>
           See <Link to="/docs/setup/expo">Expo Setup</Link> for the full config
           plugin context.
         </p>

@@ -343,7 +343,7 @@ function Purchase() {
                       </td>
                       <td>
                         Ownership type: <code>purchased</code>,{' '}
-                        <code>familyShared</code>, or the Xcode 27 SDK&apos;s
+                        <code>family_shared</code>, or the Xcode 27 SDK&apos;s
                         back-deployed <code>assigned</code> value
                       </td>
                     </tr>
@@ -365,7 +365,11 @@ function Purchase() {
                       <td>
                         <code>transactionReasonIOS</code>
                       </td>
-                      <td>Reason: "PURCHASE" or "RENEWAL"</td>
+                      <td>
+                        <code>PURCHASE</code>, <code>RENEWAL</code> or{' '}
+                        <code>UPGRADE</code>; for a revoked transaction, the
+                        revocation reason, such as <code>DEVELOPER_ISSUE</code>
+                      </td>
                     </tr>
                     <tr>
                       <td>
