@@ -4122,8 +4122,29 @@ describe("observed subscription access history", () => {
       eventType: "subscription.refunded",
       transactionId: "january",
       entitlementActive: true,
+      userId: "user_1",
     });
     expect(reported).not.toHaveProperty("subscription");
+
+    const eventCount = db.rows("commerceEvents").length;
+    vi.setSystemTime(at("2026-02-12"));
+    await apply(db, {
+      type: "SubscriptionStarted",
+      occurredAt: Date.now(),
+      purchaseDate: at("2026-01-01"),
+      expiresAt: at("2026-02-01"),
+      transactionId: "january",
+      refundReversal: true,
+    });
+    expect(current(db)).toMatchObject({
+      state: "Active",
+      expiresAt: at("2026-03-01"),
+      analytics: { refundedMicros: 0 },
+    });
+    expect(
+      accessAt(current(db).analytics?.accessHistory, at("2026-02-13")),
+    ).toBe(true);
+    expect(db.rows("commerceEvents")).toHaveLength(eventCount);
     expect(
       db
         .rows("commerceEvents")
@@ -4133,11 +4154,29 @@ describe("observed subscription access history", () => {
     // Refunding the period in use still ends access.
     await apply(db, {
       ...refund,
+      occurredAt: Date.now(),
       purchaseDate: at("2026-02-01"),
       expiresAt: at("2026-03-01"),
       transactionId: "february",
     });
     expect(current(db).state).toBe("Refunded");
+  });
+  it("keeps billing retry when Apple reports a renewal preference change", async () => {
+    const db = new MemDb();
+    vi.setSystemTime(at("2026-02-01"));
+    await apply(db, {
+      type: "SubscriptionInBillingRetry",
+      occurredAt: Date.now(),
+      expiresAt: at("2026-02-01"),
+    });
+    vi.setSystemTime(at("2026-02-05"));
+    await apply(db, {
+      type: "SubscriptionProductChanged",
+      subscriptionState: "Active",
+      occurredAt: Date.now(),
+      expiresAt: at("2026-02-01"),
+    });
+    expect(current(db).state).toBe("InBillingRetry");
   });
   it("keeps unknown verified state unverified, not confirmed inactive", async () => {
     const db = new MemDb();

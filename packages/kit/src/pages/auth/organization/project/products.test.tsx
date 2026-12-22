@@ -101,6 +101,21 @@ describe("ProjectProducts editor", () => {
     });
   });
 
+  it("keeps the type of a product the store already has", async () => {
+    mocks.products = [
+      { ...mocks.products[0], type: "Consumable", storeRef: "123" },
+    ];
+    render(<ProjectProducts />);
+    fill("com.example.premium", " com.example.yearly ");
+    fill("Premium Monthly", "Coins");
+    save();
+    await waitFor(() => expect(mocks.upsert).toHaveBeenCalledTimes(1));
+    expect(mocks.upsert.mock.calls[0][0]).toMatchObject({
+      productId: "com.example.yearly",
+      type: "Consumable",
+    });
+  });
+
   it("rejects a price it cannot read instead of dropping it", () => {
     editYearly();
     fill("9.99", "9,99");

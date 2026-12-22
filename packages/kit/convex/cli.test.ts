@@ -340,6 +340,21 @@ describe("IAPKit CLI authentication", () => {
     expect(await t.run((ctx) => ctx.db.get(credentials!.sessionId))).toBeNull();
   });
 
+  it("gives a name without Latin letters a usable slug", async () => {
+    const { browser } = await fixture();
+    const org = await browser.mutation(
+      api.organizations.mutation.createOrganization,
+      { name: "한국 회사" },
+    );
+    const project = await browser.mutation(
+      api.projects.mutation.createProject,
+      { organizationId: org.organizationId, name: "내 앱" },
+    );
+
+    expect(org.slug).toMatch(/^org-[a-z0-9]+$/);
+    expect(project.slug).toMatch(/^project-[a-z0-9]+$/);
+  });
+
   it("write scope cannot rotate legacy keys or change store credentials", async () => {
     const { t, browser, userId, org } = await fixture();
     const project = await browser.mutation(

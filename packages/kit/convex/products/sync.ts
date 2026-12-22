@@ -332,6 +332,9 @@ export const markPushed = internalMutation({
     pushedUpdatedAt: v.optional(v.number()),
     // What the push left in the store; null when unknown until the next pull.
     storeStatus: v.optional(v.union(v.string(), v.null())),
+    // The store has the edit but review needs a manual step: the row stays Draft
+    // for the next push, and a pull may replace it once the store moves on.
+    needsManualReview: v.optional(v.boolean()),
   },
   returns: v.union(v.id("products"), v.null()),
   handler: async (ctx, args) => {
@@ -359,17 +362,18 @@ export const markPushed = internalMutation({
       });
       return existing._id;
     }
+    const now = Date.now();
     await ctx.db.patch(existing._id, {
       storeRef: args.storeRef,
-      state: "Ready",
+      ...(args.needsManualReview ? {} : { state: "Ready" as const }),
       ...storeStatus,
       ...(args.reviewScreenshotFileId
         ? {
             lastAppleReviewScreenshotFileId: args.reviewScreenshotFileId,
           }
         : {}),
-      syncedAt: Date.now(),
-      updatedAt: Date.now(),
+      syncedAt: now,
+      updatedAt: now,
     });
     return existing._id;
   },

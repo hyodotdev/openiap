@@ -59,6 +59,8 @@ type RawEventInput = Pick<
   | "priceAmountMicros"
   | "platform"
   | "effectiveImmediately"
+  | "refundReversal"
+  | "occurredAt"
 > & { purchaseToken: string };
 type SubscriptionState = Doc<"subscriptions">["state"];
 type SubscriptionCancellationReason = NonNullable<
@@ -601,6 +603,8 @@ async function applyLifecycleEvent(
     priceAmountMicros: storedEvent.priceAmountMicros,
     platform: storedEvent.platform,
     effectiveImmediately: storedEvent.effectiveImmediately,
+    refundReversal: storedEvent.refundReversal,
+    occurredAt: storedEvent.occurredAt,
     purchaseToken: storedEvent.purchaseToken,
   };
   const transition = applySubscriptionTransition(
@@ -712,6 +716,7 @@ async function applyLifecycleEvent(
     ...(previousProductId && previousProductId !== next.productId
       ? { previousProductId }
       : {}),
+    ...(existing?.userId ? { userId: existing.userId } : {}),
     // A `refunded` snapshot must say Refunded (SPEC 9.1), so a refund that
     // leaves the current period running is reported without one.
     ...(commerceTransition === "Refunded" && next.state !== "Refunded"
@@ -730,7 +735,6 @@ async function applyLifecycleEvent(
             ...(next.cancellationReason
               ? { cancellationReason: next.cancellationReason }
               : {}),
-            ...(existing?.userId ? { userId: existing.userId } : {}),
           },
         }),
   });
@@ -1512,7 +1516,12 @@ function coerceEventInput(raw: RawEventInput): SubscriptionEventInput {
     // the current transaction remains active until then. Keep the target on
     // the source event, but do not replace the canonical subscription early.
     productId: appleRenewalPreference ? undefined : raw.productId,
-    subscriptionState: raw.subscriptionState,
+    // Changing the next product during billing retry does not restore access.
+    subscriptionState:
+      appleRenewalPreference && (raw.expiresAt ?? 0) <= raw.occurredAt
+        ? undefined
+        : raw.subscriptionState,
+    refundReversal: raw.refundReversal,
     expiresAt: raw.expiresAt,
     renewsAt: raw.renewsAt,
     willRenew: raw.willRenew,

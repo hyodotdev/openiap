@@ -812,6 +812,19 @@ describe("pickPricePointIdMatching", () => {
     expect(pickPricePointIdMatching(null, 9_990_000)).toBeNull();
   });
 
+  it("prefers the exact price over a tier one cent away", () => {
+    const point = (id: string, customerPrice: string) => ({
+      id,
+      type: "subscriptionPricePoints" as const,
+      attributes: { customerPrice },
+    });
+    const adjacent = {
+      data: [point("tier-999", "9.99"), point("tier-1000", "10.00")],
+    };
+    expect(pickPricePointIdMatching(adjacent, 10_000_000)).toBe("tier-1000");
+    expect(pickPricePointIdMatching(adjacent, 9_980_000)).toBe("tier-999");
+  });
+
   it("returns null when no tier matches the requested USD amount", () => {
     expect(pickPricePointIdMatching(list, 1_500_000)).toBeNull();
   });

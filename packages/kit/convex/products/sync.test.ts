@@ -924,6 +924,28 @@ describe("upsertFromStore localization preservation", () => {
     });
   });
 
+  it("takes the store's approval of an edit that waited for manual review", async () => {
+    const store = db();
+    const row = store.tables.products[0];
+    Object.assign(row, { state: "Draft", syncedAt: 1, updatedAt: 2 });
+    await markPushed._handler(
+      { db: store },
+      {
+        projectId: "project_a" as never,
+        productId: "premium",
+        platform: "IOS",
+        storeRef: "store_ref",
+        pushedUpdatedAt: 2,
+        needsManualReview: true,
+      },
+    );
+    expect(row.state).toBe("Draft");
+
+    await upsertFromStore._handler({ db: store }, pull({}));
+
+    expect(store.tables.products[0].state).toBe("Active");
+  });
+
   it("still updates a Draft that a pull wrote", async () => {
     const store = db();
     Object.assign(store.tables.products[0], {

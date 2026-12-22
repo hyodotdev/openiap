@@ -144,8 +144,8 @@ failures), and backlog or retries add delay. It is leased and paced below
 Amazon's 10 TPS ceiling. Deterministic 400/497 and 410 verdicts update the row;
 transient, configuration, and protocol failures only reschedule it. Amazon
 `cancelDate` is the loss-of-access signal; a past `renewalDate` is not inferred
-as expiry. This refreshes purchase snapshots and does not create Amazon
-subscription rows.
+as expiry. A recheck also updates the matching Amazon subscription row, and
+creates it for a subscription purchase that has none.
 
 For Apple and Google, `includeClientPayload: true` opts into a top-level
 `clientPayload`. IAPKit includes it only when verification is valid, the store

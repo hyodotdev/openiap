@@ -188,7 +188,7 @@ export default function PricingPage() {
       <Section title="Self-host">
         <p>
           {
-            "The server is MIT-licensed. Run your own for dedicated capacity, with no rate limits or sponsorship requests. "
+            "The server is MIT-licensed. Run your own for dedicated capacity, with your own rate limits and no sponsorship requests. "
           }
           <a
             href="https://github.com/hyodotdev/openiap/tree/main/packages/kit#deployment-convex--flyio"

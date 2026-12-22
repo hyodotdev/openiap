@@ -167,9 +167,15 @@ export default function OrganizationLayout() {
               <Menu className="w-5 h-5 text-muted-foreground" />
             </button>
             <h1 className="text-lg font-medium text-foreground">
-              {navigation.find((item) =>
-                location.pathname.startsWith(item.path),
-              )?.title || ""}
+              {
+                (
+                  navigation.find(
+                    (item) =>
+                      item.path !== `/${orgSlug}` &&
+                      location.pathname.startsWith(item.path),
+                  ) ?? navigation[0]
+                ).title
+              }
             </h1>
           </div>
 

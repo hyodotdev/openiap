@@ -30,6 +30,7 @@ export type SubscriptionEventInput = {
   cancellationReason?: WebhookCancellationReason;
   currency?: string;
   priceAmountMicros?: number;
+  refundReversal?: boolean;
 };
 
 export type SubscriptionTransition = {
@@ -70,13 +71,16 @@ const ENTITLED_STATES: ReadonlySet<string> = new Set<SubscriptionState>([
   "InGracePeriod",
 ]);
 
-/** Whether a refund is for a period the subscription has already renewed past. */
+/**
+ * Whether a refund, or its reversal, is for a period the subscription has
+ * already renewed past.
+ */
 export function refundsEarlierPeriod(
   current: { state: SubscriptionState; expiresAt?: number },
-  event: { type: string; expiresAt?: number },
+  event: { type: string; expiresAt?: number; refundReversal?: boolean },
 ): boolean {
   return (
-    event.type === "PurchaseRefunded" &&
+    (event.type === "PurchaseRefunded" || event.refundReversal === true) &&
     current.state === "Active" &&
     event.expiresAt !== undefined &&
     current.expiresAt !== undefined &&
@@ -157,6 +161,14 @@ export function applySubscriptionTransition(
         overrides.priceAmountMicros ?? current?.priceAmountMicros,
     } as NonNullable<CurrentSubscription>;
   };
+
+  if (current && refundsEarlierPeriod(current, event)) {
+    return {
+      next: current,
+      active: entitlementActive(current),
+      transition: event.type === "PurchaseRefunded" ? "Refunded" : null,
+    };
+  }
 
   switch (event.type) {
     case "SubscriptionStarted": {
@@ -336,13 +348,6 @@ export function applySubscriptionTransition(
         transition: "Revoked",
       };
     case "PurchaseRefunded":
-      if (current && refundsEarlierPeriod(current, event)) {
-        return {
-          next: current,
-          active: entitlementActive(current),
-          transition: "Refunded",
-        };
-      }
       return {
         next: carryForward(
           {

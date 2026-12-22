@@ -1,1 +1,12 @@
-vulnerabilities: []
+vulnerabilities:
+  - id: CVE-2026-146838
+    purls:
+      - pkg:deb/debian/libc6@2.41-12%2Bdeb13u6
+    expired_at: 2027-01-05
+    statement: >-
+      A glibc buffer overflow when converting text to CP1255, a character set
+      only the yi_US locale uses. Debian 13 has no fix and rates it minor
+      (no-dsa), and the current distroless digest carries the same libc6. The
+      image has no yi_US locale and the Kit never sets one: the Bun binary
+      handles text as UTF-8. Recheck Debian's tracker and the distroless
+      digest, or remove this exception, by the expiry date.

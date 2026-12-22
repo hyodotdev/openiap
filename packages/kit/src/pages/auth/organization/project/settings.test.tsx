@@ -282,6 +282,19 @@ describe("ProjectSettings", () => {
     );
   });
 
+  it("keeps typed input when another field of the project changes", () => {
+    const { rerender } = render(<ProjectSettings />);
+    const topic = () =>
+      screen.getByLabelText<HTMLInputElement>(/Amazon RTN topic ARN/);
+    fireEvent.change(topic(), { target: { value: "arn:typed" } });
+    const stored = mocks.project;
+    mocks.project = { ...stored, name: "Renamed elsewhere" };
+    rerender(<ProjectSettings />);
+    mocks.project = stored;
+
+    expect(topic().value).toBe("arn:typed");
+  });
+
   it("preserves a refetched Amazon topic when saving another setting", async () => {
     const arn = "arn:aws:sns:us-east-1:123456789012:amazon-rtn";
     mocks.otherMutation.mockResolvedValueOnce(undefined);

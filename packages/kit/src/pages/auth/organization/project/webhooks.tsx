@@ -321,7 +321,7 @@ function CommerceDestinations({
       setEventTypes([...COMMERCE_EVENT_TYPES]);
       toast.success("Outbound destination created");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error));
+      toast.error(convexErrorMessage(error));
     } finally {
       setBusy(false);
     }
@@ -482,11 +482,7 @@ function CommerceDestinations({
                     void updateDestination({
                       destinationId: destination._id,
                       enabled: !destination.enabled,
-                    }).catch((error) =>
-                      toast.error(
-                        error instanceof Error ? error.message : String(error),
-                      ),
-                    )
+                    }).catch((error) => toast.error(convexErrorMessage(error)))
                   }
                   className="rounded border border-border px-2 py-1"
                 >
@@ -506,13 +502,7 @@ function CommerceDestinations({
                           },
                         })),
                       )
-                      .catch((error) =>
-                        toast.error(
-                          error instanceof Error
-                            ? error.message
-                            : String(error),
-                        ),
-                      )
+                      .catch((error) => toast.error(convexErrorMessage(error)))
                   }
                   className="rounded border border-border p-1.5"
                 >
@@ -525,11 +515,7 @@ function CommerceDestinations({
                     if (!window.confirm("Remove this destination?")) return;
                     void removeDestination({
                       destinationId: destination._id,
-                    }).catch((error) =>
-                      toast.error(
-                        error instanceof Error ? error.message : String(error),
-                      ),
-                    );
+                    }).catch((error) => toast.error(convexErrorMessage(error)));
                   }}
                   className="rounded border border-destructive/40 p-1.5 text-destructive"
                 >
@@ -601,13 +587,7 @@ function CommerceDestinations({
                           return next;
                         }),
                       )
-                      .catch((error) =>
-                        toast.error(
-                          error instanceof Error
-                            ? error.message
-                            : String(error),
-                        ),
-                      )
+                      .catch((error) => toast.error(convexErrorMessage(error)))
                   }
                   className="mt-2 rounded border border-border px-2 py-1 disabled:opacity-50"
                 >

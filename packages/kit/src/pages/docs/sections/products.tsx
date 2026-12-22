@@ -391,8 +391,8 @@ npx @hyodotdev/openiap kit catalog apply --yes`}
           reused.
         </li>
         <li>
-          Every organization member can save, publish, roll back, and remove
-          payloads. History records who made each change.
+          Every organization member except a viewer can save, publish, roll
+          back, and remove payloads. History records who made each change.
         </li>
         <li>
           A draft keeps the version it was first saved against, even when you
