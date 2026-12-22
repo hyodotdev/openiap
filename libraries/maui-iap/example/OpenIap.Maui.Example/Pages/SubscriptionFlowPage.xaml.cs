@@ -790,18 +790,18 @@ public partial class SubscriptionFlowPage : ContentPage
             return $"{ios.SubscriptionPeriodNumberIOS ?? "1"} {unit.ToJson()}";
         }
 
-        // The base plan has a single phase; an offer's first phase is its trial or discount.
+        // DisplayPrice names the first plan that renews.
         var offers = (sub as ProductSubscriptionAndroid)?.SubscriptionOffers;
-        var basePlan = offers?
-            .FirstOrDefault(offer => offer.PricingPhasesAndroid?.PricingPhaseList.Count is null or 1);
-        if (basePlan?.Period is { } period)
-        {
-            return $"{period.Value} {period.Unit.ToJson()}";
-        }
+        var offer = offers?.FirstOrDefault(candidate =>
+                candidate.PricingPhasesAndroid?.PricingPhaseList.Any(phase => phase.RecurrenceMode == 1) == true)
+            ?? offers?.FirstOrDefault();
 
-        // Without one, an offer's last phase is the plan it renews on.
-        return offers?.FirstOrDefault()?.PricingPhasesAndroid?.PricingPhaseList.LastOrDefault()?.BillingPeriod
-            ?? "Unknown";
+        // Period is the first phase's, so a trial or discount needs the last one.
+        var phases = offer?.PricingPhasesAndroid?.PricingPhaseList;
+        if (phases?.Count > 1) return phases[^1].BillingPeriod;
+        return offer?.Period is { } period
+            ? $"{period.Value} {period.Unit.ToJson()}"
+            : "Unknown";
     }
 
     private static string? GetIntroductoryOffer(ProductSubscription sub)

@@ -521,11 +521,17 @@ function SubscriptionFlow({
     ) {
       const offers = subscription.subscriptionOffers;
       if (offers.length > 0) {
-        // The last phase is the plan itself, which displayPrice also names.
-        const plan = offers[0].pricingPhasesAndroid?.pricingPhaseList.at(-1);
+        // displayPrice names the first plan that renews; its last phase is the plan itself.
+        const offer =
+          offers.find((item) =>
+            item.pricingPhasesAndroid?.pricingPhaseList.some(
+              (phase) => phase.recurrenceMode === 1,
+            ),
+          ) ?? offers[0];
+        const plan = offer.pricingPhasesAndroid?.pricingPhaseList.at(-1);
         if (plan) return billingPeriod(plan.billingPeriod);
-        if (offers[0].period) {
-          return `${offers[0].period.value} ${offers[0].period.unit}`;
+        if (offer.period) {
+          return `${offer.period.value} ${offer.period.unit}`;
         }
       }
       return 'Unknown';

@@ -368,6 +368,34 @@ describe('SubscriptionFlow Component', () => {
     expect(getByText('per 1 month')).toBeDefined();
   });
 
+  it('shows the period of the offer the price comes from', async () => {
+    const subscription = createMockAndroidSubscription();
+    const [renewing] = subscription.subscriptionOffers;
+    const offerWith = (id: string, phase: object) => ({
+      ...renewing,
+      id,
+      pricingPhasesAndroid: {
+        pricingPhaseList: [
+          {formattedPrice: '$4.99', billingPeriod: 'P1M', ...phase},
+        ],
+      },
+    });
+    subscription.subscriptionOffers = [
+      offerWith('prepaid', {
+        formattedPrice: '$1.99',
+        billingPeriod: 'P1W',
+        recurrenceMode: 3,
+      }),
+      offerWith('monthly', {recurrenceMode: 1}),
+    ];
+    mockUseIAP.mockReturnValue({
+      ...mockUseIAP(),
+      subscriptions: [subscription],
+    });
+    const {getByText} = await renderConnectedSubscriptionFlow();
+    expect(getByText('per 1 month')).toBeDefined();
+  });
+
   it('shows the iOS base price and billing period instead of a discount', async () => {
     mockUseIAP.mockReturnValue({
       ...mockUseIAP(),
