@@ -179,6 +179,16 @@ describe('android configuration', () => {
     );
   });
 
+  it('does not call android.store horizon deprecated', () => {
+    const warn = WarningAggregator.addWarningAndroid as jest.Mock;
+    warn.mockClear();
+    plugin({name: 'app', slug: 'app'} as ExpoConfig, {
+      android: {store: 'horizon'},
+    });
+
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it('pins a Fire OS declaration without a warning', () => {
     expect(
       resolvePinnedAndroidStore({
@@ -1788,6 +1798,34 @@ describe('vega project generation', () => {
     expect(
       result.optionalDependencies?.['@amazon-devices/react-native-kepler'],
     ).toBe('^2.0.0');
+  });
+
+  it("keeps the app's Vega package versions when it moves them", () => {
+    const settings = resolveVegaProjectSettings({
+      name: 'Expo IAP Example',
+      slug: 'expo-iap-example',
+      android: {package: 'dev.hyo.martie'},
+    } as ExpoConfig);
+    const result = mergeVegaPackageJson(
+      {
+        dependencies: {'@amazon-devices/kepler-cli-platform': '0.30.1'},
+        devDependencies: {
+          '@amazon-devices/keplerscript-appstore-iap-lib': '2.14.2',
+          '@amazon-devices/react-native-kepler': '2.4.0',
+        },
+      },
+      settings,
+    );
+
+    expect(result.devDependencies).toMatchObject({
+      '@amazon-devices/kepler-cli-platform': '0.30.1',
+    });
+    expect(result.dependencies).toEqual({
+      '@amazon-devices/keplerscript-appstore-iap-lib': '2.14.2',
+    });
+    expect(result.optionalDependencies).toEqual({
+      '@amazon-devices/react-native-kepler': '2.4.0',
+    });
   });
 
   it('moves Vega CLI tooling out of optionalDependencies for command discovery', () => {

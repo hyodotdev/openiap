@@ -1042,6 +1042,7 @@ describe('Amazon Vega Expo adapter', () => {
         isActive: true,
         autoRenewingAndroid: null,
       }),
+      expect.objectContaining({transactionId: 'deferred', isActive: true}),
     ]);
     await expect(module.getActiveSubscriptions(['coins_100'])).resolves.toEqual(
       [],
@@ -1471,6 +1472,72 @@ describe('Amazon Vega Expo adapter', () => {
         currentPlanId: 'premium_yearly',
       }),
     ]);
+    await expect(
+      module.hasActiveSubscriptions(['premium_monthly']),
+    ).resolves.toBe(false);
+  });
+
+  it('completes a paid Vega purchase when a listener throws', async () => {
+    const module = createExpoIapVegaModule(createService());
+    const consoleError = jest.spyOn(console, 'error').mockImplementation();
+    const failed = jest.fn();
+    const next = jest.fn();
+    module.addListener('purchase-error', failed);
+    module.addListener('purchase-updated', () => {
+      throw new Error('listener bug');
+    });
+    module.addListener('purchase-updated', next);
+
+    await expect(
+      module.requestPurchase({
+        type: 'in-app',
+        skus: ['coins_100'],
+      }),
+    ).resolves.toHaveLength(1);
+
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(failed).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
+  it('does not name an uncached Vega term after a cached plan', async () => {
+    const service = createService();
+    service.getProductData.mockResolvedValue({
+      responseCode: 1,
+      productData: new Map([
+        [
+          'premium_monthly',
+          {
+            sku: 'premium_monthly',
+            productType: 3,
+            subscriptionBase: 'premium.base',
+          },
+        ],
+      ]),
+    });
+    service.getPurchaseUpdates.mockResolvedValue({
+      responseCode: 1,
+      receiptList: [
+        {
+          receiptId: 'yearly',
+          sku: 'premium.base',
+          termSku: 'premium_yearly',
+          productType: 3,
+        },
+      ],
+    });
+    const module = createExpoIapVegaModule(service);
+    await module.fetchProducts('subs', ['premium_monthly']);
+
+    await expect(module.getAvailableItems()).resolves.toEqual([
+      expect.objectContaining({
+        productId: 'premium.base',
+        currentPlanId: 'premium_yearly',
+      }),
+    ]);
+    await expect(
+      module.hasActiveSubscriptions(['premium_yearly']),
+    ).resolves.toBe(true);
     await expect(
       module.hasActiveSubscriptions(['premium_monthly']),
     ).resolves.toBe(false);

@@ -634,70 +634,19 @@ describe('Public API (index.ts)', () => {
       );
     });
 
-    it('promotedProductListenerIOS replays pending promoted product on iOS', async () => {
+    it('promotedProductListenerIOS forwards each native tap once', () => {
       Object.assign(Platform, {OS: 'ios'});
       const product = {id: 'promoted-product', platform: 'ios'};
-      (ExpoIapModule.getPromotedProductIOS as jest.Mock).mockResolvedValue(
-        product,
-      );
       const listener = jest.fn();
 
       promotedProductListenerIOS(listener);
-      await Promise.resolve();
-
-      expect(ExpoIapModule.getPromotedProductIOS).toHaveBeenCalledTimes(1);
-      expect(listener).toHaveBeenCalledWith(product);
-    });
-
-    it('promotedProductListenerIOS dedupes replayed promoted product', async () => {
-      Object.assign(Platform, {OS: 'ios'});
-      const product = {id: 'promoted-product', platform: 'ios'};
-      (ExpoIapModule.getPromotedProductIOS as jest.Mock).mockResolvedValue(
-        product,
-      );
-      const listener = jest.fn();
-
-      promotedProductListenerIOS(listener);
-      const nativeListener = registeredListener(0);
-      nativeListener('promoted-product');
-      await Promise.resolve();
-
-      expect(listener).toHaveBeenCalledTimes(1);
-    });
-
-    it('promotedProductListenerIOS reports every tap on the same product', async () => {
-      Object.assign(Platform, {OS: 'ios'});
-      const product = {id: 'promoted-product', platform: 'ios'};
-      (ExpoIapModule.getPromotedProductIOS as jest.Mock).mockResolvedValue(
-        product,
-      );
-      const listener = jest.fn();
-
-      promotedProductListenerIOS(listener);
-      await Promise.resolve();
-      expect(listener).toHaveBeenCalledTimes(1);
-
       const nativeListener = registeredListener(0);
       nativeListener(product);
       nativeListener(product);
-      expect(listener).toHaveBeenCalledTimes(3);
-    });
 
-    it('promotedProductListenerIOS resolves native SKU payloads', async () => {
-      Object.assign(Platform, {OS: 'ios'});
-      const product = {id: 'promoted-product', platform: 'ios'};
-      (ExpoIapModule.getPromotedProductIOS as jest.Mock)
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce(product);
-      const listener = jest.fn();
-
-      promotedProductListenerIOS(listener);
-      const nativeListener = registeredListener(0);
-      nativeListener('promoted-product');
-      await Promise.resolve();
-
-      expect(listener).toHaveBeenCalledWith(product);
-      expect(listener).not.toHaveBeenCalledWith('promoted-product');
+      expect(listener.mock.calls).toEqual([[product], [product]]);
+      // Native replays a tap from before the listener; asking again would repeat it.
+      expect(ExpoIapModule.getPromotedProductIOS).not.toHaveBeenCalled();
     });
 
     it('userChoiceBillingListenerAndroid warns on non‑Android, adds on Android', () => {

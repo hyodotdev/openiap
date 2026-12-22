@@ -476,33 +476,6 @@ function SubscriptionFlow({
     onRefreshStatus();
   }, [onRefreshStatus]);
 
-  const getSubscriptionDisplayPrice = (
-    subscription: ProductSubscription,
-  ): string => {
-    if (subscription.platform === 'ios') return subscription.displayPrice;
-    if (
-      'subscriptionOffers' in subscription &&
-      subscription.subscriptionOffers
-    ) {
-      // Cross-platform subscription pricing structure
-      const offers = subscription.subscriptionOffers;
-      if (offers.length > 0) {
-        // Use displayPrice from offer or fallback to pricingPhasesAndroid
-        if (offers[0].displayPrice) {
-          return offers[0].displayPrice;
-        }
-        const pricingPhases = offers[0].pricingPhasesAndroid;
-        if (pricingPhases && pricingPhases.pricingPhaseList.length > 0) {
-          return pricingPhases.pricingPhaseList[0].formattedPrice;
-        }
-      }
-      return subscription.displayPrice;
-    } else {
-      // Fallback to subscription displayPrice
-      return subscription.displayPrice;
-    }
-  };
-
   const handleManageSubscriptions = useCallback(() => {
     onManageSubscriptions();
   }, [onManageSubscriptions]);
@@ -1201,7 +1174,7 @@ function SubscriptionFlow({
                   </Text>
                   <View style={styles.subscriptionDetails}>
                     <Text style={styles.subscriptionPrice}>
-                      {getSubscriptionDisplayPrice(subscription)}
+                      {subscription.displayPrice}
                     </Text>
                     <Text style={styles.subscriptionPeriod}>
                       per {getSubscriptionPeriod(subscription)}

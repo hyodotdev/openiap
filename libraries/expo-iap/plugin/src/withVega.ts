@@ -171,7 +171,9 @@ export const createVegaEntryPoint = (
 import {AppRegistry} from 'react-native';
 import App from './App';
 
-AppRegistry.registerComponent(${JSON.stringify(settings.componentId)}, () => App);
+AppRegistry.registerComponent(${JSON.stringify(
+  settings.componentId,
+)}, () => App);
 `;
 
 export const createVegaAppJson = (
@@ -201,7 +203,21 @@ const setIfMissing = (
   }
 };
 
-const setDependency = (pkg: MutablePackageJson, key: string, value: string) => {
+// Moving a package between sections keeps the version the app chose.
+const chosenVersion = (
+  pkg: MutablePackageJson,
+  key: string,
+): string | undefined =>
+  pkg.dependencies?.[key] ??
+  pkg.devDependencies?.[key] ??
+  pkg.optionalDependencies?.[key];
+
+const setDependency = (
+  pkg: MutablePackageJson,
+  key: string,
+  fallback: string,
+) => {
+  const value = chosenVersion(pkg, key) ?? fallback;
   delete pkg.devDependencies?.[key];
   delete pkg.optionalDependencies?.[key];
   if (!pkg.dependencies) {
@@ -213,8 +229,9 @@ const setDependency = (pkg: MutablePackageJson, key: string, value: string) => {
 const setDevDependency = (
   pkg: MutablePackageJson,
   key: string,
-  value: string,
+  fallback: string,
 ) => {
+  const value = chosenVersion(pkg, key) ?? fallback;
   delete pkg.dependencies?.[key];
   delete pkg.optionalDependencies?.[key];
   if (!pkg.devDependencies) {
@@ -226,8 +243,9 @@ const setDevDependency = (
 const setOptionalDependency = (
   pkg: MutablePackageJson,
   key: string,
-  value: string,
+  fallback: string,
 ) => {
+  const value = chosenVersion(pkg, key) ?? fallback;
   delete pkg.dependencies?.[key];
   delete pkg.devDependencies?.[key];
   if (!pkg.optionalDependencies) {

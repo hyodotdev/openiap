@@ -182,6 +182,22 @@ describe('useIAP lifecycle', () => {
     expect(ExpoIapModule.getActiveSubscriptions).toHaveBeenCalled();
   });
 
+  it('refreshes only purchases on Onside, which cannot list active subscriptions', async () => {
+    Object.assign(ExpoIapModule, {USING_ONSIDE_SDK: true});
+    try {
+      await mount(<Harness />);
+      jest.mocked(ExpoIapModule.getActiveSubscriptions).mockClear();
+      jest.mocked(ExpoIapModule.getAvailableItems).mockClear();
+      await React.act(async () => {
+        await purchaseHandler!(purchase());
+      });
+      expect(ExpoIapModule.getAvailableItems).toHaveBeenCalledTimes(1);
+      expect(ExpoIapModule.getActiveSubscriptions).not.toHaveBeenCalled();
+    } finally {
+      delete (ExpoIapModule as {USING_ONSIDE_SDK?: boolean}).USING_ONSIDE_SDK;
+    }
+  });
+
   it.each([
     [
       'throws',

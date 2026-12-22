@@ -27,6 +27,7 @@ import {
   type ActiveSubscription,
   type ProductTypeInput,
 } from './index';
+import ExpoIapModule from './ExpoIapModule';
 import {ExpoIapConsole} from './utils/debug';
 import type {PurchaseFlow, PurchaseFlowOutcome} from './purchase-flow-core';
 import {getPromotedProductIOS} from './modules/ios';
@@ -532,7 +533,10 @@ export function useIAP(options?: UseIAPOptions): UseIap {
         initializationGenerationRef.current === generation;
       const ownership = [
         getAvailablePurchasesInternal,
-        getActiveSubscriptionsInternal,
+        // OnsideKit cannot say which subscriptions are active.
+        ...(ExpoIapModule.USING_ONSIDE_SDK
+          ? []
+          : [getActiveSubscriptionsInternal]),
       ];
       const refreshes = subscriptionsRefState.current.some(
         (sub) => sub.id === productId,

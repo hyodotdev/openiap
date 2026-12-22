@@ -20,6 +20,8 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.lang.reflect.Proxy
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 @RunWith(RobolectricTestRunner::class)
@@ -63,6 +65,27 @@ class ProviderDestructionTest {
         val destroy = module.definition().eventListeners[EventName.MODULE_DESTROY] as BasicEventListener
         destroy.call()
         assertTrue((module.field("job").get(module) as Job).isCancelled)
+    }
+
+    @Test
+    fun `a destroyed module closes its store connection`() {
+        val ended = CountDownLatch(1)
+        val endConnection: suspend () -> Boolean = {
+            ended.countDown()
+            true
+        }
+        val provider =
+            Proxy.newProxyInstance(
+                OpenIapProtocol::class.java.classLoader,
+                arrayOf(OpenIapProtocol::class.java),
+            ) { _, method, _ -> endConnection.takeIf { method.name == "getEndConnection" } } as OpenIapProtocol
+        val module = ExpoIapModule()
+        module.field("openIapLazy").set(module, lazy { provider }.also { it.value })
+        val destroy = module.definition().eventListeners[EventName.MODULE_DESTROY] as BasicEventListener
+
+        destroy.call()
+
+        assertTrue(ended.await(5, TimeUnit.SECONDS))
     }
 
     @Test

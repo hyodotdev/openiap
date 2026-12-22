@@ -379,7 +379,14 @@ class ExpoIapModule : Module() {
 
             AsyncFunction("requestPurchase") { params: Map<String, Any?>, promise: Promise ->
                 ExpoIapLog.payload("requestPurchase", params)
-                val parsedParams = ExpoIapHelper.parseRequestPurchaseParams(params)
+                val parsedParams =
+                    try {
+                        ExpoIapHelper.parseRequestPurchaseParams(params)
+                    } catch (e: Exception) {
+                        ExpoIapLog.failure("requestPurchase", e)
+                        ExpoIapHelper.rejectWithErrorEnvelope(promise, e, OpenIapError.DeveloperError.CODE)
+                        return@AsyncFunction
+                    }
 
                 val productType =
                     when (ExpoIapHelper.parsePurchaseProductQueryType(parsedParams.type)) {
@@ -933,6 +940,13 @@ class ExpoIapModule : Module() {
                         PromiseUtils.rejectAllPendingPromises()
                     } finally {
                         job.cancel()
+                        // The module's scope is gone; without this a reload leaves the store client connected.
+                        if (openIapLazy.isInitialized()) {
+                            CoroutineScope(Dispatchers.IO).launch {
+                                runCatching { openIap.endConnection() }
+                                    .onFailure { ExpoIapLog.failure("endConnection.destroy", it) }
+                            }
+                        }
                     }
                 }
             }

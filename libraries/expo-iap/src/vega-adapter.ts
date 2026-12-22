@@ -1,4 +1,5 @@
 import {ErrorCode} from './types';
+import {ExpoIapConsole} from './utils/debug';
 import type {
   ActiveSubscription,
   IapkitPurchaseState,
@@ -788,7 +789,12 @@ export function createExpoIapVegaModule(
 
   const emit = (eventName: string, payload: unknown): void => {
     for (const listener of listenersByEventName.get(eventName) ?? []) {
-      listener(payload);
+      // A listener's own error must not fail a purchase the store completed.
+      try {
+        listener(payload);
+      } catch (error) {
+        ExpoIapConsole.error(`${eventName} listener failed:`, error);
+      }
     }
   };
 
@@ -844,12 +850,15 @@ export function createExpoIapVegaModule(
     const receiptSku = getReceiptSku(receipt);
     if (!receiptSku) return '';
 
-    for (const [productSku, subscriptionBase] of subscriptionBasesBySku) {
-      if (receiptSku === subscriptionBase) return productSku;
-    }
+    // A term that is not in the catalog cache is some other plan of this base.
+    if (!nonBlankString(receipt.termSku)) {
+      for (const [productSku, subscriptionBase] of subscriptionBasesBySku) {
+        if (receiptSku === subscriptionBase) return productSku;
+      }
 
-    for (const [productSku, subscriptionParent] of subscriptionParentsBySku) {
-      if (receiptSku === subscriptionParent) return productSku;
+      for (const [productSku, subscriptionParent] of subscriptionParentsBySku) {
+        if (receiptSku === subscriptionParent) return productSku;
+      }
     }
 
     if (receiptSku.endsWith('.base')) {
@@ -1513,7 +1522,9 @@ export function createExpoIapVegaModule(
         .filter(
           (purchase) =>
             purchase.currentPlanId != null &&
-            (requestedIds.size === 0 || requestedIds.has(purchase.productId)),
+            (requestedIds.size === 0 ||
+              requestedIds.has(purchase.productId) ||
+              requestedIds.has(purchase.currentPlanId)),
         )
         .map((purchase) => ({
           productId: purchase.productId,

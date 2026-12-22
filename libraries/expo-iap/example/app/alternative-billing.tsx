@@ -431,6 +431,8 @@ function AlternativeBillingScreen() {
               <Text style={styles.infoText}>
                 {billingProgram === 'user-choice-billing'
                   ? '• User Choice Billing Mode\n• Users choose between:\n  - Google Play (30% fee)\n  - Your payment system (lower fee)\n• Google shows selection dialog\n• If Google Play: onPurchaseUpdated\n• If alternative: Manual flow'
+                  : billingProgram === 'external-payments'
+                  ? '• External Payments Mode (8.3.0+, Japan only)\n• Google Play shows the payment choice\n• If Google Play: onPurchaseUpdated\n• If your payment: onDeveloperProvidedBillingAndroid\n• Must report to Google within 24h'
                   : '• External Offer / Billing Programs Mode\n• Uses new Billing Programs API (8.2.0+)\n• External link flow for purchases\n• No onPurchaseUpdated callback\n• Must report to Google within 24h'}
               </Text>
               <Text style={styles.warningText}>
