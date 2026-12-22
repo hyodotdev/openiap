@@ -1,1 +1,11 @@
-vulnerabilities: []
+vulnerabilities:
+  - id: CVE-2026-146838
+    purls:
+      - pkg:deb/debian/libc6@2.41-12%2Bdeb13u6
+    expired_at: 2027-01-22
+    statement: >-
+      A buffer overflow in glibc's wide-character output for the CP1255 and
+      CP1258 character sets. Debian 13 has no fix and rates it minor. The Kit
+      never selects either set: the distroless image sets no locale, and only
+      yi_US uses CP1255. Recheck Debian's tracker and the distroless digest,
+      or remove this exception, by the expiry date.
