@@ -180,7 +180,7 @@ public partial class SubscriptionFlowPage : ContentPage
 
         var priceLabel = new Label
         {
-            Text = GetSubscriptionDisplayPrice(sub),
+            Text = sub.DisplayPrice,
             FontSize = 16,
             FontAttributes = FontAttributes.Bold,
             TextColor = Color.FromArgb("#28A745"),
@@ -633,7 +633,7 @@ public partial class SubscriptionFlowPage : ContentPage
         AppendDetail("Product ID:", sub.Id);
         AppendDetail("Title:", sub.Title);
         AppendDetail("Description:", sub.Description);
-        AppendDetail("Price:", GetSubscriptionDisplayPrice(sub));
+        AppendDetail("Price:", sub.DisplayPrice);
         AppendDetail("Period:", GetSubscriptionPeriod(sub));
         AppendDetail("Currency:", sub.Currency);
         AppendDetail("Type:", sub.Type.ToJson());
@@ -783,36 +783,19 @@ public partial class SubscriptionFlowPage : ContentPage
         return offers.Count > 0 ? offers : null;
     }
 
-    private static string GetSubscriptionDisplayPrice(ProductSubscription sub)
-    {
-        var offers = GetSubscriptionOffers(sub);
-        var first = offers.FirstOrDefault();
-        if (first is not null)
-        {
-            if (!string.IsNullOrEmpty(first.DisplayPrice)) return first.DisplayPrice;
-            var phase = first.PricingPhasesAndroid?.PricingPhaseList.FirstOrDefault();
-            if (!string.IsNullOrEmpty(phase?.FormattedPrice)) return phase.FormattedPrice;
-        }
-        return sub.DisplayPrice;
-    }
-
     private static string GetSubscriptionPeriod(ProductSubscription sub)
     {
-        var first = GetSubscriptionOffers(sub).FirstOrDefault();
-        if (first?.Period is { } period)
+        if (sub is ProductSubscriptionIOS { SubscriptionPeriodUnitIOS: { } unit } ios)
         {
-            return $"{period.Value} {period.Unit.ToJson()}";
+            return $"{ios.SubscriptionPeriodNumberIOS ?? "1"} {unit.ToJson()}";
         }
 
-        var phase = first?.PricingPhasesAndroid?.PricingPhaseList.FirstOrDefault();
-        if (!string.IsNullOrEmpty(phase?.BillingPeriod)) return phase.BillingPeriod;
-
-        if (sub is ProductSubscriptionIOS ios)
+        // The base plan has a single phase; an offer's first phase is its trial or discount.
+        var basePlan = (sub as ProductSubscriptionAndroid)?.SubscriptionOffers
+            .FirstOrDefault(offer => offer.PricingPhasesAndroid?.PricingPhaseList.Count is null or 1);
+        if (basePlan?.Period is { } period)
         {
-            if (ios.SubscriptionPeriodUnitIOS is { } unit)
-            {
-                return $"{ios.SubscriptionPeriodNumberIOS ?? "1"} {unit.ToJson()}";
-            }
+            return $"{period.Value} {period.Unit.ToJson()}";
         }
 
         return "Unknown";
@@ -835,14 +818,6 @@ public partial class SubscriptionFlowPage : ContentPage
             _ => null,
         };
     }
-
-    private static IReadOnlyList<SubscriptionOffer> GetSubscriptionOffers(ProductSubscription sub)
-        => sub switch
-        {
-            ProductSubscriptionAndroid android => android.SubscriptionOffers,
-            ProductSubscriptionIOS ios => ios.SubscriptionOffers ?? Array.Empty<SubscriptionOffer>(),
-            _ => Array.Empty<SubscriptionOffer>(),
-        };
 
     private static string DescribeOffer(SubscriptionOffer offer)
     {

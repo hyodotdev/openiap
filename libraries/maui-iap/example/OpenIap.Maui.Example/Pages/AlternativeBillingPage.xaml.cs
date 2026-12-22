@@ -529,6 +529,8 @@ public partial class AlternativeBillingPage : ContentPage
         CurrentProgramLabel.Text = $"Current program: {_billingProgram.ToJson().ToUpperInvariant().Replace("-", "_", StringComparison.Ordinal)}";
         InfoLabel.Text = currentFlow == AndroidBillingFlow.UserChoiceBilling
             ? "• User Choice Billing Mode\n• Users choose between:\n  - Google Play\n  - Your payment system\n• Google shows selection dialog\n• If Google Play: PurchaseUpdated\n• If alternative: UserChoiceBillingAndroid"
+            : _billingProgram == BillingProgramAndroid.ExternalPayments
+            ? "• External Payments Mode (8.3.0+, Japan only)\n• Google Play shows the payment choice\n• If Google Play: PurchaseUpdated\n• If your payment: DeveloperProvidedBillingAndroid\n• Must report to Google within 24h"
             : "• External Offer / Billing Programs Mode\n• Uses Billing Programs API (8.2.0+)\n• External link flow for purchases\n• No PurchaseUpdated callback\n• Must report to Google within 24h";
         WarningLabel.Text = "⚠️ Requires approval from Google\n⚠️ Must report tokens within 24 hours\n⚠️ Backend integration required";
 #else
