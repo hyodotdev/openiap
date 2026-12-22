@@ -608,7 +608,8 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
     /// List the user's purchases held by StoreKit. By default reads `Transaction.all` (the
     /// full history including refunded / revoked entries). Pass
     /// `onlyIncludeActiveItemsIOS = true` to switch to `Transaction.currentEntitlements`,
-    /// which narrows the result to active non-consumables and live subscriptions.
+    /// which narrows the result to active non-consumables and live subscriptions, including
+    /// those in billing grace.
     ///
     /// - Parameter options: Optional iOS-specific flags. `onlyIncludeActiveItemsIOS`
     ///   toggles between `Transaction.all` (default) and `Transaction.currentEntitlements`.
@@ -627,14 +628,19 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
             shouldPublish: shouldPublish
         ) { verification -> Purchase? in
             let transaction = try checkVerified(verification)
-            if onlyActive, let expirationDate = transaction.expirationDate, expirationDate <= Date() {
-                return nil
-            }
-            return await StoreKitTypesBridge.purchase(
+            let purchase = await StoreKitTypesBridge.purchaseIOS(
                 from: transaction,
                 jwsRepresentation: verification.jwsRepresentation,
                 statusCache: statusCache
             )
+            if onlyActive, let expirationDate = purchase.expirationDateIOS,
+               !StoreKitTypesBridge.isWithinAccessPeriodIOS(
+                   expirationDate: expirationDate,
+                   renewalInfo: purchase.renewalInfoIOS
+               ) {
+                return nil
+            }
+            return .purchaseIos(purchase)
         } publish: { purchase in
             emitPurchaseUpdate(purchase)
         }
@@ -1166,9 +1172,6 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
                 continue
             }
             let expiration = transaction.expirationDate
-            // If expiration date is nil, treat as inactive (expired or invalid)
-            // This prevents treating subscriptions without expiration dates as active
-            let isActive = expiration.map { $0 > Date() } ?? false
             let dayDelta = expiration.map { Calendar.current.dateComponents([.day], from: Date(), to: $0).day ?? 0 }
             let daysUntilExpiration = dayDelta.map { Double($0) }
             let environment: String?
@@ -1184,6 +1187,13 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
                 for: transaction,
                 statusCache: statusCache
             )
+            // Without an expiration date the subscription counts as inactive.
+            let isActive = expiration.map {
+                StoreKitTypesBridge.isWithinAccessPeriodIOS(
+                    expirationDate: $0.milliseconds,
+                    renewalInfo: renewalInfo
+                )
+            } ?? false
 
             allSubscriptions.append(
                 ActiveSubscription(

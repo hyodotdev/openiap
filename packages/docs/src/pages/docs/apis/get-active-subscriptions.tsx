@@ -24,8 +24,8 @@ function GetActiveSubscriptions() {
       <p>
         <strong>iOS:</strong> Iterates{' '}
         <code>Transaction.currentEntitlements</code> and filters to subscription
-        product types; checks <code>expirationDate</code> and{' '}
-        <code>revocationDate</code>.{' '}
+        product types. A subscription in billing grace stays active after its{' '}
+        <code>expirationDate</code>.{' '}
         <a
           href="https://developer.apple.com/documentation/storekit/product/subscriptioninfo"
           target="_blank"

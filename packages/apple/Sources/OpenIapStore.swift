@@ -218,7 +218,10 @@ public final class OpenIapStore: ObservableObject {
         // Optimistic fast path; the provider refresh below replaces it with the authoritative list.
         // Skip if this transaction is upgraded - it means it's been replaced by a new subscription
         if let expirationDate = ios.expirationDateIOS, ios.isUpgradedIOS != true {
-            let isActive = Date(timeIntervalSince1970: expirationDate / 1000) > Date()
+            let isActive = StoreKitTypesBridge.isWithinAccessPeriodIOS(
+                expirationDate: expirationDate,
+                renewalInfo: ios.renewalInfoIOS
+            )
 
             let newSubscription = ActiveSubscription(
                 autoRenewingAndroid: nil,
@@ -707,8 +710,10 @@ public final class OpenIapStore: ObservableObject {
 
             let isActive: Bool
             if let expiry = iosPurchase.expirationDateIOS {
-                let expiryDate = Date(timeIntervalSince1970: expiry / 1000)
-                isActive = expiryDate > Date()
+                isActive = StoreKitTypesBridge.isWithinAccessPeriodIOS(
+                    expirationDate: expiry,
+                    renewalInfo: iosPurchase.renewalInfoIOS
+                )
             } else {
                 isActive = iosPurchase.isAutoRenewing
                     || iosPurchase.purchaseState == .purchased

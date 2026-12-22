@@ -25,10 +25,10 @@ function GetAvailablePurchases() {
       <p>
         <strong>iOS:</strong> <code>onlyIncludeActiveItemsIOS: true</code> reads{' '}
         <code>Transaction.currentEntitlements</code> (active non-consumables and
-        live subscriptions); <code>false</code> iterates{' '}
-        <code>Transaction.all</code>, the full StoreKit 2 history including
-        refunded and revoked entries. The default differs by layer; see{' '}
-        <a href="#parameters">Parameters</a>.{' '}
+        live subscriptions, including those in billing grace);{' '}
+        <code>false</code> iterates <code>Transaction.all</code>, the full
+        StoreKit 2 history including refunded and revoked entries. The default
+        differs by layer; see <a href="#parameters">Parameters</a>.{' '}
         <a
           href="https://developer.apple.com/documentation/storekit/transaction/all"
           target="_blank"
@@ -124,9 +124,9 @@ func get_available_purchases_result(options = null) -> Dictionary
             and Godot)
           </em>{' '}
           — <strong>iOS.</strong> <code>true</code> uses{' '}
-          <code>Transaction.currentEntitlements</code> (active only);{' '}
-          <code>false</code> uses <code>Transaction.all</code>. Pass it
-          explicitly when the difference matters.
+          <code>Transaction.currentEntitlements</code> (active only, including
+          billing grace); <code>false</code> uses <code>Transaction.all</code>.
+          Pass it explicitly when the difference matters.
         </li>
         <li>
           <code>includeSuspendedAndroid</code>{' '}

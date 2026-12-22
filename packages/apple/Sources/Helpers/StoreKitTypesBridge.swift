@@ -654,6 +654,15 @@ enum StoreKitTypesBridge {
         return try await isInBillingGrace()
     }
 
+    /// Whether a subscription still grants access: before it expires, or during billing grace.
+    static func isWithinAccessPeriodIOS(
+        expirationDate: Double,
+        renewalInfo: RenewalInfoIOS?,
+        now: Date = Date()
+    ) -> Bool {
+        max(expirationDate, renewalInfo?.gracePeriodExpirationDate ?? 0) > now.milliseconds
+    }
+
     /// Whether the transaction's subscription group reports its product in billing grace; throws when StoreKit can't say.
     static func isInBillingGraceIOS(_ transaction: StoreKit.Transaction) async throws -> Bool {
         guard let groupId = transaction.subscriptionGroupID else { return false }

@@ -100,7 +100,10 @@ function ActiveSubscription() {
               <td>
                 <code>boolean</code>
               </td>
-              <td>Whether the subscription is currently active</td>
+              <td>
+                Whether the subscription currently grants access; true during
+                billing grace on iOS
+              </td>
             </tr>
             <tr>
               <td>
