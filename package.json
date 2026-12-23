@@ -13,6 +13,8 @@
     "test": "bun run --filter '*' test",
     "lint": "bun run --filter '*' lint",
     "e2e:web": "node scripts/e2e-web-sites.mjs",
+    "e2e:ios": "node --test scripts/e2e/*.test.mjs scripts/e2e/ios/sandbox-sheet.test.mjs && node scripts/e2e/ios/run.mjs",
+    "e2e:android": "node --test scripts/e2e/*.test.mjs scripts/e2e/android/*.test.mjs && node scripts/e2e/android/run.mjs",
     "audit:deprecations": "node --test scripts/audit-deprecation-schedule.test.mjs && node scripts/audit-deprecation-schedule.mjs",
     "audit:layout": "node --test scripts/audit-repo-layout.test.mjs && node scripts/audit-repo-layout.mjs",
     "audit:overrides": "node --test scripts/audit-npm-overrides.test.mjs && node scripts/audit-npm-overrides.mjs",

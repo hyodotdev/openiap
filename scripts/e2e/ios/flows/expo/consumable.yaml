@@ -1,0 +1,13 @@
+# expo-iap example: Purchase (Local (IAPKit) is the default), buy a consumable.
+appId: dev.hyo.martie
+---
+- launchApp:
+    stopApp: true
+- tapOn: "Buy a product"
+- tapOn:
+    text: "Allow"
+    optional: true
+- extendedWaitUntil:
+    visible: "Available Products"
+    timeout: 30000
+# The runner then taps the first visible "Purchase 10 Bulbs" or "Purchase 30 Bulbs" (cells.mjs): their order varies.

@@ -1,0 +1,12 @@
+# Verifies the receipt a purchase left retained when the Local Network alert
+# blocked its first request: choosing IAPKit retries retained receipts.
+appId: dev.hyo.martie
+---
+- launchApp:
+    stopApp: true
+- tapOn: "Purchase\nFlow"
+- extendedWaitUntil:
+    visible: "10 Bulbs"
+    timeout: 30000
+- tapOn: "❌ None (Retain receipt)"
+- tapOn: "☁️ IAPKit (Server)"

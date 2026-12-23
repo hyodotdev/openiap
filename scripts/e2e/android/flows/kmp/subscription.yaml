@@ -1,0 +1,11 @@
+# kmp-iap example: Subscription Flow, subscribe to the first plan. The example has no plan-change UI.
+appId: dev.hyo.martie
+---
+- launchApp
+- tapOn: "Subscription Flow"
+- extendedWaitUntil:
+    visible: "Subscribe"
+    timeout: 30000
+- tapOn:
+    text: "Subscribe"
+    index: 0

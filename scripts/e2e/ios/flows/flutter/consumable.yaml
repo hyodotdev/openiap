@@ -1,0 +1,13 @@
+# flutter_inapp_purchase example: Purchase Flow (Local (IAPKit) is the default), buy 10 Bulbs.
+appId: dev.hyo.martie
+---
+- launchApp:
+    stopApp: true
+- tapOn:
+    text: "Allow"
+    optional: true
+- tapOn: "Purchase Flow"
+- extendedWaitUntil:
+    visible: "Buy"
+    timeout: 30000
+# The runner then taps the Buy button under 10 Bulbs (cells.mjs): the order varies.

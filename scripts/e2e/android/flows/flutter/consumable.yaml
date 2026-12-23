@@ -1,0 +1,12 @@
+# flutter_inapp_purchase example: Purchase Flow (Local (IAPKit) with the runner's dart-defines), buy the first product (10 Bulbs).
+appId: dev.hyo.martie
+---
+- launchApp
+- tapOn: "Purchase Flow"
+- extendedWaitUntil:
+    visible: "Buy"
+    timeout: 30000
+- assertVisible: ".*Local \\(IAPKit\\).*"
+- tapOn:
+    text: "Buy"
+    index: 0

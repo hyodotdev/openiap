@@ -1020,6 +1020,9 @@ Run these on each connected platform requested:
   purchase becomes a plan change and fails with `feature-not-supported`. On the
   Fire tablet, reset App Tester's purchase data, not its catalog, before each
   framework.
+- `bun run e2e:android -- --store play|amazon|horizon` runs the two rows above
+  for every Android cell unattended and puts the device and tester account
+  back; see **Android** in `.codex/skills/e2e-matrix-runner/SKILL.md`.
 - iPhone / StoreKit sandbox: drive the physical device directly as required by
   [AGENTS.md](../../AGENTS.md#physical-iphone-testing); never use iPhone Mirroring.
   Follow `.codex/skills/iapkit-e2e-martie/SKILL.md` to distinguish a
@@ -1027,6 +1030,10 @@ Run these on each connected platform requested:
   tester credentials. Launch, fetch products, require the Apple purchase sheet
   to identify the sandbox environment, buy a visible consumable or subscription
   only after approval, and verify transaction finish and restore behavior.
+  `bun run e2e:ios` runs these flows for every iOS cell unattended, including
+  subscriptions, restore and cancellation; its scenarios and its sandbox
+  password handling are under **iOS** and **Credentials** in
+  `.codex/skills/e2e-matrix-runner/SKILL.md`.
 - VegaOS / Fire TV: build and install the VPK, copy Amazon tester catalog/config
   with the project script, launch, fetch products, and run at least one purchase
   attempt when device input and tester UI are available.

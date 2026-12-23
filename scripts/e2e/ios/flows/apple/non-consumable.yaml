@@ -1,0 +1,12 @@
+# Purchase Flow, IAPKit verification, buy Certified Badge.
+appId: dev.hyo.martie
+---
+- launchApp:
+    stopApp: true
+- tapOn: "Purchase\nFlow"
+- extendedWaitUntil:
+    visible: "10 Bulbs"
+    timeout: 30000
+- tapOn: "❌ None (Retain receipt)"
+- tapOn: "☁️ IAPKit (Server)"
+# The runner then taps the Purchase button under Certified Badge (cells.mjs).

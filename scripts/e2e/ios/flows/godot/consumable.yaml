@@ -1,0 +1,14 @@
+# godot-iap example: a canvas app, so taps are positions. Store, then 10 Bulbs.
+appId: dev.hyo.martie
+---
+- launchApp:
+    stopApp: true
+- tapOn:
+    text: "Allow"
+    optional: true
+- waitForAnimationToEnd
+- tapOn:
+    point: "77%,14%"
+- waitForAnimationToEnd
+- tapOn:
+    point: "49%,33%"

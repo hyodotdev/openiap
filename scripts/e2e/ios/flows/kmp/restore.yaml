@@ -1,0 +1,6 @@
+appId: dev.hyo.martie
+---
+- launchApp:
+    stopApp: true
+- tapOn: "Available Purchases"
+# The runner then scrolls the long history to Restore Purchases (cells.mjs).

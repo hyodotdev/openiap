@@ -1,0 +1,15 @@
+# flutter_inapp_purchase example: Subscription Flow, change to the other plan.
+appId: dev.hyo.martie
+---
+- launchApp
+- tapOn: "Subscription Flow"
+# Anchored, because the status card says "You can upgrade/downgrade".
+- scrollUntilVisible:
+    element: "^Upgrade/Downgrade$"
+    direction: DOWN
+    centerElement: true
+    timeout: 30000
+# A tap while the list still moves only stops it.
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "^Upgrade/Downgrade$"

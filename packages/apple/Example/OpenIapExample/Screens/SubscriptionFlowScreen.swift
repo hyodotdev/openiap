@@ -17,6 +17,7 @@ struct SubscriptionFlowScreen: View {
     @State private var isVerifying = false
     @State private var verificationResultMessage: String?
     @State private var completedPurchaseIds: Set<String> = []
+    @State private var finishedWithoutAccessIds: Set<String> = []
     @State private var pendingPurchases: [String: OpenIapPurchase] = [:]
     // Cross-platform subscriptionBillingIssue event (iOS 16.4+ StoreKit.Message.billingIssue).
     // See: https://openiap.dev/docs/features/subscription-billing-issue
@@ -648,6 +649,14 @@ struct SubscriptionFlowScreen: View {
                     provider: .iapkit
                 )
                 let result = try await iapStore.verifyPurchaseWithProvider(props)
+                if purchase.isSettledInvalidIapkitVerification(result) {
+                    try await iapStore.finishTransaction(purchase: purchase, isConsumable: false)
+                    pendingPurchases.removeValue(forKey: purchase.id)
+                    finishedWithoutAccessIds.insert(purchase.id)
+                    if recentPurchase?.id == purchase.id { recentPurchase = nil }
+                    verificationResultMessage = "IAPKit reports this subscription \(result?.state.rawValue ?? ""); transaction finished without access."
+                    return false
+                }
                 guard purchase.acceptsIapkitVerification(result, isConsumable: false) else {
                     verificationResultMessage = "Subscription verification, identity, environment or state check failed; receipt retained."
                     return false
@@ -702,7 +711,8 @@ struct SubscriptionFlowScreen: View {
     @MainActor
     private func handlePurchaseSuccess(_ purchase: OpenIapPurchase) {
         guard subscriptionIds.contains(purchase.productId), purchase.purchaseState == .purchased,
-              !purchase.id.isEmpty, !completedPurchaseIds.contains(purchase.id) else { return }
+              !purchase.id.isEmpty, !completedPurchaseIds.contains(purchase.id),
+              !finishedWithoutAccessIds.contains(purchase.id) else { return }
         pendingPurchases[purchase.id] = purchase
         recentPurchase = purchase
         if verificationMethod == .none {

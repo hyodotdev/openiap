@@ -1,0 +1,7 @@
+# The runner then scrolls to Manage Subscriptions and taps it (cells.mjs taps.manage):
+# Maestro's text match also hits the home card's hidden "Manage subscriptions".
+appId: dev.hyo.martie
+---
+- launchApp:
+    stopApp: true
+- tapOn: "Subscription Flow"

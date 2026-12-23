@@ -1,0 +1,20 @@
+# Subscription Flow, IAPKit verification, subscribe to the first plan (Premium monthly).
+appId: dev.hyo.martie
+---
+- launchApp:
+    stopApp: true
+- tapOn: "Subscription\nFlow"
+- extendedWaitUntil:
+    visible: "Purchase Verification"
+    timeout: 30000
+- tapOn: "❌ None (Retain receipt)"
+- tapOn: "☁️ IAPKit (Server)"
+# Choosing IAPKit retries receipts left from earlier runs, which block a new
+# purchase; expired ones are finished. On a fresh install the Local Network
+# alert holds that retry; the runner allows it and repeats this flow, so the
+# wait is optional.
+- extendedWaitUntil:
+    notVisible: "Receipt Retained"
+    timeout: 20000
+    optional: true
+# The runner then taps the Subscribe button under the monthly plan (cells.mjs).

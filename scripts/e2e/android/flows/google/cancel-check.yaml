@@ -1,0 +1,10 @@
+# After cancelling in Play, the example's active subscription loses its AUTO-RENEWING badge.
+appId: dev.hyo.martie
+---
+- launchApp
+- tapOn: "Subscription\nFlow"
+- scrollUntilVisible:
+    element: "ACTIVE"
+    direction: DOWN
+    timeout: 30000
+- assertNotVisible: "AUTO-RENEWING"

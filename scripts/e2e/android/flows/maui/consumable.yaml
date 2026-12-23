@@ -1,0 +1,25 @@
+# maui-iap example: In-App Purchase Flow (Local (IAPKit) with the runner's -p:IapkitBaseUrl), buy 10 Bulbs.
+appId: dev.hyo.martie
+---
+- launchApp
+# The previous purchase's "Success" alert can survive a relaunch on Fire OS.
+- runFlow:
+    when:
+      visible: "Purchase completed successfully!"
+    commands:
+      - tapOn: "OK"
+- tapOn: ".*In-App Purchase Flow"
+- extendedWaitUntil:
+    visible: "10 Bulbs.*"
+    timeout: 30000
+# On Amazon the app verifies items the account already owns on connect, and the
+# alert covers the button.
+- runFlow:
+    when:
+      visible: "Purchase completed successfully!"
+    commands:
+      - tapOn: "OK"
+# Text matching also hits "Purchase Verification:", so anchor on the product card.
+- tapOn:
+    text: "Purchase"
+    below: "10 Bulbs.*"
