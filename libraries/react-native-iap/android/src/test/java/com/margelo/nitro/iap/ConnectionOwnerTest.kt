@@ -1,5 +1,6 @@
 package com.margelo.nitro.iap
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -53,6 +54,30 @@ class ConnectionOwnerTest {
         takeover.join()
 
         assertEquals(listOf("old"), ended)
+    }
+
+    @Test
+    fun `a third runtime waits until the first one has closed`() = runBlocking {
+        val events = mutableListOf<String>()
+        val firstClosing = CompletableDeferred<Unit>()
+        val owner = ConnectionOwner()
+
+        owner.claim(Any(), owner.nextOrder()) {
+            firstClosing.await()
+            events += "first closed"
+        }
+        val second = launch(start = CoroutineStart.UNDISPATCHED) {
+            owner.claim(Any(), owner.nextOrder()) { events += "second closed" }
+        }
+        val third = launch(start = CoroutineStart.UNDISPATCHED) {
+            owner.claim(Any(), owner.nextOrder()) {}
+            events += "third connects"
+        }
+        yield()
+        firstClosing.complete(Unit)
+        second.join()
+        third.join()
+        assertEquals(listOf("first closed", "second closed", "third connects"), events)
     }
 
     @Test
