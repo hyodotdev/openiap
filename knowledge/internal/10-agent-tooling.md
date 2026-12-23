@@ -44,9 +44,9 @@ repo-local skills directly. Install the globally named ones
 
 Then ask normally ("review PR 65", "resolve issue 88") or name a skill such as
 `$openiap-workflows`. Keep `$review-self`, `$loop-review`,
-`$loop-review-self`, `$ship-release`, and `$link-sponsor` repo-local: their
-review, merge, release, and production policies are specific to this
-repository.
+`$loop-review-self`, `$upgrade-game-model`, `$ship-release`, and `$link-sponsor`
+repo-local: their review, merge, release, and production policies are specific
+to this repository.
 
 ## Claude Code
 
@@ -113,6 +113,7 @@ in `headers.Authorization`. That file then holds a secret in plaintext:
 | `$review-self`              | Review and improve current work until stable                    | `$review-self` or `$review-self <PR>` |
 | `$loop-review`              | Start from current main, review, PR, and merge                  | `$loop-review`                        |
 | `$loop-review-self`         | Review a minor docs or housekeeping change, then push to main   | `$loop-review-self`                   |
+| `$upgrade-game-model`       | Go over the whole repository after a new model ships            | `$upgrade-game-model`                 |
 | `$link-sponsor`             | Link a GitHub sponsorship to its IAPKit organization            | `$link-sponsor`                       |
 | `$ship-release`             | Merge, publish, document, and deploy a release                  | `$ship-release`                       |
 | `$rebase-main`              | Pull main and safely rebase the current branch                  | `$rebase-main`                        |
@@ -153,6 +154,12 @@ or repository-housekeeping change: it runs `$review-self` to two clean
 snapshots, runs the checks its paths require, then commits and pushes straight
 to `main`. Its skill file lists the paths that qualify; anything else goes
 through `$loop-review`.
+
+`$upgrade-game-model` is the whole-repository pass for a new model: framework,
+library and store SDK upgrades with the spec changes they call for, independent
+auditors per package and SDK, proven fixes, repeated rounds until two are clean,
+device results, and one PR. It ships through `$loop-review` and its gates, and
+leaves public API changes to the maintainer.
 
 `/review-pr` fixes each valid unresolved review thread, replies without
 resolving when a comment is wrong, runs lint, typecheck, and tests before
