@@ -86,10 +86,10 @@ export function refundsEarlierPeriod(
     event.refundReversal &&
     (current.state === "InGracePeriod" || current.state === "InBillingRetry")
   ) {
+    // Grace can have no deadline; a period that has not ended is then later.
     return !(
       event.expiresAt !== undefined &&
-      current.expiresAt !== undefined &&
-      event.expiresAt > current.expiresAt
+      event.expiresAt > (current.expiresAt ?? Date.now())
     );
   }
   return (
