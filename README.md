@@ -168,3 +168,5 @@ OpenIAP began with the original [react-native-iap](https://github.com/hyochan/re
 </a>
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for development setup, workflows, and contribution guidelines.
+
+This project is tested with BrowserStack.
