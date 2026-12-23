@@ -383,6 +383,7 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
         // iOS-only: Promoted in-app purchases (App Store promotional purchases) only available on iOS
         // Reference: https://developer.apple.com/documentation/storekit/promoting-in-app-purchases
         #if os(iOS)
+        let promotedTapCount = await state.promotedTapCount
         let sku = await state.promotedProductIdentifier()
         guard let sku else { return nil }
 
@@ -394,7 +395,7 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
         } catch is CancellationError {
             throw CancellationError()
         } catch {
-            await state.clearPromotedProduct(sku)
+            await state.clearPromotedProduct(sku, tapCount: promotedTapCount)
             throw error
         }
         #else
@@ -445,6 +446,7 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
     private func performRequestPurchase(_ params: RequestPurchaseProps) async throws -> RequestPurchaseResult? {
         let iosProps = try resolveIOSPurchaseProps(from: params)
         let sku = iosProps.sku
+        let promotedTapCount = await state.promotedTapCount
         // Screen Time and MDM restrict buying only; reads and restore stay available.
         guard AppStore.canMakePayments else {
             throw PurchaseError.make(code: .iapNotAvailable, productId: sku)
@@ -547,7 +549,7 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
             let transaction = try checkVerified(verification)
             let purchase = await StoreKitTypesBridge.purchase(from: transaction, jwsRepresentation: verification.jwsRepresentation)
             let transactionId = String(transaction.id)
-            await state.clearPromotedProduct(sku)
+            await state.clearPromotedProduct(sku, tapCount: promotedTapCount)
             let shouldAutoFinish = iosProps.andDangerouslyFinishTransactionAutomatically == true
 
             let isSubscription = StoreKitTypesBridge.isAutoRenewingSubscriptionProductType(product.type)

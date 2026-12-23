@@ -445,9 +445,9 @@ final class OpenIapTests: XCTestCase {
         let state = IapState()
         _ = await state.recordPromotedProductAndSnapshotListeners("dev.hyo.promoted")
 
-        await state.clearPromotedProduct("dev.hyo.other")
+        await state.clearPromotedProduct("dev.hyo.other", tapCount: 1)
         let afterOther = await state.promotedProductIdentifier()
-        await state.clearPromotedProduct("dev.hyo.promoted")
+        await state.clearPromotedProduct("dev.hyo.promoted", tapCount: 1)
         let afterPurchase = await state.promotedProductIdentifier()
 
         XCTAssertEqual(afterOther, "dev.hyo.promoted")
@@ -456,12 +456,26 @@ final class OpenIapTests: XCTestCase {
     }
 
     @available(iOS 15.0, macOS 14.0, tvOS 16.0, watchOS 8.0, *)
+    func testAPurchaseKeepsATapThatArrivedAfterItStarted() async {
+        let state = IapState()
+        _ = await state.recordPromotedProductAndSnapshotListeners("dev.hyo.promoted")
+        let tapCount = await state.promotedTapCount
+        _ = await state.recordPromotedProductAndSnapshotListeners("dev.hyo.promoted")
+
+        await state.clearPromotedProduct("dev.hyo.promoted", tapCount: tapCount)
+
+        let pending = await state.promotedProductIdentifier()
+        XCTAssertEqual(pending, "dev.hyo.promoted")
+        XCTAssertEqual(state.addPromotedProductListener((UUID(), { _ in })), "dev.hyo.promoted")
+    }
+
+    @available(iOS 15.0, macOS 14.0, tvOS 16.0, watchOS 8.0, *)
     func testAFailedLookupKeepsAPromotionThatReplacedIt() async {
         let state = IapState()
         _ = await state.recordPromotedProductAndSnapshotListeners("dev.hyo.first")
         _ = await state.recordPromotedProductAndSnapshotListeners("dev.hyo.second")
 
-        await state.clearPromotedProduct("dev.hyo.first")
+        await state.clearPromotedProduct("dev.hyo.first", tapCount: 2)
 
         let pending = await state.promotedProductIdentifier()
         XCTAssertEqual(pending, "dev.hyo.second")

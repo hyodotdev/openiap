@@ -167,6 +167,7 @@ actor IapState {
         limit: purchaseUpdateEmissionHistoryLimit
     )
     private var promotedProductId: String?
+    private(set) var promotedTapCount = 0
     private let listenerRegistry = IapListenerRegistry()
 
     // MARK: - Init flag
@@ -203,13 +204,14 @@ actor IapState {
             listenerRegistry.clearPendingPromotedProduct()
         }
     }
-    /// A bought promotion no longer waits to be shown.
-    func clearPromotedProduct(_ id: String) {
-        if promotedProductId == id { setPromotedProductId(nil) }
+    /// A bought promotion no longer waits to be shown. A tap after `tapCount` was read stays.
+    func clearPromotedProduct(_ id: String, tapCount: Int) {
+        if promotedProductId == id, promotedTapCount == tapCount { setPromotedProductId(nil) }
     }
     func promotedProductIdentifier() -> String? { promotedProductId }
     func recordPromotedProductAndSnapshotListeners(_ id: String) -> [PromotedProductListener] {
         promotedProductId = id
+        promotedTapCount += 1
         return listenerRegistry.recordPromotedProductAndSnapshotListeners(id)
     }
 
