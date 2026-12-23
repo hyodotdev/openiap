@@ -18,6 +18,7 @@ import {
 import {
   applySubscriptionTransition,
   entitlementActive,
+  refundsEarlierPeriod,
   type CurrentSubscription,
   type SubscriptionEventInput,
 } from "./stateMachine";
@@ -611,6 +612,27 @@ async function applyLifecycleEvent(
     current,
     coerceEventInput(event),
   );
+  // A refund or reversal for an earlier period is reported for its own
+  // transaction and never touches the row. Stamping it as the last event would
+  // drop a delayed, earlier-signed refund of the current period as stale.
+  if (existing && refundsEarlierPeriod(existing, storedEvent)) {
+    await ctx.db.patch(storedEvent._id, { appliedAt: now });
+    const active = entitlementActive(existing, now);
+    await emitCommerceEvent(ctx, {
+      projectId: args.projectId,
+      transition: transition.transition,
+      active,
+      previouslyActive: active,
+      sourceEvent: storedEvent,
+      subscriptionId: existing._id,
+      ...(existing.userId ? { userId: existing.userId } : {}),
+    });
+    return {
+      transition: transition.transition,
+      active,
+      subscriptionId: existing._id,
+    };
+  }
   const linkedStartedOnActivePredecessor =
     storedEvent.type === "SubscriptionStarted" &&
     storedEvent.linkedPurchaseToken !== undefined &&
@@ -716,29 +738,17 @@ async function applyLifecycleEvent(
     ...(previousProductId && previousProductId !== next.productId
       ? { previousProductId }
       : {}),
-    ...(existing?.userId ? { userId: existing.userId } : {}),
-    // A `refunded` snapshot must say Refunded and a `recovered` one Active
-    // (SPEC 9.1), so a refund or reversal that leaves the row in another state
-    // is reported without one.
-    ...((commerceTransition === "Refunded" && next.state !== "Refunded") ||
-    (commerceTransition === "Recovered" && next.state !== "Active")
-      ? {}
-      : {
-          subscription: {
-            state: next.state,
-            productId: next.productId,
-            ...(next.expiresAt !== undefined
-              ? { expiresAt: next.expiresAt }
-              : {}),
-            ...(next.renewsAt !== undefined ? { renewsAt: next.renewsAt } : {}),
-            ...(next.willRenew !== undefined
-              ? { willRenew: next.willRenew }
-              : {}),
-            ...(next.cancellationReason
-              ? { cancellationReason: next.cancellationReason }
-              : {}),
-          },
-        }),
+    subscription: {
+      state: next.state,
+      productId: next.productId,
+      ...(next.expiresAt !== undefined ? { expiresAt: next.expiresAt } : {}),
+      ...(next.renewsAt !== undefined ? { renewsAt: next.renewsAt } : {}),
+      ...(next.willRenew !== undefined ? { willRenew: next.willRenew } : {}),
+      ...(next.cancellationReason
+        ? { cancellationReason: next.cancellationReason }
+        : {}),
+      ...(existing?.userId ? { userId: existing.userId } : {}),
+    },
   });
 
   return {

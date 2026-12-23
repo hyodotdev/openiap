@@ -4144,14 +4144,17 @@ describe("observed subscription access history", () => {
     expect(
       accessAt(current(db).analytics?.accessHistory, at("2026-02-13")),
     ).toBe(true);
-    // The reversal is reported with the period in use, not the refunded one.
+    // Neither event is about the period in use, so neither shows a snapshot.
     expect(db.rows("commerceEvents")).toHaveLength(eventCount + 1);
     expect(db.rows("commerceEvents").slice(-1)[0]).toMatchObject({
       eventType: "subscription.recovered",
       transactionId: "january",
       entitlementActive: true,
-      subscription: { state: "Active", expiresAt: at("2026-03-01") },
+      userId: "user_1",
     });
+    expect(db.rows("commerceEvents").slice(-1)[0]).not.toHaveProperty(
+      "subscription",
+    );
     expect(
       db
         .rows("commerceEvents")
@@ -4194,7 +4197,7 @@ describe("observed subscription access history", () => {
         expiresAt,
         transactionId: "february",
       });
-      const before = current(db);
+      const { analytics: _, ...before } = structuredClone(current(db));
       const eventCount = db.rows("commerceEvents").length;
       vi.setSystemTime(at("2026-03-03"));
       await apply(db, {
@@ -4205,8 +4208,8 @@ describe("observed subscription access history", () => {
         transactionId: "january",
         refundReversal: true,
       });
-      expect(current(db).state).toBe(state);
-      expect(current(db).expiresAt).toBe(before.expiresAt);
+      expect(before.state).toBe(state);
+      expect(current(db)).toMatchObject(before);
       const reported = db.rows("commerceEvents").slice(eventCount);
       expect(reported).toMatchObject([
         {
@@ -4215,10 +4218,78 @@ describe("observed subscription access history", () => {
           entitlementActive: state === "InGracePeriod",
         },
       ]);
-      // A `recovered` snapshot may only say Active.
       expect(reported[0]).not.toHaveProperty("subscription");
     },
   );
+  it("applies a delayed refund of the current period after an earlier period's", async () => {
+    const db = new MemDb();
+    const refund = (
+      month: string,
+      start: string,
+      end: string,
+      signed: string,
+    ) =>
+      apply(db, {
+        type: "PurchaseRefunded",
+        occurredAt: at(signed),
+        purchaseDate: at(start),
+        expiresAt: at(end),
+        revocationDate: at(signed),
+        cancellationReason: "Refunded",
+        transactionId: month,
+      });
+    vi.setSystemTime(at("2026-02-01"));
+    await apply(db, {
+      type: "SubscriptionStarted",
+      occurredAt: Date.now(),
+      purchaseDate: at("2026-02-01"),
+      expiresAt: at("2026-03-01"),
+      transactionId: "february",
+    });
+    vi.setSystemTime(at("2026-02-12"));
+    await refund("january", "2026-01-01", "2026-02-01", "2026-02-11");
+    expect(current(db).state).toBe("Active");
+    // Signed first, delivered second.
+    await refund("february", "2026-02-01", "2026-03-01", "2026-02-10");
+    expect(current(db).state).toBe("Refunded");
+  });
+  it("revokes the current product, not the one refunded earlier", async () => {
+    const db = new MemDb();
+    vi.setSystemTime(at("2026-02-01"));
+    await apply(db, {
+      type: "SubscriptionStarted",
+      occurredAt: Date.now(),
+      productId: "premium",
+      purchaseDate: at("2026-02-01"),
+      expiresAt: at("2026-03-01"),
+      transactionId: "february",
+    });
+    await db.patch(current(db)._id, { userId: "user_1" });
+    // The paid period has ended, but its expiry has not been delivered yet.
+    vi.setSystemTime(at("2026-03-02"));
+    await apply(db, {
+      type: "PurchaseRefunded",
+      occurredAt: Date.now(),
+      productId: "basic",
+      purchaseDate: at("2026-01-01"),
+      expiresAt: at("2026-02-01"),
+      cancellationReason: "Refunded",
+      transactionId: "january",
+    });
+    const revoked = () =>
+      db
+        .rows("commerceEvents")
+        .filter((event) => event.eventType === "entitlement.revoked");
+    expect(revoked()).toEqual([]);
+    await apply(db, {
+      type: "SubscriptionExpired",
+      occurredAt: Date.now() + 1,
+      productId: "premium",
+      expiresAt: at("2026-03-01"),
+      transactionId: "february",
+    });
+    expect(revoked()).toMatchObject([{ productId: "premium" }]);
+  });
   it("corrects access history before the renewal when a refund arrives late", async () => {
     const db = new MemDb();
     const day = (date: string) => at(date) - 1;
