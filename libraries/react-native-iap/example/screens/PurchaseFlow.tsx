@@ -551,17 +551,20 @@ function PurchaseFlowContainer() {
 
   // requestPurchase takes an Apple request, a Google request, or both; this
   // cross-platform form sends each store its own.
-  const handlePurchase = useCallback((productId: string) => {
-    setProcessingProductId(productId);
-    setPurchaseResult('Processing purchase...');
-    requestPurchase({
-      request: {
-        apple: {sku: productId, quantity: 1},
-        google: {skus: [productId]},
-      },
-      type: 'in-app',
-    }).catch(showPurchaseError);
-  }, [showPurchaseError]);
+  const handlePurchase = useCallback(
+    (productId: string) => {
+      setProcessingProductId(productId);
+      setPurchaseResult('Processing purchase...');
+      requestPurchase({
+        request: {
+          apple: {sku: productId, quantity: 1},
+          google: {skus: [productId]},
+        },
+        type: 'in-app',
+      }).catch(showPurchaseError);
+    },
+    [showPurchaseError],
+  );
 
   return (
     <>

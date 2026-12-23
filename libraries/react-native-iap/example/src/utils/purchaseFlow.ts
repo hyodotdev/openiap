@@ -22,10 +22,7 @@ import {
 } from './vegaRuntime';
 
 export type VerificationMethod =
-  | 'ignore'
-  | 'local'
-  | 'iapkit-localhost'
-  | 'iapkit';
+  'ignore' | 'local' | 'iapkit-localhost' | 'iapkit';
 
 export function getDefaultVerificationMethod(
   iapkitApiKey?: string | null,

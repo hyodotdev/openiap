@@ -673,7 +673,7 @@ describe('SubscriptionFlow Screen', () => {
       id,
       displayPrice: price,
       price: 1,
-      type: 'promotional',
+      type: 'promotional' as const,
       pricingPhasesAndroid: {
         pricingPhaseList: [
           {
