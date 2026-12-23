@@ -19,6 +19,11 @@ ignoreUntil = 2027-01-07
 reason = "The fix is domutils 4.1.0. Resend 4 reaches domutils 3 through @react-email/render and html-to-text, whose latest release 10.0.1 still requires domutils 3. Resend loads that renderer only for the `react` email option; the Kit passes finished HTML and text, so this code never runs. Resend 6 drops the dependency; recheck that upgrade before expiry: https://github.com/advisories/GHSA-5pwf-qwq7-cwxj."
 
 [[IgnoredVulns]]
+id = "GHSA-67qx-9g9r-35qr"
+ignoreUntil = 2027-01-07
+reason = "The fix is domutils 4.1.0. Resend 4 reaches domutils 3 through @react-email/render and html-to-text, whose latest release 10.0.1 still requires domutils 3. Resend loads that renderer only for the `react` email option; the Kit passes finished HTML and text, so this code never runs. Resend 6 drops the dependency; recheck that upgrade before expiry: https://github.com/advisories/GHSA-67qx-9g9r-35qr."
+
+[[IgnoredVulns]]
 id = "GHSA-f3vc-4w2g-4762"
 ignoreUntil = 2027-01-07
 reason = "The fix is domutils 4.1.0. Resend 4 reaches domutils 3 through @react-email/render and html-to-text, whose latest release 10.0.1 still requires domutils 3. Resend loads that renderer only for the `react` email option; the Kit passes finished HTML and text, so this code never runs. Resend 6 drops the dependency; recheck that upgrade before expiry: https://github.com/advisories/GHSA-f3vc-4w2g-4762."
