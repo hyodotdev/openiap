@@ -1,0 +1,13 @@
+# OpenIap.Maui example: In-App Purchase Flow (Local (IAPKit) is the default), buy 10 Bulbs.
+appId: dev.hyo.martie
+---
+- launchApp:
+    stopApp: true
+- tapOn: "In-App Purchase Flow"
+- tapOn:
+    text: "Allow"
+    optional: true
+- extendedWaitUntil:
+    visible: "10 Bulbs"
+    timeout: 30000
+# The runner then taps the Purchase button under 10 Bulbs (cells.mjs): the order varies.

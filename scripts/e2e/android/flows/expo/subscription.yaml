@@ -1,0 +1,28 @@
+# expo-iap example: Subscription Flow, subscribe to Premium; pick the monthly "premium" base plan when asked
+# (prepaid in the Martie Play catalog; premium-year is the auto-renewing plan).
+appId: dev.hyo.martie
+---
+- launchApp
+# The previous purchase's "Success" alert can survive a relaunch on Fire OS.
+- runFlow:
+    when:
+      visible: "Purchase completed successfully!"
+    commands:
+      - tapOn: "OK"
+- tapOn: "Subscription Flow"
+- extendedWaitUntil:
+    visible: "Subscribe"
+    timeout: 30000
+# On Amazon the app verifies items the account already owns on connect, and the
+# alert covers the button.
+- runFlow:
+    when:
+      visible: "Purchase completed successfully!"
+    commands:
+      - tapOn: "OK"
+- tapOn:
+    text: "Subscribe"
+    index: 0
+- tapOn:
+    text: "premium · .*"
+    optional: true

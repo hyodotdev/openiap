@@ -1,0 +1,13 @@
+# packages/google Example: Subscription Flow, change the Premium base plan monthly -> yearly.
+appId: dev.hyo.martie
+---
+- launchApp
+- tapOn: "Subscription\nFlow"
+- scrollUntilVisible:
+    element: "Upgrade to Yearly Plan"
+    direction: DOWN
+    timeout: 30000
+# A tap while the list still moves only stops it.
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "Upgrade"

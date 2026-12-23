@@ -1,0 +1,12 @@
+# The restored list shows ${PRODUCT} (a product id regex; items render their id, some with a prefix).
+appId: dev.hyo.martie
+---
+# From the top, since the last lookup may have scrolled past this one.
+- scrollUntilVisible:
+    element: "Store Connection.*"
+    direction: UP
+    timeout: 30000
+- scrollUntilVisible:
+    element: ".*${PRODUCT}"
+    direction: DOWN
+    timeout: 30000

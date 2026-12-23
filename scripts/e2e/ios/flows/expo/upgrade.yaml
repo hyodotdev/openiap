@@ -1,0 +1,10 @@
+appId: dev.hyo.martie
+---
+- launchApp:
+    stopApp: true
+- tapOn: "Subscription Flow"
+- extendedWaitUntil:
+    visible: "⬆️ Upgrade"
+    timeout: 30000
+- tapOn: "⬆️ Upgrade"
+- tapOn: "Upgrade Now"

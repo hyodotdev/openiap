@@ -579,7 +579,7 @@ struct PurchaseFlowScreen: View {
                     """
                 }
 
-                if isVerifiedPurchase {
+                if isVerifiedPurchase || purchase.isSettledInvalidIapkitVerification(result) {
                     return await finishPurchase(purchase)
                 }
                 // Keep unmatched store product ids or states pending.

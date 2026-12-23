@@ -1,0 +1,31 @@
+# react-native-iap example: Purchase Flow, buy Certified Badge (the last product).
+appId: dev.hyo.martie
+---
+- launchApp
+# The previous purchase's "Success" alert can survive a relaunch on Fire OS.
+- runFlow:
+    when:
+      visible: "Purchase completed successfully!"
+    commands:
+      - tapOn: "OK"
+- tapOn: "Purchase Flow"
+- extendedWaitUntil:
+    visible: "10 Bulbs.*"
+    timeout: 30000
+# On Amazon the app verifies items the account already owns on connect, and the
+# alert covers the button.
+- runFlow:
+    when:
+      visible: "Purchase completed successfully!"
+    commands:
+      - tapOn: "OK"
+- scrollUntilVisible:
+    element: "Certified.*"
+    direction: DOWN
+    centerElement: true
+# A tap while the list still moves only stops it.
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    text: "Purchase"
+    below: "Certified.*"

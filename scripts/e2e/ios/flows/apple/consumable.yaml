@@ -1,0 +1,12 @@
+# packages/apple example: Purchase Flow, IAPKit verification, buy 10 Bulbs.
+appId: dev.hyo.martie
+---
+- launchApp:
+    stopApp: true
+- tapOn: "Purchase\nFlow"
+- extendedWaitUntil:
+    visible: "10 Bulbs"
+    timeout: 30000
+- tapOn: "❌ None (Retain receipt)"
+- tapOn: "☁️ IAPKit (Server)"
+# The runner then taps the Purchase button under 10 Bulbs (cells.mjs): the order varies.

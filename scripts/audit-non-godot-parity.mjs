@@ -64,6 +64,24 @@ execFileSync(
   process.execPath,
   [
     "--test",
+    ...[
+      "scripts/e2e/env-file.test.mjs",
+      "scripts/e2e/kit-server.test.mjs",
+      "scripts/e2e/on-interrupt.test.mjs",
+      "scripts/e2e/restore-files.test.mjs",
+      "scripts/e2e/run-output.test.mjs",
+      "scripts/e2e/ios/sandbox-sheet.test.mjs",
+      "scripts/e2e/android/app-tester.test.mjs",
+      "scripts/e2e/android/store-sheet.test.mjs",
+      "scripts/e2e/android/play-subscriptions.test.mjs",
+    ].map((file) => path.resolve(root, file)),
+  ],
+  { stdio: "inherit" },
+);
+execFileSync(
+  process.execPath,
+  [
+    "--test",
     path.resolve(root, "scripts/audit-purchase-payload-parity.test.mjs"),
   ],
   { stdio: "inherit" },

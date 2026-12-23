@@ -1,0 +1,18 @@
+# packages/google Example: Purchase Flow, buy Certified (the last product card).
+appId: dev.hyo.martie
+---
+- launchApp
+- tapOn: "Purchase\nFlow"
+- extendedWaitUntil:
+    visible: "dev.hyo.martie.10bulbs"
+    timeout: 30000
+- assertVisible: ".*Local \\(IAPKit\\)"
+- scrollUntilVisible:
+    element: "dev.hyo.martie.certified"
+    direction: DOWN
+# A tap while the list still moves only stops it.
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    text: "Buy"
+    below: "Certified.*"

@@ -1,0 +1,6 @@
+appId: dev.hyo.martie
+---
+- launchApp:
+    stopApp: true
+- tapOn: "Subscription Flow"
+- tapOn: "Manage Subscriptions"

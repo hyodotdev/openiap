@@ -1,0 +1,11 @@
+# The example hides a non-consumable the tester owns; Available Purchases lists it.
+appId: dev.hyo.martie
+---
+- launchApp:
+    stopApp: true
+- tapOn: "Available Purchases"
+- scrollUntilVisible:
+    element:
+      text: ".*dev.hyo.martie.certified.*"
+    direction: DOWN
+    timeout: 60000

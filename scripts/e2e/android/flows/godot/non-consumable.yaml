@@ -1,0 +1,14 @@
+# godot-iap example (a canvas, so the runner supplies the tap positions from cells.mjs): Store, then Certified Badge.
+appId: dev.hyo.martie
+---
+- launchApp
+# A canvas shows no text to wait for, and a Fire tablet takes up to 17 s to start Godot.
+- extendedWaitUntil:
+    visible: "no text on a canvas"
+    timeout: 25000
+    optional: true
+- tapOn:
+    point: "${STORE}"
+- waitForAnimationToEnd
+- tapOn:
+    point: "${NON_CONSUMABLE}"
