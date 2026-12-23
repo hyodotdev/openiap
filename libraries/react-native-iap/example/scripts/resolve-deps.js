@@ -11,19 +11,14 @@ const path = require('path');
 /** Strip // comments from JSONC content */
 const parseJsonc = (text) => JSON.parse(text.replace(/^\s*\/\/.*$/gm, ''));
 
-const VERSIONS_PATH = path.resolve(
-  __dirname,
-  '../../../../libraries-versions.jsonc',
-);
+const VERSIONS_PATH = path.resolve(__dirname, '../../../../libraries-versions.jsonc');
 const EXAMPLE_PKG_PATH = path.resolve(__dirname, '../package.json');
 const ROOT_PKG_PATH = path.resolve(__dirname, '../../package.json');
 const LIB_NAME = 'react-native-iap';
 
 function main() {
   if (!fs.existsSync(VERSIONS_PATH)) {
-    console.log(
-      `[resolve-deps] No libraries-versions.jsonc found, using local dev.`,
-    );
+    console.log(`[resolve-deps] No libraries-versions.jsonc found, using local dev.`);
     return;
   }
 
@@ -32,9 +27,7 @@ function main() {
   const isLocal = !version || version === 'local';
 
   console.log(`\n========================================`);
-  console.log(
-    `  ${LIB_NAME} : ${isLocal ? 'LOCAL (monorepo source)' : `PUBLISHED v${version}`}`,
-  );
+  console.log(`  ${LIB_NAME} : ${isLocal ? 'LOCAL (monorepo source)' : `PUBLISHED v${version}`}`);
   console.log(`========================================\n`);
 
   let changed = false;
