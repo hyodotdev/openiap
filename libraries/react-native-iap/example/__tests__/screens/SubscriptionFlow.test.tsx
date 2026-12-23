@@ -337,36 +337,69 @@ describe('SubscriptionFlow Screen', () => {
     );
   });
 
-  it('sends the plan Play owns even when the screen has not loaded it', async () => {
-    Platform.OS = 'android';
-    const {getByText} = await render(<SubscriptionFlow />);
-    getAvailablePurchasesMock.mockResolvedValueOnce([
-      {
-        ...premium,
-        productId: 'dev.hyo.martie.premium_year',
-        store: 'google',
-        storeId: 'google',
-      },
-    ]);
-    await fireEvent.press(getByText('Subscribe'));
+  it.each([
+    [3, 'charge-full-price'],
+    [1, 'without-proration'],
+  ])(
+    'sends the plan Play owns even when the screen has not loaded it (recurrence %s)',
+    async (recurrenceMode, replacementMode) => {
+      Platform.OS = 'android';
+      mockIapState({
+        subscriptions: [
+          {
+            ...sampleSubscription,
+            subscriptionOffers: [
+              {
+                id: 'premium',
+                displayPrice: '$9.99',
+                price: 9.99,
+                type: 'promotional',
+                pricingPhasesAndroid: {
+                  pricingPhaseList: [
+                    {
+                      billingCycleCount: 0,
+                      billingPeriod: 'P1M',
+                      formattedPrice: '$9.99',
+                      priceAmountMicros: '9990000',
+                      priceCurrencyCode: 'USD',
+                      recurrenceMode,
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      });
+      const {getByText} = await render(<SubscriptionFlow />);
+      getAvailablePurchasesMock.mockResolvedValueOnce([
+        {
+          ...premium,
+          productId: 'dev.hyo.martie.premium_year',
+          store: 'google',
+          storeId: 'google',
+        },
+      ]);
+      await fireEvent.press(getByText('Subscribe'));
 
-    await waitFor(() =>
-      expect(requestPurchaseMock).toHaveBeenCalledWith({
-        request: {
-          apple: {sku: premium.productId},
-          google: {
-            skus: [premium.productId],
-            purchaseToken: 'token',
-            subscriptionProductReplacementParams: {
-              oldProductId: 'dev.hyo.martie.premium_year',
-              replacementMode: 'without-proration',
+      await waitFor(() =>
+        expect(requestPurchaseMock).toHaveBeenCalledWith({
+          request: {
+            apple: {sku: premium.productId},
+            google: {
+              skus: [premium.productId],
+              purchaseToken: 'token',
+              subscriptionProductReplacementParams: {
+                oldProductId: 'dev.hyo.martie.premium_year',
+                replacementMode,
+              },
             },
           },
-        },
-        type: 'subs',
-      }),
-    );
-  });
+          type: 'subs',
+        }),
+      );
+    },
+  );
 
   it('does not ask Play to replace a plan with itself', async () => {
     Platform.OS = 'android';

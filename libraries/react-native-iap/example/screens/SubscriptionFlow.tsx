@@ -22,6 +22,7 @@ import {
   type Purchase,
   type PurchaseError,
   type SubscriptionOffer,
+  type SubscriptionReplacementModeAndroid,
   ErrorCode,
 } from 'react-native-iap';
 import Loading from '../src/components/Loading';
@@ -74,6 +75,16 @@ async function currentPlayPlan(
       purchase.productId !== targetProductId &&
       Boolean(subscriptionProductId(purchase)),
   );
+}
+
+// Play only allows a full-price change into a prepaid plan.
+function replacementModeFor(
+  offer?: SubscriptionOffer,
+): SubscriptionReplacementModeAndroid {
+  const phases = offer?.pricingPhasesAndroid?.pricingPhaseList ?? [];
+  return phases[phases.length - 1]?.recurrenceMode === 3
+    ? 'charge-full-price'
+    : 'without-proration';
 }
 
 function stringifyForDisplay(value: unknown): string {
@@ -434,12 +445,6 @@ function SubscriptionFlow({
                   return;
                 }
 
-                // Play only allows full-price replacement into a prepaid plan.
-                const phases =
-                  targetOffer.pricingPhasesAndroid?.pricingPhaseList ?? [];
-                const isPrepaid =
-                  phases[phases.length - 1]?.recurrenceMode === 3;
-
                 // Make the request with proper token
                 void requestPurchase({
                   request: {
@@ -455,9 +460,7 @@ function SubscriptionFlow({
                         : undefined,
                       subscriptionProductReplacementParams: {
                         oldProductId: currentProductId,
-                        replacementMode: isPrepaid
-                          ? 'charge-full-price'
-                          : 'without-proration',
+                        replacementMode: replacementModeFor(targetOffer),
                       },
                       purchaseToken,
                     },
@@ -1757,20 +1760,23 @@ function SubscriptionFlowContainer() {
       setProcessingProductId(itemId);
       setPurchaseResult('Processing subscription...');
 
+      // Without subscriptionOffers Play sells the first offer; Amazon
+      // subscriptions have none.
+      const defaultOffer = subscriptions.find(({id}) => id === itemId)
+        ?.subscriptionOffers?.[0];
+
       currentPlayPlan(itemId)
         .then((playPlan) =>
           requestPurchase({
             request: {
               apple: {sku: itemId},
-              // Without subscriptionOffers the store picks the default offer;
-              // Amazon subscriptions have none.
               google: {
                 skus: [itemId],
                 ...(playPlan && {
                   purchaseToken: playPlan.purchaseToken,
                   subscriptionProductReplacementParams: {
                     oldProductId: playPlan.productId,
-                    replacementMode: 'without-proration',
+                    replacementMode: replacementModeFor(defaultOffer),
                   },
                 }),
               },
@@ -1780,7 +1786,7 @@ function SubscriptionFlowContainer() {
         )
         .catch(showPurchaseError);
     },
-    [showPurchaseError],
+    [showPurchaseError, subscriptions],
   );
 
   // Retry loading subscriptions (useful when products fail to load initially)

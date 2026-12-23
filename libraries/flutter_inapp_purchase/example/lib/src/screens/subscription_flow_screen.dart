@@ -302,6 +302,15 @@ class _SubscriptionFlowScreenState extends State<SubscriptionFlowScreen> {
         .firstOrNull;
   }
 
+  // Play sells the first offer by default, and only allows a full-price change
+  // into a prepaid plan.
+  bool _isPrepaid(ProductCommon item) {
+    if (item is! ProductSubscriptionAndroid) return false;
+    final offer = item.subscriptionOffers.firstOrNull;
+    final phases = offer?.pricingPhasesAndroid?.pricingPhaseList;
+    return phases?.lastOrNull?.recurrenceMode == 3;
+  }
+
   Future<void> _purchaseSubscription(ProductCommon item) async {
     if (_isProcessing) {
       debugPrint('⚠️ Already processing a purchase, ignoring');
@@ -325,7 +334,9 @@ class _SubscriptionFlowScreenState extends State<SubscriptionFlowScreen> {
                 ? null
                 : SubscriptionProductReplacementParamsAndroid(
                     oldProductId: current.productId,
-                    replacementMode: _replacementMode,
+                    replacementMode: _isPrepaid(item)
+                        ? SubscriptionReplacementModeAndroid.ChargeFullPrice
+                        : _replacementMode,
                   ),
           ),
         )),

@@ -499,9 +499,7 @@ public partial class SubscriptionFlowPage : ContentPage
                         SubscriptionProductReplacementParams = playPlan is null ? null : new SubscriptionProductReplacementParamsAndroid
                         {
                             OldProductId = playPlan.ProductId,
-                            ReplacementMode = GetSubscriptionTier(playPlan.ProductId) > GetSubscriptionTier(sub.Id)
-                                ? SubscriptionReplacementModeAndroid.Deferred
-                                : SubscriptionReplacementModeAndroid.WithTimeProration,
+                            ReplacementMode = ReplacementModeFor(playPlan, sub),
                         },
                     },
                 },
@@ -768,6 +766,17 @@ public partial class SubscriptionFlowPage : ContentPage
 
     private static int GetSubscriptionTier(string productId)
         => TierMap.GetValueOrDefault(productId, 0);
+
+    // Play sells the first offer, and only allows a full-price change into a prepaid plan.
+    private static SubscriptionReplacementModeAndroid ReplacementModeFor(Purchase current, ProductSubscription target)
+    {
+        var offer = (target as ProductSubscriptionAndroid)?.SubscriptionOffers.FirstOrDefault();
+        if (offer?.PricingPhasesAndroid?.PricingPhaseList.LastOrDefault()?.RecurrenceMode == 3)
+            return SubscriptionReplacementModeAndroid.ChargeFullPrice;
+        return GetSubscriptionTier(current.ProductId) > GetSubscriptionTier(target.Id)
+            ? SubscriptionReplacementModeAndroid.Deferred
+            : SubscriptionReplacementModeAndroid.WithTimeProration;
+    }
 
     private static IReadOnlyList<AndroidSubscriptionOfferInput>? BuildAndroidSubscriptionOffers(ProductSubscription sub)
     {

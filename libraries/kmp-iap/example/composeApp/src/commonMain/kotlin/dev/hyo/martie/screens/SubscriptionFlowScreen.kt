@@ -76,6 +76,17 @@ private suspend fun currentPlayPlan(targetProductId: String): Purchase? =
             !it.purchaseToken.isNullOrEmpty()
     }
 
+/** Play sells the first offer by default, and only allows a full-price change into a prepaid plan. */
+private fun replacementModeFor(target: ProductSubscription): SubscriptionReplacementModeAndroid {
+    val offer = (target as? ProductSubscriptionAndroid)?.subscriptionOffers?.firstOrNull()
+    val lastPhase = offer?.pricingPhasesAndroid?.pricingPhaseList?.lastOrNull()
+    return if (lastPhase?.recurrenceMode == 3) {
+        SubscriptionReplacementModeAndroid.ChargeFullPrice
+    } else {
+        SubscriptionReplacementModeAndroid.WithoutProration
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SubscriptionFlowScreen(navController: NavController) {
@@ -679,7 +690,7 @@ fun SubscriptionFlowScreen(navController: NavController) {
                                                             subscriptionProductReplacementParams = playPlan?.let {
                                                                 SubscriptionProductReplacementParamsAndroid(
                                                                     oldProductId = it.productId,
-                                                                    replacementMode = SubscriptionReplacementModeAndroid.WithoutProration,
+                                                                    replacementMode = replacementModeFor(subscription),
                                                                 )
                                                             },
                                                         ),
