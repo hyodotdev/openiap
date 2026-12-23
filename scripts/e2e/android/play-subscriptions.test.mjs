@@ -117,3 +117,26 @@ test("a product whose page never resolves is a timeout, even after another was c
   );
   assert.equal(await outcomeOf({ monthly: [prepaid] }), "nothing-renews");
 });
+
+test("a page that keeps loading is opened again", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"] });
+  const opens = [
+    [page(vending("Subscriptions", "[0,0][100,50]"))],
+    [details, reason, cancelled],
+  ];
+  let shown = [];
+  const device = {
+    wake() {},
+    key() {},
+    shell: () => (shown = opens.shift()),
+    tap: () => shown.shift(),
+    nodes: async () => shown[0],
+  };
+  const result = await cancelPlaySubscriptions(device, {
+    appId: "app",
+    products: ["yearly"],
+    wait: async (ms) => t.mock.timers.tick(ms),
+  });
+  assert.equal(result.outcome, "cancelled");
+  assert.equal(opens.length, 0);
+});

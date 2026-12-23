@@ -9,6 +9,4 @@ appId: dev.hyo.martie
     timeout: 30000
 - tapOn: "❌ None (Retain receipt)"
 - tapOn: "☁️ IAPKit (Server)"
-- tapOn:
-    text: "Purchase"
-    index: 0
+# The runner then taps the Purchase button under 10 Bulbs (cells.mjs): the order varies.

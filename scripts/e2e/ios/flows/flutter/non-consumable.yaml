@@ -10,6 +10,4 @@ appId: dev.hyo.martie
 - extendedWaitUntil:
     visible: "Buy"
     timeout: 30000
-- tapOn:
-    text: "Buy"
-    index: 2
+# The runner then taps the Buy button under Certified Badge (cells.mjs).

@@ -77,6 +77,19 @@ function apiKeyFromRnEnv(repoRoot) {
     .IAPKIT_API_KEY;
 }
 
+/** Where a canvas example's points land on this screen, as Maestro's "x%,y%". */
+export function canvasPoints({ width, height, points }, screen) {
+  const scale = Math.min(screen.width / width, screen.height / height);
+  const percent = (at, canvas, full) =>
+    `${((((at - canvas / 2) * scale) / full + 0.5) * 100).toFixed(1)}%`;
+  return Object.fromEntries(
+    Object.entries(points).map(([name, [x, y]]) => [
+      name,
+      `${percent(x, width, screen.width)},${percent(y, height, screen.height)}`,
+    ]),
+  );
+}
+
 export const CELLS = {
   google: {
     title: "packages/google Example",
@@ -380,6 +393,19 @@ export const CELLS = {
 
   godot: {
     title: "godot-iap example",
+    // Positions on the 720x1280 canvas, which Godot scales to fit and centres.
+    canvas: {
+      width: 720,
+      height: 1280,
+      points: {
+        STORE: [555, 77],
+        CONSUMABLE: [360, 369],
+        NON_CONSUMABLE: [360, 539],
+        SUBSCRIPTION: [360, 624],
+        UPGRADE: [360, 709],
+        RESTORE: [360, 819],
+      },
+    },
     preflight(ctx) {
       const cfg = readEnv(
         path.join(ctx.repoRoot, "libraries/godot-iap/Example/iapkit.cfg"),

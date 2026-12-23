@@ -10,6 +10,4 @@ appId: dev.hyo.martie
 - extendedWaitUntil:
     visible: "10 Bulbs"
     timeout: 30000
-- tapOn:
-    text: "Purchase"
-    index: 0
+# The runner then taps the Purchase button under 10 Bulbs (cells.mjs): the order varies.

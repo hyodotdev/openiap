@@ -9,6 +9,9 @@ import path from "node:path";
 
 import { readIfPresent, withRestoredFiles } from "../restore-files.mjs";
 
+// StoreKit returns products in any order, so the first card can be Certified.
+const TEN_BULBS = /^10 Bulbs(\n|$)/;
+
 // StoreKit returns products in no fixed order, so tap the monthly plan's button by its title.
 const SUBSCRIBE_MONTHLY = { below: /^Premium(\n|$)/, target: /^Subscribe$/ };
 
@@ -37,6 +40,7 @@ function setPlistString(ctx, plist, key, value) {
 export const CELLS = {
   apple: {
     taps: {
+      consumable: { below: TEN_BULBS, target: /^Purchase$/ },
       "non-consumable": { below: "Certified Badge", target: /^Purchase$/ },
       subscription: { below: "dev.hyo.martie.premium", target: /^Subscribe$/ },
       manage: { target: /^Manage Subscription$/ },
@@ -90,6 +94,7 @@ export const CELLS = {
 
   rn: {
     taps: {
+      consumable: { below: TEN_BULBS, target: /^Purchase$/ },
       "non-consumable": { below: "Certified Badge", target: /^Purchase$/ },
       subscription: SUBSCRIBE_MONTHLY,
       manage: { target: /^Manage$/ },
@@ -268,6 +273,11 @@ export const CELLS = {
 
   flutter: {
     taps: {
+      consumable: { below: TEN_BULBS, target: /^Buy$/ },
+      "non-consumable": {
+        below: /^Certified Badge(\n|$)/,
+        target: /^Buy$/,
+      },
       subscription: SUBSCRIBE_MONTHLY,
       manage: { target: /^Manage Subscriptions$/ },
       restore: { target: /Restore Purchases$/ },
@@ -327,9 +337,11 @@ export const CELLS = {
 
   kmp: {
     taps: {
+      consumable: { below: TEN_BULBS, target: /^Purchase$/ },
       "non-consumable": { below: "Certified Badge", target: /^Purchase$/ },
       subscription: SUBSCRIBE_MONTHLY,
-      restore: { target: /^Restore Purchases$/ },
+      // It lists every purchase the account ever made, above the button.
+      restore: { target: /^Restore Purchases$/, atEnd: true },
     },
     app: (ctx) =>
       path.join(
@@ -378,6 +390,7 @@ export const CELLS = {
 
   maui: {
     taps: {
+      consumable: { below: TEN_BULBS, target: /^Purchase$/ },
       "non-consumable": { below: "Certified Badge", target: /^Purchase$/ },
       subscription: SUBSCRIBE_MONTHLY,
       manage: { target: /Manage Subscriptions$/ },

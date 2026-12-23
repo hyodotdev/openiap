@@ -9,9 +9,13 @@ appId: dev.hyo.martie
     commands:
       - tapOn: "OK"
 - tapOn: "Subscription Flow"
+# "Switch" when Play does not say which plan is active.
 - scrollUntilVisible:
-    element: ".*Upgrade to Yearly Plan"
+    element: ".*(Upgrade|Switch) to Yearly Plan"
     direction: DOWN
     timeout: 30000
-- tapOn: ".*Upgrade to Yearly Plan"
+# A tap while the list still moves only stops it.
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: ".*(Upgrade|Switch) to Yearly Plan"
 - tapOn: "Confirm"

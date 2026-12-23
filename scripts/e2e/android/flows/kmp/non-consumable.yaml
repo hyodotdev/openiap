@@ -10,6 +10,9 @@ appId: dev.hyo.martie
     element: "Certified.*"
     direction: DOWN
     centerElement: true
+# A tap while the list still moves only stops it.
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn:
     text: "Purchase"
     below: "Certified.*"

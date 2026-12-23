@@ -12,12 +12,22 @@ appId: dev.hyo.martie
 - extendedWaitUntil:
     visible: "10 Bulbs.*"
     timeout: 30000
+# On Amazon the app verifies items the account already owns on connect, and the
+# alert covers the button.
+- runFlow:
+    when:
+      visible: "Purchase completed successfully!"
+    commands:
+      - tapOn: "OK"
 # Scroll until the Purchase button of the Certified card itself is on screen.
 - scrollUntilVisible:
     element:
       text: "Purchase"
       below: "Certified.*"
     direction: DOWN
+# A tap while the list still moves only stops it.
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn:
     text: "Purchase"
     below: "Certified.*"

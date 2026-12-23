@@ -8,6 +8,7 @@ import { classifyStoreUi, endDate } from "./store-sheet.mjs";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const PLAY = "com.android.vending";
+const RELOAD_MS = 25_000;
 const label = (node) => (node.text || node.desc).trim();
 
 const CANCEL = /^cancel subscription$/i;
@@ -74,9 +75,13 @@ export async function cancelPlaySubscriptions(
   let endsAt = null;
   for (const product of products) {
     device.wake();
-    device.shell(
-      `am start -a android.intent.action.VIEW -d 'https://play.google.com/store/account/subscriptions?sku=${product}&package=${appId}' ${PLAY}`,
-    );
+    const open = () => {
+      device.shell(
+        `am force-stop ${PLAY}; am start -a android.intent.action.VIEW -d 'https://play.google.com/store/account/subscriptions?sku=${product}&package=${appId}' ${PLAY}`,
+      );
+      return Date.now();
+    };
+    let respondedAt = open();
     await wait(4000);
     const deadline = Date.now() + timeoutMs;
     let tappedCancel = 0;
@@ -84,6 +89,13 @@ export async function cancelPlaySubscriptions(
     let surveyed = false;
     while (Date.now() < deadline && !done) {
       const page = classifySubscriptionPage(await device.nodes());
+      const idle = page.state === "loading" || page.state === "none";
+      if (!idle) respondedAt = Date.now();
+      // Play sometimes shows its spinner forever; a fresh start loads the page.
+      else if (Date.now() - respondedAt > RELOAD_MS) {
+        note(`${product}: page still loading; reopen it`);
+        respondedAt = open();
+      }
       if (page.state === "credential") {
         note(
           `${product}: credential prompt "${page.prompt}"; backing out without typing`,

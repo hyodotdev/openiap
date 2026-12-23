@@ -9,6 +9,17 @@ appId: dev.hyo.martie
     direction: DOWN
     centerElement: true
     timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+# Purchases that load late push the button down, so find it again.
+- scrollUntilVisible:
+    element: "^Restore Purchases$"
+    direction: DOWN
+    centerElement: true
+    timeout: 30000
+# A tap while the list still moves only stops it.
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn: "^Restore Purchases$"
 # The result card is above the list.
 - scrollUntilVisible:

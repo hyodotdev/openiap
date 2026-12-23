@@ -207,8 +207,13 @@ const TAPPABLE = new Set(["Button", "Other", "Cell", "StaticText"]);
  * Scrolls until `target` is on screen and taps it. With `below` (an exact label
  * or a pattern), the target is the first match under that element (e.g. a
  * product's Purchase button), for screens where every card's button has the same label.
+ * `atEnd` flings straight to the end: reading a list of 100+ purchases takes 8 s.
  */
-export async function scrollAndTap(wda, { below, target, maxDrags = 60 }) {
+export async function scrollAndTap(
+  wda,
+  { below, target, atEnd = false, maxDrags = 60 },
+) {
+  let lastY = null;
   for (let drag = 0; drag <= maxDrags; drag += 1) {
     const nodes = flatten(await wda.tree());
     const screen = nodes[0]?.rect ?? { height: 844, width: 390 };
@@ -234,12 +239,36 @@ export async function scrollAndTap(wda, { below, target, maxDrags = 60 }) {
             node.rect.y > anchor.rect.y,
         )
         .sort((a, b) => a.rect.y - b.rect.y)[0];
-      if (match) {
+      if (match && match.rect.y === lastY) {
         await wda.tapNode(match);
         return match.label;
       }
+      // A tap while the list still moves only stops it, so look again first.
+      if (match) {
+        lastY = match.rect.y;
+        await sleep(500);
+        continue;
+      }
     }
     const x = screen.width / 2;
+    if (atEnd) {
+      for (let fling = 0; fling < 10; fling += 1) {
+        await wda.request(
+          "POST",
+          `${await wda.session()}/wda/pressAndDragWithVelocity`,
+          {
+            fromX: x,
+            fromY: screen.height * 0.83,
+            toX: x,
+            toY: screen.height * 0.18,
+            pressDuration: 0,
+            velocity: 5000,
+            holdDuration: 0,
+          },
+        );
+      }
+      continue;
+    }
     await wda.request(
       "POST",
       `${await wda.session()}/wda/dragfromtoforduration`,
@@ -251,6 +280,8 @@ export async function scrollAndTap(wda, { below, target, maxDrags = 60 }) {
         duration: 0.2,
       },
     );
+    // Let the fling end, or the target can pass by unseen.
+    await sleep(1000);
   }
   throw new Error(
     `Could not find ${target}${below ? ` below "${below}"` : ""} after scrolling`,

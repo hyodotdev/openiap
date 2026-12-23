@@ -32,7 +32,7 @@ import {
 import { createRunDir, tableCell } from "../run-output.mjs";
 import { Device, listDevices } from "./adb.mjs";
 import { AppTester } from "./app-tester.mjs";
-import { CELLS } from "./cells.mjs";
+import { canvasPoints, CELLS } from "./cells.mjs";
 import { cancelPlaySubscriptions } from "./play-subscriptions.mjs";
 import { buildProbe, runProbe } from "./play-probe.mjs";
 import { completeStorePurchase, endDate } from "./store-sheet.mjs";
@@ -346,6 +346,22 @@ const evidence = ({ line }) =>
 
 // ---------- scenarios ----------
 
+/** The flow to run; a canvas example's copy gets this screen's positions, which Maestro cannot take as variables. */
+function flowFor({ cell, cellOut }, flow) {
+  const source = flowFile(cell, flow);
+  const { canvas } = CELLS[cell];
+  if (!canvas) return source;
+  const points = canvasPoints(canvas, device.displaySize());
+  const copy = path.join(cellOut, `${flow}.yaml`);
+  fs.writeFileSync(
+    copy,
+    fs
+      .readFileSync(source, "utf8")
+      .replace(/\$\{(\w+)\}/g, (_, name) => points[name]),
+  );
+  return copy;
+}
+
 function maestro(cellCtx, flow, env = {}) {
   const args = [
     "--platform",
@@ -360,7 +376,7 @@ function maestro(cellCtx, flow, env = {}) {
   args.push(
     "test",
     ...Object.entries(env).flatMap(([key, value]) => ["-e", `${key}=${value}`]),
-    flowFile(cellCtx.cell, flow),
+    flowFor(cellCtx, flow),
   );
   device.wake();
   run("maestro-runner", args, {

@@ -12,4 +12,11 @@ appId: dev.hyo.martie
 - extendedWaitUntil:
     visible: "Purchase 10 Bulbs"
     timeout: 30000
+# On Amazon the app verifies items the account already owns on connect, and the
+# alert covers the button.
+- runFlow:
+    when:
+      visible: "Purchase completed successfully!"
+    commands:
+      - tapOn: "OK"
 - tapOn: "Purchase 10 Bulbs"

@@ -10,6 +10,11 @@ appId: dev.hyo.martie
     element: "Certified.*"
     direction: DOWN
     centerElement: true
+# A tap while the list still moves only stops it.
+- waitForAnimationToEnd:
+    timeout: 5000
+# Buy is inside the card, whose own text covers it, so `below` finds nothing.
 - tapOn:
     text: "Buy"
-    below: "Certified.*"
+    childOf:
+      text: "Certified.*"

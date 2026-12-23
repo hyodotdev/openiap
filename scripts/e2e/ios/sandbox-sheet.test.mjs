@@ -400,6 +400,30 @@ test("taps the Subscribe under the plan whose title matches, whatever order the 
   assert.deepEqual(tapped, [360]);
 });
 
+test("taps a button only once it stops moving", async () => {
+  const positions = [500, 430, 400];
+  const tapped = [];
+  const wda = {
+    tree: async () => ({
+      type: "XCUIElementTypeApplication",
+      rect: { x: 0, y: 0, width: 390, height: 844 },
+      children: [
+        node("Button", "Subscribe", {
+          rect: {
+            x: 10,
+            y: positions.length > 1 ? positions.shift() : positions[0],
+            width: 100,
+            height: 40,
+          },
+        }),
+      ],
+    }),
+    tapNode: async (target) => tapped.push(target.rect.y),
+  };
+  await scrollAndTap(wda, { target: /^Subscribe$/ });
+  assert.deepEqual(tapped, [400]);
+});
+
 test("submits again when the filled password prompt stays up, then gives up", async (t) => {
   // Stands in for macOS `security`, so no real password is read.
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), "openiap-e2e-security-"));

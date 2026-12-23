@@ -42,6 +42,23 @@ export async function health(url) {
   }
 }
 
+// The Convex CLI sometimes fails once, which would end a whole unattended run.
+async function readSourceSecret(deployment, options) {
+  const args = ["convex", "env", "get", "--deployment", deployment];
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return execFileSync(
+        "bunx",
+        [...args, "IAPKIT_VERIFICATION_SOURCE_SECRET"],
+        { ...options, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
+      ).trim();
+    } catch (error) {
+      if (attempt === 3) throw error;
+      await sleep(5000);
+    }
+  }
+}
+
 /** Starts the server on `port` and returns { url, logFile, stop }. */
 export async function startKitServer({ repoRoot, port = 3100, logFile }) {
   const kit = path.join(repoRoot, "packages/kit");
@@ -59,18 +76,7 @@ export async function startKitServer({ repoRoot, port = 3100, logFile }) {
     ...process.env,
     PATH: `${path.join(os.homedir(), ".bun/bin")}:${process.env.PATH}`,
   };
-  const secret = execFileSync(
-    "bunx",
-    [
-      "convex",
-      "env",
-      "get",
-      "--deployment",
-      name,
-      "IAPKIT_VERIFICATION_SOURCE_SECRET",
-    ],
-    { cwd: kit, env, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
-  ).trim();
+  const secret = await readSourceSecret(name, { cwd: kit, env });
   if (!/^[a-f0-9]{64}$/.test(secret)) {
     throw new Error(
       `No valid IAPKIT_VERIFICATION_SOURCE_SECRET on the dev deployment ${name}`,

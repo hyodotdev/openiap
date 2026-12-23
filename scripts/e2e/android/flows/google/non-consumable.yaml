@@ -10,6 +10,9 @@ appId: dev.hyo.martie
 - scrollUntilVisible:
     element: "dev.hyo.martie.certified"
     direction: DOWN
+# A tap while the list still moves only stops it.
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn:
     text: "Buy"
     below: "Certified.*"
