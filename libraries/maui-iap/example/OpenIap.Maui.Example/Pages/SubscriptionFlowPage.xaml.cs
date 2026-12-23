@@ -71,7 +71,7 @@ public partial class SubscriptionFlowPage : ContentPage
                 SubsCountLabel.Text = "Loading subscriptions...";
                 RenderActive();
                 _ = FetchSubscriptionsAsync();
-                _ = RefreshActiveAsync(showAlert: false, renderSubscriptionCards: false);
+                _ = RefreshActiveAsync(showAlert: false);
             }
             await RecoverPurchasesAsync();
         }
@@ -105,7 +105,7 @@ public partial class SubscriptionFlowPage : ContentPage
         }
     }
 
-    private async Task RefreshActiveAsync(bool showAlert = true, bool renderSubscriptionCards = true)
+    private async Task RefreshActiveAsync(bool showAlert = true)
     {
         if (_isCheckingStatus) return;
 
@@ -122,10 +122,8 @@ public partial class SubscriptionFlowPage : ContentPage
                 .Where(item => item.ProductId is not null)
                 .Select(item => item.Subscription with { ProductId = item.ProductId! }));
             RenderActive();
-            if (renderSubscriptionCards)
-            {
-                RenderSubscriptions();
-            }
+            // The products may have loaded first, with cards that offer Subscribe.
+            if (_subscriptions.Count > 0) RenderSubscriptions();
         }
         catch (Exception ex)
         {
