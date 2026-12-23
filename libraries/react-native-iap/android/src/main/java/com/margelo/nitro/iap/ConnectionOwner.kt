@@ -2,7 +2,16 @@ package com.margelo.nitro.iap
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+
+/** Closes one at a time, so a takeover waits for a close JS already started. */
+internal class ConnectionCloser(private val end: suspend () -> Boolean) {
+    private val mutex = Mutex()
+
+    suspend fun close(): Boolean = mutex.withLock { end() }
+}
 
 /**
  * The runtime whose store connection is open. A JS reload builds a new module

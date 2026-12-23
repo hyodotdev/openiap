@@ -81,6 +81,34 @@ class ConnectionOwnerTest {
     }
 
     @Test
+    fun `a takeover waits for a close that JS already started`() = runBlocking {
+        val events = mutableListOf<String>()
+        val closing = CompletableDeferred<Unit>()
+        var detached = false
+        val closer = ConnectionCloser {
+            if (!detached) {
+                detached = true
+                closing.await()
+                events += "old closed"
+            }
+            true
+        }
+        val owner = ConnectionOwner()
+
+        owner.claim(Any(), owner.nextOrder()) { closer.close() }
+        launch(start = CoroutineStart.UNDISPATCHED) { closer.close() }
+        val takeover = launch(start = CoroutineStart.UNDISPATCHED) {
+            owner.claim(Any(), owner.nextOrder()) {}
+            events += "new connects"
+        }
+        yield()
+        closing.complete(Unit)
+        takeover.join()
+
+        assertEquals(listOf("old closed", "new connects"), events)
+    }
+
+    @Test
     fun `an ended connection is not closed again`() = runBlocking {
         val ended = mutableListOf<String>()
         val owner = ConnectionOwner()

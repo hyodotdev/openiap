@@ -318,6 +318,7 @@ class HybridRnIap : HybridRnIapSpec() {
     // OpenIAP backend + local cache for product types
     private val openIapLazy: Lazy<OpenIapProtocol> = lazy { OpenIapProvider.create(context) }
     private val openIap: OpenIapProtocol get() = openIapLazy.value
+    private val connectionCloser = ConnectionCloser { openIap.endConnection() }
     private val productTypeBySku = mutableMapOf<String, String>()
 
     // Event listeners
@@ -572,7 +573,7 @@ class HybridRnIap : HybridRnIapSpec() {
     
     private suspend fun closeReplacedConnection(operation: String) {
         try {
-            openIap.endConnection()
+            connectionCloser.close()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -599,7 +600,7 @@ class HybridRnIap : HybridRnIapSpec() {
             try {
                 val result = endRnConnectionOrReset(
                     provider = openIapLazy,
-                    endConnection = { openIap.endConnection() },
+                    endConnection = connectionCloser::close,
                     cleanup = {
                         connectionOwner.release(this)
                         productTypeBySku.clear()
