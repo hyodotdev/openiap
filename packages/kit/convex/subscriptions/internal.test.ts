@@ -4253,6 +4253,34 @@ describe("observed subscription access history", () => {
     await refund("february", "2026-02-01", "2026-03-01", "2026-02-10");
     expect(current(db).state).toBe("Refunded");
   });
+  it.each(["SubscriptionInGracePeriod", "SubscriptionInBillingRetry"] as const)(
+    "restores access when a later period's reversal follows only %s",
+    async (type) => {
+      const db = new MemDb();
+      vi.setSystemTime(at("2026-03-01"));
+      await apply(db, {
+        type,
+        occurredAt: Date.now(),
+        purchaseDate: at("2026-02-01"),
+        expiresAt: at("2026-03-10"),
+        transactionId: "february",
+      });
+      // The renewal and its refund were never delivered.
+      vi.setSystemTime(at("2026-03-20"));
+      await apply(db, {
+        type: "SubscriptionStarted",
+        occurredAt: Date.now(),
+        purchaseDate: at("2026-03-05"),
+        expiresAt: at("2026-04-05"),
+        transactionId: "march",
+        refundReversal: true,
+      });
+      expect(current(db)).toMatchObject({
+        state: "Active",
+        expiresAt: at("2026-04-05"),
+      });
+    },
+  );
   it("revokes the current product, not the one refunded earlier", async () => {
     const db = new MemDb();
     vi.setSystemTime(at("2026-02-01"));

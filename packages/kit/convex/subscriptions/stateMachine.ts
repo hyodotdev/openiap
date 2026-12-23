@@ -74,8 +74,9 @@ const ENTITLED_STATES: ReadonlySet<string> = new Set<SubscriptionState>([
 /**
  * Whether a refund, or its reversal, is for a period the subscription has
  * already renewed past. A refunded row is Refunded, so a reversal that finds it
- * in grace or billing retry is always for an earlier one. A refund there may be
- * for the last paid period: the row keeps only the grace deadline.
+ * in grace or billing retry is for an earlier one, unless it expires later: then
+ * the renewal was never delivered. A refund there may be for the last paid
+ * period: the row keeps only the grace deadline.
  */
 export function refundsEarlierPeriod(
   current: { state: SubscriptionState; expiresAt?: number },
@@ -85,7 +86,11 @@ export function refundsEarlierPeriod(
     event.refundReversal &&
     (current.state === "InGracePeriod" || current.state === "InBillingRetry")
   ) {
-    return true;
+    return !(
+      event.expiresAt !== undefined &&
+      current.expiresAt !== undefined &&
+      event.expiresAt > current.expiresAt
+    );
   }
   return (
     (event.type === "PurchaseRefunded" || event.refundReversal === true) &&
