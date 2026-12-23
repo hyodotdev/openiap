@@ -717,9 +717,11 @@ async function applyLifecycleEvent(
       ? { previousProductId }
       : {}),
     ...(existing?.userId ? { userId: existing.userId } : {}),
-    // A `refunded` snapshot must say Refunded (SPEC 9.1), so a refund that
-    // leaves the current period running is reported without one.
-    ...(commerceTransition === "Refunded" && next.state !== "Refunded"
+    // A `refunded` snapshot must say Refunded and a `recovered` one Active
+    // (SPEC 9.1), so a refund or reversal that leaves the row in another state
+    // is reported without one.
+    ...((commerceTransition === "Refunded" && next.state !== "Refunded") ||
+    (commerceTransition === "Recovered" && next.state !== "Active")
       ? {}
       : {
           subscription: {

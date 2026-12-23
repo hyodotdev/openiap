@@ -4168,6 +4168,57 @@ describe("observed subscription access history", () => {
     });
     expect(current(db).state).toBe("Refunded");
   });
+  it.each([
+    ["SubscriptionInGracePeriod", "InGracePeriod", at("2026-03-10")],
+    // Apple can report grace without its deadline.
+    ["SubscriptionInGracePeriod", "InGracePeriod", undefined],
+    ["SubscriptionInBillingRetry", "InBillingRetry", at("2026-03-01")],
+  ] as const)(
+    "keeps %s when a refund for an earlier period is reversed",
+    async (type, state, expiresAt) => {
+      const db = new MemDb();
+      vi.setSystemTime(at("2026-02-01"));
+      await apply(db, {
+        type: "SubscriptionStarted",
+        occurredAt: Date.now(),
+        purchaseDate: at("2026-02-01"),
+        expiresAt: at("2026-03-01"),
+        transactionId: "february",
+      });
+      await db.patch(current(db)._id, { userId: "user_1" });
+      vi.setSystemTime(at("2026-03-02"));
+      await apply(db, {
+        type,
+        occurredAt: Date.now(),
+        purchaseDate: at("2026-02-01"),
+        expiresAt,
+        transactionId: "february",
+      });
+      const before = current(db);
+      const eventCount = db.rows("commerceEvents").length;
+      vi.setSystemTime(at("2026-03-03"));
+      await apply(db, {
+        type: "SubscriptionStarted",
+        occurredAt: Date.now(),
+        purchaseDate: at("2026-01-01"),
+        expiresAt: at("2026-02-01"),
+        transactionId: "january",
+        refundReversal: true,
+      });
+      expect(current(db).state).toBe(state);
+      expect(current(db).expiresAt).toBe(before.expiresAt);
+      const reported = db.rows("commerceEvents").slice(eventCount);
+      expect(reported).toMatchObject([
+        {
+          eventType: "subscription.recovered",
+          transactionId: "january",
+          entitlementActive: state === "InGracePeriod",
+        },
+      ]);
+      // A `recovered` snapshot may only say Active.
+      expect(reported[0]).not.toHaveProperty("subscription");
+    },
+  );
   it("corrects access history before the renewal when a refund arrives late", async () => {
     const db = new MemDb();
     const day = (date: string) => at(date) - 1;

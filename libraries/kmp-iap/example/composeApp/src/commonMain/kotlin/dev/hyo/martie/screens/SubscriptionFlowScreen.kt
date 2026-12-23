@@ -682,7 +682,8 @@ fun SubscriptionFlowScreen(navController: NavController) {
                                     isProcessing = true
                                     purchaseResult = null
                                     try {
-                                        val playPlan = currentPlayPlan(subscription.id)
+                                        val playPlan = (subscription as? ProductSubscriptionAndroid)
+                                            ?.let { currentPlayPlan(it.id) }
                                         kmpIapInstance.requestPurchase(
                                             RequestPurchaseProps(
                                                 request = RequestPurchaseProps.Request.Subscription(

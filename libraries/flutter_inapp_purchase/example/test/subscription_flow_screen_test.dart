@@ -330,9 +330,8 @@ void main() {
     }
   });
 
-  testWidgets('prices the plan Play sells when it lists a prepaid one first',
-      (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+  // Play lists a prepaid plan first, so that is the one it sells.
+  Map<String, dynamic> prepaidFirst() {
     SubscriptionOffer offer(String price, int recurrenceMode) =>
         SubscriptionOffer(
           id: price,
@@ -350,7 +349,7 @@ void main() {
             ),
           ]),
         );
-    playProduct = ProductSubscriptionAndroid(
+    return ProductSubscriptionAndroid(
       id: 'dev.hyo.martie.premium',
       title: 'Premium Monthly',
       nameAndroid: 'Premium Monthly',
@@ -359,6 +358,12 @@ void main() {
       displayPrice: r'$99.99',
       subscriptionOffers: [offer(r'$7.77', 3), offer(r'$99.99', 1)],
     ).toJson();
+  }
+
+  testWidgets('prices the plan Play sells when it lists a prepaid one first',
+      (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    playProduct = prepaidFirst();
     try {
       await tester.pumpWidget(screen('android'));
       await tester.pumpAndSettle();
@@ -370,10 +375,16 @@ void main() {
     }
   });
 
-  for (final store in [IapStore.Google, IapStore.Amazon]) {
-    testWidgets('replaces the current plan in place only on Play ($store)',
-        (tester) async {
+  for (final (store, prepaid) in [
+    (IapStore.Google, false),
+    (IapStore.Google, true),
+    (IapStore.Amazon, false),
+  ]) {
+    testWidgets(
+        'replaces the current plan in place only on Play '
+        '($store${prepaid ? ', prepaid' : ''})', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      if (prepaid) playProduct = prepaidFirst();
       active = [
         const ActiveSubscription(
           productId: 'dev.hyo.martie.premium_year',
@@ -420,7 +431,8 @@ void main() {
           onPlay
               ? {
                   'oldProductId': 'dev.hyo.martie.premium_year',
-                  'replacementMode': 'with-time-proration',
+                  'replacementMode':
+                      prepaid ? 'charge-full-price' : 'with-time-proration',
                 }
               : null,
         );

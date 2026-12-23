@@ -32,7 +32,7 @@ const RELEASES: ReleaseEntry[] = [
       {
         kind: "fix",
         topic: "Entitlements",
-        text: "An Apple refund for a period the subscription has already renewed past keeps the current period active. The subscription.refunded webhook still arrives; it carries no subscription snapshot in that case, because the subscription is not refunded. A refund that Apple later reverses for such a period leaves the current one unchanged too and sends subscription.recovered. Choosing another plan during billing retry no longer restores access.",
+        text: "An Apple refund for a period the subscription has already renewed past keeps the current period active. The subscription.refunded webhook still arrives; it carries no subscription snapshot in that case, because the subscription is not refunded. A refund that Apple later reverses for such a period leaves the current one unchanged too, including during a grace period or billing retry, and sends subscription.recovered. Choosing another plan during billing retry no longer restores access.",
       },
       {
         kind: "fix",
