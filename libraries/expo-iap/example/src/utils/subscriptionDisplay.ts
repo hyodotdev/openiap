@@ -1,6 +1,6 @@
 import type {ProductSubscription, SubscriptionOffer} from 'expo-iap';
 
-function billingPeriod(value: string): string {
+export function billingPeriod(value: string): string {
   const match = /^P(\d+)([DWMY])$/.exec(value);
   if (!match) return value;
   const unit = {D: 'day', W: 'week', M: 'month', Y: 'year'}[

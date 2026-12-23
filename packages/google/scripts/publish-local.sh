@@ -94,13 +94,15 @@ echo "Cleaning build..."
 
 if [[ "$MODE" == "local" ]]; then
   echo "Publishing to Maven Local (for local testing)..."
-  ./gradlew :openiap:publishToMavenLocal --no-daemon --stacktrace
+  ./gradlew :openiap-core:publishToMavenLocal :openiap:publishToMavenLocal --no-daemon --stacktrace
   echo "Published to Maven Local."
   echo "Use dependency: ${openIapGroupId:-io.github.hyochan.openiap}:openiap-google:${openIapVersion:-<version-from-build>}"
   exit 0
 fi
 
 echo "Building and publishing to Maven Central..."
+# openiap-google's POM depends on openiap-core at the same version, so core goes first.
+./gradlew :openiap-core:publishAndReleaseToMavenCentral --no-daemon --no-parallel --stacktrace
 ./gradlew :openiap:publishAndReleaseToMavenCentral --no-daemon --no-parallel --stacktrace
 
 echo "Publishing completed."

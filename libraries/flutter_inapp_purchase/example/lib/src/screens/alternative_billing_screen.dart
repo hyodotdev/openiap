@@ -19,8 +19,8 @@ import '../constants.dart';
 /// Android (Billing Programs API - Recommended for 8.2.0+):
 /// - Step 1: Set enableBillingProgramAndroid in InitConnectionConfig
 /// - Step 2: Check availability with isBillingProgramAvailableAndroid()
-/// - Step 3: Launch external link with launchExternalLinkAndroid()
-/// - Step 4: Create reporting token with createBillingProgramReportingDetailsAndroid()
+/// - Step 3: Create a reporting token with createBillingProgramReportingDetailsAndroid()
+/// - Step 4: Launch external link with launchExternalLinkAndroid()
 /// - Must report token to Google Play backend within 24 hours
 ///
 /// Android (User Choice Billing - 7.0+):
@@ -45,6 +45,12 @@ class AlternativeBillingScreen extends StatefulWidget {
 }
 
 class _AlternativeBillingScreenState extends State<AlternativeBillingScreen> {
+  // Store calls can finish after the user leaves the screen.
+  @override
+  void setState(VoidCallback fn) {
+    if (mounted) super.setState(fn);
+  }
+
   final TextEditingController _urlController = TextEditingController(
     text: 'https://openiap.dev',
   );
@@ -65,6 +71,7 @@ class _AlternativeBillingScreenState extends State<AlternativeBillingScreen> {
   StreamSubscription? _purchaseUpdatedSubscription;
   StreamSubscription? _purchaseErrorSubscription;
   StreamSubscription? _userChoiceBillingSubscription;
+  StreamSubscription? _developerBillingSubscription;
 
   @override
   void initState() {
@@ -77,6 +84,7 @@ class _AlternativeBillingScreenState extends State<AlternativeBillingScreen> {
     _purchaseUpdatedSubscription?.cancel();
     _purchaseErrorSubscription?.cancel();
     _userChoiceBillingSubscription?.cancel();
+    _developerBillingSubscription?.cancel();
     _urlController.dispose();
 
     // Back to the standard client without disconnecting the app-wide flow.
@@ -156,6 +164,21 @@ Important:
           'User selected alternative billing.\n'
               'Process payment with your system.',
         );
+      });
+
+      // External Payments: the user chose developer billing.
+      _developerBillingSubscription = FlutterInappPurchase
+          .instance.developerProvidedBillingAndroid
+          .listen((details) {
+        setState(() {
+          _isProcessing = false;
+          _purchaseResult = '''
+User selected developer billing
+Products: ${details.products.map((product) => product.id).join(', ')}
+
+Process payment with your system and report it to Google within 24h
+''';
+        });
       });
     }
   }
@@ -317,9 +340,13 @@ Report the token from your server.
         return;
       }
 
-      setState(() => _purchaseResult = 'Launching external link...');
+      // Step 2: Create a fresh reporting token for this redirect.
+      setState(() => _purchaseResult = 'Creating reporting token...');
+      final reporting = await FlutterInappPurchase.instance
+          .createBillingProgramReportingDetailsAndroid(_billingProgram);
 
-      // Step 2: Launch the external destination through Play Billing.
+      // Step 3: Launch the external destination through Play Billing.
+      setState(() => _purchaseResult = 'Launching external link...');
       final launched =
           await FlutterInappPurchase.instance.launchExternalLinkAndroid(
         LaunchExternalLinkParamsAndroid(
@@ -332,9 +359,6 @@ Report the token from your server.
       );
 
       if (launched) {
-        // Step 3: Create reporting details for the external transaction.
-        final reporting = await FlutterInappPurchase.instance
-            .createBillingProgramReportingDetailsAndroid(_billingProgram);
         setState(() {
           _purchaseResult = '''
 Billing Programs API completed
@@ -352,6 +376,8 @@ Important:
           'Success',
           'External link launched. Complete purchase on external site.',
         );
+      } else {
+        setState(() => _purchaseResult = 'Failed to launch external link');
       }
     } catch (e) {
       debugPrint('[Android] Billing Programs error: $e');
@@ -368,7 +394,16 @@ Important:
 
     setState(() {
       _isProcessing = true;
-      _purchaseResult = 'Starting External Payments purchase...';
+      // Before the request: its listener writes the result while this waits.
+      _purchaseResult = '''
+External Payments dialog shown
+
+Product: ${product.id}
+
+Waiting for user choice:
+- Google Play -> purchaseUpdatedListener
+- Developer billing -> developerProvidedBillingListener
+''';
     });
 
     try {
@@ -386,18 +421,6 @@ Important:
           ),
         )),
       );
-
-      setState(() {
-        _purchaseResult = '''
-External Payments dialog shown
-
-Product: ${product.id}
-
-Waiting for user choice:
-- Google Play -> purchaseUpdatedListener
-- Developer billing -> developerProvidedBillingListener
-''';
-      });
     } catch (e) {
       debugPrint('[Android] External Payments error: $e');
       setState(() {
@@ -465,6 +488,7 @@ If user selects:
   }
 
   void _showAlert(String title, String message) {
+    if (!mounted) return;
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(

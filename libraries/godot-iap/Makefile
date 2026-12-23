@@ -135,6 +135,8 @@ ios-build:
 	@$(APPLE_FRAMEWORK_INSTALLER) \
 		$(IOS_GDEXT_DIR)/.build-xcode/Build/Products/Release-iphoneos/PackageFrameworks/GodotIap.framework \
 		$(BIN_DIR)/ios/GodotIap.framework ios
+	@# SwiftPM keeps OpenIAP's privacy manifest in a bundle the addon does not ship.
+	@cp $(PROJECT_ROOT)/../../packages/apple/Sources/PrivacyInfo.xcprivacy $(BIN_DIR)/ios/GodotIap.framework/
 	@echo "$(GREEN)✓ Frameworks copied$(NC)"
 
 # Build macOS plugin (automated with xcodebuild)

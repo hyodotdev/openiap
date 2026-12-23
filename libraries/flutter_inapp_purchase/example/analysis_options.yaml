@@ -14,6 +14,9 @@ analyzer:
   # generated dependency checkouts out of the example app's analysis scope.
   exclude:
     - build/**
+    - android/**
+    - ios/**
+    - macos/**
 
 linter:
   # The lint rules applied to this project can be customized in the

@@ -186,6 +186,51 @@ class ConnectionLifecycleQueueTest {
         }
 
     @Test(timeout = 5_000)
+    fun `an init with another configuration runs after the pending one`() =
+        runBlocking {
+            val queue = ConnectionLifecycleQueue()
+            val ran = mutableListOf<String?>()
+            val inits =
+                listOf(null, "external-offer", "external-offer", null).map { config ->
+                    queue.enqueueInit(
+                        config = config,
+                        operation = {
+                            ran += config
+                            true
+                        },
+                        onCommitted = {},
+                        onFailed = {},
+                    )
+                }
+
+            inits.map { async { it.await() } }.forEach { assertTrue(it.await()) }
+            assertEquals(listOf(null, "external-offer"), ran)
+        }
+
+    @Test(timeout = 5_000)
+    fun `end invalidates every pending configuration`() =
+        runBlocking {
+            val queue = ConnectionLifecycleQueue()
+            val invalidation = IllegalStateException("connection ended")
+            val inits =
+                listOf(null, "external-offer").map { config ->
+                    queue.enqueueInit(
+                        config = config,
+                        operation = { true },
+                        onCommitted = {},
+                        onFailed = {},
+                    )
+                }
+            val end = queue.enqueueEnd(invalidation) { true }
+
+            val results = inits.map { async { runCatching { it.await() } } }
+            results.forEach {
+                assertEquivalentFailure(invalidation, it.await().exceptionOrNull())
+            }
+            assertTrue(end.await())
+        }
+
+    @Test(timeout = 5_000)
     fun `a later reconnect runs a fresh init operation`() =
         runBlocking {
             val queue = ConnectionLifecycleQueue()

@@ -80,11 +80,24 @@ jobs:
         id: scope
         working-directory: ${{ github.workspace }}
         env:
-          BASE: ${{ github.event_name == 'push' && github.event.before || github.event.pull_request.base.sha }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          PREVIOUS: ${{ github.event.before }}
         run: |
+          # A push is compared with what production runs, so a change whose
+          # own deploy failed or was cancelled still ships. An unreadable
+          # revision deploys.
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            BASE="$(curl --fail --silent --show-error --retry 3 --max-time 10 \
+              https://kit.openiap.dev/health | jq -r '.revision // empty')" || true
+          fi
           deploy=true
           if [ -n "$BASE" ]; then
             deploy="$(bun scripts/ci/kit-deploy-needed.mjs "$BASE")"
+          fi
+          # That revision is Fly's. Convex deploys first and can be ahead of it,
+          # so what this push itself changes, a revert included, ships too.
+          if [ "$deploy" = false ] && [ -n "$PREVIOUS" ]; then
+            deploy="$(bun scripts/ci/kit-deploy-needed.mjs "$PREVIOUS")"
           fi
           # Only an explicit `false` skips the deploy.
           [ "$deploy" = false ] || deploy=true
@@ -281,13 +294,32 @@ jobs:
       (github.event_name == 'push' && needs.verify.outputs.deploy == 'true'))
     environment: kit-production
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: read
     concurrency:
       group: deploy-kit-${{ github.ref }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          fetch-depth: 0
           persist-credentials: false
+
+      # A slow run can reach this job after a newer commit started deploying.
+      # GitHub records each deploy when it starts, so this also covers one that
+      # published Convex functions and then failed before Fly.
+      - name: Refuse to replace a newer deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          started="$(gh api --paginate "repos/$GITHUB_REPOSITORY/deployments?environment=kit-production&per_page=100" --jq '.[].sha')"
+          for sha in $started; do
+            if [ "$sha" != "$GITHUB_SHA" ] && git merge-base --is-ancestor "$GITHUB_SHA" "$sha"; then
+              echo "::error::A deploy of $sha, which is newer than $GITHUB_SHA, already started. Rerun that one, or revert on main to roll back."
+              exit 1
+            fi
+          done
 
       - name: Validate deployment credentials
         env:

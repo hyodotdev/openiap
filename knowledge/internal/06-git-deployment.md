@@ -530,7 +530,7 @@ the registries to serve the natives that tree pins
   Fire OS flavors, and the Gradle plugin) and the `Package.swift` of the apple
   version tag. Before publishing, the React Native and Expo `validate-ios` jobs
   also build the example against that published Swift package
-  (`scripts/verify-ios-swiftpm-consumer.sh`), since the example itself builds
+  (each library's `scripts/verify-ios-swiftpm-consumer.sh`), since the example itself builds
   the local `packages/apple`.
 - Flutter installs on iOS and macOS as a Swift package only. Its podspecs
   raise a message that sends a CocoaPods build to Swift Package Manager, so no

@@ -89,8 +89,8 @@ suspend fun createBillingProgramReportingDetails(
           ),
           dart: (
             <CodeBlock language="dart">{`Future<BillingProgramReportingDetailsAndroid>
-    createBillingProgramReportingDetailsAndroid({
-  required BillingProgramAndroid program,
+    createBillingProgramReportingDetailsAndroid(
+  BillingProgramAndroid program, {
   DeveloperBillingTypeAndroid? developerBillingType,
 });`}</CodeBlock>
           ),
@@ -194,7 +194,7 @@ if (Platform.OS === 'android') {
   // External Offer: create immediately before each launch; never cache.
   final details = await FlutterInappPurchase.instance
       .createBillingProgramReportingDetailsAndroid(
-    program: BillingProgramAndroid.ExternalOffer,
+    BillingProgramAndroid.ExternalOffer,
   );
 }`}</CodeBlock>
           ),

@@ -154,12 +154,22 @@ export const getReceiptsByProject = query({
     // filtering a page afterwards under-fills it and can end pagination early.
     // A user filter, or a product filter in creation order, scans only that
     // index range; other combinations scan the project's rows, so add an index
-    // if one gets hot. A user's rows always list in creation order.
+    // if one gets hot. A user, state, store, or validity filter always lists in
+    // creation order, and an IP search by relevance.
     const narrow = (
       query: OrderedQuery<DataModel["purchases"]>,
       covered: { appUser?: boolean; product?: boolean; created?: boolean } = {},
     ): OrderedQuery<DataModel["purchases"]> => {
       let narrowed = query;
+      for (const [field, value] of [
+        ["store", args.store],
+        ["state", args.state],
+        ["isValid", args.isValid],
+      ] as const) {
+        if (value !== undefined) {
+          narrowed = narrowed.filter((q) => q.eq(q.field(field), value));
+        }
+      }
       if (productId !== undefined && !covered.product) {
         narrowed = narrowed.filter((q) =>
           q.eq(q.field("productId"), productId),
@@ -198,7 +208,7 @@ export const getReceiptsByProject = query({
       (productId !== undefined && sortField === "_creationTime")
     ) {
       const purchases = ctx.db.query("purchases");
-      let q = (
+      const q = (
         appUserId !== undefined
           ? purchases.withIndex("by_project_and_app_user", (inner) =>
               createdRange(
@@ -219,18 +229,6 @@ export const getReceiptsByProject = query({
               ),
             )
       ).order(sortDirection);
-      if (args.store !== undefined) {
-        const store = args.store;
-        q = q.filter((expr) => expr.eq(expr.field("store"), store));
-      }
-      if (args.state !== undefined) {
-        const state = args.state;
-        q = q.filter((expr) => expr.eq(expr.field("state"), state));
-      }
-      if (args.isValid !== undefined) {
-        const isValid = args.isValid;
-        q = q.filter((expr) => expr.eq(expr.field("isValid"), isValid));
-      }
       paginated = await narrow(q, {
         appUser: appUserId !== undefined,
         product: appUserId === undefined,
@@ -239,8 +237,7 @@ export const getReceiptsByProject = query({
     } else if (args.state !== undefined) {
       const state = args.state;
       const isValid = args.isValid;
-      const store = args.store;
-      let q = ctx.db
+      const q = ctx.db
         .query("purchases")
         .withIndex("by_project_state_isValid", (inner) => {
           const chained = inner
@@ -250,23 +247,16 @@ export const getReceiptsByProject = query({
             ? chained.eq("isValid", isValid)
             : chained;
         })
-        .order("desc");
-      if (store !== undefined) {
-        q = q.filter((expr) => expr.eq(expr.field("store"), store));
-      }
+        .order(sortDirection);
       paginated = await narrow(q).paginate(args.paginationOpts);
     } else if (args.store) {
       const store = args.store;
-      const isValid = args.isValid;
-      let q = ctx.db
+      const q = ctx.db
         .query("purchases")
         .withIndex("by_project_and_store", (inner) =>
           inner.eq("projectId", args.projectId).eq("store", store),
         )
-        .order("desc");
-      if (isValid !== undefined) {
-        q = q.filter((expr) => expr.eq(expr.field("isValid"), isValid));
-      }
+        .order(sortDirection);
       paginated = await narrow(q).paginate(args.paginationOpts);
     } else if (args.isValid !== undefined) {
       const isValid = args.isValid;
@@ -276,7 +266,7 @@ export const getReceiptsByProject = query({
           .withIndex("by_project_isValid", (q) =>
             q.eq("projectId", args.projectId).eq("isValid", isValid),
           )
-          .order("desc"),
+          .order(sortDirection),
       ).paginate(args.paginationOpts);
     } else if (sortField === "updatedAt") {
       paginated = await narrow(

@@ -826,15 +826,17 @@ Future<void> handleExternalPurchaseWithBillingPrograms(String productId) async {
     // Step 2: Create reporting details immediately before redirecting.
     final reportingDetails = await FlutterInappPurchase.instance
         .createBillingProgramReportingDetailsAndroid(
-          program: BillingProgramAndroid.ExternalOffer,
+          BillingProgramAndroid.ExternalOffer,
         );
 
     // Step 3: Let Google Play disclose and launch the external destination.
     final launched = await FlutterInappPurchase.instance.launchExternalLinkAndroid(
-      billingProgram: BillingProgramAndroid.ExternalOffer,
-      launchMode: ExternalLinkLaunchModeAndroid.LaunchInExternalBrowserOrApp,
-      linkType: ExternalLinkTypeAndroid.LinkToDigitalContentOffer,
-      linkUri: 'https://your-payment-site.com/checkout',
+      LaunchExternalLinkParamsAndroid(
+        billingProgram: BillingProgramAndroid.ExternalOffer,
+        launchMode: ExternalLinkLaunchModeAndroid.LaunchInExternalBrowserOrApp,
+        linkType: ExternalLinkTypeAndroid.LinkToDigitalContentOffer,
+        linkUri: 'https://your-payment-site.com/checkout',
+      ),
     );
 
     if (!launched) {

@@ -1132,7 +1132,9 @@ functions.
 runs verify, deploys Convex, and then deploys Fly on every push to `main` that
 matches the workflow's `push.paths` (kit, the MCP server, the Commerce
 Protocol, the workflow itself, the security-tool installer, and the workspace
-manifests). Required `kit-production` environment secrets (all `KIT_`-prefixed to
+manifests) and changes what the kit builds from since the revision production
+runs, as `/health` reports it. It refuses to deploy a commit older than that
+revision, so roll back by reverting on `main`. Required `kit-production` environment secrets (all `KIT_`-prefixed to
 namespace them away from other monorepo secrets):
 
 Manual workflow dispatches from non-`main` refs run verification only. Select

@@ -81,3 +81,22 @@ export function getPurchaseStateDisplay(
     variant: stateVariantMap[normalized] ?? "outline",
   };
 }
+
+export const PURCHASE_SORT_FIELDS = [
+  "_creationTime",
+  "updatedAt",
+  "verificationDurationMs",
+] as const;
+export type PurchaseSortField = (typeof PURCHASE_SORT_FIELDS)[number];
+
+/** The sort columns `getReceiptsByProject` honors with these filters set. */
+export function sortablePurchaseFields(filters: {
+  requestIp?: string;
+  /** Filters served by an index that only orders by creation time. */
+  creationOrdered: readonly unknown[];
+}): readonly PurchaseSortField[] {
+  if (filters.requestIp) return [];
+  return filters.creationOrdered.some((value) => value !== undefined)
+    ? ["_creationTime"]
+    : PURCHASE_SORT_FIELDS;
+}

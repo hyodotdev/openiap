@@ -225,11 +225,14 @@ type PurchaseIOS implements PurchaseCommon {
   subscriptionGroupIdIOS: String
   isUpgradedIOS: Boolean
   """
-  StoreKit ownership raw value. Xcode 27 adds the back-deployed assigned value.
+  purchased, family_shared, or the back-deployed assigned value Xcode 27 adds.
   """
   ownershipTypeIOS: String
   reasonIOS: String
   reasonStringRepresentationIOS: String
+  """
+  PURCHASE, RENEWAL or UPGRADE; for a revoked transaction, the revocation reason.
+  """
   transactionReasonIOS: String
   revocationDateIOS: Float
   """

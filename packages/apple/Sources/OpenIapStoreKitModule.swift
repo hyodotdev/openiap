@@ -383,11 +383,11 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
         // iOS-only: Promoted in-app purchases (App Store promotional purchases) only available on iOS
         // Reference: https://developer.apple.com/documentation/storekit/promoting-in-app-purchases
         #if os(iOS)
+        let promotedTapCount = await state.promotedTapCount
         let sku = await state.promotedProductIdentifier()
         guard let sku else { return nil }
 
         try await ensureConnection()
-        await state.setPromotedProductId(sku)
 
         do {
             let product = try await storeProduct(for: sku, emitsLookupFailure: true)
@@ -395,7 +395,7 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
         } catch is CancellationError {
             throw CancellationError()
         } catch {
-            await state.setPromotedProductId(nil)
+            await state.clearPromotedProduct(sku, tapCount: promotedTapCount)
             throw error
         }
         #else
@@ -446,6 +446,7 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
     private func performRequestPurchase(_ params: RequestPurchaseProps) async throws -> RequestPurchaseResult? {
         let iosProps = try resolveIOSPurchaseProps(from: params)
         let sku = iosProps.sku
+        let promotedTapCount = await state.promotedTapCount
         // Screen Time and MDM restrict buying only; reads and restore stay available.
         guard AppStore.canMakePayments else {
             throw PurchaseError.make(code: .iapNotAvailable, productId: sku)
@@ -548,6 +549,7 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
             let transaction = try checkVerified(verification)
             let purchase = await StoreKitTypesBridge.purchase(from: transaction, jwsRepresentation: verification.jwsRepresentation)
             let transactionId = String(transaction.id)
+            await state.clearPromotedProduct(sku, tapCount: promotedTapCount)
             let shouldAutoFinish = iosProps.andDangerouslyFinishTransactionAutomatically == true
 
             let isSubscription = StoreKitTypesBridge.isAutoRenewingSubscriptionProductType(product.type)
@@ -608,7 +610,8 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
     /// List the user's purchases held by StoreKit. By default reads `Transaction.all` (the
     /// full history including refunded / revoked entries). Pass
     /// `onlyIncludeActiveItemsIOS = true` to switch to `Transaction.currentEntitlements`,
-    /// which narrows the result to active non-consumables and live subscriptions.
+    /// which narrows the result to active non-consumables and live subscriptions, including
+    /// those in billing grace.
     ///
     /// - Parameter options: Optional iOS-specific flags. `onlyIncludeActiveItemsIOS`
     ///   toggles between `Transaction.all` (default) and `Transaction.currentEntitlements`.
@@ -627,14 +630,19 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
             shouldPublish: shouldPublish
         ) { verification -> Purchase? in
             let transaction = try checkVerified(verification)
-            if onlyActive, let expirationDate = transaction.expirationDate, expirationDate <= Date() {
-                return nil
-            }
-            return await StoreKitTypesBridge.purchase(
+            let purchase = await StoreKitTypesBridge.purchaseIOS(
                 from: transaction,
                 jwsRepresentation: verification.jwsRepresentation,
                 statusCache: statusCache
             )
+            if onlyActive, let expirationDate = purchase.expirationDateIOS,
+               !StoreKitTypesBridge.isWithinAccessPeriodIOS(
+                   expirationDate: expirationDate,
+                   renewalInfo: purchase.renewalInfoIOS
+               ) {
+                return nil
+            }
+            return .purchaseIos(purchase)
         } publish: { purchase in
             emitPurchaseUpdate(purchase)
         }
@@ -1166,9 +1174,6 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
                 continue
             }
             let expiration = transaction.expirationDate
-            // If expiration date is nil, treat as inactive (expired or invalid)
-            // This prevents treating subscriptions without expiration dates as active
-            let isActive = expiration.map { $0 > Date() } ?? false
             let dayDelta = expiration.map { Calendar.current.dateComponents([.day], from: Date(), to: $0).day ?? 0 }
             let daysUntilExpiration = dayDelta.map { Double($0) }
             let environment: String?
@@ -1184,6 +1189,13 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
                 for: transaction,
                 statusCache: statusCache
             )
+            // Without an expiration date the subscription counts as inactive.
+            let isActive = expiration.map {
+                StoreKitTypesBridge.isWithinAccessPeriodIOS(
+                    expirationDate: $0.milliseconds,
+                    renewalInfo: renewalInfo
+                )
+            } ?? false
 
             allSubscriptions.append(
                 ActiveSubscription(
@@ -1689,6 +1701,10 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
 
     public func openExternalPurchaseLink(_ request: ExternalPurchaseLinkRequest) async throws -> ExternalPurchaseLinkResult {
         #if os(iOS) || os(tvOS) || os(visionOS)
+        // Refuse an unsupported token type before the disclosure sheet, not after it.
+        if let tokenType = request.apple?.tokenType, try await externalPurchaseLinkRoute() == .customLink {
+            try Self.requireSupported(tokenType)
+        }
         return try await openExternalPurchaseLinkFlow(request)
         #else
         return ExternalPurchaseLinkResult(platform: .ios, status: .unavailable)
@@ -1710,29 +1726,23 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
         }
     }
 
+    private static func requireSupported(_ tokenType: ExternalPurchaseCustomLinkTokenTypeIOS) throws {
+        guard tokenType == .inApp || tokenType == .linkOut else { return }
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        if #available(iOS 26.4, *) { return }
+        #endif
+        throw PurchaseError.make(
+            code: .featureNotSupported,
+            message: "in-app and link-out external purchase tokens require iOS 26.4+"
+        )
+    }
+
     /// Fetch a token for Apple's External Purchase Server reporting API (iOS 18.1+).
     /// See: https://openiap.dev/docs/apis/ios/get-external-purchase-custom-link-token-ios
     public func getExternalPurchaseCustomLinkTokenIOS(
         _ tokenType: ExternalPurchaseCustomLinkTokenTypeIOS
     ) async throws -> ExternalPurchaseCustomLinkTokenResultIOS {
-        if tokenType == .inApp || tokenType == .linkOut {
-            let supported: Bool
-            #if os(iOS) && !targetEnvironment(macCatalyst)
-            if #available(iOS 26.4, *) {
-                supported = true
-            } else {
-                supported = false
-            }
-            #else
-            supported = false
-            #endif
-            guard supported else {
-                throw PurchaseError.make(
-                    code: .featureNotSupported,
-                    message: "in-app and link-out external purchase tokens require iOS 26.4+"
-                )
-            }
-        }
+        try Self.requireSupported(tokenType)
         try await ensureConnection()
         // iOS 18.1+: ExternalPurchaseCustomLink.token(for:)
         // Reference: https://developer.apple.com/documentation/storekit/externalpurchasecustomlink/token(for:)
@@ -2307,7 +2317,8 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
         duplicateSource: String? = nil,
         duplicateTransactionId: String? = nil
     ) {
-        Task { [state] in
+        // Detached: listeners must not inherit requestPurchase's error suppression.
+        Task.detached(priority: Task.currentPriority) { [state] in
             let listeners = state.snapshotPurchaseUpdated(isDuplicate: isDuplicate)
             if isDuplicate {
                 self.logDuplicatePurchaseUpdate(

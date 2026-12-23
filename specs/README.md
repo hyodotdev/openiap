@@ -19,5 +19,5 @@ for the hand-written code the package publishes, `generated/` for generated
 output, `vectors/` for shared test vectors, and `test/` for tests.
 
 Deployable implementations remain under `packages/`. In particular,
-[`packages/kit`](../../packages/kit/) implements the Commerce Protocol and is
+[`packages/kit`](../packages/kit/) implements the Commerce Protocol and is
 not part of this specification tree.

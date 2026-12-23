@@ -33,10 +33,13 @@ import dev.hyo.openiap.utils.verifyPurchaseWithIapkit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -62,7 +65,6 @@ private const val AMAZON_PURCHASE_CANCEL_FALLBACK_MS = 2_000L
 private const val AMAZON_PRODUCT_DATA_BATCH_SIZE = 100
 private const val AMAZON_PURCHASE_UPDATES_MAX_PAGES = 100
 private const val AMAZON_EARLY_RESPONSE_CACHE_MAX = 128
-private const val AMAZON_FALLBACK_CANCELLED_PURCHASES_MAX = 32
 
 internal fun withResolvedAmazonUserId(
     options: RequestVerifyPurchaseWithIapkitProps,
@@ -134,6 +136,11 @@ internal class AmazonRequestLifecycle {
 
     fun isGenerationCurrent(capturedGeneration: Long): Boolean = synchronized(lock) {
         generation == capturedGeneration
+    }
+
+    /** Runs [action] unless that connection has ended; [endGeneration] waits for it, then clears. */
+    fun runIfGenerationCurrent(capturedGeneration: Long, action: () -> Unit) {
+        synchronized(lock) { if (generation == capturedGeneration) action() }
     }
 
     fun issueIfCurrent(
@@ -548,13 +555,9 @@ class OpenIapModule(
     private val mainHandler by lazy(LazyThreadSafetyMode.NONE) { Handler(Looper.getMainLooper()) }
     private var pendingPurchaseRequestId: String? = null
     private var purchaseCancelFallback: Runnable? = null
-    // Requested SKU of each purchase the cancel fallback failed; a late success still reaches listeners.
-    private val fallbackCancelledPurchaseSkus: MutableMap<String, String> = Collections.synchronizedMap(
-        object : LinkedHashMap<String, String>() {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>) =
-                size > AMAZON_FALLBACK_CANCELLED_PURCHASES_MAX
-        }
-    )
+    // Requested SKU of each purchase that ended before Amazon answered (cancel fallback, timeout,
+    // or a cancelled caller); a late success still reaches listeners. endConnection clears it.
+    private val unansweredPurchaseSkus: MutableMap<String, String> = ConcurrentHashMap()
     private var purchaseLifecycleCallbacks: Application.ActivityLifecycleCallbacks? = null
 
     private val productDataRequests = ConcurrentHashMap<String, CompletableDeferred<ProductDataResponse>>()
@@ -643,7 +646,7 @@ class OpenIapModule(
                 earlyPurchaseUpdatesResponses.clear()
                 earlyUserDataResponses.clear()
                 clearPurchaseRequestTracking()
-                fallbackCancelledPurchaseSkus.clear()
+                unansweredPurchaseSkus.clear()
                 cachedAmazonUserData = null
             }
             timedOutRequestIds.addAll(abortedRequestIds)
@@ -849,7 +852,7 @@ class OpenIapModule(
                         deliverSuccessfulPurchase(
                             response = response,
                             sku = sku,
-                            rememberUserData = requestLifecycle.isGenerationCurrent(purchaseGeneration),
+                            generation = purchaseGeneration,
                         ) ?: emitPurchaseErrorAndThrow(
                             OpenIapError.PurchaseFailed("Amazon purchase response did not include a receipt")
                                 .withProductId(sku)
@@ -943,7 +946,7 @@ class OpenIapModule(
         val resolvedOptions = if (amazon.userId.isNullOrBlank()) {
             val userDataResponse = requestUserData()
             val userId = userDataResponse.userData?.userId
-                ?: throw OpenIapError.DeveloperError("Amazon IAPKit verification could not resolve userId")
+                ?: throw OpenIapError.PurchaseVerificationFailed("Amazon returned no user id")
             withResolvedAmazonUserId(options, userId)
         } else {
             options
@@ -1157,12 +1160,13 @@ class OpenIapModule(
         throw OpenIapError.FeatureNotSupported("Amazon Appstore does not support Google Play billing in-app messages")
     }
 
-    private fun rememberAmazonUserData(userData: UserData) {
+    private fun rememberAmazonUserData(userData: UserData, generation: Long) {
         if (userData.userId.isNullOrBlank()) return
-        cachedAmazonUserData = userData
+        requestLifecycle.runIfGenerationCurrent(generation) { cachedAmazonUserData = userData }
     }
 
     override fun onUserDataResponse(userDataResponse: UserDataResponse) {
+        val generation = requestLifecycle.currentGeneration()
         val accepted = completeOrCache(
             userDataRequests,
             earlyUserDataResponses,
@@ -1172,7 +1176,7 @@ class OpenIapModule(
         // Cache only lifecycle-accepted callbacks so a late response cannot
         // overwrite the active identity after endConnection or a newer request.
         if (accepted && userDataResponse.requestStatus == UserDataResponse.RequestStatus.SUCCESSFUL) {
-            userDataResponse.userData?.let { rememberAmazonUserData(it) }
+            userDataResponse.userData?.let { rememberAmazonUserData(it, generation) }
         }
     }
 
@@ -1188,13 +1192,24 @@ class OpenIapModule(
     override fun onPurchaseResponse(purchaseResponse: PurchaseResponse) {
         val requestId = purchaseResponse.requestId.toString()
         clearPurchaseRequestTracking(requestId)
-        val cancelledSku = fallbackCancelledPurchaseSkus.remove(requestId)
-        if (cancelledSku == null) {
+        if (deliverUnansweredPurchase(purchaseResponse)) return
+        val accepted =
             completeOrCache(purchaseRequests, earlyPurchaseResponses, requestId, purchaseResponse)
-        } else if (purchaseResponse.requestStatus == PurchaseResponse.RequestStatus.SUCCESSFUL) {
-            OpenIapLog.warn("Amazon purchase $requestId succeeded after its cancel fallback", TAG)
-            deliverSuccessfulPurchase(purchaseResponse, cancelledSku, rememberUserData = true)
+        // The wait can end between the two calls above.
+        if (!accepted) deliverUnansweredPurchase(purchaseResponse)
+    }
+
+    /** Handles the answer to a purchase nobody waits for anymore; false when a caller still does. */
+    private fun deliverUnansweredPurchase(response: PurchaseResponse): Boolean {
+        val requestId = response.requestId.toString()
+        // Read first: ending the connection clears the SKU, so a found one is from this generation.
+        val generation = requestLifecycle.currentGeneration()
+        val sku = unansweredPurchaseSkus.remove(requestId) ?: return false
+        if (response.requestStatus == PurchaseResponse.RequestStatus.SUCCESSFUL) {
+            OpenIapLog.warn("Amazon purchase $requestId succeeded after its request ended", TAG)
+            deliverSuccessfulPurchase(response, sku, generation)
         }
+        return true
     }
 
     /**
@@ -1205,7 +1220,7 @@ class OpenIapModule(
     private fun deliverSuccessfulPurchase(
         response: PurchaseResponse,
         sku: String,
-        rememberUserData: Boolean,
+        generation: Long,
     ): PurchaseAndroid? {
         val receipt = response.receipt ?: return null
         if (!receipt.sku.isNullOrBlank() && receipt.sku != sku) {
@@ -1217,7 +1232,7 @@ class OpenIapModule(
             )
         }
         cacheReceiptProduct(receipt, receipt.productTypeOrNull())
-        if (rememberUserData) response.userData?.let { rememberAmazonUserData(it) }
+        response.userData?.let { rememberAmazonUserData(it, generation) }
         val purchase = receipt.toPurchase(
             productTypeOverride = receipt.productTypeOrNull(),
             productIdOverride = sku,
@@ -1254,15 +1269,19 @@ class OpenIapModule(
     }
 
     private fun schedulePurchaseCancelFallback() {
+        val generation = requestLifecycle.currentGeneration()
         val requestId = pendingPurchaseRequestId ?: return
         purchaseCancelFallback?.let(mainHandler::removeCallbacks)
         val fallback = Runnable {
             val pending = purchaseRequests[requestId] ?: return@Runnable
-            purchaseSkuByRequestId[requestId]?.let { fallbackCancelledPurchaseSkus[requestId] = it }
-            val cancelled = pending.completeExceptionally(
-                OpenIapError.UserCancelled("Amazon purchase failed or was cancelled")
-            )
-            if (!cancelled) fallbackCancelledPurchaseSkus.remove(requestId)
+            val sku = purchaseSkuByRequestId[requestId]
+            // Responses complete under the same lock, so a late one finds the waiter or the SKU.
+            requestLifecycle.runIfGenerationCurrent(generation) {
+                val cancelled = pending.completeExceptionally(
+                    OpenIapError.UserCancelled("Amazon purchase failed or was cancelled")
+                )
+                if (cancelled && sku != null) unansweredPurchaseSkus[requestId] = sku
+            }
         }
         purchaseCancelFallback = fallback
         mainHandler.postDelayed(fallback, AMAZON_PURCHASE_CANCEL_FALLBACK_MS)
@@ -1387,27 +1406,34 @@ class OpenIapModule(
         check(purchaseIssuance.compareAndSet(null, issuance)) {
             "Amazon purchase issuance must be single-flight"
         }
+        val caller = currentCoroutineContext()
         val issuedRequest = try {
-            withContext(Dispatchers.Main) {
-                ensureRegistered()
-                issueAmazonRequest(
-                    operation = "purchase",
-                    missingRequestError = {
-                        OpenIapError.PurchaseFailed(
-                            "Amazon purchase request did not return a requestId"
-                        ).withProductId(sku)
-                    },
-                    onRegistered = { requestId ->
-                        purchaseSkuByRequestId[requestId] = sku
-                        trackPurchaseRequest(requestId)
-                    },
-                    expectedGeneration = issuance.generation,
-                ) {
-                    runCatching { PurchasingService.purchase(sku) }
-                        .getOrElse { error ->
-                            throw error.toOpenIapError("Amazon purchase request failed")
-                                .withProductId(sku)
-                        }
+            // Once Amazon has the request, a cancelled caller still has to reach the wait below,
+            // which keeps the SKU for a late success. A context that also switches dispatcher
+            // checks for cancellation on the way back, so NonCancellable stays outside.
+            withContext(NonCancellable) {
+                withContext(Dispatchers.Main) {
+                    caller.ensureActive()
+                    ensureRegistered()
+                    issueAmazonRequest(
+                        operation = "purchase",
+                        missingRequestError = {
+                            OpenIapError.PurchaseFailed(
+                                "Amazon purchase request did not return a requestId"
+                            ).withProductId(sku)
+                        },
+                        onRegistered = { requestId ->
+                            purchaseSkuByRequestId[requestId] = sku
+                            trackPurchaseRequest(requestId)
+                        },
+                        expectedGeneration = issuance.generation,
+                    ) {
+                        runCatching { PurchasingService.purchase(sku) }
+                            .getOrElse { error ->
+                                throw error.toOpenIapError("Amazon purchase request failed")
+                                    .withProductId(sku)
+                            }
+                    }
                 }
             }
         } finally {
@@ -1418,7 +1444,9 @@ class OpenIapModule(
                 issuedRequest,
                 purchaseRequests,
                 earlyPurchaseResponses,
-                timeoutMs = AMAZON_PURCHASE_REQUEST_TIMEOUT_MS
+                timeoutMs = AMAZON_PURCHASE_REQUEST_TIMEOUT_MS,
+                onUnanswered = { unansweredPurchaseSkus[issuedRequest.requestId] = sku },
+                onAnswerUnread = ::deliverUnansweredPurchase,
             )
         } catch (error: CancellationException) {
             purchaseSkuByRequestId.remove(issuedRequest.requestId)
@@ -1457,9 +1485,7 @@ class OpenIapModule(
                     PurchaseUpdatesResponse.RequestStatus.SUCCESSFUL -> {
                         response.userData?.let {
                             responseUserData = it
-                            if (requestLifecycle.isGenerationCurrent(operationGeneration)) {
-                                rememberAmazonUserData(it)
-                            }
+                            rememberAmazonUserData(it, operationGeneration)
                         }
                         receipts += response.receipts.orEmpty()
                             .filter {
@@ -1591,7 +1617,9 @@ class OpenIapModule(
         issuedRequest: AmazonIssuedRequest,
         pending: ConcurrentHashMap<String, CompletableDeferred<T>>,
         earlyResponses: ConcurrentHashMap<String, T>,
-        timeoutMs: Long = AMAZON_REQUEST_TIMEOUT_MS
+        timeoutMs: Long = AMAZON_REQUEST_TIMEOUT_MS,
+        onUnanswered: () -> Unit = {},
+        onAnswerUnread: (T) -> Unit = {},
     ): T {
         val requestId = issuedRequest.requestId
         if (!requestLifecycle.isCurrent(issuedRequest)) {
@@ -1629,15 +1657,23 @@ class OpenIapModule(
             )
         }
 
+        suspend fun abandon(cause: CancellationException) {
+            requestLifecycle.runIfGenerationCurrent(issuedRequest.generation, onUnanswered)
+            // Losing this race means Amazon answered before the caller could read it.
+            if (!deferred.completeExceptionally(cause)) {
+                withContext(NonCancellable) { runCatching { deferred.await() } }.onSuccess(onAnswerUnread)
+            }
+            timedOutRequestIds.add(requestId)
+            earlyResponses.remove(requestId)
+        }
+
         return try {
             withTimeout(timeoutMs) { deferred.await() }
-        } catch (_: TimeoutCancellationException) {
-            timedOutRequestIds.add(requestId)
-            earlyResponses.remove(requestId)
+        } catch (error: TimeoutCancellationException) {
+            abandon(error)
             throw OpenIapError.ServiceTimeout("Amazon Appstore request timed out")
         } catch (error: CancellationException) {
-            timedOutRequestIds.add(requestId)
-            earlyResponses.remove(requestId)
+            abandon(error)
             throw error
         } finally {
             pending.remove(requestId, deferred)
@@ -1666,9 +1702,10 @@ class OpenIapModule(
         }
         val deferred = pending[requestId]
         if (deferred != null) {
-            val accepted = requestLifecycle.completeIfCurrent(requestId) {
+            var accepted = false
+            requestLifecycle.completeIfCurrent(requestId) {
                 pending.remove(requestId, deferred)
-                if (!deferred.isCompleted) deferred.complete(value)
+                accepted = deferred.complete(value)
             }
             if (!accepted) {
                 OpenIapLog.warn(

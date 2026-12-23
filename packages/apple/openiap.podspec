@@ -39,6 +39,11 @@ Pod::Spec.new do |s|
   sources_dir = File.join(File.dirname(__FILE__), 'Sources')
   s.source_files = File.directory?(sources_dir) ? 'Sources/**/*.swift' : 'packages/apple/Sources/**/*.swift'
   s.resources = File.directory?(sources_dir) ? 'Sources/openiap-versions.json' : 'openiap-versions.json'
+  # In a bundle: an app with static pods already has its own manifest at the root.
+  privacy_manifest = 'PrivacyInfo.xcprivacy'
+  s.resource_bundles = {
+    'OpenIAP_Privacy' => File.directory?(sources_dir) ? "Sources/#{privacy_manifest}" : "packages/apple/Sources/#{privacy_manifest}"
+  }
 
   s.frameworks = 'StoreKit'
   s.requires_arc = true

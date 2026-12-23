@@ -625,6 +625,151 @@ void main() {
       expect(await iap.purchasePromoted.first, 'com.example.promoted');
     });
 
+    test('forgets a held promoted product once bought or disconnected',
+        () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (_) async => true);
+      final iap = FlutterInappPurchase.private(
+        FakePlatform(operatingSystem: 'ios'),
+      );
+      final received = <String?>[];
+      Future<void> listenBriefly() async {
+        final subscription = iap.purchasePromoted.listen(received.add);
+        await Future<void>.delayed(Duration.zero);
+        await subscription.cancel();
+      }
+
+      Future<void> deliverCoins(String id, {double at = 1}) => send(
+            'purchase-updated',
+            jsonEncode(<String, dynamic>{
+              'id': id,
+              'transactionId': id,
+              'productId': 'coins',
+              'platform': 'ios',
+              'store': 'apple',
+              'storeId': 'apple',
+              'purchaseState': 'purchased',
+              'quantity': 1,
+              'isAutoRenewing': false,
+              'transactionDate': at,
+            }),
+          );
+
+      await iap.initConnection();
+      await send('iap-promoted-product', 'coins');
+      await deliverCoins('unfinished-tx');
+      await listenBriefly();
+      expect(received, ['coins'], reason: 'an old transaction keeps the tap');
+      received.clear();
+
+      await send('iap-promoted-product', 'coins');
+      await iap.requestPurchase(
+        const types.RequestPurchaseProps.inApp((
+          apple: types.RequestPurchaseIosProps(sku: 'coins'),
+          google: null,
+        )),
+      );
+      await deliverCoins('older-tx');
+      await listenBriefly();
+      expect(received, ['coins'], reason: 'so does one during the request');
+      received.clear();
+
+      await send('iap-promoted-product', 'coins');
+      await deliverCoins(
+        'tx-1',
+        at: DateTime.now().millisecondsSinceEpoch.toDouble(),
+      );
+      await listenBriefly();
+
+      await send('iap-promoted-product', 'coins');
+      await iap.endConnection();
+      await iap.initConnection();
+      await listenBriefly();
+
+      expect(received, isEmpty);
+    });
+
+    test('an instance that never connected leaves the live connection open',
+        () async {
+      final calls = <String>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        // Android reports a normal connect with the same event as a reconnect.
+        if (call.method == 'initConnection') {
+          await send('connection-updated', '{"connected":true}');
+        }
+        return true;
+      });
+      final platform = FakePlatform(operatingSystem: 'android');
+      final connected = FlutterInappPurchase.private(platform);
+      await connected.initConnection();
+
+      expect(
+        await FlutterInappPurchase.private(platform).endConnection(),
+        isFalse,
+      );
+      expect(calls, ['initConnection']);
+    });
+
+    test('closes a client Android reopened after a drop', () async {
+      final calls = <String>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        return true;
+      });
+      final iap = FlutterInappPurchase.private(
+        FakePlatform(operatingSystem: 'android'),
+      );
+      await iap.initConnection();
+      await send('connection-updated', '{"connected":false}');
+      expect(await iap.endConnection(), isFalse);
+
+      await send('connection-updated', '{"connected":true}');
+      expect(await iap.endConnection(), isTrue);
+      expect(await iap.endConnection(), isFalse);
+      expect(calls, ['initConnection', 'endConnection']);
+    });
+
+    test('keeps a transaction that arrives while listener options attach',
+        () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'setPurchaseUpdatedListenerOptions') {
+          await send(
+            'purchase-updated',
+            jsonEncode(<String, dynamic>{
+              'id': 'tx-2',
+              'transactionId': 'tx-2',
+              'productId': 'coins',
+              'platform': 'ios',
+              'store': 'apple',
+              'storeId': 'apple',
+              'purchaseState': 'purchased',
+              'quantity': 1,
+              'isAutoRenewing': false,
+              'transactionDate': 1.0,
+            }),
+          );
+        }
+        return true;
+      });
+      final iap = FlutterInappPurchase.private(
+        FakePlatform(operatingSystem: 'ios'),
+      );
+      await iap.initConnection();
+
+      final purchase = await iap
+          .purchaseUpdatedListenerWithOptions(
+            const PurchaseUpdatedListenerOptions(dedupeTransactionIOS: true),
+          )
+          .first
+          .timeout(const Duration(seconds: 1));
+
+      expect(purchase.id, 'tx-2');
+    });
+
     test('every instance receives native events', () async {
       final first = FlutterInappPurchase.private(
         FakePlatform(operatingSystem: 'android'),

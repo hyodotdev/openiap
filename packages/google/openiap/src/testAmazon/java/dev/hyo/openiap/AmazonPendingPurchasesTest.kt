@@ -129,6 +129,19 @@ class AmazonPendingPurchasesTest {
     }
 
     @Test
+    fun `an ended connection runs no late bookkeeping`() {
+        val lifecycle = AmazonRequestLifecycle()
+        val generation = lifecycle.currentGeneration()
+        var runs = 0
+
+        lifecycle.runIfGenerationCurrent(generation) { runs++ }
+        lifecycle.endGeneration()
+        lifecycle.runIfGenerationCurrent(generation) { runs++ }
+
+        assertEquals(1, runs)
+    }
+
+    @Test
     fun `request returned after end cannot join the new generation`() {
         val lifecycle = AmazonRequestLifecycle()
         val staleGeneration = lifecycle.beginIssue()

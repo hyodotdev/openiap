@@ -401,9 +401,9 @@ enum SubscriptionReplacementModeAndroid {
 	CHARGE_PRORATED_PRICE = 2,
 	## Replacement takes effect immediately, and the user is charged full price immediately.
 	CHARGE_FULL_PRICE = 3,
-	## Replacement takes effect when the old plan expires.
+	## Replacement takes effect immediately, and the new price is charged at the next renewal.
 	WITHOUT_PRORATION = 4,
-	## Replacement takes effect when the old plan expires, and the user is not charged.
+	## Replacement takes effect when the old plan expires, and the new price is charged then.
 	DEFERRED = 5,
 	## Keep the existing payment schedule unchanged for the item (8.1.0+)
 	KEEP_EXISTING = 6,
@@ -2678,10 +2678,11 @@ class PurchaseIOS:
 	var app_bundle_id_ios: Variant = null
 	var subscription_group_id_ios: Variant = null
 	var is_upgraded_ios: Variant = null
-	## StoreKit ownership raw value. Xcode 27 adds the back-deployed assigned value.
+	## purchased, family_shared, or the back-deployed assigned value Xcode 27 adds.
 	var ownership_type_ios: Variant = null
 	var reason_ios: Variant = null
 	var reason_string_representation_ios: Variant = null
+	## PURCHASE, RENEWAL or UPGRADE; for a revoked transaction, the revocation reason.
 	var transaction_reason_ios: Variant = null
 	var revocation_date_ios: Variant = null
 	## Normalized StoreKit revocation reason, including upgraded_to_bundle.

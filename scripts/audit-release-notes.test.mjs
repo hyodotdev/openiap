@@ -594,8 +594,11 @@ test("the get-active-subscriptions page documents the platform isActive rules", 
     "utf8",
   );
   const page = normalize(source);
-  assert.ok(page.includes("while the expiration date is in the future"));
-  assert.ok(page.includes("billing grace reads inactive"));
+  assert.ok(
+    page.includes(
+      "until the expiration date, or the end of billing grace when that is later",
+    ),
+  );
   assert.ok(page.includes("while the purchase state is purchased"));
   assert.ok(page.includes("<code>purchaseState == PURCHASED</code> as active"));
   assert.ok(

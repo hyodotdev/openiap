@@ -1,5 +1,6 @@
 package dev.hyo.openiap.store
 
+import dev.hyo.openiap.DeveloperProvidedBillingDetailsAndroid
 import dev.hyo.openiap.FetchProductsResult
 import dev.hyo.openiap.FetchProductsResultProducts
 import dev.hyo.openiap.IapStore
@@ -22,6 +23,7 @@ import dev.hyo.openiap.RequestPurchaseResult
 import dev.hyo.openiap.RequestPurchaseResultPurchases
 import dev.hyo.openiap.UserChoiceBillingDetails
 import dev.hyo.openiap.listener.OpenIapConnectionStateListener
+import dev.hyo.openiap.listener.OpenIapDeveloperProvidedBillingListener
 import dev.hyo.openiap.listener.OpenIapPurchaseErrorListener
 import dev.hyo.openiap.listener.OpenIapPurchaseUpdateListener
 import dev.hyo.openiap.listener.OpenIapUserChoiceBillingListener
@@ -128,10 +130,12 @@ class OpenIapStoreConnectionLifecycleTest {
             transactionDate = 1.0,
         )
         val choice = UserChoiceBillingDetails(externalTransactionToken = "token", products = listOf("coins"))
+        val developerChoice = DeveloperProvidedBillingDetailsAndroid(products = emptyList())
         val outcomes = listOf<() -> Unit>(
             { module.emitPurchase(bought) },
             { module.emitError(OpenIapError.UserCancelled()) },
             { module.userChoiceBillingListeners.toList().forEach { it.onUserChoiceBilling(choice) } },
+            { module.developerProvidedBillingListeners.toList().forEach { it.onDeveloperProvidedBilling(developerChoice) } },
         )
 
         try {
@@ -147,13 +151,16 @@ class OpenIapStoreConnectionLifecycleTest {
                 // A refusal must not start another request, or a regression here would recurse.
                 val onError = OpenIapPurchaseErrorListener { if (it !is OpenIapError.PurchaseInProgress) startNext() }
                 val onChoice = OpenIapUserChoiceBillingListener { startNext() }
+                val onDeveloperChoice = OpenIapDeveloperProvidedBillingListener { startNext() }
                 store.addPurchaseUpdateListener(onUpdate)
                 store.addPurchaseErrorListener(onError)
                 store.addUserChoiceBillingListener(onChoice)
+                store.addDeveloperProvidedBillingListener(onDeveloperChoice)
                 emitOutcome()
                 store.removePurchaseUpdateListener(onUpdate)
                 store.removePurchaseErrorListener(onError)
                 store.removeUserChoiceBillingListener(onChoice)
+                store.removeDeveloperProvidedBillingListener(onDeveloperChoice)
 
                 assertEquals("the next request reaches the module", 2, nativeResults.size)
                 nativeResults.removeFirst().complete(RequestPurchaseResultPurchases(emptyList()))
@@ -165,6 +172,34 @@ class OpenIapStoreConnectionLifecycleTest {
                 next!!.await()
                 assertTrue(store.status.value.loadings.purchasing.isEmpty())
             }
+        } finally {
+            store.clear()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun `a repeated developer billing choice leaves the next request in flight`() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val module = FakeOpenIapProtocol()
+        val store = OpenIapStore(module.protocol)
+        val nativeResults = ArrayDeque<CompletableDeferred<RequestPurchaseResult?>>()
+        module.onRequestPurchase = { CompletableDeferred<RequestPurchaseResult?>().also(nativeResults::add).await() }
+        val choice = DeveloperProvidedBillingDetailsAndroid(externalTransactionToken = "token", products = emptyList())
+        fun choose() = module.developerProvidedBillingListeners.toList().forEach { it.onDeveloperProvidedBilling(choice) }
+
+        try {
+            val first = async { store.requestPurchase(purchaseProps("coins")) }
+            runCurrent()
+            choose()
+            assertTrue(store.status.value.loadings.purchasing.isEmpty())
+            val next = async { store.requestPurchase(purchaseProps("coins")) }
+            runCurrent()
+            choose()
+            assertEquals(setOf("coins"), store.status.value.loadings.purchasing)
+            nativeResults.forEach { it.complete(RequestPurchaseResultPurchases(emptyList())) }
+            first.await()
+            next.await()
         } finally {
             store.clear()
             Dispatchers.resetMain()
@@ -191,6 +226,38 @@ class OpenIapStoreConnectionLifecycleTest {
 
             module.emitError(OpenIapError.PurchaseFailed("The purchase failed"))
             assertEquals("an error naming no product ends it", "coins", store.status.value.lastPurchaseResult?.productId)
+            assertTrue(store.status.value.loadings.purchasing.isEmpty())
+            nativeResult.complete(RequestPurchaseResultPurchases(emptyList()))
+            request.await()
+        } finally {
+            store.clear()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun `a deferred plan change reported under the old product ends its request`() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val module = FakeOpenIapProtocol()
+        val store = OpenIapStore(module.protocol)
+        val nativeResult = CompletableDeferred<RequestPurchaseResult?>()
+        module.onRequestPurchase = { nativeResult.await() }
+        val change = RequestPurchaseProps.fromJson(mapOf(
+            "requestSubscription" to mapOf("google" to mapOf(
+                "skus" to listOf("basic"),
+                "subscriptionProductReplacementParams" to mapOf(
+                    "oldProductId" to "premium",
+                    "replacementMode" to "deferred",
+                ),
+            )),
+            "type" to "subs",
+        ))
+
+        try {
+            val request = async { store.requestPurchase(change) }
+            runCurrent()
+            assertEquals(setOf("basic"), store.status.value.loadings.purchasing)
+            module.emitPurchase(purchase("premium"))
             assertTrue(store.status.value.loadings.purchasing.isEmpty())
             nativeResult.complete(RequestPurchaseResultPurchases(emptyList()))
             request.await()
@@ -436,6 +503,7 @@ internal class FakeOpenIapProtocol {
     val purchaseErrorListeners = linkedSetOf<OpenIapPurchaseErrorListener>()
     val connectionStateListeners = linkedSetOf<OpenIapConnectionStateListener>()
     val userChoiceBillingListeners = linkedSetOf<OpenIapUserChoiceBillingListener>()
+    val developerProvidedBillingListeners = linkedSetOf<OpenIapDeveloperProvidedBillingListener>()
     var availablePurchases: List<Purchase> = emptyList()
     var availablePurchaseRequests = 0
     var connectionResult = true
@@ -513,6 +581,14 @@ internal class FakeOpenIapProtocol {
             }
             "removeUserChoiceBillingListener" -> {
                 userChoiceBillingListeners -= args.single() as OpenIapUserChoiceBillingListener
+                Unit
+            }
+            "addDeveloperProvidedBillingListener" -> {
+                developerProvidedBillingListeners += args.single() as OpenIapDeveloperProvidedBillingListener
+                Unit
+            }
+            "removeDeveloperProvidedBillingListener" -> {
+                developerProvidedBillingListeners -= args.single() as OpenIapDeveloperProvidedBillingListener
                 Unit
             }
             "addConnectionStateListener" -> {

@@ -11,6 +11,7 @@ import type {
   RnIap,
 } from './specs/RnIap.nitro';
 import {ErrorCode} from './types';
+import {RnIapConsole} from './utils/debug';
 import type {
   PricingPhaseAndroid,
   SubResponseCodeAndroid,
@@ -852,15 +853,24 @@ export function createVegaIapModule(service: VegaPurchasingService): RnIap {
   let cachedUserData: VegaUserData | null = null;
   let nextPurchaseUpdateListenerToken = 1;
 
+  // A listener's own error must not fail a purchase the store completed.
+  const notify = (deliver: () => void): void => {
+    try {
+      deliver();
+    } catch (error) {
+      RnIapConsole.error('Vega purchase listener failed:', error);
+    }
+  };
+
   const emitPurchaseUpdated = (purchase: NitroPurchase): void => {
     for (const listener of purchaseUpdateListeners.values()) {
-      listener(purchase);
+      notify(() => listener(purchase));
     }
   };
 
   const emitPurchaseError = (error: NitroPurchaseResult): void => {
     for (const listener of purchaseErrorListeners) {
-      listener(error);
+      notify(() => listener(error));
     }
   };
 
@@ -880,6 +890,17 @@ export function createVegaIapModule(service: VegaPurchasingService): RnIap {
     }
   };
 
+  // Plans can share one base SKU; the receipt's term says which one it is.
+  const getKnownTermSku = (receipt: VegaReceipt): string | undefined => {
+    const termSku = nonBlankString(receipt.termSku);
+    const receiptSku = getReceiptSku(receipt);
+    if (!termSku || !receiptSku) return undefined;
+    return subscriptionBasesBySku.get(termSku) === receiptSku ||
+      subscriptionParentsBySku.get(termSku) === receiptSku
+      ? termSku
+      : undefined;
+  };
+
   const receiptMatchesRequestedSku = (
     receipt: VegaReceipt,
     sku: string,
@@ -887,6 +908,8 @@ export function createVegaIapModule(service: VegaPurchasingService): RnIap {
     const receiptSku = getReceiptSku(receipt);
     if (!receiptSku) return false;
     if (receiptSku === sku || receipt.termSku === sku) return true;
+    // Another term under the same base or parent is another plan.
+    if (nonBlankString(receipt.termSku)) return false;
     if (receiptSku === subscriptionBasesBySku.get(sku)) return true;
     if (receiptSku === subscriptionParentsBySku.get(sku)) return true;
     return receiptSku === `${sku}.base`;
@@ -898,15 +921,21 @@ export function createVegaIapModule(service: VegaPurchasingService): RnIap {
   ): string => {
     if (productIdOverride) return productIdOverride;
 
+    const termSku = getKnownTermSku(receipt);
+    if (termSku) return termSku;
+
     const receiptSku = getReceiptSku(receipt);
     if (!receiptSku) return '';
 
-    for (const [productSku, subscriptionBase] of subscriptionBasesBySku) {
-      if (receiptSku === subscriptionBase) return productSku;
-    }
+    // A term that is not in the catalog cache is some other plan of this base.
+    if (!nonBlankString(receipt.termSku)) {
+      for (const [productSku, subscriptionBase] of subscriptionBasesBySku) {
+        if (receiptSku === subscriptionBase) return productSku;
+      }
 
-    for (const [productSku, subscriptionParent] of subscriptionParentsBySku) {
-      if (receiptSku === subscriptionParent) return productSku;
+      for (const [productSku, subscriptionParent] of subscriptionParentsBySku) {
+        if (receiptSku === subscriptionParent) return productSku;
+      }
     }
 
     if (receiptSku.endsWith('.base')) {
@@ -1577,7 +1606,9 @@ export function createVegaIapModule(service: VegaPurchasingService): RnIap {
       return purchases
         .filter(
           (purchase) =>
-            requestedIds.size === 0 || requestedIds.has(purchase.productId),
+            requestedIds.size === 0 ||
+            requestedIds.has(purchase.productId) ||
+            requestedIds.has(purchase.currentPlanId ?? ''),
         )
         .map((purchase) => ({
           productId: purchase.productId,

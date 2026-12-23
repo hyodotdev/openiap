@@ -38,15 +38,6 @@ if %errorlevel% equ 0 (
     ) else (
         echo ⚠️  No GPG secret keys found. See gpg-key-spec.md for setup instructions
     )
-    
-    :: Create GPG key file if it doesn't exist
-    if not exist "gpg_key_content.gpg" (
-        echo 📝 Creating gpg_key_content.gpg from template...
-        copy "gpg_key_content.gpg.template" "gpg_key_content.gpg" >nul
-        echo ⚠️  Please replace gpg_key_content.gpg with your actual GPG private key
-    ) else (
-        echo ✅ gpg_key_content.gpg already exists
-    )
 ) else (
     echo ⚠️  GPG not found. Install GPG for signing releases (optional for development)
 )
@@ -90,7 +81,7 @@ echo 🎉 Setup complete!
 echo.
 echo Next steps:
 echo 1. Edit local.properties with your Maven Central and GPG credentials (for publishing)
-echo 2. Replace gpg_key_content.gpg with your actual GPG private key (for signing)
+echo 2. Create gpg_key_content.gpg with your actual GPG private key (for signing)
 echo 3. Open the project in VS Code to use the configured launch tasks
 echo 4. Run 'gradlew.bat :example:composeApp:installPlayDebug' to install the Android example
 echo.

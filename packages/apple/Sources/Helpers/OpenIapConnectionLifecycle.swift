@@ -51,6 +51,12 @@ final class OpenIapConnectionLifecycle {
                 return (initTask, connectionGeneration)
             }
 
+            // Another caller connected after this one checked. A new generation
+            // would silence the running transaction listener.
+            guard updateListenerTask == nil else {
+                return nil
+            }
+
             connectionGeneration += 1
             let generation = connectionGeneration
             // Detached: the listeners this task starts outlive the caller and must not

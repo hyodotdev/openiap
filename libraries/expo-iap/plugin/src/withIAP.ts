@@ -926,7 +926,7 @@ const withIap: ConfigPlugin<ExpoIapPluginOptions | void> = (
 
   const horizonAppId = resolveHorizonAppId(options);
   const amazonAppstoreKey = resolveAmazonAppstoreKey(options);
-  if (pinnedStore === 'horizon') {
+  if (legacyPin === 'horizon') {
     WarningAggregator.addWarningAndroid('expo-iap', DEPRECATED_HORIZON_PIN);
   }
   const iosAlternativeBilling = resolveAlternativeBillingIOS(options);

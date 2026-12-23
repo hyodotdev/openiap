@@ -49,9 +49,12 @@ internal object HorizonBillingConverters {
 
     fun HorizonProductDetails.toSubscriptionProduct(): ProductSubscriptionAndroid {
         val offers = subscriptionOfferDetails.orEmpty()
-        val firstPhase = offers.firstOrNull()?.pricingPhases?.pricingPhaseList?.firstOrNull()
-        val displayPrice = firstPhase?.formattedPrice.orEmpty()
-        val currency = firstPhase?.priceCurrencyCode.orEmpty()
+        // The recurring price, as on Play: a trial or intro phase comes first when there is one.
+        val phases = offers.map { it.pricingPhases.pricingPhaseList }
+        val basePhase = phases.firstNotNullOfOrNull { list -> list.find { it.recurrenceMode == 1 } }
+            ?: phases.firstOrNull()?.lastOrNull()
+        val displayPrice = basePhase?.formattedPrice.orEmpty()
+        val currency = basePhase?.priceCurrencyCode.orEmpty()
 
         val standardizedOffers = offers.map { offer ->
             val phases = PricingPhasesAndroid(
@@ -113,7 +116,7 @@ internal object HorizonBillingConverters {
             id = productId,
             nameAndroid = name,
             platform = IapPlatform.Android,
-            price = firstPhase?.priceAmountMicros?.toDouble()?.div(1_000_000.0),
+            price = basePhase?.priceAmountMicros?.toDouble()?.div(1_000_000.0),
             productStatusAndroid = ProductStatusAndroid.Ok,
             subscriptionOffers = standardizedOffers,
             title = title,

@@ -132,8 +132,11 @@ fun ProductCard(
                     }
                 }
 
+                // Play sells the first offer, and displayPrice names the first plan that renews.
+                val soldPlan = product.subscriptionOffers?.firstOrNull()
+                    ?.pricingPhasesAndroid?.pricingPhaseList?.lastOrNull()
                 Text(
-                    product.displayPrice,
+                    soldPlan?.formattedPrice ?: product.displayPrice,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = if (hasDiscount) AppColors.success else AppColors.primary

@@ -125,6 +125,41 @@ final class VerifyPurchaseTests: XCTestCase {
     }
 
     @MainActor
+    func testRestoreKeepsAnExpiredSubscriptionOnlyDuringBillingGrace() async throws {
+        let now = Date().timeIntervalSince1970 * 1000
+        let hour: Double = 3_600_000
+        let module = FakeOpenIapModule(
+            validateResult: .verifyPurchaseResultIos(makeVerifyPurchaseResult()),
+            availablePurchasesResult: [
+                makePurchase(id: "grace", productId: "a", expirationDate: now - hour, gracePeriodEnd: now + hour),
+                makePurchase(id: "grace-over", productId: "b", expirationDate: now - 2 * hour, gracePeriodEnd: now - hour),
+                makePurchase(id: "expired", productId: "c", expirationDate: now - hour),
+                makePurchase(id: "active", productId: "d", expirationDate: now + hour)
+            ].map { .purchaseIos($0) }
+        )
+        let store = OpenIapStore(module: module)
+
+        try await store.restorePurchases()
+
+        XCTAssertEqual(Set(store.iosAvailablePurchases.map(\.id)), ["grace", "active"])
+    }
+
+    @MainActor
+    func testRestoreListsAReplayedOneTimePurchaseOnce() async throws {
+        let module = FakeOpenIapModule(
+            validateResult: .verifyPurchaseResultIos(makeVerifyPurchaseResult()),
+            availablePurchasesResult: ["coins-1", "coins-2", "coins-1"].map { id in
+                .purchaseIos(makePurchase(id: id, productId: "coins", expirationDate: nil))
+            }
+        )
+        let store = OpenIapStore(module: module)
+
+        try await store.restorePurchases()
+
+        XCTAssertEqual(store.iosAvailablePurchases.map(\.id).sorted(), ["coins-1", "coins-2"])
+    }
+
+    @MainActor
     func testConveniencePurchaseUsesCanonicalAppleField() async throws {
         let module = FakeOpenIapModule(
             validateResult: .verifyPurchaseResultIos(makeVerifyPurchaseResult())
@@ -347,13 +382,23 @@ final class VerifyPurchaseTests: XCTestCase {
         )
     }
 
-    private func makePurchase(id: String, isAutoRenewing: Bool = false) -> PurchaseIOS {
+    private func makePurchase(
+        id: String,
+        isAutoRenewing: Bool = false,
+        productId: String = "premium",
+        expirationDate: Double? = nil,
+        gracePeriodEnd: Double? = nil
+    ) -> PurchaseIOS {
         PurchaseIOS(
+            expirationDateIOS: expirationDate,
             id: id,
             isAutoRenewing: isAutoRenewing,
-            productId: "premium",
+            productId: productId,
             purchaseState: .purchased,
             quantity: 1,
+            renewalInfoIOS: gracePeriodEnd.map {
+                RenewalInfoIOS(gracePeriodExpirationDate: $0, willAutoRenew: true)
+            },
             store: .apple,
             storeId: "apple",
             transactionDate: 1,

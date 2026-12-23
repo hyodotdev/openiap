@@ -141,6 +141,7 @@ function MauiSetup() {
           {`<ProjectReference Include="path/to/openiap/libraries/maui-iap/src/OpenIap.Maui/OpenIap.Maui.csproj" />
 
 <PropertyGroup>
+  <OpenIapCoreAarDirectory>path/to/openiap/packages/google/core/build/outputs/aar/</OpenIapCoreAarDirectory>
   <OpenIapGoogleAarDirectory>path/to/openiap/packages/google/openiap/build/outputs/aar/</OpenIapGoogleAarDirectory>
 </PropertyGroup>
 <Import Project="path/to/openiap/libraries/maui-iap/src/OpenIap.Maui/buildTransitive/OpenIap.Maui.targets" />
@@ -552,7 +553,7 @@ if (!ended) Console.WriteLine("Store teardown did not complete");`}
         </p>
         <CodeBlock language="bash">
           {`# From the OpenIAP repo root:
-(cd packages/google && ./gradlew :openiap:assemblePlayRelease :openiap:assembleHorizonRelease :openiap:assembleAmazonRelease)
+(cd packages/google && ./gradlew :openiap-core:assembleRelease :openiap:assemblePlayRelease :openiap:assembleHorizonRelease :openiap:assembleAmazonRelease)
 (cd libraries/maui-iap/android && ../../../packages/google/gradlew :openiap:assembleRelease)`}
         </CodeBlock>
         <p>

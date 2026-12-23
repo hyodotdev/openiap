@@ -95,21 +95,24 @@ This example provides two focused implementations, each demonstrating best pract
 const result = await requestPurchase(...) as ProductPurchaseIos;
 
 // ✅ NEW WAY - Automatic type inference
-const result = await requestPurchase({
-  request: { sku: 'product.id' },
-  type: 'in-app'
+await requestPurchase({
+  request: {
+    apple: { sku: 'product.id' },
+    google: { skus: ['product.id'] },
+  },
+  type: 'in-app',
 });
-// TypeScript automatically knows the correct return type!
+// The purchase arrives, already typed, in purchaseUpdatedListener.
 ```
 
 ### 🔄 **Universal Cross-Platform API**
 
 ```typescript
-// Works on both iOS and Android without platform checks
-const result = await requestPurchase({
+// One call for both stores; each reads only its own entry
+await requestPurchase({
   request: {
-    sku: 'product.id', // Universal property
-    quantity: 1, // iOS-specific (ignored on Android)
+    apple: { sku: 'product.id', quantity: 1 },
+    google: { skus: ['product.id'] },
   },
   type: 'in-app',
 });
@@ -118,18 +121,10 @@ const result = await requestPurchase({
 ### 🛡️ **Type-Safe Error Handling**
 
 ```typescript
-// Enhanced API with automatic type guards
-if (isAndroidPurchaseArray(result)) {
-  // TypeScript knows this is ProductPurchaseAndroid[]
-  const purchase = result[0];
-  console.log(
-    'Android token available:',
-    Boolean(purchase.purchaseTokenAndroid),
-  );
-} else if (isIosPurchase(result)) {
-  // TypeScript knows this is ProductPurchaseIos
-  console.log('iOS Transaction ID:', result.transactionId);
-}
+const subscription = purchaseErrorListener((error) => {
+  if (error.code === ErrorCode.UserCancelled) return;
+  console.log('Purchase failed:', error.code, error.message);
+});
 ```
 
 ## 💎 TypeScript-First Development

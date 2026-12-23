@@ -23,6 +23,40 @@ const CHANGE_GROUPS = [
 
 const RELEASES: ReleaseEntry[] = [
   {
+    id: "week-2026-12-21",
+    weekStart: "2026-12-21",
+    date: "2026-12-22",
+    tagline:
+      "A refund for an earlier period no longer ends a renewed subscription, a product sync keeps unsent edits, and dashboard list and form fixes.",
+    items: [
+      {
+        kind: "fix",
+        topic: "Entitlements",
+        text: "An Apple refund for a period the subscription has already renewed past keeps the current period active. A refund that Apple later reverses for such a period leaves the current one unchanged too, including during a grace period or billing retry. The subscription.refunded and subscription.recovered webhooks still arrive; they carry no subscription snapshot in that case, because they are not about the current period. Choosing another plan during billing retry no longer restores access.",
+      },
+      {
+        kind: "fix",
+        topic: "Products",
+        text: "A sync that pulls from the store no longer overwrites a dashboard edit that has not been pushed yet, while the subscription group, billing period and offers still follow the store. Editing a subscription keeps its stored billing period, and a price that is not a dollar amount is refused instead of being dropped. Apple prices use the exact price point when there is one, a product that needs a manual App Review step picks up its approval on the next pull, and a product already in a store keeps its type, except that a Play one-time product can still be marked consumable or not.",
+      },
+      {
+        kind: "fix",
+        topic: "Dashboard",
+        text: "The purchases list applies its store, state and validity filters together and sorts only by the columns the current filters support. The subscriptions list stays on screen while a filter loads, and clearing a stored App Store Connect Key ID is refused instead of appearing to save. Settings keep what you are typing when an unrelated part of the project changes, errors show their own message instead of a wrapped one, and a project or organization name without Latin letters gets a working address.",
+      },
+      {
+        kind: "fix",
+        topic: "MCP server",
+        text: "iapkit_inspect_state warns when the server's own address is a loopback URL, which a store cannot reach with webhooks. iapkit_revenue_analytics works for larger catalogs: a response can now be 16 MiB instead of 1 MiB.",
+      },
+      {
+        kind: "fix",
+        topic: "CLI",
+        text: "Marking a product Removed with products create or products update now needs --yes, including from CLI versions already installed, because the next push deletes it from the store.",
+      },
+    ],
+  },
+  {
     id: "week-2026-12-14",
     weekStart: "2026-12-14",
     date: "2026-12-15",

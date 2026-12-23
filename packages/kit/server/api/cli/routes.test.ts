@@ -496,6 +496,17 @@ describe("CLI HTTP contract", () => {
     },
   );
 
+  it("requires confirmation to mark a product Removed", async () => {
+    const response = await post("/run", {
+      command: "products update",
+      args: { projectId: "p", state: "Removed" },
+    });
+    expect(await response.json()).toMatchObject({
+      error: { code: "CONFIRMATION_REQUIRED" },
+    });
+    expect(transport.mutation).not.toHaveBeenCalled();
+  });
+
   it("requires confirmation for key deactivation while allowing metadata updates", async () => {
     const denied = await post("/run", {
       command: "keys update",

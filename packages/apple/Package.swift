@@ -22,7 +22,8 @@ let package = Package(
             dependencies: [],
             path: "Sources",
             resources: [
-                .copy("openiap-versions.json")
+                .copy("openiap-versions.json"),
+                .copy("PrivacyInfo.xcprivacy")
             ]),
         .testTarget(
             name: "OpenIapTests",

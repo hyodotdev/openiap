@@ -33,7 +33,7 @@ fi
 # Per-process log file via mktemp so parallel CI matrix jobs don't
 # interleave their writes into a shared `/tmp/openiap-kit-smoke.log`
 # and cross-contaminate each other's failure output.
-LOG_FILE="$(mktemp /tmp/openiap-kit-smoke.XXXXXX.log)"
+LOG_FILE="$(mktemp /tmp/openiap-kit-smoke.XXXXXX)"
 
 # Run the binary in the background with placeholder env.
 CONVEX_URL="https://placeholder-build-1.convex.cloud" \

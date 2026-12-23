@@ -22,6 +22,7 @@ import {
   catalogPrompt,
   readCatalog,
   renderCatalogApply,
+  printable,
   renderCatalogErrors,
   renderCatalogStatus,
 } from "./catalog.mjs";
@@ -279,6 +280,8 @@ function openBrowser(url) {
   child.unref();
 }
 
+const DEVICE_CODE_LIFETIME_MS = 10 * 60_000;
+
 async function login(client, origin, args, options) {
   const device = await client.request("/auth/device", {
     name: args.name ?? hostname(),
@@ -289,10 +292,17 @@ async function login(client, origin, args, options) {
   );
   if (!options.noBrowser) openBrowser(device.verificationUrl);
   let interval = device.interval * 1000;
-  while (Date.now() < device.expiresAt) {
-    const remaining = device.expiresAt - Date.now();
+  // `expiresAt` is server time. A lifetime the server never issues means this
+  // clock is off, so poll until the server itself reports the code expired.
+  const lifetime = device.expiresAt - Date.now();
+  const expiresAt =
+    lifetime > 0 && lifetime <= DEVICE_CODE_LIFETIME_MS
+      ? device.expiresAt
+      : Date.now() + DEVICE_CODE_LIFETIME_MS;
+  while (Date.now() < expiresAt) {
+    const remaining = expiresAt - Date.now();
     await delay(Math.min(interval, remaining));
-    if (interval >= remaining || Date.now() >= device.expiresAt) break;
+    if (interval >= remaining || Date.now() >= expiresAt) break;
     try {
       const tokens = await client.request("/auth/token", {
         deviceCode: device.deviceCode,
@@ -604,7 +614,7 @@ export async function runKit(argv) {
     if (json) process.stdout.write(`${JSON.stringify(result)}\n`);
     else {
       if (error.summary) process.stdout.write(error.summary);
-      process.stderr.write(`${code}: ${message}\n`);
+      process.stderr.write(printable(`${code}: ${message}\n`));
       if (Array.isArray(error.details?.errors) && !error.summary)
         process.stderr.write(`${renderCatalogErrors(error.details.errors)}\n`);
     }

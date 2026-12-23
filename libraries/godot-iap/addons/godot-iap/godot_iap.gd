@@ -2365,7 +2365,7 @@ func get_billing_choice_info_android(params) -> Variant:
 		var params_json = JSON.stringify(params.to_dict())
 		var result_json = _native_plugin.call("getBillingChoiceInfoAndroid", params_json)
 		var result = JSON.parse_string(result_json)
-		if result is Dictionary:
+		if result is Dictionary and not _report_billing_program_error("getBillingChoiceInfoAndroid", result):
 			return Types.BillingChoiceInfoAndroid.from_dict(result)
 	return Types.BillingChoiceInfoAndroid.new()
 
@@ -2379,7 +2379,7 @@ func launch_external_link_android(params) -> bool:
 		var params_json = JSON.stringify(params.to_dict())
 		var result_json = _native_plugin.call("launchExternalLinkAndroid", params_json)
 		var result = JSON.parse_string(result_json)
-		if result is Dictionary:
+		if result is Dictionary and not _report_billing_program_error("launchExternalLinkAndroid", result):
 			return bool(result.get("launched", result.get("success", false)))
 	return false
 
@@ -2458,7 +2458,7 @@ func show_in_app_messages_android(params = null) -> Variant:
 		var params_dict = params.to_dict() if params != null and params is Object and params.has_method("to_dict") else {}
 		var result_json = _native_plugin.call("showInAppMessagesAndroid", JSON.stringify(params_dict))
 		var result = JSON.parse_string(result_json)
-		if result is Dictionary:
+		if result is Dictionary and not _report_billing_program_error("showInAppMessagesAndroid", result):
 			return Types.InAppMessageResultAndroid.from_dict(result)
 	var default_result = Types.InAppMessageResultAndroid.new()
 	default_result.response_code = Types.InAppMessageResponseCodeAndroid.NO_ACTION_NEEDED

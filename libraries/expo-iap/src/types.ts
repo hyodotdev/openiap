@@ -1419,7 +1419,7 @@ export interface PurchaseIOS extends PurchaseCommon {
   offerIOS?: (PurchaseOfferIOS | null);
   originalTransactionDateIOS?: (number | null);
   originalTransactionIdentifierIOS?: (string | null);
-  /** StoreKit ownership raw value. Xcode 27 adds the back-deployed assigned value. */
+  /** purchased, family_shared, or the back-deployed assigned value Xcode 27 adds. */
   ownershipTypeIOS?: (string | null);
   /**
    * Original transaction identifier replaced when moving between a standalone
@@ -1451,6 +1451,7 @@ export interface PurchaseIOS extends PurchaseCommon {
   /** Unix timestamp in milliseconds since January 1, 1970 UTC. */
   transactionDate: number;
   transactionId: string;
+  /** PURCHASE, RENEWAL or UPGRADE; for a revoked transaction, the revocation reason. */
   transactionReasonIOS?: (string | null);
   webOrderLineItemIdIOS?: (string | null);
 }

@@ -20,17 +20,20 @@ import * as Clipboard from 'expo-clipboard';
 import {useActionSheet} from '@expo/react-native-action-sheet';
 import {
   requestPurchase,
+  getAvailablePurchases,
   useIAP,
   showManageSubscriptionsIOS,
   deepLinkToSubscriptions,
   type ActiveSubscription,
   type ProductSubscription,
+  type SubscriptionOffer,
   type Purchase,
   ErrorCode,
   type ExpoPurchaseError as PurchaseError,
 } from 'expo-iap';
 import Loading from '../src/components/Loading';
 import {SUBSCRIPTION_PRODUCT_IDS} from '../src/utils/constants';
+import {billingPeriod} from '../src/utils/subscriptionDisplay';
 import PurchaseDetails from '../src/components/PurchaseDetails';
 import PurchaseSummaryRow from '../src/components/PurchaseSummaryRow';
 import {
@@ -57,6 +60,11 @@ const TIER_MAP: Record<string, number> = {
   'dev.hyo.martie.premium_year': 2, // Yearly tier (higher)
 };
 
+// The request below replaces a Google Play plan at once, up or down. Amazon
+// can hold a term change until the next renewal.
+const ANDROID_PLAN_CHANGE_NOTE =
+  '✅ Google Play: takes effect immediately; the new price applies from the next renewal, or now for a prepaid plan\n⏰ Other stores: may wait until the next renewal';
+
 const getSubscriptionTier = (productId: string): number => {
   return TIER_MAP[productId] ?? 0;
 };
@@ -75,6 +83,24 @@ function subscriptionProductId(purchase: Purchase): string | undefined {
     : undefined;
 }
 
+// Without the current plan's token, Play sells a second subscription, so this
+// asks the store instead of trusting a list that may not have loaded. The
+// target itself is no replacement: Play reports it as already owned.
+async function currentPlayPlan(
+  targetProductId: string,
+): Promise<Purchase | undefined> {
+  if (Platform.OS !== 'android') return undefined;
+  const purchases = await getAvailablePurchases();
+  return purchases.find(
+    (purchase) =>
+      purchase.store === 'google' &&
+      purchase.purchaseState === 'purchased' &&
+      Boolean(purchase.purchaseToken) &&
+      purchase.productId !== targetProductId &&
+      Boolean(subscriptionProductId(purchase)),
+  );
+}
+
 function stringifyForDisplay(value: unknown): string {
   return (
     JSON.stringify(
@@ -88,6 +114,13 @@ function stringifyForDisplay(value: unknown): string {
           : item,
       2,
     ) ?? ''
+  );
+}
+
+function isPrepaidOffer(offer?: SubscriptionOffer): boolean {
+  const phases = offer?.pricingPhasesAndroid?.pricingPhaseList ?? [];
+  return (
+    phases.length > 0 && phases.every((phase) => phase.recurrenceMode === 3)
   );
 }
 
@@ -353,7 +386,11 @@ function SubscriptionFlow({
           'Upgrade Subscription',
           `Upgrade from ${currentProduct?.title || 'current plan'} to ${
             targetProduct?.title || 'new plan'
-          }?\n\n✅ Takes effect immediately\n💰 Pro-rated refund applied`,
+          }?\n\n${
+            Platform.OS === 'android'
+              ? ANDROID_PLAN_CHANGE_NOTE
+              : '✅ Takes effect immediately\n💰 Pro-rated refund applied'
+          }`,
           [
             {text: 'Cancel', style: 'cancel'},
             {text: 'Upgrade Now', onPress: () => onSubscribe(itemId)},
@@ -373,7 +410,11 @@ function SubscriptionFlow({
           'Downgrade Subscription',
           `Downgrade from ${currentProduct?.title || 'current plan'} to ${
             targetProduct?.title || 'new plan'
-          }?\n\n⏰ Takes effect at next renewal date\n📅 Current subscription continues until then`,
+          }?\n\n${
+            Platform.OS === 'android'
+              ? ANDROID_PLAN_CHANGE_NOTE
+              : '⏰ Takes effect at next renewal date\n📅 Current subscription continues until then'
+          }`,
           [
             {text: 'Cancel', style: 'cancel'},
             {text: 'Downgrade', onPress: () => onSubscribe(itemId)},
@@ -468,33 +509,6 @@ function SubscriptionFlow({
     onRefreshStatus();
   }, [onRefreshStatus]);
 
-  const getSubscriptionDisplayPrice = (
-    subscription: ProductSubscription,
-  ): string => {
-    if (subscription.platform === 'ios') return subscription.displayPrice;
-    if (
-      'subscriptionOffers' in subscription &&
-      subscription.subscriptionOffers
-    ) {
-      // Cross-platform subscription pricing structure
-      const offers = subscription.subscriptionOffers;
-      if (offers.length > 0) {
-        // Use displayPrice from offer or fallback to pricingPhasesAndroid
-        if (offers[0].displayPrice) {
-          return offers[0].displayPrice;
-        }
-        const pricingPhases = offers[0].pricingPhasesAndroid;
-        if (pricingPhases && pricingPhases.pricingPhaseList.length > 0) {
-          return pricingPhases.pricingPhaseList[0].formattedPrice;
-        }
-      }
-      return subscription.displayPrice;
-    } else {
-      // Fallback to subscription displayPrice
-      return subscription.displayPrice;
-    }
-  };
-
   const handleManageSubscriptions = useCallback(() => {
     onManageSubscriptions();
   }, [onManageSubscriptions]);
@@ -539,14 +553,17 @@ function SubscriptionFlow({
     ) {
       const offers = subscription.subscriptionOffers;
       if (offers.length > 0) {
-        // Use period from offer if available
-        if (offers[0].period) {
-          return `${offers[0].period.value} ${offers[0].period.unit}`;
-        }
-        // Fallback to pricingPhasesAndroid
-        const pricingPhases = offers[0].pricingPhasesAndroid;
-        if (pricingPhases && pricingPhases.pricingPhaseList.length > 0) {
-          return pricingPhases.pricingPhaseList[0].billingPeriod || 'Unknown';
+        // displayPrice names the first plan that renews; its last phase is the plan itself.
+        const offer =
+          offers.find((item) =>
+            item.pricingPhasesAndroid?.pricingPhaseList.some(
+              (phase) => phase.recurrenceMode === 1,
+            ),
+          ) ?? offers[0];
+        const plan = offer.pricingPhasesAndroid?.pricingPhaseList.at(-1);
+        if (plan) return billingPeriod(plan.billingPeriod);
+        if (offer.period) {
+          return `${offer.period.value} ${offer.period.unit}`;
         }
       }
       return 'Unknown';
@@ -1193,7 +1210,7 @@ function SubscriptionFlow({
                   </Text>
                   <View style={styles.subscriptionDetails}>
                     <Text style={styles.subscriptionPrice}>
-                      {getSubscriptionDisplayPrice(subscription)}
+                      {subscription.displayPrice}
                     </Text>
                     <Text style={styles.subscriptionPeriod}>
                       per {getSubscriptionPeriod(subscription)}
@@ -1640,31 +1657,47 @@ function SubscriptionFlowContainer() {
       const purchaseWithOffer = (offerToken?: string | null): void => {
         beginPurchase(itemId);
         const request = startStore(itemId);
-        requestPurchase({
-          request: {
-            // Apple subscription request
-            apple: {
-              sku: itemId,
-            },
-            // Google subscription request (requires subscriptionOffers)
-            google: {
-              skus: [itemId],
-              subscriptionOffers: offerToken
-                ? [{sku: itemId, offerToken}]
-                : undefined,
-            },
-          },
-          type: 'subs',
-        }).catch((error: PurchaseError) => reportStoreError(error, request));
+        currentPlayPlan(itemId)
+          .then((playPlan) =>
+            requestPurchase({
+              request: {
+                // Apple subscription request
+                apple: {
+                  sku: itemId,
+                },
+                // Google subscription request (requires subscriptionOffers)
+                google: {
+                  skus: [itemId],
+                  subscriptionOffers: offerToken
+                    ? [{sku: itemId, offerToken}]
+                    : undefined,
+                  ...(playPlan && {
+                    purchaseToken: playPlan.purchaseToken,
+                    subscriptionProductReplacementParams: {
+                      oldProductId: playPlan.productId,
+                      // Play only allows a full-price change into a prepaid plan.
+                      replacementMode: isPrepaidOffer(
+                        androidOffers.find(
+                          (offer) => offer.offerTokenAndroid === offerToken,
+                        ),
+                      )
+                        ? 'charge-full-price'
+                        : 'without-proration',
+                    },
+                  }),
+                },
+              },
+              type: 'subs',
+            }),
+          )
+          .catch((error: PurchaseError) => reportStoreError(error, request));
       };
 
       if (androidOffers.length > 1) {
         const options = androidOffers.map((offer) => {
           const phases = offer.pricingPhasesAndroid?.pricingPhaseList ?? [];
           const recurring = phases.some((phase) => phase.recurrenceMode === 1);
-          const prepaid =
-            phases.length > 0 &&
-            phases.every((phase) => phase.recurrenceMode === 3);
+          const prepaid = isPrepaidOffer(offer);
           const planType = offer.installmentPlanDetailsAndroid
             ? 'Installments'
             : recurring

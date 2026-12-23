@@ -49,7 +49,7 @@ other `Host` headers are rejected. `PORT` / `IAPKIT_MCP_PORT` override the HTTP
 port and `IAPKIT_MCP_ALLOWED_ORIGINS` overrides the CORS allow-list.
 `IAPKIT_BASE_URL` selects the IAPKit API endpoint, while
 `IAPKIT_PUBLIC_BASE_URL` keeps generated webhook URLs public when API calls use
-a loopback address. The hosted endpoint, and a local HTTP server bound off
+a loopback address; without it, those URLs use `IAPKIT_BASE_URL`. The hosted endpoint, and a local HTTP server bound off
 loopback, always call `IAPKIT_BASE_URL` and ignore a tool's `baseUrl`
 argument. A local server sends the session bearer and the `IAPKIT_API_KEY`
 fallback only to `IAPKIT_BASE_URL`; a tool's `baseUrl` needs its own `apiKey`.

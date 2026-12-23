@@ -898,4 +898,123 @@ describe("upsertFromStore localization preservation", () => {
       { locale: "ja-JP", title: "プレミアム" },
     ]);
   });
+
+  it("keeps an unpushed dashboard edit for the push half", async () => {
+    const store = db();
+    Object.assign(store.tables.products[0], {
+      state: "Draft",
+      title: "Edited",
+      priceAmountMicros: 12_990_000,
+      billingPeriod: "P1M",
+      subscriptionGroupId: "group_old",
+      subscriptionGroupName: "Old group",
+      offers: [{ id: "trial", paymentMode: "FreeTrial" }],
+      syncedAt: 1,
+      updatedAt: 2,
+    });
+    const storeState = {
+      title: "Old",
+      priceAmountMicros: 9_990_000,
+      storeStatus: "APPROVED",
+      billingPeriod: "P1Y",
+      subscriptionGroupId: "group_new",
+      subscriptionGroupName: "New group",
+    };
+    await upsertFromStore._handler({ db: store }, pull(storeState));
+
+    expect(store.tables.products[0]).toMatchObject({
+      state: "Draft",
+      title: "Edited",
+      priceAmountMicros: 12_990_000,
+      storeStatus: "APPROVED",
+      // No push sends these, so the store's values stand.
+      billingPeriod: "P1Y",
+      subscriptionGroupId: "group_new",
+      subscriptionGroupName: "New group",
+      updatedAt: 2,
+    });
+    expect(store.tables.products[0].offers).toBeUndefined();
+  });
+
+  it("takes the store's kind over a draft that could never be pushed", async () => {
+    const store = db();
+    Object.assign(store.tables.products[0], {
+      state: "Draft",
+      type: "Consumable",
+      title: "Edited",
+      syncedAt: 1,
+      updatedAt: 2,
+    });
+    await upsertFromStore._handler(
+      { db: store },
+      pull({ type: "Subscription", title: "Premium" }),
+    );
+
+    expect(store.tables.products[0]).toMatchObject({
+      type: "Subscription",
+      title: "Premium",
+      state: "Active",
+    });
+  });
+
+  it.each([
+    ["IOS", "NonConsumable", "Old"],
+    ["Android", "Consumable", "Edited"],
+  ] as const)(
+    "on %s a one-time draft of the other kind ends as %s",
+    async (platform, type, title) => {
+      const store = db();
+      Object.assign(store.tables.products[0], {
+        platform,
+        state: "Draft",
+        type: "Consumable",
+        title: "Edited",
+        syncedAt: 1,
+        updatedAt: 2,
+      });
+      await upsertFromStore._handler(
+        { db: store },
+        pull({ platform, type: "NonConsumable", title: "Old" }),
+      );
+
+      expect(store.tables.products[0]).toMatchObject({ type, title });
+    },
+  );
+
+  it("takes the store's approval of an edit that waited for manual review", async () => {
+    const store = db();
+    const row = store.tables.products[0];
+    Object.assign(row, { state: "Draft", syncedAt: 1, updatedAt: 2 });
+    await markPushed._handler(
+      { db: store },
+      {
+        projectId: "project_a" as never,
+        productId: "premium",
+        platform: "IOS",
+        storeRef: "store_ref",
+        pushedUpdatedAt: 2,
+        needsManualReview: true,
+      },
+    );
+    expect(row.state).toBe("Draft");
+
+    await upsertFromStore._handler({ db: store }, pull({}));
+
+    expect(store.tables.products[0].state).toBe("Active");
+  });
+
+  it("still updates a Draft that a pull wrote", async () => {
+    const store = db();
+    Object.assign(store.tables.products[0], {
+      state: "Draft",
+      syncedAt: 2,
+      updatedAt: 2,
+    });
+    await upsertFromStore._handler({ db: store }, pull({ title: "Approved" }));
+
+    expect(store.tables.products[0]).toMatchObject({
+      state: "Active",
+      title: "Approved",
+    });
+  });
 });

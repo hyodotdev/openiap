@@ -19,6 +19,8 @@ public partial class AlternativeBillingPage : ContentPage
     private bool _isProcessing;
     private bool _isReconnecting;
     private IDisposable? _errorSub;
+    private IDisposable? _userChoiceSub;
+    private IDisposable? _developerBillingSub;
 
     public AlternativeBillingPage()
     {
@@ -31,6 +33,10 @@ public partial class AlternativeBillingPage : ContentPage
         base.OnAppearing();
         IapLifecycle.Flow.OutcomePublished += OnOutcome;
         _errorSub ??= OpenIapClient.Instance.PurchaseError.ObserveOnCurrentContext().Subscribe(OnPurchaseError);
+        _userChoiceSub ??= OpenIapClient.Instance.UserChoiceBillingAndroid.ObserveOnCurrentContext()
+            .Subscribe(details => OnDeveloperBillingChosen(details.Products));
+        _developerBillingSub ??= OpenIapClient.Instance.DeveloperProvidedBillingAndroid.ObserveOnCurrentContext()
+            .Subscribe(details => OnDeveloperBillingChosen(details.Products.Select(product => product.Id)));
         await ConnectAndFetchAsync();
     }
 
@@ -40,6 +46,10 @@ public partial class AlternativeBillingPage : ContentPage
         IapLifecycle.Flow.OutcomePublished -= OnOutcome;
         _errorSub?.Dispose();
         _errorSub = null;
+        _userChoiceSub?.Dispose();
+        _userChoiceSub = null;
+        _developerBillingSub?.Dispose();
+        _developerBillingSub = null;
 #if ANDROID
         _ = RestoreStandardBillingAsync();
 #endif
@@ -288,9 +298,10 @@ public partial class AlternativeBillingPage : ContentPage
 #if IOS || MACCATALYST
         await HandleIOSAlternativeBillingPurchaseAsync(product);
 #elif ANDROID
-        if (_androidBillingFlow == AndroidBillingFlow.UserChoiceBilling)
+        if (_androidBillingFlow == AndroidBillingFlow.UserChoiceBilling
+            || _billingProgram == BillingProgramAndroid.ExternalPayments)
         {
-            await HandleAndroidUserChoiceBillingAsync(product);
+            await HandleAndroidBillingChoiceAsync(product);
         }
         else
         {
@@ -364,8 +375,12 @@ public partial class AlternativeBillingPage : ContentPage
                 return;
             }
 
+            // Google wants a fresh token before every redirect.
+            ShowResult("Creating reporting token...");
+            var details = await OpenIapClient.Mutation.CreateBillingProgramReportingDetailsAndroidAsync(_billingProgram);
+
             ShowResult("Launching external link...");
-            await OpenIapClient.Mutation.LaunchExternalLinkAndroidAsync(new LaunchExternalLinkParamsAndroid
+            var launched = await OpenIapClient.Mutation.LaunchExternalLinkAndroidAsync(new LaunchExternalLinkParamsAndroid
             {
                 BillingProgram = _billingProgram,
                 LaunchMode = ExternalLinkLaunchModeAndroid.LaunchInExternalBrowserOrApp,
@@ -373,8 +388,12 @@ public partial class AlternativeBillingPage : ContentPage
                 LinkUri = $"https://openiap.dev/purchase/{product.Id}",
             });
 
-            ShowResult("Getting reporting token...");
-            var details = await OpenIapClient.Mutation.CreateBillingProgramReportingDetailsAndroidAsync(_billingProgram);
+            if (!launched)
+            {
+                ShowResult("❌ Failed to launch external link");
+                return;
+            }
+
             var tokenStatus = string.IsNullOrEmpty(details.ExternalTransactionToken)
                 ? "missing"
                 : "present";
@@ -392,7 +411,8 @@ public partial class AlternativeBillingPage : ContentPage
         }
     }
 
-    private async Task HandleAndroidUserChoiceBillingAsync(Product product)
+    // User Choice Billing and External Payments: Google Play shows the choice during a normal purchase.
+    private async Task HandleAndroidBillingChoiceAsync(Product product)
     {
         SetProcessing(true);
         ShowResult("Showing user choice dialog...");
@@ -403,11 +423,21 @@ public partial class AlternativeBillingPage : ContentPage
             {
                 RequestPurchase = new RequestPurchasePropsByPlatforms
                 {
-                    Google = new RequestPurchaseAndroidProps { Skus = new[] { product.Id } },
+                    Google = new RequestPurchaseAndroidProps
+                    {
+                        Skus = new[] { product.Id },
+                        DeveloperBillingOption = _billingProgram == BillingProgramAndroid.ExternalPayments
+                            ? new DeveloperBillingOptionParamsAndroid
+                            {
+                                BillingProgram = _billingProgram,
+                                LaunchMode = DeveloperBillingLaunchModeAndroid.LaunchInExternalBrowserOrApp,
+                                LinkUri = $"https://openiap.dev/purchase/{product.Id}",
+                            }
+                            : null,
+                    },
                 },
                 Type = ProductQueryType.InApp,
             });
-            ShowResult($"🔄 User choice dialog shown\n\nProduct: {product.Id}\n\nIf user selects:\n- Google Play: PurchaseUpdated callback\n- Alternative: Manual flow required");
         }
         catch (Exception ex)
         {
@@ -419,6 +449,12 @@ public partial class AlternativeBillingPage : ContentPage
             }
             SetProcessing(false);
         }
+    }
+
+    private void OnDeveloperBillingChosen(IEnumerable<string> productIds)
+    {
+        SetProcessing(false);
+        ShowResult($"✅ User selected your billing\n\nProducts: {string.Join(", ", productIds)}\n\n⚠️ Process the payment, then report the external transaction token within 24 hours");
     }
 
     private void OnOutcome(object? sender, PurchaseFlowOutcome outcome)
@@ -492,7 +528,9 @@ public partial class AlternativeBillingPage : ContentPage
         BillingProgramSection.IsVisible = currentFlow == AndroidBillingFlow.BillingPrograms;
         CurrentProgramLabel.Text = $"Current program: {_billingProgram.ToJson().ToUpperInvariant().Replace("-", "_", StringComparison.Ordinal)}";
         InfoLabel.Text = currentFlow == AndroidBillingFlow.UserChoiceBilling
-            ? "• User Choice Billing Mode\n• Users choose between:\n  - Google Play\n  - Your payment system\n• Google shows selection dialog\n• If Google Play: PurchaseUpdated\n• If alternative: Manual flow"
+            ? "• User Choice Billing Mode\n• Users choose between:\n  - Google Play\n  - Your payment system\n• Google shows selection dialog\n• If Google Play: PurchaseUpdated\n• If alternative: UserChoiceBillingAndroid"
+            : _billingProgram == BillingProgramAndroid.ExternalPayments
+            ? "• External Payments Mode (8.3.0+, Japan only)\n• Google Play shows the payment choice\n• If Google Play: PurchaseUpdated\n• If your payment: DeveloperProvidedBillingAndroid\n• Must report to Google within 24h"
             : "• External Offer / Billing Programs Mode\n• Uses Billing Programs API (8.2.0+)\n• External link flow for purchases\n• No PurchaseUpdated callback\n• Must report to Google within 24h";
         WarningLabel.Text = "⚠️ Requires approval from Google\n⚠️ Must report tokens within 24 hours\n⚠️ Backend integration required";
 #else

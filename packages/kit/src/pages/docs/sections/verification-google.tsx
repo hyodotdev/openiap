@@ -59,6 +59,9 @@ export default function VerificationGooglePage() {
             <li>
               <em>Manage orders and subscriptions</em>
             </li>
+            <li>
+              <em>Manage store presence</em>, only if you use product sync
+            </li>
           </ul>
         </li>
         <li>
@@ -84,7 +87,7 @@ export default function VerificationGooglePage() {
       <DocsScreenshot
         src="/guides/%5BAndroid%5D%202.%20Add%20Permission%20when%20inviting%20service%20account.webp"
         alt="Grant least-privilege permissions to the service account"
-        caption="3. Grant View financial data, orders, and cancellation survey responses + Manage orders and subscriptions. Nothing else — IAPKit never needs release-management permissions."
+        caption="3. Grant View financial data, orders, and cancellation survey responses + Manage orders and subscriptions, and Manage store presence if you use product sync. Nothing else — IAPKit never needs release-management permissions."
       />
 
       <DocsScreenshot
@@ -95,10 +98,11 @@ export default function VerificationGooglePage() {
 
       <Callout kind="warning" title="Least-privilege service accounts">
         <p>
-          The two permissions listed above are the minimum for receipt
-          verification. Do not grant the service account <em>admin</em> or
-          release-management permissions — they aren't needed, and keeping the
-          blast radius small is cheap insurance against the JSON leaking.
+          The first two permissions are the minimum for receipt verification;
+          product sync also needs the third. Do not grant the service account{" "}
+          <em>admin</em> or release-management permissions — they aren't needed,
+          and keeping the blast radius small is cheap insurance against the JSON
+          leaking.
         </p>
       </Callout>
 

@@ -263,7 +263,7 @@ const products = await fetchProducts({
 });
 
 products.forEach((product) => {
-  if (product.platform !== 'android') return;
+  if (product.platform !== 'android' || product.type !== 'in-app') return;
 
   const offers = product.discountOffers;
 

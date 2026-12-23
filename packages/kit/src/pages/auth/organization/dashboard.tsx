@@ -63,7 +63,7 @@ export default function OrganizationDashboard() {
       bgColor: "bg-green-500/10",
     },
     {
-      title: "Active API Keys",
+      title: "Projects with a Key",
       value: projects?.reduce((acc, p) => acc + (p.hasApiKey ? 1 : 0), 0) || 0,
       icon: Key,
       color: "text-purple-500",

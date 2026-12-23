@@ -245,6 +245,7 @@ fun disposePurchaseListener() {
               ),
               kmp: (
                 <CodeBlock language="kotlin">{`import io.github.hyochan.kmpiap.KmpIAP
+import io.github.hyochan.kmpiap.requestPurchase
 import io.github.hyochan.kmpiap.openiap.*
 
 val kmpIAP = KmpIAP()
@@ -283,9 +284,8 @@ kmpIAP.requestPurchase(
 
 // --- Or via the DSL API ---
 // Same flow, but platform options live inside apple { } / google { }
-// blocks. The call returns the resulting Purchase, which you pipe through
-// .toPurchaseInput() into finishTransaction.
-val purchase = kmpIAP.requestPurchase {
+// blocks. The listener above still verifies and finishes the purchase.
+kmpIAP.requestPurchase {
     apple {
         sku = "com.app.premium"
         quantity = 1
@@ -293,12 +293,7 @@ val purchase = kmpIAP.requestPurchase {
     google {
         skus = listOf("com.app.premium")
     }
-}
-
-kmpIAP.finishTransaction(
-    purchase = purchase.toPurchaseInput(),
-    isConsumable = false
-)`}</CodeBlock>
+}`}</CodeBlock>
               ),
               dart: (
                 <CodeBlock language="dart">{`import 'dart:async';
@@ -371,6 +366,7 @@ async Task HandlePurchaseSafelyAsync(Purchase purchase)
 {
     try
     {
+        // Verify on your backend, grant entitlement, then finish.
         await OpenIapClient.Mutation.FinishTransactionAsync(
             new PurchaseInput(purchase),
             isConsumable: false);
@@ -389,6 +385,7 @@ await OpenIapClient.Mutation.RequestPurchaseAsync(new RequestPurchaseProps
 {
     RequestPurchase = new RequestPurchasePropsByPlatforms
     {
+        Apple = new RequestPurchaseIosProps { Sku = "com.app.premium" },
         Google = new RequestPurchaseAndroidProps
         {
             Skus = new[] { "com.app.premium" },
@@ -423,6 +420,8 @@ var props = Types.RequestPurchaseProps.new()
 props.request = Types.RequestPurchasePropsByPlatforms.new()
 props.request.apple = Types.RequestPurchaseIosProps.new()
 props.request.apple.sku = "com.app.premium"
+props.request.google = Types.RequestPurchaseAndroidProps.new()
+props.request.google.skus.assign(["com.app.premium"])
 props.type = Types.ProductQueryType.IN_APP
 await iap.request_purchase(props)`}</CodeBlock>
               ),

@@ -140,6 +140,20 @@ final class OpenIapTests: XCTestCase {
         XCTAssertNil(lifecycle.currentConnectedGeneration())
     }
 
+    func testLateInitDoesNotReplaceAConnectedGeneration() throws {
+        // A second initConnection can pass its connected check just before the first one
+        // finishes. Its init must not silence the listener that is already running.
+        let lifecycle = OpenIapConnectionLifecycle()
+        let first = try XCTUnwrap(lifecycle.makeInitTask { _ in true })
+        try lifecycle.startTransactionListenerTask(generation: first.generation) {
+            Task<Void, Error> {}
+        }
+        lifecycle.clearInitTask(generation: first.generation)
+
+        XCTAssertNil(lifecycle.makeInitTask { _ in true })
+        XCTAssertTrue(lifecycle.isCurrentGeneration(first.generation))
+    }
+
     private enum TaskLocalProbe {
         @TaskLocal static var value = false
     }
@@ -424,6 +438,47 @@ final class OpenIapTests: XCTestCase {
 
         XCTAssertEqual(listeners.count, 1)
         XCTAssertNil(pendingSku)
+    }
+
+    @available(iOS 15.0, macOS 14.0, tvOS 16.0, watchOS 8.0, *)
+    func testBuyingThePromotedProductClearsIt() async {
+        let state = IapState()
+        _ = await state.recordPromotedProductAndSnapshotListeners("dev.hyo.promoted")
+
+        await state.clearPromotedProduct("dev.hyo.other", tapCount: 1)
+        let afterOther = await state.promotedProductIdentifier()
+        await state.clearPromotedProduct("dev.hyo.promoted", tapCount: 1)
+        let afterPurchase = await state.promotedProductIdentifier()
+
+        XCTAssertEqual(afterOther, "dev.hyo.promoted")
+        XCTAssertNil(afterPurchase)
+        XCTAssertNil(state.addPromotedProductListener((UUID(), { _ in })))
+    }
+
+    @available(iOS 15.0, macOS 14.0, tvOS 16.0, watchOS 8.0, *)
+    func testAPurchaseKeepsATapThatArrivedAfterItStarted() async {
+        let state = IapState()
+        _ = await state.recordPromotedProductAndSnapshotListeners("dev.hyo.promoted")
+        let tapCount = await state.promotedTapCount
+        _ = await state.recordPromotedProductAndSnapshotListeners("dev.hyo.promoted")
+
+        await state.clearPromotedProduct("dev.hyo.promoted", tapCount: tapCount)
+
+        let pending = await state.promotedProductIdentifier()
+        XCTAssertEqual(pending, "dev.hyo.promoted")
+        XCTAssertEqual(state.addPromotedProductListener((UUID(), { _ in })), "dev.hyo.promoted")
+    }
+
+    @available(iOS 15.0, macOS 14.0, tvOS 16.0, watchOS 8.0, *)
+    func testAFailedLookupKeepsAPromotionThatReplacedIt() async {
+        let state = IapState()
+        _ = await state.recordPromotedProductAndSnapshotListeners("dev.hyo.first")
+        _ = await state.recordPromotedProductAndSnapshotListeners("dev.hyo.second")
+
+        await state.clearPromotedProduct("dev.hyo.first", tapCount: 2)
+
+        let pending = await state.promotedProductIdentifier()
+        XCTAssertEqual(pending, "dev.hyo.second")
     }
 
     @available(iOS 15.0, macOS 14.0, tvOS 16.0, watchOS 8.0, *)

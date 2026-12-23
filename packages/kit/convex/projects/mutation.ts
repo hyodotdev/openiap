@@ -262,6 +262,9 @@ export const createProject = mutation({
       }
     }
 
+    // A name with no Latin letters or digits leaves nothing for the URL.
+    slug ||= `project-${Math.random().toString(36).slice(2, 8)}`;
+
     // Ensure slug is unique within organization: probe once; on collision
     // append a short random suffix rather than linear-scanning `slug-1`,
     // `slug-2`, … (mirrors the approach in `createOrganization`).

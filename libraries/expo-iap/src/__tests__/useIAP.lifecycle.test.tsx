@@ -103,6 +103,38 @@ describe('useIAP lifecycle', () => {
     jest.restoreAllMocks();
   });
 
+  it('never replaces a product with an older overlapping response', async () => {
+    let hook: Hook | undefined;
+    await mount(<Harness onHook={(value) => (hook = value)} />);
+    const product = (id: string, displayPrice: string) => ({
+      id,
+      type: 'in-app',
+      platform: 'ios',
+      displayPrice,
+    });
+    let resolveOlder: ((value: unknown) => void) | undefined;
+    jest
+      .mocked(ExpoIapModule.fetchProducts)
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (resolveOlder = resolve)),
+      )
+      .mockResolvedValueOnce([product('coins', '$3.00')]);
+
+    await React.act(async () => {
+      const older = hook!.fetchProducts({skus: ['coins', 'gems']});
+      await hook!.fetchProducts({skus: ['coins']});
+      resolveOlder?.([product('coins', '$1.00'), product('gems', '$2.00')]);
+      await older;
+    });
+
+    expect(
+      hook!.products.map(({id, displayPrice}) => [id, displayPrice]),
+    ).toEqual([
+      ['coins', '$3.00'],
+      ['gems', '$2.00'],
+    ]);
+  });
+
   it('keeps the shared connection until the last mounted hook unmounts', async () => {
     const first = await mount(<Harness />);
     const second = await mount(<Harness />);
@@ -148,6 +180,22 @@ describe('useIAP lifecycle', () => {
       await delivery;
     });
     expect(ExpoIapModule.getActiveSubscriptions).toHaveBeenCalled();
+  });
+
+  it('refreshes only purchases on Onside, which cannot list active subscriptions', async () => {
+    Object.assign(ExpoIapModule, {USING_ONSIDE_SDK: true});
+    try {
+      await mount(<Harness />);
+      jest.mocked(ExpoIapModule.getActiveSubscriptions).mockClear();
+      jest.mocked(ExpoIapModule.getAvailableItems).mockClear();
+      await React.act(async () => {
+        await purchaseHandler!(purchase());
+      });
+      expect(ExpoIapModule.getAvailableItems).toHaveBeenCalledTimes(1);
+      expect(ExpoIapModule.getActiveSubscriptions).not.toHaveBeenCalled();
+    } finally {
+      delete (ExpoIapModule as {USING_ONSIDE_SDK?: boolean}).USING_ONSIDE_SDK;
+    }
   });
 
   it.each([

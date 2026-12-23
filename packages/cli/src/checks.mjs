@@ -1,3 +1,5 @@
+import JSON5 from "json5";
+
 import {
   BUNDLED_FILES,
   clientFiles,
@@ -15,6 +17,7 @@ import {
   isGeneratedDir,
   pubspecAssets,
   quoted,
+  unreadable,
   walkFiles,
 } from "./project.mjs";
 import { finding } from "./findings.mjs";
@@ -402,8 +405,8 @@ export function secretKeyChecks(root, framework) {
       let entries;
       if (file === "eas.json") {
         try {
-          const config = JSON.parse(text);
-          entries = Object.values(config.build ?? {}).flatMap((profile) =>
+          const config = JSON5.parse(text);
+          entries = Object.values(config?.build ?? {}).flatMap((profile) =>
             ["ios", "android"].flatMap((platform) =>
               Object.entries({
                 ...profile?.env,
@@ -417,6 +420,15 @@ export function secretKeyChecks(root, framework) {
             ).values(),
           ];
         } catch {
+          findings.push(
+            finding(
+              "eas-json-invalid",
+              "warning",
+              file,
+              "eas.json is not valid JSON, so its env values were not checked for secret keys.",
+              "Fix the syntax, then run doctor again.",
+            ),
+          );
           continue;
         }
       } else {

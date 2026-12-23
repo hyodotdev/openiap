@@ -1168,6 +1168,17 @@ test("login skips a final poll when a clamped wait wakes one millisecond early",
   }
 });
 
+test("login keeps polling when this computer's clock runs ahead", async () => {
+  deviceLifetime = -60 * 60_000;
+  try {
+    const result = await run(["login", "--no-browser", "--json"]);
+    assert.equal(result.status, 0);
+    assert.equal(JSON.parse(result.stdout).data.loggedIn, true);
+  } finally {
+    deviceLifetime = 5000;
+  }
+});
+
 for (const [code, status] of [
   ["ACCESS_DENIED", 403],
   ["EXPIRED_TOKEN", 400],

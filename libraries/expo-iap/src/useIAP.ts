@@ -27,6 +27,7 @@ import {
   type ActiveSubscription,
   type ProductTypeInput,
 } from './index';
+import ExpoIapModule from './ExpoIapModule';
 import {ExpoIapConsole} from './utils/debug';
 import type {PurchaseFlow, PurchaseFlowOutcome} from './purchase-flow-core';
 import {getPromotedProductIOS} from './modules/ios';
@@ -308,6 +309,10 @@ export function useIAP(options?: UseIAPOptions): UseIap {
     }
   }, []);
 
+  const productRequestGenerationRef = useRef(0);
+  // The request whose result each product shows; an older one never replaces it.
+  const productSourcesRef = useRef(new Map<string, number>());
+
   /**
    * Retrieve products or subscriptions from the store by SKU.
    *
@@ -336,11 +341,19 @@ export function useIAP(options?: UseIAPOptions): UseIap {
       skus: string[];
       type?: ProductTypeInput;
     }): Promise<void> => {
+      const generation = ++productRequestGenerationRef.current;
       try {
         const queryType = normalizeProductQueryType(params.type);
         const request: ProductRequest = {skus: params.skus, type: queryType};
         const result = await fetchProducts(request);
-        const items = (result ?? []) as (Product | ProductSubscription)[];
+        const items = (
+          (result ?? []) as (Product | ProductSubscription)[]
+        ).filter(
+          (item) => (productSourcesRef.current.get(item.id) ?? 0) < generation,
+        );
+        for (const item of items) {
+          productSourcesRef.current.set(item.id, generation);
+        }
 
         ExpoIapConsole.debug('Fetched products:', items);
 
@@ -520,7 +533,10 @@ export function useIAP(options?: UseIAPOptions): UseIap {
         initializationGenerationRef.current === generation;
       const ownership = [
         getAvailablePurchasesInternal,
-        getActiveSubscriptionsInternal,
+        // OnsideKit cannot say which subscriptions are active.
+        ...(ExpoIapModule.USING_ONSIDE_SDK
+          ? []
+          : [getActiveSubscriptionsInternal]),
       ];
       const refreshes = subscriptionsRefState.current.some(
         (sub) => sub.id === productId,

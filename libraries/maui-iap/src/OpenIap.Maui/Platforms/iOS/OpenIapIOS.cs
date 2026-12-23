@@ -41,19 +41,16 @@ internal class OpenIapIOS : IOpenIap, QueryResolver, MutationResolver, IDisposab
 
     private readonly Subject<Purchase> _purchaseUpdated = new();
     private readonly Subject<PurchaseError> _purchaseError = new();
-    private readonly Subject<string> _promotedProductIOS = new();
     private readonly Subject<Purchase> _subscriptionBillingIssue = new();
 
     private NSObject? _purchaseUpdatedToken;
     private NSObject? _purchaseErrorToken;
-    private NSObject? _promotedProductToken;
     private NSObject? _billingIssueToken;
     private readonly Action<NSDictionary> _purchaseUpdatedCallback;
     private readonly Action<NSDictionary> _purchaseErrorCallback;
-    private readonly Action<NSString?> _promotedProductCallback;
     private readonly Action<NSDictionary> _billingIssueCallback;
     private readonly object _listenerLock = new();
-    private readonly HashSet<NSObject> _dynamicPurchaseUpdatedTokens = new();
+    private readonly HashSet<NSObject> _perObserverTokens = new();
     private bool _disposed;
 
     public OpenIapIOS()
@@ -74,18 +71,6 @@ internal class OpenIapIOS : IOpenIap, QueryResolver, MutationResolver, IDisposab
             }
         };
 
-        _promotedProductCallback = sku =>
-        {
-            try
-            {
-                if (sku is not null) _promotedProductIOS.OnNext((string)sku);
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"[OpenIapIOS] promotedProduct listener failed: {ex.Message}");
-            }
-        };
-
         _billingIssueCallback = PurchaseCallback(_subscriptionBillingIssue.OnNext, "billingIssue");
 
         WireListeners();
@@ -94,29 +79,46 @@ internal class OpenIapIOS : IOpenIap, QueryResolver, MutationResolver, IDisposab
     public IObservable<Purchase> PurchaseUpdated => _purchaseUpdated;
     public IObservable<Purchase> PurchaseUpdatedWithOptions(PurchaseUpdatedListenerOptions? options = null) =>
         options?.DedupeTransactionIOS == false
-            ? CreatePurchaseUpdatedObservable(dedupeTransactionIOS: false)
+            ? PerObserverListener<Purchase, Action<NSDictionary>>(
+                observer => PurchaseCallback(observer.OnNext, "purchaseUpdated"),
+                callback => _module.AddPurchaseUpdatedListener(callback, dedupeTransactionIOS: false))
             : _purchaseUpdated;
     public IObservable<PurchaseError> PurchaseError => _purchaseError;
-    public IObservable<string> PromotedProductIOS => _promotedProductIOS;
+    // openiap-apple keeps a tap only while no listener exists, so register when an app subscribes.
+    public IObservable<string> PromotedProductIOS => PerObserverListener<string, Action<NSString?>>(
+        observer => sku =>
+        {
+            try
+            {
+                if (sku is not null) observer.OnNext((string)sku);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[OpenIapIOS] promotedProduct listener failed: {ex.Message}");
+            }
+        },
+        _module.AddPromotedProductListener);
     public IObservable<Purchase> SubscriptionBillingIssue => _subscriptionBillingIssue;
     public IObservable<UserChoiceBillingDetails> UserChoiceBillingAndroid => EmptyObservable<UserChoiceBillingDetails>.Instance;
     public IObservable<DeveloperProvidedBillingDetailsAndroid> DeveloperProvidedBillingAndroid => EmptyObservable<DeveloperProvidedBillingDetailsAndroid>.Instance;
 
-    private IObservable<Purchase> CreatePurchaseUpdatedObservable(bool dedupeTransactionIOS)
+    /// <summary>Adds one native listener for each observer and removes it with the subscription.</summary>
+    private IObservable<T> PerObserverListener<T, TCallback>(
+        Func<IObserver<T>, TCallback> createCallback,
+        Func<TCallback, NSObject> addListener)
+        where TCallback : Delegate
     {
-        return new DelegateObservable<Purchase>(observer =>
+        return new DelegateObservable<T>(observer =>
         {
             if (observer is null) throw new ArgumentNullException(nameof(observer));
-            var callback = PurchaseCallback(observer.OnNext, "purchaseUpdated");
+            var callback = createCallback(observer);
 
             NSObject token;
             lock (_listenerLock)
             {
                 if (_disposed) throw new ObjectDisposedException(nameof(OpenIapIOS));
-                token = _module.AddPurchaseUpdatedListener(
-                    callback,
-                    dedupeTransactionIOS);
-                _dynamicPurchaseUpdatedTokens.Add(token);
+                token = addListener(callback);
+                _perObserverTokens.Add(token);
             }
 
             return new DisposableAction(() =>
@@ -124,12 +126,9 @@ internal class OpenIapIOS : IOpenIap, QueryResolver, MutationResolver, IDisposab
                 bool shouldRemove;
                 lock (_listenerLock)
                 {
-                    shouldRemove = _dynamicPurchaseUpdatedTokens.Remove(token);
+                    shouldRemove = _perObserverTokens.Remove(token);
                 }
-                if (shouldRemove)
-                {
-                    RemoveListener(token, nameof(PurchaseUpdatedWithOptions));
-                }
+                if (shouldRemove) RemoveListener(token, nameof(_perObserverTokens));
                 GC.KeepAlive(callback);
             });
         });
@@ -151,7 +150,6 @@ internal class OpenIapIOS : IOpenIap, QueryResolver, MutationResolver, IDisposab
             // managed handler and aborts the process with SIGABRT.
             _purchaseUpdatedToken = _module.AddPurchaseUpdatedListener(_purchaseUpdatedCallback);
             _purchaseErrorToken = _module.AddPurchaseErrorListener(_purchaseErrorCallback);
-            _promotedProductToken = _module.AddPromotedProductListener(_promotedProductCallback);
             _billingIssueToken = _module.AddSubscriptionBillingIssueListener(_billingIssueCallback);
         }
     }
@@ -160,9 +158,8 @@ internal class OpenIapIOS : IOpenIap, QueryResolver, MutationResolver, IDisposab
     {
         NSObject? purchaseUpdatedToken;
         NSObject? purchaseErrorToken;
-        NSObject? promotedProductToken;
         NSObject? billingIssueToken;
-        List<NSObject> dynamicPurchaseUpdatedTokens;
+        List<NSObject> perObserverTokens;
 
         lock (_listenerLock)
         {
@@ -171,28 +168,24 @@ internal class OpenIapIOS : IOpenIap, QueryResolver, MutationResolver, IDisposab
 
             purchaseUpdatedToken = _purchaseUpdatedToken;
             purchaseErrorToken = _purchaseErrorToken;
-            promotedProductToken = _promotedProductToken;
             billingIssueToken = _billingIssueToken;
-            dynamicPurchaseUpdatedTokens = _dynamicPurchaseUpdatedTokens.ToList();
+            perObserverTokens = _perObserverTokens.ToList();
 
             _purchaseUpdatedToken = null;
             _purchaseErrorToken = null;
-            _promotedProductToken = null;
             _billingIssueToken = null;
-            _dynamicPurchaseUpdatedTokens.Clear();
+            _perObserverTokens.Clear();
         }
 
         RemoveListener(purchaseUpdatedToken, nameof(_purchaseUpdatedToken));
-        foreach (var token in dynamicPurchaseUpdatedTokens)
+        foreach (var token in perObserverTokens)
         {
-            RemoveListener(token, nameof(PurchaseUpdatedWithOptions));
+            RemoveListener(token, nameof(_perObserverTokens));
         }
         RemoveListener(purchaseErrorToken, nameof(_purchaseErrorToken));
-        RemoveListener(promotedProductToken, nameof(_promotedProductToken));
         RemoveListener(billingIssueToken, nameof(_billingIssueToken));
         _purchaseUpdated.OnCompleted();
         _purchaseError.OnCompleted();
-        _promotedProductIOS.OnCompleted();
         _subscriptionBillingIssue.OnCompleted();
         GC.SuppressFinalize(this);
     }

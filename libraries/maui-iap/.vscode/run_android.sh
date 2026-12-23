@@ -100,7 +100,7 @@ rm -f "$APP_DIR/bin/Debug/net10.0-android/$RID/$APP_ID.apk"
 rm -f "$APP_DIR/bin/Debug/net10.0-android/$RID/$APP_ID-Signed.apk"
 
 echo "Building OpenIAP Google store AARs..."
-(cd "$GOOGLE_DIR" && ./gradlew :openiap:assemblePlayRelease :openiap:assembleHorizonRelease :openiap:assembleAmazonRelease)
+(cd "$GOOGLE_DIR" && ./gradlew :openiap-core:assembleRelease :openiap:assemblePlayRelease :openiap:assembleHorizonRelease :openiap:assembleAmazonRelease)
 
 echo "Building MAUI Android module AAR..."
 (cd "$MAUI_ANDROID_DIR" && "$GOOGLE_DIR/gradlew" :openiap:assembleRelease)

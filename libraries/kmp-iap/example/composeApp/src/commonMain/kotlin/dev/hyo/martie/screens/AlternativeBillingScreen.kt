@@ -24,7 +24,6 @@ import dev.hyo.martie.utils.swipeToBack
 import io.github.hyochan.kmpiap.PurchaseException
 import io.github.hyochan.kmpiap.kmpIapInstance
 import io.github.hyochan.kmpiap.openiap.*
-import io.github.hyochan.kmpiap.requestPurchase
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlin.time.Instant
@@ -46,8 +45,8 @@ private val PRODUCT_IDS = ConsumableProductIds
  *
  * Android (Billing Programs API - 8.2.0+):
  * - Step 1: Check availability with isBillingProgramAvailableAndroid()
- * - Step 2: Launch external link with launchExternalLinkAndroid()
- * - Step 3: Create reporting details with createBillingProgramReportingDetailsAndroid()
+ * - Step 2: Create a reporting token with createBillingProgramReportingDetailsAndroid()
+ * - Step 3: Launch external link with launchExternalLinkAndroid()
  * - Must report external transaction token to Google Play backend within 24 hours
  * - No onPurchaseUpdated callback
  *
@@ -294,10 +293,14 @@ fun AlternativeBillingScreen(navController: NavController) {
                     return@launch
                 }
 
+                // Google wants a fresh token before every redirect.
+                purchaseResult = "Creating reporting token..."
+                val details = kmpIapInstance.createBillingProgramReportingDetailsAndroid(billingProgram)
+
                 purchaseResult = "Launching external link..."
 
                 val linkUri = externalUrl.ifBlank { "https://openiap.dev/purchase/${product.id}" }
-                kmpIapInstance.launchExternalLinkAndroid(
+                val launched = kmpIapInstance.launchExternalLinkAndroid(
                     LaunchExternalLinkParamsAndroid(
                         billingProgram = billingProgram,
                         launchMode = ExternalLinkLaunchModeAndroid.LaunchInExternalBrowserOrApp,
@@ -306,9 +309,10 @@ fun AlternativeBillingScreen(navController: NavController) {
                     )
                 )
 
-                purchaseResult = "Creating reporting token..."
-
-                val details = kmpIapInstance.createBillingProgramReportingDetailsAndroid(billingProgram)
+                if (!launched) {
+                    purchaseResult = "❌ Failed to launch external link"
+                    return@launch
+                }
 
                 purchaseResult = """
                     ✅ Billing Programs API flow completed
@@ -414,31 +418,33 @@ fun AlternativeBillingScreen(navController: NavController) {
         }
     }
 
-    // Handle Android User Choice Billing (7.0+)
-    fun handleAndroidUserChoiceBilling(product: ProductCommon) {
+    // User Choice Billing (7.0+) and External Payments (8.3.0+): Google Play
+    // shows the choice during a normal purchase.
+    fun handleAndroidUserChoice(product: ProductCommon) {
         scope.launch {
             isProcessing = true
             purchaseResult = "Showing user choice dialog..."
 
             try {
-                kmpIapInstance.requestPurchase {
-                    type = ProductType.InApp
-                    google {
-                        skus = listOf(product.id)
-                    }
-                }
-
-                purchaseResult = """
-                    🔄 User choice dialog shown
-
-                    Product: ${product.id}
-
-                    If user selects:
-                    - Google Play: onPurchaseUpdated callback
-                    - Alternative: userChoiceBillingListenerAndroid
-
-                    ⚠️ Billing Library 7.0+ required
-                """.trimIndent()
+                // The DSL call returns a purchase and throws without one, which is
+                // what choosing your own payment looks like. This call returns null.
+                kmpIapInstance.requestPurchase(
+                    RequestPurchaseProps(
+                        request = RequestPurchaseProps.Request.Purchase(
+                            RequestPurchasePropsByPlatforms(
+                                google = RequestPurchaseAndroidProps(
+                                    skus = listOf(product.id),
+                                    developerBillingOption = DeveloperBillingOptionParamsAndroid(
+                                        billingProgram = billingProgram,
+                                        launchMode = DeveloperBillingLaunchModeAndroid.LaunchInExternalBrowserOrApp,
+                                        linkUri = externalUrl.ifBlank { "https://openiap.dev/purchase/${product.id}" }
+                                    ).takeIf { billingProgram == BillingProgramAndroid.ExternalPayments }
+                                )
+                            )
+                        ),
+                        type = ProductQueryType.InApp
+                    )
+                )
             } catch (e: PurchaseException) {
                 if (e.error.code != ErrorCode.UserCancelled) {
                     purchaseResult = "❌ Error: ${e.message}"
@@ -457,10 +463,10 @@ fun AlternativeBillingScreen(navController: NavController) {
             handleIOSAlternativeBillingPurchase(product)
         } else if (currentPlatform == "Android") {
             when (billingProgram) {
-                BillingProgramAndroid.UserChoiceBilling -> handleAndroidUserChoiceBilling(product)
+                BillingProgramAndroid.UserChoiceBilling,
+                BillingProgramAndroid.ExternalPayments -> handleAndroidUserChoice(product)
                 BillingProgramAndroid.BillingChoice -> handleAndroidBillingChoice(product)
                 BillingProgramAndroid.ExternalOffer,
-                BillingProgramAndroid.ExternalPayments,
                 BillingProgramAndroid.ExternalContentLink -> handleAndroidBillingPrograms(product)
                 BillingProgramAndroid.AlternativeBillingOnly -> {
                     purchaseResult = "❌ This screen does not demo Alternative Billing Only"

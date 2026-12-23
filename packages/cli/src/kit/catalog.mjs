@@ -696,7 +696,7 @@ function missingSetup(platform, missing, applied) {
 
 // Product IDs, titles and store messages reach the terminal; control characters
 // could rewrite earlier lines of the preview.
-function printable(text) {
+export function printable(text) {
   return text.replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g, "?");
 }
 
@@ -716,5 +716,7 @@ export function renderCatalogStatus(status = []) {
 }
 
 export function renderCatalogErrors(errors) {
-  return errors.map(({ path, message }) => `  ${path}: ${message}`).join("\n");
+  return printable(
+    errors.map(({ path, message }) => `  ${path}: ${message}`).join("\n"),
+  );
 }

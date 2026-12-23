@@ -13,6 +13,7 @@ import { utcDayEnd, utcDayStart } from "@/lib/utils";
 import { AlertTriangle, History, Search, X } from "lucide-react";
 import {
   getPurchaseStateDisplay,
+  sortablePurchaseFields,
   storeIndicatorConfig,
   type StoreIndicatorKey,
 } from "./receipt-utils";
@@ -81,13 +82,14 @@ export default function ProjectPurchases() {
     storeParam === "amazon"
       ? storeParam
       : undefined;
-  const sortFieldParam = searchParams.get("sortField") ?? "_creationTime";
   const sortDirectionParam = searchParams.get("sortDirection") ?? "desc";
-  const sortField: "_creationTime" | "updatedAt" | "verificationDurationMs" =
-    sortFieldParam === "updatedAt" ||
-    sortFieldParam === "verificationDurationMs"
-      ? sortFieldParam
-      : "_creationTime";
+  const sortableFields = sortablePurchaseFields({
+    requestIp: requestIpQuery.trim(),
+    creationOrdered: [appUserIdFilter, stateFilter, storeFilter, isValidFilter],
+  });
+  const sortField =
+    sortableFields.find((field) => field === searchParams.get("sortField")) ??
+    "_creationTime";
   const sortDirection: "asc" | "desc" =
     sortDirectionParam === "asc" ? "asc" : "desc";
   const cursorParam = searchParams.get("cursor");
@@ -456,6 +458,7 @@ export default function ProjectPurchases() {
           searchQuery={searchParams.toString()}
           sortField={sortField}
           sortDirection={sortDirection}
+          sortableFields={sortableFields}
           onSortChange={(field, direction) =>
             setFilters({
               sortField: field,

@@ -91,8 +91,9 @@ facade was removed. Replace `Iap` calls before upgrading from 1.x.
 
 ## IAPKit API and webhooks
 
-MAUI exposes the same kit helper surface as `expo-iap` and
-`react-native-iap`, with C# naming conventions:
+MAUI reads the IAPKit catalog and client payloads with C# naming
+conventions. The localized payload helper of `expo-iap` and
+`react-native-iap` is not part of this package:
 
 ```csharp
 using OpenIap;
@@ -154,7 +155,7 @@ backend can push to the app when it receives an event.
 cd /path/to/openiap
 
 # Android source runs need every store's Google AAR plus the MAUI-owned module AAR.
-(cd packages/google && ./gradlew :openiap:assemblePlayRelease :openiap:assembleHorizonRelease :openiap:assembleAmazonRelease)
+(cd packages/google && ./gradlew :openiap-core:assembleRelease :openiap:assemblePlayRelease :openiap:assembleHorizonRelease :openiap:assembleAmazonRelease)
 (cd libraries/maui-iap/android && ../../../packages/google/gradlew :openiap:assembleRelease)
 
 cd libraries/maui-iap/example/OpenIap.Maui.Example

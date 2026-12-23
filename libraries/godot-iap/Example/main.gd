@@ -580,7 +580,7 @@ func _update_button_text(button_path: String, product_id: String, fallback: Stri
 	if IapManager.products.has(product_id):
 		var product = IapManager.products[product_id]
 		var title = product.get("title", fallback) if product is Dictionary else product.title
-		var price = product.get("displayPrice", "") if product is Dictionary else product.display_price
+		var price: String = IapManager.sold_price(product_id)
 		if price != "":
 			button.text = "%s - %s" % [title, price]
 		else:

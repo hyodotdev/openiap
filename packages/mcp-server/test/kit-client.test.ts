@@ -144,10 +144,10 @@ describe("kitClient", () => {
     }
   });
 
-  it("stops reading a kit response past 1 MiB", async () => {
+  it("stops reading a kit response past 16 MiB", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => new Response("x".repeat(1024 * 1024 + 1))),
+      vi.fn(async () => new Response("x".repeat(16 * 1024 * 1024 + 1))),
     );
 
     const client = kitClient({
@@ -156,7 +156,7 @@ describe("kitClient", () => {
     });
 
     await expect(client.health()).rejects.toThrow(
-      "kit response exceeds 1048576 bytes",
+      "kit response exceeds 16777216 bytes",
     );
   });
 

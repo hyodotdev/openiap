@@ -1,7 +1,7 @@
 # OpenIAP Project Context
 
 > **Auto-generated shared context for AI assistants**
-> Last updated: 2026-12-19T20:09:04.741Z
+> Last updated: 2026-12-23T15:51:44.933Z
 >
 > Canonical file: `knowledge/_agent-context/context.md`
 
@@ -3071,7 +3071,7 @@ the registries to serve the natives that tree pins
   Fire OS flavors, and the Gradle plugin) and the `Package.swift` of the apple
   version tag. Before publishing, the React Native and Expo `validate-ios` jobs
   also build the example against that published Swift package
-  (`scripts/verify-ios-swiftpm-consumer.sh`), since the example itself builds
+  (each library's `scripts/verify-ios-swiftpm-consumer.sh`), since the example itself builds
   the local `packages/apple`.
 - Flutter installs on iOS and macOS as a Swift package only. Its podspecs
   raise a message that sends a CocoaPods build to Swift Package Manager, so no
@@ -3798,9 +3798,9 @@ repo-local skills directly. Install the globally named ones
 
 Then ask normally ("review PR 65", "resolve issue 88") or name a skill such as
 `$openiap-workflows`. Keep `$review-self`, `$loop-review`,
-`$loop-review-self`, `$ship-release`, and `$link-sponsor` repo-local: their
-review, merge, release, and production policies are specific to this
-repository.
+`$loop-review-self`, `$upgrade-game-model`, `$ship-release`, and `$link-sponsor`
+repo-local: their review, merge, release, and production policies are specific
+to this repository.
 
 ## Claude Code
 
@@ -3867,6 +3867,7 @@ in `headers.Authorization`. That file then holds a secret in plaintext:
 | `$review-self`              | Review and improve current work until stable                    | `$review-self` or `$review-self <PR>` |
 | `$loop-review`              | Start from current main, review, PR, and merge                  | `$loop-review`                        |
 | `$loop-review-self`         | Review a minor docs or housekeeping change, then push to main   | `$loop-review-self`                   |
+| `$upgrade-game-model`       | Go over the whole repository after a new model ships            | `$upgrade-game-model`                 |
 | `$link-sponsor`             | Link a GitHub sponsorship to its IAPKit organization            | `$link-sponsor`                       |
 | `$ship-release`             | Merge, publish, document, and deploy a release                  | `$ship-release`                       |
 | `$rebase-main`              | Pull main and safely rebase the current branch                  | `$rebase-main`                        |
@@ -3907,6 +3908,12 @@ or repository-housekeeping change: it runs `$review-self` to two clean
 snapshots, runs the checks its paths require, then commits and pushes straight
 to `main`. Its skill file lists the paths that qualify; anything else goes
 through `$loop-review`.
+
+`$upgrade-game-model` is the whole-repository pass for a new model: framework,
+library and store SDK upgrades with the spec changes they call for, independent
+auditors per package and SDK, proven fixes, repeated rounds until two are clean,
+device results, and one PR. It ships through `$loop-review` and its gates, and
+leaves public API changes to the maintainer.
 
 `/review-pr` fixes each valid unresolved review thread, replies without
 resolving when a comment is wrong, runs lint, typecheck, and tests before
@@ -4692,8 +4699,8 @@ val productDetailsParams = BillingFlowParams.ProductDetailsParams.newBuilder()
 | `WITH_TIME_PRORATION`   | Immediate, expiration time prorated   |
 | `CHARGE_PRORATED_PRICE` | Immediate, same billing cycle         |
 | `CHARGE_FULL_PRICE`     | Immediate, full price charged         |
-| `WITHOUT_PRORATION`     | Takes effect on old plan expiration   |
-| `DEFERRED`              | Deferred, no charge                   |
+| `WITHOUT_PRORATION`     | Immediate, new price at next renewal  |
+| `DEFERRED`              | At old plan expiration, charged then  |
 | `KEEP_EXISTING`         | Keep existing payment schedule (8.1+) |
 
 ## User Choice Billing Details (9.1+ fields)

@@ -19,6 +19,7 @@ import {
 import { GuideModal } from "../../../../components/GuideModal";
 import { PageLoading } from "@/components/LoadingSpinner";
 import { ButtonPrimary } from "@/components/ButtonPrimary";
+import { convexErrorMessage } from "@/lib/appError";
 import { DEFAULT_REPORTING_CURRENCY, currencyCodePattern } from "@/lib/utils";
 
 const androidPackagePattern =
@@ -194,10 +195,6 @@ interface OutletContext {
   canEdit: boolean;
 }
 
-function errorMessage(error: unknown): string | undefined {
-  return error instanceof Error ? error.message : undefined;
-}
-
 export default function ProjectSettings() {
   const { project, canEdit } = useOutletContext<OutletContext>();
   const [iosFileUploaded, setIosFileUploaded] = useState(false);
@@ -310,7 +307,7 @@ export default function ProjectSettings() {
       toast.success(`${label} download started`);
     } catch (error) {
       console.error(`${label} download error:`, error);
-      toast.error(errorMessage(error) || `Failed to download ${label}`);
+      toast.error(convexErrorMessage(error) || `Failed to download ${label}`);
     }
   };
   const updateProject = useMutation(api.projects.mutation.updateProject);
@@ -335,8 +332,10 @@ export default function ProjectSettings() {
   const originalAmazonSandboxEnabled = project?.amazonSandboxEnabled === true;
   const originalAmazonRtnTopicArn = project?.amazonRtnTopicArn ?? "";
 
+  // Keyed on the stored values, not on `project`: any other change to the row
+  // hands over a new object, and resetting then would erase what was typed.
   useEffect(() => {
-    if (!project) {
+    if (!project?._id) {
       return;
     }
     setAndroidPackageName(originalAndroidPackageName);
@@ -358,7 +357,7 @@ export default function ProjectSettings() {
     setAmazonSandboxEnabled(originalAmazonSandboxEnabled);
     setAmazonRtnTopicArn(originalAmazonRtnTopicArn);
   }, [
-    project,
+    project?._id,
     originalAndroidPackageName,
     originalIosBundleId,
     originalIosAppleIdString,
@@ -503,10 +502,11 @@ export default function ProjectSettings() {
     trimmedIosIssuerId.length > 0 && trimmedIosKeyId.length > 0;
   const isIosCredentialPairValid = !showAppleSection || iosCredentialsProvided;
   // ASC API Key ID — optional (only required for push-sync). The
-  // matching Issuer ID is shared with the Server API one above.
+  // matching Issuer ID is shared with the Server API one above. A stored ID
+  // can be replaced but not cleared: the save skips a blank field.
   const isIosAscKeyIdValid =
     !showAppleSection ||
-    trimmedIosAscKeyId.length === 0 ||
+    (trimmedIosAscKeyId === "" && !originalIosAscKeyId) ||
     appStoreKeyPattern.test(trimmedIosAscKeyId);
   const androidSectionHasChanges =
     showAndroidSection &&
@@ -630,7 +630,7 @@ export default function ProjectSettings() {
       toast.success("Identifiers updated successfully");
     } catch (error) {
       console.error("Project metadata update error:", error);
-      toast.error(errorMessage(error) || "Failed to update identifiers");
+      toast.error(convexErrorMessage(error) || "Failed to update identifiers");
     } finally {
       setSavingMetadata(false);
     }
@@ -674,11 +674,13 @@ export default function ProjectSettings() {
 
       await updateProject(payload);
 
+      setHorizonAppSecret("");
+      setIsReplacingHorizonAppSecret(false);
       toast.success("Horizon configuration saved.");
     } catch (error) {
       console.error("Horizon config update error:", error);
       toast.error(
-        errorMessage(error) || "Failed to save Horizon configuration.",
+        convexErrorMessage(error) || "Failed to save Horizon configuration.",
       );
     } finally {
       setSavingHorizon(false);
@@ -713,7 +715,7 @@ export default function ProjectSettings() {
     } catch (error) {
       console.error("Amazon RVS config update error:", error);
       toast.error(
-        errorMessage(error) || "Failed to save Amazon RVS configuration.",
+        convexErrorMessage(error) || "Failed to save Amazon RVS configuration.",
       );
     } finally {
       setSavingAmazon(false);
@@ -739,7 +741,8 @@ export default function ProjectSettings() {
     } catch (error) {
       console.error("Amazon RVS config clear error:", error);
       toast.error(
-        errorMessage(error) || "Failed to remove Amazon RVS configuration.",
+        convexErrorMessage(error) ||
+          "Failed to remove Amazon RVS configuration.",
       );
     } finally {
       setSavingAmazon(false);
@@ -763,7 +766,9 @@ export default function ProjectSettings() {
       toast.success("Reporting currency saved.");
     } catch (error) {
       console.error("Reporting currency update error:", error);
-      toast.error(errorMessage(error) || "Failed to save reporting currency.");
+      toast.error(
+        convexErrorMessage(error) || "Failed to save reporting currency.",
+      );
     } finally {
       setSavingReportingCurrency(false);
     }
@@ -798,7 +803,7 @@ export default function ProjectSettings() {
     } catch (error) {
       console.error("iOS file upload error:", error);
       toast.error(
-        errorMessage(error) || "Failed to upload iOS authentication file",
+        convexErrorMessage(error) || "Failed to upload iOS authentication file",
       );
     } finally {
       setUploadingIos(false);
@@ -830,7 +835,7 @@ export default function ProjectSettings() {
     } catch (error) {
       console.error("iOS ASC file upload error:", error);
       toast.error(
-        errorMessage(error) || "Failed to upload App Store Connect key",
+        convexErrorMessage(error) || "Failed to upload App Store Connect key",
       );
     } finally {
       setUploadingIosAsc(false);
@@ -846,7 +851,7 @@ export default function ProjectSettings() {
     } catch (error) {
       console.error("iOS ASC file delete error:", error);
       toast.error(
-        errorMessage(error) || "Failed to delete App Store Connect key",
+        convexErrorMessage(error) || "Failed to delete App Store Connect key",
       );
     }
   };
@@ -905,7 +910,7 @@ export default function ProjectSettings() {
     } catch (error) {
       console.error("iOS App Review screenshot upload error:", error);
       toast.error(
-        errorMessage(error) || "Failed to upload App Review screenshot",
+        convexErrorMessage(error) || "Failed to upload App Review screenshot",
       );
     } finally {
       setUploadingIosReviewScreenshot(false);
@@ -921,7 +926,7 @@ export default function ProjectSettings() {
     } catch (error) {
       console.error("iOS App Review screenshot delete error:", error);
       toast.error(
-        errorMessage(error) || "Failed to delete App Review screenshot",
+        convexErrorMessage(error) || "Failed to delete App Review screenshot",
       );
     }
   };
@@ -991,7 +996,7 @@ export default function ProjectSettings() {
     } catch (error) {
       console.error("Android file upload error:", error);
       toast.error(
-        errorMessage(error) || "Failed to upload Android service account",
+        convexErrorMessage(error) || "Failed to upload Android service account",
       );
     } finally {
       setUploadingAndroid(false);
@@ -1009,7 +1014,7 @@ export default function ProjectSettings() {
     } catch (error) {
       console.error("iOS file delete error:", error);
       toast.error(
-        errorMessage(error) || "Failed to delete iOS authentication file",
+        convexErrorMessage(error) || "Failed to delete iOS authentication file",
       );
     }
   };
@@ -1024,7 +1029,7 @@ export default function ProjectSettings() {
     } catch (error) {
       console.error("Android file delete error:", error);
       toast.error(
-        errorMessage(error) || "Failed to delete Android service account",
+        convexErrorMessage(error) || "Failed to delete Android service account",
       );
     }
   };
@@ -2084,6 +2089,11 @@ export default function ProjectSettings() {
                               }
                             </div>
                             <div>{"• Manage orders and subscriptions"}</div>
+                            <div>
+                              {
+                                "• Manage store presence (only for product sync)"
+                              }
+                            </div>
                           </div>
                         </li>
                         <li>{"Click Invite user"}</li>

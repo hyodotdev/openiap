@@ -1589,11 +1589,11 @@ public enum class SubscriptionReplacementModeAndroid(val rawValue: String) {
      */
     ChargeFullPrice("charge-full-price"),
     /**
-     * Replacement takes effect when the old plan expires.
+     * Replacement takes effect immediately, and the new price is charged at the next renewal.
      */
     WithoutProration("without-proration"),
     /**
-     * Replacement takes effect when the old plan expires, and the user is not charged.
+     * Replacement takes effect when the old plan expires, and the new price is charged then.
      */
     Deferred("deferred"),
     /**
@@ -3535,7 +3535,7 @@ public data class PurchaseIOS(
     val originalTransactionDateIOS: Double? = null,
     val originalTransactionIdentifierIOS: String? = null,
     /**
-     * StoreKit ownership raw value. Xcode 27 adds the back-deployed assigned value.
+     * purchased, family_shared, or the back-deployed assigned value Xcode 27 adds.
      */
     val ownershipTypeIOS: String? = null,
     /**
@@ -3576,6 +3576,9 @@ public data class PurchaseIOS(
      */
     override val transactionDate: Double,
     val transactionId: String,
+    /**
+     * PURCHASE, RENEWAL or UPGRADE; for a revoked transaction, the revocation reason.
+     */
     val transactionReasonIOS: String? = null,
     val webOrderLineItemIdIOS: String? = null
 ) : PurchaseCommon, Purchase {

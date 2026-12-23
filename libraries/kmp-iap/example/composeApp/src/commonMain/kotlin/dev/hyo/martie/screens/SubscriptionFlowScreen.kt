@@ -24,6 +24,7 @@ import io.github.hyochan.kmpiap.PurchaseException
 import io.github.hyochan.kmpiap.PurchaseFlowStatus
 import io.github.hyochan.kmpiap.kmpIapInstance
 import io.github.hyochan.kmpiap.openiap.FetchProductsResultSubscriptions
+import io.github.hyochan.kmpiap.openiap.PricingPhaseAndroid
 import io.github.hyochan.kmpiap.openiap.RequestPurchaseProps
 import io.github.hyochan.kmpiap.openiap.RequestSubscriptionPropsByPlatforms
 import io.github.hyochan.kmpiap.openiap.RequestSubscriptionIosProps
@@ -36,6 +37,11 @@ import io.github.hyochan.kmpiap.openiap.ActiveSubscription
 import io.github.hyochan.kmpiap.openiap.SubscriptionOffer
 import io.github.hyochan.kmpiap.openiap.ProductSubscriptionAndroid
 import io.github.hyochan.kmpiap.openiap.ProductSubscriptionIOS
+import io.github.hyochan.kmpiap.openiap.IapStore
+import io.github.hyochan.kmpiap.openiap.Purchase
+import io.github.hyochan.kmpiap.openiap.PurchaseState
+import io.github.hyochan.kmpiap.openiap.SubscriptionProductReplacementParamsAndroid
+import io.github.hyochan.kmpiap.openiap.SubscriptionReplacementModeAndroid
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.filter
 import kotlin.time.Instant
@@ -60,6 +66,30 @@ private suspend fun loadActiveSubscriptions(): List<ActiveSubscription> =
             subscription.copy(productId = it)
         }
     }
+
+/** Without the current plan's token, Google Play sells a second subscription. */
+private suspend fun currentPlayPlan(targetProductId: String): Purchase? =
+    kmpIapInstance.getAvailablePurchases().firstOrNull {
+        it.store == IapStore.Google &&
+            it.purchaseState == PurchaseState.Purchased &&
+            it.productId != targetProductId &&
+            it.productId in SubscriptionQueryIds &&
+            !it.purchaseToken.isNullOrEmpty()
+    }
+
+/** The plan Play sells by default: the last phase of the first offer. */
+private fun soldPlan(target: ProductSubscription): PricingPhaseAndroid? =
+    (target as? ProductSubscriptionAndroid)?.subscriptionOffers?.firstOrNull()
+        ?.pricingPhasesAndroid?.pricingPhaseList?.lastOrNull()
+
+/** Play only allows a full-price change into a prepaid plan. */
+private fun replacementModeFor(target: ProductSubscription): SubscriptionReplacementModeAndroid {
+    return if (soldPlan(target)?.recurrenceMode == 3) {
+        SubscriptionReplacementModeAndroid.ChargeFullPrice
+    } else {
+        SubscriptionReplacementModeAndroid.WithoutProration
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -127,37 +157,29 @@ fun SubscriptionFlowScreen(navController: NavController) {
                 isConnecting = false
                 isLoadingProducts = true
                 
-                // Load active subscriptions and subscription products in parallel
-                val activeSubscriptionsDeferred = async {
-                    try {
-                        loadActiveSubscriptions()
-                    } catch (e: Exception) {
-                        println("Failed to get active subscriptions: ${e.message}")
-                        emptyList()
-                    }
-                }
-                
-                val subscriptionProductsDeferred = async {
-                    try {
-                        val result = (kmpIapInstance as QueryResolver).fetchProducts(
-                            ProductRequest(
-                                skus = SUBSCRIPTION_IDS,
-                                type = ProductQueryType.Subs
-                            )
-                        )
-                        when (result) {
-                            is FetchProductsResultSubscriptions -> result.value.orEmpty()
-                            else -> emptyList()
-                        }
-                    } catch (e: Exception) {
-                        println("Failed to load subscription products: ${e.message}")
-                        throw e
-                    }
-                }
-                
-                // Wait for all results with timeout
+                // Load active subscriptions and subscription products in parallel.
+                // The timeout's scope owns both, so a failure reaches the catch below.
                 val results = withTimeoutOrNull(10000) {
-                    Pair(activeSubscriptionsDeferred.await(), subscriptionProductsDeferred.await())
+                    val active = async {
+                        try {
+                            loadActiveSubscriptions()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            println("Failed to get active subscriptions: ${e.message}")
+                            emptyList()
+                        }
+                    }
+                    val result = (kmpIapInstance as QueryResolver).fetchProducts(
+                        ProductRequest(
+                            skus = SUBSCRIPTION_IDS,
+                            type = ProductQueryType.Subs
+                        )
+                    )
+                    Pair(
+                        active.await(),
+                        (result as? FetchProductsResultSubscriptions)?.value.orEmpty()
+                    )
                 } ?: Pair(emptyList(), emptyList())
                 
                 // Process results
@@ -660,12 +682,23 @@ fun SubscriptionFlowScreen(navController: NavController) {
                                     isProcessing = true
                                     purchaseResult = null
                                     try {
+                                        val playPlan = (subscription as? ProductSubscriptionAndroid)
+                                            ?.let { currentPlayPlan(it.id) }
                                         kmpIapInstance.requestPurchase(
                                             RequestPurchaseProps(
                                                 request = RequestPurchaseProps.Request.Subscription(
                                                     RequestSubscriptionPropsByPlatforms(
                                                         apple = RequestSubscriptionIosProps(sku = subscription.id, quantity = 1),
-                                                        google = RequestSubscriptionAndroidProps(skus = listOf(subscription.id)),
+                                                        google = RequestSubscriptionAndroidProps(
+                                                            skus = listOf(subscription.id),
+                                                            purchaseToken = playPlan?.purchaseToken,
+                                                            subscriptionProductReplacementParams = playPlan?.let {
+                                                                SubscriptionProductReplacementParamsAndroid(
+                                                                    oldProductId = it.productId,
+                                                                    replacementMode = replacementModeFor(subscription),
+                                                                )
+                                                            },
+                                                        ),
                                                     )
                                                 ),
                                                 type = ProductQueryType.Subs,
@@ -934,7 +967,8 @@ fun SubscriptionCard(
                     horizontalAlignment = Alignment.End
                 ) {
                     Text(
-                        text = subscription.displayPrice,
+                        // displayPrice names the first plan that renews.
+                        text = soldPlan(subscription)?.formattedPrice ?: subscription.displayPrice,
                         fontWeight = FontWeight.Bold,
                         fontSize = 20.sp,
                         color = AppColors.Primary

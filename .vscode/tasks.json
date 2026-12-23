@@ -124,7 +124,7 @@
             "label": "🧪 Google: Run Unit Tests",
             "type": "shell",
             "command": "./gradlew",
-            "args": [":openiap:testDebugUnitTest", "--no-daemon"],
+            "args": [":openiap:testPlayDebugUnitTest", "--no-daemon"],
             "options": {
                 "cwd": "${workspaceFolder}/packages/google"
             },

@@ -17,6 +17,7 @@ void main() {
   late List<MethodCall> log;
   late List<Map<String, dynamic>> ownership;
   late List<Map<String, dynamic>> active;
+  Map<String, dynamic>? playProduct;
   PlatformException? recoveryFailure;
   PlatformException? manageFailure;
   final flows = <AppPurchaseFlow>[];
@@ -46,6 +47,7 @@ void main() {
     log = <MethodCall>[];
     ownership = [];
     active = [];
+    playProduct = null;
     recoveryFailure = null;
     manageFailure = null;
     dotenv.loadFromString(isOptional: true);
@@ -61,6 +63,7 @@ void main() {
               .replaceAll('-', '')
               .toLowerCase();
           if (type == 'subs') {
+            if (playProduct != null) return [playProduct];
             return <Map<String, dynamic>>[
               <String, dynamic>{
                 'platform': 'ios',
@@ -284,10 +287,104 @@ void main() {
     }
   });
 
-  for (final store in [IapStore.Google, IapStore.Amazon]) {
-    testWidgets('replaces the current plan in place only on Play ($store)',
-        (tester) async {
+  testWidgets('sends the plan Play owns even when the screen has not loaded it',
+      (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    active = [];
+    try {
+      await tester.pumpWidget(screen('android'));
+      await tester.pumpAndSettle();
+      ownership = [
+        PurchaseAndroid(
+          id: 'current',
+          productId: 'dev.hyo.martie.premium_year',
+          purchaseToken: 'current-token',
+          purchaseState: PurchaseState.Purchased,
+          isAcknowledgedAndroid: true,
+          transactionDate: 1,
+          quantity: 1,
+          isAutoRenewing: true,
+          store: IapStore.Google,
+          storeId: 'play',
+        ).toJson(),
+      ];
+
+      await tester.ensureVisible(find.text('Subscribe'));
+      await tester.tap(find.text('Subscribe'));
+      await tester.pumpAndSettle();
+
+      final request =
+          log.singleWhere((call) => call.method == 'requestPurchase');
+      final arguments = request.arguments as Map<dynamic, dynamic>;
+      expect(arguments['purchaseToken'], 'current-token');
+      expect(
+        arguments['subscriptionProductReplacementParams'],
+        {
+          'oldProductId': 'dev.hyo.martie.premium_year',
+          'replacementMode': 'with-time-proration',
+        },
+      );
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+      await closeScreen(tester);
+    }
+  });
+
+  // Play lists a prepaid plan first, so that is the one it sells.
+  Map<String, dynamic> prepaidFirst() {
+    SubscriptionOffer offer(String price, int recurrenceMode) =>
+        SubscriptionOffer(
+          id: price,
+          displayPrice: 'offer $price',
+          price: 1,
+          type: DiscountOfferType.Promotional,
+          pricingPhasesAndroid: PricingPhasesAndroid(pricingPhaseList: [
+            PricingPhaseAndroid(
+              billingCycleCount: 0,
+              billingPeriod: 'P1M',
+              formattedPrice: price,
+              priceAmountMicros: '1',
+              priceCurrencyCode: 'USD',
+              recurrenceMode: recurrenceMode,
+            ),
+          ]),
+        );
+    return ProductSubscriptionAndroid(
+      id: 'dev.hyo.martie.premium',
+      title: 'Premium Monthly',
+      nameAndroid: 'Premium Monthly',
+      description: 'Unlock premium access',
+      currency: 'USD',
+      displayPrice: r'$99.99',
+      subscriptionOffers: [offer(r'$7.77', 3), offer(r'$99.99', 1)],
+    ).toJson();
+  }
+
+  testWidgets('prices the plan Play sells when it lists a prepaid one first',
+      (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    playProduct = prepaidFirst();
+    try {
+      await tester.pumpWidget(screen('android'));
+      await tester.pumpAndSettle();
+      expect(find.text(r'$7.77'), findsOneWidget);
+      expect(find.text(r'$99.99'), findsNothing);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+      await closeScreen(tester);
+    }
+  });
+
+  for (final (store, prepaid) in [
+    (IapStore.Google, false),
+    (IapStore.Google, true),
+    (IapStore.Amazon, false),
+  ]) {
+    testWidgets(
+        'replaces the current plan in place only on Play '
+        '($store${prepaid ? ', prepaid' : ''})', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      if (prepaid) playProduct = prepaidFirst();
       active = [
         const ActiveSubscription(
           productId: 'dev.hyo.martie.premium_year',
@@ -334,7 +431,8 @@ void main() {
           onPlay
               ? {
                   'oldProductId': 'dev.hyo.martie.premium_year',
-                  'replacementMode': 'with-time-proration',
+                  'replacementMode':
+                      prepaid ? 'charge-full-price' : 'with-time-proration',
                 }
               : null,
         );

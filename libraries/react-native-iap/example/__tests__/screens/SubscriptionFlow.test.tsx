@@ -25,6 +25,7 @@ jest.mock(
 );
 
 const requestPurchaseMock = RNIap.requestPurchase as jest.Mock;
+const getAvailablePurchasesMock = RNIap.getAvailablePurchases as jest.Mock;
 const deepLinkToSubscriptionsMock = RNIap.deepLinkToSubscriptions as jest.Mock;
 
 // The extra token-like field exercises the console redaction.
@@ -336,6 +337,100 @@ describe('SubscriptionFlow Screen', () => {
     );
   });
 
+  it.each([
+    [3, 'charge-full-price'],
+    [1, 'without-proration'],
+  ])(
+    'sends the plan Play owns even when the screen has not loaded it (recurrence %s)',
+    async (recurrenceMode, replacementMode) => {
+      Platform.OS = 'android';
+      mockIapState({
+        subscriptions: [
+          {
+            ...sampleSubscription,
+            subscriptionOffers: [
+              {
+                id: 'premium',
+                displayPrice: '$9.99',
+                price: 9.99,
+                type: 'promotional',
+                pricingPhasesAndroid: {
+                  pricingPhaseList: [
+                    {
+                      billingCycleCount: 0,
+                      billingPeriod: 'P1M',
+                      formattedPrice: '$9.99',
+                      priceAmountMicros: '9990000',
+                      priceCurrencyCode: 'USD',
+                      recurrenceMode,
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      });
+      const {getByText} = await render(<SubscriptionFlow />);
+      getAvailablePurchasesMock.mockResolvedValueOnce([
+        {
+          ...premium,
+          productId: 'dev.hyo.martie.premium_year',
+          store: 'google',
+          storeId: 'google',
+        },
+      ]);
+      await fireEvent.press(getByText('Subscribe'));
+
+      await waitFor(() =>
+        expect(requestPurchaseMock).toHaveBeenCalledWith({
+          request: {
+            apple: {sku: premium.productId},
+            google: {
+              skus: [premium.productId],
+              purchaseToken: 'token',
+              subscriptionProductReplacementParams: {
+                oldProductId: 'dev.hyo.martie.premium_year',
+                replacementMode,
+              },
+            },
+          },
+          type: 'subs',
+        }),
+      );
+    },
+  );
+
+  it('does not ask Play to replace a plan with itself', async () => {
+    Platform.OS = 'android';
+    const {getByText} = await render(<SubscriptionFlow />);
+    getAvailablePurchasesMock.mockResolvedValueOnce([
+      {...premium, store: 'google', storeId: 'google'},
+    ]);
+    await fireEvent.press(getByText('Subscribe'));
+
+    await waitFor(() =>
+      expect(requestPurchaseMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          request: {
+            apple: {sku: premium.productId},
+            google: {skus: [premium.productId]},
+          },
+        }),
+      ),
+    );
+  });
+
+  it('sells nothing when the current plan cannot be read', async () => {
+    Platform.OS = 'android';
+    const {getByText} = await render(<SubscriptionFlow />);
+    getAvailablePurchasesMock.mockRejectedValueOnce(new Error('offline'));
+    await fireEvent.press(getByText('Subscribe'));
+
+    expect(await waitFor(() => getByText(/offline/))).toBeTruthy();
+    expect(requestPurchaseMock).not.toHaveBeenCalled();
+  });
+
   it('handles upgrade/downgrade plan change for premium subscription (Android only)', async () => {
     // Mock Platform to be Android since iOS doesn't show upgrade/downgrade UI
     Platform.OS = 'android';
@@ -572,6 +667,42 @@ describe('SubscriptionFlow Screen', () => {
       alertSpy.mockRestore();
     },
   );
+
+  it('prices the plan Play sells when it lists a prepaid one first', async () => {
+    const offer = (id: string, price: string, recurrenceMode: number) => ({
+      id,
+      displayPrice: price,
+      price: 1,
+      type: 'promotional' as const,
+      pricingPhasesAndroid: {
+        pricingPhaseList: [
+          {
+            formattedPrice: price,
+            priceAmountMicros: '1',
+            priceCurrencyCode: 'USD',
+            billingPeriod: 'P1M',
+            billingCycleCount: 0,
+            recurrenceMode,
+          },
+        ],
+      },
+    });
+    mockIapState({
+      subscriptions: [
+        {
+          ...sampleSubscription,
+          displayPrice: '$99.99',
+          subscriptionOffers: [
+            offer('prepaid', '$7.77', 3),
+            offer('yearly', '$99.99', 1),
+          ],
+        },
+      ],
+    });
+    const {getByText, queryByText} = await render(<SubscriptionFlow />);
+    expect(getByText('$7.77')).toBeTruthy();
+    expect(queryByText('$99.99')).toBeNull();
+  });
 
   it.each([
     {autoRenewingAndroid: true, expected: '✅ Enabled'},

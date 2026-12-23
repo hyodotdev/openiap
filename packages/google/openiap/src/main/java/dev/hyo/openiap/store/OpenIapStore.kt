@@ -29,6 +29,7 @@ import dev.hyo.openiap.RequestSubscriptionPropsByPlatforms
 import dev.hyo.openiap.RequestPurchaseResultPurchase
 import dev.hyo.openiap.RequestPurchaseResultPurchases
 import dev.hyo.openiap.RequestPurchaseResult
+import dev.hyo.openiap.SubscriptionReplacementModeAndroid
 import dev.hyo.openiap.MutationRequestPurchaseHandler
 import dev.hyo.openiap.QueryFetchProductsHandler
 import dev.hyo.openiap.QueryGetAvailablePurchasesHandler
@@ -83,6 +84,13 @@ internal object OpenIapStorePurchaseRequestResolver {
             is RequestPurchaseProps.Request.Purchase -> request.value.google?.skus
             is RequestPurchaseProps.Request.Subscription -> request.value.google?.skus
         }.orEmpty()
+
+    /** The product a deferred plan change replaces; Play reports the change under it until renewal. */
+    fun deferredFromSku(props: RequestPurchaseProps): String? =
+        (props.request as? RequestPurchaseProps.Request.Subscription)
+            ?.value?.google?.subscriptionProductReplacementParams
+            ?.takeIf { it.replacementMode == SubscriptionReplacementModeAndroid.Deferred }
+            ?.oldProductId
 }
 
 /** Exposes provider operations and observable StateFlows for UI layers. */
@@ -132,9 +140,9 @@ class OpenIapStore(private val module: OpenIapProtocol) {
     private val _status = MutableStateFlow(IapStatus())
     val status: StateFlow<IapStatus> = _status.asStateFlow()
 
-    // Finish attempt per purchase token; see finishOncePerToken.
+    // Finish attempt per purchase token and whether it consumes; see finishOncePerToken.
     private val finishesByToken =
-        java.util.concurrent.ConcurrentHashMap<String, CompletableDeferred<Unit>>()
+        java.util.concurrent.ConcurrentHashMap<Pair<String, Boolean>, CompletableDeferred<Unit>>()
 
     // Listeners added through this store, which hear the refusals it makes itself.
     private val purchaseErrorListeners = java.util.concurrent.CopyOnWriteArraySet<OpenIapPurchaseErrorListener>()
@@ -237,11 +245,22 @@ class OpenIapStore(private val module: OpenIapProtocol) {
         releasePurchasing(purchaseClaim.get())
     }
 
+    // Play can repeat a choice, which must not end a newer request for the same product.
+    private val endedByChoiceTokens = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+
+    // The same for developer billing, whose details can name another product or none.
+    private val developerProvidedBillingListener =
+        dev.hyo.openiap.listener.OpenIapDeveloperProvidedBillingListener { details ->
+            val token = details.externalTransactionToken
+            if (token == null || endedByChoiceTokens.add(token)) endRequestFor(details.products.map { it.id })
+        }
+
     private fun attachPurchaseListeners() {
         if (purchaseListenersAttached) return
         module.addPurchaseUpdateListener(purchaseUpdateListener)
         module.addPurchaseErrorListener(purchaseErrorListener)
         module.addUserChoiceBillingListener(userChoiceBillingListener)
+        module.addDeveloperProvidedBillingListener(developerProvidedBillingListener)
         module.addConnectionStateListener(connectionStateListener)
         purchaseListenersAttached = true
     }
@@ -251,6 +270,7 @@ class OpenIapStore(private val module: OpenIapProtocol) {
         module.removePurchaseUpdateListener(purchaseUpdateListener)
         module.removePurchaseErrorListener(purchaseErrorListener)
         module.removeUserChoiceBillingListener(userChoiceBillingListener)
+        module.removeDeveloperProvidedBillingListener(developerProvidedBillingListener)
         module.removeConnectionStateListener(connectionStateListener)
         purchaseListenersAttached = false
     }
@@ -456,7 +476,9 @@ class OpenIapStore(private val module: OpenIapProtocol) {
         // sku. Like a native refusal, it reaches the error listeners too.
         val skus = OpenIapStorePurchaseRequestResolver.skus(props)
         val sku = skus.firstOrNull()
-        val claim = sku?.let { claimPurchasing(skus) }
+        val claim = sku?.let {
+            claimPurchasing(skus + listOfNotNull(OpenIapStorePurchaseRequestResolver.deferredFromSku(props)))
+        }
         if (sku != null && claim == null) {
             val refusal = OpenIapError.PurchaseInProgress().withProductId(sku)
             for (listener in purchaseErrorListeners) runCatching { listener.onPurchaseError(refusal) }
@@ -502,12 +524,16 @@ class OpenIapStore(private val module: OpenIapProtocol) {
     /**
      * Finishes each purchase token once: concurrent callers share one attempt and its failure,
      * and a failure allows a retry. A cancelled attempt is no result, so its waiters run their own.
+     * An acknowledged purchase can still be consumed; a consumed one needs no acknowledgement.
      */
     private suspend fun finishOncePerToken(purchase: PurchaseInput, isConsumable: Boolean?) {
-        val token = purchase.purchaseToken
+        val consume = isConsumable == true
+        val key = purchase.purchaseToken?.let { it to consume }
         while (true) {
             val attempt = CompletableDeferred<Unit>()
-            val shared = token?.let { finishesByToken.putIfAbsent(it, attempt) }
+            val shared = key?.let { (token, _) ->
+                finishesByToken[key] ?: finishesByToken[token to true] ?: finishesByToken.putIfAbsent(key, attempt)
+            }
             if (shared != null) {
                 try {
                     shared.await()
@@ -523,11 +549,11 @@ class OpenIapStore(private val module: OpenIapProtocol) {
                 attempt.complete(Unit)
                 return
             } catch (e: CancellationException) {
-                token?.let { finishesByToken.remove(it, attempt) }
+                key?.let { finishesByToken.remove(it, attempt) }
                 attempt.cancel()
                 throw e
             } catch (e: Exception) {
-                token?.let { finishesByToken.remove(it, attempt) }
+                key?.let { finishesByToken.remove(it, attempt) }
                 attempt.completeExceptionally(e)
                 setError(e.message)
                 throw e

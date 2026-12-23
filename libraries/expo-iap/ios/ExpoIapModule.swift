@@ -37,8 +37,19 @@ public final class ExpoIapModule: Module {
             }
         }
 
+        OnStartObserving(IapEvent.promotedProductIos.rawValue) { [weak self] in
+            guard let self else { return }
+            ExpoIapHelper.observePromotedProduct(module: self)
+        }
+
+        OnStopObserving(IapEvent.promotedProductIos.rawValue) { [weak self] in
+            guard let self else { return }
+            ExpoIapHelper.stopObservingPromotedProduct(module: self)
+        }
+
         OnDestroy { [weak self] in
             guard let self else { return }
+            ExpoIapHelper.stopObservingPromotedProduct(module: self)
             Task { @MainActor [self] in
                 guard let listenerGeneration = self.listenerGeneration else { return }
                 self.listenerGeneration = nil

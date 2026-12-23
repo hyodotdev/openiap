@@ -151,6 +151,9 @@ jobs:
       - name: Test
         run: yarn test:ci
 
+      - name: Test the example
+        run: yarn test:ci:example --runInBand
+
       - name: Enforce project and patch coverage
         env:
           COVERAGE_BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD^' }}

@@ -11,7 +11,7 @@ internal fun List<Purchase>.activeSubscriptions(ids: Set<String>): List<ActiveSu
         .filter { purchase ->
             purchase.currentPlanId != null &&
                 purchase.purchaseState == PurchaseState.Purchased &&
-                (ids.isEmpty() || purchase.productId in ids)
+                (ids.isEmpty() || purchase.productId in ids || purchase.currentPlanId in ids)
         }
         .map { it.toActiveSubscription() }
 

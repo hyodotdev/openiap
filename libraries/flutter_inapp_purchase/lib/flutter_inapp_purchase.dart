@@ -148,13 +148,19 @@ class _SharedNativeState {
     };
   }
 
+  /// Whether [purchase] was made after a request for its product that is still
+  /// waiting. Leaves that request's mark.
+  bool boughtAfterRequest(gentype.Purchase purchase) {
+    final askedAt = requestedProductIds[purchase.productId]?.first;
+    return askedAt != null &&
+        purchase.transactionDate >= askedAt - _purchaseRequestClockSkewMs;
+  }
+
   /// Whether the app asked for [purchase]: bought after the request, or a
   /// plan change to what it asked for. Clears that request's mark.
   bool wasRequested(gentype.Purchase purchase) {
-    final askedAt = requestedProductIds[purchase.productId]?.first;
-    final bought = askedAt != null &&
-        purchase.transactionDate >= askedAt - _purchaseRequestClockSkewMs &&
-        _takeMark(purchase.productId);
+    final bought =
+        boughtAfterRequest(purchase) && _takeMark(purchase.productId);
     final changeTargets = purchase is gentype.PurchaseAndroid
         ? purchase.pendingPurchaseUpdateAndroid?.products
         : null;
@@ -185,9 +191,15 @@ class _SharedNativeState {
   /// or a failed connect; only endConnection forgets it.
   bool billingProgramKept = false;
 
+  /// Whether native reconnected by itself after a drop; endConnection still
+  /// has to close that client.
+  bool nativeReconnected = false;
+
   /// A new connection replays transactions, so delivered ids start over.
   void markDisconnected() {
     connectionDrops++;
+    nativeReconnected = false;
+    pendingPromotedProductIOS = null;
     purchaseUpdatedHistoryIOS.clear();
   }
 
@@ -275,8 +287,19 @@ class FlutterInappPurchase with RequestPurchaseBuilderApi {
     StreamSubscription<gentype.Purchase>? subscription;
     late StreamController<gentype.Purchase> controller;
     var retainedNonDedupingListener = false;
+    // Listening again while the native call below runs must not attach twice.
+    var listenAttempt = 0;
     controller = StreamController<gentype.Purchase>.broadcast(
       onListen: () async {
+        final attempt = ++listenAttempt;
+        // Before the native call: a transaction may arrive while it runs.
+        subscription = _purchaseUpdatedListenerStreamIOS(
+          dedupeTransactionIOS: dedupeTransactionIOS,
+        ).listen(
+          controller.add,
+          onError: controller.addError,
+          onDone: controller.close,
+        );
         try {
           if (dedupeTransactionIOS) {
             await _setDedupingPurchaseUpdatedListenerOptionsIOS(options);
@@ -284,26 +307,25 @@ class FlutterInappPurchase with RequestPurchaseBuilderApi {
             retainedNonDedupingListener = true;
             await _retainNonDedupingPurchaseUpdatedListenerIOS();
           }
-          if (!controller.hasListener) return;
-          subscription = _purchaseUpdatedListenerStreamIOS(
-            dedupeTransactionIOS: dedupeTransactionIOS,
-          ).listen(
-            controller.add,
-            onError: controller.addError,
-            onDone: controller.close,
-          );
         } catch (error, stackTrace) {
+          if (attempt == listenAttempt) {
+            final failed = subscription;
+            subscription = null;
+            await failed?.cancel();
+          }
           controller.addError(error, stackTrace);
         }
       },
       onCancel: () async {
         final activeSubscription = subscription;
         subscription = null;
+        // Read before the await: a new listener can retain again meanwhile.
+        final releaseNonDedupingListener = retainedNonDedupingListener;
+        retainedNonDedupingListener = false;
         try {
           await activeSubscription?.cancel();
         } finally {
-          if (retainedNonDedupingListener) {
-            retainedNonDedupingListener = false;
+          if (releaseNonDedupingListener) {
             await _releaseNonDedupingPurchaseUpdatedListenerIOS();
           }
         }
@@ -482,6 +504,8 @@ class FlutterInappPurchase with RequestPurchaseBuilderApi {
         final state = jsonDecode(call.arguments as String);
         if (state is Map && state['connected'] == false) {
           _shared.markDisconnected();
+        } else if (state is Map && state['connected'] == true) {
+          _shared.nativeReconnected = true;
         }
         break;
       case 'iap-promoted-product':
@@ -562,6 +586,12 @@ class FlutterInappPurchase with RequestPurchaseBuilderApi {
             _shared.acknowledgedAndroidPurchaseTokens,
       );
 
+      // A promotion the app itself bought no longer waits to be shown; an old
+      // transaction for the same product does not answer the tap.
+      if (purchase.productId == _shared.pendingPromotedProductIOS &&
+          _shared.boughtAfterRequest(purchase)) {
+        _shared.pendingPromotedProductIOS = null;
+      }
       controller.add(purchase);
     } catch (e, stackTrace) {
       debugPrint(
@@ -631,6 +661,8 @@ class FlutterInappPurchase with RequestPurchaseBuilderApi {
               );
               final connected = nativeResult != false;
               _isInitialized = connected;
+              // Native also reports a normal connect, which this instance owns.
+              if (connected) _shared.nativeReconnected = false;
               _isIapUnavailable = !connected;
               return connected;
             } on PlatformException catch (error) {
@@ -660,8 +692,10 @@ class FlutterInappPurchase with RequestPurchaseBuilderApi {
   gentype.MutationEndConnectionHandler get endConnection =>
       () => _shared.connectionChanges.run(() async {
             // A dropped or failed connection still needs native to forget
-            // the billing program it kept.
-            if (!_isInitialized && !_shared.billingProgramKept) {
+            // the billing program it kept, or to close a client it reopened.
+            if (!_isInitialized &&
+                !_shared.billingProgramKept &&
+                !_shared.nativeReconnected) {
               return false;
             }
 

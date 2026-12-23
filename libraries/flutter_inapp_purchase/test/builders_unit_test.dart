@@ -169,6 +169,22 @@ void main() {
       expect(json['requestSubscription'], isNotNull);
     });
 
+    test('build() keeps the Android offer token for a subscription', () {
+      final builder = RequestPurchaseBuilder()
+        ..type = ProductQueryType.Subs
+        ..android.skus = ['android_sub']
+        ..android.offerToken = 'intro';
+
+      final google = (builder.build().toJson()['requestSubscription']
+          as Map<String, dynamic>)['google'] as Map<String, dynamic>;
+      expect(google['subscriptionOffers'], [
+        {'offerToken': 'intro', 'sku': 'android_sub'},
+      ]);
+
+      builder.android.skus = ['android_sub', 'other_sub'];
+      expect(builder.build, throwsArgumentError);
+    });
+
     test('type setter accepts ProductType', () {
       final builder = RequestPurchaseBuilder()
         ..ios.sku = 'product'

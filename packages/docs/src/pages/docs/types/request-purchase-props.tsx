@@ -218,6 +218,7 @@ await OpenIapClient.Mutation.RequestPurchaseAsync(
     {
         RequestPurchase = new RequestPurchasePropsByPlatforms
         {
+            Apple = new RequestPurchaseIosProps { Sku = "premium" },
             Google = new RequestPurchaseAndroidProps
             {
                 Skus = new[] { "premium" },
@@ -232,6 +233,7 @@ await OpenIapClient.Mutation.RequestPurchaseAsync(
     {
         RequestSubscription = new RequestSubscriptionPropsByPlatforms
         {
+            Apple = new RequestSubscriptionIosProps { Sku = "monthly_sub" },
             Google = new RequestSubscriptionAndroidProps
             {
                 Skus = new[] { "monthly_sub" },

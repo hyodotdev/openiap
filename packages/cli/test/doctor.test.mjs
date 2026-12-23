@@ -1062,6 +1062,50 @@ test("a key in eas.json reaches the binary EAS builds", () => {
   );
 });
 
+test("eas.json is read with comments and trailing commas, and named when it cannot be", () => {
+  const eas = (key) =>
+    `{\n  // production build\n  "build": {"production": {"env": {"EXPO_PUBLIC_IAPKIT_API_KEY": "${key}"},}},\n}`;
+  withProject({ ...EXPO, "eas.json": eas(SECRET_KEY) }, (root) =>
+    assert.ok(ids(root).includes("iapkit-secret-key-in-client")),
+  );
+  withProject({ ...EXPO, "eas.json": eas("openiap-kit_pk_1") }, (root) =>
+    assert.deepEqual(ids(root), []),
+  );
+  withProject({ ...EXPO, "eas.json": '{"build": {{' }, (root) =>
+    assert.deepEqual(ids(root), ["eas-json-invalid"]),
+  );
+});
+
+test("eas.json is read as JSON5, the way EAS reads it", () => {
+  const eas = (key) => `{
+  build: { /* shipped */
+    'production': {
+      "env": { "API_URL": "https://a//b", 'NOTE': 'it\\'s "quoted", }', EXPO_PUBLIC_IAPKIT_API_KEY: "${key}", },
+    },
+  },
+}`;
+  withProject({ ...EXPO, "eas.json": eas(SECRET_KEY) }, (root) =>
+    assert.ok(ids(root).includes("iapkit-secret-key-in-client")),
+  );
+  withProject({ ...EXPO, "eas.json": eas("openiap-kit_pk_1") }, (root) =>
+    assert.deepEqual(ids(root), []),
+  );
+});
+
+test("eas.json escapes and an unfinished comment are read as JSON5", () => {
+  const key = `\\x${SECRET_KEY.charCodeAt(0).toString(16)}${SECRET_KEY.slice(1)}`;
+  withProject(
+    {
+      ...EXPO,
+      "eas.json": `{build: {production: {env: {EXPO_PUBLIC_IAPKIT_API_KEY: '${key}'}}}}`,
+    },
+    (root) => assert.ok(ids(root).includes("iapkit-secret-key-in-client")),
+  );
+  withProject({ ...EXPO, "eas.json": "{" + "/*".repeat(200_000) }, (root) =>
+    assert.deepEqual(ids(root), ["eas-json-invalid"]),
+  );
+});
+
 test("a key inside an env comment is not shipped", () => {
   withProject(
     {
@@ -2866,21 +2910,36 @@ test("store flags use Groovy boolean values for both Android stores", () => {
 });
 
 test("an unregistered community provider needs only a fixed coordinate pair", () => {
-  withProject({...EXPO, "android/gradle.properties": "openiapStore=community_fixture\nopeniapProvider=dev.example:provider:1.0.0\n"}, (root) => {
-    assert.ok(!ids(root).includes("android-store-unknown"));
-    assert.ok(!ids(root).includes("android-store-flavor-mismatch"));
-  });
+  withProject(
+    {
+      ...EXPO,
+      "android/gradle.properties":
+        "openiapStore=community_fixture\nopeniapProvider=dev.example:provider:1.0.0\n",
+    },
+    (root) => {
+      assert.ok(!ids(root).includes("android-store-unknown"));
+      assert.ok(!ids(root).includes("android-store-flavor-mismatch"));
+    },
+  );
 });
 
 test("a community store uses the neutral provider flavor and Play guidance removes the pair", () => {
-  withProject({...EXPO,
-    "android/gradle.properties": "openiapStore=community_fixture\nopeniapProvider=dev.example:provider:1.0.0\n",
-    "android/app/build.gradle.kts": 'missingDimensionStrategy("platform", "provider")\n',
-  }, (root) => {
-    assert.ok(!ids(root).includes("android-store-flavor-mismatch"));
-    const warning = doctor(root).findings.find((one) => one.id === "android-store-not-play");
-    assert.match(warning.fix, /both openiapStore and openiapProvider/);
-  });
+  withProject(
+    {
+      ...EXPO,
+      "android/gradle.properties":
+        "openiapStore=community_fixture\nopeniapProvider=dev.example:provider:1.0.0\n",
+      "android/app/build.gradle.kts":
+        'missingDimensionStrategy("platform", "provider")\n',
+    },
+    (root) => {
+      assert.ok(!ids(root).includes("android-store-flavor-mismatch"));
+      const warning = doctor(root).findings.find(
+        (one) => one.id === "android-store-not-play",
+      );
+      assert.match(warning.fix, /both openiapStore and openiapProvider/);
+    },
+  );
 });
 
 test("doctor rejects incomplete or conflicting provider coordinates", () => {
@@ -2894,17 +2953,35 @@ test("doctor rejects incomplete or conflicting provider coordinates", () => {
     "openiapStore=unknown\nopeniapProvider=dev.example:provider:1.0.0\n",
     "openiapStore=community_fixture\nopeniapProvider=dev.example:provider:1.0.0-SNAPSHOT\n",
     "openiapStore=community_fixture\nopeniapProvider=dev.example:provider:1.0.0-snapshot\n",
-  ]) withProject({...EXPO, "android/gradle.properties": properties}, (root) => assert.ok(ids(root).includes("android-store-unknown")));
+  ])
+    withProject({ ...EXPO, "android/gradle.properties": properties }, (root) =>
+      assert.ok(ids(root).includes("android-store-unknown")),
+    );
 });
 
 test("doctor refuses a snapshot provider version with Gradle's wording", () => {
-  for (const version of ["1.0.0-SNAPSHOT", "1.0.0-snapshot", "2.1.0-Snapshot.3"]) {
-    withProject({...EXPO, "android/gradle.properties": `openiapStore=community_fixture\nopeniapProvider=dev.example:provider:${version}\n`}, (root) => {
-      const unknown = doctor(root).findings.find((one) => one.id === "android-store-unknown");
-      assert.equal(unknown?.level, "error", version);
-      assert.equal(unknown.message, "openiapProvider must be group:artifact:version with a fixed version.");
-      assert.equal(unknown.line, 2);
-    });
+  for (const version of [
+    "1.0.0-SNAPSHOT",
+    "1.0.0-snapshot",
+    "2.1.0-Snapshot.3",
+  ]) {
+    withProject(
+      {
+        ...EXPO,
+        "android/gradle.properties": `openiapStore=community_fixture\nopeniapProvider=dev.example:provider:${version}\n`,
+      },
+      (root) => {
+        const unknown = doctor(root).findings.find(
+          (one) => one.id === "android-store-unknown",
+        );
+        assert.equal(unknown?.level, "error", version);
+        assert.equal(
+          unknown.message,
+          "openiapProvider must be group:artifact:version with a fixed version.",
+        );
+        assert.equal(unknown.line, 2);
+      },
+    );
   }
 });
 
@@ -2912,11 +2989,20 @@ test("a community id without openiapProvider names both fixes", () => {
   for (const properties of [
     "openiapStore=community_fixture\n",
     "openiapStore=goggle\n",
-  ]) withProject({...EXPO, "android/gradle.properties": properties}, (root) => {
-    const unknown = doctor(root).findings.find((one) => one.id === "android-store-unknown");
-    assert.match(unknown.message, /Community provider selection is incomplete or invalid/);
-    assert.match(unknown.fix, /play, horizon, amazon, or auto/);
-    assert.match(unknown.fix, /openiapProvider/);
-    assert.match(unknown.fix, /group:artifact:version/);
-  });
+  ])
+    withProject(
+      { ...EXPO, "android/gradle.properties": properties },
+      (root) => {
+        const unknown = doctor(root).findings.find(
+          (one) => one.id === "android-store-unknown",
+        );
+        assert.match(
+          unknown.message,
+          /Community provider selection is incomplete or invalid/,
+        );
+        assert.match(unknown.fix, /play, horizon, amazon, or auto/);
+        assert.match(unknown.fix, /openiapProvider/);
+        assert.match(unknown.fix, /group:artifact:version/);
+      },
+    );
 });

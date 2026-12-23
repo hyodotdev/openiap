@@ -108,6 +108,7 @@ jest.mock('../../src', () => ({
   })),
   // The module loads at import, before these mocks are initialized.
   requestPurchase: (...args: unknown[]) => mockRequestPurchase(...args),
+  getAvailablePurchases: () => mockGetAvailablePurchases(),
   useIAP: (options?: UseIAPOptions) => {
     mockOptions = options;
     return mockUseIAP();
@@ -355,6 +356,47 @@ describe('SubscriptionFlow Component', () => {
     },
   );
 
+  it('shows the renewing plan period on Android, not the trial', async () => {
+    const subscription = createMockAndroidSubscription();
+    subscription.subscriptionOffers[0].pricingPhasesAndroid.pricingPhaseList.unshift(
+      {formattedPrice: 'Free', billingPeriod: 'P1W'},
+    );
+    mockUseIAP.mockReturnValue({
+      ...mockUseIAP(),
+      subscriptions: [subscription],
+    });
+    const {getByText} = await renderConnectedSubscriptionFlow();
+    expect(getByText('per 1 month')).toBeDefined();
+  });
+
+  it('shows the period of the offer the price comes from', async () => {
+    const subscription = createMockAndroidSubscription();
+    const [renewing] = subscription.subscriptionOffers;
+    const offerWith = (id: string, phase: object) => ({
+      ...renewing,
+      id,
+      pricingPhasesAndroid: {
+        pricingPhaseList: [
+          {formattedPrice: '$4.99', billingPeriod: 'P1M', ...phase},
+        ],
+      },
+    });
+    subscription.subscriptionOffers = [
+      offerWith('prepaid', {
+        formattedPrice: '$1.99',
+        billingPeriod: 'P1W',
+        recurrenceMode: 3,
+      }),
+      offerWith('monthly', {recurrenceMode: 1}),
+    ];
+    mockUseIAP.mockReturnValue({
+      ...mockUseIAP(),
+      subscriptions: [subscription],
+    });
+    const {getByText} = await renderConnectedSubscriptionFlow();
+    expect(getByText('per 1 month')).toBeDefined();
+  });
+
   it('shows the iOS base price and billing period instead of a discount', async () => {
     mockUseIAP.mockReturnValue({
       ...mockUseIAP(),
@@ -370,6 +412,121 @@ describe('SubscriptionFlow Component', () => {
     expect(getByText('$99.99')).toBeDefined();
     expect(getByText('per 1 year')).toBeDefined();
     expect(queryByText('Free')).toBeNull();
+  });
+
+  it.each([
+    ['ios', 'premium_year', 'Downgrade', 'at next renewal date'],
+    ['ios', 'premium', 'Upgrade', 'Pro-rated refund'],
+    [
+      'android',
+      'premium_year',
+      'Downgrade',
+      'Google Play: takes effect immediately',
+    ],
+    ['android', 'premium', 'Upgrade', 'Other stores: may wait'],
+  ] as const)(
+    'on %s from %s, the %s dialog says when the plan changes',
+    async (os, current, action, timing) => {
+      const previousOS = Platform.OS;
+      Platform.OS = os;
+      try {
+        const target = current === 'premium' ? 'premium_year' : 'premium';
+        mockUseIAP.mockReturnValue({
+          ...mockUseIAP(),
+          subscriptions: [
+            createMockSubscription({
+              id: `dev.hyo.martie.${target}`,
+              platform: os,
+            }),
+          ],
+          activeSubscriptions: [
+            {
+              productId: `dev.hyo.martie.${current}`,
+              isActive: true,
+              autoRenewingAndroid: true,
+            },
+          ],
+        });
+
+        const {getByText} = await renderConnectedSubscriptionFlow();
+        await fireEvent.press(getByText(new RegExp(`${action}$`)));
+
+        expect(Alert.alert).toHaveBeenCalledWith(
+          `${action} Subscription`,
+          expect.stringContaining(timing),
+          expect.anything(),
+        );
+      } finally {
+        Platform.OS = previousOS;
+      }
+    },
+  );
+
+  describe('on Android', () => {
+    const previousOS = Platform.OS;
+    beforeEach(() => {
+      Platform.OS = 'android';
+    });
+    afterEach(() => {
+      Platform.OS = previousOS;
+    });
+
+    it('sends the plan the store owns even when the screen has not loaded it', async () => {
+      const {getByText} = await renderConnectedSubscriptionFlow();
+      mockGetAvailablePurchases.mockResolvedValue([
+        {
+          productId: 'dev.hyo.martie.premium_year',
+          purchaseState: 'purchased',
+          purchaseToken: 'current-token',
+          store: 'google',
+        },
+      ]);
+      await fireEvent.press(getByText('Subscribe'));
+
+      await waitFor(() =>
+        expect(mockRequestPurchase).toHaveBeenCalledWith(
+          expect.objectContaining({
+            request: expect.objectContaining({
+              google: expect.objectContaining({
+                purchaseToken: 'current-token',
+                subscriptionProductReplacementParams: {
+                  oldProductId: 'dev.hyo.martie.premium_year',
+                  replacementMode: 'without-proration',
+                },
+              }),
+            }),
+          }),
+        ),
+      );
+    });
+
+    it('does not ask Play to replace a plan with itself', async () => {
+      const {getByText} = await renderConnectedSubscriptionFlow();
+      mockGetAvailablePurchases.mockResolvedValue([
+        {
+          productId: 'dev.hyo.martie.premium',
+          purchaseState: 'purchased',
+          purchaseToken: 'current-token',
+          store: 'google',
+        },
+      ]);
+      await fireEvent.press(getByText('Subscribe'));
+
+      await waitFor(() => expect(mockRequestPurchase).toHaveBeenCalled());
+      const {google} = mockRequestPurchase.mock.calls[0][0].request;
+      expect(google.skus).toEqual(['dev.hyo.martie.premium']);
+      expect(google.purchaseToken).toBeUndefined();
+      expect(google.subscriptionProductReplacementParams).toBeUndefined();
+    });
+
+    it('sells nothing when the current plan cannot be read', async () => {
+      const {getByText} = await renderConnectedSubscriptionFlow();
+      mockGetAvailablePurchases.mockRejectedValue(new Error('offline'));
+      await fireEvent.press(getByText('Subscribe'));
+
+      expect(await waitFor(() => getByText(/offline/))).toBeTruthy();
+      expect(mockRequestPurchase).not.toHaveBeenCalled();
+    });
   });
 
   it('should display active subscriptions when available', async () => {

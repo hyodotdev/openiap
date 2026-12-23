@@ -528,6 +528,8 @@ var props = Types.RequestPurchaseProps.new()
 props.request = Types.RequestPurchasePropsByPlatforms.new()
 props.request.apple = Types.RequestPurchaseIosProps.new()
 props.request.apple.sku = "com.app.premium"
+props.request.google = Types.RequestPurchaseAndroidProps.new()
+props.request.google.skus.assign(["com.app.premium"])
 props.type = Types.ProductQueryType.IN_APP
 await iap.request_purchase(props)`}</CodeBlock>
           ),

@@ -26,7 +26,12 @@ export interface IOSAlternativeBillingConfig {
 export const withIosAlternativeBilling: ConfigPlugin<
   IOSAlternativeBillingConfig | undefined
 > = (config, options) => {
-  if (!options || !options.countries || options.countries.length === 0) {
+  if (!options) return config;
+  if (!options.countries || options.countries.length === 0) {
+    WarningAggregator.addWarningIOS(
+      'expo-iap',
+      'iosAlternativeBilling needs at least one entry in "countries"; its other options were ignored',
+    );
     return config;
   }
 

@@ -133,17 +133,23 @@ the server, associate each fresh external transaction token with one checkout,
 and make reporting idempotent.
 
 ```http
-POST https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{packageName}/externalTransactions
+POST https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{packageName}/externalTransactions?externalTransactionId={your_transaction_id}
 Authorization: Bearer {oauth_token}
 Content-Type: application/json
 
 {
-  "externalTransactionToken": "token_from_reporting_details",
-  "productId": "your_product_id",
-  "externalTransactionId": "your_transaction_id",
-  "transactionTime": "2026-07-24T12:00:00Z"
+  "originalPreTaxAmount": { "priceMicros": "9990000", "currency": "USD" },
+  "originalTaxAmount": { "priceMicros": "0", "currency": "USD" },
+  "transactionTime": "2026-07-24T12:00:00Z",
+  "userTaxAddress": { "regionCode": "US" },
+  "oneTimeTransaction": {
+    "externalTransactionToken": "token_from_reporting_details"
+  }
 }
 ```
+
+A subscription sends `recurringTransaction` instead of `oneTimeTransaction`; see
+[Google's reference](https://developers.google.com/android-publisher/api-ref/rest/v3/externaltransactions).
 
 ## Testing Checklist
 

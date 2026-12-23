@@ -126,6 +126,23 @@ export function shouldPreserveKitRemovedDuringPull(
   return existing?.state === "Removed" && existing.origin === "kit";
 }
 
+/**
+ * Whether the row holds a dashboard edit that no push has sent. A pull stamps
+ * `updatedAt` and `syncedAt` together, so a Draft it wrote itself is not one.
+ */
+export function hasUnpushedKitEdit(
+  existing: Pick<
+    Doc<"products">,
+    "state" | "origin" | "updatedAt" | "syncedAt"
+  >,
+): boolean {
+  return (
+    existing.state === "Draft" &&
+    existing.origin === "kit" &&
+    existing.updatedAt !== existing.syncedAt
+  );
+}
+
 // Store-to-kit upsert for the sync workers; internal, unlike `upsertProduct`,
 // so an apiKey alone cannot trigger it.
 export const upsertFromStore = internalMutation({
@@ -199,6 +216,38 @@ export const upsertFromStore = internalMutation({
       args.type === "Subscription"
         ? (args.subscriptionGroupName ?? null)
         : null;
+    // Overwrite, not coalesce: the store owns subscription metadata, including
+    // a group move or a removed free trial. A push never changes it on a
+    // product the store already has.
+    const subscriptionMetadata = {
+      billingPeriod: args.billingPeriod,
+      subscriptionGroupId: groupId,
+      subscriptionGroupName: groupName,
+      offers: args.offers,
+    };
+    if (existing && existing.billingPeriod !== args.billingPeriod)
+      await invalidateSubscriptionStats(ctx, args.projectId);
+    if (
+      existing &&
+      args.state !== "Removed" &&
+      hasUnpushedKitEdit(existing) &&
+      (existing.type === args.type ||
+        (args.platform === "Android" &&
+          existing.type !== "Subscription" &&
+          args.type !== "Subscription"))
+    ) {
+      // A `both` sync pulls first; overwriting the row would lose the edit
+      // before the push half sends it. A draft of another type can never be
+      // pushed, so the store's row wins; Play does not tell consumables from
+      // non-consumables, so there that choice is the draft's.
+      await ctx.db.patch(existing._id, {
+        storeRef: args.storeRef,
+        storeStatus: args.storeStatus ?? null,
+        ...subscriptionMetadata,
+        syncedAt: now,
+      });
+      return existing._id;
+    }
     if (existing) {
       await ctx.db.patch(existing._id, {
         type: args.type,
@@ -211,12 +260,7 @@ export const upsertFromStore = internalMutation({
         storeRef: args.storeRef,
         state: args.state,
         storeStatus: args.storeStatus ?? null,
-        // Overwrite, not coalesce: the store owns subscription metadata,
-        // including a group move or a removed free trial.
-        billingPeriod: args.billingPeriod,
-        subscriptionGroupId: groupId,
-        subscriptionGroupName: groupName,
-        offers: args.offers,
+        ...subscriptionMetadata,
         syncedAt: now,
         updatedAt: now,
         // A store-reported removal is not a kit delete request: mark it
@@ -228,8 +272,6 @@ export const upsertFromStore = internalMutation({
             ? { origin: "store" as const }
             : {}),
       });
-      if (existing.billingPeriod !== args.billingPeriod)
-        await invalidateSubscriptionStats(ctx, args.projectId);
       return existing._id;
     }
     const id: Id<"products"> = await ctx.db.insert("products", {
@@ -246,10 +288,7 @@ export const upsertFromStore = internalMutation({
       storeRef: args.storeRef,
       state: args.state,
       storeStatus: args.storeStatus,
-      billingPeriod: args.billingPeriod,
-      subscriptionGroupId: groupId,
-      subscriptionGroupName: groupName,
-      offers: args.offers,
+      ...subscriptionMetadata,
       syncedAt: now,
       updatedAt: now,
       origin: "store",
@@ -305,6 +344,9 @@ export const markPushed = internalMutation({
     pushedUpdatedAt: v.optional(v.number()),
     // What the push left in the store; null when unknown until the next pull.
     storeStatus: v.optional(v.union(v.string(), v.null())),
+    // The store has the edit but review needs a manual step: the row stays Draft
+    // for the next push, and a pull may replace it once the store moves on.
+    needsManualReview: v.optional(v.boolean()),
   },
   returns: v.union(v.id("products"), v.null()),
   handler: async (ctx, args) => {
@@ -332,17 +374,18 @@ export const markPushed = internalMutation({
       });
       return existing._id;
     }
+    const now = Date.now();
     await ctx.db.patch(existing._id, {
       storeRef: args.storeRef,
-      state: "Ready",
+      ...(args.needsManualReview ? {} : { state: "Ready" as const }),
       ...storeStatus,
       ...(args.reviewScreenshotFileId
         ? {
             lastAppleReviewScreenshotFileId: args.reviewScreenshotFileId,
           }
         : {}),
-      syncedAt: Date.now(),
-      updatedAt: Date.now(),
+      syncedAt: now,
+      updatedAt: now,
     });
     return existing._id;
   },

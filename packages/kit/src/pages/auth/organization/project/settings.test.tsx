@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
     iosBundleId: "com.example.test",
     iosAppStoreIssuerId: "12345678-ABCD-1234-ABCD-1234567890AB",
     iosAppStoreKeyId: "ABCDE12345",
+    iosAscKeyId: undefined as string | undefined,
     androidPackageName: "com.markhub.markly",
     amazonSandboxEnabled: false,
     amazonRtnTopicArn: undefined as string | undefined,
@@ -135,6 +136,7 @@ describe("ProjectSettings", () => {
     mocks.canEdit = true;
     mocks.project.amazonSandboxEnabled = false;
     mocks.project.amazonRtnTopicArn = undefined;
+    mocks.project.iosAscKeyId = undefined;
     mocks.downloadFile.mockReset();
     mocks.fetch.mockReset();
     mocks.generateUploadUrl.mockReset();
@@ -198,6 +200,20 @@ describe("ProjectSettings", () => {
     expect(mocks.toastSuccess).toHaveBeenCalledWith(
       "Identifiers updated successfully",
     );
+  });
+
+  it("does not offer to save a cleared Connect API Key ID", () => {
+    mocks.project.iosAscKeyId = "FGHIJ67890";
+    render(<ProjectSettings />);
+
+    fireEvent.change(screen.getByDisplayValue("FGHIJ67890"), {
+      target: { value: "" },
+    });
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", {
+        name: "Save identifiers",
+      }).disabled,
+    ).toBe(true);
   });
 
   it("locks every settings control for a viewer", () => {
@@ -264,6 +280,43 @@ describe("ProjectSettings", () => {
     expect(mocks.toastSuccess).toHaveBeenCalledWith(
       "Amazon RVS configuration saved.",
     );
+  });
+
+  it("hides the Horizon secret again once it is saved", async () => {
+    mocks.otherMutation.mockResolvedValue({ success: true });
+    render(<ProjectSettings />);
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: /Enable Meta Horizon/ }),
+    );
+    fireEvent.change(screen.getByLabelText("Meta App ID"), {
+      target: { value: "123456789" },
+    });
+    fireEvent.change(screen.getByLabelText(/App Secret/), {
+      target: { value: "test-horizon-value-0123456789abcdef" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Horizon/ }));
+
+    await waitFor(() =>
+      expect(mocks.toastSuccess).toHaveBeenCalledWith(
+        "Horizon configuration saved.",
+      ),
+    );
+    expect(
+      screen.queryByDisplayValue("test-horizon-value-0123456789abcdef"),
+    ).toBeNull();
+  });
+
+  it("keeps typed input when another field of the project changes", () => {
+    const { rerender } = render(<ProjectSettings />);
+    const topic = () =>
+      screen.getByLabelText<HTMLInputElement>(/Amazon RTN topic ARN/);
+    fireEvent.change(topic(), { target: { value: "arn:typed" } });
+    const stored = mocks.project;
+    mocks.project = { ...stored, name: "Renamed elsewhere" };
+    rerender(<ProjectSettings />);
+    mocks.project = stored;
+
+    expect(topic().value).toBe("arn:typed");
   });
 
   it("preserves a refetched Amazon topic when saving another setting", async () => {

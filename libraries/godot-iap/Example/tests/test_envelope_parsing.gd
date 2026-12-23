@@ -77,6 +77,14 @@ class FakeAndroidJsonPlugin:
 		last_args = [params_json]
 		return _respond("launchExternalLinkAndroid", "{}")
 
+	func getBillingChoiceInfoAndroid(params_json: String) -> String:
+		last_args = [params_json]
+		return _respond("getBillingChoiceInfoAndroid", "{}")
+
+	func showInAppMessagesAndroid(params_json: String) -> String:
+		last_args = [params_json]
+		return _respond("showInAppMessagesAndroid", "{}")
+
 	func openRedeemOfferCode() -> String:
 		last_method = "openRedeemOfferCode"
 		return _respond("openRedeemOfferCode", "{}")
@@ -403,6 +411,15 @@ func test_failed_notice_and_dialog_never_read_as_success() -> void:
 	_assert_equal(details.billing_program, Types.BillingProgramAndroid.BILLING_CHOICE, "Failed reporting details return a typed result")
 	_assert_equal(details.external_transaction_token, "", "Failed reporting details carry no token")
 	_assert_equal(errors.back().get("code"), "not-prepared", "Failed reporting details keep the native code")
+	errors.clear()
+	var failed = JSON.stringify({"success": false, "code": "not-prepared", "error": "IAP connection is not initialized"})
+	android.responses["launchExternalLinkAndroid"] = failed
+	android.responses["getBillingChoiceInfoAndroid"] = failed
+	android.responses["showInAppMessagesAndroid"] = failed
+	_assert_true(not GodotIapPlugin.launch_external_link_android(Types.LaunchExternalLinkParamsAndroid.new()), "A failed external link reads as not launched")
+	GodotIapPlugin.get_billing_choice_info_android(Types.GetBillingChoiceInfoParamsAndroid.new())
+	GodotIapPlugin.show_in_app_messages_android()
+	_assert_equal(errors.map(func(error): return error.get("code")), ["not-prepared", "not-prepared", "not-prepared"], "Each failed billing call keeps the native code")
 	_uninstall_fake()
 
 	errors.clear()

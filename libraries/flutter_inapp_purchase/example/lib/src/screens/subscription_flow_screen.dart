@@ -43,7 +43,7 @@ class _SubscriptionFlowScreenState extends State<SubscriptionFlowScreen> {
   late final StreamSubscription<PurchaseError> _purchaseErrorSubscription;
 
   // Google Play replaces the current plan with this mode on an upgrade.
-  SubscriptionReplacementModeAndroid? _replacementMode =
+  SubscriptionReplacementModeAndroid _replacementMode =
       SubscriptionReplacementModeAndroid.WithTimeProration;
   final Map<String, SubscriptionReplacementModeAndroid> _replacementModes = {
     'Immediate with Time Proration':
@@ -284,10 +284,35 @@ class _SubscriptionFlowScreenState extends State<SubscriptionFlowScreen> {
     }
   }
 
-  Future<void> _purchaseSubscription(
-    ProductCommon item, {
-    bool isUpgrade = false,
-  }) async {
+  // Without the current plan's token, Play sells a second subscription, so this
+  // asks the store instead of trusting a list that may not have loaded. The
+  // target itself is no replacement: Play reports it as already owned.
+  Future<Purchase?> _currentPlayPlan(String targetProductId) async {
+    if (defaultTargetPlatform != TargetPlatform.android) return null;
+    final purchases = await _iap.getAvailablePurchases();
+    return purchases
+        .where(
+          (purchase) =>
+              purchase.store == IapStore.Google &&
+              purchase.purchaseState == PurchaseState.Purchased &&
+              purchase.purchaseToken?.isNotEmpty == true &&
+              purchase.productId != targetProductId &&
+              subscriptionIds.contains(purchase.productId),
+        )
+        .firstOrNull;
+  }
+
+  // The plan Play sells by default: the last phase of the first offer.
+  PricingPhaseAndroid? _soldPlan(ProductCommon item) {
+    if (item is! ProductSubscriptionAndroid) return null;
+    final offer = item.subscriptionOffers.firstOrNull;
+    return offer?.pricingPhasesAndroid?.pricingPhaseList.lastOrNull;
+  }
+
+  // Play only allows a full-price change into a prepaid plan.
+  bool _isPrepaid(ProductCommon item) => _soldPlan(item)?.recurrenceMode == 3;
+
+  Future<void> _purchaseSubscription(ProductCommon item) async {
     if (_isProcessing) {
       debugPrint('⚠️ Already processing a purchase, ignoring');
       return;
@@ -299,23 +324,21 @@ class _SubscriptionFlowScreenState extends State<SubscriptionFlowScreen> {
     });
 
     try {
-      final current = _currentActiveSubscription;
-      final mode = _replacementMode;
-      // iOS upgrades within the subscription group on its own.
-      final replacing =
-          isUpgrade && _currentPlanOnPlay && current != null && mode != null;
+      final current = await _currentPlayPlan(item.id);
       await _iap.requestPurchase(
         RequestPurchaseProps.subs((
           apple: RequestSubscriptionIosProps(sku: item.id),
           google: RequestSubscriptionAndroidProps(
             skus: [item.id],
-            purchaseToken: replacing ? current.purchaseToken : null,
-            subscriptionProductReplacementParams: replacing
-                ? SubscriptionProductReplacementParamsAndroid(
+            purchaseToken: current?.purchaseToken,
+            subscriptionProductReplacementParams: current == null
+                ? null
+                : SubscriptionProductReplacementParamsAndroid(
                     oldProductId: current.productId,
-                    replacementMode: mode,
-                  )
-                : null,
+                    replacementMode: _isPrepaid(item)
+                        ? SubscriptionReplacementModeAndroid.ChargeFullPrice
+                        : _replacementMode,
+                  ),
           ),
         )),
       );
@@ -771,7 +794,9 @@ class _SubscriptionFlowScreenState extends State<SubscriptionFlowScreen> {
                     ),
                   ),
                   Text(
-                    subscription.displayPrice,
+                    // displayPrice names the first plan that renews.
+                    _soldPlan(subscription)?.formattedPrice ??
+                        subscription.displayPrice,
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -836,11 +861,8 @@ class _SubscriptionFlowScreenState extends State<SubscriptionFlowScreen> {
                             style: const TextStyle(fontSize: 10),
                           ),
                           selected: isSelected,
-                          onSelected: (selected) {
-                            setState(() {
-                              _replacementMode = selected ? entry.value : null;
-                            });
-                          },
+                          onSelected: (_) =>
+                              setState(() => _replacementMode = entry.value),
                         ),
                       );
                     }).toList(),
@@ -856,10 +878,7 @@ class _SubscriptionFlowScreenState extends State<SubscriptionFlowScreen> {
                     child: ElevatedButton(
                       onPressed: _isProcessing || isCurrentSubscription
                           ? null
-                          : () => _purchaseSubscription(
-                                subscription,
-                                isUpgrade: _hasActiveSubscription,
-                              ),
+                          : () => _purchaseSubscription(subscription),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _hasActiveSubscription
                             ? Colors.orange.shade600

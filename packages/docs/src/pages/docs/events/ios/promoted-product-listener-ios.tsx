@@ -64,7 +64,13 @@ IObservable<string> promotedProducts = OpenIapClient.Instance.PromotedProductIOS
       <p>
         Registers a listener for App Store promoted product events. OpenIAP uses{' '}
         <code>PurchaseIntent.intents</code> on iOS 16.4+ and the StoreKit 1
-        observer only on iOS 15–16.3, so both mechanisms never run together.
+        observer only on iOS 15–16.3, so both mechanisms never run together. A
+        tap that arrives before any listener waits for the first one and is
+        delivered once; a listener added later can read it with{' '}
+        <Link to="/docs/apis/ios/get-promoted-product-ios">
+          <code>getPromotedProductIOS</code>
+        </Link>
+        .
       </p>
 
       <LanguageTabs>

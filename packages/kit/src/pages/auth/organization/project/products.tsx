@@ -18,6 +18,7 @@ import {
 import type { Doc } from "@/convex";
 import { api } from "@/convex";
 import { PageLoading } from "@/components/LoadingSpinner";
+import { convexErrorMessage } from "@/lib/appError";
 import { Modal } from "@/components/Modal";
 import { Tooltip } from "@/components/Tooltip";
 import { Select } from "@/components/Select";
@@ -39,6 +40,13 @@ const REGION_MODE_OPTIONS = [
   },
   { value: "all", label: "Sell in every region the store prices" },
   { value: "list", label: "Only these regions…" },
+];
+
+type ProductType = Doc<"products">["type"];
+const PRODUCT_TYPE_OPTIONS: Array<{ value: ProductType; label: string }> = [
+  { value: "Subscription", label: "Subscription" },
+  { value: "NonConsumable", label: "Non-consumable" },
+  { value: "Consumable", label: "Consumable" },
 ];
 
 type DashboardProject = Omit<
@@ -98,11 +106,13 @@ export default function ProjectProducts() {
   const [draft, setDraft] = useState({
     productId: "",
     platform: "IOS" as "IOS" | "Android",
-    type: "Subscription" as "Subscription" | "NonConsumable" | "Consumable",
+    // Unset until chosen, so an edit keeps the stored type.
+    type: undefined as ProductType | undefined,
     title: "",
     description: "",
     priceUsd: "", // operator types "9.99"; converted to micros on submit
-    billingPeriod: "P1M" as "P1W" | "P1M" | "P2M" | "P3M" | "P6M" | "P1Y",
+    // Unset until chosen, so an edit keeps the stored period.
+    billingPeriod: undefined as Doc<"products">["billingPeriod"],
     subscriptionGroupName: "",
     reviewNote: "",
   });
@@ -120,11 +130,6 @@ export default function ProjectProducts() {
   const [regionMode, setRegionMode] = useState<"inherit" | "all" | "list">(
     "inherit",
   );
-  // Only the Android one-time push applies regions: ASC prices territories
-  // through a resource this flow doesn't touch, and Play fixes a base plan's
-  // regions at create. The field is hidden rather than rejected on save.
-  const supportsSalesRegions =
-    draft.platform === "Android" && draft.type !== "Subscription";
   // A typed productId that matches a stored row means "edit this row", so the
   // editor can show what is stored instead of looking empty.
   const editingExisting = useMemo(
@@ -136,6 +141,27 @@ export default function ProjectProducts() {
       ),
     [products, draft.productId, draft.platform],
   );
+  // A store never changes a product's type, but Play does not say whether a
+  // one-time product is consumable, so that choice stays with the operator.
+  const typeOptions = PRODUCT_TYPE_OPTIONS.filter(
+    ({ value }) =>
+      !editingExisting?.storeRef ||
+      value === editingExisting.type ||
+      (editingExisting.platform === "Android" &&
+        value !== "Subscription" &&
+        editingExisting.type !== "Subscription"),
+  );
+  const productType =
+    typeOptions.find(({ value }) => value === draft.type)?.value ??
+    editingExisting?.type ??
+    "Subscription";
+  // Only the Android one-time push applies regions: ASC prices territories
+  // through a resource this flow doesn't touch, and Play fixes a base plan's
+  // regions at create. The field is hidden rather than rejected on save.
+  const supportsSalesRegions =
+    draft.platform === "Android" && productType !== "Subscription";
+  const billingPeriod =
+    draft.billingPeriod ?? editingExisting?.billingPeriod ?? "P1M";
   const baseListingLocale = editingExisting?.baseLocale ?? "en-US";
   // The stored row the editors were loaded from, or null. Loading is a button,
   // not an effect: inferring it from a matching id overwrote half-typed work,
@@ -271,26 +297,19 @@ export default function ProjectProducts() {
     return <PageLoading />;
   }
 
-  // Convex wraps a thrown ConvexError so `error.message` carries the
-  // framework's own prefix; the operator needs the guidance we wrote.
-  const convexErrorMessage = (error: unknown): string | undefined => {
-    const data = (error as { data?: unknown } | null)?.data;
-    if (data && typeof data === "object" && "message" in data) {
-      const message = (data as { message?: unknown }).message;
-      if (typeof message === "string") return message;
-    }
-    if (typeof data === "string") return data;
-    return error instanceof Error ? error.message : undefined;
-  };
-
   const onAdd = async () => {
-    if (!draft.productId || !draft.title) return;
+    const productId = draft.productId.trim();
+    if (!productId || !draft.title.trim()) return;
     // "" → undefined, so a re-edit keeps the stored value (`?? existing.X`)
     // and a new row doesn't store "" as its description or review note.
     const description = draft.description.trim() || undefined;
     const reviewNote = draft.reviewNote.trim() || undefined;
     const priceAmountMicros = usdPriceToMicros(draft.priceUsd);
-    const isSubIos = draft.type === "Subscription" && draft.platform === "IOS";
+    if (draft.priceUsd.trim() && priceAmountMicros === undefined) {
+      toast.error("Enter the price as a US dollar amount, such as 9.99");
+      return;
+    }
+    const isSubIos = productType === "Subscription" && draft.platform === "IOS";
     if (isSubIos && !draft.subscriptionGroupName.trim()) {
       toast.error("Subscription group is required for iOS subscriptions");
       return;
@@ -298,8 +317,6 @@ export default function ProjectProducts() {
     const subscriptionGroupName = isSubIos
       ? draft.subscriptionGroupName.trim()
       : undefined;
-    const billingPeriod =
-      draft.type === "Subscription" ? draft.billingPeriod : undefined;
     const resolvedDraft = resolveProductListingDraft({
       rows: localizations,
       regionsInput,
@@ -315,14 +332,15 @@ export default function ProjectProducts() {
     try {
       await upsert({
         projectId: project._id,
-        productId: draft.productId,
+        productId,
         platform: draft.platform,
-        type: draft.type,
+        type: productType,
         title: draft.title,
         description,
         priceAmountMicros,
         currency: priceAmountMicros !== undefined ? "USD" : undefined,
-        billingPeriod,
+        billingPeriod:
+          productType === "Subscription" ? billingPeriod : undefined,
         subscriptionGroupName,
         reviewNote,
         localizations: resolvedDraft.localizations,
@@ -332,15 +350,17 @@ export default function ProjectProducts() {
     } catch (error) {
       // The mutation rejects malformed locales, duplicates, and over-long
       // text; uncaught, that rejection vanished silently into `void onAdd()`.
-      toast.error(convexErrorMessage(error) ?? "Could not save product");
+      toast.error(convexErrorMessage(error));
       return;
     }
     setDraft({
       ...draft,
       productId: "",
+      type: undefined,
       title: "",
       description: "",
       priceUsd: "",
+      billingPeriod: undefined,
       subscriptionGroupName: "",
       reviewNote: "",
     });
@@ -374,10 +394,9 @@ export default function ProjectProducts() {
         toast.message(`${label} sync queued`, { duration: 3_000 });
       }
     } catch (error) {
-      toast.error(
-        `${label} sync failed: ${error instanceof Error ? error.message : String(error)}`,
-        { duration: 12_000 },
-      );
+      toast.error(`${label} sync failed: ${convexErrorMessage(error)}`, {
+        duration: 12_000,
+      });
     }
   };
 
@@ -401,10 +420,9 @@ export default function ProjectProducts() {
         toast.message(`${label} catalog reset queued`, { duration: 3_000 });
       }
     } catch (error) {
-      toast.error(
-        `${label} reset failed: ${error instanceof Error ? error.message : String(error)}`,
-        { duration: 12_000 },
-      );
+      toast.error(`${label} reset failed: ${convexErrorMessage(error)}`, {
+        duration: 12_000,
+      });
     }
   };
 
@@ -426,10 +444,9 @@ export default function ProjectProducts() {
         });
       }
     } catch (error) {
-      toast.error(
-        `Cancel failed: ${error instanceof Error ? error.message : String(error)}`,
-        { duration: 8_000 },
-      );
+      toast.error(`Cancel failed: ${convexErrorMessage(error)}`, {
+        duration: 8_000,
+      });
     }
   };
 
@@ -490,21 +507,15 @@ export default function ProjectProducts() {
             <Field label="Type">
               <Select
                 className="py-1.5 pl-2"
-                value={draft.type}
+                value={productType}
+                disabled={typeOptions.length === 1}
                 onChange={({ target: { value } }) =>
                   setDraft({
                     ...draft,
-                    type: value as
-                      | "Subscription"
-                      | "NonConsumable"
-                      | "Consumable",
+                    type: value as ProductType,
                   })
                 }
-                options={[
-                  { value: "Subscription", label: "Subscription" },
-                  { value: "NonConsumable", label: "Non-consumable" },
-                  { value: "Consumable", label: "Consumable" },
-                ]}
+                options={typeOptions}
               />
             </Field>
           </div>
@@ -520,21 +531,15 @@ export default function ProjectProducts() {
                 className="w-full px-2 py-1.5 rounded border border-border bg-background"
               />
             </Field>
-            {draft.type === "Subscription" && (
+            {productType === "Subscription" && (
               <Field label="Billing period">
                 <Select
                   className="py-1.5 pl-2"
-                  value={draft.billingPeriod}
+                  value={billingPeriod}
                   onChange={({ target: { value } }) =>
                     setDraft({
                       ...draft,
-                      billingPeriod: value as
-                        | "P1W"
-                        | "P1M"
-                        | "P2M"
-                        | "P3M"
-                        | "P6M"
-                        | "P1Y",
+                      billingPeriod: value as typeof billingPeriod,
                     })
                   }
                   options={[
@@ -548,7 +553,7 @@ export default function ProjectProducts() {
                 />
               </Field>
             )}
-            {draft.type === "Subscription" && draft.platform === "IOS" && (
+            {productType === "Subscription" && draft.platform === "IOS" && (
               <Field label="Subscription group (iOS)">
                 <input
                   list="asc-subscription-groups"

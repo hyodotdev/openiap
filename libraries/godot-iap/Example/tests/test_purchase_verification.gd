@@ -224,6 +224,8 @@ func _test_plan_change(plugin: Node, manager: Node, android: RecordingAndroidPlu
 	manager.purchase_premium_year()
 	params = JSON.parse_string(android.last_args[0])
 	_check(params.get("subscriptionProductReplacementParams", {}).get("replacementMode") == "charge-full-price", "A change into a prepaid plan charges the full price, as Play requires")
+	manager.products = {manager.PRODUCT_PREMIUM: {"displayPrice": "$99.99", "subscriptionOffers": [{"offerToken": "prepaid-offer", "pricingPhases": {"pricingPhaseList": [{"recurrenceMode": 3, "formattedPrice": "$7.77"}]}}]}, manager.PRODUCT_10_BULBS: {"displayPrice": "$0.99"}}
+	_check(manager.sold_price(manager.PRODUCT_PREMIUM) == "$7.77" and manager.sold_price(manager.PRODUCT_10_BULBS) == "$0.99", "A button prices the plan Play sells first, and displayPrice otherwise")
 	manager.products = previous_products
 
 	android.responses["getActiveSubscriptionsResult"] = JSON.stringify({"success": true, "subscriptions": [

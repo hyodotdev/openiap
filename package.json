@@ -61,7 +61,7 @@
     "zod": "4.6.7",
     "csstype": "3.2.3",
     "fast-uri": "$fast-uri",
-    "hono": "4.13.26",
+    "hono": "4.13.28",
     "ip-address": "10.7.4",
     "qs": "$qs",
     "undici": "7.30.1",

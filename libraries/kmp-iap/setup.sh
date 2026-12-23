@@ -31,15 +31,6 @@ if command -v gpg >/dev/null 2>&1; then
     else
         echo "⚠️  No GPG secret keys found. See gpg-key-spec.md for setup instructions"
     fi
-    
-    # Create GPG key file if it doesn't exist
-    if [ ! -f "gpg_key_content.gpg" ]; then
-        echo "📝 Creating gpg_key_content.gpg from template..."
-        cp gpg_key_content.gpg.template gpg_key_content.gpg
-        echo "⚠️  Please replace gpg_key_content.gpg with your actual GPG private key"
-    else
-        echo "✅ gpg_key_content.gpg already exists"
-    fi
 else
     echo "⚠️  GPG not found. Install GPG for signing releases (optional for development)"
 fi
@@ -81,7 +72,7 @@ echo "🎉 Setup complete!"
 echo ""
 echo "Next steps:"
 echo "1. Edit local.properties with your Maven Central and GPG credentials (for publishing)"
-echo "2. Replace gpg_key_content.gpg with your actual GPG private key (for signing)"
+echo "2. Create gpg_key_content.gpg with your actual GPG private key (for signing)"
 echo "3. Open the project in VS Code to use the configured launch tasks"
 echo "4. Run './gradlew :example:composeApp:installPlayDebug' to install the Android example"
 echo ""

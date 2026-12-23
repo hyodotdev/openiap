@@ -510,21 +510,22 @@ export function kitApi(options: KitApiOptions) {
           "kitApi.products requires platform when includeClientPayload is true",
         );
       }
+      // React Native before 0.80 has no URLSearchParams.set.
       const query = new URLSearchParams();
       if (productOptions.platform) {
-        query.set("platform", productOptions.platform);
+        query.append("platform", productOptions.platform);
       }
       if (productOptions.includeClientPayload !== undefined) {
-        query.set(
+        query.append(
           "includeClientPayload",
           String(productOptions.includeClientPayload),
         );
       }
       if (productOptions.limit !== undefined) {
-        query.set("limit", String(productOptions.limit));
+        query.append("limit", String(productOptions.limit));
       }
       if (productOptions.cursor !== undefined) {
-        query.set("cursor", productOptions.cursor);
+        query.append("cursor", productOptions.cursor);
       }
       const encodedQuery = query.toString();
       const suffix = encodedQuery ? `?${encodedQuery}` : "";

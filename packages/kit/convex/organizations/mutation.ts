@@ -47,6 +47,9 @@ export const createOrganization = mutation({
       }
     }
 
+    // A name with no Latin letters or digits leaves nothing for the URL.
+    slug ||= `org-${Math.random().toString(36).slice(2, 8)}`;
+
     // A random suffix on collision or a reserved route path, not a slug-1,
     // slug-2 scan. The retry covers two concurrent creates drawing the same
     // suffix, since Convex has no unique indexes.

@@ -54,6 +54,8 @@ export type EmitCommerceEventArgs = {
   };
   subscriptionId?: Id<"subscriptions">;
   previousProductId?: string;
+  /** The bound user, for an event reported without a snapshot. */
+  userId?: string;
   /** Subscription as it stands after the transition, snapshotted onto the event. */
   subscription?: {
     state: SubscriptionState;
@@ -77,12 +79,13 @@ export async function emitCommerceEvent(
   args: EmitCommerceEventArgs,
 ): Promise<Id<"commerceEvents">[]> {
   const source = args.sourceEvent;
+  const userId = args.userId ?? args.subscription?.userId;
   const lifecycleType = commerceEventTypeForTransition(args.transition);
   const types = commerceEventTypesToEmit({
     lifecycleType,
     active: args.active,
     previouslyActive: args.previouslyActive,
-    hasBoundUser: Boolean(args.subscription?.userId),
+    hasBoundUser: Boolean(userId),
   });
   if (types.length === 0) return [];
   // Both events describe one charge, so only the first carries the price: the
@@ -106,9 +109,7 @@ export async function emitCommerceEvent(
       eventVersion: COMMERCE_EVENT_SCHEMA_VERSION,
       store: storeOf(source),
       environment: normalizeEnvironment(source.environment),
-      ...(args.subscription?.userId
-        ? { userId: args.subscription.userId }
-        : {}),
+      ...(userId ? { userId } : {}),
       ...(productId ? { productId } : {}),
       ...(args.previousProductId && eventType.startsWith("subscription.")
         ? { previousProductId: args.previousProductId }

@@ -202,6 +202,36 @@ const REACT_NATIVE_NITRO_CAUSE_RELEASES: readonly ReleaseMetadata[] = [
   },
 ];
 
+const PURCHASE_RELIABILITY_RELEASES: readonly ReleaseMetadata[] = [
+  {
+    name: '@hyodotdev/openiap-client-protocol',
+    version: '1.8.1',
+    tag: 'openiap-client-protocol-1.8.1',
+  },
+  {
+    name: '@hyodotdev/openiap-commerce-protocol',
+    version: '0.3.5',
+    tag: 'hyodotdev-openiap-commerce-protocol-0.3.5',
+  },
+  { name: '@hyodotdev/openiap', version: '0.6.1', tag: 'openiap-0.6.1' },
+  { name: 'openiap-apple', version: '4.5.1', tag: '4.5.1' },
+  { name: 'openiap-google', version: '4.5.1', tag: 'google-4.5.1' },
+  {
+    name: 'react-native-iap',
+    version: '17.7.1',
+    tag: 'react-native-iap-17.7.1',
+  },
+  { name: 'expo-iap', version: '6.8.1', tag: 'expo-iap-6.8.1' },
+  {
+    name: 'flutter_inapp_purchase',
+    version: '11.8.1',
+    tag: 'flutter-iap-11.8.1',
+  },
+  { name: 'godot-iap', version: '4.7.1', tag: 'godot-iap-4.7.1' },
+  { name: 'kmp-iap', version: '4.6.1', tag: 'kmp-iap-4.6.1' },
+  { name: 'OpenIap.Maui', version: '3.6.1', tag: 'maui-iap-3.6.1' },
+];
+
 const CAN_MAKE_PAYMENTS_IOS_RELEASES: readonly ReleaseMetadata[] = [
   {
     name: '@hyodotdev/openiap-client-protocol',
@@ -1059,6 +1089,183 @@ function Releases() {
   }
 
   const allNotes: Note[] = [
+    {
+      id: 'purchase-reliability-2026-12-22',
+      date: new Date('2026-12-22'),
+      element: (
+        <div key="purchase-reliability-2026-12-22" style={noteCardStyle}>
+          {PURCHASE_RELIABILITY_RELEASES.map((release) => (
+            <span key={release.tag} id={release.tag} aria-hidden="true" />
+          ))}
+          <AnchorLink id="purchase-reliability-2026-12-22" level="h4">
+            December 22, 2026 - Keep access during iOS billing grace, and
+            purchase fixes on every store
+          </AnchorLink>
+          <p>
+            An iOS subscriber whose renewal payment failed keeps access until
+            the billing grace period ends. This release also fixes purchase
+            requests that never finished, lost events and dropped fields.
+          </p>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>
+            Protocols and native packages
+          </h5>
+          <ul>
+            <li>
+              <strong>openiap-apple 4.5.1</strong>
+              <ul>
+                <li>
+                  <code>getActiveSubscriptions</code>,{' '}
+                  <code>hasActiveSubscriptions</code> and{' '}
+                  <code>getAvailablePurchases</code> with{' '}
+                  <code>onlyIncludeActiveItemsIOS: true</code> count a
+                  subscription in billing grace as active.
+                </li>
+                <li>
+                  Purchase updates keep arriving when two{' '}
+                  <code>initConnection</code> calls overlap.
+                </li>
+                <li>
+                  <code>openExternalPurchaseLink</code> refuses an invalid URL
+                  or an unsupported token type before it shows Apple&apos;s
+                  disclosure sheet, not after.
+                </li>
+                <li>
+                  Buying a promoted product clears it from{' '}
+                  <code>getPromotedProductIOS</code>, and a subscriber in Family
+                  Sharing gets the renewal info of their own subscription.
+                </li>
+                <li>The package ships Apple&apos;s privacy manifest.</li>
+              </ul>
+            </li>
+            <li>
+              <strong>openiap-google 4.5.1</strong>
+              <ul>
+                <li>
+                  A purchase request ends when the user picks developer billing,
+                  so the next request is no longer refused as in progress.
+                </li>
+                <li>
+                  <code>obfuscatedProfileId</code> is sent on subscription
+                  upgrades and downgrades too.
+                </li>
+                <li>
+                  A deferred plan change on Play completes the purchase request
+                  instead of leaving it in progress.
+                </li>
+                <li>
+                  <code>OpenIapStore</code> can consume a purchase it has
+                  already acknowledged.
+                </li>
+                <li>
+                  Amazon delivers a purchase that completes after its request
+                  timed out or was cancelled by the app, and{' '}
+                  <code>getActiveSubscriptions</code> accepts a term SKU. When
+                  Amazon returns no user ID,{' '}
+                  <code>verifyPurchaseWithProvider</code> fails with{' '}
+                  <code>purchase-verification-failed</code> instead of{' '}
+                  <code>developer-error</code>.
+                </li>
+                <li>
+                  Horizon reports the recurring price instead of the free trial
+                  price, an empty verification response fails with an error
+                  instead of a crash, and a cancelled connection no longer
+                  blocks the next one.
+                </li>
+              </ul>
+            </li>
+            <li>
+              <strong>Client Protocol 1.8.1</strong>: corrects when the{' '}
+              <code>WITHOUT_PRORATION</code> and <code>DEFERRED</code>{' '}
+              replacement modes take effect and charge.
+            </li>
+            <li>
+              <strong>Commerce Protocol 0.3.5</strong>: the conformance runner
+              accepts error messages that vary between identical calls.
+            </li>
+            <li>
+              <strong>OpenIAP CLI 0.6.1</strong>: <code>openiap doctor</code>{' '}
+              reads <code>eas.json</code> as JSON5, the way EAS does.{' '}
+              <code>openiap kit login</code> works when this computer&apos;s
+              clock is wrong, and marking a product <code>Removed</code> with{' '}
+              <code>products create</code> or <code>products update</code> now
+              needs <code>--yes</code>, because the next push deletes it from
+              the store.
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Framework libraries</h5>
+          <ul>
+            <li>
+              <strong>react-native-iap 17.7.1 and expo-iap 6.8.1</strong>: the
+              Vega entry loads and sends subscription term SKUs, and{' '}
+              <code>useIAP</code> keeps the newest product result. On Vega, a
+              listener that throws no longer stops the others. On Android, a
+              JavaScript reload closes the store connection it replaces. The
+              IAPKit client works on React Native below 0.80.
+            </li>
+            <li>
+              <strong>
+                react-native-iap 17.7.1, expo-iap 6.8.1, flutter_inapp_purchase
+                11.8.1, kmp-iap 4.6.1 and OpenIap.Maui 3.6.1
+              </strong>
+              : a tap on a promoted App Store product is kept until the app adds
+              its promoted product listener, and is delivered once. A listener
+              added after that reads the product with{' '}
+              <code>getPromotedProductIOS</code>.
+            </li>
+            <li>
+              <strong>expo-iap 6.8.1</strong>: repeated taps on a promoted App
+              Store product all reach the listener. A product StoreKit cannot
+              load sends no event, where the listener used to get an incomplete
+              one. On Onside, product requests can overlap, an unknown product
+              ID no longer fails the whole request, and errors carry OpenIAP
+              codes such as <code>user-cancelled</code>. Invalid Android
+              purchase arguments reject with <code>developer-error</code>, and
+              the config plugin keeps the app&apos;s own Vega dependency
+              versions.
+            </li>
+            <li>
+              <strong>flutter_inapp_purchase 11.8.1</strong>: the request
+              builder sends subscription offer tokens, Horizon verification
+              fields work from iOS and macOS, and a purchase that arrives while{' '}
+              <code>purchaseUpdatedListenerWithOptions</code> is being set up is
+              no longer missed. <code>endConnection</code> also closes a
+              connection the store client reopened by itself.
+            </li>
+            <li>
+              <strong>godot-iap 4.7.1</strong>: failed billing program calls on
+              Android emit an error, a purchase flow whose{' '}
+              <code>is_consumable</code> callback fails reports a failed status,
+              and the iOS framework includes the privacy manifest.
+            </li>
+            <li>
+              <strong>kmp-iap 4.6.1</strong>: iOS returns the{' '}
+              <code>externalPurchaseToken</code> from the external purchase
+              notice, and delivers transactions that arrive while{' '}
+              <code>initConnection</code> runs.
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
+          <ul>
+            {PURCHASE_RELIABILITY_RELEASES.map((release) => (
+              <li key={release.tag}>
+                <a
+                  href={`https://github.com/hyodotdev/openiap/releases/tag/${release.tag}`}
+                >
+                  {getReleaseLabel(release)}
+                </a>
+              </li>
+            ))}
+          </ul>
+          <p>
+            Hosted IAPKit changes are in the{' '}
+            <a href="https://kit.openiap.dev/docs/release-notes#week-2026-12-21">
+              IAPKit release notes
+            </a>
+            .
+          </p>
+        </div>
+      ),
+    },
     {
       id: 'can-make-payments-ios-2026-12-19',
       date: new Date('2026-12-19'),

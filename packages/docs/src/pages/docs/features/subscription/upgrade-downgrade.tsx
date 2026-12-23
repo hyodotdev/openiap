@@ -1192,7 +1192,7 @@ func format_date(timestamp: int) -> String:
           android: (
             <>
               <section>
-                <AnchorLink id="key-fields" level="h2">
+                <AnchorLink id="android-key-fields" level="h2">
                   Key Fields to Understand
                 </AnchorLink>
 
@@ -1208,7 +1208,9 @@ func format_date(timestamp: int) -> String:
                   <ul>
                     <li>
                       <strong>
-                        <code>prorationMode</code>
+                        <code>
+                          subscriptionProductReplacementParams.replacementMode
+                        </code>
                       </strong>
                       : Determines when the change takes effect and how billing
                       is handled
@@ -1409,7 +1411,7 @@ func format_date(timestamp: int) -> String:
               </section>
 
               <section>
-                <AnchorLink id="upgrade-behavior" level="h2">
+                <AnchorLink id="android-upgrade-behavior" level="h2">
                   Upgrade Behavior (Immediate with Proration)
                 </AnchorLink>
 
@@ -1458,15 +1460,18 @@ func format_date(timestamp: int) -> String:
                       difference immediately
                     </li>
                     <li>
-                      <strong>WITHOUT_PRORATION</strong>: User pays full price
-                      for new subscription
+                      <strong>WITHOUT_PRORATION</strong>: New plan starts
+                      immediately; the new price is charged at the next renewal
                     </li>
                   </ul>
                 </Accordion>
 
                 <p>
-                  Specify the <code>prorationModeAndroid</code> parameter when
-                  calling{' '}
+                  Set{' '}
+                  <code>
+                    subscriptionProductReplacementParams.replacementMode
+                  </code>{' '}
+                  in the <code>google</code> request when calling{' '}
                   <Link to="/docs/apis/request-purchase">
                     <code>requestPurchase()</code>
                   </Link>{' '}
@@ -1663,7 +1668,7 @@ if current_sub:
               </section>
 
               <section>
-                <AnchorLink id="downgrade-behavior" level="h2">
+                <AnchorLink id="android-downgrade-behavior" level="h2">
                   Downgrade Behavior (Deferred to Next Billing)
                 </AnchorLink>
 
@@ -1693,11 +1698,12 @@ if current_sub:
                 >
                   <p>
                     <strong>
-                      When using DEFERRED replacement mode, the purchase
-                      callback completes successfully with an empty purchase
-                      list.
+                      A DEFERRED change never returns the new product. Google
+                      Play answers with an empty purchase list, or with a
+                      purchase that still names the old product and carries a
+                      new token.
                     </strong>{' '}
-                    This is expected behavior, not an error:
+                    Both mean the change was accepted:
                   </p>
 
                   <ul>
@@ -1706,8 +1712,14 @@ if current_sub:
                       (status: OK)
                     </li>
                     <li>
-                      But <code>onPurchaseUpdated</code> receives an empty/null
-                      purchases list
+                      With an empty list, <code>onPurchaseUpdated</code> does
+                      not fire
+                    </li>
+                    <li>
+                      With a purchase on the old product, verify and finish it
+                      like any other: the new token replaces the old one, and
+                      Google Play refunds a purchase that stays unacknowledged
+                      for three days
                     </li>
                     <li>
                       The actual subscription change won't take effect until the
@@ -1721,9 +1733,9 @@ if current_sub:
 
                   <p>
                     <strong>Why this happens:</strong> Since the subscription
-                    change is deferred to the future, Google Play Billing
-                    doesn't create a new purchase transaction immediately. The
-                    change will be reflected when the subscription renews.
+                    change is deferred to the future, the old product stays the
+                    entitlement until the renewal. The new product appears when
+                    the subscription renews.
                   </p>
                 </Accordion>
 
@@ -1796,7 +1808,6 @@ premiumPurchase?.let { sub ->
                       kmp: (
                         <CodeBlock language="kotlin">{`// Android downgrade with deferred replacement
 import io.github.hyochan.kmpiap.kmpIapInstance
-import io.github.hyochan.kmpiap.requestPurchase
 import io.github.hyochan.kmpiap.openiap.*
 
 // Get current subscription
@@ -1804,19 +1815,26 @@ val purchases = kmpIapInstance.getAvailablePurchases()
 val premiumPurchase = purchases.find { it.productId == "premium_monthly" }
 
 premiumPurchase?.let { purchase ->
-    // Downgrade - takes effect at next billing cycle
-    kmpIapInstance.requestPurchase {
-        type = ProductType.Subs
-        google {
-            skus = listOf("basic_monthly")
-            purchaseToken = purchase.purchaseToken
-            subscriptionProductReplacementParams =
-                SubscriptionProductReplacementParamsAndroid(
-                    oldProductId = purchase.productId,
-                    replacementMode = SubscriptionReplacementModeAndroid.Deferred
+    // Downgrade - takes effect at next billing cycle.
+    // The DSL builder throws without a purchase, so pass the props directly.
+    kmpIapInstance.requestPurchase(
+        RequestPurchaseProps(
+            request = RequestPurchaseProps.Request.Subscription(
+                RequestSubscriptionPropsByPlatforms(
+                    google = RequestSubscriptionAndroidProps(
+                        skus = listOf("basic_monthly"),
+                        purchaseToken = purchase.purchaseToken,
+                        subscriptionProductReplacementParams =
+                            SubscriptionProductReplacementParamsAndroid(
+                                oldProductId = purchase.productId,
+                                replacementMode = SubscriptionReplacementModeAndroid.Deferred
+                            )
+                    )
                 )
-        }
-    }
+            ),
+            type = ProductQueryType.Subs
+        )
+    )
 
     println("✅ Downgrade scheduled for next billing cycle")
     // Track the scheduled change on your backend until it takes effect.
@@ -2268,7 +2286,7 @@ for purchase in purchases:
               </section>
 
               <section>
-                <AnchorLink id="best-practices" level="h2">
+                <AnchorLink id="android-best-practices" level="h2">
                   Best Practices
                 </AnchorLink>
 
@@ -2290,8 +2308,9 @@ for purchase in purchases:
                   </li>
                   <li>
                     <strong>Handle DEFERRED mode correctly</strong>: When using
-                    DEFERRED, expect an empty purchase list - this is success,
-                    not an error
+                    DEFERRED, expect either no purchase or a purchase on the old
+                    product with a new token. Both are success; finish the
+                    purchase when one arrives
                   </li>
                   <li>
                     <strong>Track pending changes in your backend</strong> since
@@ -2448,18 +2467,26 @@ suspend fun changeSubscription(
         SubscriptionReplacementModeAndroid.Deferred
 
     try {
-        kmpIapInstance.requestPurchase {
-            type = ProductType.Subs
-            google {
-                skus = listOf(newSku)
-                purchaseToken = currentSub.purchaseToken
-                subscriptionProductReplacementParams =
-                    SubscriptionProductReplacementParamsAndroid(
-                        oldProductId = currentSub.productId,
-                        replacementMode = replacementMode
+        // The DSL builder throws when a DEFERRED change returns no purchase,
+        // so pass the props directly.
+        kmpIapInstance.requestPurchase(
+            RequestPurchaseProps(
+                request = RequestPurchaseProps.Request.Subscription(
+                    RequestSubscriptionPropsByPlatforms(
+                        google = RequestSubscriptionAndroidProps(
+                            skus = listOf(newSku),
+                            purchaseToken = currentSub.purchaseToken,
+                            subscriptionProductReplacementParams =
+                                SubscriptionProductReplacementParamsAndroid(
+                                    oldProductId = currentSub.productId,
+                                    replacementMode = replacementMode
+                                )
+                        )
                     )
-            }
-        }
+                ),
+                type = ProductQueryType.Subs
+            )
+        )
 
         // If DEFERRED, store pending change in your backend
         if (!isUpgrade) {
@@ -2653,7 +2680,7 @@ func change_subscription(new_sku: String, is_upgrade: bool) -> void:
               </section>
 
               <section>
-                <AnchorLink id="references" level="h2">
+                <AnchorLink id="android-references" level="h2">
                   Official References
                 </AnchorLink>
 

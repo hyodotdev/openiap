@@ -593,6 +593,14 @@ function checkErrorOutcome(outcome, operationName, adapter) {
   return failures;
 }
 
+// A repeated call must fail the same way, but SPEC.md 8 makes `message` prose
+// for people, which may differ between calls.
+function repeatableOutcome(outcome) {
+  if (outcome.kind !== "error") return outcome;
+  const { kind, status, code } = outcome;
+  return { kind, status, code, codes: graphqlErrorCodes(outcome) };
+}
+
 // SPEC.md 4.2: `active` says whether the user holds an entitling
 // subscription, so it must agree with the snapshot's own gate and be false
 // without one. The schema cannot express this cross-field relation.
@@ -2070,6 +2078,20 @@ export async function runConformance({
         input: vector.input,
         credentials,
       });
+      // Repeats are compared by status and code only, so check their envelopes here.
+      for (const repeat of attempts.slice(1)) {
+        if (repeat.kind !== "error") continue;
+        const repeated = evaluateExpectation({
+          outcome: repeat,
+          expect: vector.expect,
+          operationName: vector.operation,
+          adapter,
+          validate,
+          input: vector.input,
+          credentials,
+        });
+        failures.push(...repeated.map((failure) => `repeat: ${failure}`));
+      }
       if (
         vector.operation === "providerCapabilities" &&
         outcome.kind === "result" &&
@@ -2128,7 +2150,7 @@ export async function runConformance({
           stableStringify(
             attempt.kind === "result"
               ? withoutMembers(attempt.data, ignore)
-              : attempt,
+              : repeatableOutcome(attempt),
           ),
         );
         if (new Set(normalized).size !== 1) {

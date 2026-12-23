@@ -19,10 +19,13 @@ public extension OpenIapModuleProtocol {
 @available(iOS 15.0, macOS 14.0, tvOS 16.0, watchOS 8.0, *)
 extension OpenIapModuleProtocol {
     func openExternalPurchaseLinkFlow(_ request: ExternalPurchaseLinkRequest) async throws -> ExternalPurchaseLinkResult {
-        let token: String
-        switch try await externalPurchaseLinkRoute() {
-        case nil:
+        guard let route = try await externalPurchaseLinkRoute() else {
             return ExternalPurchaseLinkResult(platform: .ios, status: .unavailable)
+        }
+        // A URL without a scheme cannot open, so refuse it before the disclosure.
+        guard URL(string: request.url)?.scheme != nil else { throw externalPurchaseLinkError("Invalid URL") }
+        let token: String
+        switch route {
         case .customLink:
             let notice = try await showExternalPurchaseCustomLinkNoticeIOS(.browser)
             if let error = notice.error { throw externalPurchaseLinkError(error) }

@@ -1080,6 +1080,22 @@ describe('Public API (src/index.ts)', () => {
       expect(listener).not.toHaveBeenCalled();
     });
 
+    it('promotedProductListenerIOS detaches native with its last listener', () => {
+      Object.assign(Platform, {OS: 'ios'});
+      const first = IAP.promotedProductListenerIOS(jest.fn());
+      const second = IAP.promotedProductListenerIOS(jest.fn());
+      expect(mockIap.addPromotedProductListenerIOS).toHaveBeenCalledTimes(1);
+
+      first.remove();
+      expect(mockIap.removePromotedProductListenerIOS).not.toHaveBeenCalled();
+      second.remove();
+      second.remove();
+      expect(mockIap.removePromotedProductListenerIOS).toHaveBeenCalledTimes(1);
+
+      IAP.promotedProductListenerIOS(jest.fn());
+      expect(mockIap.addPromotedProductListenerIOS).toHaveBeenCalledTimes(2);
+    });
+
     it('purchaseUpdatedListener ignores invalid purchase payload', () => {
       const listener = jest.fn();
       IAP.purchaseUpdatedListener(listener);

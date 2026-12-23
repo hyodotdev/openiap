@@ -542,6 +542,47 @@ describe('Amazon Vega Expo adapter', () => {
     }
   });
 
+  it('does not recover a receipt for a plan the app never fetched', async () => {
+    const service = createService();
+    service.getProductData.mockResolvedValueOnce({
+      responseCode: 1,
+      productData: new Map([
+        [
+          'premium_monthly',
+          {
+            sku: 'premium_monthly',
+            productType: 3,
+            title: 'Monthly',
+            price: '$4.99',
+            subscriptionBase: 'premium.base',
+          },
+        ],
+      ]),
+    });
+    service.purchase.mockResolvedValueOnce({
+      responseCode: 'FAILED',
+      receipt: null,
+    });
+    service.getPurchaseUpdates.mockResolvedValue({
+      responseCode: 1,
+      receiptList: [
+        {
+          receiptId: 'yearly-receipt',
+          sku: 'premium.base',
+          termSku: 'premium_yearly',
+          productType: 3,
+          purchaseDate: new Date('2026-06-10T00:00:00.000Z'),
+        },
+      ],
+    });
+    const module = createExpoIapVegaModule(service);
+    await module.fetchProducts('subs', ['premium_monthly']);
+
+    await expect(
+      module.requestPurchase({skus: ['premium_monthly'], type: 'subs'}),
+    ).rejects.toMatchObject({productId: 'premium_monthly'});
+  });
+
   it('recovers fulfillable receipts after Amazon Vega purchase failures', async () => {
     const service = createService();
     service.purchase.mockResolvedValueOnce({
@@ -1042,6 +1083,7 @@ describe('Amazon Vega Expo adapter', () => {
         isActive: true,
         autoRenewingAndroid: null,
       }),
+      expect.objectContaining({transactionId: 'deferred', isActive: true}),
     ]);
     await expect(module.getActiveSubscriptions(['coins_100'])).resolves.toEqual(
       [],
@@ -1434,6 +1476,178 @@ describe('Amazon Vega Expo adapter', () => {
         purchaseState: 'purchased',
       }),
     ]);
+  });
+
+  it('tells two terms of one Vega subscription apart', async () => {
+    const service = createService();
+    const term = (sku: string) => ({
+      sku,
+      productType: 3,
+      subscriptionBase: 'premium.base',
+    });
+    service.getProductData.mockResolvedValue({
+      responseCode: 1,
+      productData: new Map([
+        ['premium_monthly', term('premium_monthly')],
+        ['premium_yearly', term('premium_yearly')],
+      ]),
+    });
+    service.getPurchaseUpdates.mockResolvedValue({
+      responseCode: 1,
+      receiptList: [
+        {
+          receiptId: 'yearly',
+          sku: 'premium.base',
+          termSku: 'premium_yearly',
+          productType: 3,
+        },
+      ],
+    });
+    const module = createExpoIapVegaModule(service);
+    await module.fetchProducts('subs', ['premium_monthly', 'premium_yearly']);
+
+    await expect(module.getAvailableItems()).resolves.toEqual([
+      expect.objectContaining({
+        id: 'yearly',
+        productId: 'premium_yearly',
+        currentPlanId: 'premium_yearly',
+      }),
+    ]);
+    await expect(
+      module.hasActiveSubscriptions(['premium_monthly']),
+    ).resolves.toBe(false);
+  });
+
+  it('does not recover another term as the plan whose purchase failed', async () => {
+    const service = createService();
+    const term = (sku: string) => ({
+      sku,
+      productType: 3,
+      subscriptionBase: 'premium.base',
+    });
+    service.getProductData.mockResolvedValue({
+      responseCode: 1,
+      productData: new Map([
+        ['premium_monthly', term('premium_monthly')],
+        ['premium_yearly', term('premium_yearly')],
+      ]),
+    });
+    service.purchase.mockResolvedValueOnce({
+      responseCode: 'FAILED',
+      receipt: null,
+    });
+    service.getPurchaseUpdates.mockResolvedValueOnce({
+      responseCode: 1,
+      receiptList: [
+        {
+          receiptId: 'yearly',
+          sku: 'premium.base',
+          termSku: 'premium_yearly',
+          productType: 3,
+        },
+      ],
+    });
+    const module = createExpoIapVegaModule(service);
+    await module.fetchProducts('subs', ['premium_monthly', 'premium_yearly']);
+
+    await expect(
+      module.requestPurchase({skus: ['premium_monthly'], type: 'subs'}),
+    ).rejects.toMatchObject({code: ErrorCode.UserCancelled});
+  });
+
+  it('names a receipt for a parent SKU after its cached plan', async () => {
+    const service = createService();
+    service.getProductData.mockResolvedValue({
+      responseCode: 1,
+      productData: new Map([
+        [
+          'premium_monthly',
+          {
+            sku: 'premium_monthly',
+            productType: 3,
+            subscriptionParent: 'premium.parent',
+          },
+        ],
+      ]),
+    });
+    service.getPurchaseUpdates.mockResolvedValue({
+      responseCode: 1,
+      receiptList: [
+        {receiptId: 'monthly', sku: 'premium.parent', productType: 3},
+      ],
+    });
+    const module = createExpoIapVegaModule(service);
+    await module.fetchProducts('subs', ['premium_monthly']);
+
+    await expect(module.getAvailableItems()).resolves.toEqual([
+      expect.objectContaining({productId: 'premium_monthly'}),
+    ]);
+  });
+
+  it('completes a paid Vega purchase when a listener throws', async () => {
+    const module = createExpoIapVegaModule(createService());
+    const consoleError = jest.spyOn(console, 'error').mockImplementation();
+    const failed = jest.fn();
+    const next = jest.fn();
+    module.addListener('purchase-error', failed);
+    module.addListener('purchase-updated', () => {
+      throw new Error('listener bug');
+    });
+    module.addListener('purchase-updated', next);
+
+    await expect(
+      module.requestPurchase({
+        type: 'in-app',
+        skus: ['coins_100'],
+      }),
+    ).resolves.toHaveLength(1);
+
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(failed).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
+  it('does not name an uncached Vega term after a cached plan', async () => {
+    const service = createService();
+    service.getProductData.mockResolvedValue({
+      responseCode: 1,
+      productData: new Map([
+        [
+          'premium_monthly',
+          {
+            sku: 'premium_monthly',
+            productType: 3,
+            subscriptionBase: 'premium.base',
+          },
+        ],
+      ]),
+    });
+    service.getPurchaseUpdates.mockResolvedValue({
+      responseCode: 1,
+      receiptList: [
+        {
+          receiptId: 'yearly',
+          sku: 'premium.base',
+          termSku: 'premium_yearly',
+          productType: 3,
+        },
+      ],
+    });
+    const module = createExpoIapVegaModule(service);
+    await module.fetchProducts('subs', ['premium_monthly']);
+
+    await expect(module.getAvailableItems()).resolves.toEqual([
+      expect.objectContaining({
+        productId: 'premium.base',
+        currentPlanId: 'premium_yearly',
+      }),
+    ]);
+    await expect(
+      module.hasActiveSubscriptions(['premium_yearly']),
+    ).resolves.toBe(true);
+    await expect(
+      module.hasActiveSubscriptions(['premium_monthly']),
+    ).resolves.toBe(false);
   });
 
   it('ignores blank Vega subscription identifiers', async () => {

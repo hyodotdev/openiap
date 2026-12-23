@@ -11,6 +11,12 @@ class OfferCodeScreen extends StatefulWidget {
 }
 
 class _OfferCodeScreenState extends State<OfferCodeScreen> {
+  // Store calls can finish after the user leaves the screen.
+  @override
+  void setState(VoidCallback fn) {
+    if (mounted) super.setState(fn);
+  }
+
   final FlutterInappPurchase _iap = FlutterInappPurchase.instance;
   final TextEditingController _codeController = TextEditingController();
 

@@ -30,6 +30,7 @@ export type SubscriptionEventInput = {
   cancellationReason?: WebhookCancellationReason;
   currency?: string;
   priceAmountMicros?: number;
+  refundReversal?: boolean;
 };
 
 export type SubscriptionTransition = {
@@ -69,6 +70,36 @@ const ENTITLED_STATES: ReadonlySet<string> = new Set<SubscriptionState>([
   "Active",
   "InGracePeriod",
 ]);
+
+/**
+ * Whether a refund, or its reversal, is for a period the subscription has
+ * already renewed past. A refunded row is Refunded, so a reversal that finds it
+ * in grace or billing retry is for an earlier one, unless it expires later: then
+ * the renewal was never delivered. A refund there may be for the last paid
+ * period: the row keeps only the grace deadline.
+ */
+export function refundsEarlierPeriod(
+  current: { state: SubscriptionState; expiresAt?: number },
+  event: { type: string; expiresAt?: number; refundReversal?: boolean },
+): boolean {
+  if (
+    event.refundReversal &&
+    (current.state === "InGracePeriod" || current.state === "InBillingRetry")
+  ) {
+    // Grace can have no deadline; a period that has not ended is then later.
+    return !(
+      event.expiresAt !== undefined &&
+      event.expiresAt > (current.expiresAt ?? Date.now())
+    );
+  }
+  return (
+    (event.type === "PurchaseRefunded" || event.refundReversal === true) &&
+    current.state === "Active" &&
+    event.expiresAt !== undefined &&
+    current.expiresAt !== undefined &&
+    event.expiresAt < current.expiresAt
+  );
+}
 
 export function applySubscriptionTransition(
   current: CurrentSubscription,
@@ -143,6 +174,14 @@ export function applySubscriptionTransition(
         overrides.priceAmountMicros ?? current?.priceAmountMicros,
     } as NonNullable<CurrentSubscription>;
   };
+
+  if (current && refundsEarlierPeriod(current, event)) {
+    return {
+      next: current,
+      active: entitlementActive(current),
+      transition: event.type === "PurchaseRefunded" ? "Refunded" : "Recovered",
+    };
+  }
 
   switch (event.type) {
     case "SubscriptionStarted": {

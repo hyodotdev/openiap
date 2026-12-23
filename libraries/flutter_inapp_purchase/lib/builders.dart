@@ -178,6 +178,26 @@ class RequestPurchaseBuilder {
 
   RequestPurchaseBuilder();
 
+  /// Play reads a subscription's offer token from its offer list, one per SKU.
+  static List<AndroidSubscriptionOfferInput>? _androidSubscriptionOffers(
+    RequestPurchaseAndroidProps props,
+  ) {
+    final offerToken = props.offerToken;
+    if (offerToken == null || offerToken.isEmpty) return null;
+    if (props.skus.length != 1) {
+      throw ArgumentError(
+        'android.offerToken applies to one subscription SKU. '
+        'Use RequestSubscriptionBuilder with subscriptionOffers for several.',
+      );
+    }
+    return [
+      AndroidSubscriptionOfferInput(
+        offerToken: offerToken,
+        sku: props.skus.single,
+      ),
+    ];
+  }
+
   RequestPurchaseProps build() {
     final iosProps = ios.sku.isNotEmpty ? ios.build() : null;
     final androidProps = android.skus.isNotEmpty ? android.build() : null;
@@ -213,8 +233,7 @@ class RequestPurchaseBuilder {
               isOfferPersonalized: androidProps.isOfferPersonalized,
               obfuscatedAccountId: androidProps.obfuscatedAccountId,
               obfuscatedProfileId: androidProps.obfuscatedProfileId,
-              purchaseToken: null,
-              subscriptionOffers: null,
+              subscriptionOffers: _androidSubscriptionOffers(androidProps),
               developerBillingOption: androidProps.developerBillingOption,
             );
 

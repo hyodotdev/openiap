@@ -156,7 +156,7 @@
             "type": "node",
             "request": "launch",
             "runtimeExecutable": "bash",
-            "runtimeArgs": ["-lc", "./gradlew :library:podGenIos && ./gradlew :library:podInstallSyntheticIos && ./gradlew :example:composeApp:linkDebugFrameworkIosArm64 && open example/iosApp/iosApp.xcodeproj"],
+            "runtimeArgs": ["-lc", "./gradlew :example:composeApp:linkDebugFrameworkIosArm64 && open example/iosApp/iosApp.xcodeproj"],
             "cwd": "${workspaceFolder}/libraries/kmp-iap",
             "console": "integratedTerminal"
         },

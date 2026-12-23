@@ -306,6 +306,10 @@ internal inline fun <T> catchNonCancellation(
 private const val MAX_PENDING_EVENTS = 200
 
 class HybridRnIap : HybridRnIapSpec() {
+    private companion object {
+        val connectionOwner = ConnectionOwner()
+    }
+
     // Get ReactApplicationContext lazily from NitroModules
     private val context: ReactApplicationContext by lazy {
         NitroModules.applicationContext as ReactApplicationContext
@@ -314,6 +318,7 @@ class HybridRnIap : HybridRnIapSpec() {
     // OpenIAP backend + local cache for product types
     private val openIapLazy: Lazy<OpenIapProtocol> = lazy { OpenIapProvider.create(context) }
     private val openIap: OpenIapProtocol get() = openIapLazy.value
+    private val connectionCloser = ConnectionCloser { openIap.endConnection() }
     private val productTypeBySku = mutableMapOf<String, String>()
 
     // Event listeners
@@ -363,8 +368,13 @@ class HybridRnIap : HybridRnIapSpec() {
     // Connection methods
     override fun initConnection(config: Variant_NullType_InitConnectionConfig?): Promise<Boolean> {
         val configValue = (config as? Variant_NullType_InitConnectionConfig.Second)?.value
+        val order = connectionOwner.nextOrder()
         val performInit: suspend () -> Boolean = initOperation@{
             RnIapLog.payload("initConnection", configValue)
+            // A reload can replace this runtime while the request waits in the queue.
+            if (!connectionOwner.claim(this, order) { closeReplacedConnection("endConnection.reload") }) {
+                throw replacedByReload()
+            }
 
             // Set the Activity before initConnection: Horizon's OVRPlatform init needs it
             // for the right returnComponent.
@@ -518,7 +528,9 @@ class HybridRnIap : HybridRnIapSpec() {
                 val ok = try {
                     RnIapLog.payload("initConnection.native", openIapConfig)
                     withContext(Dispatchers.Main) {
-                        openIap.initConnection(openIapConfig)
+                        // Amazon registers its one listener in this same main-thread step, so a
+                        // replaced runtime that stops here cannot take it from the new one.
+                        if (connectionOwner.owns(this@HybridRnIap)) openIap.initConnection(openIapConfig) else null
                     }
                 } catch (err: CancellationException) {
                     throw err
@@ -526,12 +538,18 @@ class HybridRnIap : HybridRnIapSpec() {
                     RnIapLog.failure("initConnection.native", err)
                     throw nativeInitFailure(err, context)
                 }
+                if (ok == null) throw replacedByReload()
                 if (!ok) {
                     val error = OpenIapError.InitConnection.forProvider(context)
                     RnIapLog.failure("initConnection.native", Exception(error.message))
                     // No override: the error names the store this binary links,
                     // which a fixed string here would throw away.
                     throw OpenIapException(toPurchaseError(error = error))
+                }
+                // A reload can replace this runtime while it connects, before there is anything to close.
+                if (!connectionOwner.owns(this)) {
+                    closeReplacedConnection("endConnection.replaced")
+                    throw replacedByReload()
                 }
                 true
             } catch (e: Exception) {
@@ -545,13 +563,30 @@ class HybridRnIap : HybridRnIapSpec() {
                 readiness.committed(value)
                 RnIapLog.result("initConnection", value)
             },
-            onFailed = readiness::failed
+            onFailed = readiness::failed,
+            config = configValue
         )
         return Promise.async {
             invocation.await()
         }
     }
     
+    private suspend fun closeReplacedConnection(operation: String) {
+        try {
+            connectionCloser.close()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            RnIapLog.failure(operation, e)
+        }
+    }
+
+    private fun replacedByReload() = OpenIapException(
+        toPurchaseError(
+            OpenIapError.ServiceDisconnected("A newer React Native runtime took over the store connection")
+        )
+    )
+
     override fun endConnection(): Promise<Boolean> {
         val pendingInitError = OpenIapException(
             toPurchaseError(
@@ -565,8 +600,9 @@ class HybridRnIap : HybridRnIapSpec() {
             try {
                 val result = endRnConnectionOrReset(
                     provider = openIapLazy,
-                    endConnection = { openIap.endConnection() },
+                    endConnection = connectionCloser::close,
                     cleanup = {
+                        connectionOwner.release(this)
                         productTypeBySku.clear()
                         readiness.isInitialized = false
                         // Native listener sets persist; clear only bridge callbacks and

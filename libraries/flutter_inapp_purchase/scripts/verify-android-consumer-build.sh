@@ -142,6 +142,7 @@ fi
   fi
 
   flutter build apk --debug
+  ./android/gradlew -p android :flutter_inapp_purchase:testDebugUnitTest
 
   printf '\nopeniapStore=none\n' >> android/gradle.properties
   flutter clean

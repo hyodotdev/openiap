@@ -80,6 +80,11 @@ public class FlutterInappPurchasePlugin: NSObject, FlutterPlugin {
         // Listeners attach in initConnection, once Dart can receive events;
         // packages/apple holds a promoted product until then.
     }
+
+    /// A destroyed engine releases the plugin, whose listeners would swallow later events.
+    deinit {
+        removeOpenIapListeners()
+    }
     
     public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
         Task { @MainActor [weak self] in
@@ -1051,6 +1056,9 @@ public class FlutterInappPurchasePlugin: NSObject, FlutterPlugin {
                             }
                         }
                         iapkitDict["amazon"] = amazonDict
+                    }
+                    if let horizon = iapkit["horizon"] as? [String: Any] {
+                        iapkitDict["horizon"] = horizon.compactMapValues { $0 is NSNull ? nil : $0 }
                     }
                     propsDict["iapkit"] = iapkitDict
                 }

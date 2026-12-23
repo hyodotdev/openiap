@@ -59,6 +59,27 @@ afterEach(() => {
 });
 
 describe("operations tools", () => {
+  it("builds webhook URLs from the kit the server was created for", async () => {
+    vi.stubEnv("IAPKIT_BASE_URL", "https://other.test");
+    const { client, close } = await connect(() => ({
+      products: [],
+      hasMore: false,
+    }));
+    try {
+      const result = await client.callTool({
+        name: "iapkit_inspect_state",
+        arguments: {},
+      });
+      expect(payload(result)).toMatchObject({
+        webhookUrls: {
+          lifecycle: "https://kit.test/v1/webhooks/<IAPKIT_PUBLISHABLE_KEY>",
+        },
+      });
+    } finally {
+      await close();
+    }
+  });
+
   it("registers reads as read-only and writes as writes", async () => {
     const { client, close } = await connect();
     try {

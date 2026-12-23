@@ -575,6 +575,7 @@ suspend fun purchaseProduct(productId: String) {
         val props = RequestPurchaseProps(
             request = RequestPurchaseProps.Request.Purchase(
                 RequestPurchasePropsByPlatforms(
+                    apple = RequestPurchaseIosProps(sku = productId),
                     google = RequestPurchaseAndroidProps(
                         skus = listOf(productId)
                     )
@@ -583,7 +584,7 @@ suspend fun purchaseProduct(productId: String) {
             type = ProductQueryType.InApp  // InApp for consumables/non-consumables
         )
 
-        // Request purchase - result delivered to currentPurchase flow
+        // The result arrives through purchaseUpdatedListener
         kmpIAP.requestPurchase(props)
     } catch (e: Exception) {
         println("Purchase request failed: \${e.message}")
@@ -741,7 +742,7 @@ import { finishTransaction, type Purchase } from 'expo-iap';
 // Complete purchase flow in listener
 const handlePurchase = async (purchase: Purchase) => {
   // 1. Verify on server
-  const isValid = await verifyPurchase(purchase);
+  const isValid = await verifyOnServer(purchase); // your backend call
   if (!isValid) {
     console.error('Invalid purchase');
     return;
@@ -830,9 +831,9 @@ suspend fun handlePurchase(purchase: PurchaseAndroid) {
             ),
             kmp: (
               <CodeBlock language="kotlin">{`// Complete purchase flow
-suspend fun handlePurchase(purchase: PurchaseAndroid) {
+suspend fun handlePurchase(purchase: Purchase) {
     // 1. Verify on server
-    val isValid = verifyAndroidPurchase(purchase)
+    val isValid = verifyOnServer(purchase)
     if (!isValid) {
         println("Invalid purchase")
         return
@@ -856,7 +857,7 @@ Future<void> handlePurchase(Purchase purchase) async {
   final iap = FlutterInappPurchase.instance;
 
   // 1. Verify on server
-  final isValid = await verifyPurchase(purchase);
+  final isValid = await verifyOnServer(purchase); // your backend call
   if (!isValid) {
     print('Invalid purchase');
     return;
@@ -1131,7 +1132,7 @@ class PurchaseManager: ObservableObject {
 
     private func setupListeners() {
         iapStore.onPurchaseSuccess = { [weak self] purchase in
-            guard let iosPurchase = purchase.asIOS() else { return }
+            guard case .purchaseIos(let iosPurchase) = purchase else { return }
             Task { @MainActor in
                 await self?.handlePurchase(iosPurchase)
             }
@@ -1286,18 +1287,18 @@ class PurchaseManager(
             ),
             kmp: (
               <CodeBlock language="kotlin">{`import io.github.hyochan.kmpiap.KmpIAP
-import io.github.hyochan.kmpiap.*
+import io.github.hyochan.kmpiap.kmpIapInstance
 import io.github.hyochan.kmpiap.openiap.*
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.*
 
 class PurchaseManager(
-    private val context: Context,
     private val scope: CoroutineScope,
     private val kmpIAP: KmpIAP = kmpIapInstance
 ) {
-    private val _products = MutableStateFlow<List<ProductAndroid>>(emptyList())
-    val products: StateFlow<List<ProductAndroid>> = _products.asStateFlow()
+    private val _products = MutableStateFlow<List<Product>>(emptyList())
+    val products: StateFlow<List<Product>> = _products.asStateFlow()
 
     private val _isProcessing = MutableStateFlow(false)
     val isProcessing: StateFlow<Boolean> = _isProcessing.asStateFlow()
@@ -1315,7 +1316,6 @@ class PurchaseManager(
                 _products.value = (result as? FetchProductsResultProducts)
                     ?.value
                     .orEmpty()
-                    .filterIsInstance<ProductAndroid>()
             } catch (e: Exception) {
                 println("Failed to fetch products: \${e.message}")
             }
@@ -1325,7 +1325,7 @@ class PurchaseManager(
     private fun setupListeners() {
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             kmpIAP.purchaseUpdatedListener.collect { purchase ->
-                handlePurchase(purchase as PurchaseAndroid)
+                handlePurchase(purchase)
             }
         }
 
@@ -1344,6 +1344,7 @@ class PurchaseManager(
                 val props = RequestPurchaseProps(
                     request = RequestPurchaseProps.Request.Purchase(
                         RequestPurchasePropsByPlatforms(
+                            apple = RequestPurchaseIosProps(sku = productId),
                             google = RequestPurchaseAndroidProps(skus = listOf(productId))
                         )
                     ),
@@ -1357,10 +1358,10 @@ class PurchaseManager(
         }
     }
 
-    private suspend fun handlePurchase(purchase: PurchaseAndroid) {
+    private suspend fun handlePurchase(purchase: Purchase) {
         try {
             // Step 1: Verify
-            val isValid = verifyAndroidPurchase(purchase)
+            val isValid = verifyOnServer(purchase)
             if (!isValid) {
                 println("Verification failed")
                 return
@@ -1371,7 +1372,7 @@ class PurchaseManager(
 
             // Step 3: Finish
             val isConsumable = purchase.productId.contains("coins", true)
-            kmpIAP.finishTransaction(purchase.toPurchaseInput(), isConsumable)
+            kmpIAP.finishTransaction(purchase, isConsumable)
             println("Purchase completed!")
         } finally {
             _isProcessing.value = false
@@ -1770,7 +1771,7 @@ func checkPendingPurchases() async {
 
         for purchase in iapStore.availablePurchases {
             // Process each pending purchase
-            if let iosPurchase = purchase.asIOS() {
+            if case .purchaseIos(let iosPurchase) = purchase {
                 await handlePurchase(iosPurchase)
             }
         }

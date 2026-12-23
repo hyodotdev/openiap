@@ -28,7 +28,8 @@ export type VegaProjectOptions = {
    */
   title?: string;
   /**
-   * Main interactive component id. Defaults to `${packageId}.main`.
+   * Main interactive component id. Defaults to `${packageId}.main`. Must match
+   * the id in manifest.toml when the app keeps its own.
    */
   componentId?: string;
   /**
@@ -164,12 +165,16 @@ target = ${escapeTomlString(VEGA_OS_VERSION)}
 min = ${escapeTomlString(VEGA_OS_VERSION)}
 `;
 
-export const createVegaEntryPoint = (): string => `${GENERATED_JS_MARKER}
+// Vega launches the component whose name is the manifest's component id.
+export const createVegaEntryPoint = (
+  settings: VegaProjectSettings,
+): string => `${GENERATED_JS_MARKER}
 import {AppRegistry} from 'react-native';
 import App from './App';
-import {name as appName} from './app.json';
 
-AppRegistry.registerComponent(appName, () => App);
+AppRegistry.registerComponent(${JSON.stringify(
+  settings.componentId,
+)}, () => App);
 `;
 
 export const createVegaAppJson = (
@@ -199,7 +204,21 @@ const setIfMissing = (
   }
 };
 
-const setDependency = (pkg: MutablePackageJson, key: string, value: string) => {
+// Moving a package between sections keeps the version the app chose.
+const chosenVersion = (
+  pkg: MutablePackageJson,
+  key: string,
+): string | undefined =>
+  pkg.dependencies?.[key] ??
+  pkg.devDependencies?.[key] ??
+  pkg.optionalDependencies?.[key];
+
+const setDependency = (
+  pkg: MutablePackageJson,
+  key: string,
+  fallback: string,
+) => {
+  const value = chosenVersion(pkg, key) ?? fallback;
   delete pkg.devDependencies?.[key];
   delete pkg.optionalDependencies?.[key];
   if (!pkg.dependencies) {
@@ -211,8 +230,9 @@ const setDependency = (pkg: MutablePackageJson, key: string, value: string) => {
 const setDevDependency = (
   pkg: MutablePackageJson,
   key: string,
-  value: string,
+  fallback: string,
 ) => {
+  const value = chosenVersion(pkg, key) ?? fallback;
   delete pkg.dependencies?.[key];
   delete pkg.optionalDependencies?.[key];
   if (!pkg.devDependencies) {
@@ -224,8 +244,9 @@ const setDevDependency = (
 const setOptionalDependency = (
   pkg: MutablePackageJson,
   key: string,
-  value: string,
+  fallback: string,
 ) => {
+  const value = chosenVersion(pkg, key) ?? fallback;
   delete pkg.dependencies?.[key];
   delete pkg.devDependencies?.[key];
   if (!pkg.optionalDependencies) {
@@ -466,7 +487,7 @@ const withVega: ConfigPlugin<VegaProjectOptions | void> = (config, options) => {
       );
       const changedEntry = syncGeneratedFile(
         path.join(projectRoot, 'index.js'),
-        createVegaEntryPoint(),
+        createVegaEntryPoint(settings),
         GENERATED_JS_MARKER,
       );
       const changedAppJson = syncAppJson(projectRoot, settings);

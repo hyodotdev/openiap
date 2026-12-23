@@ -1113,7 +1113,7 @@ type AscPricePointListResponse = {
   }>;
 };
 
-// Price point within 1 cent of the USD amount, or null so the caller asks the
+// Price point at the USD amount, else within 1 cent of it, or null so the caller asks the
 // operator for a tier ASC publishes.
 export function pickPricePointIdMatching(
   list: AscPricePointListResponse | null,
@@ -1122,15 +1122,17 @@ export function pickPricePointIdMatching(
   if (!list) return null;
   if (!Number.isSafeInteger(targetMicros) || targetMicros < 0) return null;
   const targetCents = Math.round(targetMicros / 10_000);
+  let nearest: string | null = null;
   for (const point of list.data) {
     const pointMicros = ascCustomerPriceToMicros(
       point.attributes?.customerPrice,
     );
     if (pointMicros === undefined) continue;
-    const pointCents = Math.round(pointMicros / 10_000);
-    if (Math.abs(pointCents - targetCents) <= 1) return point.id;
+    const difference = Math.abs(Math.round(pointMicros / 10_000) - targetCents);
+    if (difference === 0) return point.id;
+    if (difference === 1) nearest ??= point.id;
   }
-  return null;
+  return nearest;
 }
 
 // Only the id is read, to fetch `manualPrices`.
@@ -1873,6 +1875,19 @@ async function performIosSync(
     // localize that lands before its create propagates returns 409. Separate
     // drafts touch independent resources.
     const PUSH_CONCURRENCY = 4;
+    // The edit reached App Store Connect; only the review step is left to a person.
+    const markNeedsManualReview = (
+      row: Pick<(typeof drafts)[number], "productId" | "updatedAt">,
+      storeRef: string,
+    ) =>
+      ctx.runMutation(internal.products.sync.markPushed, {
+        projectId: project._id,
+        productId: row.productId,
+        platform: "IOS",
+        storeRef,
+        pushedUpdatedAt: row.updatedAt,
+        needsManualReview: true,
+      });
     const processOneDraft = async (
       row: (typeof drafts)[number],
     ): Promise<AscReviewVersionItem | null> => {
@@ -2123,6 +2138,7 @@ async function performIosSync(
               "Store Connect review submission. Complete or discard that " +
               "draft there; IAPKit will not attach it to a second submission.",
           });
+          await markNeedsManualReview(row, storeRef);
           return null;
         }
         if (disposition === "ready") {
@@ -2175,8 +2191,9 @@ async function performIosSync(
         if (eligibilityActions.length > 0) {
           manualActions.push(...eligibilityActions);
           // Keep this row retryable. If another concurrent worker aborts the
-          // job, the in-memory manual action is lost; leaving the row Draft
-          // guarantees the next run surfaces the operator action again.
+          // job, the in-memory manual action is lost; a Draft row surfaces it
+          // again on the next push, unless a pull replaces the row first.
+          await markNeedsManualReview(row, storeRef);
           return null;
         }
         return reviewItem;
@@ -2649,6 +2666,10 @@ async function performIosSync(
           }
           if (outcome.status === "manual") {
             manualActions.push(outcome.action);
+            const sent = drafts.find(
+              (draft) => draft.productId === outcome.item.productId,
+            );
+            if (sent) await markNeedsManualReview(sent, outcome.item.storeRef);
           }
           if (!shouldMarkAscReviewSubmissionOutcomePushed(outcome)) continue;
           await ctx.runMutation(internal.products.sync.markPushed, {

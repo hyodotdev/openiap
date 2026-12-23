@@ -65,11 +65,13 @@ export default function OrganizationSettings() {
   const [isSaving, setIsSaving] = useState(false);
 
   // Initialize form when organization loads
+  const currentOrgId = currentOrg?._id;
+  const currentOrgName = currentOrg?.name;
   useEffect(() => {
-    if (currentOrg) {
-      setOrgName(currentOrg.name);
+    if (currentOrgId && currentOrgName !== undefined) {
+      setOrgName(currentOrgName);
     }
-  }, [currentOrg]);
+  }, [currentOrgId, currentOrgName]);
 
   const handleUpdateOrganization = async () => {
     if (!currentOrg) return;

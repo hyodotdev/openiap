@@ -46,8 +46,8 @@ import {
  *
  * Android (Billing Programs API - 8.2.0+):
  * - Step 1: Check availability with isBillingProgramAvailableAndroid()
- * - Step 2: Launch external link with launchExternalLinkAndroid()
- * - Step 3: Create reporting details with createBillingProgramReportingDetailsAndroid()
+ * - Step 2: Create a reporting token with createBillingProgramReportingDetailsAndroid()
+ * - Step 3: Launch external link with launchExternalLinkAndroid()
  * - Must report external transaction token to Google Play backend within 24 hours
  * - No onPurchaseUpdated callback
  *
@@ -55,7 +55,11 @@ import {
  * - Call requestPurchase() with enableBillingProgramAndroid: 'user-choice-billing'
  * - Google shows selection dialog automatically
  * - If user selects Google Play: onPurchaseUpdated callback
- * - If user selects alternative: No callback (manual flow required)
+ * - If user selects alternative: onUserChoiceBillingAndroid callback
+ *
+ * Android (External Payments - 8.3.0+, Japan only):
+ * - Call requestPurchase() with developerBillingOption
+ * - If user selects your billing: onDeveloperProvidedBillingAndroid callback
  */
 
 type AndroidBillingFlow = 'billing-programs' | 'user-choice-billing';
@@ -105,7 +109,20 @@ function AlternativeBillingScreen() {
         Alert.alert('Error', error.message);
       }
     },
+    onUserChoiceBillingAndroid: ({products: productIds}) =>
+      showDeveloperBillingChosen(productIds),
+    onDeveloperProvidedBillingAndroid: ({products: chosen}) =>
+      showDeveloperBillingChosen(chosen.map(({id}) => id)),
   });
+
+  const showDeveloperBillingChosen = (productIds: string[]) => {
+    setIsProcessing(false);
+    setPurchaseResult(
+      `✅ User selected your billing\n\nProducts: ${productIds.join(
+        ', ',
+      )}\n\n⚠️ Process the payment, then report the external transaction token within 24 hours`,
+    );
+  };
 
   // Load products when connected
   // This screen's billing program applies only here; the others use the
@@ -230,8 +247,9 @@ function AlternativeBillingScreen() {
 
       try {
         // Step 1: Check if billing program is available
-        const availability =
-          await isBillingProgramAvailableAndroid(billingProgram);
+        const availability = await isBillingProgramAvailableAndroid(
+          billingProgram,
+        );
         console.log('[Android] Billing program available:', availability);
 
         if (!availability.isAvailable) {
@@ -246,26 +264,29 @@ function AlternativeBillingScreen() {
           return;
         }
 
-        setPurchaseResult('Launching external link...');
-
-        // Step 2: Launch external link
-        await launchExternalLinkAndroid({
+        // Step 2: Create a fresh reporting token for this redirect
+        setPurchaseResult('Creating reporting token...');
+        const details = await createBillingProgramReportingDetailsAndroid(
           billingProgram,
-          launchMode: 'launch-in-external-browser-or-app',
-          linkType: 'link-to-digital-content-offer',
-          linkUri: `https://openiap.dev/purchase/${product.id}`,
-        });
-
-        setPurchaseResult('Getting reporting token...');
-
-        // Step 3: Get reporting details (after payment completes externally)
-        const details =
-          await createBillingProgramReportingDetailsAndroid(billingProgram);
+        );
         const hasReportingToken = Boolean(details.externalTransactionToken);
         console.log('[Android] Reporting details:', {
           billingProgram: details.billingProgram,
           hasExternalTransactionToken: hasReportingToken,
         });
+
+        // Step 3: Launch external link
+        setPurchaseResult('Launching external link...');
+        const launched = await launchExternalLinkAndroid({
+          billingProgram,
+          launchMode: 'launch-in-external-browser-or-app',
+          linkType: 'link-to-digital-content-offer',
+          linkUri: `https://openiap.dev/purchase/${product.id}`,
+        });
+        if (!launched) {
+          setPurchaseResult('❌ Failed to launch external link');
+          return;
+        }
 
         setPurchaseResult(
           `✅ Billing Programs API flow completed\n\nProduct: ${
@@ -290,34 +311,38 @@ function AlternativeBillingScreen() {
     [billingProgram],
   );
 
-  // Handle Android User Choice Billing (enableBillingProgramAndroid: 'user-choice-billing')
-  const handleAndroidUserChoiceBilling = useCallback((product: Product) => {
-    console.log('[Android] Starting user choice billing:', product.id);
+  // User Choice Billing and External Payments: Google Play shows the choice
+  // during a normal purchase.
+  const handleAndroidBillingChoice = useCallback(
+    (product: Product) => {
+      console.log('[Android] Starting billing choice:', product.id);
 
-    setIsProcessing(true);
-    setPurchaseResult('Showing user choice dialog...');
+      setIsProcessing(true);
+      setPurchaseResult('Showing user choice dialog...');
 
-    // With enableBillingProgramAndroid: 'user-choice-billing', Google shows selection dialog
-    requestPurchase({
-      request: {
-        google: {
-          skus: [product.id],
+      requestPurchase({
+        request: {
+          google: {
+            skus: [product.id],
+            ...(billingProgram === 'external-payments' && {
+              developerBillingOption: {
+                billingProgram,
+                launchMode: 'launch-in-external-browser-or-app',
+                linkUri: `https://openiap.dev/purchase/${product.id}`,
+              },
+            }),
+          },
         },
-      },
-      type: 'in-app',
-      // developerBillingOption can be set to specify developer billing behavior
-    })
-      .then(() => {
-        setPurchaseResult(
-          `🔄 User choice dialog shown\n\nProduct: ${product.id}\n\nIf user selects:\n- Google Play: onPurchaseUpdated callback\n- Alternative: Manual flow required`,
-        );
-      })
-      .catch((error) => {
-        console.log('[Android] User choice billing error:', error);
+        type: 'in-app',
+      }).catch((error) => {
+        console.log('[Android] Billing choice error:', error);
+        setIsProcessing(false);
         setPurchaseResult(`❌ Error: ${error.message}`);
         Alert.alert('Error', error.message);
       });
-  }, []);
+    },
+    [billingProgram],
+  );
 
   // Handle purchase based on platform and mode
   const handlePurchase = useCallback(
@@ -332,21 +357,22 @@ function AlternativeBillingScreen() {
       if (Platform.OS === 'ios') {
         handleIOSAlternativeBillingPurchase(product);
       } else if (Platform.OS === 'android') {
-        switch (androidBillingFlow) {
-          case 'billing-programs':
-            void handleAndroidBillingPrograms(product);
-            break;
-          case 'user-choice-billing':
-            handleAndroidUserChoiceBilling(product);
-            break;
+        if (
+          androidBillingFlow === 'user-choice-billing' ||
+          billingProgram === 'external-payments'
+        ) {
+          handleAndroidBillingChoice(product);
+        } else {
+          void handleAndroidBillingPrograms(product);
         }
       }
     },
     [
       androidBillingFlow,
+      billingProgram,
       handleIOSAlternativeBillingPurchase,
       handleAndroidBillingPrograms,
-      handleAndroidUserChoiceBilling,
+      handleAndroidBillingChoice,
       isVega,
     ],
   );
@@ -363,8 +389,8 @@ function AlternativeBillingScreen() {
           {isVega
             ? 'Not supported on Amazon Vega'
             : Platform.OS === 'ios'
-              ? 'External purchase links (iOS 17.4+)'
-              : 'Google Play alternative billing'}
+            ? 'External purchase links (iOS 17.4+)'
+            : 'Google Play alternative billing'}
         </Text>
       </View>
 
@@ -405,6 +431,8 @@ function AlternativeBillingScreen() {
               <Text style={styles.infoText}>
                 {billingProgram === 'user-choice-billing'
                   ? '• User Choice Billing Mode\n• Users choose between:\n  - Google Play (30% fee)\n  - Your payment system (lower fee)\n• Google shows selection dialog\n• If Google Play: onPurchaseUpdated\n• If alternative: Manual flow'
+                  : billingProgram === 'external-payments'
+                  ? '• External Payments Mode (8.3.0+, Japan only)\n• Google Play shows the payment choice\n• If Google Play: onPurchaseUpdated\n• If your payment: onDeveloperProvidedBillingAndroid\n• Must report to Google within 24h'
                   : '• External Offer / Billing Programs Mode\n• Uses new Billing Programs API (8.2.0+)\n• External link flow for purchases\n• No onPurchaseUpdated callback\n• Must report to Google within 24h'}
               </Text>
               <Text style={styles.warningText}>
@@ -447,10 +475,10 @@ function AlternativeBillingScreen() {
                 {billingProgram === 'external-offer'
                   ? 'External Offer'
                   : billingProgram === 'external-payments'
-                    ? 'External Payments'
-                    : billingProgram === 'external-content-link'
-                      ? 'External Content Link'
-                      : billingProgram}
+                  ? 'External Payments'
+                  : billingProgram === 'external-content-link'
+                  ? 'External Content Link'
+                  : billingProgram}
               </Text>
               <Text style={styles.modeSelectorArrow}>▼</Text>
             </TouchableOpacity>
@@ -583,12 +611,12 @@ function AlternativeBillingScreen() {
                 {isProcessing
                   ? 'Processing...'
                   : isVega
-                    ? 'Not supported on Vega'
-                    : Platform.OS === 'ios'
-                      ? '🛒 Buy (External URL)'
-                      : androidBillingFlow === 'billing-programs'
-                        ? '🛒 Buy (Billing Programs)'
-                        : '🛒 Buy (User Choice Billing)'}
+                  ? 'Not supported on Vega'
+                  : Platform.OS === 'ios'
+                  ? '🛒 Buy (External URL)'
+                  : androidBillingFlow === 'billing-programs'
+                  ? '🛒 Buy (Billing Programs)'
+                  : '🛒 Buy (User Choice Billing)'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -739,19 +767,19 @@ function AlternativeBillingScreen() {
                   {program === 'external-offer'
                     ? 'External Offer'
                     : program === 'external-payments'
-                      ? 'External Payments'
-                      : program === 'external-content-link'
-                        ? 'External Content Link'
-                        : program}
+                    ? 'External Payments'
+                    : program === 'external-content-link'
+                    ? 'External Content Link'
+                    : program}
                 </Text>
                 <Text style={styles.modeOptionDescription}>
                   {program === 'external-offer'
                     ? 'For apps that offer digital content outside Google Play. Requires approval.'
                     : program === 'external-payments'
-                      ? 'For apps in eligible regions to use alternative payment processors.'
-                      : program === 'external-content-link'
-                        ? 'For linking to external content already purchased outside the app.'
-                        : ''}
+                    ? 'For apps in eligible regions to use alternative payment processors.'
+                    : program === 'external-content-link'
+                    ? 'For linking to external content already purchased outside the app.'
+                    : ''}
                 </Text>
               </TouchableOpacity>
             ))}

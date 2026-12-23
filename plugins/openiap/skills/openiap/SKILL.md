@@ -77,15 +77,18 @@ any file. Do not report those as passing.
   `iapkit_list_deliveries`, `iapkit_list_inbound_notifications`,
   `iapkit_get_client_payload`, `iapkit_get_client_payload_draft`,
   `iapkit_get_client_payload_history`, and `iapkit_setup`.
-- Treat product management, store sync, delivery re-send, store re-sync, and
-  client payload tools as real writes. `iapkit_set_client_payload`,
+- Treat product management, entitlement, access grant, offering, store sync,
+  delivery re-send, store re-sync, and client payload tools as real writes.
+  `iapkit_grant_entitlement` and `iapkit_revoke_grant` change a user's access
+  at once. `iapkit_set_client_payload`,
   `iapkit_remove_client_payload`, `iapkit_publish_client_payload`, and
   `iapkit_rollback_client_payload` change what shipped apps receive at once;
   `iapkit_set_client_payload_draft` saves a draft apps do not see.
 - Use `dryRun: true` for store sync previews first. To create or change many
   products, send them all to `iapkit_apply_catalog` and show its plan before
   applying it with `dryRun: false`.
-- Do not create products, start non-dry-run sync jobs, simulate webhooks,
+- Do not create products, change entitlements or offerings, grant or revoke
+  access, start non-dry-run sync jobs, simulate webhooks,
   re-send deliveries, re-sync from the store, write, publish, roll back, or
   remove a client payload, or edit app code unless the user explicitly asks
   for that action in the current thread.

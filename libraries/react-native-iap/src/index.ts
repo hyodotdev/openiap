@@ -586,6 +586,13 @@ export const promotedProductListenerIOS = (
   return {
     remove: () => {
       promotedProductJsListeners.delete(listener);
+      if (promotedProductJsListeners.size > 0) return;
+      if (!promotedProductNativeAttached) return;
+      // Native holds the next tap for a later listener only while detached.
+      promotedProductNativeAttached = false;
+      getNativeIapInstance().removePromotedProductListenerIOS(
+        promotedProductNativeHandler,
+      );
     },
   };
 };

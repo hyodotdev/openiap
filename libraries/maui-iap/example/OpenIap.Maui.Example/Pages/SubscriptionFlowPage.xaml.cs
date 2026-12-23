@@ -178,7 +178,7 @@ public partial class SubscriptionFlowPage : ContentPage
 
         var priceLabel = new Label
         {
-            Text = GetSubscriptionDisplayPrice(sub),
+            Text = GetSoldPrice(sub),
             FontSize = 16,
             FontAttributes = FontAttributes.Bold,
             TextColor = Color.FromArgb("#28A745"),
@@ -497,9 +497,7 @@ public partial class SubscriptionFlowPage : ContentPage
                         SubscriptionProductReplacementParams = playPlan is null ? null : new SubscriptionProductReplacementParamsAndroid
                         {
                             OldProductId = playPlan.ProductId,
-                            ReplacementMode = GetUpgradeInfo(sub.Id).IsDowngrade
-                                ? SubscriptionReplacementModeAndroid.Deferred
-                                : SubscriptionReplacementModeAndroid.WithTimeProration,
+                            ReplacementMode = ReplacementModeFor(playPlan, sub),
                         },
                     },
                 },
@@ -519,14 +517,16 @@ public partial class SubscriptionFlowPage : ContentPage
     }
 
     // The Play purchase a plan change replaces. Amazon rejects replacement params, and iOS changes plans within the group.
+    // Asks the store instead of trusting a list that may not have loaded.
     private async Task<Purchase?> CurrentPlayPlanAsync(ProductSubscription target)
     {
-        var current = GetCurrentSubscription();
-        if (!IsAndroidPlatform || current is null || current.ProductId == target.Id) return null;
+        if (!IsAndroidPlatform) return null;
         var purchases = await OpenIapClient.Query.GetAvailablePurchasesAsync();
         return purchases.FirstOrDefault(purchase =>
             purchase.Store == IapStore.Google &&
-            purchase.ProductId == current.ProductId &&
+            purchase.PurchaseState == PurchaseState.Purchased &&
+            purchase.ProductId != target.Id &&
+            Constants.SubscriptionProductIds.Contains(purchase.ProductId) &&
             !string.IsNullOrEmpty(purchase.PurchaseToken));
     }
 
@@ -631,7 +631,7 @@ public partial class SubscriptionFlowPage : ContentPage
         AppendDetail("Product ID:", sub.Id);
         AppendDetail("Title:", sub.Title);
         AppendDetail("Description:", sub.Description);
-        AppendDetail("Price:", GetSubscriptionDisplayPrice(sub));
+        AppendDetail("Price:", GetSoldPrice(sub));
         AppendDetail("Period:", GetSubscriptionPeriod(sub));
         AppendDetail("Currency:", sub.Currency);
         AppendDetail("Type:", sub.Type.ToJson());
@@ -765,6 +765,17 @@ public partial class SubscriptionFlowPage : ContentPage
     private static int GetSubscriptionTier(string productId)
         => TierMap.GetValueOrDefault(productId, 0);
 
+    // Play sells the first offer, and only allows a full-price change into a prepaid plan.
+    private static SubscriptionReplacementModeAndroid ReplacementModeFor(Purchase current, ProductSubscription target)
+    {
+        var offer = (target as ProductSubscriptionAndroid)?.SubscriptionOffers.FirstOrDefault();
+        if (offer?.PricingPhasesAndroid?.PricingPhaseList.LastOrDefault()?.RecurrenceMode == 3)
+            return SubscriptionReplacementModeAndroid.ChargeFullPrice;
+        return GetSubscriptionTier(current.ProductId) > GetSubscriptionTier(target.Id)
+            ? SubscriptionReplacementModeAndroid.Deferred
+            : SubscriptionReplacementModeAndroid.WithTimeProration;
+    }
+
     private static IReadOnlyList<AndroidSubscriptionOfferInput>? BuildAndroidSubscriptionOffers(ProductSubscription sub)
     {
         if (sub is not ProductSubscriptionAndroid android) return null;
@@ -781,39 +792,27 @@ public partial class SubscriptionFlowPage : ContentPage
         return offers.Count > 0 ? offers : null;
     }
 
-    private static string GetSubscriptionDisplayPrice(ProductSubscription sub)
-    {
-        var offers = GetSubscriptionOffers(sub);
-        var first = offers.FirstOrDefault();
-        if (first is not null)
-        {
-            if (!string.IsNullOrEmpty(first.DisplayPrice)) return first.DisplayPrice;
-            var phase = first.PricingPhasesAndroid?.PricingPhaseList.FirstOrDefault();
-            if (!string.IsNullOrEmpty(phase?.FormattedPrice)) return phase.FormattedPrice;
-        }
-        return sub.DisplayPrice;
-    }
+    // Play sells the first offer, and DisplayPrice names the first plan that renews,
+    // so the card shows the price and period of the offer being sold.
+    private static string GetSoldPrice(ProductSubscription sub)
+        => (sub as ProductSubscriptionAndroid)?.SubscriptionOffers.FirstOrDefault()
+            ?.PricingPhasesAndroid?.PricingPhaseList.LastOrDefault()?.FormattedPrice ?? sub.DisplayPrice;
 
     private static string GetSubscriptionPeriod(ProductSubscription sub)
     {
-        var first = GetSubscriptionOffers(sub).FirstOrDefault();
-        if (first?.Period is { } period)
+        if (sub is ProductSubscriptionIOS { SubscriptionPeriodUnitIOS: { } unit } ios)
         {
-            return $"{period.Value} {period.Unit.ToJson()}";
+            return $"{ios.SubscriptionPeriodNumberIOS ?? "1"} {unit.ToJson()}";
         }
 
-        var phase = first?.PricingPhasesAndroid?.PricingPhaseList.FirstOrDefault();
-        if (!string.IsNullOrEmpty(phase?.BillingPeriod)) return phase.BillingPeriod;
+        var offer = (sub as ProductSubscriptionAndroid)?.SubscriptionOffers.FirstOrDefault();
 
-        if (sub is ProductSubscriptionIOS ios)
-        {
-            if (ios.SubscriptionPeriodUnitIOS is { } unit)
-            {
-                return $"{ios.SubscriptionPeriodNumberIOS ?? "1"} {unit.ToJson()}";
-            }
-        }
-
-        return "Unknown";
+        // Period is the first phase's, so a trial or discount needs the last one.
+        var phases = offer?.PricingPhasesAndroid?.PricingPhaseList;
+        if (phases?.Count > 1) return phases[^1].BillingPeriod;
+        return offer?.Period is { } period
+            ? $"{period.Value} {period.Unit.ToJson()}"
+            : "Unknown";
     }
 
     private static string? GetIntroductoryOffer(ProductSubscription sub)
@@ -833,14 +832,6 @@ public partial class SubscriptionFlowPage : ContentPage
             _ => null,
         };
     }
-
-    private static IReadOnlyList<SubscriptionOffer> GetSubscriptionOffers(ProductSubscription sub)
-        => sub switch
-        {
-            ProductSubscriptionAndroid android => android.SubscriptionOffers,
-            ProductSubscriptionIOS ios => ios.SubscriptionOffers ?? Array.Empty<SubscriptionOffer>(),
-            _ => Array.Empty<SubscriptionOffer>(),
-        };
 
     private static string DescribeOffer(SubscriptionOffer offer)
     {

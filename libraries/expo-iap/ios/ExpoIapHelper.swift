@@ -63,6 +63,7 @@ enum ExpoIapHelper {
     // Disambiguate Subscription type to the one provided by OpenIAP
     private static let listenerLock = NSRecursiveLock()
     private static var listeners: [OpenIAP.Subscription] = []
+    private static var promotedProductSubs: [ObjectIdentifier: OpenIAP.Subscription] = [:]
     private static var purchaseUpdatedSub: OpenIAP.Subscription?
     private static var purchaseUpdatedHandler: ((Purchase) -> Void)?
     private static var purchaseUpdatedOptions = PurchaseUpdatedListenerOptions()
@@ -228,7 +229,6 @@ enum ExpoIapHelper {
     static func setupListeners(
         purchaseUpdated: @escaping (Purchase) -> Void,
         purchaseError: @escaping (PurchaseError) -> Void,
-        promotedProduct: @escaping (String) async -> Void,
         subscriptionBillingIssue: @escaping (Purchase) -> Void
     ) -> UInt64 {
         listenerLock.lock()
@@ -248,12 +248,6 @@ enum ExpoIapHelper {
             }
         }
 
-        let promotedProductSub = OpenIapModule.shared.promotedProductListenerIOS { productId in
-            Task { @MainActor in
-                await promotedProduct(productId)
-            }
-        }
-
         let billingIssueSub = OpenIapModule.shared.subscriptionBillingIssueListener { purchase in
             Task { @MainActor in
                 subscriptionBillingIssue(purchase)
@@ -262,7 +256,6 @@ enum ExpoIapHelper {
 
         listeners = [
             purchaseErrorSub,
-            promotedProductSub,
             billingIssueSub,
         ]
         return generation
@@ -337,6 +330,35 @@ enum ExpoIapHelper {
         purchaseUpdatedOptions = PurchaseUpdatedListenerOptions()
     }
 
+    /// openiap-apple keeps a tap only while no listener exists, so listen only while JS does.
+    static func observePromotedProduct(module: ExpoIapModule) {
+        listenerLock.lock()
+        defer { listenerLock.unlock() }
+
+        let owner = ObjectIdentifier(module)
+        guard promotedProductSubs[owner] == nil else { return }
+        promotedProductSubs[owner] = OpenIapModule.shared.promotedProductListenerIOS { [weak module] _ in
+            Task { @MainActor in
+                do {
+                    // A Product needs StoreKit's price and type, so a failed load sends nothing.
+                    guard let product = try await OpenIapModule.shared.getPromotedProductIOS() else { return }
+                    let payload = sanitizeDictionary(OpenIapSerialization.encode(product))
+                    module?.sendEvent(IapEvent.promotedProductIos.rawValue, payload)
+                } catch {
+                    ExpoIapLog.failure("promotedProductListenerIOS", error: error)
+                }
+            }
+        }
+    }
+
+    static func stopObservingPromotedProduct(module: ExpoIapModule) {
+        listenerLock.lock()
+        defer { listenerLock.unlock() }
+
+        guard let subscription = promotedProductSubs.removeValue(forKey: ObjectIdentifier(module)) else { return }
+        OpenIapModule.shared.removeListener(subscription)
+    }
+
     static func setupStore(module: ExpoIapModule) -> UInt64 {
         setupListeners(
             purchaseUpdated: { [weak module] purchase in
@@ -348,23 +370,6 @@ enum ExpoIapHelper {
                 guard let module else { return }
                 let payload = sanitizeDictionary(OpenIapSerialization.encode(error))
                 module.sendEvent(IapEvent.purchaseError.rawValue, payload)
-            },
-            promotedProduct: { [weak module] productId in
-                guard let module else { return }
-                do {
-                    if let product = try await OpenIapModule.shared.getPromotedProductIOS() {
-                        let sanitized = sanitizeDictionary(OpenIapSerialization.encode(product))
-                        module.sendEvent(IapEvent.promotedProductIos.rawValue, sanitized)
-                        return
-                    }
-                } catch {
-                    ExpoIapLog.failure("promotedProductListenerIOS", error: error)
-                }
-
-                module.sendEvent(
-                    IapEvent.promotedProductIos.rawValue,
-                    ["productId": productId]
-                )
             },
             subscriptionBillingIssue: { [weak module] purchase in
                 guard let module else { return }

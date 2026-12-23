@@ -447,8 +447,8 @@ val productDetailsParams = BillingFlowParams.ProductDetailsParams.newBuilder()
 | `WITH_TIME_PRORATION`   | Immediate, expiration time prorated   |
 | `CHARGE_PRORATED_PRICE` | Immediate, same billing cycle         |
 | `CHARGE_FULL_PRICE`     | Immediate, full price charged         |
-| `WITHOUT_PRORATION`     | Takes effect on old plan expiration   |
-| `DEFERRED`              | Deferred, no charge                   |
+| `WITHOUT_PRORATION`     | Immediate, new price at next renewal  |
+| `DEFERRED`              | At old plan expiration, charged then  |
 | `KEEP_EXISTING`         | Keep existing payment schedule (8.1+) |
 
 ## User Choice Billing Details (9.1+ fields)
