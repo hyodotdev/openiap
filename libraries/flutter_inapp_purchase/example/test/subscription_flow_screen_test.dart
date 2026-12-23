@@ -17,6 +17,7 @@ void main() {
   late List<MethodCall> log;
   late List<Map<String, dynamic>> ownership;
   late List<Map<String, dynamic>> active;
+  Map<String, dynamic>? playProduct;
   PlatformException? recoveryFailure;
   PlatformException? manageFailure;
   final flows = <AppPurchaseFlow>[];
@@ -46,6 +47,7 @@ void main() {
     log = <MethodCall>[];
     ownership = [];
     active = [];
+    playProduct = null;
     recoveryFailure = null;
     manageFailure = null;
     dotenv.loadFromString(isOptional: true);
@@ -61,6 +63,7 @@ void main() {
               .replaceAll('-', '')
               .toLowerCase();
           if (type == 'subs') {
+            if (playProduct != null) return [playProduct];
             return <Map<String, dynamic>>[
               <String, dynamic>{
                 'platform': 'ios',
@@ -321,6 +324,46 @@ void main() {
           'replacementMode': 'with-time-proration',
         },
       );
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+      await closeScreen(tester);
+    }
+  });
+
+  testWidgets('prices the plan Play sells when it lists a prepaid one first',
+      (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    SubscriptionOffer offer(String price, int recurrenceMode) =>
+        SubscriptionOffer(
+          id: price,
+          displayPrice: 'offer $price',
+          price: 1,
+          type: DiscountOfferType.Promotional,
+          pricingPhasesAndroid: PricingPhasesAndroid(pricingPhaseList: [
+            PricingPhaseAndroid(
+              billingCycleCount: 0,
+              billingPeriod: 'P1M',
+              formattedPrice: price,
+              priceAmountMicros: '1',
+              priceCurrencyCode: 'USD',
+              recurrenceMode: recurrenceMode,
+            ),
+          ]),
+        );
+    playProduct = ProductSubscriptionAndroid(
+      id: 'dev.hyo.martie.premium',
+      title: 'Premium Monthly',
+      nameAndroid: 'Premium Monthly',
+      description: 'Unlock premium access',
+      currency: 'USD',
+      displayPrice: r'$99.99',
+      subscriptionOffers: [offer(r'$7.77', 3), offer(r'$99.99', 1)],
+    ).toJson();
+    try {
+      await tester.pumpWidget(screen('android'));
+      await tester.pumpAndSettle();
+      expect(find.text(r'$7.77'), findsOneWidget);
+      expect(find.text(r'$99.99'), findsNothing);
     } finally {
       debugDefaultTargetPlatformOverride = null;
       await closeScreen(tester);

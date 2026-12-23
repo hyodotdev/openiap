@@ -24,6 +24,7 @@ import io.github.hyochan.kmpiap.PurchaseException
 import io.github.hyochan.kmpiap.PurchaseFlowStatus
 import io.github.hyochan.kmpiap.kmpIapInstance
 import io.github.hyochan.kmpiap.openiap.FetchProductsResultSubscriptions
+import io.github.hyochan.kmpiap.openiap.PricingPhaseAndroid
 import io.github.hyochan.kmpiap.openiap.RequestPurchaseProps
 import io.github.hyochan.kmpiap.openiap.RequestSubscriptionPropsByPlatforms
 import io.github.hyochan.kmpiap.openiap.RequestSubscriptionIosProps
@@ -76,11 +77,14 @@ private suspend fun currentPlayPlan(targetProductId: String): Purchase? =
             !it.purchaseToken.isNullOrEmpty()
     }
 
-/** Play sells the first offer by default, and only allows a full-price change into a prepaid plan. */
+/** The plan Play sells by default: the last phase of the first offer. */
+private fun soldPlan(target: ProductSubscription): PricingPhaseAndroid? =
+    (target as? ProductSubscriptionAndroid)?.subscriptionOffers?.firstOrNull()
+        ?.pricingPhasesAndroid?.pricingPhaseList?.lastOrNull()
+
+/** Play only allows a full-price change into a prepaid plan. */
 private fun replacementModeFor(target: ProductSubscription): SubscriptionReplacementModeAndroid {
-    val offer = (target as? ProductSubscriptionAndroid)?.subscriptionOffers?.firstOrNull()
-    val lastPhase = offer?.pricingPhasesAndroid?.pricingPhaseList?.lastOrNull()
-    return if (lastPhase?.recurrenceMode == 3) {
+    return if (soldPlan(target)?.recurrenceMode == 3) {
         SubscriptionReplacementModeAndroid.ChargeFullPrice
     } else {
         SubscriptionReplacementModeAndroid.WithoutProration
@@ -962,7 +966,8 @@ fun SubscriptionCard(
                     horizontalAlignment = Alignment.End
                 ) {
                     Text(
-                        text = subscription.displayPrice,
+                        // displayPrice names the first plan that renews.
+                        text = soldPlan(subscription)?.formattedPrice ?: subscription.displayPrice,
                         fontWeight = FontWeight.Bold,
                         fontSize = 20.sp,
                         color = AppColors.Primary

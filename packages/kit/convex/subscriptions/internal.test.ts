@@ -4144,7 +4144,14 @@ describe("observed subscription access history", () => {
     expect(
       accessAt(current(db).analytics?.accessHistory, at("2026-02-13")),
     ).toBe(true);
-    expect(db.rows("commerceEvents")).toHaveLength(eventCount);
+    // The reversal is reported with the period in use, not the refunded one.
+    expect(db.rows("commerceEvents")).toHaveLength(eventCount + 1);
+    expect(db.rows("commerceEvents").slice(-1)[0]).toMatchObject({
+      eventType: "subscription.recovered",
+      transactionId: "january",
+      entitlementActive: true,
+      subscription: { state: "Active", expiresAt: at("2026-03-01") },
+    });
     expect(
       db
         .rows("commerceEvents")

@@ -207,6 +207,26 @@ export const upsertFromStore = internalMutation({
       // delete pass sees it.
       return existing._id;
     }
+    // Null, since a patch ignores undefined: clears group fields on
+    // non-subscriptions so a row that changed type does not show under a
+    // subscription group.
+    const groupId =
+      args.type === "Subscription" ? (args.subscriptionGroupId ?? null) : null;
+    const groupName =
+      args.type === "Subscription"
+        ? (args.subscriptionGroupName ?? null)
+        : null;
+    // Overwrite, not coalesce: the store owns subscription metadata, including
+    // a group move or a removed free trial. A push never changes it on a
+    // product the store already has.
+    const subscriptionMetadata = {
+      billingPeriod: args.billingPeriod,
+      subscriptionGroupId: groupId,
+      subscriptionGroupName: groupName,
+      offers: args.offers,
+    };
+    if (existing && existing.billingPeriod !== args.billingPeriod)
+      await invalidateSubscriptionStats(ctx, args.projectId);
     if (
       existing &&
       args.state !== "Removed" &&
@@ -223,19 +243,11 @@ export const upsertFromStore = internalMutation({
       await ctx.db.patch(existing._id, {
         storeRef: args.storeRef,
         storeStatus: args.storeStatus ?? null,
+        ...subscriptionMetadata,
         syncedAt: now,
       });
       return existing._id;
     }
-    // Null, since a patch ignores undefined: clears group fields on
-    // non-subscriptions so a row that changed type does not show under a
-    // subscription group.
-    const groupId =
-      args.type === "Subscription" ? (args.subscriptionGroupId ?? null) : null;
-    const groupName =
-      args.type === "Subscription"
-        ? (args.subscriptionGroupName ?? null)
-        : null;
     if (existing) {
       await ctx.db.patch(existing._id, {
         type: args.type,
@@ -248,12 +260,7 @@ export const upsertFromStore = internalMutation({
         storeRef: args.storeRef,
         state: args.state,
         storeStatus: args.storeStatus ?? null,
-        // Overwrite, not coalesce: the store owns subscription metadata,
-        // including a group move or a removed free trial.
-        billingPeriod: args.billingPeriod,
-        subscriptionGroupId: groupId,
-        subscriptionGroupName: groupName,
-        offers: args.offers,
+        ...subscriptionMetadata,
         syncedAt: now,
         updatedAt: now,
         // A store-reported removal is not a kit delete request: mark it
@@ -265,8 +272,6 @@ export const upsertFromStore = internalMutation({
             ? { origin: "store" as const }
             : {}),
       });
-      if (existing.billingPeriod !== args.billingPeriod)
-        await invalidateSubscriptionStats(ctx, args.projectId);
       return existing._id;
     }
     const id: Id<"products"> = await ctx.db.insert("products", {
@@ -283,10 +288,7 @@ export const upsertFromStore = internalMutation({
       storeRef: args.storeRef,
       state: args.state,
       storeStatus: args.storeStatus,
-      billingPeriod: args.billingPeriod,
-      subscriptionGroupId: groupId,
-      subscriptionGroupName: groupName,
-      offers: args.offers,
+      ...subscriptionMetadata,
       syncedAt: now,
       updatedAt: now,
       origin: "store",

@@ -178,7 +178,7 @@ public partial class SubscriptionFlowPage : ContentPage
 
         var priceLabel = new Label
         {
-            Text = sub.DisplayPrice,
+            Text = GetSoldPrice(sub),
             FontSize = 16,
             FontAttributes = FontAttributes.Bold,
             TextColor = Color.FromArgb("#28A745"),
@@ -631,7 +631,7 @@ public partial class SubscriptionFlowPage : ContentPage
         AppendDetail("Product ID:", sub.Id);
         AppendDetail("Title:", sub.Title);
         AppendDetail("Description:", sub.Description);
-        AppendDetail("Price:", sub.DisplayPrice);
+        AppendDetail("Price:", GetSoldPrice(sub));
         AppendDetail("Period:", GetSubscriptionPeriod(sub));
         AppendDetail("Currency:", sub.Currency);
         AppendDetail("Type:", sub.Type.ToJson());
@@ -792,6 +792,12 @@ public partial class SubscriptionFlowPage : ContentPage
         return offers.Count > 0 ? offers : null;
     }
 
+    // Play sells the first offer, and DisplayPrice names the first plan that renews,
+    // so the card shows the price and period of the offer being sold.
+    private static string GetSoldPrice(ProductSubscription sub)
+        => (sub as ProductSubscriptionAndroid)?.SubscriptionOffers.FirstOrDefault()
+            ?.PricingPhasesAndroid?.PricingPhaseList.LastOrDefault()?.FormattedPrice ?? sub.DisplayPrice;
+
     private static string GetSubscriptionPeriod(ProductSubscription sub)
     {
         if (sub is ProductSubscriptionIOS { SubscriptionPeriodUnitIOS: { } unit } ios)
@@ -799,11 +805,7 @@ public partial class SubscriptionFlowPage : ContentPage
             return $"{ios.SubscriptionPeriodNumberIOS ?? "1"} {unit.ToJson()}";
         }
 
-        // DisplayPrice names the first plan that renews.
-        var offers = (sub as ProductSubscriptionAndroid)?.SubscriptionOffers;
-        var offer = offers?.FirstOrDefault(candidate =>
-                candidate.PricingPhasesAndroid?.PricingPhaseList.Any(phase => phase.RecurrenceMode == 1) == true)
-            ?? offers?.FirstOrDefault();
+        var offer = (sub as ProductSubscriptionAndroid)?.SubscriptionOffers.FirstOrDefault();
 
         // Period is the first phase's, so a trial or discount needs the last one.
         var phases = offer?.PricingPhasesAndroid?.PricingPhaseList;

@@ -77,6 +77,15 @@ async function currentPlayPlan(
   );
 }
 
+// Play sells the first offer unless told otherwise, and displayPrice names the
+// first plan that renews, so show the price of the offer being sold.
+function soldPrice(subscription: ProductSubscription): string {
+  const phases =
+    subscription.subscriptionOffers?.[0]?.pricingPhasesAndroid
+      ?.pricingPhaseList ?? [];
+  return phases[phases.length - 1]?.formattedPrice ?? subscription.displayPrice;
+}
+
 // Play only allows a full-price change into a prepaid plan.
 function replacementModeFor(
   offer?: SubscriptionOffer,
@@ -533,7 +542,7 @@ function SubscriptionFlow({
 
           <Text style={styles.detailLabel}>Price:</Text>
           <Text style={styles.detailValue}>
-            {selectedSubscription.displayPrice}
+            {soldPrice(selectedSubscription)}
           </Text>
 
           {/* Subscription Offers (Cross-platform) */}
@@ -1345,7 +1354,7 @@ function SubscriptionFlow({
 
                 <View style={styles.subscriptionMeta}>
                   <Text style={styles.subscriptionPrice}>
-                    {subscription.displayPrice}
+                    {soldPrice(subscription)}
                   </Text>
                   <Text style={styles.subscriptionPeriod}>{periodLabel}</Text>
                 </View>

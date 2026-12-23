@@ -302,14 +302,15 @@ class _SubscriptionFlowScreenState extends State<SubscriptionFlowScreen> {
         .firstOrNull;
   }
 
-  // Play sells the first offer by default, and only allows a full-price change
-  // into a prepaid plan.
-  bool _isPrepaid(ProductCommon item) {
-    if (item is! ProductSubscriptionAndroid) return false;
+  // The plan Play sells by default: the last phase of the first offer.
+  PricingPhaseAndroid? _soldPlan(ProductCommon item) {
+    if (item is! ProductSubscriptionAndroid) return null;
     final offer = item.subscriptionOffers.firstOrNull;
-    final phases = offer?.pricingPhasesAndroid?.pricingPhaseList;
-    return phases?.lastOrNull?.recurrenceMode == 3;
+    return offer?.pricingPhasesAndroid?.pricingPhaseList.lastOrNull;
   }
+
+  // Play only allows a full-price change into a prepaid plan.
+  bool _isPrepaid(ProductCommon item) => _soldPlan(item)?.recurrenceMode == 3;
 
   Future<void> _purchaseSubscription(ProductCommon item) async {
     if (_isProcessing) {
@@ -793,7 +794,9 @@ class _SubscriptionFlowScreenState extends State<SubscriptionFlowScreen> {
                     ),
                   ),
                   Text(
-                    subscription.displayPrice,
+                    // displayPrice names the first plan that renews.
+                    _soldPlan(subscription)?.formattedPrice ??
+                        subscription.displayPrice,
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,

@@ -32,12 +32,12 @@ const RELEASES: ReleaseEntry[] = [
       {
         kind: "fix",
         topic: "Entitlements",
-        text: "An Apple refund for a period the subscription has already renewed past keeps the current period active. The subscription.refunded webhook still arrives; it carries no subscription snapshot in that case, because the subscription is not refunded. A refund that Apple later reverses for such a period leaves the current one unchanged too, and choosing another plan during billing retry no longer restores access.",
+        text: "An Apple refund for a period the subscription has already renewed past keeps the current period active. The subscription.refunded webhook still arrives; it carries no subscription snapshot in that case, because the subscription is not refunded. A refund that Apple later reverses for such a period leaves the current one unchanged too and sends subscription.recovered. Choosing another plan during billing retry no longer restores access.",
       },
       {
         kind: "fix",
         topic: "Products",
-        text: "A sync that pulls from the store no longer overwrites a dashboard edit that has not been pushed yet. Editing a subscription keeps its stored billing period, and a price that is not a dollar amount is refused instead of being dropped. Apple prices use the exact price point when there is one, a product that needs a manual App Review step picks up its approval on the next pull, and a product already in a store keeps its type, except that a Play one-time product can still be marked consumable or not.",
+        text: "A sync that pulls from the store no longer overwrites a dashboard edit that has not been pushed yet, while the subscription group, billing period and offers still follow the store. Editing a subscription keeps its stored billing period, and a price that is not a dollar amount is refused instead of being dropped. Apple prices use the exact price point when there is one, a product that needs a manual App Review step picks up its approval on the next pull, and a product already in a store keeps its type, except that a Play one-time product can still be marked consumable or not.",
       },
       {
         kind: "fix",

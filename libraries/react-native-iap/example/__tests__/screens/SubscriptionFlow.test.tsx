@@ -668,6 +668,42 @@ describe('SubscriptionFlow Screen', () => {
     },
   );
 
+  it('prices the plan Play sells when it lists a prepaid one first', async () => {
+    const offer = (id: string, price: string, recurrenceMode: number) => ({
+      id,
+      displayPrice: price,
+      price: 1,
+      type: 'promotional',
+      pricingPhasesAndroid: {
+        pricingPhaseList: [
+          {
+            formattedPrice: price,
+            priceAmountMicros: '1',
+            priceCurrencyCode: 'USD',
+            billingPeriod: 'P1M',
+            billingCycleCount: 0,
+            recurrenceMode,
+          },
+        ],
+      },
+    });
+    mockIapState({
+      subscriptions: [
+        {
+          ...sampleSubscription,
+          displayPrice: '$99.99',
+          subscriptionOffers: [
+            offer('prepaid', '$7.77', 3),
+            offer('yearly', '$99.99', 1),
+          ],
+        },
+      ],
+    });
+    const {getByText, queryByText} = await render(<SubscriptionFlow />);
+    expect(getByText('$7.77')).toBeTruthy();
+    expect(queryByText('$99.99')).toBeNull();
+  });
+
   it.each([
     {autoRenewingAndroid: true, expected: '✅ Enabled'},
     {autoRenewingAndroid: false, expected: 'Disabled'},

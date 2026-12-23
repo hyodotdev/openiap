@@ -350,6 +350,15 @@ func _get_default_offer_token(product_id: String) -> String:
 	return ""
 
 
+## Price of what a purchase of [param product_id] buys. display_price names the first plan
+## that renews, and Play sells the first offer.
+func sold_price(product_id: String) -> String:
+	var product = products[product_id]
+	var phases := _offer_phases(product_id, _get_default_offer_token(product_id))
+	var price := "" if phases.is_empty() else _string_field(phases.back(), ["formattedPrice", "formatted_price"])
+	return price if not price.is_empty() else _string_field(product, ["displayPrice", "display_price"])
+
+
 ## Get all available offers for a subscription product
 func get_subscription_offers(product_id: String) -> Array:
 	if not products.has(product_id):

@@ -166,7 +166,7 @@ export function applySubscriptionTransition(
     return {
       next: current,
       active: entitlementActive(current),
-      transition: event.type === "PurchaseRefunded" ? "Refunded" : null,
+      transition: event.type === "PurchaseRefunded" ? "Refunded" : "Recovered",
     };
   }
 

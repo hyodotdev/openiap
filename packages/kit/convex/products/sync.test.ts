@@ -905,6 +905,10 @@ describe("upsertFromStore localization preservation", () => {
       state: "Draft",
       title: "Edited",
       priceAmountMicros: 12_990_000,
+      billingPeriod: "P1M",
+      subscriptionGroupId: "group_old",
+      subscriptionGroupName: "Old group",
+      offers: [{ id: "trial", paymentMode: "FreeTrial" }],
       syncedAt: 1,
       updatedAt: 2,
     });
@@ -912,6 +916,9 @@ describe("upsertFromStore localization preservation", () => {
       title: "Old",
       priceAmountMicros: 9_990_000,
       storeStatus: "APPROVED",
+      billingPeriod: "P1Y",
+      subscriptionGroupId: "group_new",
+      subscriptionGroupName: "New group",
     };
     await upsertFromStore._handler({ db: store }, pull(storeState));
 
@@ -920,8 +927,13 @@ describe("upsertFromStore localization preservation", () => {
       title: "Edited",
       priceAmountMicros: 12_990_000,
       storeStatus: "APPROVED",
+      // No push sends these, so the store's values stand.
+      billingPeriod: "P1Y",
+      subscriptionGroupId: "group_new",
+      subscriptionGroupName: "New group",
       updatedAt: 2,
     });
+    expect(store.tables.products[0].offers).toBeUndefined();
   });
 
   it("takes the store's kind over a draft that could never be pushed", async () => {
