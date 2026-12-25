@@ -1,5 +1,12 @@
 # Changelog
 
+## 11.8.1 (2026-12-25)
+
+- fix: keep billing-grace access and repair purchase flows (#677)
+- test: run store purchases on real iOS and Android devices unattended (#678)
+- See the consolidated OpenIAP release notes: https://openiap.dev/docs/updates/releases#flutter-iap-11.8.1
+
+
 ## 11.8.0 (2026-12-21)
 
 - fix(spec): one generation path, Kotlin types that compile, a wire test for every type, and a schema/src layout (#675)
