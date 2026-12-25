@@ -110,18 +110,25 @@ export function matchesFilter(patterns, files) {
   );
 }
 
+// Codemagic lists directories as `dir/` and exclusions apart; rewrite both.
+function codemagicPatterns({ includes, excludes }) {
+  return [
+    ...includes.map((entry) => (entry.endsWith("/") ? `${entry}**` : entry)),
+    ...excludes.map((entry) => `!${entry}`),
+  ];
+}
+
 export function readScopes(root = repositoryRoot) {
-  const codeql = readWorkflow(root, "codeql.yml");
   const ci = readWorkflow(root, "ci.yml");
-  const core = dornyStep(codeql, "codeql-scope", "core");
-  const wrappers = dornyStep(codeql, "codeql-scope", "wrappers");
   const changes = dornyStep(ci, "changes", "filter");
   const scopes = new Map();
 
-  scopes.set("codeql:analyze-swift", core.filters.swift_core);
-
-  for (const [component, patterns] of Object.entries(wrappers.filters)) {
-    scopes.set(`codeql:analyze-swift-wrappers/${component}`, patterns);
+  const { workflows } = parseYaml(
+    fs.readFileSync(path.join(root, "codemagic.yaml"), "utf8"),
+    { merge: true },
+  );
+  for (const [name, workflow] of Object.entries(workflows)) {
+    scopes.set(`codemagic:${name}`, codemagicPatterns(workflow.when.changeset));
   }
 
   for (const [name, patterns] of Object.entries(changes.filters)) {
@@ -153,11 +160,11 @@ export function selectJobs(files, root = repositoryRoot) {
 }
 
 const ALL_SWIFT_WRAPPERS = [
-  "codeql:analyze-swift-wrappers/expo",
-  "codeql:analyze-swift-wrappers/expo-onside",
-  "codeql:analyze-swift-wrappers/flutter",
-  "codeql:analyze-swift-wrappers/godot",
-  "codeql:analyze-swift-wrappers/react-native",
+  "codemagic:swift-expo",
+  "codemagic:swift-expo-onside",
+  "codemagic:swift-flutter",
+  "codemagic:swift-godot",
+  "codemagic:swift-react-native",
 ];
 
 export const cases = Object.freeze([
@@ -171,7 +178,7 @@ export const cases = Object.freeze([
       "ci:test-gql",
       "ci:test-ios",
       "ci:test-ios-compiler-boundaries",
-      "codeql:analyze-swift",
+      "codemagic:swift-core",
     ],
   },
   {
@@ -181,7 +188,7 @@ export const cases = Object.freeze([
       "ci-kmp-iap.yml",
       "ci:test-ios",
       "ci:test-ios-compiler-boundaries",
-      "codeql:analyze-swift",
+      "codemagic:swift-core",
     ],
   },
   {
@@ -206,7 +213,7 @@ export const cases = Object.freeze([
       "ci-react-native-iap.yml",
       "ci:test-ios",
       "ci:test-ios-compiler-boundaries",
-      "codeql:analyze-swift",
+      "codemagic:swift-core",
     ],
   },
   {
@@ -222,7 +229,7 @@ export const cases = Object.freeze([
       "ci-react-native-iap.yml",
       "ci:test-ios",
       "ci:test-ios-compiler-boundaries",
-      "codeql:analyze-swift",
+      "codemagic:swift-core",
     ],
   },
   {
@@ -237,7 +244,7 @@ export const cases = Object.freeze([
       "ci-react-native-iap.yml",
       "ci:test-ios",
       "ci:test-ios-compiler-boundaries",
-      "codeql:analyze-swift",
+      "codemagic:swift-core",
     ],
   },
   {
@@ -250,7 +257,7 @@ export const cases = Object.freeze([
       "ci-react-native-iap.yml",
       "ci:test-ios",
       "ci:test-ios-compiler-boundaries",
-      "codeql:analyze-swift",
+      "codemagic:swift-core",
     ],
   },
   {
@@ -261,7 +268,7 @@ export const cases = Object.freeze([
       "ci-maui-iap.yml",
       "ci:test-ios",
       "ci:test-ios-compiler-boundaries",
-      "codeql:analyze-swift",
+      "codemagic:swift-core",
     ],
   },
   {
@@ -295,7 +302,7 @@ export const cases = Object.freeze([
     jobs: [
       "ci:audit-parity",
       "ci-react-native-iap.yml",
-      "codeql:analyze-swift-wrappers/react-native",
+      "codemagic:swift-react-native",
     ],
   },
   {
@@ -307,7 +314,7 @@ export const cases = Object.freeze([
     jobs: [
       "ci:audit-parity",
       "ci-react-native-iap.yml",
-      "codeql:analyze-swift-wrappers/react-native",
+      "codemagic:swift-react-native",
     ],
   },
   {
@@ -326,8 +333,8 @@ export const cases = Object.freeze([
     jobs: [
       "ci:audit-parity",
       "ci-expo-iap.yml",
-      "codeql:analyze-swift-wrappers/expo",
-      "codeql:analyze-swift-wrappers/expo-onside",
+      "codemagic:swift-expo",
+      "codemagic:swift-expo-onside",
     ],
   },
   {
@@ -336,8 +343,8 @@ export const cases = Object.freeze([
     jobs: [
       "ci:audit-parity",
       "ci-expo-iap.yml",
-      "codeql:analyze-swift-wrappers/expo",
-      "codeql:analyze-swift-wrappers/expo-onside",
+      "codemagic:swift-expo",
+      "codemagic:swift-expo-onside",
     ],
   },
   {
@@ -346,8 +353,8 @@ export const cases = Object.freeze([
     jobs: [
       "ci:audit-parity",
       "ci-expo-iap.yml",
-      "codeql:analyze-swift-wrappers/expo",
-      "codeql:analyze-swift-wrappers/expo-onside",
+      "codemagic:swift-expo",
+      "codemagic:swift-expo-onside",
     ],
   },
   {
@@ -367,7 +374,7 @@ export const cases = Object.freeze([
     jobs: [
       "ci:audit-parity",
       "ci-flutter-inapp-purchase.yml",
-      "codeql:analyze-swift-wrappers/flutter",
+      "codemagic:swift-flutter",
     ],
   },
   {
@@ -383,20 +390,12 @@ export const cases = Object.freeze([
     files: [
       "libraries/godot-iap/ios-gdextension/Sources/GodotIap/GodotIap.swift",
     ],
-    jobs: [
-      "ci:audit-parity",
-      "ci-godot-iap.yml",
-      "codeql:analyze-swift-wrappers/godot",
-    ],
+    jobs: ["ci:audit-parity", "ci-godot-iap.yml", "codemagic:swift-godot"],
   },
   {
     name: "godot-addon-behind-symlink",
     files: ["libraries/godot-iap/addons/godot-iap/godot_iap.gd"],
-    jobs: [
-      "ci:audit-parity",
-      "ci-godot-iap.yml",
-      "codeql:analyze-swift-wrappers/godot",
-    ],
+    jobs: ["ci:audit-parity", "ci-godot-iap.yml", "codemagic:swift-godot"],
   },
   {
     name: "google-docs-only",
@@ -434,7 +433,7 @@ export const cases = Object.freeze([
       "ci:test-gql",
       "ci:test-ios",
       "ci:test-ios-compiler-boundaries",
-      "codeql:analyze-swift",
+      "codemagic:swift-core",
       ...ALL_SWIFT_WRAPPERS,
     ],
   },
@@ -460,31 +459,43 @@ export const cases = Object.freeze([
       "ci-flutter-inapp-purchase.yml",
       "ci-kmp-iap.yml",
       "ci-react-native-iap.yml",
-      "codeql:analyze-swift-wrappers/expo",
-      "codeql:analyze-swift-wrappers/expo-onside",
-      "codeql:analyze-swift-wrappers/flutter",
-      "codeql:analyze-swift-wrappers/react-native",
+      "codemagic:swift-expo",
+      "codemagic:swift-expo-onside",
+      "codemagic:swift-flutter",
+      "codemagic:swift-react-native",
     ],
   },
   {
     name: "codeql-workflow-edit",
     files: [".github/workflows/codeql.yml"],
-    jobs: [
-      "ci:audit-lockfile",
-      "ci:audit-parity",
-      "codeql:analyze-swift",
-      ...ALL_SWIFT_WRAPPERS,
-    ],
+    jobs: ["ci:audit-lockfile", "ci:audit-parity"],
   },
   {
-    // Config-only: guards the `.github/codeql/**` dorny patterns, which the
-    // workflow-edit case cannot catch (it matches on the workflow path alone).
     name: "codeql-config-edit",
     files: [".github/codeql/codeql-config.yml"],
     jobs: [
       "ci:audit-lockfile",
       "ci:audit-parity",
-      "codeql:analyze-swift",
+      "codemagic:swift-core",
+      ...ALL_SWIFT_WRAPPERS,
+    ],
+  },
+  {
+    name: "codemagic-edit",
+    files: ["codemagic.yaml"],
+    jobs: ["ci:audit-lockfile", "codemagic:swift-core", ...ALL_SWIFT_WRAPPERS],
+  },
+  {
+    name: "swift-analysis-build",
+    files: ["scripts/ci/swift-analysis.sh"],
+    jobs: [
+      "ci:audit-lockfile",
+      "ci:audit-parity",
+      "ci:test-android",
+      "ci:test-gql",
+      "ci:test-ios",
+      "ci:test-ios-compiler-boundaries",
+      "codemagic:swift-core",
       ...ALL_SWIFT_WRAPPERS,
     ],
   },
@@ -645,7 +656,7 @@ export const cases = Object.freeze([
       "ci:audit-parity",
       "ci:test-ios",
       "ci:test-ios-compiler-boundaries",
-      "codeql:analyze-swift",
+      "codemagic:swift-core",
     ],
   },
   {
@@ -665,11 +676,7 @@ export const cases = Object.freeze([
       "libraries/expo-iap/README.md",
       "libraries/godot-iap/ios-gdextension/Sources/GodotIap/Binder.swift",
     ],
-    jobs: [
-      "ci:audit-parity",
-      "ci-godot-iap.yml",
-      "codeql:analyze-swift-wrappers/godot",
-    ],
+    jobs: ["ci:audit-parity", "ci-godot-iap.yml", "codemagic:swift-godot"],
   },
   {
     name: "mixed-two-wrappers",
@@ -681,9 +688,9 @@ export const cases = Object.freeze([
       "ci:audit-parity",
       "ci-expo-iap.yml",
       "ci-godot-iap.yml",
-      "codeql:analyze-swift-wrappers/expo",
-      "codeql:analyze-swift-wrappers/expo-onside",
-      "codeql:analyze-swift-wrappers/godot",
+      "codemagic:swift-expo",
+      "codemagic:swift-expo-onside",
+      "codemagic:swift-godot",
     ],
   },
   {
@@ -711,7 +718,7 @@ export const cases = Object.freeze([
     jobs: [
       "ci-react-native-iap.yml",
       "ci:audit-parity",
-      "codeql:analyze-swift-wrappers/react-native",
+      "codemagic:swift-react-native",
     ],
   },
   {
@@ -740,8 +747,6 @@ export const cases = Object.freeze([
       "ci:audit-parity",
       "ci:test-ios",
       "ci:test-ios-compiler-boundaries",
-      "codeql:analyze-swift",
-      ...ALL_SWIFT_WRAPPERS,
     ],
   },
   {
@@ -751,8 +756,8 @@ export const cases = Object.freeze([
       "ci-expo-iap.yml",
       "ci:audit-lockfile",
       "ci:audit-parity",
-      "codeql:analyze-swift-wrappers/expo",
-      "codeql:analyze-swift-wrappers/expo-onside",
+      "codemagic:swift-expo",
+      "codemagic:swift-expo-onside",
     ],
   },
 ]);
@@ -808,12 +813,6 @@ function findQuantifierViolations(root) {
       "codeql-scope",
       "core",
       dornyStep(codeql, "codeql-scope", "core"),
-    ],
-    [
-      "codeql.yml",
-      "codeql-scope",
-      "wrappers",
-      dornyStep(codeql, "codeql-scope", "wrappers"),
     ],
     ["ci.yml", "changes", "filter", dornyStep(ci, "changes", "filter")],
   ];
@@ -1210,22 +1209,30 @@ function findCoverageViolations(root) {
     }
   }
 
-  for (const output of ["swift_core", "swift_wrappers", "swift_components"]) {
-    const expression = codeql.jobs["codeql-scope"].outputs[output] ?? "";
-
-    if (!expression.includes("github.event_name != 'pull_request'")) {
-      findings.push(`codeql.yml: ${output} lost its non-pull_request fallback`);
+  // Swift runs on GitHub weekly, on demand and for forks; Codemagic has the rest.
+  const fallback =
+    "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'";
+  for (const jobId of ["analyze-swift", "analyze-swift-wrappers"]) {
+    if (!codeql.jobs[jobId].if.replace(/\s+/gu, " ").includes(fallback)) {
+      findings.push(
+        `codeql.yml: ${jobId} must run on schedule and workflow_dispatch`,
+      );
     }
   }
 
-  for (const stepId of ["core", "wrappers"]) {
-    const { step } = dornyStep(codeql, "codeql-scope", stepId);
-
-    if (step.if !== "github.event_name == 'pull_request'") {
-      findings.push(
-        `codeql.yml: ${stepId} step must stay pull_request-only so other events fall back to full scope`,
-      );
-    }
+  const sources = (patterns) =>
+    patterns.filter(
+      (entry) => !entry.startsWith(".github/") && entry !== "codemagic.yaml",
+    );
+  const { filters } = dornyStep(codeql, "codeql-scope", "core");
+  const codemagicCore = readScopes(root).get("codemagic:swift-core");
+  if (
+    JSON.stringify(sources(filters.swift_core)) !==
+    JSON.stringify(sources(codemagicCore))
+  ) {
+    findings.push(
+      "codeql.yml: the fork filter and codemagic.yaml swift-core must watch the same sources",
+    );
   }
 
   for (const jobId of unconditionalCiJobs) {

@@ -1,7 +1,7 @@
 # OpenIAP Project Context
 
 > **Auto-generated shared context for AI assistants**
-> Last updated: 2026-12-23T15:51:44.933Z
+> Last updated: 2026-12-25T14:40:52.458Z
 >
 > Canonical file: `knowledge/_agent-context/context.md`
 
@@ -2862,7 +2862,10 @@ merging a PR does not publish a package.
   card for each RC publication.
 - Release one package at a time. Before each later dispatch in a train, wait
   until every check on the previous version commit, CodeQL included, has
-  finished green, and fix or rerun a red one first.
+  finished green, and fix or rerun a red one first. The six "Swift analysis"
+  checks come from Codemagic (`codemagic.yaml`), which hides a check until its
+  build starts and reports an unaffected one as skipped. Wait until all six are
+  listed and finished, and start a failed one again in Codemagic.
 
 The executable policy is `scripts/release-branch-policy.mjs`. CI validates
 version consistency; every package publisher requires `main`:

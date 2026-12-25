@@ -1,0 +1,211 @@
+# CodeQL's Swift analyses for pushes to main and to this repository's branches.
+# .github/workflows/codeql.yml runs them weekly, on demand, and for forks.
+# This app holds no secrets, and its webhook sends only push events, so a
+# fork's pull request never starts a build here.
+definitions:
+  tool_versions: &tool_versions
+    BUN_VERSION: "1.3.13"
+    BUN_SHA256: 5467e3f65dba526b9fea98f0cce04efafc0c63e169733ec27b876a3ad32da190
+    CODEQL_VERSION: "2.27.7"
+    CODEQL_SHA256: 59453313a05f5fb55cb9f81231b1c5dc0503486c7b8de7d4176fce26b3c4d77d
+    LANG: en_US.UTF-8
+  swift_analysis: &swift_analysis
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: "*"
+          include: true
+      cancel_previous_builds: true
+    scripts:
+      - name: Install Bun
+        script: |
+          set -euo pipefail
+          case "$COMPONENT" in expo*) ;; *) exit 0 ;; esac
+          tools="$HOME/tools"
+          mkdir -p "$tools/bun"
+          curl -fsSL --retry 3 -o "$tools/bun.zip" \
+            "https://github.com/oven-sh/bun/releases/download/bun-v$BUN_VERSION/bun-darwin-aarch64.zip"
+          echo "$BUN_SHA256  $tools/bun.zip" | shasum -a 256 -c -
+          unzip -qjo "$tools/bun.zip" -d "$tools/bun"
+          echo "PATH=$tools/bun:$PATH" >> "$CM_ENV"
+      - name: Install CodeQL
+        script: |
+          set -euo pipefail
+          tools="$HOME/tools"
+          mkdir -p "$tools"
+          curl -fsSL --retry 3 -o "$tools/codeql.tar.zst" \
+            "https://github.com/github/codeql-action/releases/download/codeql-bundle-v$CODEQL_VERSION/codeql-bundle-swift-osx64.tar.zst"
+          echo "$CODEQL_SHA256  $tools/codeql.tar.zst" | shasum -a 256 -c -
+          command -v zstd >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install zstd
+          zstd -dc "$tools/codeql.tar.zst" | tar -xf - -C "$tools"
+          rm "$tools/codeql.tar.zst"
+          "$tools/codeql/codeql" version
+      - name: Prepare
+        script: bash scripts/ci/swift-analysis.sh prepare "$COMPONENT"
+      - name: Build under CodeQL
+        script: |
+          "$HOME/tools/codeql/codeql" database create "$HOME/codeql-db" \
+            --language=swift \
+            --source-root="$CM_BUILD_DIR" \
+            --codescanning-config=.github/codeql/codeql-config.yml \
+            --command="bash scripts/ci/swift-analysis.sh build $COMPONENT"
+      - name: Analyze
+        script: |
+          set -euo pipefail
+          "$HOME/tools/codeql/codeql" database analyze "$HOME/codeql-db" \
+            codeql/swift-queries:codeql-suites/swift-security-extended.qls \
+            --threads=0 \
+            --format=sarif-latest \
+            --output=swift.sarif
+      - name: Check the results
+        script: |
+          set -euo pipefail
+          jq -r '.runs[].results[] | "\(.ruleId) \(.locations[0].physicalLocation | "\(.artifactLocation.uri):\(.region.startLine)") \(.message.text)"' \
+            swift.sarif > findings.txt
+          # A source the build skipped would pass unseen, so every one must be scanned.
+          git ls-files $SOURCES | grep '\.swift$' | grep -v '/Package\.swift$' | sort > sources.txt
+          unzip -Z1 "$HOME/codeql-db/src.zip" | sed "s#^${CM_BUILD_DIR#/}/##" | sort > scanned.txt
+          comm -23 sources.txt scanned.txt > missing.txt
+          echo "$(wc -l < sources.txt) sources, $(wc -l < missing.txt) not scanned, $(wc -l < findings.txt) findings"
+          cat missing.txt findings.txt
+          [ -s sources.txt ] && [ ! -s missing.txt ] && [ ! -s findings.txt ]
+    artifacts:
+      - swift.sarif
+
+workflows:
+  swift-core:
+    <<: *swift_analysis
+    name: Swift analysis (core)
+    when:
+      changeset:
+        includes:
+          - packages/apple/
+          - packages/conformance/apple/
+          - Package.swift
+          - openiap-versions.json
+          - .github/codeql/
+          - codemagic.yaml
+          - scripts/ci/swift-analysis.sh
+        excludes:
+          - "**/*.md"
+    environment:
+      xcode: "26.6"
+      vars:
+        <<: *tool_versions
+        COMPONENT: core
+        SOURCES: packages/apple/Sources packages/conformance/apple/Sources
+
+  swift-react-native:
+    <<: *swift_analysis
+    name: Swift analysis (react-native)
+    when:
+      changeset:
+        includes:
+          - libraries/react-native-iap/
+          - libraries-versions.jsonc
+          - openiap-versions.json
+          - .github/codeql/
+          - codemagic.yaml
+          - scripts/ci/swift-analysis.sh
+        excludes:
+          - "**/*.md"
+    environment:
+      xcode: "26.6"
+      node: 22
+      ruby: 3.3.6
+      vars:
+        <<: *tool_versions
+        COMPONENT: react-native
+        SOURCES: libraries/react-native-iap/ios
+
+  swift-expo:
+    <<: *swift_analysis
+    name: Swift analysis (expo)
+    when:
+      changeset:
+        includes:
+          - libraries/expo-iap/
+          - libraries-versions.jsonc
+          - openiap-versions.json
+          - .github/codeql/
+          - codemagic.yaml
+          - scripts/ci/swift-analysis.sh
+        excludes:
+          - "**/*.md"
+    environment:
+      xcode: "26.6"
+      node: 22
+      cocoapods: default
+      vars:
+        <<: *tool_versions
+        COMPONENT: expo
+        SOURCES: libraries/expo-iap/ios
+
+  swift-expo-onside:
+    <<: *swift_analysis
+    name: Swift analysis (expo-onside)
+    when:
+      changeset:
+        includes:
+          - libraries/expo-iap/
+          - libraries-versions.jsonc
+          - openiap-versions.json
+          - .github/codeql/
+          - codemagic.yaml
+          - scripts/ci/swift-analysis.sh
+        excludes:
+          - "**/*.md"
+    environment:
+      xcode: "26.6"
+      node: 22
+      cocoapods: default
+      vars:
+        <<: *tool_versions
+        COMPONENT: expo-onside
+        SOURCES: libraries/expo-iap/ios
+
+  swift-flutter:
+    <<: *swift_analysis
+    name: Swift analysis (flutter)
+    when:
+      changeset:
+        includes:
+          - libraries/flutter_inapp_purchase/
+          - libraries-versions.jsonc
+          - openiap-versions.json
+          - .github/codeql/
+          - codemagic.yaml
+          - scripts/ci/swift-analysis.sh
+        excludes:
+          - "**/*.md"
+    environment:
+      xcode: "26.6"
+      flutter: 3.44.9
+      vars:
+        <<: *tool_versions
+        COMPONENT: flutter
+        SOURCES: libraries/flutter_inapp_purchase/ios libraries/flutter_inapp_purchase/macos
+        EXPECTED_XCODE_MAJOR: "26"
+
+  swift-godot:
+    <<: *swift_analysis
+    name: Swift analysis (godot)
+    when:
+      changeset:
+        includes:
+          - libraries/godot-iap/
+          - openiap-versions.json
+          - .github/codeql/
+          - codemagic.yaml
+          - scripts/ci/swift-analysis.sh
+        excludes:
+          - "**/*.md"
+    environment:
+      xcode: "26.6"
+      vars:
+        <<: *tool_versions
+        COMPONENT: godot
+        SOURCES: libraries/godot-iap/ios-gdextension/Sources

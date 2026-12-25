@@ -331,6 +331,7 @@ jobs:
               - 'packages/kit/Dockerfile'
               - '.claude/commands/audit-security.md'
               - '.github/**'
+              - 'codemagic.yaml'
               - 'scripts/**'
               - 'security/**'
             parity:
