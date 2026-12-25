@@ -270,12 +270,16 @@ public final class OpenIapStore: ObservableObject {
         if let productId = error.productId {
             status.loadings.purchasing.remove(productId)
         }
+        recordLastError(error)
+        onPurchaseError?(error)
+    }
+
+    private func recordLastError(_ error: PurchaseError) {
         status.lastError = ErrorData(
             code: error.code.rawValue,
             message: error.message,
             productId: error.productId
         )
-        onPurchaseError?(error)
     }
 
     private func handlePromotedProduct(_ productId: String) {
@@ -295,7 +299,13 @@ public final class OpenIapStore: ObservableObject {
         defer { status.loadings.fetchProducts = false }
 
         let request = ProductRequest(skus: skus, type: type)
-        let result = try await module.fetchProducts(request)
+        let result: FetchProductsResult
+        do {
+            result = try await module.fetchProducts(request)
+        } catch let error as PurchaseError {
+            recordLastError(error)
+            throw error
+        }
         switch result {
         case .products(let list):
             products = list ?? []

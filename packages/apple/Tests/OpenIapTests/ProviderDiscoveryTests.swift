@@ -183,6 +183,41 @@ final class ProviderDiscoveryTests: XCTestCase {
         }
     }
 
+    func testFailedProductFetchThrowsWithoutAPurchaseErrorEvent() async throws {
+        let module = OpenIapStoreKitModule()
+        let purchaseErrorDelivered = expectation(description: "No purchase error event")
+        purchaseErrorDelivered.isInverted = true
+        let errorListener = module.purchaseErrorListener { _ in purchaseErrorDelivered.fulfill() }
+        defer { module.removeListener(errorListener) }
+
+        do {
+            _ = try await module.fetchProducts(ProductRequest(skus: [], type: .inApp))
+            XCTFail("An empty SKU list must fail")
+        } catch let error as PurchaseError {
+            XCTAssertEqual(error.code, .emptySkuList)
+        }
+        await fulfillment(of: [purchaseErrorDelivered], timeout: 0.5)
+    }
+
+    @MainActor
+    func testStoreRecordsAFailedProductFetchWithoutAPurchaseError() async throws {
+        let purchaseErrorReported = expectation(description: "No purchase error callback")
+        purchaseErrorReported.isInverted = true
+        let store = OpenIapStore(
+            onPurchaseError: { _ in purchaseErrorReported.fulfill() },
+            module: OpenIapStoreKitModule()
+        )
+        do {
+            try await store.fetchProducts(skus: [], type: .inApp)
+            XCTFail("An empty SKU list must fail")
+        } catch let error as PurchaseError {
+            XCTAssertEqual(error.code, .emptySkuList)
+        }
+        XCTAssertEqual(store.status.lastError?.code, ErrorCode.emptySkuList.rawValue)
+        await fulfillment(of: [purchaseErrorReported], timeout: 0.5)
+        XCTAssertNil(store.currentPurchaseError)
+    }
+
     func testCancelledStoreQueryCannotInitializeAConnection() async throws {
         let module = OpenIapStoreKitModule()
         let ready = expectation(description: "Query task ready")
