@@ -3,6 +3,33 @@ import XCTest
 
 @available(iOS 15.0, macOS 14.0, *)
 final class VerifyPurchaseTests: XCTestCase {
+    @MainActor
+    func testStoreIgnoresAProductFetchFailureAfterEndConnection() async throws {
+        let module = FakeOpenIapModule(
+            validateResult: .verifyPurchaseResultIos(
+                VerifyPurchaseResultIOS(isValid: true, jwsRepresentation: "", receiptData: "")
+            )
+        )
+        let store = OpenIapStore(module: module)
+        module.onFetchProducts = { throw PurchaseError.make(code: .queryProduct) }
+        do {
+            try await store.fetchProducts(skus: ["sku"], type: .inApp)
+            XCTFail("The fetch must fail")
+        } catch let error as PurchaseError { XCTAssertEqual(error.code, .queryProduct) }
+        XCTAssertEqual(store.status.lastError?.code, ErrorCode.queryProduct.rawValue)
+
+        store.status.lastError = nil
+        module.onFetchProducts = {
+            try await store.endConnection()
+            throw PurchaseError.make(code: .queryProduct)
+        }
+        do {
+            try await store.fetchProducts(skus: ["sku"], type: .inApp)
+            XCTFail("The fetch must fail")
+        } catch let error as PurchaseError { XCTAssertEqual(error.code, .queryProduct) }
+        XCTAssertNil(store.status.lastError)
+    }
+
 
     @MainActor
     func testVerifyPurchaseReturnsIOSResult() async throws {
@@ -423,6 +450,7 @@ private final class FakeOpenIapModule: OpenIapModuleProtocol {
     private(set) var lastDeepLinkOptions: DeepLinkOptions?
     private(set) var lastPurchaseOptions: PurchaseOptions?
     private(set) var lastRequestPurchaseProps: RequestPurchaseProps?
+    var onFetchProducts: (() async throws -> Void)?
 
     init(
         validateResult: VerifyPurchaseResult,
@@ -450,7 +478,10 @@ private final class FakeOpenIapModule: OpenIapModuleProtocol {
     func endConnection() async throws -> Bool { true }
 
     // MARK: - Product Management
-    func fetchProducts(_ params: ProductRequest) async throws -> FetchProductsResult { .products(nil) }
+    func fetchProducts(_ params: ProductRequest) async throws -> FetchProductsResult {
+        try await onFetchProducts?()
+        return .products(nil)
+    }
     func getPromotedProductIOS() async throws -> ProductIOS? { nil }
 
     // MARK: - Purchase Management

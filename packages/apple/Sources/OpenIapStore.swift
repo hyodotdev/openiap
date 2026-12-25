@@ -295,6 +295,7 @@ public final class OpenIapStore: ObservableObject {
     // MARK: - Product Management
 
     public func fetchProducts(skus: [String], type: ProductQueryType = .all) async throws {
+        let generation = listenerGeneration
         status.loadings.fetchProducts = true
         defer { status.loadings.fetchProducts = false }
 
@@ -303,7 +304,7 @@ public final class OpenIapStore: ObservableObject {
         do {
             result = try await module.fetchProducts(request)
         } catch let error as PurchaseError {
-            recordLastError(error)
+            if listenerGeneration == generation { recordLastError(error) }
             throw error
         }
         switch result {
