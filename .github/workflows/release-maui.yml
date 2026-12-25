@@ -119,7 +119,8 @@ jobs:
       - name: Setup JDK
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          distribution: "temurin"
+          # macOS runners download the JDK, and Adoptium's API went offline on 2026-12-25.
+          distribution: "corretto"
           java-version-file: .java-version
 
       - name: Setup .NET 10 SDK
@@ -190,7 +191,8 @@ jobs:
       - name: Setup JDK
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          distribution: "temurin"
+          # macOS runners download the JDK, and Adoptium's API went offline on 2026-12-25.
+          distribution: "corretto"
           java-version-file: .java-version
 
       - name: Setup .NET 10 SDK
