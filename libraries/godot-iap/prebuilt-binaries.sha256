@@ -13,7 +13,8 @@
 #   node scripts/audit-godot-binary-digests.mjs --write
 35635d13198e5fc96fb235646b8e4269559904b1533f0a18ed5edaec36c355ce  addons/godot-iap/android/GodotIap.debug.aar
 585dbdf141d4465a610908ece4aa75086337763b7e49d40e6964612485294521  addons/godot-iap/android/GodotIap.release.aar
-69fd697432a2d943b41d4f3975d8e7c5357713ecda1955af0a68c56a4865902d  addons/godot-iap/bin/ios/GodotIap.framework/GodotIap
+69b8eefd66f118092bb16f25e2dcffdad2cc893e0fb117f06cdd104ff3ef9466  addons/godot-iap/bin/ios/GodotIap.framework/GodotIap
+a331d51864743ebe4e00dd22360b4a538b6b3ac26a6b3eb54094e60a36959a12  addons/godot-iap/bin/ios/GodotIap.framework/PrivacyInfo.xcprivacy
 335242be996a2d7055ab680fd2489963a5099c713c320708e0e8c9435cba950c  addons/godot-iap/bin/ios/SwiftGodotRuntime.framework/SwiftGodotRuntime
-d697bdb680ac9c11a91f8bb3c0b9a82eb850305d1902992c71a89b68f5e667e4  addons/godot-iap/bin/macos/GodotIap.framework/GodotIap
+9031beba1eb848a45ef630724b1b54f578b99d8242f3e9681f0beb9a3c5b2eb0  addons/godot-iap/bin/macos/GodotIap.framework/GodotIap
 cd720e0626842b8943eddd6df9f60dafb3d172624179229d54abe3cf8787b432  addons/godot-iap/bin/macos/SwiftGodotRuntime.framework/SwiftGodotRuntime
