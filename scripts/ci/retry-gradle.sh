@@ -54,6 +54,16 @@ has_published_unresolved_plugin() {
   return 1
 }
 
+# Robolectric downloads its Android runtime inside the test JVM, and Gradle
+# prints only the exception classes: no URL, no status.
+has_robolectric_download_failure() {
+  awk '
+    /java\.lang\.AssertionError at MavenArtifactFetcher\.java/ { remaining = 3; next }
+    remaining-- > 0 && /Caused by: (java\.io\.IOException|java\.net\.[A-Za-z]+Exception|javax\.net\.ssl\.[A-Za-z]+Exception) at / { found = 1; exit }
+    END { exit found ? 0 : 1 }
+  ' "$1"
+}
+
 has_retryable_dependency_failure() {
   awk \
     -v fetch_pattern="$fetch_pattern" \
@@ -149,6 +159,7 @@ for ((attempt = 1; attempt <= max_attempts; attempt += 1)); do
   if ! has_retryable_dependency_failure "$retry_log" &&
     ! has_wrapper_download_failure "$retry_log" &&
     ! has_sdk_install_failure "$retry_log" &&
+    ! has_robolectric_download_failure "$retry_log" &&
     ! has_published_unresolved_plugin "$retry_log"; then
     echo "Gradle failed without a recognized transient network error; not retrying." >&2
     exit "$command_status"
@@ -168,7 +179,9 @@ for ((attempt = 1; attempt <= max_attempts; attempt += 1)); do
   fi
 
   delay_seconds="$((base_delay_seconds * attempt))"
-  if grep -qiE "$rate_limit_pattern" "$retry_log"; then
+  # Robolectric hides the status, and Maven Central's is usually a 429.
+  if grep -qiE "$rate_limit_pattern" "$retry_log" ||
+    has_robolectric_download_failure "$retry_log"; then
     delay_seconds="$((rate_limit_delay_seconds * attempt))"
   fi
   echo "Transient Gradle dependency-network failure detected (attempt $attempt/$max_attempts)." >&2

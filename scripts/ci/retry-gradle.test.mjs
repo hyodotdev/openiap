@@ -442,6 +442,70 @@ for (const [name, fixture] of [
   });
 }
 
+const robolectricFailure = (...causes) =>
+  [
+    "ProviderConfigurationTest > classMethod FAILED",
+    "    java.lang.AssertionError at MavenArtifactFetcher.java:129",
+    ...causes,
+  ].join("\n");
+const executionCause =
+  "        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:292";
+
+for (const cause of [
+  "java.io.IOException at HttpURLConnection.java:2059",
+  "java.net.SocketTimeoutException at NioSocketImpl.java:278",
+]) {
+  test(`waits out a Robolectric runtime download that fails with ${cause}`, () => {
+    withCounterTest((counter) => {
+      const command = incrementScript(
+        counter,
+        `if [ "$count" -eq 1 ]; then ${FIXTURE_COMMAND}; exit 1; fi; printf 'recovered'`,
+      );
+      const result = runRetry(command, {
+        FIXTURE: robolectricFailure(
+          executionCause,
+          `            Caused by: ${cause}`,
+        ),
+        GRADLE_NETWORK_RETRY_RATE_LIMIT_DELAY_SECONDS: "7",
+        PATH: `${fakeSleepDirectory}:${process.env.PATH}`,
+      });
+
+      assert.equal(result.status, 0);
+      assert.equal(readFileSync(counter, "utf8"), "2");
+      assert.match(result.stderr, /Retrying in 7s/);
+    });
+  });
+}
+
+for (const [name, fixture] of [
+  [
+    "a Robolectric runtime that does not exist",
+    robolectricFailure(
+      executionCause,
+      "            Caused by: java.io.FileNotFoundException at HttpURLConnection.java:2010",
+    ),
+  ],
+  ["a Robolectric runtime whose checksum did not match", robolectricFailure()],
+  [
+    "a test that fails with its own IOException",
+    [
+      "ProviderConfigurationTest > readsTheFile FAILED",
+      "    java.lang.AssertionError at ProviderConfigurationTest.kt:20",
+      "        Caused by: java.io.IOException at ProviderConfigurationTest.kt:18",
+    ].join("\n"),
+  ],
+]) {
+  test(`does not retry ${name}`, () => {
+    withCounterTest((counter) => {
+      const command = incrementScript(counter, FIXTURE_COMMAND + "; exit 31");
+      const result = runRetry(command, { FIXTURE: fixture });
+
+      assert.equal(result.status, 31);
+      assert.equal(readFileSync(counter, "utf8"), "1");
+    });
+  });
+}
+
 test("retries a wrapper distribution download that hits a gateway error", () => {
   // The wrapper fetches Gradle before Gradle exists, so this failure carries
   // none of the paired "could not get ... <cause>" lines the matcher wants.
