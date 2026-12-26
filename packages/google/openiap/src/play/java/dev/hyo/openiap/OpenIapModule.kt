@@ -1736,7 +1736,7 @@ class OpenIapModule(
                 ).invoke(client, activity, requestParams, listener) as? BillingResult
 
                 if (submitResult != null && submitResult.responseCode != BillingClient.BillingResponseCode.OK) {
-                    operation.fail(OpenIapError.PurchaseFailed(submitResult.debugMessage))
+                    operation.fail(submitResult.toOpenIapError())
                 }
             } catch (e: NoSuchMethodException) {
                 OpenIapLog.error("showInAppMessages not found. Requires Billing Library 4.1.0+", e, TAG)

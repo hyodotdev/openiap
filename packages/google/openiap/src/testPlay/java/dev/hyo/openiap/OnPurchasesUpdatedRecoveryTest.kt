@@ -158,6 +158,23 @@ class OnPurchasesUpdatedRecoveryTest {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
+    fun `an unsupported in-app message request reports its own code`() {
+        val module = module()
+        val activity = Robolectric.buildActivity(Activity::class.java).create().get()
+        setBillingClient(module, RecordingBillingClient())
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        try {
+            val error = runBlocking {
+                runCatching { module.showInAppMessages(activity, null) }.exceptionOrNull()
+            }
+            assertTrue("got $error", error is OpenIapError.FeatureNotSupported)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
     fun `billing choice still uses its token dialog and external offers use the link API`() {
         val client = RecordingBillingClient()
         val module = module()
