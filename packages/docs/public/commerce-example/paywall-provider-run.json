@@ -63,7 +63,7 @@
           "trace": [
             {
               "method": "POST",
-              "destination": "http://127.0.0.1:58286/commerce/v1/purchases/verify",
+              "destination": "http://127.0.0.1:62297/commerce/v1/purchases/verify",
               "input": {
                 "store": "google",
                 "google": {
@@ -81,7 +81,7 @@
             },
             {
               "method": "POST",
-              "destination": "http://127.0.0.1:58286/commerce/v1/purchases/bind",
+              "destination": "http://127.0.0.1:62297/commerce/v1/purchases/bind",
               "input": {
                 "store": "google",
                 "google": {
@@ -96,7 +96,7 @@
             },
             {
               "method": "GET",
-              "destination": "http://127.0.0.1:58286/commerce/v1/entitlements?userId=fresh_paywall_user",
+              "destination": "http://127.0.0.1:62297/commerce/v1/entitlements?userId=fresh_paywall_user",
               "status": 200,
               "response": {
                 "userId": "fresh_paywall_user",
@@ -109,11 +109,11 @@
                     "state": "Active",
                     "active": true,
                     "store": "google",
-                    "expiresAt": 1795978047669,
-                    "renewsAt": 1795978047669,
+                    "expiresAt": 1798239244854,
+                    "renewsAt": 1798239244854,
                     "willRenew": true,
-                    "startedAt": 1795977987740,
-                    "updatedAt": 1795977987758
+                    "startedAt": 1798239184904,
+                    "updatedAt": 1798239184915
                   }
                 ]
               }
@@ -126,63 +126,63 @@
       {
         "headers": {
           "content-type": "application/json",
-          "openiap-signature": "v1=dbc6436551647a60b30a5efadeb8cd0d7143dc9708cf7893c9f5c492719019ea",
-          "openiap-timestamp": "1795977987",
-          "openiap-event-id": "k976e9y1jhsb3ygh4tc0hrdxbd8k4ez3",
-          "openiap-delivery-id": "n57fm6fz150h20q3aj2kkv79fd8k4bm2"
+          "openiap-signature": "v1=79280ae7e1707b1178d714c363a48af08b5347e0dd75b342418d05043f61584e",
+          "openiap-timestamp": "1798239184",
+          "openiap-event-id": "k9713zyt4pbmhxhx0mnj8gatnh8mrgc9",
+          "openiap-delivery-id": "nh752wmpmgkxemj3qvf4a8ysqd8msfzy"
         },
-        "body": "{\"eventId\":\"k976e9y1jhsb3ygh4tc0hrdxbd8k4ez3\",\"eventType\":\"subscription.started\",\"eventVersion\":\"1.0\",\"occurredAt\":1795977987787,\"processedAt\":1795977987803,\"store\":\"google\",\"environment\":\"production\",\"projectId\":\"p97brttjcfs6cqhcs8fxmpk6sd8k53r0\",\"applicationId\":\"dev.openiap.interop\",\"userId\":\"fresh_paywall_user\",\"productId\":\"premium.monthly\",\"subscription\":{\"state\":\"Active\",\"productId\":\"premium.monthly\",\"expiresAt\":1795978047669,\"renewsAt\":1795978047669,\"willRenew\":true,\"active\":true},\"price\":{\"currency\":\"USD\",\"amountMicros\":5000000,\"provenance\":\"store\"},\"sourceStoreEventId\":\"fresh-paywall-purchase\"}",
+        "body": "{\"eventId\":\"k9713zyt4pbmhxhx0mnj8gatnh8mrgc9\",\"eventType\":\"subscription.started\",\"eventVersion\":\"1.0\",\"occurredAt\":1798239184935,\"processedAt\":1798239184944,\"store\":\"google\",\"environment\":\"production\",\"projectId\":\"pn79qrsxttswx7x675h7x6fxsn8mrwrk\",\"applicationId\":\"dev.openiap.interop\",\"userId\":\"fresh_paywall_user\",\"productId\":\"premium.monthly\",\"subscription\":{\"state\":\"Active\",\"productId\":\"premium.monthly\",\"expiresAt\":1798239244854,\"renewsAt\":1798239244854,\"willRenew\":true,\"active\":true},\"price\":{\"currency\":\"USD\",\"amountMicros\":5000000,\"provenance\":\"store\"},\"sourceStoreEventId\":\"fresh-paywall-purchase\"}",
         "status": 202
       },
       {
         "headers": {
           "content-type": "application/json",
-          "openiap-signature": "v1=357fff05a08b0397666edadd3df96c07a6962d0b2382162a954b6cc9043a5a2e",
-          "openiap-timestamp": "1795977987",
-          "openiap-event-id": "k970td3hcr4z0wyc26b8m87bjh8k52tt",
-          "openiap-delivery-id": "n575cw5xrt6e7mycfvb0rqs6e18k49p8"
+          "openiap-signature": "v1=ad32a7a02e1020deea1e3103037adcf5360f44151216155c9b443bde461e6d1c",
+          "openiap-timestamp": "1798239184",
+          "openiap-event-id": "k975s8tcmf84pc8v9z3wxjwff98ms4q0",
+          "openiap-delivery-id": "nh74h4cfkn4hrzy15rrhsj7mmh8mr73g"
         },
-        "body": "{\"eventId\":\"k970td3hcr4z0wyc26b8m87bjh8k52tt\",\"eventType\":\"entitlement.granted\",\"eventVersion\":\"1.0\",\"occurredAt\":1795977987787,\"processedAt\":1795977987803,\"store\":\"google\",\"environment\":\"production\",\"projectId\":\"p97brttjcfs6cqhcs8fxmpk6sd8k53r0\",\"applicationId\":\"dev.openiap.interop\",\"userId\":\"fresh_paywall_user\",\"productId\":\"premium.monthly\",\"subscription\":{\"state\":\"Active\",\"productId\":\"premium.monthly\",\"expiresAt\":1795978047669,\"renewsAt\":1795978047669,\"willRenew\":true,\"active\":true},\"sourceStoreEventId\":\"fresh-paywall-purchase\"}",
+        "body": "{\"eventId\":\"k975s8tcmf84pc8v9z3wxjwff98ms4q0\",\"eventType\":\"entitlement.granted\",\"eventVersion\":\"1.0\",\"occurredAt\":1798239184935,\"processedAt\":1798239184944,\"store\":\"google\",\"environment\":\"production\",\"projectId\":\"pn79qrsxttswx7x675h7x6fxsn8mrwrk\",\"applicationId\":\"dev.openiap.interop\",\"userId\":\"fresh_paywall_user\",\"productId\":\"premium.monthly\",\"subscription\":{\"state\":\"Active\",\"productId\":\"premium.monthly\",\"expiresAt\":1798239244854,\"renewsAt\":1798239244854,\"willRenew\":true,\"active\":true},\"sourceStoreEventId\":\"fresh-paywall-purchase\"}",
         "status": 202
       },
       {
         "headers": {
           "content-type": "application/json",
-          "openiap-signature": "v1=c935a47497ceb2bf619fccca20b9d4e4c9609d2fded0d210d502f94506e9c247",
-          "openiap-timestamp": "1795977987",
-          "openiap-event-id": "k97ex69nme75j55arxyaeh91t98k54fg",
-          "openiap-delivery-id": "n57d6h8f238cyt3be792xvpmmn8k5yvr"
+          "openiap-signature": "v1=1aaf44568975cff8d3931fb0156dd9ba2ba4ed528555846ced74e36aacd6fcd1",
+          "openiap-timestamp": "1798239184",
+          "openiap-event-id": "k97b75x7naxvhd5bm2t71fyet98mr5b9",
+          "openiap-delivery-id": "nh76jw0kav2b592g701zymsnb58mrqgq"
         },
-        "body": "{\"eventId\":\"k97ex69nme75j55arxyaeh91t98k54fg\",\"eventType\":\"subscription.renewed\",\"eventVersion\":\"1.0\",\"occurredAt\":1795977987862,\"processedAt\":1795977987874,\"store\":\"google\",\"environment\":\"production\",\"projectId\":\"p97brttjcfs6cqhcs8fxmpk6sd8k53r0\",\"applicationId\":\"dev.openiap.interop\",\"userId\":\"fresh_paywall_user\",\"productId\":\"premium.monthly\",\"subscription\":{\"state\":\"Active\",\"productId\":\"premium.monthly\",\"expiresAt\":1795978107669,\"renewsAt\":1795978107669,\"willRenew\":true,\"active\":true},\"price\":{\"currency\":\"USD\",\"amountMicros\":5000000,\"provenance\":\"store\"},\"sourceStoreEventId\":\"fresh-paywall-renew\"}",
+        "body": "{\"eventId\":\"k97b75x7naxvhd5bm2t71fyet98mr5b9\",\"eventType\":\"subscription.renewed\",\"eventVersion\":\"1.0\",\"occurredAt\":1798239184978,\"processedAt\":1798239184987,\"store\":\"google\",\"environment\":\"production\",\"projectId\":\"pn79qrsxttswx7x675h7x6fxsn8mrwrk\",\"applicationId\":\"dev.openiap.interop\",\"userId\":\"fresh_paywall_user\",\"productId\":\"premium.monthly\",\"subscription\":{\"state\":\"Active\",\"productId\":\"premium.monthly\",\"expiresAt\":1798239304854,\"renewsAt\":1798239304854,\"willRenew\":true,\"active\":true},\"price\":{\"currency\":\"USD\",\"amountMicros\":5000000,\"provenance\":\"store\"},\"sourceStoreEventId\":\"fresh-paywall-renew\"}",
         "status": 202
       },
       {
         "headers": {
           "content-type": "application/json",
-          "openiap-signature": "v1=c9a669ba35581ed4692087144b8eae6e4a4fb6a8e18d36c9e71e21890c2fa44f",
-          "openiap-timestamp": "1795977987",
-          "openiap-event-id": "k97egcrnx1zz4jwkb603eehfvn8k4a5v",
-          "openiap-delivery-id": "n57e1hv6q0cfbnqk2n7bvwzvms8k5jew"
+          "openiap-signature": "v1=13675e1c801f216a3c8c34faf12142b5a02f1e4c0d96578c7a9c0e80529a9d65",
+          "openiap-timestamp": "1798239185",
+          "openiap-event-id": "k97b8wbkn5309dwz97wvtg7znh8mrm54",
+          "openiap-delivery-id": "nh74axa0awa43tsne9x4791dbn8msem7"
         },
-        "body": "{\"eventId\":\"k97egcrnx1zz4jwkb603eehfvn8k4a5v\",\"eventType\":\"subscription.canceled\",\"eventVersion\":\"1.0\",\"occurredAt\":1795977987904,\"processedAt\":1795977987917,\"store\":\"google\",\"environment\":\"production\",\"projectId\":\"p97brttjcfs6cqhcs8fxmpk6sd8k53r0\",\"applicationId\":\"dev.openiap.interop\",\"userId\":\"fresh_paywall_user\",\"productId\":\"premium.monthly\",\"subscription\":{\"state\":\"Active\",\"productId\":\"premium.monthly\",\"expiresAt\":1795978107669,\"willRenew\":false,\"active\":true},\"price\":{\"currency\":\"USD\",\"amountMicros\":5000000,\"provenance\":\"store\"},\"sourceStoreEventId\":\"fresh-paywall-cancel\"}",
+        "body": "{\"eventId\":\"k97b8wbkn5309dwz97wvtg7znh8mrm54\",\"eventType\":\"subscription.canceled\",\"eventVersion\":\"1.0\",\"occurredAt\":1798239185005,\"processedAt\":1798239185013,\"store\":\"google\",\"environment\":\"production\",\"projectId\":\"pn79qrsxttswx7x675h7x6fxsn8mrwrk\",\"applicationId\":\"dev.openiap.interop\",\"userId\":\"fresh_paywall_user\",\"productId\":\"premium.monthly\",\"subscription\":{\"state\":\"Active\",\"productId\":\"premium.monthly\",\"expiresAt\":1798239304854,\"willRenew\":false,\"active\":true},\"price\":{\"currency\":\"USD\",\"amountMicros\":5000000,\"provenance\":\"store\"},\"sourceStoreEventId\":\"fresh-paywall-cancel\"}",
         "status": 202
       }
     ],
     "replays": [
       {
-        "eventId": "k976e9y1jhsb3ygh4tc0hrdxbd8k4ez3",
+        "eventId": "k9713zyt4pbmhxhx0mnj8gatnh8mrgc9",
         "status": 202
       },
       {
-        "eventId": "k970td3hcr4z0wyc26b8m87bjh8k52tt",
+        "eventId": "k975s8tcmf84pc8v9z3wxjwff98ms4q0",
         "status": 202
       },
       {
-        "eventId": "k97ex69nme75j55arxyaeh91t98k54fg",
+        "eventId": "k97b75x7naxvhd5bm2t71fyet98mr5b9",
         "status": 202
       },
       {
-        "eventId": "k97egcrnx1zz4jwkb603eehfvn8k4a5v",
+        "eventId": "k97b8wbkn5309dwz97wvtg7znh8mrm54",
         "status": 202
       }
     ],
@@ -198,7 +198,7 @@
       "report": {
         "events": [
           {
-            "eventId": "k976e9y1jhsb3ygh4tc0hrdxbd8k4ez3",
+            "eventId": "k9713zyt4pbmhxhx0mnj8gatnh8mrgc9",
             "eventType": "subscription.started",
             "store": "google",
             "customer": "fresh_paywall_user",
@@ -213,7 +213,7 @@
             "treatment": "known purchase amount"
           },
           {
-            "eventId": "k970td3hcr4z0wyc26b8m87bjh8k52tt",
+            "eventId": "k975s8tcmf84pc8v9z3wxjwff98ms4q0",
             "eventType": "entitlement.granted",
             "store": "google",
             "customer": "fresh_paywall_user",
@@ -224,7 +224,7 @@
             "treatment": "lifecycle only"
           },
           {
-            "eventId": "k97ex69nme75j55arxyaeh91t98k54fg",
+            "eventId": "k97b75x7naxvhd5bm2t71fyet98mr5b9",
             "eventType": "subscription.renewed",
             "store": "google",
             "customer": "fresh_paywall_user",
@@ -239,7 +239,7 @@
             "treatment": "known purchase amount"
           },
           {
-            "eventId": "k97egcrnx1zz4jwkb603eehfvn8k4a5v",
+            "eventId": "k97b8wbkn5309dwz97wvtg7znh8mrm54",
             "eventType": "subscription.canceled",
             "store": "google",
             "customer": "fresh_paywall_user",
@@ -261,7 +261,7 @@
         "unknownAmounts": 0,
         "reconciliation": 0
       },
-      "receiver": "http://127.0.0.1:58994/webhooks/commerce"
+      "receiver": "http://127.0.0.1:62375/webhooks/commerce"
     },
     "scope": "Same paywall handler and receiver, configured for a second local provider. Trusted account/product attribution is explicit; no purchase migration or real store checkout.",
     "source": {
@@ -295,7 +295,7 @@
     }
   },
   "reproduction": {
-    "openiapBaseCommit": "9c2e23466bbd2fd9429d1a5b351308d513e84e30",
+    "openiapBaseCommit": "68f7a6eba2381ac66a1c59d8a16fbd19486304d0",
     "originalExampleCommit": "f23f663e4220abdd709ab4cb340798d5c468cd4c",
     "freshExampleCommit": "e93c68f3f7b62753f42d22002a927f5163a0c613",
     "instructions": "https://openiap.dev/commerce-example/paywall-provider-reproduction.md",
@@ -320,7 +320,7 @@
             "state": "Active",
             "active": true,
             "store": "google",
-            "expiresAt": 1795977985466,
+            "expiresAt": 1798239183073,
             "willRenew": true
           }
         ]
@@ -332,7 +332,7 @@
           "state": "Active",
           "active": true,
           "store": "google",
-          "expiresAt": 1795977985466,
+          "expiresAt": 1798239183073,
           "willRenew": false
         }
       },
@@ -348,7 +348,7 @@
       },
       "erasure": {
         "accepted": true,
-        "jobId": "844ebc15-cd8b-43ee-96b7-99dc2ae29877",
+        "jobId": "f6785dea-a336-4eda-ab21-440dd0533a10",
         "status": "completed"
       }
     },
@@ -370,11 +370,11 @@
             "state": "Active",
             "active": true,
             "store": "google",
-            "expiresAt": 1795977985466,
-            "renewsAt": 1795977985466,
+            "expiresAt": 1798239183073,
+            "renewsAt": 1798239183073,
             "willRenew": true,
-            "startedAt": 1795977940933,
-            "updatedAt": 1795977941014
+            "startedAt": 1798239138407,
+            "updatedAt": 1798239138465
           }
         ]
       },
@@ -385,10 +385,10 @@
           "state": "Active",
           "active": true,
           "store": "google",
-          "expiresAt": 1795977985466,
+          "expiresAt": 1798239183073,
           "willRenew": false,
-          "startedAt": 1795977940933,
-          "updatedAt": 1795977941212
+          "startedAt": 1798239138407,
+          "updatedAt": 1798239138625
         }
       },
       "expired": {
@@ -403,7 +403,7 @@
       },
       "erasure": {
         "accepted": true,
-        "jobId": "qs74wb3me0eqn1nbngfe0rt7cx8k4w35",
+        "jobId": "r970avd34kv03m6sa2jk1w56yd8mrd69",
         "status": "completed"
       }
     }
@@ -473,16 +473,16 @@
     "compare-commerce-example.ts": "e6b03062b3e5f6dfa0c95cfc5fa06efba3af58505739cf06e7e775d51bf228ef",
     "export-commerce-interop.mjs": "3ee337858c8f95f63cfe3b7881bfec9efa98649badd6d6da8942d09832509bcf",
     "render-mockups.ts": "e92505a97d55fca98cc084ef3484f007d8443df310362d704b6d334ee878ef5f",
-    "run-commerce-interop.mjs": "8f2a3e38659bb35784bd182927121280a2dee2a73142f96d7855360f0bb0143c",
+    "run-commerce-interop.mjs": "43d6dac42bdb7b19f52da7566faeb7d09a9502e6415629e214edc95e25c280c1",
     "seed-testapp.ts": "b1364e3d9c77edbc72a6996069d50bfdba6b59b385c05c54c9e793d020ebc617"
   },
   "sources": {
     "openiap": {
-      "baseRevision": "9c2e23466bbd2fd9429d1a5b351308d513e84e30",
+      "baseRevision": "68f7a6eba2381ac66a1c59d8a16fbd19486304d0",
       "hashes": {
         "convex.json": "6729d387a51478b37dee8cde82aac578f0fc9ad50dd706f3d70551a45b78450d",
         "convex/ResendOTP.ts": "d546e035d69e4e79447747d8c489f2d80164ae00bd701a37699f167def146ce1",
-        "convex/_generated/api.d.ts": "fb57371b161e5471beaf5a1c73e021ccba75cff4b8664e6ba231745cbfee2c00",
+        "convex/_generated/api.d.ts": "0ed37e008e66ae04ddca91bff5157212c7c2bc5baf53c5e2de9420f8beb5175f",
         "convex/_generated/api.js": "f513058549831e85376f8d19cafaf2a4a770b6eb1b859fb371141f2c9dec0d70",
         "convex/_generated/dataModel.d.ts": "db177073d16a4393c7a96bcdc3a2a904e88c2432d54d138ca7715cc431982c17",
         "convex/_generated/server.d.ts": "2b536ee08d434dd044efe0302aeaf4ccb00cd08af10c9f8c7bc7a6734e4aa49b",
@@ -493,14 +493,14 @@
         "convex/apiKeys/helpers.ts": "9dc960b5448c4a0e88ec226b84aba373ce244609c4a0a28e1921d2e573e3031f",
         "convex/apiKeys/internal.test.ts": "27ad06a38919b8936e01c42f1c98cdd603c1d624eabb952e4589c1f4efa9199c",
         "convex/apiKeys/internal.ts": "f6f47cc1522d74f20e983b82037b09708436c582aaafff95d46d9317e1aa3954",
-        "convex/apiKeys/mutation.ts": "d7df6d9f67cf5c39b246e617fae42e39a70921234219d5fbfdc6196c85c4be0b",
-        "convex/apiKeys/query.ts": "2c014d558b7a613c3d5a79b0d5091aafbdf5b459b9cbfd00d2b5463ed913d023",
+        "convex/apiKeys/mutation.ts": "600fa699fedab9d3d4fb3924b93a91b5fe94a7df183cea3cf377bbcd6dd1d235",
+        "convex/apiKeys/query.ts": "16d82fb57429398eb4b811a8e85bceec88554188b0384fc022840b7260cff1f8",
         "convex/auth.config.ts": "3fd31060734a38e5eaa3ea6d134ced4810f436aceda5eb8c2d0347ea3f410813",
         "convex/auth.ts": "78066fca6523de71c48b3dde4c36b8e38349428cc96cd4dae206fabaacefdc02",
         "convex/authWindow.test.ts": "059cdb4459d459a4d5db0c6170fd9a53d16dc13562f70b58238f1041c1e72e3c",
         "convex/authWindow.ts": "364306b09793eee463b3e944e9de83f904b0c1b4b214e790b2e90d0a303dd371",
         "convex/certificates/apple_root_certificates.ts": "bac9b9cb4856973abf6b095a8008b5bc066f5e64a527477c26a94dbc0acdf292",
-        "convex/cli.test.ts": "6ba93778c62986970a3fe9305cca3d1ac42b7298ca2671effeb3f68fc6630aea",
+        "convex/cli.test.ts": "e52b2559e0ef8a234aea75a9fd3b2eec3fcaf1a2f986bb48aea0f5f9bd1c1e02",
         "convex/cli/internal.ts": "6c6d45e28e4062e612b9dc7220df491d514bca06165a347fa5acfc2f61ec4b97",
         "convex/cli/mutation.ts": "c08cdc96b65fe869c114dc2cb742258e7aaeea056ae4a1fd2273b8923ca11ded",
         "convex/cli/query.ts": "a30fb3f964740e393c2ad814aa7ade405278f6f4b03c932a53736259867ba5e3",
@@ -514,88 +514,103 @@
         "convex/commerce/deliveryState.ts": "e639fa6d7536c338910139dc942f2500e96f958ad3bb00057a9a74be19f074c7",
         "convex/commerce/destinations.handlers.test.ts": "60b80edc6a6110d4bb1ebdc3025eddfe8da717d6d930083b5e4b72345ff8091b",
         "convex/commerce/destinations.test.ts": "63561141c4095ba5143fd9aaf9b0b029d12acd63721e3cb704d1bf1d9943f7b3",
-        "convex/commerce/destinations.ts": "bcdf790f520b8bedffc4c98d11c2e76de5a5b17aaf5a44f219b2cc98a2754cf8",
+        "convex/commerce/destinations.ts": "cd3820087cc4b31ec78b869eb0119a840157f62aa97de1d73d5ab6b52882cbfc",
         "convex/commerce/internal.test.ts": "fff59e61b762e44f3c6d9b8e133af04904bc1b22c1ddac0296116d2cc8f83147",
-        "convex/commerce/internal.ts": "18aab817e281d8c3b686f5b5d0f49a742d9d99ba84413572cafe847ebd0278bd",
+        "convex/commerce/internal.ts": "fc3c88da20835c872db31b1d34bef7a9a2f9959ad98aede6557e6201d2258e27",
         "convex/commerce/operations.test.ts": "1c656ef3ca90eb797a11b810216a6f256bbac33dbbf2a32a2cfd42d614feedb1",
         "convex/commerce/signing.test.ts": "cfd3997d20010e4bda4c6bf3498d121c63ae1b82d26efc84149fd6c64301ee42",
         "convex/commerce/signing.ts": "6c2261c44b54b419af86658807f1be7095631f44dc50aff631655303c8c90885",
         "convex/commerce/spec.conformance.test.ts": "6bbecb843d7bd13eb9ea568d99aebba02bb906e1e38dc57a57c08b19c98dcb23",
         "convex/convex.config.ts": "457e5fb31445280bd25c706b2f33f7d83709b6aba219b88e09e19b8ee89ec3c6",
-        "convex/crons.ts": "6fef2559c5cae9a1fe2659e7d2b25d052c0801b20a6924226759d16b30f69584",
-        "convex/externalCheckouts.test.ts": "4b2bba8a526f4e0207f7772f3838124459de48c29e5c75974ccfebdeada20862",
-        "convex/externalCheckouts/action.ts": "862f80f91152aa4eb7df80e8ecb03cef4ac76ce26c95b001c4af5792dcddfda0",
+        "convex/crons.ts": "4866c97187e8c002fed27ac00500a21b124436614313a6267fb777f632bff899",
+        "convex/entitlements/entitlements.test.ts": "01377f66ce2c4d08f9af0e242b4c0175b0cc58bb554c6feac242bfd45110fd49",
+        "convex/entitlements/logic.ts": "61e484531a829a5982297b4d12e3ddce6d1811e9d53d317d92a5502fbb7a8007",
+        "convex/entitlements/mutation.ts": "29246f4f165907998c8562d7a834ed90d588b17d458efdc371353a1d8e2effb4",
+        "convex/entitlements/query.ts": "5a7d1fb4a36403eaca2337bf9c4ccddef1e6b64f0a10cca0f78ae9a7691fbfa2",
+        "convex/entitlements/shared.ts": "5f4c6ecbee9b004903148be3e73765112c377280f6db6cabba9a0377f3994079",
+        "convex/externalCheckouts.test.ts": "eed2db5fd629e462c9bb07f7ed00c30ae51a410c354f32af8a78814737ea0046",
+        "convex/externalCheckouts/action.ts": "914eedbf0deeeb8d11a15cc5487cba7f15b7ebb52cb7a19935e0794980dd0bb9",
         "convex/externalCheckouts/config.ts": "d4144d821202e834516575a57776ca47a6308550304eb269768ed7480a6350ca",
         "convex/externalCheckouts/model.ts": "ec0444cd0b5861786b359b63de7917f13023e43aa58b82aa7de5bc0fe2d96bc3",
         "convex/externalCheckouts/reporters.ts": "29c17959676ac2f207717893018a332988f733592d39223cef7408dbd5c77676",
         "convex/externalCheckouts/state.ts": "8a52f025809db27771ef1df2740067b18b930cd9b8aaf6d512dae478f0e543a4",
         "convex/externalCheckouts/stripe.ts": "b99859c5ef46392b75d337571022f3fb6c84788726ad47c6f91afd5740486fa7",
-        "convex/files/action.ts": "1592d65386ecf76fea0db306449fcc450bb53920992e16ea49bca5b9c076014e",
-        "convex/files/internal.ts": "d2e8974d7d603e01624549d00732201032c52129ff37b93c6769819298bc42a2",
-        "convex/files/mutation.ts": "bd653972a982279f6a07274f0ac6185ef429d186747ea9d0a0267a0615b81328",
+        "convex/files/action.ts": "d826c266b0c7665a692aa71382dac8bb036b3f632e24e12980340b2d5d4e4cd3",
+        "convex/files/internal.ts": "9a73374bfd1aa1364b1a9d5b687e0ee5b2b3566234edcc6c8ed24d682f93d85d",
+        "convex/files/mutation.ts": "79aa70e5093cd7c005174985aa541249edfb504a7b11afd76378c2c1da8fa8db",
         "convex/files/query.ts": "53b3b67a6f8c7efc39d5dcb55ef7af482997da3c77c62e61e8249cf5914da275",
         "convex/files/review-screenshot.test.ts": "78e3ef0bec19731f87a7c814a71def51e0c709ea6662d32128262ef9cc7dc3ec",
         "convex/files/storage.ts": "2265ee0e51392aa507ec6695b377256fbf7f62e44d6dafce3be162de75ee7abd",
         "convex/files/validation.test.ts": "13c97e9348b3e05ed27b05ef0acd56cde97625f165e060e47830ae47fe560b6a",
         "convex/files/validation.ts": "dd7a04d79fc1ff73873d968d20f622e241ab43a400e71e2db13131e763ad150b",
+        "convex/fx/rates.test.ts": "9a5518a501359641407472d22fa7e81c240f1cc5731825c779082183d1598b52",
+        "convex/fx/rates.ts": "34e6791333500fafb67e9f21cd5dfadd15650882377bc75b8e943a32a00cffb7",
         "convex/horizonEnvironment.test.ts": "832d1382c5cc198d97797d7a26dc70f6809a3cbf39b6997f9dd519ddf22e3d9f",
         "convex/http.ts": "307ea39aed1b1b0780028b827000b13a121dd82ee9eba2b3dac9397a9d77cbfa",
         "convex/migrations.ts": "8e00b3b7a61ce496f388cb1bc3daac71e895929a9cf578cf72cb5c59814530c0",
-        "convex/oauth.test.ts": "85b2e1988e4097e30ccc962c66ee31af47d9de95b0703ec0c20cd0847f5a987a",
-        "convex/oauth/clients.ts": "a7282c0da216554d27a237454ab524a29d9fafbd5183754b50a46116213578d0",
-        "convex/oauth/grants.ts": "2be96fdfad971e69d8861a78f2160866c26e763c932f6d67f3a4c7160ba8821b",
+        "convex/oauth.test.ts": "6896651e7294c5397654d7da072870efe591c8167e56a14e0a6e77eddcf9e028",
+        "convex/oauth/clients.ts": "8a45183eed0f439f3e30f9778f76721d7760fa774a32bc9baaabbee279ecdb54",
+        "convex/oauth/grants.ts": "5be30f11b8854b2ba048c77f9ec3af9520bfdddae2c867914e6eefa728bdd254",
         "convex/oauth/internal.ts": "34ec9c0b61c5dc287bcb363c71eac2061b7feaa668ae74caa701a5eb4fd7672d",
-        "convex/oauth/mutation.ts": "bb0f379dc169cba696f694bfa710f54a83dc8b2b21f710a6097a7c1328f247e1",
-        "convex/oauth/query.ts": "61f72e1bea64f478668055cf4dd8392d954dd950a18e0a35603ce2ace0dc59c5",
+        "convex/oauth/mutation.ts": "ea11fdffe1b66ac6d0ba8802fc5bd4d1bf2e2df4e519f0f1e752c8d5fb724c61",
+        "convex/oauth/query.ts": "c8060de17b3975c0b5591d0307b4a278bfab0428c7c963b73bd55ae06142acbe",
         "convex/oauth/request.ts": "dbf7c18634c1d0684a8643ce99a200596f1f676fd41445c007e322771e55f5f8",
-        "convex/orders/action.ts": "622ae687ccb833966b5b758a9f0594e649a913e55ece0cf7aec3bb69fc219341",
+        "convex/offerings/mutation.ts": "5d63d7082ba7e930eed788b3c2c861a997c255b06180e2460fc9a3f89929028b",
+        "convex/offerings/offerings.test.ts": "8b8018ff1535963d2da1cdeb5b5ce4194fc029ebfb17b5efac572cccd4e13305",
+        "convex/offerings/query.ts": "abd1d90b1cab005a05aa81345bbb42a1f67eafcaaa7e8ec5ae83e9d2838d51d8",
+        "convex/offerings/shared.ts": "f9e26c9897213171e7b521ed0371243ffeca2b44a1979b87bae51a4ccf937479",
+        "convex/orders/action.ts": "e5fb17be8d81f1a0242b7569e88fd1b1a6fc2055bd27d48521d8620d06d4b88e",
         "convex/orders/shared.test.ts": "c7963b157450820c74a9618e21aa50326dacfe1bded459e3ebb16b7ebfbabdc9",
         "convex/orders/shared.ts": "ebf93670eb192aaf50e39648c7f7477964e2c705297caaf73d9872781bfb7cb2",
         "convex/organizationSlugs.test.ts": "38fb5f940be87c8d18239486307fef76babc128a0e116b2d02380a645521a9dd",
-        "convex/organizations/internal.ts": "abf25cb8afac58d09a230cada5893f0c881519d710d6b90621b72b2f099d1ce7",
+        "convex/organizations/internal.ts": "abde18a96406e34bb2341dc0507097349f6346974850538f189bc5932d061d50",
         "convex/organizations/invitations.test.ts": "bdda8b39d8e1441094e0f17a5780dcbf4d1e62002468469a9d58d94b43b53ca4",
         "convex/organizations/mutation.test.ts": "f789c95771a777b36bdd32c93d54667aca6d081c388c2dd74c350a033e8ed734",
-        "convex/organizations/mutation.ts": "b936632e6fc9e9b3ae2e1366091f4aec3f5225bec2edd66934fbe69660dc546e",
+        "convex/organizations/mutation.ts": "2c58a0d158cb3973ace541bb3666482d30977e4e162c748d7ad8b5e1e0682b1d",
         "convex/organizations/query.ts": "3894ec1e1ba3a9f99b943074fa349a29766aefa7e70b45487248e89d70af3f77",
-        "convex/organizations/reservedSlugs.ts": "b8c079770a8ed588e919ecb20d1b1619208f5a97618aad63836ca4ae11591ee8",
+        "convex/organizations/reservedSlugs.ts": "3552dfea6ba8dea5bb35d3d2ca049c4d124ed5fc9ed99d896f34898eb6b8da81",
+        "convex/organizations/roles.test.ts": "be80acf8c3786a0f5e50d6e19ddd8710aa72be0cc7cb576b5691f24bc44b831e",
+        "convex/organizations/roles.ts": "05e170c709e2560178f91bec257acc0bfc660b5977f497b07e33012ede4fc720",
         "convex/plans.ts": "e41e02e122d32c10ede636275700bd5a29f542e035d383e8c01733b20aceb603",
         "convex/productErrors.test.ts": "040f20e59a0cd08cf53ae19da6124cc8f982944de1a55e7d327814d4de482dc2",
-        "convex/products/asc.test.ts": "b54589d0b2284c90f697794bc1c6edce0feffacc92f537c4110521c19b79c820",
-        "convex/products/asc.ts": "977f3ea75edbf43a8d968d31c1785c9c3465fb7d77d73c5b7d00c31d77ed1eb2",
-        "convex/products/ascReview.test.ts": "32658a55fe3df3bbeef47b5fa19bed50c9459f57c7a008d64542045c1b2f2b7c",
-        "convex/products/ascReview.ts": "bed80cdb8a1253f5ba38459408214f8fc8ad0c9e78792b6ae08c095f8bdd9f66",
+        "convex/products/asc.test.ts": "b1b9a42ceeb0ad2e45bbd52ca15446b98a1350e19a1a66122a6e824f86a37f8e",
+        "convex/products/asc.ts": "3e5622fab0bfe40bfe718aa25edca091362baea09ab680677a8cb5d3f3905ae1",
+        "convex/products/ascReview.test.ts": "c36cc085af0335adcab704892619d94dcac9acf6abd40195a80f036858b0c61a",
+        "convex/products/ascReview.ts": "b2e9c6e631cf7ca2eae9229ff7959301c62e71c1ff0cc94a7ea77c983d1f5bfa",
+        "convex/products/catalog.test.ts": "f61e920f92c969cb872fffdc690b93cee5bd8b10c348018678c5eb8370470afc",
+        "convex/products/catalog.ts": "6c7eaedc8e99b5bc8ec13384a7c883a700cbffa2152f09b4b4ae54a91518f61e",
         "convex/products/clientPayloadHttp.ts": "c28104de25fcdc7e109f57167bda40879f3d0b59b4382e4ed87c41d0c8bf719d",
         "convex/products/clientPayloads.test.ts": "bda69f23e3787ef8d4a3d37d52f6f21c9bdbbd3c67b47f53a8a4cad81ee0d5d2",
         "convex/products/clientPayloads.ts": "c9a8c59bf9e142d130455f89950c2fb6a5d80607963e15d0a3991e38739685f1",
-        "convex/products/jobs.test.ts": "7f3068d75021cb46337e5573f9c724047e1a76c71cf653bc7cef165ca5106c22",
-        "convex/products/jobs.ts": "7728dbacb40d40bcbb8d432238fb28c04751ab0cb6c5c68a838204284832f80f",
+        "convex/products/jobs.test.ts": "490b3ff58cf15703503825531096e624b8e8468b09ada697eafd9c6723019d3d",
+        "convex/products/jobs.ts": "100a73dfd3967e2e69734f122de847c649f5fdeadccc4a5602bd93e00217e0ec",
         "convex/products/jwt.test.ts": "dbb07cd45f34246f5970f49e6077d01a705a46dd3ea060dfffabb8dcc63a31f1",
         "convex/products/jwt.ts": "ec102a7e82732537906a531427f797c45db69b74a358268a02d5bfeefe3fc68d",
         "convex/products/localizations.test.ts": "4b8e73c1c91d8fe073c87c37f7cd3a1ae2087b2d17036e83330dbf53c6f7b4cf",
-        "convex/products/localizations.ts": "5d445c657bc1e707eb9f594848098e30bb7769f212b1128277979be920b2adf5",
-        "convex/products/mutation.test.ts": "4312f4671cea234d2ce9609aefa7b2ce6b69cbcfe2218b219d62a8c955e8eb0c",
-        "convex/products/mutation.ts": "7e9aa6cd9d8acb4550853d2924e92f3a951ce51b3053227d994558d5da33443e",
+        "convex/products/localizations.ts": "635fbc3506c12ff2c8c5904ab63f6d1724e0140c3917abd2ada941ef17dd0f8e",
+        "convex/products/mutation.test.ts": "450e2a1416bc3e7846e43a061676b4524d84323206fc43e18ed70fcf1c7d5051",
+        "convex/products/mutation.ts": "f3c0fe4226903ddc862f66536704a4f8355b27759e9e915a18aeaf3305d47c24",
         "convex/products/play-offers.test.ts": "4cba08d318c3897689fe3faa8579fed30f4d7110c030aba1ebed5bc0dc50e10b",
         "convex/products/play-pull.test.ts": "0561f2831bff60f49566ca6d4f443b090440ca78fa873d8dc20dc8829130a3d9",
         "convex/products/play.test.ts": "c9399fb53f33be87068827dbad21ec0da07222e049f6c347cf73961a835ff273",
-        "convex/products/play.ts": "c7c94bdc680e33f9d24b79e18d0a64fde5c49299978e223e643167dd831eb36d",
+        "convex/products/play.ts": "a789df08dbd27435aa8209b8d298ecf89e8d917c82ccf84f7a29a3453e072365",
         "convex/products/query.test.ts": "03320f4155985d66ec6d0d8f8ae1528ef4e3d59f4484cd56a11551f3c73ea45f",
-        "convex/products/query.ts": "b82ec26bb772acdd0763918ed19b7e11069150f606bb4a6298a0e7345a21863b",
+        "convex/products/query.ts": "fb7463637c2a148cf043e0ffa01005d08d83a5e7640a7b207de75551b81a667a",
         "convex/products/regions.test.ts": "759b925187d59fd4e494adf0f65a32e520ea9671bdbbf3ea9df7b561f4c2cf96",
         "convex/products/regions.ts": "f1aa5a3aa26d8ba5e38da8fecb9efcdb4df785f4ea1ff3f0f6f86e92dcccbd45",
-        "convex/products/sync.test.ts": "6ef811d009ef6a710213fe9e929567d32b298c8132e424aa9f7545bea4491057",
-        "convex/products/sync.ts": "6dd3a5ea4357eeda1d69de149847e8fdc53b0a845105f5e4d4c87fc3b70f735e",
+        "convex/products/sync.test.ts": "dc3236b7e43eeb7f8cee99458aedc202cbfaa03368a4b70c32a6701f16ff8767",
+        "convex/products/sync.ts": "57cb9fdf95608fe4a690e8add88d265c89e31edb9c5c9efe5e867014d43d0909",
         "convex/products/syncResult.ts": "f408374cb30216db4f189d32ad1f2bd269893f75785eb322a2d05c2a2daaa533",
         "convex/projects/get-project-by-api-key.test.ts": "38bc7965ed9f3a258743658259acd1f7bba7a3c801b2231cebebce9e4b92e7c8",
         "convex/projects/helpers.test.ts": "1a3e94851aeb7323e4a6523e347a554a250050d6fb8f1d17f14089250c60856e",
-        "convex/projects/helpers.ts": "d212a11b64dba61f143070c9f7a3c21d9952ea3e9aa2ab8b5295252358174a9f",
-        "convex/projects/internal.ts": "de72cbbc110c368f4a93267cf065e794f3cdeb2d34e3745a85b95514a7eb143c",
+        "convex/projects/helpers.ts": "a67d01149b560268ee984bdb2e652fe2f74fee23e383b7bfbd5fcc775183af89",
+        "convex/projects/internal.ts": "2b79a34ef3f27c14e9edd87d91a21781d530916c3f1c2386e254c4ba09b72cd8",
         "convex/projects/mutation.test.ts": "c52072a18326c6474cecf69cda3bbc584d274bcf4a9c35695daded14fd475b01",
-        "convex/projects/mutation.ts": "9fa806dd7804a86d4a57f74df107c6589241842213eb25ec31420d126a0c834b",
+        "convex/projects/mutation.ts": "ac7145f6bb3d58afe5d3cb8b331850f0f4ac32008ce3122931613f3b662cc408",
         "convex/projects/project-child-pending-deletion-query.test.ts": "065a40edcc405ef5821fa8eb96df0771b9421d04e74176c2912d7c6ff4b7db71",
         "convex/projects/project-child-pending-deletion.test.ts": "601d456def69cac0b72c50f11841c56fcf2b69a6cee355d34c20b541d6a30569",
         "convex/projects/query.test.ts": "1750af97d42fe32762f49863533815faa951a5be209d9344866c7adb697ebe89",
-        "convex/projects/query.ts": "2e458bae60cdc759105374fec9acfaf97bfc30091224837c04fdd86e5d20a149",
+        "convex/projects/query.ts": "76bbb45543fdd20ff22496d04fde035280ff30bd64d2eb5184228318f0115ff9",
         "convex/projects/setupStatus.test.ts": "e4a5ef47959a097451b3d1da6e218106735ceb1e4f9ec4b3d589e3505061fcfd",
         "convex/projects/setupStatus.ts": "367268c2c862f7e094799cc434a13fb1a0fa46aa33926f1b7e9d118ca9f9b893",
         "convex/projects/writable.ts": "8c023e994c9d9b69f49c829da4400b4ad168c43033d500d770cd7f2702c93f44",
@@ -611,8 +626,8 @@
         "convex/purchases/amazon.test.ts": "5ae19b9d087fd615ab40a2a21f7cb8fa32e9136ebeebe293701df26a7708fcb5",
         "convex/purchases/amazon.ts": "67828ce8095d925ba3030b713c387917a4d894b90d2706520fab640da7184901",
         "convex/purchases/amazonReceipt.ts": "c0a0050f63892ff8aa534d8273f7dee1d7bc9065575d089a797af3ad7c0cbc16",
-        "convex/purchases/android.test.ts": "864885b9465a5aaeae63965eb1e9a93b97e3345f685e8519893bb7e901c8c3a4",
-        "convex/purchases/android.ts": "903e20484f1729e6a6fb600ce4a86822cb75a4782c1db795ddd3575352a9eff7",
+        "convex/purchases/android.test.ts": "9036fa61bdf35d1431d16eeed79a6128344e251bef59eb3ca2cf3c3c1f1896d6",
+        "convex/purchases/android.ts": "663a7e80e48cd2f7a120e6761ff025586b98f800e3f7e535f665db3a6693387d",
         "convex/purchases/binding.ts": "864286721cfa01ba1de14abab68d576bb81c68fe0493589d8ddc854628d12b18",
         "convex/purchases/cleanup.test.ts": "ae3272f014c7db8a4203138584d2a6f896dd4e077a9601b7caed72dd27ac1844",
         "convex/purchases/cleanup.ts": "56d304e2abf7a20d8c4bd4697d0b80e16c7ce97fb014a16d35f0f6633b4e20c7",
@@ -628,62 +643,63 @@
         "convex/purchases/internal.ts": "9ecdedba6055e21620ca5be8004709449c8647b542c864cb37794d2596746cd3",
         "convex/purchases/ios-handler.test.ts": "0baf0b8558460eb209e2ad0abfd8458616bba6445cbee7b83f298cefd4d170f2",
         "convex/purchases/ios.test.ts": "02c072ba87b7096f50087dc6491b094000bcb7646de51155cf7f2d2e9ec598db",
-        "convex/purchases/ios.ts": "dcfb640363882b42347f8b3e4d3c7e9c0d707f16371392688183297f5acfd47c",
+        "convex/purchases/ios.ts": "4cef0ed0bc5e62aeb530733659cdadb07ea635a7bcefc68dfb6cbe760958a711",
         "convex/purchases/mutation.ts": "f8e7da8fc1a864d53590a30de45a833d9a56799871022b4fbcf8c54aba1bed6e",
         "convex/purchases/ownership.test.ts": "1915a0a5ab7e2938abd3bd8edca246da9da01776c17f035a414b6d2e06b21fdf",
         "convex/purchases/purchaseState.ts": "6f5463c7e1f75edc39e474005f6996ac63be8ee3a1c3a2d419e7607d4080a67c",
-        "convex/purchases/query.ts": "a2cc05e09c3f650133cbbb3f6d8db453797fb9324420d6beebe7bca372b46db7",
+        "convex/purchases/query.convex.test.ts": "d6af5e6bdf8f190f08619e53fb73dc46a9b7c01b95645d02998abcbf0d023abd",
+        "convex/purchases/query.ts": "6940fa081938eb41ddacbb7aab5c60008db850bb00c48a43dc8136c4d39be633",
         "convex/purchases/retry.test.ts": "53f384b1a49596cdf454944d5693b366a4819fcd156f8ffad72a9fe39a1b696e",
         "convex/purchases/retry.ts": "3b6a0e90b726f00cb4f3fc1c5f3498e7ab9c19caff4f93b0a52283efd4969de5",
         "convex/purchases/save-purchase-idempotency.test.ts": "2b7e27dd23906d3819eb394e5a5109c7250d738c2b7ead963c94444ff41e529f",
         "convex/purchases/shared.test.ts": "507af20bc6807b682805eb77768cbb6571f05e6e7afea5cd60c9f3f7ebad979a",
-        "convex/purchases/shared.ts": "856e210eb8ba08de239c853416f2bce118f9a6f059f1e048538fcf9fd0cfba14",
+        "convex/purchases/shared.ts": "c72616d1077e623182e67f576a21ca311441104d848e8b3ccc839f073d7fbb58",
         "convex/purchases/stats-integration.test.ts": "d1f5b80a69588767a6eea07236671e698d7c1b8b0612303a1ba4350e86dd512f",
         "convex/purchases/stats.test.ts": "082fd2664825353c74ce3412aaf01f9c490bf185c93cd220e015c38ab3c4d1b6",
         "convex/purchases/stats.ts": "af71ce9c0d7bfea808e153eb9a88c1f71c007efedebcc895d996d7f4be768d55",
-        "convex/purchases/transaction-details.test.ts": "fb5daf7bbd3b69b1a873291d9ef1fb08e774fe6becda32d77aec432c77ee6714",
+        "convex/purchases/transaction-details.test.ts": "b8681123772224b4905574feff6f2bf2804c0265c5b7f1dca28d542d371ce197",
         "convex/purchases/unrecognized-retention.convex.test.ts": "a3a99e39669bb974d64dec45907276a43f7a6e998f7942cf967315669894204d",
         "convex/purchases/unrecognized-retention.test.ts": "bde1cbcdaa8233cc0a82e035ea5943a2cda19b2ff65ddaf3e06e024dd92c0090",
         "convex/purchases/verificationAdmission.test.ts": "12c0dcffd162121defdd30bd8e372c894b9542ec1d21917d666ef366daed1f65",
         "convex/purchases/verificationAdmission.ts": "d3b3358c3f695b03422f1d31d6c10c15598dd3f589a332b25adc2bcd45b210e6",
-        "convex/purchases/verificationInput.ts": "db7f0a372ed1f35e169f7eb9b54ff6eef7cabb22ef14e55200b54760bc934add",
+        "convex/purchases/verificationInput.ts": "dd4728fc04b20b6c4bee9bc345a9152a7115b7bd3d25de6a0ea10516ed7fd5da",
         "convex/purchases/verificationJobCrypto.ts": "271a61fd5a3a5450a1eb52212d95f54fe821dfba0651f495111f337cdf03ca40",
         "convex/purchases/verificationJobModel.ts": "33f6f4a780cbd8aba7bb4de9a27846186a8273b1651c04a3a9d1ebf86fc45de5",
         "convex/purchases/verificationJobQueue.ts": "be9bef71470abcce26d89a851c11f0c04a4deb447eee78d0d4f55614b386c139",
         "convex/purchases/verificationJobState.ts": "a0e824e358d258fed18705d84f937abc488f73859c8b56238e5ad539c61e27a5",
         "convex/purchases/verificationJobs.ts": "23da1a1fe1fa807103c00dbe62d95920bae8704ea5446348781e2936bf8e9734",
         "convex/purchases/verificationJobs.worker.test.ts": "d0d50f506bef9295ed326ed4e43fba026263b1e971e639beebe468ef0ba0c714",
-        "convex/purchases/verificationSource.test.ts": "d3d5f43bd2b87d307937a8984ebd295698113cbb8ce1f159e5100c8ec2a21298",
-        "convex/purchases/verificationSource.ts": "aa99ddda8100889a60c894e85456f27e6db1db29ec4a08a0b4ebeb8b58fa5a3e",
+        "convex/purchases/verificationSource.test.ts": "ba3a1329780e1cc90b053579486d3b32ed005f4060477678f3d7383e40959fee",
+        "convex/purchases/verificationSource.ts": "f0358abe6404d3e387450c4c39dff6b8f3bb0a618c57c2c5feff08ea46dfcc6e",
         "convex/purchases/verificationVerdict.ts": "68d9f92010d29e19f7ca7e9af6133255ef89caa968e28b03ce1adbd77e38bb74",
-        "convex/schema.ts": "8fd8590b233da34febf8b0289f673ca1a9b5245c6f930a83af6447234b88bac8",
+        "convex/schema.ts": "44477b5baf2dfabea959358cdd3911ca46b47390287612fbc38e47ccd39ce617",
         "convex/sponsorship.test.ts": "a6decf1c16587e5065ab53ca6f7b7b6fbcea9f193b34e7e455dcc76768722661",
         "convex/sponsorship/action.ts": "7c5973121e3c9def9027ff1d2adfa5edfc68e8a4bc28756c179a737fffb5e9ed",
         "convex/sponsorship/email.test.ts": "cacfb3d5cfd85cc6705500e81affa470800a84de58f68a4cb5e7a01d44bd6c6f",
         "convex/sponsorship/email.ts": "46011f99aef5e18001b077306056f366aff6d90734147f497756ffb2ac9b188f",
-        "convex/sponsorship/internal.ts": "b351292c5ea3af0ca902a458cb547e253101daabf175c66d886e248e3e09540f",
+        "convex/sponsorship/internal.ts": "5360d424b2e61e5bcfecbf7e996a3581f12cdb29a5b779e8361f87c9411bf1bc",
         "convex/sponsorship/links.ts": "2ea46f8086fdfd9cfde171850139aee558d9c6991d70611beb596f66489286d2",
         "convex/sponsorship/logic.test.ts": "61b3a6ffa02706381dd13d2e8dbb5668aaad681be312812ac2dcb46ccd764107",
         "convex/sponsorship/logic.ts": "eaa147ba682d42bfbbf99d729a6f1672b4839a4f1a4c016e9782a8b4d492fecd",
         "convex/sponsorship/query.ts": "51656c79b5a11ba307e6a836b914b846151bee0e16af4b61c12ad747f3d2ee75",
         "convex/sponsorshipLinks.test.ts": "ce191395721bec954ed8cd41469e435774e53c8b23717230b086adad1ef41de1",
         "convex/subscriptions/accessHistory.test.ts": "378b1606a290aeb309b0b56835ee2da1df8e8c4119b0aed79bda597bde1ebc27",
-        "convex/subscriptions/accessHistory.ts": "ac02ebbc454133bee3aa6978866590f8f3de6b0dfb6fed63d557841a1a6bb883",
+        "convex/subscriptions/accessHistory.ts": "043056bf6e38638307b7cd166118036bc9477b5682b44a73aae5cfdec4dec79c",
         "convex/subscriptions/action.test.ts": "87083e94d7a45d182be991796243d421a8529acb83d7864e9fe241f15e61347f",
         "convex/subscriptions/action.ts": "d5f8447c82f1da02f4bcadc31064c89e0841924f85429dda6581e10413699dd9",
         "convex/subscriptions/amazon.ts": "c4bc4d704b7e0d936642698413ec17502d6235272d1cb9d03fa5079c253da1d5",
         "convex/subscriptions/analyticsFacts.test.ts": "d57bf224a25761586803764993c7d7b0523261f2e6a874d06734a0a62d864953",
-        "convex/subscriptions/analyticsFacts.ts": "4755e967a0d0dcf6127b41ee0637c961bea13d25ca82d90f7d86a223d43eed40",
+        "convex/subscriptions/analyticsFacts.ts": "f389e61389a4c24a4a8637c7179bf51bd06335608401c40ed62ebad4fc3e2694",
         "convex/subscriptions/bind-outcome.test.ts": "7104a4284894d247007d59b144f252c2dd2e25f1a943380159cc2f949dd50da7",
         "convex/subscriptions/erasure.ts": "2e710408c2b68bf6ac5fc20e499c6178639e8a636f3150db1f9fae82361da898",
-        "convex/subscriptions/internal.test.ts": "4e907c3fe8fff179b076bf1f8d9a87ddf2deff794b5cac695fe1169f569cc960",
-        "convex/subscriptions/internal.ts": "d211a46d53b8bc6d219070f9e5e7a9dc40316c1492e6465cdcade6f16318bfc3",
+        "convex/subscriptions/internal.test.ts": "f5105e26ba40faa5b60f6a8fd856c73b06056bf84026b84ad3d88272d447e91c",
+        "convex/subscriptions/internal.ts": "94aff8c096cf2980338f1a6b4fef70f8a08563a06c76a75e27091a4e888674fb",
         "convex/subscriptions/limits.ts": "d3edfe3a836395105118ffdc00f82e505fe48a33c0926b9bb89c931da911b7fc",
         "convex/subscriptions/monthlyMicros.ts": "cabf8ae50a9cab2c479a7e7ec862b40e7c6903551ca70b4c84601525ed962e25",
         "convex/subscriptions/mutation.test.ts": "a2d3af561721289070b042e0b450dbd9560e9706606a0c8e714a4e8d033df404",
         "convex/subscriptions/mutation.ts": "8ff0ff1a9bbaa3c32c7ca558668853b54dac50b23f248ce1911fb313375db1ba",
-        "convex/subscriptions/query.test.ts": "74e122c658a01e23c82838f95cff80a44d84e4cbcb25328a361e548ce059dbf4",
-        "convex/subscriptions/query.ts": "d5a2f6fa72936d717203ce1fabd1298a49543bb1845b30d82a8adf9f28b15c13",
+        "convex/subscriptions/query.test.ts": "cff7fa1129813ccc0fb8e9d9f5e893d2143f29fd4b293731e33cbf3e3b5b2fab",
+        "convex/subscriptions/query.ts": "753bd0cc78afa8909cf543567314004a6c164e0121d989bd644a4469dba44f9e",
         "convex/subscriptions/resync.test.ts": "b4f7e0e8bde46df3651c06ace634139ec682f7fb50d8f52a76b5fd72cb3249d0",
         "convex/subscriptions/resync.ts": "d515ba85cdc78a8bcacac05f4a42c0d8ff454bfb7d09eca5d860594c2bd05bef",
         "convex/subscriptions/revenueCohorts.test.ts": "e62e3920f5b5f407ac32eb6fa7aea4f0305cd0475f56a3371a7f8e878c0130a2",
@@ -696,19 +712,19 @@
         "convex/subscriptions/selectLatest.test.ts": "b1594669b03a8154dea0254727ac507cd2bc57bceba7ee413e1af1b4bebd2973",
         "convex/subscriptions/selectLatest.ts": "7fa3f64707a92d1ed7c08fccae2876eab147421806720f51a2d47cc3b5dfffa0",
         "convex/subscriptions/stateMachine.test.ts": "a24e6e494f367fc643dea3adf32d59cb3363d9c6a4850cfc3a2b75b568dc110f",
-        "convex/subscriptions/stateMachine.ts": "b868fb060fb6d96442dd4d6d8d77f2dd050345697533831d214ee07de53fa582",
+        "convex/subscriptions/stateMachine.ts": "e256cbf5769290504e3b6f63a3de43244f6b0784bb4aae95dfae61eab6d5eeca",
         "convex/subscriptions/stats.test.ts": "cb623833ed96ed7c4c266b4c090ee5b9b908b38fd5c33cb8085ed41e18e01a81",
         "convex/subscriptions/stats.ts": "0dfa260fa063220316ef4afe1cd6198d3ad7b5d0c1056f34c6492f6bb16e3db8",
         "convex/subscriptions/timeline.test.ts": "f7e24f004950429e2a7d74c1ddd400624d56ac89e1efb497a9523f4d056494ad",
-        "convex/subscriptions/user-erasure.test.ts": "50317b61eb4a76924bcd77b93cde8438425fb20e0262620ddcc3546ce80d35ca",
-        "convex/test.memoryDb.ts": "41dea7c36a1df83684d3e290519bf7d0cad153d662df307890908b103fce6fb1",
+        "convex/subscriptions/user-erasure.test.ts": "c5f28b3b48aa3f7fdbe40672810aae5d1cb4b04383b0e0bf0b2bd3e00acb1b26",
+        "convex/test.memoryDb.ts": "37edf30006338bc294071289e789da1683690bbb5db784ca2b3d662d470477f8",
         "convex/test.setup.ts": "3d670cc9e0b9080036701aa2464d476c72d0081b8eb6117d7ce633020e01f746",
         "convex/tsconfig.json": "a2cf93fca692ae16cb840a60d899aba84c1642f69e95cee69eac2615e1a38a01",
         "convex/userProfiles/action.test.ts": "215b83f8c4e3301d3686331f7c6d6a8b745597b1a86f3024707818dd11380261",
         "convex/userProfiles/action.ts": "1561e8a9a9cd6dd30adadc98439ef00d3b46f1c8df970639d534cff9f87c852d",
-        "convex/userProfiles/drain-account-deletion.test.ts": "0f9ad5f0bd7bd1c29e0d5b2035dbc385c1c2d156fbfe554315b6baa50994d520",
+        "convex/userProfiles/drain-account-deletion.test.ts": "5cd3200cdb6534fee7b9af6bc1e9efbfc2189ac62457ce7a501c86b77eacbd9f",
         "convex/userProfiles/internal.test.ts": "1d75c92dadd469ae12cf39faa846c164d8e0ca987f39c6e38028842a89b5b803",
-        "convex/userProfiles/internal.ts": "b9fc21bab911de24311fb9336a6208337db980a4cb6debccca74665bc00a4d36",
+        "convex/userProfiles/internal.ts": "2330dd38e45eb8bdcc3e4f38498de18285b00d82be2b337a954df302b9f51595",
         "convex/userProfiles/mutation.ts": "420817efdd53fb03806b532b5ff2d3884508632c9b096e5e0fa3aa161230e7f9",
         "convex/userProfiles/query.test.ts": "eaa9a582cf0580448ab4623812820da6ab1de2f4a5bfade82e81d1c44bbab09e",
         "convex/userProfiles/query.ts": "87aedcd4d546ad721313fe6e91819055fa2a20eaec684ae299fc35134bb6bb7a",
@@ -725,28 +741,28 @@
         "convex/utils/helpers.ts": "3beb7dc77c09dabd21f0b477e34f70ffffc59b22c2abb79d287720d6eb049cf3",
         "convex/utils/httpResponse.ts": "f035a9b7b6d37265cd7b2c864dcc486532941088a4325a72da4a3fcb3a289161",
         "convex/utils/sha256.ts": "5e4c31d74e72b6b9eb1680631c44e96ee5d6d125d1fc4e85cf4c38cc03c5b78b",
-        "convex/utils/validation.ts": "6a6fb79ade9f2e7f60fdb779c6a5d54653a25966c0421187c3c70664515d5d7c",
+        "convex/utils/validation.ts": "79d4fc78ebcab24acad561f089d5bdbaafddabf351b38e73bc9c171272d7453e",
         "convex/verificationJobs.test.ts": "582a77cdc8b52dfffe809d672572af7cc46d83f62c7ebd8fe69c0a441b68707e",
-        "convex/webhooks/amazon.test.ts": "6649ac667f8c70b14e890f0a3351721bb912dc971786503215a47347d4a071a8",
-        "convex/webhooks/amazon.ts": "dda77b561bcf08cfe891a8926884a24521bd5478867290d9ad219ec2bd38c66b",
+        "convex/webhooks/amazon.test.ts": "42c889090f4347b2669f13feeeda6fa5d051b080610bfd0415a92fffbcc4915f",
+        "convex/webhooks/amazon.ts": "3cfc7b16a2f4c0319e160eb4e95f06da187281086ab8be7c407e00b9531368ab",
         "convex/webhooks/amazonShared.ts": "b896935f97b92a74b9624323de7535b3ae3069ae61142ab49280f463777ada17",
         "convex/webhooks/amazonSns.test.ts": "fce5e9112c729c23515d99c80c57a6b387557ebe27ecd28ad6810bdc3831395b",
-        "convex/webhooks/amazonSns.ts": "35c834819f083ecdfe65267725dc606effe621d2b26cfe0c97d75360eca364f3",
-        "convex/webhooks/apple.test.ts": "aeeaa88aa32d965db9793f952594aaf440dbe1a8e7ec251099baaeb4a99e4c61",
-        "convex/webhooks/apple.ts": "3cd7179cd524ea4af8119589f6cad9283e9f9ae7b4d6be7c178af714d774e229",
+        "convex/webhooks/amazonSns.ts": "af1eceb75a88dc5444fa22e9bc9cb40f2757f767a73d0907426dbd4ffad5dc22",
+        "convex/webhooks/apple.test.ts": "0c5cf1d5371ee166bd76945b840f9eb54f303a2f8e1a4eda16bc01ffddeb5ff5",
+        "convex/webhooks/apple.ts": "1ff7b8ee102176de5a530662578abc33955fb80026256d0420c13544ee926ba1",
         "convex/webhooks/conformance.test.ts": "fbb65e062adf81b62058db1956831e2f41e2bdffe8627a2e7176aad2ff4b2d1d",
         "convex/webhooks/fixtures/amazon-sns.json": "ac074f2912a245c5fb4be5bb5c59728110400ce8c879831df2f0ee43ca189334",
-        "convex/webhooks/google.test.ts": "edcee47e3f5d17560f8aef031ea80c3c0f5457625f121fdf37588ce1ed7d17e0",
-        "convex/webhooks/google.ts": "7715938e70da325fcb022c2699a27fd317b1822540de56815d0d5c68d9eb8c16",
+        "convex/webhooks/google.test.ts": "a24c5f09a06cc5c1ff559e48b331e1ed606e127feff89969f04d949abaac1123",
+        "convex/webhooks/google.ts": "ebfd3f058565ffb73b2da287421402a0335db91c2af496c9d183720aba993e25",
         "convex/webhooks/inbound.test.ts": "de363a92ca851fcfc804534bc3bc4e94e8e695e647998acf09f03f6c6d5172da",
         "convex/webhooks/inbound.ts": "81ca76b374cc5ef892d8cf87449b33118a7a19bee512888fc9ae736e86bbc98d",
         "convex/webhooks/internal.test.ts": "584e541691457baf287cbc8de667e080e5ba3a4ee2ee5009b8118e7af6bf7064",
         "convex/webhooks/internal.ts": "682f775afe54e552d9fb6b581f6d79d26a7a769fed54825642e5dbe652d16462",
         "convex/webhooks/shared.test.ts": "a27e11ca8ee45775d3bab6d65ba4ad44995c22009d4fb440e9689247430f5002",
-        "convex/webhooks/shared.ts": "92556273281ae5d02ff70ee958aa2f46601c2a14cfd1a64fd2413c472a7043c2",
-        "package.json": "9d14ab8dd971ab0ee6eeff3fc0af3e57b20c2c06861cf579202c50bdf8f2c987",
-        "server/api/cli/routes.test.ts": "324701ad33d8fe077a51d6d6c9041275c8e6b10988b6abb9ad1e78211c35eb00",
-        "server/api/cli/routes.ts": "4ebfaebf20f89ef042b25dae88a34038d2c239266cc42a2c61a76a021fd6a279",
+        "convex/webhooks/shared.ts": "e62afe524c721a4c49eef1190b6adb07103c9fb044a3a351697fce309f8aa712",
+        "package.json": "a70de9680b8b5f184e6df13a59d0be08e1dda422dc0409502d8de1f7dd217079",
+        "server/api/cli/routes.test.ts": "373dbf1fe8dff7680f334fc4b02b42eb817bab2b3043887b6c30307f491668e8",
+        "server/api/cli/routes.ts": "e1b33fe04634c0a275e58851f407855b4e87dfa1ba46c81707694f9334f7b458",
         "server/api/commerce/conformance.test.ts": "0240d5351e24d177734811282daa7cd70dd0c7fc28b9ce27450e571c44fa8e63",
         "server/api/commerce/errors.ts": "8c62b7069d9a0c68d161196d86ad064e726d63e1c9769df5d01312587842df77",
         "server/api/commerce/graphql.ts": "e383ed390f6065575fd9f382c6cc4ade606cb1e21b207a11b57e59d87146a911",
@@ -756,49 +772,54 @@
         "server/api/commerce/routes.ts": "1021e4d193cbf7ab91ddf8a827a447e603ec582e6f3e498157281082471aa649",
         "server/api/commerce/validation.ts": "e72bd8f9d271ec3f1fafafa5f3ee072a4d2fcd433ffe0bac16d9b662977dfe82",
         "server/api/commerce/verificationAdmission.ts": "8868f82c4a4adf99c3ec5a49adee3bac80ab40ed9cdbc132aecd099bc726dba8",
-        "server/api/v1/external-checkouts.test.ts": "25a2ff67569299ba06404d08b5d31cb5cb9ec9e2539ce2875629cb57eda353b5",
-        "server/api/v1/external-checkouts.ts": "a400cf41fc6a1704e93a78ff6bb804b8179c8c54fdc43569f9651028dd30427f",
+        "server/api/v1/external-checkouts.test.ts": "e0f268d6ba69e48af210ce12803720f171c2fa7b46931f533f3d67aa80158aee",
+        "server/api/v1/external-checkouts.ts": "41d6b4a59678acc3e36f70df39d15edce307cdfd73f0955fd50c083865f3ddb6",
         "server/api/v1/in-flight-limit.test.ts": "af59d08681871f3abe5c82b58b20866f1c9774f731e719f2b210a434021018ef",
         "server/api/v1/in-flight-limit.ts": "6a017425b1ce8f0405656338c60663953d5c9865b940311f349a379755107aa0",
-        "server/api/v1/mcp-contract.test.ts": "3ce687bbc0a3fd14d7e95c8b0cdde51a31a579aca895d48378d3eeb1c8977b5c",
+        "server/api/v1/mcp-contract.test.ts": "17a0de8eecba50c62640d4113d4e8d84946d379904106ae9d4755bb7f71ab1f1",
         "server/api/v1/middleware.test.ts": "c380b1374a3bc22c22e95cd2de2d64a938a5fd437d8b1c7012675536ebe8beb1",
         "server/api/v1/middleware.ts": "67a3ed2146782f697e0ccdf9c17e623bddaa0ada9214909b4f826f290c886907",
+        "server/api/v1/offerings.ts": "c049df4e5a6d24f04b90d32bfdc19374b421f22f12d1ab123e72538365df83bb",
         "server/api/v1/operations.test.ts": "fab441894c3ea0a7dff4856c2e76877ff600dd08db0fac22322a54aafcb63eac",
         "server/api/v1/operations.ts": "a8480d4f06db0d4babfe833bf6a2e59d772e65ef10e9578d8656b56a3344fba9",
-        "server/api/v1/products.test.ts": "cf6fdb3a69b56b0191da477d703c89950ac87644385f5dee00572d2781667683",
-        "server/api/v1/products.ts": "867700df13580e8ba4e61650191425536dd65c3bc9c9ce7da4e249429d854047",
+        "server/api/v1/products.test.ts": "51e741304cc4de03077e63bdd07a662dd83fcc4d146a736d27a85ef0644546bf",
+        "server/api/v1/products.ts": "f2d0f78b9d9a72b69f063347a88a9db2fecccc8cb013f3680a0f0aa26422af23",
         "server/api/v1/rate-limit.test.ts": "f5919cbee64e2e1ca4207e62b7aa4c75d529e6a535f6be07aa21fdfc9e13af4c",
         "server/api/v1/rate-limit.ts": "91dd18b8012ef13bb62ef58055556c9fc0daccfedbadc00cbfcb7eb4b2ee3c8d",
         "server/api/v1/replay-guard.integration.test.ts": "d19dd85d805f5ddf67b5de6b3b627e65bae1ea2783d6b798ff72ebde6ff8d82f",
-        "server/api/v1/replay-guard.test.ts": "fa26124f2668930b3156c46d37a0cb6bc96fb651881361c7c69f94acb8879500",
-        "server/api/v1/replay-guard.ts": "044d336a605edb4c37cfce7503535c6ff8c847da7d152d53692920000641084c",
+        "server/api/v1/replay-guard.test.ts": "e5d83ac4de99e5b74260a8f9fb08e68bd1f571920769a9cc5dd0b0ca8994f858",
+        "server/api/v1/replay-guard.ts": "564362e1ec972763fd5f212410c2e211c05db93d42e36873678b3895c8390619",
         "server/api/v1/request-body.test.ts": "a2a3a19117b1957d23b1753aae7cca8fdb38bec074d0b1e87c9233f2616e240f",
         "server/api/v1/request-body.ts": "d1137e584865878dcd0b1efa076ea7e8a6c859e56e8f0c7275b29d8dcb62b95f",
         "server/api/v1/request-logger.test.ts": "4c2878e80522674a4bfe1ef2b9524ae758a48897552af6821e50e8401d84e5bb",
         "server/api/v1/request-logger.ts": "b91dd04b52fb51a3a92dedebe334f243f0d6b3d535a88c2efbb7b12854b33912",
-        "server/api/v1/response-contract.test.ts": "c04dce18d0d860d06a14686ef2c828b011f032ece435d6cdcd18d2b445768fd5",
-        "server/api/v1/response-contract.ts": "9e9edc21000fb9ac6a10b18092b5a411f857a8815fcbe42e9b16cad156230e0c",
+        "server/api/v1/response-contract.test.ts": "9dc8bb9cfe3bfa2dad70c71d71b558a13273ea0de42ab6900ba37d98afc46d73",
+        "server/api/v1/response-contract.ts": "f2420f83b63d54b855c2e9e1131fd271d399f93ec2f8a8461d99984f71955848",
         "server/api/v1/route-input-schemas.test.ts": "28e9aa80aab54b294cc6c57285787fe07d71cec7fd5e7275b14f4fd43708df0d",
         "server/api/v1/route-input-schemas.ts": "7248b611cd6d6150056b7c954c358188686c7632ba338c17789880f34f461cd9",
         "server/api/v1/route-response-schemas.test.ts": "41737df37e2172c872b4dcd3458528b75d793476b2991c33cbc08e95cd70c560",
-        "server/api/v1/route-response-schemas.ts": "b82d674a71920639d77baabc73f092d3de9c074b9eeff58a3e850f97ebe95c84",
-        "server/api/v1/routes.test.ts": "1309f0e6bb32cd4fb49a9680f848a4f756d2390a654bf1fd8b650b3d731ff937",
-        "server/api/v1/routes.ts": "ac1727d5522b4347df611c94e60b45f68702d9497477ebe16c8b372a5daa7fb4",
-        "server/api/v1/subscriptions.test.ts": "cd63f55b57d0b698aaf8df382d24e1ad266ac0445af9b688da80d9d4c2b3cbf4",
-        "server/api/v1/subscriptions.ts": "fb4b2a20857484892cba51d023fa711b22bfe2ed6b0f7159df5ec35247d040e2",
+        "server/api/v1/route-response-schemas.ts": "6092191bf52593669b74853c13412e66bd905c5905be58ddcedb98bda90070fe",
+        "server/api/v1/routes.test.ts": "99309d46f30eeee229d8458ef873c2e46f6a5feae82ed756ff2eb58318544bd5",
+        "server/api/v1/routes.ts": "2ba635f1bd7a873ce4e9aaf458bf8f34a2640fca21133adbd82e3f41ea5612a3",
+        "server/api/v1/subscriptions.test.ts": "e565a7a790fca06d5632c2a20ba6839db8324161ddddc961c62ec33fb555a16d",
+        "server/api/v1/subscriptions.ts": "aa696266e2decb65ee88bf32f06f83546f0954e074528ade3301e5c9c498b968",
         "server/api/v1/validator-path.test.ts": "ab4925c48e63705f97ee8537976e776fd7fca2296a9c0a2a64e1c50aa8f991f5",
         "server/api/v1/validator.test.ts": "869c61f1105936895e1563be58ba01ade1a3a1af8b179a810396370fb9284120",
         "server/api/v1/validator.ts": "96dda15fafad415fc47271d0038d252d7133d5b3782aec17a33199b36604b073",
         "server/api/v1/verification-jobs.test.ts": "151825d724d6a3b6ae1ea197bf5bcf21ede2dd82f39125289ee81fa3a8312eef",
         "server/api/v1/verification-jobs.ts": "acdb34ca5120309bf18e021b5714d62911ea658a7741cf99443d87b545b69252",
         "server/api/v1/verification-result.ts": "dfab3f2ab2c00d3a6844a42d55ce534b86041d83d58e77ce833a213f3b270022",
-        "server/api/v1/webhooks.test.ts": "2d772bd5c0f7595e4d8dd7c9ed3ee53f23ed12172a4ee98bc928add3241194d4",
-        "server/api/v1/webhooks.ts": "2cf1959d1ece41d656d114f2a9e5aadac1d20f245339072608285f8ead79535f",
-        "server/api/v2/route-schemas.ts": "52197dc0a38b060b5fdd6ab0568675af748d03cdb7d936d29c0892ebd1932b9f",
+        "server/api/v1/webhooks.test.ts": "7269ba6d5777b160eeab3b393791776933dfdae5f078e3b8bc99366763777af5",
+        "server/api/v1/webhooks.ts": "814498ac1fcbd5448647a48143a3c34183098889bb09c5e5a7ec7cc4a362a813",
+        "server/api/v2/entitlements.test.ts": "eb26ee8906ece40ac98666c5c32dc53997e51665e6dadae2f33f751ff356a263",
+        "server/api/v2/entitlements.ts": "35f784b15ad2399e23ce7d805ad902b88de4154969c21aca929ef12fa6420257",
+        "server/api/v2/offerings.test.ts": "cd5c08fd7113fd8a52e61d4d67666c312adcff710ca2e266c3fdf4bcb535981d",
+        "server/api/v2/offerings.ts": "3594dab091d7b534b850805bd77dafb541d88a936bf3f15a4f04dea6d6e6e332",
+        "server/api/v2/route-schemas.ts": "20aa448f5b95fa7e0c7387b329d727c02c606428d071b08b6032c8669cc21aaa",
         "server/api/v2/routes.test.ts": "e964e387caf56413b69fd5e4bc1da8791358be6b8f5bc11717ad94372120250b",
-        "server/api/v2/routes.ts": "e92c2ec043226b3b4069b10722c2df0c18c8a6c5a0c0ce5a7099ae304cae7ca0",
+        "server/api/v2/routes.ts": "7d15b3e1b1b4df586bb26f2cb41d817d820c02ad916b99321f76058c0d320c5a",
         "server/api/v2/subscriptions.test.ts": "f94f9a48c668f24c20501e3dcd955a180ca0f538ca8233f20391634592a0377a",
-        "server/api/v2/subscriptions.ts": "75e58af075cde1db50ae5660e5ef358fb642e51aad697dff35103d01949d2c08",
+        "server/api/v2/subscriptions.ts": "0e57c572a03fc48ad5bb4ff18960504e069c04db43b73416d52ab7f293836786",
         "server/apiKeyUse.test.ts": "3ffc701d66e2d68979fb2d7ac4771b07eee3175a73dac72cec5dd32d4682ca37",
         "server/apiKeyUse.ts": "f0c82ba20f957e4ab08b60a0ac845837b4d69f7576e1ea23d4ddc968a3f4fff6",
         "server/bun.d.ts": "1aedd96d736cadda1a1f54bacf20effa6a5e1ddddc39e9deb0ec38a758224ae8",
@@ -807,13 +828,13 @@
         "server/health.test.ts": "54f37b7f358993ff2957b7830cab3fc2792e0011dc75aee0708c14ec77ca4546",
         "server/health.ts": "b67e64c984ff1812c302a291d970ac9952513f673d917b897a749939ebd3a27d",
         "server/mcp.test.ts": "d40eab67b64d908132d72d0adf89f17609a2270261de792ec24928bb97815481",
-        "server/mcp.ts": "d88e643fd74e9273485b4a346ac298b1d09a3c644ed876382d621b477daf8859",
+        "server/mcp.ts": "c85a78a4e9c4dcd7459cdca1536aa6e6c724a7841c7d9e4c424d2bb8ff1b5517",
         "server/oauth.test.ts": "071c2eb387b06f88f5ff89552f7e17729d8b13af94fabe0234160ea600331cc8",
         "server/oauth.ts": "deab999a60fa47c77b582499dcff8c6022e903a0731720aeab93e620ecf41263",
         "server/sentry.test.ts": "35acf04ad26f814b52a1ea0da3c03f1cc35c6efd0c73ed1f0762ae71f9304ca9",
         "server/sentry.ts": "97b37ab62bfe0d6bb08cffdbdfe24020e1118af4e41d965e535251d352200c51",
-        "server/server.test.ts": "ec0aaf2dddb8ca208076c1091fa42d060bd8e2248c18ae5e5f95524f28df3124",
-        "server/server.ts": "63d3a3802b1b7941fb424fd6b6b51210896f9054da69368305982f76cf634f53",
+        "server/server.test.ts": "db264a4b2128ed80b232ecaaaf8c705417c86baab9bf1c15af2d14dfdbfbcd37",
+        "server/server.ts": "07608e804f403e0725ef64117e95d20e1978891eaa591cbc69a5d168ad903deb",
         "server/staticPaths.test.ts": "c0642f61bcba8991ac5f4293893860aaa6a4a56154b937d3191a0d82f8079297",
         "server/staticPaths.ts": "22ac0a799ea3270f092024d7ad186106089b2796a9577122bad0b458cbfcb282",
         "server/utils/env.test.ts": "9a4a3b75f332b130978a593368206b992875c3fc5427463c98ee03bad6a32f61",
@@ -856,12 +877,12 @@
       }
     },
     "workspace": {
-      "baseRevision": "9c2e23466bbd2fd9429d1a5b351308d513e84e30",
+      "baseRevision": "68f7a6eba2381ac66a1c59d8a16fbd19486304d0",
       "hashes": {
-        "bun.lock": "98f004bc5f86ac141e6a4545744d61130bda18d3606ed0ffa11b339d1eec1a89",
-        "package.json": "a5cb0fe30faf8697ef49227c6dc01bc6fc775d7c5e20efcc6579f51353fe8bd6",
+        "bun.lock": "94907a847f852d3a47df301d9b2df664b7e5563edfb9ffb975fe8502b3c61263",
+        "package.json": "889e597320e14d7903a4d659ba95551afe3140013bdee0d187f5d3e6c0395526",
         "packages/mcp-server/package.json": "85097ad6ef1814dbc225748a2e2d7563c6ad61722301a259c16f92c5cf4a73fd",
-        "packages/mcp-server/src/kit-client.ts": "eef3210b9d16d69c590fd52645869b373e6e03464c0018c090e2a9a05ad23b8f",
+        "packages/mcp-server/src/kit-client.ts": "dbe36d9002f6544686a766f48037084ff4c33d99ad4ddd7adac4e68021b8555d",
         "specs/commerce-protocol/examples/entitlement-granted-no-subscription.json": "62ee46e2c796ea5652592ddd894ae4796bc90ad680bef297da78f00fc5899dac",
         "specs/commerce-protocol/examples/entitlement-revoked.json": "e5306e8d4675d26317cd76a32005249351abd81e5fe142839cce245ec2854e1c",
         "specs/commerce-protocol/examples/provider-capabilities.json": "dc331a7a5ca47f3ff8ed18d5ee5cc819b1c3b032906abafae8ad141f0c0943eb",
@@ -886,7 +907,7 @@
         "specs/commerce-protocol/generated/schemas/store-facts.schema.json": "9ad56d79a2e9c57c7617f24abe86128c0663f913e21b357add7d14fcc8fdccdf",
         "specs/commerce-protocol/generated/vectors/lifecycle.json": "c301783a1e8a8f94439e47bb4b65a358a0ff3a29eca23e1144c85fc8c7dcd3f5",
         "specs/commerce-protocol/generated/vectors/operations.json": "8fb34931a07e8b0bc664d6d91f9e1e557ce74bbef5a38986a968eefd419a8ddc",
-        "specs/commerce-protocol/package.json": "7fce20741a836bc775b9527eacc6b798d8f87e59aa51bff58400d86a4d2fd9c0",
+        "specs/commerce-protocol/package.json": "a3463a7adedd9c09835a7fe409a801a57c2c3be1aa775e95a199e4ecdf31156f",
         "specs/commerce-protocol/src/index.mjs": "3264fae09883359d0d4e959a007d96a3915498a1050750aa9477f2117ff803d6"
       },
       "optionalGeneratedFiles": []
@@ -894,7 +915,7 @@
   },
   "runtime": {
     "bun": "1.3.13",
-    "convex": "1.47.0"
+    "convex": "1.51.2"
   },
   "command": "bun --conditions=openiap-source packages/kit/scripts/docs/run-commerce-interop.mjs <original-example-checkout> <new-output-directory> <fresh-example-checkout>",
   "configurationChanges": [
@@ -902,7 +923,7 @@
     "Separate webhook signing keys, each bound to its provider and project",
     "Example fixture store adapter configured to recognize the same synthetic Google token"
   ],
-  "recordedAt": "2026-11-29T18:46:28.220Z",
+  "recordedAt": "2026-12-25T22:53:05.217Z",
   "checks": [
     "example: app and receiver endpoints remain unchanged",
     "example: empty provider gives no access",
@@ -1122,7 +1143,7 @@
             "state": "Active",
             "active": true,
             "store": "google",
-            "expiresAt": 1795977985466,
+            "expiresAt": 1798239183073,
             "willRenew": true
           }
         ]
@@ -1144,7 +1165,7 @@
             "state": "Active",
             "active": true,
             "store": "google",
-            "expiresAt": 1795977985466,
+            "expiresAt": 1798239183073,
             "willRenew": true
           }
         ]
@@ -1188,11 +1209,11 @@
             "state": "Active",
             "active": true,
             "store": "google",
-            "expiresAt": 1795977985466,
-            "renewsAt": 1795977985466,
+            "expiresAt": 1798239183073,
+            "renewsAt": 1798239183073,
             "willRenew": true,
-            "startedAt": 1795977940933,
-            "updatedAt": 1795977941014
+            "startedAt": 1798239138407,
+            "updatedAt": 1798239138465
           }
         ]
       }
@@ -1213,11 +1234,11 @@
             "state": "Active",
             "active": true,
             "store": "google",
-            "expiresAt": 1795977985466,
-            "renewsAt": 1795977985466,
+            "expiresAt": 1798239183073,
+            "renewsAt": 1798239183073,
             "willRenew": true,
-            "startedAt": 1795977940933,
-            "updatedAt": 1795977941049
+            "startedAt": 1798239138407,
+            "updatedAt": 1798239138507
           }
         ]
       }
@@ -1238,7 +1259,7 @@
             "state": "Active",
             "active": true,
             "store": "google",
-            "expiresAt": 1795977985466,
+            "expiresAt": 1798239183073,
             "willRenew": false
           }
         ]
@@ -1299,7 +1320,7 @@
             "state": "Active",
             "active": true,
             "store": "apple",
-            "expiresAt": 1795981585704,
+            "expiresAt": 1798242783227,
             "willRenew": true
           }
         ]
@@ -1321,9 +1342,9 @@
             "state": "Active",
             "active": true,
             "store": "apple",
-            "expiresAt": 1795981540467,
-            "startedAt": 1795977985768,
-            "updatedAt": 1795977985824
+            "expiresAt": 1798242738073,
+            "startedAt": 1798239183266,
+            "updatedAt": 1798239183301
           }
         ]
       }
@@ -1344,7 +1365,7 @@
             "state": "Active",
             "active": true,
             "store": "apple",
-            "expiresAt": 1795981585704,
+            "expiresAt": 1798242783227,
             "willRenew": true
           }
         ]
@@ -1412,8 +1433,8 @@
             "state": "Active",
             "active": true,
             "store": "amazon",
-            "startedAt": 1795977986086,
-            "updatedAt": 1795977986159
+            "startedAt": 1798239183503,
+            "updatedAt": 1798239183543
           }
         ]
       }
