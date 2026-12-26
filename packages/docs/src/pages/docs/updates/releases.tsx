@@ -202,6 +202,25 @@ const REACT_NATIVE_NITRO_CAUSE_RELEASES: readonly ReleaseMetadata[] = [
   },
 ];
 
+const LOWER_ANDROID_REQUIREMENT_RELEASES: readonly ReleaseMetadata[] = [
+  { name: 'openiap-apple', version: '4.5.3', tag: '4.5.3' },
+  { name: 'openiap-google', version: '4.5.2', tag: 'google-4.5.2' },
+  {
+    name: 'react-native-iap',
+    version: '17.7.3',
+    tag: 'react-native-iap-17.7.3',
+  },
+  { name: 'expo-iap', version: '6.8.3', tag: 'expo-iap-6.8.3' },
+  {
+    name: 'flutter_inapp_purchase',
+    version: '11.8.3',
+    tag: 'flutter-iap-11.8.3',
+  },
+  { name: 'godot-iap', version: '4.7.3', tag: 'godot-iap-4.7.3' },
+  { name: 'kmp-iap', version: '4.6.3', tag: 'kmp-iap-4.6.3' },
+  { name: 'OpenIap.Maui', version: '3.6.3', tag: 'maui-iap-3.6.3' },
+];
+
 const IOS_PRODUCT_LOAD_ERROR_RELEASES: readonly ReleaseMetadata[] = [
   { name: 'openiap-apple', version: '4.5.2', tag: '4.5.2' },
   {
@@ -1107,6 +1126,102 @@ function Releases() {
   }
 
   const allNotes: Note[] = [
+    {
+      id: 'lower-android-requirements-2026-12-27',
+      date: new Date('2026-12-27'),
+      element: (
+        <div key="lower-android-requirements-2026-12-27" style={noteCardStyle}>
+          {LOWER_ANDROID_REQUIREMENT_RELEASES.map((release) => (
+            <span key={release.tag} id={release.tag} aria-hidden="true" />
+          ))}
+          <AnchorLink id="lower-android-requirements-2026-12-27" level="h4">
+            December 27, 2026 - Android apps no longer need compileSdk 36
+          </AnchorLink>
+          <p>
+            Android apps now build with <code>compileSdk 35</code> and Android
+            Gradle Plugin 8.6.0, down from 36 and 8.9.1. iOS apps can read a
+            purchase even when the store no longer returns its product.
+          </p>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>
+            Protocols and native packages
+          </h5>
+          <ul>
+            <li>
+              <strong>openiap-apple 4.5.3</strong>
+              <ul>
+                <li>
+                  <code>currentEntitlementIOS</code>,{' '}
+                  <code>latestTransactionIOS</code>,{' '}
+                  <code>isTransactionVerifiedIOS</code>,{' '}
+                  <code>getTransactionJwsIOS</code> and{' '}
+                  <code>beginRefundRequestIOS</code> no longer need the product
+                  to load, so they work for products you stopped selling.
+                </li>
+                <li>
+                  <code>getTransactionJwsIOS</code> returns <code>null</code>{' '}
+                  when there is no transaction, as documented, instead of{' '}
+                  <code>sku-not-found</code>. Expo and Godot return an empty
+                  string.
+                </li>
+                <li>
+                  On macOS 15.2 and later, the purchase sheet opens in the
+                  active window.
+                </li>
+              </ul>
+            </li>
+            <li>
+              <strong>openiap-google 4.5.2</strong>
+              <ul>
+                <li>
+                  No longer brings in <code>androidx.core</code> 1.18.0, which
+                  set the higher build requirements.
+                </li>
+                <li>
+                  <code>showInAppMessages</code> fails with the code Google Play
+                  returned, such as <code>feature-not-supported</code>, instead
+                  of <code>purchase-error</code>.
+                </li>
+                <li>
+                  Closes the old billing connection when Google Play drops it.
+                </li>
+              </ul>
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Framework libraries</h5>
+          <ul>
+            <li>
+              <strong>react-native-iap 17.7.3</strong>: React Native 0.80 needs
+              no build changes, and 0.79 needs only{' '}
+              <Link to="/docs/setup/react-native#android-setup">
+                Kotlin 2.1.20
+              </Link>
+              .
+            </li>
+            <li>
+              <strong>expo-iap 6.8.3</strong>: the iOS pod declares its real
+              minimum, iOS 15.0. Every supported Expo SDK already targets 15.1
+              or later.
+            </li>
+            <li>
+              <strong>godot-iap 4.7.3</strong>: the stock Android templates of
+              Godot 4.5 and later export without being upgraded.
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
+          <ul>
+            {LOWER_ANDROID_REQUIREMENT_RELEASES.map((release) => (
+              <li key={release.tag}>
+                <a
+                  href={`https://github.com/hyodotdev/openiap/releases/tag/${release.tag}`}
+                >
+                  {getReleaseLabel(release)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ),
+    },
     {
       id: 'ios-product-load-errors-2026-12-26',
       date: new Date('2026-12-26'),
