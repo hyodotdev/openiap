@@ -324,7 +324,8 @@ merging a PR does not publish a package.
   finished green, and fix or rerun a red one first. The six "Swift analysis"
   checks come from Codemagic (`codemagic.yaml`), which hides a check until its
   build starts and reports an unaffected one as skipped. Wait until all six are
-  listed and finished, and start a failed or missing one again in Codemagic.
+  listed and finished, and start a failed or missing one again in Codemagic. The
+  React Native check also runs the iOS bridge tests.
 
 The executable policy is `scripts/release-branch-policy.mjs`. CI validates
 version consistency; every package publisher requires `main`:
