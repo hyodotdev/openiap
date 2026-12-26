@@ -23,10 +23,8 @@
 
 - `react-native-iap` 14 and later (Nitro) requires **React Native 0.79+**.
 - Stuck on **RN 0.75.x or lower**? Use the last pre‑Nitro version: `npm i react-native-iap@13.1.0`.
-- Seeing Swift 6 C++ interop errors in Nitro (e.g., `AnyMap.swift` with `cppPart.pointee.*`)? Temporarily pin Swift to **5.10** for the `NitroModules` pod (see Installation docs) or upgrade RN and Nitro deps.
-- Recommended: upgrade to RN 0.79+, update `react-native-nitro-modules`/`nitro-codegen`, then `pod install` and clean build.
-
-More details and the Podfile snippet are in the docs: https://openiap.dev/docs/setup/react-native#ios-setup
+- iOS builds need CocoaPods. React Native 0.87 and later creates new apps with Swift Package Manager, which is [not supported yet](https://github.com/hyodotdev/openiap/issues/655): create the app with `--skip-spm`, or follow [the setup guide](https://openiap.dev/docs/setup/react-native#ios-setup) to switch an existing one.
+- Seeing Swift 6 C++ interop errors in Nitro (e.g., `AnyMap.swift` with `cppPart.pointee.*`)? Update `react-native-nitro-modules` to latest, run `pod install` and do a clean build. If they persist, see [Troubleshooting](https://openiap.dev/docs/setup/react-native#troubleshooting) for the Podfile workaround.
 
 ## ✨ Features
 
@@ -95,7 +93,8 @@ Before installing React Native IAP, make sure you have:
 1. **Install pods**:
 
    ```bash
-   cd ios && pod install
+   bundle install # once per project
+   cd ios && bundle exec pod install
    ```
 
 2. **Add StoreKit capability** to your iOS app in Xcode:

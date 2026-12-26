@@ -112,9 +112,30 @@ npm install react-native-iap react-native-nitro-modules`}
         </h3>
         <ul>
           <li>
-            Install CocoaPods:
+            Use CocoaPods for the iOS project. React Native 0.87 and later
+            creates new apps with Swift Package Manager, which react-native-iap{' '}
+            <a
+              href="https://github.com/hyodotdev/openiap/issues/655"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              does not support yet
+            </a>
+            . Create the app with <code>--skip-spm</code>. If yours already uses
+            Swift Package Manager, switch it from its root folder:
             <CodeBlock language="bash">
-              {`cd ios && bundle exec pod install`}
+              {`npx react-native spm deinit`}
+            </CodeBlock>
+            React Native 0.87 and 0.88 also strip <code>ios/Podfile</code> when
+            they create the app, and this command does not restore it. Copy the
+            file from a new app created with <code>--skip-spm</code> and change
+            its target name to yours.
+          </li>
+          <li>
+            Install the pods from the root folder of your app:
+            <CodeBlock language="bash">
+              {`bundle install # once per project
+cd ios && bundle exec pod install`}
             </CodeBlock>
             <code>pod install</code> adds OpenIAP to the project as a Swift
             package at the exact version this release pins, so the first Xcode
@@ -558,6 +579,16 @@ Alert.alert('Error', getUserFriendlyErrorMessage(error));`}
         <ul>
           <li>
             iOS: Run <code>cd ios &amp;&amp; bundle exec pod install</code>
+          </li>
+          <li>
+            iOS:{' '}
+            <code>
+              Package.swift is missing for library &quot;react-native-iap&quot;
+            </code>{' '}
+            means the app still uses Swift Package Manager. Switch it to
+            CocoaPods as in <a href="#ios-setup">iOS</a>. Generating a{' '}
+            <code>Package.swift</code>, as the error suggests, is not enough:
+            Swift Package Manager cannot compile Nitro Modules either.
           </li>
           <li>
             Android: Ensure{' '}
