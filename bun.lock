@@ -18,7 +18,7 @@
     },
     "packages/apple": {
       "name": "@hyodotdev/openiap-apple",
-      "version": "4.5.1",
+      "version": "4.5.2",
       "dependencies": {
         "@hyodotdev/openiap-client-protocol": "workspace:*",
       },
