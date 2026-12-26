@@ -39,7 +39,9 @@ function FetchProducts() {
         <code>BillingClient.queryProductDetailsAsync</code> with the right{' '}
         <code>ProductType</code> (INAPP/SUBS) per request. On Google Play, an
         unknown SKU is not an error: it comes back with an empty title and
-        price, and <code>productStatusAndroid</code> says why.{' '}
+        price, and <code>productStatusAndroid</code> says why. Amazon leaves
+        unknown SKUs out of the list, as iOS does. Horizon does too, but throws{' '}
+        <code>query-product</code> when it finds none of them.{' '}
         <a
           href="https://developer.android.com/reference/com/android/billingclient/api/BillingClient#queryProductDetailsAsync(com.android.billingclient.api.QueryProductDetailsParams,com.android.billingclient.api.ProductDetailsResponseListener)"
           target="_blank"
@@ -193,9 +195,8 @@ public sealed record FetchProductsResultAll(IReadOnlyList<ProductOrSubscription>
           <em>
             (for <code>type: 'in-app'</code>)
           </em>{' '}
-          — Array of one-time products. Empty array on iOS if none of the SKUs
-          exist; on Google Play, check <code>productStatusAndroid</code> on each
-          item.
+          — Array of one-time products. Unknown SKUs are handled per store, as
+          described above.
         </li>
         <li>
           <Link to="/docs/types/subscription-product">

@@ -514,10 +514,15 @@ final allPurchases = await iap.getAvailablePurchases(
 
         <h3>Products not found</h3>
         <p>
-          The store does not treat this as an error. On iOS the product is
-          missing from the list, so the screen may stay blank. On Google Play it
-          comes back with an empty title and price, and{' '}
-          <code>productStatusAndroid</code> says why. To fix it:
+          The App Store and Google Play do not treat this as an error. On iOS
+          the product is missing from the list, so the screen may stay blank. On
+          Google Play it comes back with an empty title and price, and{' '}
+          <code>productStatusAndroid</code> says why. Amazon and Horizon are
+          covered in{' '}
+          <a href="/docs/apis/fetch-products">
+            <code>fetchProducts</code>
+          </a>
+          . To fix it:
         </p>
         <ul>
           <li>
