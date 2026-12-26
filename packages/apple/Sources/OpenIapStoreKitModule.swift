@@ -497,7 +497,8 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
             // macOS: Use NSWindow (macOS 15.2+)
             if #available(macOS 15.2, *) {
                 let window: NSWindow? = await MainActor.run {
-                    NSApplication.shared.windows.first
+                    let app = NSApplication.shared
+                    return app.keyWindow ?? app.mainWindow ?? app.windows.first(where: \.isVisible) ?? app.windows.first
                 }
                 guard let window else {
                     let error = PurchaseError.make(code: .purchaseError, message: "Could not find window")
