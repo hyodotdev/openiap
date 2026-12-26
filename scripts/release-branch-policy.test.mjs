@@ -178,7 +178,9 @@ test("Ruby dependencies are locked and installed frozen", () => {
     const workflow = readWorkflow(filename);
     const setup = extractNamedStep(workflow, "Setup Ruby").source;
     const install = installStep.endsWith(".sh")
-      ? readFileSync(resolve(repoRoot, installStep), "utf8")
+      ? readFileSync(resolve(repoRoot, installStep), "utf8").match(
+          /^prepare_react_native\(\) \{$[\s\S]*?^\}$/mu,
+        )?.[0]
       : extractNamedStep(workflow, installStep).source;
     assert.match(setup, /uses: \.\/\.github\/actions\/setup-ruby/u);
     if (directory) {
