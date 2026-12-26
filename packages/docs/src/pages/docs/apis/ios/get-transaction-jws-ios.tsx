@@ -124,8 +124,8 @@ var jws = await OpenIapClient.Query.GetTransactionJwsIOSAsync(sku: "com.app.prem
 
       <p className="type-link">
         Returns the StoreKit 2 JWS representation of the most recent transaction
-        for the given product, or <code>null</code> when none exists. Compare
-        with{' '}
+        for the given product, or <code>null</code> when none exists. Expo and
+        Godot return an empty string instead. Compare with{' '}
         <Link to="/docs/apis/ios/is-transaction-verified-ios">
           <code>isTransactionVerifiedIOS</code>
         </Link>{' '}
