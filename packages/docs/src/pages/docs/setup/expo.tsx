@@ -67,8 +67,8 @@ function ExpoSetup() {
                 <strong>iOS</strong>
               </td>
               <td>
-                Follow the Expo SDK baseline (SDK 57–58: iOS 16.4+; SDK 53: iOS
-                15.1+)
+                Follow the Expo SDK baseline (SDK 56–58: iOS 16.4+; SDK 53–55:
+                iOS 15.1+)
               </td>
             </tr>
             <tr>
@@ -145,6 +145,16 @@ function ExpoSetup() {
             Kotlin version. Do not force the standalone Kotlin 2.4.x compiler
             into the Expo build, because Expo Gradle plugins compiled with an
             older Kotlin line cannot load that metadata.
+          </li>
+          <li>
+            <strong>Expo SDK 53:</strong> its Kotlin 2.0 compiler cannot read
+            the OpenIAP artifacts, and <code>kotlinVersion</code> does not
+            change that compiler. In <code>android/build.gradle</code>, set{' '}
+            <code>
+              classpath(&apos;org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.20&apos;)
+            </code>
+            . Prebuild writes that file again, so apply the line from a config
+            plugin.
           </li>
         </ul>
         <CodeBlock language="json">
@@ -262,9 +272,12 @@ export default {
         <ul>
           <li>
             Requires <strong>minSdkVersion {ANDROID_SDK.minSdk}+</strong> and{' '}
-            <strong>compileSdkVersion {ANDROID_SDK.compileSdk}+</strong>
+            <strong>compileSdkVersion {ANDROID_SDK.appCompileSdk}+</strong>
           </li>
-          <li>No additional configuration needed for Expo managed workflow</li>
+          <li>
+            Expo SDK 54 and later needs no additional configuration; SDK 53
+            needs a <a href="#android-kotlin">newer Kotlin compiler</a>
+          </li>
         </ul>
 
         <h3 id="rn-cli" className="anchor-heading">
@@ -344,15 +357,15 @@ cd ios && pod install`}
         <p>
           Platform-specific values live under <code>android</code> or{' '}
           <code>ios</code>; <code>modules</code> holds opt-ins, and{' '}
-          <code>modules.onside</code> links the Onside SDK. Vega OS needs no
-          option: the plugin generates the Vega target when the project has a
-          root <code>manifest.toml</code> and no Fire OS declaration, and{' '}
-          <code>modules.amazon.vegaOS</code> forces it on or off. The Android
-          store needs no option either: a local debug build follows the
-          connected Quest or Fire device. An EAS cloud build has no device to
-          follow and a release build never looks at one, so pin them with{' '}
-          <code>ORG_GRADLE_PROJECT_openiapStore</code> in the EAS profile&apos;s{' '}
-          <code>env</code> (see{' '}
+          <code>modules.onside</code> links the Onside SDK, which needs iOS
+          16.0+. Vega OS needs no option: the plugin generates the Vega target
+          when the project has a root <code>manifest.toml</code> and no Fire OS
+          declaration, and <code>modules.amazon.vegaOS</code> forces it on or
+          off. The Android store needs no option either: a local debug build
+          follows the connected Quest or Fire device. An EAS cloud build has no
+          device to follow and a release build never looks at one, so pin them
+          with <code>ORG_GRADLE_PROJECT_openiapStore</code> in the EAS
+          profile&apos;s <code>env</code> (see{' '}
           <Link to="/docs/setup/store#selection">
             How the Store Is Selected
           </Link>
@@ -613,7 +626,8 @@ Alert.alert('Error', getUserFriendlyErrorMessage(error));`}
           >
             react-native-tvos
           </a>
-          . Requires <strong>tvOS 16.0+</strong>.
+          . Requires <strong>tvOS 16.0+</strong>; Expo SDK 56 and later need
+          16.4+.
         </p>
 
         <h3 id="tvos-configuration" className="anchor-heading">
@@ -659,7 +673,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         'expo-build-properties',
         {
           ios: {
-            deploymentTarget: isTV ? '16.0' : '16.4',
+            deploymentTarget: '16.4',
           },
         },
       ],

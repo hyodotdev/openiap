@@ -133,6 +133,8 @@ export const ANDROID_SDK = Object.freeze({
   minSdk: GOOGLE_MIN_SDK,
   compileSdk: GOOGLE_COMPILE_SDK,
   targetSdk: GOOGLE_COMPILE_SDK,
+  /** The lowest compileSdk an app can link openiap-google with; packages/google/compatibility/release-consumer proves it. */
+  appCompileSdk: '35',
 });
 
 export const GOOGLE_PLAY_BILLING = Object.freeze({

@@ -29,7 +29,7 @@ function ReactNativeSetup() {
         projects only and requires <strong>React Native 0.79+</strong> (Nitro
         Modules), <strong>iOS 15.0+</strong> (StoreKit 2), and{' '}
         <strong>Android minSdkVersion {ANDROID_SDK.minSdk}+</strong> with{' '}
-        <strong>compileSdkVersion {ANDROID_SDK.compileSdk}+</strong>. Expo
+        <strong>compileSdkVersion {ANDROID_SDK.appCompileSdk}+</strong>. Expo
         support ended in v15.0.0 — use <a href="/docs/setup/expo">expo-iap</a>{' '}
         in a native development build instead; it provides the same API on Expo
         Modules. Neither library runs in Expo Go. If initialized there,
@@ -170,19 +170,15 @@ cd ios && bundle exec pod install`}
         </h3>
         <ul>
           <li>
-            React Native 0.81 and later needs no extra configuration. Older
-            versions need newer build tools in <code>android/build.gradle</code>
-            : 0.80 needs <code>compileSdkVersion = 36</code>, and 0.79 needs
-            these lines changed:
+            React Native 0.80 and later needs no extra configuration. 0.79 needs
+            a newer Kotlin in <code>android/build.gradle</code>:
             <CodeBlock language="groovy">
               {`// Change only these lines and keep the rest of the file.
 buildscript {
     ext {
-        compileSdkVersion = 36
         kotlinVersion = "2.1.20"
     }
     dependencies {
-        classpath("com.android.tools.build:gradle:8.9.1")
         classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.20")
     }
 }`}
@@ -631,7 +627,7 @@ Alert.alert('Error', getUserFriendlyErrorMessage(error));`}
           </li>
           <li>
             Android: Ensure{' '}
-            <code>compileSdkVersion {ANDROID_SDK.compileSdk}+</code> in{' '}
+            <code>compileSdkVersion {ANDROID_SDK.appCompileSdk}+</code> in{' '}
             <code>android/build.gradle</code>
           </li>
           <li>

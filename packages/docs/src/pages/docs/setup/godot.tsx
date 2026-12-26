@@ -52,9 +52,10 @@ function GodotSetup() {
             Android devices: <strong>API level 24+</strong>
           </li>
           <li>
-            Android exports: <strong>AGP 8.9.1+</strong>,{' '}
-            <strong>Gradle 8.11.1+</strong>, <strong>Android SDK 36+</strong>,
-            and <strong>JDK 17</strong>
+            Android exports: <strong>AGP 8.6.0+</strong>,{' '}
+            <strong>Gradle 8.7+</strong>, <strong>Android SDK 35+</strong>, and{' '}
+            <strong>JDK 17</strong>. The stock templates of Godot 4.5 and later
+            already meet this.
           </li>
         </ul>
         <Callout kind="warning" title="iOS 17 is required">
@@ -255,8 +256,8 @@ codesign --force --deep --sign - --timestamp=none addons/godot-iap/bin/macos/God
 
         <p>
           Update older wrappers, including Godot 4.3&apos;s stock template, to
-          Gradle 8.11.1+ before exporting. With a compatible wrapper, the addon
-          raises AGP to 8.9.1 and compile SDK to 36 during export, keeping newer
+          Gradle 8.7+ before exporting. With a compatible wrapper, the addon
+          raises AGP to 8.6.0 and compile SDK to 35 during export, keeping newer
           versions and your target SDK. For newer AGP versions, use the Gradle
           version required by that AGP; the export error names the requirement.
           Keep AndroidX dependencies at their shipped versions.
