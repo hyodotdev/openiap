@@ -486,6 +486,8 @@ class OpenIapModule(
             client,
             OpenIapError.ServiceDisconnected("Billing service disconnected during purchase"),
         )
+        // The service binding outlives a disconnect, and nothing else can reach this client.
+        if (droppedLiveClient) client.endConnection()
         // Notify last, once module state has settled, and never for a superseded client.
         if (droppedLiveClient) notifyBillingServiceDisconnected()
     }
