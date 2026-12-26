@@ -1,5 +1,11 @@
 # Changelog
 
+## 11.8.2 (2026-12-26)
+
+- fix(apple): stop purchase errors on failed fetches (#680)
+- See the consolidated OpenIAP release notes: https://openiap.dev/docs/updates/releases#flutter-iap-11.8.2
+
+
 ## 11.8.1 (2026-12-25)
 
 - fix: keep billing-grace access and repair purchase flows (#677)
