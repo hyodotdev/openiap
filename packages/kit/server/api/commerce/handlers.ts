@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import { withVerificationSource } from "../../../convex/purchases/verificationSource";
 // Transport-independent handlers for the OpenIAP Commerce Protocol operation
 // surface. The REST routes and the GraphQL resolvers both call these and only
@@ -17,6 +18,12 @@ import {
   buildAmazonRemoteId,
   buildHorizonRemoteId,
 } from "../../../convex/purchases/identity";
+import type { DirectStore } from "../../../convex/purchases/errors";
+import { isDirectStore } from "../../../convex/purchases/shared";
+import {
+  verifyPurchaseInputSchema,
+  type VerificationInput,
+} from "../../../convex/purchases/verificationInput";
 
 export interface ProtocolContext {
   apiKey: string;
@@ -55,6 +62,14 @@ interface StoreEvidenceInput {
   google?: { purchaseToken: string };
   horizon?: { userId: string; sku: string };
   amazon?: { userId: string; receiptId: string; sandbox?: boolean };
+  stripe?: { checkoutSessionId: string };
+  paddle?: { transactionId: string };
+  microsoft?: {
+    productId: string;
+    storeProductId: string;
+    collectionsKey: string;
+    purchaseKey?: string | null;
+  };
 }
 
 // Fixed, safe messages per protocol code. A provider/Convex error message can
@@ -113,6 +128,85 @@ function requireEvidence<T>(
     );
   }
   return member;
+}
+
+type DirectStoreEvidence<S extends DirectStore = DirectStore> = Extract<
+  VerificationInput,
+  { store: S }
+>;
+
+/** The store's evidence under /v1's id formats, since an id becomes part of a store URL. */
+function directStoreEvidence<S extends DirectStore>(
+  input: StoreEvidenceInput,
+  store: S,
+): DirectStoreEvidence<S> {
+  const parsed = v.safeParse(verifyPurchaseInputSchema, {
+    ...requireEvidence(input, input[store]),
+    store,
+  });
+  if (!parsed.success) {
+    throw new ProtocolOperationError(
+      "INVALID_REQUEST",
+      `${store} evidence is malformed`,
+    );
+  }
+  return parsed.output as DirectStoreEvidence<S>;
+}
+
+const STORE_HAS_NO_SUCH_PURCHASE = new Set([
+  "STRIPE_PURCHASE_NOT_FOUND",
+  "PADDLE_PURCHASE_NOT_FOUND",
+  "MICROSOFT_STORE_PURCHASE_NOT_FOUND",
+]);
+
+async function directStoreVerdict(
+  context: ProtocolContext,
+  evidence: DirectStoreEvidence,
+): Promise<StoreVerdict> {
+  try {
+    return await verifyDirectStore(context, evidence);
+  } catch (error) {
+    // No such purchase is a verdict (SPEC.md 4.1), but never a settled one: a store can list it a moment later.
+    if (STORE_HAS_NO_SUCH_PURCHASE.has(handleConvexError(error)?.code ?? ""))
+      return { isValid: false, state: "INAUTHENTIC", stableRejection: false };
+    throw error;
+  }
+}
+
+async function verifyDirectStore(
+  context: ProtocolContext,
+  evidence: DirectStoreEvidence,
+): Promise<StoreVerdict> {
+  const common = { apiKey: context.apiKey, requestIp: context.requestIp };
+  switch (evidence.store) {
+    case "stripe":
+      return await client.action(
+        api.purchases.stripe.verifyStripeReceiptInternalV1,
+        withVerificationSource("stripe", {
+          ...common,
+          checkoutSessionId: evidence.checkoutSessionId,
+        }),
+      );
+    case "paddle":
+      return await client.action(
+        api.purchases.paddle.verifyPaddleReceiptInternalV1,
+        withVerificationSource("paddle", {
+          ...common,
+          transactionId: evidence.transactionId,
+        }),
+      );
+    case "microsoft":
+      return await client.action(
+        api.purchases.microsoft.verifyMicrosoftReceiptInternalV1,
+        withVerificationSource("microsoft", {
+          ...common,
+          productId: evidence.productId,
+          storeProductId: evidence.storeProductId,
+          collectionsKey: evidence.collectionsKey,
+          purchaseKey: evidence.purchaseKey ?? undefined,
+        }),
+      );
+  }
 }
 
 // The entitlement decision is not recomputed here: Convex already applied the
@@ -225,6 +319,9 @@ export async function verifyPurchase(
   productId?: string;
   environment?: string;
 }> {
+  const directEvidence = isDirectStore(input.store)
+    ? directStoreEvidence(input, input.store)
+    : null;
   // Admission is shared by both bindings: the replay guard, the process-wide
   // in-flight cap, and the stable-failure cooldown apply before and after the
   // store call, exactly as the /v1 verify pipeline does.
@@ -242,7 +339,11 @@ export async function verifyPurchase(
   }
   let verdict: StoreVerdict;
   try {
-    verdict = await admission.run(() => verifyPurchaseVerdict(context, input));
+    verdict = await admission.run(() =>
+      directEvidence
+        ? directStoreVerdict(context, directEvidence)
+        : verifyPurchaseVerdict(context, input),
+    );
   } catch (error) {
     if (error instanceof ProtocolOperationError) throw error;
     rethrowAsProtocolError(error, "VERIFICATION_FAILED");
@@ -295,8 +396,8 @@ export async function entitlements(
   subscriptions: SubscriptionStatusSnapshot[];
 }> {
   const userId = requireUserId(input.userId);
-  // This read rechecks bound Amazon and Horizon purchases with the store, so a
-  // store fault is VERIFICATION_FAILED (SPEC.md 4.3). Auth, rate-limit, and
+  // This read rechecks bound purchases with the store, except Apple's and
+  // Google's, so a store fault is VERIFICATION_FAILED (SPEC.md 4.3). Auth, rate-limit, and
   // internal faults keep their own codes.
   let purchases: { productIds: string[] };
   try {
@@ -345,27 +446,55 @@ export async function assertServerCredential(
   }
 }
 
+/** The purchase row to bind; null for a store bound by its token, or not at all. */
+function savedPurchase(input: StoreEvidenceInput): {
+  store: "amazon" | "horizon" | "stripe" | "paddle";
+  remoteId: string;
+} | null {
+  switch (input.store) {
+    case "amazon": {
+      const amazon = requireEvidence(input, input.amazon);
+      return {
+        store: "amazon",
+        remoteId: buildAmazonRemoteId({
+          ...amazon,
+          sandbox: amazon.sandbox === true,
+        }),
+      };
+    }
+    case "horizon": {
+      const horizon = requireEvidence(input, input.horizon);
+      return {
+        store: "horizon",
+        remoteId: buildHorizonRemoteId(horizon.userId, horizon.sku),
+      };
+    }
+    case "stripe":
+      return {
+        store: "stripe",
+        remoteId: directStoreEvidence(input, "stripe").checkoutSessionId,
+      };
+    case "paddle":
+      return {
+        store: "paddle",
+        remoteId: directStoreEvidence(input, "paddle").transactionId,
+      };
+    default:
+      return null;
+  }
+}
+
 export async function bindPurchase(
   context: ProtocolContext,
   input: StoreEvidenceInput & { userId: string },
 ): Promise<{ bound: boolean }> {
   const userId = requireUserId(input.userId);
-  if (input.store === "amazon" || input.store === "horizon") {
-    let remoteId: string;
-    if (input.store === "amazon") {
-      const amazon = requireEvidence(input, input.amazon);
-      remoteId = buildAmazonRemoteId({
-        ...amazon,
-        sandbox: amazon.sandbox === true,
-      });
-    } else {
-      const horizon = requireEvidence(input, input.horizon);
-      remoteId = buildHorizonRemoteId(horizon.userId, horizon.sku);
-    }
+  const purchase = savedPurchase(input);
+  if (purchase) {
     try {
       return await client.mutation(
         api.purchases.mutation.bindVerifiedPurchaseAsServer,
-        { apiKey: context.apiKey, userId, store: input.store, remoteId },
+        { apiKey: context.apiKey, userId, ...purchase },
       );
     } catch (error) {
       rethrowAsProtocolError(error, "INTERNAL_ERROR");

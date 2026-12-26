@@ -16,7 +16,7 @@ import Footer from "../components/Footer";
 import GetStartedButton from "../components/GetStartedButton";
 import { ProductPreview } from "../components/ProductPreview";
 
-const COMMERCE_PROTOCOL_URL = "https://openiap.dev/commerce-protocol";
+const COMMERCE_PROTOCOL_URL = "https://openiap.dev/protocols/commerce";
 
 const STORES = ["App Store", "Google Play", "Amazon Appstore", "Meta Horizon"];
 
@@ -152,6 +152,9 @@ function RoleDiagram() {
           </li>
         ))}
       </ul>
+      <p className="mt-2 text-center text-sm text-muted-foreground">
+        {"In alpha: Stripe, Paddle and Microsoft Store"}
+      </p>
     </figure>
   );
 }

@@ -47,6 +47,8 @@ The distribution and release-tag columns are prose and are not machine-checked:
 | `commerce-protocol` | `openiap-commerce-protocol` | npm (`@hyodotdev/openiap-commerce-protocol`) | `hyodotdev-openiap-commerce-protocol-<version>` |
 | `client-protocol`   | `openiap-client-protocol`   | npm (`@hyodotdev/openiap-client-protocol`)   | `openiap-client-protocol-<version>`             |
 | `cli`               | `openiap`                   | npm (`@hyodotdev/openiap`)                   | `openiap-<version>`                             |
+| `web`               | `openiap-web`               | npm (`@hyodotdev/openiap-web`)               | `openiap-web-<version>`                         |
+| `win`               | `openiap-win`               | crates.io                                    | `openiap-win-<version>`                         |
 
 `packages/kit` (IAPKit) is deliberately outside this list. It is a deployed
 service rather than a distributed package: consumers call it over HTTPS and
@@ -95,8 +97,9 @@ published releases rather than chosen:
 | `conformance`       | `openiap-conformance-1.0.0`             |
 | `commerce-protocol` | `openiap-commerce-protocol-0.1.0`       |
 
-The CLI has only a metadata bootstrap package so far, so it stays in
-`UNRELEASED_COMPONENTS` until its first functional release.
+The CLI has only a metadata bootstrap package so far, and `web` and `win` have
+no release yet, so all three stay in `UNRELEASED_COMPONENTS` until their first
+functional release.
 
 Every released component is anchored here. "Covered from its first release"
 cannot be proved from a release list that might be missing that release, so a
@@ -224,6 +227,7 @@ The generator (`scripts/generate-sbom.mjs`) reads:
 | Source                    | Dependency evidence                                                                   |
 | ------------------------- | ------------------------------------------------------------------------------------- |
 | npm                       | Released `package.json` (`dependencies`)                                              |
+| Cargo                     | Released `Cargo.toml` (`dependencies`); a bare version is recorded as a caret range   |
 | Maven / Gradle            | Published POM for each selected consumer artifact                                     |
 | NuGet                     | Published nuspec dependency groups                                                    |
 | pub                       | Released `pubspec.yaml`; constraints are preserved verbatim                           |

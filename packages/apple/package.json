@@ -1,5 +1,5 @@
 {
-  "name": "@hyodotdev/openiap-ios",
+  "name": "@hyodotdev/openiap-apple",
   "version": "4.5.1",
   "private": true,
   "description": "OpenIAP iOS/Swift implementation",

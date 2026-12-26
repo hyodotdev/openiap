@@ -9,6 +9,9 @@ import VerificationApplePage from "./sections/verification-apple";
 import VerificationGooglePage from "./sections/verification-google";
 import VerificationHorizonPage from "./sections/verification-horizon";
 import VerificationAmazonPage from "./sections/verification-amazon";
+import VerificationStripePage from "./sections/verification-stripe";
+import VerificationPaddlePage from "./sections/verification-paddle";
+import VerificationMicrosoftPage from "./sections/verification-microsoft";
 import ApiReferencePage from "./sections/api";
 import PurchaseFlowPage from "./sections/purchase-flow";
 import CompatibilityPage from "./sections/compatibility";
@@ -52,6 +55,9 @@ export const docsChildRoutes = (
       <Route path="google" element={<VerificationGooglePage />} />
       <Route path="horizon" element={<VerificationHorizonPage />} />
       <Route path="amazon" element={<VerificationAmazonPage />} />
+      <Route path="stripe" element={<VerificationStripePage />} />
+      <Route path="paddle" element={<VerificationPaddlePage />} />
+      <Route path="microsoft" element={<VerificationMicrosoftPage />} />
     </Route>
     <Route path="api" element={<ApiReferencePage />} />
     <Route path="purchase-flow" element={<PurchaseFlowPage />} />

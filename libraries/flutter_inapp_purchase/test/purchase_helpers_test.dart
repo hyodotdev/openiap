@@ -76,6 +76,62 @@ void main() {
       );
 
       test(
+        'returns transactionId for PurchaseWeb',
+        () {
+          const purchase = PurchaseWeb(
+            id: 'web-id',
+            isAutoRenewing: false,
+            isFinishedWeb: false,
+            productId: 'com.example.product',
+            purchaseState: PurchaseState.Purchased,
+            quantity: 1,
+            store: IapStore.Stripe,
+            storeId: 'stripe',
+            transactionDate: 1000.0,
+            transactionId: 'web-id',
+          );
+          expect(purchase.transactionIdFor, 'web-id');
+        },
+      );
+
+      test(
+        'returns null for PurchaseWindows, which has no transaction id',
+        () {
+          const purchase = PurchaseWindows(
+            id: '9NBLGGH4R315',
+            isAutoRenewing: false,
+            isFinishedWindows: true,
+            productId: 'com.example.product',
+            purchaseState: PurchaseState.Purchased,
+            quantity: 1,
+            store: IapStore.Microsoft,
+            storeId: 'microsoft',
+            transactionDate: 0,
+          );
+          expect(purchase.transactionIdFor, isNull);
+        },
+      );
+
+      test(
+        'returns transactionId for PurchaseWindows when not empty',
+        () {
+          const purchase = PurchaseWindows(
+            id: '9NBLGGH4R315',
+            isAutoRenewing: false,
+            isFinishedWindows: true,
+            productId: 'com.example.product',
+            purchaseState: PurchaseState.Purchased,
+            quantity: 1,
+            store: IapStore.Microsoft,
+            storeId: 'microsoft',
+            transactionDate: 0,
+            transactionId: 'txn-789',
+          );
+          expect(purchase.transactionIdFor, 'txn-789');
+        },
+      );
+
+      test(
         'returns null for PurchaseAndroid when transactionId is empty',
         () {
           const purchase = PurchaseAndroid(

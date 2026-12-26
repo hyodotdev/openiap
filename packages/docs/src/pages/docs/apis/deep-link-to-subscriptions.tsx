@@ -4,6 +4,11 @@ import CodeBlock from '../../../components/CodeBlock';
 import LanguageTabs from '../../../components/LanguageTabs';
 import SEO from '../../../components/SEO';
 import { useScrollToHash } from '../../../hooks/useScrollToHash';
+import {
+  WEB_MANAGE_SUBSCRIPTIONS,
+  WINDOWS_MANAGE_SUBSCRIPTIONS,
+} from '../../../lib/webWindowsExamples';
+import { ExperimentalApiNote } from '../../../components/ExperimentalPlatformNotes';
 
 function DeepLinkToSubscriptions() {
   useScrollToHash();
@@ -59,6 +64,8 @@ function DeepLinkToSubscriptions() {
         options.
       </p>
 
+      <ExperimentalApiNote feature="subscription" />
+
       <h2>Signature</h2>
       <LanguageTabs>
         {{
@@ -87,6 +94,14 @@ interface DeepLinkOptions {
           ),
           gdscript: (
             <CodeBlock language="gdscript">{`func deep_link_to_subscriptions(options = null) -> Variant # Types.VoidResult`}</CodeBlock>
+          ),
+          web: (
+            <CodeBlock language="typescript">{`deepLinkToSubscriptions(options?: {
+  returnUrl?: string | null;
+} | null): Promise<void>`}</CodeBlock>
+          ),
+          rust: (
+            <CodeBlock language="rust">{`// The crate has no call; open https://account.microsoft.com/services`}</CodeBlock>
           ),
         }}
       </LanguageTabs>
@@ -222,6 +237,18 @@ await OpenIapClient.Mutation.DeepLinkToSubscriptionsAsync(
 options.sku_android = "com.app.premium"
 options.package_name_android = "com.yourcompany.app"
 var result = await iap.deep_link_to_subscriptions(options)`}</CodeBlock>
+          ),
+          web: (
+            <CodeBlock
+              language="typescript"
+              children={WEB_MANAGE_SUBSCRIPTIONS}
+            />
+          ),
+          rust: (
+            <CodeBlock
+              language="rust"
+              children={WINDOWS_MANAGE_SUBSCRIPTIONS}
+            />
           ),
         }}
       </LanguageTabs>

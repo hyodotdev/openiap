@@ -40,7 +40,7 @@ function LatestTransactionIOS() {
           swift: (
             <CodeBlock language="swift">{`func latestTransactionIOS(sku: String) async throws -> PurchaseIOS?`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`suspend fun latestTransactionIOS(sku: String): PurchaseIOS?`}</CodeBlock>
           ),
           typescript: (
@@ -89,7 +89,7 @@ function LatestTransactionIOS() {
           swift: (
             <CodeBlock language="swift">{`let tx = try await OpenIapModule.shared.latestTransactionIOS(sku: "com.app.premium")`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`// kmp-iap (iOS targets only — no-op on Android)
 val tx = kmpIAP.latestTransactionIOS(sku = "com.app.premium")`}</CodeBlock>
           ),

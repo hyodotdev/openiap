@@ -120,6 +120,19 @@ export function writeGeneratedFileIfChanged(
   return true;
 }
 
+/** Files under `root` that match `pattern`, in the same order on every system. */
+export async function findInputFiles(
+  pattern: string,
+  root: string = CONFIG.projectRoot,
+): Promise<string[]> {
+  // Pass the root as `cwd`: glob reads a Windows backslash in a pattern as an escape.
+  const files = await glob(pattern, { cwd: root, posix: true });
+  if (files.length === 0) {
+    throw new Error(`No file in ${root} matches ${pattern}`);
+  }
+  return files.sort().map((file) => path.join(root, file));
+}
+
 type GeneratedOutput = {
   content: string;
   filePath: string;
@@ -167,7 +180,8 @@ export function ensureSymlink(linkPath: string, targetPath: string): void {
   }
 
   if (currentStats?.isSymbolicLink()) {
-    const currentTarget = fs.readlinkSync(linkPath);
+    // Windows returns the target with backslashes.
+    const currentTarget = fs.readlinkSync(linkPath).replaceAll(path.sep, "/");
     if (currentTarget === targetPath) {
       return;
     }
@@ -230,7 +244,7 @@ yourself and keep explanations brief. Do not ask them to read API tables.
 
 Start with the app's existing framework. Use https://openiap.dev/languages for
 the supported SDKs, install commands, platforms, and source repositories, then
-follow that framework's guide at https://openiap.dev/docs/setup. Use its actual
+follow that framework's guide at https://openiap.dev/docs/setup/framework. Use its actual
 types and lifecycle patterns; do not copy another language's API spelling.
 
 The mobile SDK handles the store purchase. The Commerce Protocol package
@@ -256,6 +270,18 @@ supported copy, so keep built-in strings. Prices and offer terms come from the
 store, and payloads must never contain secrets. Follow
 https://kit.openiap.dev/docs/products for cache, locale and schema handling.
 
+For web, Windows or Linux sales through hosted checkout (Stripe, Paddle) or the
+Microsoft Store, read https://openiap.dev/docs/setup/platform/web (the checkout server,
+and its Linux section) and https://openiap.dev/docs/setup/platform/windows (the
+Microsoft Store Rust crate, or an app you distribute yourself) for setup, then
+https://openiap.dev/docs/features/purchase#web-and-desktop for the purchase calls and
+https://openiap.dev/docs/features/validation#web-and-desktop for verification, with the
+references at https://openiap.dev/docs/guides/hosted-checkout-reference and
+https://openiap.dev/docs/guides/microsoft-store-reference. These routes are
+experimental. Stripe and Paddle run in test mode and reject live keys. For the Microsoft
+Store, paid add-ons and automatic subscription renewal or lapse are unverified. State
+what each guide's status section leaves unverified.
+
 For a community store provider, read https://openiap.dev/docs/guides/store-providers.
 Its source walkthrough, actual example screens and acceptance brief reference
 https://github.com/hyodotdev/openiap-google-amazon-community. Read that repository's
@@ -271,7 +297,7 @@ store reports that store's canonical storeId and legacy store value. Pending or
 rejected purchases remain unfinished. Run public conformance, consumer checks and
 store testing separately.
 
-Follow one purchase at https://openiap.dev/commerce-protocol/getting-started.
+Follow one purchase at https://openiap.dev/protocols/commerce/getting-started.
 Select Apple, Google Play, Amazon or Meta Horizon there; the chosen store stays
 with the six-step flow and its build brief. For Quest, open that page and
 select Meta Horizon.
@@ -359,7 +385,7 @@ or ARPU. It extends the prior backend with AI and conversation context,
 not an independent one-prompt reproduction or an external product integration.
 
 The recorded replacement check at
-https://openiap.dev/commerce-protocol/ecosystem#composition-proof uses the same
+https://openiap.dev/protocols/commerce/ecosystem#composition-proof uses the same
 app backend and event receiver with the example and IAPKit. Read its report,
 configuration and limits; compatible APIs do not migrate ownership records or
 provision providers.
@@ -376,7 +402,7 @@ The older prototype walkthrough is a separate record; do not attach the new
 commit history to its screenshots or claim those are the same implementation.
 
 Recorded example walkthrough: https://openiap.dev/docs/guides/ai-assistants#existing-project-example
-Matching source and run commands: https://openiap.dev/commerce-protocol/implementation#local-example
+Matching source and run commands: https://openiap.dev/protocols/commerce/implementation#local-example
 Store sandbox and device checks: https://openiap.dev/docs/guides/testing
 
 The optional CLI requires Node.js 20+:
@@ -423,15 +449,14 @@ remove it early. Complete mapping: https://openiap.dev/docs/updates/migration
 `;
 
   // Read all external API docs
-  const externalFiles = await glob(
-    path.join(CONFIG.projectRoot, CONTEXT_SOURCES.externalKnowledgeGlob),
-    { absolute: true },
+  const externalFiles = await findInputFiles(
+    CONTEXT_SOURCES.externalKnowledgeGlob,
   );
 
   // Combine all external docs for llms-full.txt
   let fullContent = `# OpenIAP Complete Reference
 
-> OpenIAP: Vendor-neutral in-app purchase standard. OpenIAP governs exactly two protocols. The Client Protocol (@hyodotdev/openiap-client-protocol) is the purchase API an app calls across Apple, Google, Meta Horizon and Amazon; openiap-apple, openiap-google and the six framework libraries implement it. The Commerce Protocol (@hyodotdev/openiap-commerce-protocol) is the server-side contract for verification, entitlements and store events; any backend may implement it, and IAPKit is one such implementation. Each protocol is versioned by its own npm package. A version labelled "OpenIAP Spec" in older material belongs to a retired lineage that numbered the client contract 2.x and 3.x in step with the native libraries; the Client Protocol is now versioned on its own from 0.1.0, so its version and a native library version are never comparable numbers.
+> OpenIAP: Vendor-neutral in-app purchase standard. OpenIAP governs exactly two protocols. The Client Protocol (@hyodotdev/openiap-client-protocol) is the purchase API an app calls across Apple, Google, Meta Horizon and Amazon, and experimentally the Microsoft Store and Stripe or Paddle hosted checkout; openiap-apple, openiap-google and the six framework libraries implement it for the mobile stores, openiap-win and @hyodotdev/openiap-web for the experimental ones. The Commerce Protocol (@hyodotdev/openiap-commerce-protocol) is the server-side contract for verification, entitlements and store events; any backend may implement it, and IAPKit is one such implementation. Each protocol is versioned by its own npm package. A version labelled "OpenIAP Spec" in older material belongs to a retired lineage that numbered the client contract 2.x and 3.x in step with the native libraries; the Client Protocol is now versioned on its own from 0.1.0, so its version and a native library version are never comparable numbers.
 > Documentation: https://openiap.dev
 > Quick Reference: https://openiap.dev/llms.txt
 > Generated: ${generatedAt}
@@ -849,7 +874,7 @@ OpenIapClient.Instance.PurchaseUpdated.Subscribe(
   );
 
   // Add each public external file content
-  for (const filePath of publicExternalFiles.sort()) {
+  for (const filePath of publicExternalFiles) {
     const content = fs.readFileSync(filePath, "utf-8");
     const filename = path.basename(filePath, ".md");
     console.log(chalk.cyan(`  📖 Adding ${filename} to llms-full.txt`));
@@ -875,15 +900,17 @@ OpenIapClient.Instance.PurchaseUpdated.Subscribe(
 - Types Reference: https://openiap.dev/docs/types
 - APIs Reference: https://openiap.dev/docs/apis
 - Error Codes: https://openiap.dev/docs/errors
-- Commerce Protocol: https://openiap.dev/commerce-protocol
-- Commerce Protocol From Your App: https://openiap.dev/commerce-protocol/client
-- Commerce Protocol Call a Provider: https://openiap.dev/commerce-protocol/getting-started
-- Commerce Protocol Join the Ecosystem: https://openiap.dev/commerce-protocol/ecosystem
+- Protocols (Client and Commerce): https://openiap.dev/protocols
+- Client Protocol: https://openiap.dev/protocols/client
+- Commerce Protocol: https://openiap.dev/protocols/commerce
+- Commerce Protocol From Your App: https://openiap.dev/protocols/commerce/client
+- Commerce Protocol Call a Provider: https://openiap.dev/protocols/commerce/getting-started
+- Commerce Protocol Join the Ecosystem: https://openiap.dev/protocols/commerce/ecosystem
 - Commerce Protocol Integration Brief: https://openiap.dev/commerce-example/integration-brief.md
-- Commerce Protocol Build Your Backend: https://openiap.dev/commerce-protocol/implementation
+- Commerce Protocol Build Your Backend: https://openiap.dev/protocols/commerce/implementation
 - Commerce Protocol AI Build Brief: https://openiap.dev/commerce-example/build-brief.md
-- Commerce Protocol Whitepaper: https://openiap.dev/commerce-protocol/whitepaper
-- Commerce Protocol Webhook Contract: https://openiap.dev/commerce-protocol/webhooks
+- Commerce Protocol Whitepaper: https://openiap.dev/protocols/commerce/whitepaper
+- Commerce Protocol Webhook Contract: https://openiap.dev/protocols/commerce/webhooks
 - Commerce Protocol Specification: https://github.com/hyodotdev/openiap/blob/main/specs/commerce-protocol/SPEC.md
 - Commerce Protocol GraphQL contract (authored layers): https://github.com/hyodotdev/openiap/tree/main/specs/commerce-protocol/schema
 - Commerce Protocol Conformance Vectors: https://github.com/hyodotdev/openiap/tree/main/specs/commerce-protocol/vectors
@@ -901,7 +928,7 @@ OpenIapClient.Instance.PurchaseUpdated.Subscribe(
   // Generate llms.txt (quick reference - condensed version)
   let quickContent = `# OpenIAP Quick Reference
 
-> OpenIAP: Vendor-neutral in-app purchase standard. OpenIAP governs exactly two protocols. The Client Protocol (@hyodotdev/openiap-client-protocol) is the purchase API an app calls across Apple, Google, Meta Horizon and Amazon; openiap-apple, openiap-google and the six framework libraries implement it. The Commerce Protocol (@hyodotdev/openiap-commerce-protocol) is the server-side contract for verification, entitlements and store events; any backend may implement it, and IAPKit is one such implementation. Each protocol is versioned by its own npm package. A version labelled "OpenIAP Spec" in older material belongs to a retired lineage that numbered the client contract 2.x and 3.x in step with the native libraries; the Client Protocol is now versioned on its own from 0.1.0, so its version and a native library version are never comparable numbers.
+> OpenIAP: Vendor-neutral in-app purchase standard. OpenIAP governs exactly two protocols. The Client Protocol (@hyodotdev/openiap-client-protocol) is the purchase API an app calls across Apple, Google, Meta Horizon and Amazon, and experimentally the Microsoft Store and Stripe or Paddle hosted checkout; openiap-apple, openiap-google and the six framework libraries implement it for the mobile stores, openiap-win and @hyodotdev/openiap-web for the experimental ones. The Commerce Protocol (@hyodotdev/openiap-commerce-protocol) is the server-side contract for verification, entitlements and store events; any backend may implement it, and IAPKit is one such implementation. Each protocol is versioned by its own npm package. A version labelled "OpenIAP Spec" in older material belongs to a retired lineage that numbered the client contract 2.x and 3.x in step with the native libraries; the Client Protocol is now versioned on its own from 0.1.0, so its version and a native library version are never comparable numbers.
 > Documentation: https://openiap.dev
 > Full Reference: https://openiap.dev/llms-full.txt
 > Generated: ${generatedAt}
@@ -1094,12 +1121,16 @@ interface ProductCommon {
   displayPrice: string;    // Localized price
   price?: number | null;   // Numeric price when available
   currency: string;        // ISO 4217 currency code
-  platform: 'android' | 'ios';
+  platform: 'android' | 'ios' | 'web' | 'windows';
   type: 'in-app' | 'subs';
 }
 
-type Product = ProductAndroid | ProductIOS;
-type ProductSubscription = ProductSubscriptionAndroid | ProductSubscriptionIOS;
+type Product = ProductAndroid | ProductIOS | ProductWeb | ProductWindows;
+type ProductSubscription =
+  | ProductSubscriptionAndroid
+  | ProductSubscriptionIOS
+  | ProductSubscriptionWeb
+  | ProductSubscriptionWindows;
 \`\`\`
 
 ### Purchase
@@ -1107,8 +1138,8 @@ type ProductSubscription = ProductSubscriptionAndroid | ProductSubscriptionIOS;
 interface PurchaseCommon {
   id: string;
   productId: string;
-  store: IapStore;         // 'apple' | 'google' | 'horizon' | 'amazon' | 'unknown'
-  storeId: string;         // apple, play, horizon, amazon, or a community provider id
+  store: IapStore;         // 'apple' | 'google' | 'horizon' | 'amazon' | 'microsoft' | 'stripe' | 'paddle' | 'unknown'
+  storeId: string;         // apple, play, horizon, amazon, microsoft, stripe, paddle, or a community provider id
   transactionDate: number;
   purchaseState: PurchaseState;
   purchaseToken?: string | null;
@@ -1116,7 +1147,7 @@ interface PurchaseCommon {
   isAutoRenewing: boolean;
 }
 
-type Purchase = PurchaseAndroid | PurchaseIOS;
+type Purchase = PurchaseAndroid | PurchaseIOS | PurchaseWeb | PurchaseWindows;
 type PurchaseState = 'pending' | 'purchased' | 'unknown';
 \`\`\`
 
@@ -1187,17 +1218,17 @@ identifier, or central runtime.
   and deduplicate any accepted copy on the stable body \`eventId\`.
 - Use the bundled JSON Schemas and signature/lifecycle vectors for offline
   conformance.
-- Docs: https://openiap.dev/commerce-protocol
-- From your app: https://openiap.dev/commerce-protocol/client
-- Call a provider: https://openiap.dev/commerce-protocol/getting-started
-- Join the ecosystem: https://openiap.dev/commerce-protocol/ecosystem
+- Docs: https://openiap.dev/protocols/commerce
+- From your app: https://openiap.dev/protocols/commerce/client
+- Call a provider: https://openiap.dev/protocols/commerce/getting-started
+- Join the ecosystem: https://openiap.dev/protocols/commerce/ecosystem
 - Role-specific AI integration brief: https://openiap.dev/commerce-example/integration-brief.md
-- Build your backend: https://openiap.dev/commerce-protocol/implementation
-- Ready event receiver: https://openiap.dev/commerce-protocol/getting-started#receive-events
+- Build your backend: https://openiap.dev/protocols/commerce/implementation
+- Ready event receiver: https://openiap.dev/protocols/commerce/getting-started#receive-events
 - AI build brief: https://openiap.dev/commerce-example/build-brief.md
-- Recorded local implementation: https://openiap.dev/commerce-protocol#build-walkthrough
-- Whitepaper and PDF: https://openiap.dev/commerce-protocol/whitepaper
-- Webhook contract: https://openiap.dev/commerce-protocol/webhooks
+- Recorded local implementation: https://openiap.dev/protocols/commerce#build-walkthrough
+- Whitepaper and PDF: https://openiap.dev/protocols/commerce/whitepaper
+- Webhook contract: https://openiap.dev/protocols/commerce/webhooks
 - Normative spec: https://github.com/hyodotdev/openiap/blob/main/specs/commerce-protocol/SPEC.md
 - Canonical GraphQL contract, authored layers (compiled to JSON Schema): https://github.com/hyodotdev/openiap/tree/main/specs/commerce-protocol/schema
 
@@ -1217,7 +1248,7 @@ identity. Consumable quantities need a separate durable fulfillment ledger.
 It runs the actual IAPKit handlers and local Convex storage; Apple
 cryptographic verification and Google OIDC are substituted. Read the
 scope, command and source hashes at
-https://openiap.dev/commerce-protocol/ecosystem#composition-proof and
+https://openiap.dev/protocols/commerce/ecosystem#composition-proof and
 https://openiap.dev/commerce-composition/iapkit-run.json.
 
 IAPKit is one implementation. Its product documentation and AI notes live at
@@ -1310,14 +1341,15 @@ These rules define OpenIAP's development philosophy.
 
 `;
 
-  const internalFiles = await glob(
-    path.join(CONFIG.projectRoot, CONTEXT_SOURCES.internalKnowledgeGlob),
-    { absolute: true },
+  const internalFiles = await findInputFiles(
+    CONTEXT_SOURCES.internalKnowledgeGlob,
   );
 
-  for (const filePath of internalFiles.sort()) {
+  for (const filePath of internalFiles) {
     const content = fs.readFileSync(filePath, "utf-8");
-    const relativePath = path.relative(CONFIG.knowledgeRoot, filePath);
+    const relativePath = path
+      .relative(CONFIG.knowledgeRoot, filePath)
+      .replaceAll(path.sep, "/");
 
     console.log(chalk.magenta(`  📜 ${relativePath}`));
 
@@ -1344,14 +1376,15 @@ Use this documentation for API details, but **ALWAYS adapt patterns to match Int
 
 `;
 
-  const externalFiles = await glob(
-    path.join(CONFIG.projectRoot, CONTEXT_SOURCES.externalKnowledgeGlob),
-    { absolute: true },
+  const externalFiles = await findInputFiles(
+    CONTEXT_SOURCES.externalKnowledgeGlob,
   );
 
-  for (const filePath of externalFiles.sort()) {
+  for (const filePath of externalFiles) {
     const content = fs.readFileSync(filePath, "utf-8");
-    const relativePath = path.relative(CONFIG.knowledgeRoot, filePath);
+    const relativePath = path
+      .relative(CONFIG.knowledgeRoot, filePath)
+      .replaceAll(path.sep, "/");
 
     console.log(chalk.cyan(`  📖 ${relativePath}`));
 

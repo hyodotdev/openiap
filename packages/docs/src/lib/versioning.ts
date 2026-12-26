@@ -116,15 +116,17 @@ export const OPENIAP_PROTOCOLS = Object.freeze({
   client: Object.freeze({
     name: 'Client Protocol',
     package: '@hyodotdev/openiap-client-protocol',
+    npm: 'https://www.npmjs.com/package/@hyodotdev/openiap-client-protocol',
     version: CLIENT_PROTOCOL_VERSION,
-    to: '/docs/updates/versions#client-protocol',
+    to: '/protocols/client',
     blurb: 'The purchase API every SDK implements.',
   }),
   commerce: Object.freeze({
     name: 'Commerce Protocol',
     package: '@hyodotdev/openiap-commerce-protocol',
+    npm: 'https://www.npmjs.com/package/@hyodotdev/openiap-commerce-protocol',
     version: COMMERCE_PROTOCOL_VERSION,
-    to: '/commerce-protocol',
+    to: '/protocols/commerce',
     blurb: 'The server-side contract backends implement.',
   }),
 });

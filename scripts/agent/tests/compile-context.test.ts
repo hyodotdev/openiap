@@ -5,6 +5,7 @@ import * as path from "path";
 import {
   alignGeneratedOutputTimestamps,
   ensureSymlink,
+  findInputFiles,
   writeGeneratedFileIfChanged,
 } from "../compile-context.js";
 import {
@@ -169,6 +170,35 @@ describe("generated context path contract", () => {
       expect(content).not.toContain("specs/openiap-kit");
       expect(content).toContain("specs/client");
       expect(content).toContain("specs/commerce-protocol");
+    }
+  });
+});
+
+describe("findInputFiles", () => {
+  test("finds nested files in order and fails when nothing matches", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "openiap-context-"));
+    temporaryDirectories.push(root);
+    fs.mkdirSync(path.join(root, "rules/nested"), { recursive: true });
+    for (const file of ["rules/b.md", "rules/a.md", "rules/nested/c.md"]) {
+      fs.writeFileSync(path.join(root, file), file);
+    }
+
+    expect(await findInputFiles("rules/**/*.md", root)).toEqual([
+      path.join(root, "rules/a.md"),
+      path.join(root, "rules/b.md"),
+      path.join(root, "rules/nested/c.md"),
+    ]);
+    await expect(findInputFiles("missing/**/*.md", root)).rejects.toThrow(
+      "matches missing/**/*.md",
+    );
+  });
+
+  test("finds the repository's own knowledge files", async () => {
+    for (const pattern of [
+      CONTEXT_SOURCES.internalKnowledgeGlob,
+      CONTEXT_SOURCES.externalKnowledgeGlob,
+    ]) {
+      expect((await findInputFiles(pattern)).length).toBeGreaterThan(0);
     }
   });
 });

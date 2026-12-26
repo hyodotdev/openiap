@@ -136,7 +136,7 @@ const LAST_COCOAPODS_APPLE_VERSION = "4.4.0";
  */
 const COMPONENTS = {
   ...Object.fromEntries(
-    ["client-protocol", "cli"].map((id) => {
+    ["client-protocol", "cli", "web"].map((id) => {
       const config = openiapNpmPackages[id];
       return [
         id,
@@ -511,6 +511,15 @@ const COMPONENTS = {
       ],
     },
   },
+  win: {
+    sbomName: "openiap-win",
+    type: "library",
+    purl: (version) => `pkg:cargo/openiap-win@${version}`,
+    distribution: (version) =>
+      `https://crates.io/crates/openiap-win/${version}`,
+    directory: "packages/win",
+    source: { kind: "cargo", manifest: "packages/win/Cargo.toml" },
+  },
   "react-native": {
     sbomName: "react-native-iap",
     type: "library",
@@ -771,7 +780,7 @@ export function sbomFileName(componentId, version) {
 // pass between merging it and publishing. Listing it here is the explicit,
 // reviewable way to say "not shipped yet"; the entry comes out when it ships
 // and the floor goes in.
-export const UNRELEASED_COMPONENTS = new Set(["cli"]);
+export const UNRELEASED_COMPONENTS = new Set(["cli", "web", "win"]);
 
 // The first stable release of each component that is required to carry an SBOM.
 // Entries are legacy exemptions only, derived from the published releases: they

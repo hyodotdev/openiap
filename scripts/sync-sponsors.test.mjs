@@ -766,6 +766,7 @@ test("funds published packages and specifications that opted in, nothing private
     "libraries/expo-iap/package.json",
     "libraries/react-native-iap/package.json",
     "packages/cli/package.json",
+    "packages/web/package.json",
     "specs/client/package.json",
   ]);
 });

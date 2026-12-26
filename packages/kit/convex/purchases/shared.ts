@@ -2,7 +2,8 @@ import { v, Infer } from "convex/values";
 import { internal } from "../_generated/api";
 import { ActionCtx } from "../_generated/server";
 import { Id } from "../_generated/dataModel";
-import { InvalidApiKeyError } from "./errors";
+import type { purchaseStoreValidator } from "../schema";
+import { InvalidApiKeyError, type DirectStore } from "./errors";
 import { receiptEnvironmentValidator } from "../utils/validation";
 import {
   harmonizedPurchaseStateValidator,
@@ -104,6 +105,13 @@ export const appStoreReceiptDataValidator = v.object({
 export type AppStoreReceiptData = Infer<typeof appStoreReceiptDataValidator>;
 
 export type ReceiptResponse = Infer<typeof receiptResponseValidator>;
+
+export type PurchaseStore = Infer<typeof purchaseStoreValidator>;
+
+/** Hosted checkout and the Microsoft Store save a normalized response with these fields. */
+export function isDirectStore(store: string): store is DirectStore {
+  return store === "stripe" || store === "paddle" || store === "microsoft";
+}
 
 // Apple reports four environments; a receipt row stores the pair. Anything that
 // is not Production is a non-production purchase, so it narrows to Sandbox
@@ -572,7 +580,7 @@ export function isValidState(state: HarmonizedPurchaseState): boolean {
  * without a Node-only import.
  */
 export function extractOrderIdFromRemoteResponse(
-  store: "apple" | "google" | "horizon" | "amazon",
+  store: PurchaseStore,
   remoteResponse?: string | null,
   expectedProductId?: string,
 ): string | null {
@@ -636,7 +644,7 @@ export function extractOrderIdFromRemoteResponse(
  * `savePurchaseInternal`, the read path and the backfill migration.
  */
 export function extractProductIdFromRemoteResponse(
-  store: "apple" | "google" | "horizon" | "amazon",
+  store: PurchaseStore,
   remoteResponse?: string | null,
   expectedProductId?: string,
 ): string | null {
@@ -701,7 +709,7 @@ export function extractProductIdFromRemoteResponse(
       }
 
       if (
-        store === "amazon" &&
+        (store === "amazon" || isDirectStore(store)) &&
         "productId" in parsed &&
         typeof (parsed as { productId?: unknown }).productId === "string"
       ) {
@@ -720,10 +728,13 @@ export function extractProductIdFromRemoteResponse(
  * response does not say. Shared by `savePurchaseInternal` and the read path.
  */
 export function extractEnvironmentFromRemoteResponse(
-  store: "apple" | "google" | "horizon" | "amazon",
+  store: PurchaseStore,
   remoteResponse?: string | null,
 ): ReceiptEnvironment | null {
-  if (!remoteResponse || (store !== "apple" && store !== "google")) {
+  if (
+    !remoteResponse ||
+    (store !== "apple" && store !== "google" && !isDirectStore(store))
+  ) {
     return null;
   }
 
@@ -731,6 +742,13 @@ export function extractEnvironmentFromRemoteResponse(
     const parsed: unknown = JSON.parse(remoteResponse);
     if (!isRecord(parsed)) {
       return null;
+    }
+
+    if (isDirectStore(store)) {
+      return parsed.environment === "Sandbox" ||
+        parsed.environment === "Production"
+        ? parsed.environment
+        : null;
     }
 
     if (store === "apple") {

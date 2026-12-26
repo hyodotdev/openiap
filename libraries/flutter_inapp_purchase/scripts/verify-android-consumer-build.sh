@@ -13,16 +13,18 @@ cleanup() {
 }
 trap cleanup EXIT
 
-package_copy="$tmp_root/flutter_inapp_purchase"
+# The repository's layout, so the package finds packages/google/gradle.
+package_copy="$tmp_root/libraries/flutter_inapp_purchase"
 local_google_copy="$tmp_root/packages/google/openiap"
 local_core_copy="$tmp_root/packages/google/core"
 consumer_app="$tmp_root/openiap_consumer_smoke"
 conformance_copy="$tmp_root/packages/conformance/src/spec"
 
-cp -R "$package_root" "$tmp_root/"
-mkdir -p "$(dirname "$local_google_copy")"
+mkdir -p "$(dirname "$package_copy")" "$tmp_root/packages/google/gradle"
+cp -R "$package_root" "$package_copy"
 cp -R "$repo_root/packages/google/openiap" "$local_google_copy"
 cp -R "$repo_root/packages/google/core" "$local_core_copy"
+cp "$repo_root/packages/google/gradle/robolectric-runtimes.gradle" "$tmp_root/packages/google/gradle/"
 mkdir -p "$conformance_copy"
 cp "$repo_root/packages/conformance/src/spec/suite-version.mjs" "$conformance_copy/"
 rm -rf \

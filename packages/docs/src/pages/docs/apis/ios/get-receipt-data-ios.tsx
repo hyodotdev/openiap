@@ -44,7 +44,7 @@ function GetReceiptDataIOS() {
           swift: (
             <CodeBlock language="swift">{`func getReceiptDataIOS() async throws -> String?`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`suspend fun getReceiptDataIOS(): String?`}</CodeBlock>
           ),
           typescript: (
@@ -77,7 +77,7 @@ function GetReceiptDataIOS() {
           swift: (
             <CodeBlock language="swift">{`let data = try await OpenIapModule.shared.getReceiptDataIOS()`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`// kmp-iap (iOS targets only — no-op on Android)
 val data = kmpIAP.getReceiptDataIOS()`}</CodeBlock>
           ),

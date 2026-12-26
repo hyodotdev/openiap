@@ -1382,9 +1382,8 @@ function checkStrictAppleFrameworkQuerySerialization() {
       "IapStore.Amazon => purchase.StoreId == StoreIds.Amazon",
       "IapStore.Unknown => ValidCommunityStoreId(purchase.StoreId)",
       'Regex.IsMatch(id, "^[a-z][a-z0-9_]*$")',
-      'id is not ("auto" or "none" or "unknown" or "google")',
-      "id != StoreIds.Apple && id != StoreIds.Play",
-      "id != StoreIds.Horizon && id != StoreIds.Amazon",
+      'ReservedStoreIds = { "auto", "none", "unknown", "apple", "play", "google", "horizon", "amazon", ',
+      "!ReservedStoreIds.Contains(id)",
       "_ => false",
     ],
     "MAUI platform-scoped authoritative purchase-list decoding",
@@ -1629,11 +1628,12 @@ function checkReactNativeActiveSubscriptionPayloadContracts() {
   const nitroSpec = read(nitroSpecPath);
   const indexSource = read(indexPath);
   const swiftBridge = read(swiftBridgePath);
+  // The Nitro bridge carries Apple and Android stores only; hosted checkout and Windows fields never cross it.
   const activeFields = parseTypeScriptInterfaceFieldNames(
     generatedTypes,
     "ActiveSubscription",
     generatedTypesPath,
-  );
+  ).filter((field) => !/(Web|Windows)$/.test(field));
   const renewalFields = parseTypeScriptInterfaceFieldNames(
     generatedTypes,
     "RenewalInfoIOS",

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 
+import { AlphaCallout } from "../components/AlphaCallout";
 import { Callout } from "../components/Callout";
 import { CodeBlock } from "../components/CodeBlock";
 import { DocsPage } from "../components/DocsPage";
@@ -137,14 +138,79 @@ export default function ApiReferencePage() {
         </p>
       </Callout>
 
+      <h3 className="mt-6 text-lg font-semibold">
+        Stripe, Paddle and Microsoft Store variants
+      </h3>
+      <AlphaCallout />
+      <p>
+        Setup, states and error codes per store:{" "}
+        <Link to="/docs/verification/stripe" className="text-primary underline">
+          Stripe
+        </Link>
+        ,{" "}
+        <Link to="/docs/verification/paddle" className="text-primary underline">
+          Paddle
+        </Link>
+        ,{" "}
+        <Link
+          to="/docs/verification/microsoft"
+          className="text-primary underline"
+        >
+          Microsoft Store
+        </Link>
+        .
+      </p>
+      <CodeBlock language="javascript">
+        {`{ "store": "stripe", "checkoutSessionId": "cs_test_..." }
+{ "store": "paddle", "transactionId": "txn_..." }
+{
+  "store": "microsoft",
+  "productId": "premium_monthly",   // your add-on's product id
+  "storeProductId": "9ABCDEFGHJKL", // the add-on's 12-character Store ID
+  "collectionsKey": "eyJ...",       // Store ID key from GetCustomerCollectionsIdAsync
+  "purchaseKey": "eyJ..."           // subscriptions: from GetCustomerPurchaseIdAsync
+}`}
+      </CodeBlock>
+      <p>
+        The app sends the product ids from its own catalog and leaves out a
+        field it does not have rather than sending <code>null</code>. An id only
+        points at the purchase: IAPKit reads it with the project&apos;s own
+        credentials for that store. Always send <code>expectedProductId</code>{" "}
+        for Stripe and Paddle: a purchase of another product, or one that names
+        none, is then <code>INAUTHENTIC</code>. The Microsoft Store compares{" "}
+        <code>productId</code> instead, except for a subscription (see the
+        success response).
+      </p>
+      <p>
+        Grant once per <code>transactionId</code>, and only to the account that
+        started the purchase (see{" "}
+        <Link
+          to="/docs/api#transaction-identifiers"
+          className="text-primary underline"
+        >
+          Transaction identifiers
+        </Link>
+        ). Verifying again answers the current state, so apply{" "}
+        <code>state</code> and <code>expiresAt</code> every time. These stores
+        send no notifications yet, so they get no subscription rows or commerce
+        events.
+      </p>
+      <p>
+        <code>/v1/purchase/verify</code> and{" "}
+        <code>/v1/microsoft/service-tickets</code> answer browsers (CORS, any
+        origin, no credentials), so a web or WebView app can call them with a
+        publishable key. A secret key sent with an <code>Origin</code> header is
+        refused with <code>403 SECRET_KEY_NOT_ALLOWED</code>, and the tickets
+        route takes a publishable key only.
+      </p>
+
       <Callout kind="note" title="Malformed inputs stop at the edge">
         <p>
           The JSON body is capped at 32 KB before parsing. Every string field is
           then validated server-side for non-empty + per-field length bounds.
           Oversized fields return <code>400 INVALID_INPUT</code>; oversized
           request bodies return <code>413 PAYLOAD_TOO_LARGE</code>. Neither path
-          calls Apple / Google / Horizon / Amazon, so malformed clients don't
-          burn your upstream quota.
+          calls a store, so malformed clients don't burn your upstream quota.
         </p>
       </Callout>
 
@@ -163,8 +229,11 @@ export default function ApiReferencePage() {
         Grant or fulfill only when <code>isValid === true</code>, the harmonized{" "}
         <code>state</code> permits that operation, and the store-verified{" "}
         <code>productId</code> is present and matches the product your app
-        expected. For Meta Horizon, <code>productId</code> is the SKU IAPKit
-        checked. Apple, Google and Amazon responses also carry{" "}
+        expected. A Microsoft Store subscription is the one exception: its
+        verdict carries no <code>productId</code> and is bound to the{" "}
+        <code>storeProductId</code> you sent, so grant the product that Store ID
+        belongs to. For Meta Horizon, <code>productId</code> is the SKU IAPKit
+        checked. Responses for every other store also carry{" "}
         <code>environment</code> as <code>Sandbox</code> or{" "}
         <code>Production</code> when it is known. A Meta Horizon response
         carries <code>environment: &quot;Sandbox&quot;</code> only when that
@@ -229,7 +298,9 @@ export default function ApiReferencePage() {
           require that ID to match the product your app expected.
         </p>
       </Callout>
-      <h3 className="mt-6 text-lg font-semibold">Transaction identifiers</h3>
+      <h3 id="transaction-identifiers" className="mt-6 text-lg font-semibold">
+        Transaction identifiers
+      </h3>
       <p>
         Send <code>includeTransactionDetails: true</code> to match a
         verification with the{" "}
@@ -246,27 +317,51 @@ export default function ApiReferencePage() {
         <li>
           <code>transactionId</code> — Apple <code>transactionId</code> or the
           Google Play order id. A Play purchase token is never returned here.
+          Stripe: the PaymentIntent, or the Checkout Session for a subscription
+          or a free order. Paddle: the transaction. Microsoft Store: the
+          collection item&apos;s transaction, or the recurrence for a
+          subscription.
         </li>
         <li>
-          <code>originalTransactionId</code> — Apple only: the first transaction
-          of the purchase or subscription chain.
+          <code>originalTransactionId</code> — Apple: the first transaction of
+          the purchase or subscription chain. Stripe and Paddle: the
+          subscription id, for a subscription only. Microsoft Store: the
+          collection item id of a durable, or the recurrence id of a
+          subscription; a consumable has none.
         </li>
         <li>
-          <code>expiresAt</code> — epoch milliseconds when the verified Apple or
-          Google subscription period ends. During an Apple grace period, events
-          report the later grace deadline instead.
+          <code>expiresAt</code> — epoch milliseconds when the verified
+          subscription period ends: Apple, Google, the Stripe or Paddle
+          subscription&apos;s current period, or the Microsoft Store
+          recurrence&apos;s expiration (or an add-on&apos;s real end date).
+          During an Apple grace period, events report the later grace deadline
+          instead.
         </li>
         <li>
-          <code>appAccountToken</code> — Apple only: the{" "}
-          <code>appAccountToken</code> the app set when it started the purchase,
-          read from the verified transaction.
+          <code>appAccountToken</code> — the account the app tied to the
+          purchase. Apple: the <code>appAccountToken</code> the app set when it
+          started the purchase, read from the verified transaction. Stripe: the
+          Checkout Session&apos;s <code>metadata.accountId</code>, else its{" "}
+          <code>client_reference_id</code>; set it when your server creates the
+          session, since a Payment Link takes <code>client_reference_id</code>{" "}
+          from its URL. Paddle: <code>custom_data.accountId</code> on the
+          transaction, else its subscription; the buyer can edit{" "}
+          <code>custom_data</code> in Paddle.js, so it can only rule a purchase
+          out, and your server needs its own record of which account started the
+          transaction. Microsoft Store: the <code>publisherUserId</code> the app
+          passed to <code>GetCustomerCollectionsIdAsync</code>, read from the
+          collections key the Store just accepted.
         </li>
         <li>
           <code>obfuscatedAccountId</code> — Google Play only: the{" "}
           <code>obfuscatedAccountId</code> the app set when it started the
           purchase, as Play returns it. Compare either one with the account your
           backend expects before granting, so a receipt naming another of your
-          users is refused.
+          users is refused. This matters most for Stripe and Microsoft: a
+          Checkout Session id appears in success URLs and history, and a Store
+          ID key works for whoever holds it for 30 days, so the verdict alone
+          does not say whose purchase it is. Grant once per{" "}
+          <code>transactionId</code>.
         </li>
         <li>
           <code>commerceEnvironment</code> — <code>production</code> or{" "}
@@ -288,10 +383,13 @@ export default function ApiReferencePage() {
           transient <code>UNKNOWN</code> or <code>PENDING</code>; a Google
           subscription on hold, paused, or in grace, which is{" "}
           <code>EXPIRED</code> once its period ends but returns on the same
-          token when the user fixes payment or resumes; and every Horizon
-          rejection: Meta checks current ownership, so the user can buy right
-          after. Apple can still reverse a refund: the same transaction then
-          verifies as valid, and a subscription also gets a commerce event.
+          token when the user fixes payment or resumes; a Stripe or Paddle
+          subscription that has not ended, a Paddle chargeback, which Paddle can
+          reverse, and a Microsoft Store add-on, which the user can buy again;
+          and every Horizon rejection: Meta checks current ownership, so the
+          user can buy right after. Apple can still reverse a refund: the same
+          transaction then verifies as valid, and a subscription also gets a
+          commerce event.
         </li>
       </ul>
       <CodeBlock title="Opt-in transaction identifiers" language="json">
@@ -564,7 +662,9 @@ export default function ApiReferencePage() {
               <td className="px-3 py-2 font-mono text-xs">READY_TO_CONSUME</td>
               <td className="px-3 py-2">
                 Apple, Amazon, or catalog-known Google consumable ready for
-                durable fulfillment.
+                durable fulfillment, or a developer-managed Microsoft Store
+                consumable until the app reports it fulfilled. Store-managed
+                Microsoft consumables are not verified.
               </td>
               <td className="px-3 py-2 text-center">true</td>
             </tr>
@@ -776,7 +876,8 @@ export default function ApiReferencePage() {
           <code>not_bindable</code> — known but not linkable: a one-time
           purchase verify did not call valid (refunded, pending, consumed), an
           Amazon subscription token, a user under erasure, or, for Amazon, a
-          user already holding 20 linked Amazon and Horizon purchases.
+          user already holding 20 linked Amazon, Horizon, Stripe and Paddle
+          purchases.
         </li>
       </ul>
       <p>
@@ -797,9 +898,10 @@ export default function ApiReferencePage() {
       <p>
         Your backend can register a Stripe checkout paid outside the stores.
         IAPKit verifies the payment from Stripe&apos;s signed webhook, grants
-        the entitlement, and reports it to Apple or Google. The routes work only
-        for a project whose deployment has enabled a reporting profile, and take
-        a secret key. The{" "}
+        the entitlement, and reports it to Apple or Google when the checkout
+        names a store. The routes work only for a project whose deployment has
+        enabled a Stripe integration, with a reporting profile for each store it
+        reports to, and take a secret key. The{" "}
         <a
           href="https://github.com/hyodotdev/openiap/blob/main/packages/kit/README.md#external-checkouts"
           className="text-primary underline"
@@ -811,16 +913,29 @@ export default function ApiReferencePage() {
       <CodeBlock language="text">{`POST /v1/external-purchase-tokens                {profileId, userId, token} → 201 {tokenId}
 POST /v1/external-checkouts                      Idempotency-Key header → 201 {checkoutId}
 POST /v1/external-checkouts/{checkoutId}/verify  → 202 {checkoutId}
-GET  /v1/external-checkouts/{checkoutId}         → {paymentStatus, reportingStatus, entitlement}
+GET  /v1/external-checkouts/{checkoutId}         → {paymentStatus, reportingStatus, entitlement, unverified?}
 POST /v1/webhooks/stripe/{integrationId}         Stripe's signed events; no API key`}</CodeBlock>
       <p>
         <code>entitlement</code> is <code>{"{ active, expiresAt? }"}</code>; use
         it to gate access while <code>reportingStatus</code> is still{" "}
         <code>queued</code> or <code>retrying</code>. A repeated{" "}
         <code>Idempotency-Key</code> or order with a different body returns{" "}
-        <code>409 IDEMPOTENCY_CONFLICT</code>, an unknown profile or checkout{" "}
-        <code>404 NOT_FOUND</code>, and an unavailable service{" "}
+        <code>409 IDEMPOTENCY_CONFLICT</code>, an unknown profile, integration,
+        or checkout <code>404 NOT_FOUND</code>, and an unavailable service{" "}
         <code>503 SERVICE_BUSY</code>.
+      </p>
+      <p>
+        Experimental: a web, Linux, or desktop app you distribute yourself has
+        no app store to report to. It leaves out <code>reporting</code> and
+        sends the Stripe <code>integrationId</code> instead. IAPKit verifies,
+        grants, and refunds the checkout the same way, sends no store report,
+        and returns <code>reportingStatus: &quot;not_required&quot;</code>. Such
+        a project needs no reporting profile or app ID. When IAPKit cannot
+        verify a later invoice, refund or dispute of such a checkout, the read
+        lists its Stripe ID in <code>unverified</code>, and{" "}
+        <code>paymentStatus</code> and <code>entitlement</code> may miss it; fix
+        the cause, such as a key permission, and call <code>verify</code> to
+        retry.
       </p>
 
       <h2 className="mt-10 text-2xl font-semibold">Response headers</h2>
@@ -1037,6 +1152,27 @@ POST /v1/webhooks/stripe/{integrationId}         Stripe's signed events; no API 
             className="text-primary underline"
           >
             Amazon
+          </Link>
+          , and in alpha{" "}
+          <Link
+            to="/docs/verification/stripe"
+            className="text-primary underline"
+          >
+            Stripe
+          </Link>
+          ,{" "}
+          <Link
+            to="/docs/verification/paddle"
+            className="text-primary underline"
+          >
+            Paddle
+          </Link>{" "}
+          and{" "}
+          <Link
+            to="/docs/verification/microsoft"
+            className="text-primary underline"
+          >
+            Microsoft Store
           </Link>{" "}
           — per-store error codes and edge cases.
         </li>

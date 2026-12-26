@@ -57,6 +57,7 @@ const {
 } = generatorTesting;
 const {
   extractGradle,
+  extractCargo,
   extractPub,
   isRuntimeGradleConfiguration,
   parseMavenCoordinate,
@@ -3279,6 +3280,7 @@ test("new scoped packages retain safe SBOM filenames and verifiable release iden
       "openiap-client-protocol",
     ],
     ["cli", "@hyodotdev/openiap", "openiap"],
+    ["web", "@hyodotdev/openiap-web", "openiap-web"],
   ]) {
     const { document, fileName } = await generateSbom(id, {
       root: repoRoot,
@@ -3300,6 +3302,47 @@ test("new scoped packages retain safe SBOM filenames and verifiable release iden
         releaseCommit: stubCommit,
       }),
     );
+  }
+});
+
+test("the web and Windows SBOMs list the dependencies their packages publish", async () => {
+  const listed = async (id) => {
+    const { document } = await generateSbom(id, {
+      root: repoRoot,
+      runGit: stubGit,
+    });
+    return document.components.map(({ name, version }) => [name, version]);
+  };
+  const protocol = JSON.parse(
+    readFileSync(resolve(repoRoot, "specs/client/package.json"), "utf8"),
+  );
+  assert.deepEqual(await listed("web"), [
+    [protocol.name, `^${protocol.version}`],
+  ]);
+  assert.deepEqual(await listed("win"), [
+    ["windows", "^0.62"],
+    ["windows-collections", "^0.3"],
+  ]);
+});
+
+test("the Cargo reader refuses a dependency it cannot version", () => {
+  const root = mkdtempSync(resolve(tmpdir(), "openiap-cargo-"));
+  try {
+    for (const entry of [
+      'local = { path = "../local" }',
+      "local.workspace = true",
+    ]) {
+      writeFileSync(
+        resolve(root, "Cargo.toml"),
+        `[dependencies]\n${entry}\n\n[dev-dependencies]\nskipped = "1"\n`,
+      );
+      assert.throws(
+        () => extractCargo(root, { manifest: "Cargo.toml" }),
+        /Unsupported Cargo dependency/,
+      );
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
 

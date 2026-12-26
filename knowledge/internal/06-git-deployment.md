@@ -251,6 +251,8 @@ Fix purchase validation error
 | `maui`              | `libraries/maui-iap`                 |
 | `kit`               | `packages/kit`                       |
 | `cli`               | `packages/cli`                       |
+| `web`               | `packages/web`                       |
+| `win`               | `packages/win`                       |
 | `commerce-protocol` | `specs/commerce-protocol`            |
 | `release`           | Version commits from release CI only |
 
@@ -343,9 +345,10 @@ release again.
 
 ### CI-Only Package Publishing
 
-External registry publication for npm, Flutter and NuGet packages is CI-only.
-Never run `npm publish`, `flutter pub publish`, `dotnet nuget push`, or an
-equivalent package-publishing command from a local terminal.
+External registry publication for npm, Flutter, NuGet and crates.io packages is
+CI-only. Never run `npm publish`, `flutter pub publish`, `dotnet nuget push`,
+`cargo publish`, or an equivalent package-publishing command from a local
+terminal.
 
 - Enter a stable or prerelease package release only through its guarded
   `workflow_dispatch` source workflow on the allowed release branch.
@@ -520,6 +523,21 @@ workflow predates the tag-ref publisher cannot be repaired safely through
 
 - Maven Central: `implementation("io.github.hyochan.openiap:openiap-google:<google-version>")`
 
+### Deploying openiap-web And openiap-win
+
+- `@hyodotdev/openiap-web` ships through "A1. Release: Protocols and CLI" with
+  `package=web`. The workflow refuses it while the Client Protocol has
+  unreleased source, and turns the manifest's `workspace:^` dependency into the
+  released range in its own checkout, since npm publishes that text verbatim.
+- `openiap-win` ships through "A6. Release: openiap-win", which publishes the
+  tagged crate to crates.io with a short-lived trusted-publishing token and
+  checks that the published crate was packaged from the tag's commit.
+- Each registry accepts a trusted publisher only for a name that exists, so both
+  workflows stop before the tag while the name is missing. A6 also logs in to
+  crates.io first. npm has no such login, so check its trusted publisher by hand.
+- Both sit at `0.0.0` in the tree until their first release, which uses
+  `version=patch` and gives `0.0.1`; the guard refuses `current` before that.
+
 ### Library Releases Wait For Their Natives
 
 The google release pushes its version and tag before it publishes, the apple
@@ -542,6 +560,12 @@ the registries to serve the natives that tree pins
 - Godot and KMP: Maven Central only, since their iOS builds take OpenIAP from
   source or the SwiftPM tag.
 - MAUI: no wait, since its NuGet package bundles natives built from source.
+
+A runner that Maven Central rate-limits (HTTP 429) accepts the copy on Google's
+Central mirror as proof of publication. The mirror can lag a new release by a
+day or more, so without a copy there the wait backs off and fails after ten
+limited minutes with `Rate limited, so publication is unconfirmed`: rerun the
+job to get another runner. A 404 from Central always keeps waiting.
 
 ### Godot Asset Library
 
@@ -647,6 +671,8 @@ Each package uses a different tag format for GitHub Releases:
 | KMP          | `kmp-iap-{version}`          | `kmp-iap-2.2.0`           |
 | Godot        | `godot-iap-{version}`        | `godot-iap-2.2.0`         |
 | MAUI         | `maui-iap-{version}`         | `maui-iap-1.2.1`          |
+| Web          | `openiap-web-{version}`      | `openiap-web-0.0.1`       |
+| Windows      | `openiap-win-{version}`      | `openiap-win-0.0.1`       |
 
 > **Apple is the exception** — it tags with the bare semver version because
 > Swift Package Manager resolves versions directly from the Git tag.
@@ -678,19 +704,21 @@ adjacent release notes or assume every package moved in lockstep.
 
 Use these checks before writing a release list:
 
-| Package           | Metadata / Tag Check                                                                                              |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Client Protocol   | `jq -r '.version' specs/client/package.json`; tag `openiap-client-protocol-{version}`                             |
-| Commerce Protocol | `jq -r '.version' specs/commerce-protocol/package.json`; tag `hyodotdev-openiap-commerce-protocol-{version}`      |
-| CLI               | `jq -r '.version' packages/cli/package.json`; tag `openiap-{version}`                                             |
-| Apple             | `jq -r '.apple' openiap-versions.json`; tag `{version}`                                                           |
-| Google            | `jq -r '.google' openiap-versions.json`; tag `google-{version}`                                                   |
-| React Native      | `jq -r '.version' libraries/react-native-iap/package.json`; tag `react-native-iap-{version}`                      |
-| Expo              | `jq -r '.version' libraries/expo-iap/package.json`; tag `expo-iap-{version}`                                      |
-| Flutter           | `awk '/^version:/{print $2}' libraries/flutter_inapp_purchase/pubspec.yaml`; tag `flutter-iap-{version}`          |
-| Godot             | `sed -n 's/^version="\\(.*\\)"/\\1/p' libraries/godot-iap/addons/godot-iap/plugin.cfg`; tag `godot-iap-{version}` |
-| KMP               | `sed -n 's/^libraryVersion=//p' libraries/kmp-iap/gradle.properties`; tag `kmp-iap-{version}`                     |
-| MAUI              | read `<PackageVersion>` from `libraries/maui-iap/src/OpenIap.Maui/OpenIap.Maui.csproj`; tag `maui-iap-{version}`  |
+| Package           | Metadata / Tag Check                                                                                             |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Client Protocol   | `jq -r '.version' specs/client/package.json`; tag `openiap-client-protocol-{version}`                            |
+| Commerce Protocol | `jq -r '.version' specs/commerce-protocol/package.json`; tag `hyodotdev-openiap-commerce-protocol-{version}`     |
+| CLI               | `jq -r '.version' packages/cli/package.json`; tag `openiap-{version}`                                            |
+| Web               | `jq -r '.version' packages/web/package.json`; tag `openiap-web-{version}`                                        |
+| Windows           | `sed -n 's/^version = "\(.*\)"/\1/p' packages/win/Cargo.toml`; tag `openiap-win-{version}`                       |
+| Apple             | `jq -r '.apple' openiap-versions.json`; tag `{version}`                                                          |
+| Google            | `jq -r '.google' openiap-versions.json`; tag `google-{version}`                                                  |
+| React Native      | `jq -r '.version' libraries/react-native-iap/package.json`; tag `react-native-iap-{version}`                     |
+| Expo              | `jq -r '.version' libraries/expo-iap/package.json`; tag `expo-iap-{version}`                                     |
+| Flutter           | `awk '/^version:/{print $2}' libraries/flutter_inapp_purchase/pubspec.yaml`; tag `flutter-iap-{version}`         |
+| Godot             | `sed -n 's/^version="\(.*\)"/\1/p' libraries/godot-iap/addons/godot-iap/plugin.cfg`; tag `godot-iap-{version}`   |
+| KMP               | `sed -n 's/^libraryVersion=//p' libraries/kmp-iap/gradle.properties`; tag `kmp-iap-{version}`                    |
+| MAUI              | read `<PackageVersion>` from `libraries/maui-iap/src/OpenIap.Maui/OpenIap.Maui.csproj`; tag `maui-iap-{version}` |
 
 A PR writes its card ahead of the release with the expected tag links, per
 "Docs Ship With The Change" in `05-docs-patterns.md`. After the release

@@ -45,7 +45,7 @@ function GetPromotedProductIOS() {
           swift: (
             <CodeBlock language="swift">{`func getPromotedProductIOS() async throws -> ProductIOS?`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`suspend fun getPromotedProductIOS(): ProductIOS?`}</CodeBlock>
           ),
           typescript: (
@@ -80,7 +80,7 @@ function GetPromotedProductIOS() {
           swift: (
             <CodeBlock language="swift">{`let product = try await OpenIapModule.shared.getPromotedProductIOS()`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`// kmp-iap (iOS targets only — no-op on Android)
 val product = kmpIAP.getPromotedProductIOS()`}</CodeBlock>
           ),

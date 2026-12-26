@@ -122,17 +122,35 @@ const CORE_NODES: DiagramNode[] = [
   },
 ];
 
+/** Packages an app uses directly: no framework library bundles them yet. */
+const EXPERIMENTAL_NODES: DiagramNode[] = [
+  {
+    id: 'openiap-web',
+    name: 'openiap-web',
+    note: 'TypeScript · Stripe, Paddle · web and Linux',
+    icon: '/logos/openiap-web.webp',
+    href: '/docs/setup/platform/web',
+  },
+  {
+    id: 'openiap-win',
+    name: 'openiap-win',
+    note: 'Rust · Microsoft Store · Windows',
+    icon: '/logos/openiap-win.webp',
+    href: '/docs/setup/platform/windows',
+  },
+];
+
 const PROTOCOL_NODE: DiagramNode = {
   id: 'commerce-protocol',
   name: 'Commerce Protocol',
   note: 'Lifecycle · entitlements · events · signed delivery',
-  icon: '/logos/openiap.webp',
-  href: '/commerce-protocol',
+  icon: '/logos/openiap-gql.webp',
+  href: '/protocols/commerce',
 };
 
 /**
  * Implementations of the server contract, grouped under the `role` string each
- * one declares. A new role renders its own group in declaration order, so an
+ * one declares. A new role renders its own band in declaration order, so an
  * implementation that relates to the protocol differently does not have to be
  * filed under a claim that does not fit it.
  */
@@ -253,7 +271,7 @@ function Rail({
   variant,
   label,
 }: {
-  variant: 'a' | 'b' | 'bypass';
+  variant: 'a' | 'b' | 'bypass' | 'server';
   label?: string;
 }) {
   return (
@@ -390,26 +408,51 @@ function EcosystemDiagram() {
           </div>
         </section>
 
+        {/* After Libraries, so the stacked "bundled" arrow still leaves from the bundled pair. */}
         <section
-          className="eco-band eco-band--protocol"
-          aria-labelledby="eco-protocol"
+          className="eco-band eco-band--direct"
+          aria-labelledby="eco-direct"
         >
-          <h3 className="eco-band-title" id="eco-protocol">
-            Independent server contract
+          <h3 className="eco-band-title" id="eco-direct">
+            <span>
+              <span className="eco-band-title-stacked">Core · </span>
+              Experimental
+              <span className="eco-band-title-wide"> · used directly</span>
+            </span>
           </h3>
-          <div className="eco-protocol-body">
-            <NodeCard node={PROTOCOL_NODE} className="eco-node--protocol" />
+          <div className="eco-band-body eco-band-body--pair">
+            {EXPERIMENTAL_NODES.map((node) => (
+              <NodeCard key={node.id} node={node} />
+            ))}
+          </div>
+        </section>
+
+        {/* Same shape as the client half: a contract, an arrow, and what implements it. */}
+        <section className="eco-server" aria-labelledby="eco-server">
+          <h3 className="eco-server-title" id="eco-server">
+            Server side · independent of the client SDKs
+          </h3>
+          <NodeCard node={PROTOCOL_NODE} />
+          <Rail variant="server" label="implemented by" />
+          <div className="eco-server-roles">
             {groupByRole(PROTOCOL_IMPLEMENTATIONS).map(([role, entries]) => (
-              <div className="eco-protocol-role" key={role}>
-                <span className="eco-protocol-role-label">{role}</span>
-                <div className="eco-protocol-role-body">
+              <div
+                className="eco-band"
+                role="group"
+                aria-label={role}
+                key={role}
+              >
+                <span className="eco-band-title">{role}</span>
+                <div className="eco-band-body">
                   {entries.map((entry) => (
-                    <NodeCard
-                      key={entry.id}
-                      node={entry}
-                      className="eco-node--implementation"
-                    />
+                    <NodeCard key={entry.id} node={entry} />
                   ))}
+                  <Link
+                    className="eco-more"
+                    to="/protocols/commerce/implementation"
+                  >
+                    or implement it in your own backend
+                  </Link>
                 </div>
               </div>
             ))}
@@ -420,11 +463,16 @@ function EcosystemDiagram() {
       <figcaption className="eco-caption">
         <strong>@hyodotdev/openiap-client-protocol</strong> generates the type
         system for the core native packages <em>and</em> for every framework
-        library, and the core packages are bundled into each library. The{' '}
-        <strong>Commerce Protocol</strong> defines the portable server-side
-        lifecycle, entitlement, event, and webhook contract independently of any
-        implementation, and the providers listed under it implement that
-        contract. Select any node to open its documentation or project.
+        library, and <strong>openiap-google</strong> and{' '}
+        <strong>openiap-apple</strong> are bundled into each library. The
+        experimental <strong>openiap-web</strong> and{' '}
+        <strong>openiap-win</strong> are core packages too, but no library
+        bundles them yet: a website, a Linux app, or a Windows app uses them
+        directly. The <strong>Commerce Protocol</strong> defines the portable
+        server-side lifecycle, entitlement, event, and webhook contract
+        independently of any implementation, and the providers its arrow points
+        to implement that contract. Select any node to open its documentation or
+        project.
       </figcaption>
     </figure>
   );

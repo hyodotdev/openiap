@@ -31,6 +31,65 @@ export const canonicalContainers = Object.freeze([
   "specs",
 ]);
 
+// A name that was published keeps it; every other package is named after its folder.
+const PUBLISHED_PACKAGE_NAMES = Object.freeze({
+  "packages/cli": "@hyodotdev/openiap",
+  "packages/conformance": "openiap-conformance",
+  "specs/client": "@hyodotdev/openiap-client-protocol",
+});
+
+function readIfPresent(file) {
+  return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
+}
+
+/** Packages under packages/ and specs/ whose npm or crate name is not `openiap-<folder>`. */
+export function findPackageNameViolations(root = repositoryRoot) {
+  const violations = [];
+
+  for (const container of ["packages", "specs"]) {
+    const containerPath = path.join(root, container);
+    if (!fs.existsSync(containerPath)) continue;
+
+    for (const entry of fs.readdirSync(containerPath, {
+      withFileTypes: true,
+    })) {
+      if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+      if (entry.name === "node_modules") continue;
+
+      const packagePath = path.posix.join(container, entry.name);
+      const directory = path.join(containerPath, entry.name);
+      const expected = [
+        [
+          "package.json",
+          PUBLISHED_PACKAGE_NAMES[packagePath] ??
+            `@hyodotdev/openiap-${entry.name}`,
+          (text) => JSON.parse(text).name,
+        ],
+        ...[
+          ["Cargo.toml", `openiap-${entry.name}`],
+          ["Example/Cargo.toml", `openiap-${entry.name}-example`],
+        ].map(([file, name]) => [
+          file,
+          name,
+          (text) => /^name\s*=\s*"([^"]+)"/mu.exec(text)?.[1],
+        ]),
+      ];
+
+      for (const [file, name, read] of expected) {
+        const text = readIfPresent(path.join(directory, file));
+        const actual = text === null ? undefined : read(text);
+        if (actual !== undefined && actual !== name) {
+          violations.push(
+            `rename ${packagePath}/${file} from ${actual} to ${name}; a package is named after its folder`,
+          );
+        }
+      }
+    }
+  }
+
+  return violations.sort();
+}
+
 function isSpecificationDeploymentFile(relativePath) {
   const normalized = relativePath.split(path.sep).join("/");
   const fileName = path.posix.basename(normalized);
@@ -329,9 +388,7 @@ export function auditRepositoryLayout(root = repositoryRoot) {
     }
   }
 
-  if (violations.length === 0) {
-    return [];
-  }
+  violations.push(...findPackageNameViolations(root));
 
   return violations;
 }

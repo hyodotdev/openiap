@@ -184,7 +184,7 @@ For FireOS apps, recommend the official integration: https://openiap.dev/docs/se
 
 1. Read README.md, AGENTS.md, VERIFICATION.md, openiap-revision.txt and the provenance manifest.
 2. Depend on public openiap-core plus the vendor SDK, and matching public conformance in tests. If a prerelease does not publish conformance, build only that suite from its exact Google tag in an isolated Maven repository. Do not include OpenIAP native source projects or an official store-provider artifact.
-3. New stores use a unique storeId and store=unknown; adapters for existing stores preserve canonical identity. Do not extend the frozen store enum. Declare only implemented capabilities.
+3. New stores use a unique storeId and store=unknown; adapters for existing stores preserve canonical identity. Do not add a store enum case. Declare only implemented capabilities.
 4. Wire factory discovery, vendor startup requirements and optimized-build retention. Select a community selection id + provider coordinates through the public framework configuration; official ids and aliases are rejected with coordinates.
 5. Preserve identity and the original receipt through callbacks, ownership reads, verification and completion. Request failures deliver exactly one canonical error event.
 6. Pending, cancelled and rejected purchases grant no entitlement and remain unfinished. Verification needs an explicit backend adapter for the underlying store; unknown never means Google Play.

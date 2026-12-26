@@ -202,7 +202,9 @@ jobs:
 
       - name: Run Android unit tests
         working-directory: libraries/react-native-iap/example/android
-        run: ./gradlew :react-native-iap:testDebugUnitTest --stacktrace
+        run: >-
+          "$GITHUB_WORKSPACE/scripts/ci/retry-gradle.sh" ./gradlew
+          :react-native-iap:testDebugUnitTest --stacktrace
 
   openiap-google-published:
     name: openiap-google on Maven Central

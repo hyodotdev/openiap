@@ -186,6 +186,11 @@ function DocsNavRow({
           }`}
         />
         <span>{entry.title}</span>
+        {entry.badge && (
+          <span className="ml-2 rounded-full border border-warning/30 bg-warning/5 px-1.5 text-[10px] font-medium leading-4 text-warning">
+            {entry.badge}
+          </span>
+        )}
       </Link>
       {entry.children && (
         <div className="mt-1 mb-2 space-y-0.5">

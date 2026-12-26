@@ -50,7 +50,7 @@ function ShowManageSubscriptionsIOS() {
           swift: (
             <CodeBlock language="swift">{`func showManageSubscriptionsIOS() async throws -> [PurchaseIOS]`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`suspend fun showManageSubscriptionsIOS(): List<PurchaseIOS>`}</CodeBlock>
           ),
           typescript: (
@@ -86,7 +86,7 @@ function ShowManageSubscriptionsIOS() {
           swift: (
             <CodeBlock language="swift">{`let changed = try await OpenIapModule.shared.showManageSubscriptionsIOS()`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`// kmp-iap (iOS targets only — no-op on Android)
 val changed = kmpIAP.showManageSubscriptionsIOS()`}</CodeBlock>
           ),

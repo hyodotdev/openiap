@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-checkout-return-url"
+description = "Enables the checkout_return_url command without any pre-configured scope."
+commands.allow = ["checkout_return_url"]
+
+[[permission]]
+identifier = "deny-checkout-return-url"
+description = "Denies the checkout_return_url command without any pre-configured scope."
+commands.deny = ["checkout_return_url"]

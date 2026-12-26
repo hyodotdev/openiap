@@ -82,6 +82,30 @@ void main() {
       );
     });
 
+    test('web and Windows read string codes, never numeric iOS codes', () {
+      const platforms = [types.IapPlatform.Web, types.IapPlatform.Windows];
+      for (final platform in platforms) {
+        expect(
+          errors.ErrorCodeUtils.fromPlatformCode(11, platform),
+          types.ErrorCode.Unknown,
+        );
+        expect(
+          errors.ErrorCodeUtils.fromPlatformCode('user-cancelled', platform),
+          types.ErrorCode.UserCancelled,
+        );
+        final error = errors.PurchaseError.fromPlatformError(
+          {'code': 11, 'message': 'x', 'platform': platform.value},
+          platform,
+        );
+        expect(error.code, types.ErrorCode.Unknown);
+        final withoutPlatform = errors.PurchaseError.fromPlatformError(
+          {'code': 11, 'message': 'x'},
+          platform,
+        );
+        expect(withoutPlatform.code, types.ErrorCode.Unknown);
+      }
+    });
+
     test('toPlatformCode provides platform specific mapping', () {
       final iosValue = errors.ErrorCodeUtils.toPlatformCode(
         types.ErrorCode.NetworkError,
@@ -94,6 +118,30 @@ void main() {
         types.IapPlatform.Android,
       );
       expect(androidValue, 'E_NETWORK_ERROR');
+    });
+
+    test('toPlatformCode gives web and Windows the protocol code', () {
+      for (final platform in [
+        types.IapPlatform.Web,
+        types.IapPlatform.Windows,
+      ]) {
+        expect(
+          errors.ErrorCodeUtils.toPlatformCode(
+            types.ErrorCode.UserCancelled,
+            platform,
+          ),
+          'user-cancelled',
+        );
+        for (final code in types.ErrorCode.values) {
+          expect(
+            errors.ErrorCodeUtils.fromPlatformCode(
+              errors.ErrorCodeUtils.toPlatformCode(code, platform),
+              platform,
+            ),
+            code,
+          );
+        }
+      }
     });
 
     test('maps a refused double tap on Android both ways', () {

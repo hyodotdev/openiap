@@ -261,10 +261,10 @@ the same command. Pin the CLI version in CI to keep the rule set consistent.
 
 | Need                                                            | Use                                                                                                            |
 | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Decide where an app, paywall, backend, or data service connects | `init --role …`, or the [role guide](https://openiap.dev/commerce-protocol/ecosystem) directly                 |
+| Decide where an app, paywall, backend, or data service connects | `init --role …`, or the [role guide](https://openiap.dev/protocols/commerce/ecosystem) directly                 |
 | Catch supported local configuration mistakes                    | `doctor --json` in the target app directory                                                                    |
 | See verification, ownership, access, and delivery execute       | The [runnable Commerce Protocol example](https://github.com/hyodotdev/openiap-commerce-protocol-example)       |
-| Verify a provider's protocol behavior                           | The [conformance tools](https://openiap.dev/commerce-protocol/conformance) and tests for its declared profiles |
+| Verify a provider's protocol behavior                           | The [conformance tools](https://openiap.dev/protocols/commerce/conformance) and tests for its declared profiles |
 
 The CLI is not needed to run the example or use OpenIAP SDKs. The example is
 fixture-backed teaching code; neither its tests nor a clean `doctor` report

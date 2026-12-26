@@ -1,5 +1,5 @@
 {
-  "name": "@hyodotdev/openiap-android",
+  "name": "@hyodotdev/openiap-google",
   "version": "4.5.1",
   "private": true,
   "description": "OpenIAP Android/Kotlin implementation",

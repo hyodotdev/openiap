@@ -10,14 +10,14 @@ function Ecosystem() {
     <div className="doc-page">
       <SEO
         title="Ecosystem"
-        description="OpenIAP ecosystem overview. Native modules power every framework SDK, while the Commerce Protocol defines a portable server-side lifecycle and webhook contract."
+        description="OpenIAP ecosystem overview. Native modules power every framework SDK, experimental packages add the web, Windows, and Linux, and the Commerce Protocol defines a portable server-side lifecycle and webhook contract."
         path="/docs/ecosystem"
-        keywords="OpenIAP ecosystem, OpenIAP Commerce Protocol, openiap-apple, openiap-google, IAP architecture, cross-platform IAP"
+        keywords="OpenIAP ecosystem, OpenIAP Commerce Protocol, openiap-apple, openiap-google, openiap-web, openiap-win, IAP architecture, cross-platform IAP"
       />
       <h1>Ecosystem</h1>
       <p>
         OpenIAP defines the shared client purchase contract and ships native and
-        framework SDKs. The <a href="/commerce-protocol">Commerce Protocol</a>{' '}
+        framework SDKs. The <a href="/protocols/commerce">Commerce Protocol</a>{' '}
         standardizes the server-side commerce boundary independently of any
         provider or hosted service. If you are interested in joining the
         ecosystem, please contact <a href="mailto:hyo@hyo.dev">hyo@hyo.dev</a>.
@@ -83,6 +83,44 @@ function Ecosystem() {
       </section>
 
       <section>
+        <h2>Web, Windows, and Linux (experimental)</h2>
+        <p>
+          Two packages take the same purchase contract beyond the mobile stores.
+          No framework library bundles them yet, so an app uses them directly,
+          and their types and behavior may still change.
+        </p>
+        <ul style={{ listStyle: 'none', padding: 0 }}>
+          <li style={{ marginBottom: '1rem' }}>
+            <a
+              href="https://github.com/hyodotdev/openiap/tree/main/packages/web"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <strong>@hyodotdev/openiap-web</strong>
+            </a>
+            : hosted checkout with Stripe or Paddle. A checkout server you run
+            creates the payment page and keeps the purchase records, and a
+            TypeScript client fetches products, starts a purchase, and finishes
+            it. A website uses it in the browser; a Linux app, or a Windows app
+            you distribute yourself, opens the same checkout in the default
+            browser. <a href="/docs/setup/platform/web">Web and Linux Setup</a>
+          </li>
+          <li style={{ marginBottom: '1rem' }}>
+            <a
+              href="https://github.com/hyodotdev/openiap/tree/main/packages/win"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <strong>openiap-win</strong>
+            </a>
+            : Rust crate for Microsoft Store add-ons in a Windows app installed
+            from the Store: products, purchases, consumables, subscriptions, and
+            ownership. <a href="/docs/setup/platform/windows">Windows Setup</a>
+          </li>
+        </ul>
+      </section>
+
+      <section>
         <h2>Third Parties</h2>
         <p>
           The following libraries are included in the OpenIAP monorepo under{' '}
@@ -99,7 +137,8 @@ function Ecosystem() {
             </a>
             : Expo module for in-app purchases. Requires expo-modules-core to be
             installed in React Native CLI projects. Offers better integration
-            with Expo ecosystem. <a href="/docs/setup/expo">Setup Guide</a>
+            with Expo ecosystem.{' '}
+            <a href="/docs/setup/framework/expo">Setup Guide</a>
           </li>
           <li style={{ marginBottom: '1rem' }}>
             <a
@@ -111,7 +150,8 @@ function Ecosystem() {
             </a>
             : React Native library for in-app purchases. Can be installed
             directly without Expo modules. Also provides an Expo plugin for Expo
-            projects. <a href="/docs/setup/react-native">Setup Guide</a>
+            projects.{' '}
+            <a href="/docs/setup/framework/react-native">Setup Guide</a>
           </li>
           <li style={{ marginBottom: '1rem' }}>
             <a
@@ -122,7 +162,7 @@ function Ecosystem() {
               <strong>flutter_inapp_purchase</strong>
             </a>
             : Flutter plugin for in-app purchases.{' '}
-            <a href="/docs/setup/flutter">Setup Guide</a>
+            <a href="/docs/setup/framework/flutter">Setup Guide</a>
           </li>
           <li style={{ marginBottom: '1rem' }}>
             <a
@@ -133,7 +173,7 @@ function Ecosystem() {
               <strong>kmp-iap</strong>
             </a>
             : Kotlin Multiplatform library for in-app purchases.{' '}
-            <a href="/docs/setup/kmp">Setup Guide</a>
+            <a href="/docs/setup/framework/kmp">Setup Guide</a>
           </li>
           <li style={{ marginBottom: '1rem' }}>
             <a
@@ -144,7 +184,7 @@ function Ecosystem() {
               <strong>maui-iap</strong>
             </a>
             : .NET MAUI / C# library for in-app purchases.{' '}
-            <a href="/docs/setup/maui">Setup Guide</a>
+            <a href="/docs/setup/framework/maui">Setup Guide</a>
           </li>
           <li style={{ marginBottom: '1rem' }}>
             <a
@@ -155,22 +195,34 @@ function Ecosystem() {
               <strong>godot-iap</strong>
             </a>
             : Godot plugin for in-app purchases using GDScript.{' '}
-            <a href="/docs/setup/godot">Setup Guide</a>
+            <a href="/docs/setup/framework/godot">Setup Guide</a>
           </li>
         </ul>
       </section>
 
       <section>
-        <h2>Server-side contract</h2>
+        <h2>Commerce Protocol and Providers</h2>
         <p>
           The{' '}
-          <a href="/commerce-protocol">
+          <a href="/protocols/commerce">
             <strong>OpenIAP Commerce Protocol</strong>
           </a>{' '}
           defines normalized transactions, subscription lifecycle, entitlement
-          decisions, commerce events, and signed webhook delivery. A provider or
-          self-hosted backend can conform without depending on a central OpenIAP
-          service.
+          decisions, commerce events, and signed webhook delivery. A provider is
+          a service that implements it:{' '}
+          <a href="https://kit.openiap.dev">
+            <strong>IAPKit</strong>
+          </a>{' '}
+          is the hosted one, and a self-hosted backend can conform the same way
+          without depending on a central OpenIAP service.
+        </p>
+        <p>
+          Its verification also takes purchases from the three experimental
+          stores, Stripe, Paddle, and the Microsoft Store.{' '}
+          <a href="/protocols/commerce/getting-started#alpha-stores">
+            Call a provider
+          </a>{' '}
+          shows each request.
         </p>
       </section>
 

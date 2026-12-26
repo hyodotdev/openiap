@@ -330,6 +330,26 @@ the failure to `false`. Godot's compatibility boolean helper is the only
 documented false fallback. Active docs must preserve this distinction so
 callers keep the required rejection handling.
 
+### R16 — Code tabs are grouped by language, then platform
+
+`LanguageTabs` shows one tab per language and, under it, the platforms that
+language runs on: TypeScript holds Expo / React Native and Web / Linux, Kotlin
+holds Android and KMP, C# is MAUI, and Rust is Windows. The groups live only in
+`CODE_LANGUAGE_GROUPS` (`packages/docs/src/lib/signals.ts`). Add a new platform
+under its language there; never add a second tab for a language or write the
+platform into a tab label.
+
+- Every example belongs to the key of the platform it runs on. kmp-iap code goes
+  under `kmp`, never `kotlin`, also on iOS-only pages.
+- Web / Linux (`web`) and Windows (`rust`) examples live in
+  `packages/docs/src/lib/webWindowsExamples.ts`, so pages share them.
+- Web examples import the calls they use from `./iap`, the file shown on
+  `initConnection`, instead of calling methods on a `client` object.
+- Name a tab in prose as `Language → Platform`, such as `Kotlin → KMP`.
+
+`bun run audit:docs` fails kmp-iap code and iOS-suffixed signatures under a
+`kotlin` key.
+
 ## Pre-commit checklist
 
 Run before every `git push` on docs / SDK changes:

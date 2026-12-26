@@ -16,6 +16,10 @@ import io.github.hyochan.kmpiap.openiap.ProductRequest
 import io.github.hyochan.kmpiap.openiap.ProductSubscription
 import io.github.hyochan.kmpiap.openiap.ProductSubscriptionAndroid
 import io.github.hyochan.kmpiap.openiap.ProductSubscriptionIOS
+import io.github.hyochan.kmpiap.openiap.ProductSubscriptionWeb
+import io.github.hyochan.kmpiap.openiap.ProductSubscriptionWindows
+import io.github.hyochan.kmpiap.openiap.ProductWeb
+import io.github.hyochan.kmpiap.openiap.ProductWindows
 import io.github.hyochan.kmpiap.openiap.Purchase
 import io.github.hyochan.kmpiap.openiap.PurchaseError
 import io.github.hyochan.kmpiap.openiap.PurchaseInput
@@ -132,5 +136,34 @@ internal fun ProductSubscription.toProductForDsl(): Product = when (this) {
         title = title,
         type = type,
         typeIOS = typeIOS
+    )
+    is ProductSubscriptionWeb -> ProductWeb(
+        currency = currency,
+        debugDescription = debugDescription,
+        description = description,
+        displayName = displayName,
+        displayPrice = displayPrice,
+        id = id,
+        isConsumableWeb = false,
+        platform = platform,
+        price = price,
+        subscriptionOffers = subscriptionOffers,
+        title = title,
+        type = type
+    )
+    is ProductSubscriptionWindows -> ProductWindows(
+        currency = currency,
+        debugDescription = debugDescription,
+        description = description,
+        displayName = displayName,
+        displayPrice = displayPrice,
+        id = id,
+        isConsumableWindows = false,
+        platform = platform,
+        price = price,
+        storeProductIdWindows = storeProductIdWindows,
+        subscriptionOffers = subscriptionOffers,
+        title = title,
+        type = type
     )
 }

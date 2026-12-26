@@ -39,7 +39,7 @@ function SyncIOS() {
           swift: (
             <CodeBlock language="swift">{`func syncIOS() async throws -> Bool`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`suspend fun syncIOS(): Boolean`}</CodeBlock>
           ),
           typescript: (
@@ -73,7 +73,7 @@ function SyncIOS() {
           swift: (
             <CodeBlock language="swift">{`try await OpenIapModule.shared.syncIOS()`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`// kmp-iap (iOS targets only — no-op on Android)
 kmpIAP.syncIOS()`}</CodeBlock>
           ),

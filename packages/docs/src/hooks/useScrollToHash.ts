@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 
 // Commerce links that swap a step in place pass this state to keep the scroll.
@@ -13,9 +13,14 @@ export function keepsScroll(state: unknown): boolean {
 
 export function useScrollToHash(offset = 80) {
   const location = useLocation();
+  const grownPage = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (keepsScroll(location.state)) return;
+
+    // The height a hash target needed must not outlive its hash.
+    if (grownPage.current) grownPage.current.style.minHeight = '';
+    grownPage.current = null;
 
     // Always scroll to top first when route changes
     if (!location.hash) {
@@ -36,10 +41,18 @@ export function useScrollToHash(offset = 80) {
           const visibleOffset = menuBounds?.height
             ? Math.max(offset, menuBounds.bottom + 16)
             : offset;
+          const page = element.closest<HTMLElement>('.doc-page');
           const y =
             element.getBoundingClientRect().top +
             window.pageYOffset -
             visibleOffset;
+          // A target near the end of a short page cannot reach the top, so the page grows by what is missing.
+          const missing =
+            y - (document.documentElement.scrollHeight - window.innerHeight);
+          if (page && missing > 0) {
+            page.style.minHeight = `${page.offsetHeight + missing}px`;
+            grownPage.current = page;
+          }
           window.scrollTo({ top: y, behavior: 'instant' });
         }
       }, 100);

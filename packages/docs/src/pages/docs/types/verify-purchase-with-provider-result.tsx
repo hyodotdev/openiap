@@ -137,9 +137,11 @@ function VerifyPurchaseWithProviderResult() {
               </td>
               <td>
                 The store that processed the purchase: <code>'apple'</code>,{' '}
-                <code>'google'</code>, <code>'horizon'</code>, or{' '}
-                <code>'amazon'</code>, or <code>'unknown'</code> for a community
-                Apple or Android provider.
+                <code>'google'</code>, <code>'horizon'</code>,{' '}
+                <code>'amazon'</code>, <code>'microsoft'</code>,{' '}
+                <code>'stripe'</code>, or <code>'paddle'</code>, or{' '}
+                <code>'unknown'</code> for a community Apple or Android
+                provider.
               </td>
             </tr>
             <tr>
@@ -171,7 +173,9 @@ function VerifyPurchaseWithProviderResult() {
                 <code>pending-acknowledgment</code>, or{' '}
                 <code>ready-to-consume</code>. Still require an exact{' '}
                 <code>productId</code> match and a platform/product-type-aware
-                fulfillment path.
+                fulfillment path. A Microsoft Store subscription returns no{' '}
+                <code>productId</code>: grant the product the request&apos;s{' '}
+                <code>storeProductId</code> belongs to.
               </td>
             </tr>
             <tr>
@@ -185,9 +189,10 @@ function VerifyPurchaseWithProviderResult() {
                 Available in OpenIAP 3.2.0 / openiap-apple 3.2.0 /
                 openiap-google 3.3.0. Opaque, provider-defined store
                 environment. IAPKit currently reports <code>'Sandbox'</code> or{' '}
-                <code>'Production'</code> for Apple, Google, and Amazon when it
-                is known, but the value space belongs to the provider — App
-                Store Server also names <code>'Xcode'</code> and{' '}
+                <code>'Production'</code> for Apple, Google, Amazon, Stripe, and
+                Paddle when it is known, and always <code>'Production'</code>{' '}
+                for the Microsoft Store, but the value space belongs to the
+                provider — App Store Server also names <code>'Xcode'</code> and{' '}
                 <code>'LocalTesting'</code>. Meta Horizon returns{' '}
                 <code>'Sandbox'</code> only when this request set{' '}
                 <Link to="/docs/types/verify-purchase-with-provider-props#request-verify-purchase-with-iapkit-horizon-props">
@@ -398,7 +403,11 @@ function VerifyPurchaseWithProviderResult() {
         <AnchorLink id="iapkit-store" level="h3">
           IapStore
         </AnchorLink>
-        <p>Enumeration of stores supported by IAPKit.</p>
+        <p>
+          The store on a purchase or a verification result. IAPKit verifies
+          Apple, Google, Horizon, and Amazon purchases and, in alpha, Stripe,
+          Paddle, and Microsoft Store purchases.
+        </p>
         <table className="doc-table">
           <thead>
             <tr>
@@ -433,10 +442,28 @@ function VerifyPurchaseWithProviderResult() {
             </tr>
             <tr>
               <td>
+                <code>'microsoft'</code>
+              </td>
+              <td>Microsoft Store add-ons of a Windows app.</td>
+            </tr>
+            <tr>
+              <td>
+                <code>'stripe'</code>
+              </td>
+              <td>The app&apos;s own hosted checkout, paid through Stripe.</td>
+            </tr>
+            <tr>
+              <td>
+                <code>'paddle'</code>
+              </td>
+              <td>The app&apos;s own hosted checkout, paid through Paddle.</td>
+            </tr>
+            <tr>
+              <td>
                 <code>'unknown'</code>
               </td>
               <td>
-                A community store provider; <code>storeId</code> carries its id.
+                Any other provider; <code>storeId</code> carries its id.
               </td>
             </tr>
           </tbody>

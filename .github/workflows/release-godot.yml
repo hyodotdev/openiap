@@ -648,7 +648,7 @@ jobs:
 
           ### Documentation
 
-          - [Setup guide — Godot](https://openiap.dev/docs/setup/godot)
+          - [Setup guide — Godot](https://openiap.dev/docs/setup/framework/godot)
           - [API reference](https://openiap.dev/docs/apis)
           - [Release notes](https://openiap.dev/docs/updates/releases#godot-iap-$VERSION)
 

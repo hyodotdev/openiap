@@ -5,6 +5,10 @@ import LanguageTabs from '../../../components/LanguageTabs';
 import PlatformTabs from '../../../components/PlatformTabs';
 import SEO from '../../../components/SEO';
 import { useScrollToHash } from '../../../hooks/useScrollToHash';
+import {
+  WebPlatformNote,
+  WindowsPlatformNote,
+} from '../../../components/ExperimentalPlatformNotes';
 
 function ActiveSubscription() {
   useScrollToHash();
@@ -112,7 +116,11 @@ function ActiveSubscription() {
               <td>
                 <code>string</code>
               </td>
-              <td>Transaction identifier for backend validation</td>
+              <td>
+                Transaction identifier for backend validation; for a Microsoft
+                Store subscription, the add-on&apos;s 12-character Store ID,
+                since the Store issues no transaction id
+              </td>
             </tr>
             <tr>
               <td>
@@ -273,6 +281,106 @@ function ActiveSubscription() {
                 </table>
               </>
             ),
+            web: (
+              <>
+                <AnchorLink id="active-subscription-web" level="h4">
+                  Web Fields
+                </AnchorLink>
+                <WebPlatformNote />
+                <p>
+                  Set for a subscription sold through hosted checkout, where no
+                  app store bills the user. Available in Client Protocol 2.0.0.
+                </p>
+                <table className="doc-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Type</th>
+                      <th>Summary</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>
+                        <code>expirationDateWeb</code>
+                      </td>
+                      <td>
+                        <code>number?</code>
+                      </td>
+                      <td>When the paid period ends (epoch ms)</td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <code>willRenewWeb</code>
+                      </td>
+                      <td>
+                        <code>boolean?</code>
+                      </td>
+                      <td>
+                        Whether the subscription renews at the period end; false
+                        after the user cancels
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <code>pendingProductIdWeb</code>
+                      </td>
+                      <td>
+                        <code>string?</code>
+                      </td>
+                      <td>
+                        The plan that replaces the current one at the next
+                        renewal; null when none is scheduled
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <code>environmentWeb</code>
+                      </td>
+                      <td>
+                        <code>string?</code>
+                      </td>
+                      <td>
+                        Payment provider environment, such as{' '}
+                        <code>sandbox</code> or <code>production</code>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </>
+            ),
+            windows: (
+              <>
+                <AnchorLink id="active-subscription-windows" level="h4">
+                  Windows Fields
+                </AnchorLink>
+                <WindowsPlatformNote />
+                <p>
+                  Set for a subscription add-on owned through the Microsoft
+                  Store. Available in Client Protocol 2.0.0.
+                </p>
+                <table className="doc-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Type</th>
+                      <th>Summary</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>
+                        <code>expirationDateWindows</code>
+                      </td>
+                      <td>
+                        <code>number?</code>
+                      </td>
+                      <td>When the Store license expires (epoch ms)</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </>
+            ),
           }}
         </PlatformTabs>
 
@@ -305,7 +413,7 @@ if subscription.renewalInfoIOS?.willAutoRenew == false {
             ),
             kotlin: (
               <CodeBlock language="kotlin">{`// Android: read auto-renew status straight off the active subscription.
-// (renewalInfoIOS is iOS-only — see the Swift / KMP tabs for that flow.)
+// (renewalInfoIOS is iOS-only — see the Swift tab for that flow.)
 if (subscription.autoRenewingAndroid == false) {
     println("Subscription will not auto-renew")
 }
@@ -332,7 +440,7 @@ if (subscription.renewalInfoIOS?.willAutoRenew == false) {
 using OpenIap.Maui;
 
 // Android: read auto-renew status straight off the active subscription.
-// (renewalInfoIOS is iOS-only — see the Swift / KMP tabs for that flow.)
+// (renewalInfoIOS is iOS-only — see the Swift tab for that flow.)
 if (subscription.AutoRenewingAndroid == false)
 {
     Console.WriteLine("Subscription will not auto-renew");

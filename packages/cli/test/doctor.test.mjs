@@ -2951,6 +2951,7 @@ test("doctor rejects incomplete or conflicting provider coordinates", () => {
     "openiapStore=community_fixture\nopeniapProvider=dev.example:provider:+\n",
     "openiapStore=community_fixture\nopeniapProvider=io.github.hyochan.openiap:openiap-google:3.6.2\n",
     "openiapStore=unknown\nopeniapProvider=dev.example:provider:1.0.0\n",
+    ...["microsoft", "stripe", "paddle", "ios", "android", "windows", "web"].map((id) => `openiapStore=${id}\nopeniapProvider=dev.example:provider:1.0.0\n`),
     "openiapStore=community_fixture\nopeniapProvider=dev.example:provider:1.0.0-SNAPSHOT\n",
     "openiapStore=community_fixture\nopeniapProvider=dev.example:provider:1.0.0-snapshot\n",
   ])

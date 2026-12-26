@@ -329,7 +329,7 @@ on the other stores; they never select anything.
 ```text
 1. explicit  openiapStore=<store>   -P / ORG_GRADLE_PROJECT_openiapStore / gradle.properties,
              or fireOsEnabled=true (legacy horizonEnabled, openiapPlatform=none: still read
-             with a warning until the next major release; `bun audit:deprecations` holds that boundary)
+             with a warning through openiap-google 5.x and removed in 6.0; `bun audit:deprecations` holds that boundary)
 2. variant   a requested task carries a store flavor: assembleHorizonRelease, installAmazonDebug
 3. device    debug tasks only: the adb device ANDROID_SERIAL names, or the single
              attached one -> Quest = horizon, Fire = amazon

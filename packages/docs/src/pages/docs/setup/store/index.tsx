@@ -19,15 +19,26 @@ function StoreSetup() {
       />
       <h1>Store Setup</h1>
       <p>
-        Apple App Store and Google Play need no extra store configuration — your{' '}
-        <Link to="/docs/setup">framework setup guide</Link> covers them. This
-        section is for additional store targets: Meta Quest (Horizon OS), the
-        Amazon Appstore (Fire OS and Vega OS), and the Onside iOS alternative
-        marketplace. Finish your framework setup first, then add the store
-        target your release artifact needs. The purchase APIs stay identical on
-        every store; only build-time and runtime store selection differ. Each
-        store guide lists the exact values you need, where to get them, and
-        where each framework reads them.
+        Store Setup is only for an app that sells through a store other than its
+        platform’s default. The App Store on iOS and Google Play on Android need
+        nothing from this section:{' '}
+        <Link to="/docs/setup/platform">Platform Setup</Link> covers each
+        platform’s default store, so an app that sells only there skips these
+        guides.
+      </p>
+      <p>
+        The stores here take the place of the default one on a platform. Fire OS
+        and Horizon OS are built on Android, but a Fire device sells through the
+        Amazon Appstore and a Meta Quest through the Meta Horizon Store, not
+        Google Play. Onside is an alternative marketplace on iOS, beside the App
+        Store. The Amazon guide also covers Vega OS, which is not Android.
+      </p>
+      <p>
+        Finish your <Link to="/docs/setup/framework">framework setup</Link>{' '}
+        first, then add the store target your release artifact needs. The
+        purchase APIs stay identical on every store; only build-time and runtime
+        store selection differ. Each store guide lists the exact values you
+        need, where to get them, and where each framework reads them.
       </p>
 
       <section>
@@ -58,7 +69,8 @@ function StoreSetup() {
             Fire OS build as <code>openiapStore=amazon</code> does.{' '}
             <code>auto</code> means no pin. The legacy{' '}
             <code>horizonEnabled</code> still pins with a deprecation warning
-            and is removed in the next major release. Only{' '}
+            and is removed in openiap-google 6.0 (react-native-iap 18.0,
+            expo-iap 7.0, and flutter_inapp_purchase 12.0). Only{' '}
             <code>flutter_inapp_purchase</code> accepts{' '}
             <code>openiapStore=none</code> (or the legacy{' '}
             <code>openiapPlatform=none</code>) to build without a store SDK.
@@ -121,7 +133,7 @@ function StoreSetup() {
           NuGet fixes a package&apos;s dependencies before the build knows the
           store: Play Services and DataTransport (about 3.1 MB, with their
           manifest entries) and kotlinx-serialization-json (up to 0.9 MB). See{' '}
-          <Link to="/docs/setup/maui#android-store">MAUI Setup</Link>.
+          <Link to="/docs/setup/framework/maui#android-store">MAUI Setup</Link>.
         </Callout>
         <p>
           Native Android and KMP apps get the rule from the OpenIAP Gradle
@@ -200,8 +212,35 @@ plugins {
                 <Link to="/docs/setup/store/onside">Onside Setup</Link>
               </td>
             </tr>
+            <tr>
+              <td>Microsoft Store (experimental)</td>
+              <td>
+                A Windows app installed from the Store. No framework SDK serves
+                it yet: the app calls the <code>openiap-win</code> Rust crate.
+              </td>
+              <td>
+                <Link to="/docs/setup/platform/windows">Windows Setup</Link>
+              </td>
+            </tr>
+            <tr>
+              <td>Stripe or Paddle (experimental)</td>
+              <td>
+                Hosted checkout in a browser, a Linux app, or a Windows app you
+                distribute yourself. No framework SDK serves it yet: the app
+                uses <code>@hyodotdev/openiap-web</code>.
+              </td>
+              <td>
+                <Link to="/docs/setup/platform/web">Web and Linux Setup</Link>
+              </td>
+            </tr>
           </tbody>
         </table>
+        <p>
+          The first four rows are the stores this section sets up. The Microsoft
+          Store, Stripe, and Paddle are what the <code>windows</code> and{' '}
+          <code>web</code> platforms sell through by default, so their platform
+          guides cover them and no <code>openiapStore</code> value selects them.
+        </p>
       </section>
 
       <section>

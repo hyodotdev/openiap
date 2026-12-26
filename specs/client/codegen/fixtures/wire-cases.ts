@@ -16,7 +16,7 @@ import {
   type GraphQLUnionType,
 } from "graphql";
 import { parseSchema } from "../core/parser.js";
-import { LEGACY_STORE_IDS } from "../core/store-ids.js";
+import { ENUM_STORE_IDS } from "../core/store-ids.js";
 import { toKebabCase } from "../core/utils.js";
 
 export type Json =
@@ -73,7 +73,7 @@ const leafMembers = (union: GraphQLUnionType): GraphQLObjectType[] =>
     );
 
 const storeIdFor = (store: Json): string =>
-  Object.entries(LEGACY_STORE_IDS).find(
+  Object.entries(ENUM_STORE_IDS).find(
     ([name]) => toKebabCase(name) === store,
   )?.[1] ?? "community_store";
 

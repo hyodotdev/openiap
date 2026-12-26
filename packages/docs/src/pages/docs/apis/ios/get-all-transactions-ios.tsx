@@ -45,7 +45,7 @@ function GetAllTransactionsIOS() {
           swift: (
             <CodeBlock language="swift">{`func getAllTransactionsIOS() async throws -> [PurchaseIOS]`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`suspend fun getAllTransactionsIOS(): List<PurchaseIOS>`}</CodeBlock>
           ),
           typescript: (
@@ -83,7 +83,7 @@ function GetAllTransactionsIOS() {
           swift: (
             <CodeBlock language="swift">{`let txs = try await OpenIapModule.shared.getAllTransactionsIOS()`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`// kmp-iap (iOS targets only — no-op on Android)
 val txs = kmpIAP.getAllTransactionsIOS()`}</CodeBlock>
           ),

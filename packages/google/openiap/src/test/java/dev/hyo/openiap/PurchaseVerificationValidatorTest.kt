@@ -430,6 +430,32 @@ class PurchaseVerificationValidatorTest {
     }
 
     @Test
+    fun `copying an IAPKit request keeps its store payload and options`() {
+        val stripe = RequestVerifyPurchaseWithIapkitStripeProps(checkoutSessionId = "cs_test_example")
+        val paddle = RequestVerifyPurchaseWithIapkitPaddleProps(transactionId = "txn_example")
+        val microsoft = RequestVerifyPurchaseWithIapkitMicrosoftProps(
+            collectionsKey = "collections-key",
+            productId = "premium_monthly",
+            storeProductId = "9NBLGGH4R315"
+        )
+        val horizon = RequestVerifyPurchaseWithIapkitHorizonProps(sku = "premium_monthly", userId = "123")
+        val requests = listOf(
+            RequestVerifyPurchaseWithIapkitProps(stripe = stripe, microsoft = null),
+            RequestVerifyPurchaseWithIapkitProps(paddle = paddle, microsoft = null),
+            RequestVerifyPurchaseWithIapkitProps(microsoft = microsoft),
+            RequestVerifyPurchaseWithIapkitProps(includeClientPayload = true, horizon = horizon)
+        )
+
+        for (request in requests) {
+            val copy = request.copy(apiKey = "secret")
+
+            assertEquals(request.toJson() + ("apiKey" to "secret"), copy.toJson())
+            assertEquals(request, request.copy())
+            assertFalse(request == RequestVerifyPurchaseWithIapkitProps())
+        }
+    }
+
+    @Test
     fun `verifyPurchaseWithIapkit throws when google payload missing purchaseToken`() = runTest {
         val props = RequestVerifyPurchaseWithIapkitProps(
             apiKey = null,
@@ -900,6 +926,42 @@ class PurchaseVerificationValidatorTest {
             throw AssertionError("Expected IllegalArgumentException for mixed apple payload")
         } catch (expected: IllegalArgumentException) {
             assertTrue(expected.message?.contains("exactly one google, horizon, or amazon") == true)
+        }
+    }
+
+    @Test
+    fun `verifyPurchaseWithIapkit throws when a web or Windows payload is mixed in`() = runTest {
+        val google = RequestVerifyPurchaseWithIapkitGoogleProps(purchaseToken = "token-123")
+        val mixed = listOf(
+            RequestVerifyPurchaseWithIapkitProps(
+                google = google,
+                stripe = RequestVerifyPurchaseWithIapkitStripeProps(checkoutSessionId = "cs_test_example"),
+                microsoft = null
+            ),
+            RequestVerifyPurchaseWithIapkitProps(
+                google = google,
+                paddle = RequestVerifyPurchaseWithIapkitPaddleProps(transactionId = "txn_example"),
+                microsoft = null
+            ),
+            RequestVerifyPurchaseWithIapkitProps(
+                google = google,
+                microsoft = RequestVerifyPurchaseWithIapkitMicrosoftProps(
+                    collectionsKey = "collections-key",
+                    productId = "premium_monthly",
+                    storeProductId = "9NBLGGH4R315"
+                )
+            )
+        )
+
+        for (props in mixed) {
+            try {
+                verifyPurchaseWithIapkit(props, "TEST") { _ ->
+                    throw AssertionError("Connection should not be created for a mixed payload")
+                }
+                throw AssertionError("Expected IllegalArgumentException for a mixed payload")
+            } catch (expected: IllegalArgumentException) {
+                assertTrue(expected.message?.contains("exactly one google, horizon, or amazon") == true)
+            }
         }
     }
 

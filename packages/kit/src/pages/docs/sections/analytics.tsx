@@ -403,7 +403,8 @@ export default function AnalyticsPage() {
         </li>
         <li>
           <strong>Amazon and Meta Horizon</strong> are not in these series: they
-          report no authoritative price.
+          report no authoritative price. Neither are Stripe, Paddle and the
+          Microsoft Store (alpha).
         </li>
         <li>
           <strong>Google voided purchases</strong> carry no amount, so their

@@ -105,6 +105,42 @@ const COMMERCE_CONFORMANCE_RELEASES: readonly ReleaseMetadata[] = [
   },
 ];
 
+const WEB_PLATFORM_TYPES_RELEASES: readonly ReleaseMetadata[] = [
+  { name: '@hyodotdev/openiap', version: '0.7.0', tag: 'openiap-0.7.0' },
+  {
+    name: '@hyodotdev/openiap-client-protocol',
+    version: '2.0.0',
+    tag: 'openiap-client-protocol-2.0.0',
+  },
+  {
+    name: '@hyodotdev/openiap-commerce-protocol',
+    version: '0.4.0',
+    tag: 'hyodotdev-openiap-commerce-protocol-0.4.0',
+  },
+  { name: 'openiap-apple', version: '5.0.0', tag: '5.0.0' },
+  { name: 'openiap-google', version: '5.0.0', tag: 'google-5.0.0' },
+  {
+    name: 'react-native-iap',
+    version: '17.8.0',
+    tag: 'react-native-iap-17.8.0',
+  },
+  { name: 'expo-iap', version: '6.9.0', tag: 'expo-iap-6.9.0' },
+  {
+    name: 'flutter_inapp_purchase',
+    version: '11.9.0',
+    tag: 'flutter-iap-11.9.0',
+  },
+  { name: 'godot-iap', version: '4.8.0', tag: 'godot-iap-4.8.0' },
+  { name: 'kmp-iap', version: '4.7.0', tag: 'kmp-iap-4.7.0' },
+  { name: 'OpenIap.Maui', version: '3.7.0', tag: 'maui-iap-3.7.0' },
+  {
+    name: '@hyodotdev/openiap-web',
+    version: '0.0.1',
+    tag: 'openiap-web-0.0.1',
+  },
+  { name: 'openiap-win', version: '0.0.1', tag: 'openiap-win-0.0.1' },
+];
+
 const PURCHASE_ENVIRONMENT_RELEASES: readonly ReleaseMetadata[] = [
   {
     name: '@hyodotdev/openiap-client-protocol',
@@ -1108,6 +1144,275 @@ function Releases() {
 
   const allNotes: Note[] = [
     {
+      id: 'web-platform-types-2026-12-26',
+      date: new Date('2026-12-26'),
+      element: (
+        <div key="web-platform-types-2026-12-26" style={noteCardStyle}>
+          {WEB_PLATFORM_TYPES_RELEASES.map((release) => (
+            <span key={release.tag} id={release.tag} aria-hidden="true" />
+          ))}
+          <AnchorLink id="web-platform-types-2026-12-26" level="h4">
+            December 26, 2026 - Hosted-checkout and Microsoft Store types
+            (experimental)
+          </AnchorLink>
+          <p>
+            The Client Protocol gains experimental types for two more ways to
+            sell: hosted checkout with Stripe or Paddle (the <code>web</code>{' '}
+            platform: a browser, Linux, or a desktop app you distribute
+            yourself) and Microsoft Store add-ons (the <code>windows</code>{' '}
+            platform). Two alpha packages sell that way:{' '}
+            <code>@hyodotdev/openiap-web</code> and <code>openiap-win</code>. No
+            store call in the native packages or framework libraries returns
+            these types yet.
+          </p>
+          <ClientProtocolChange
+            version="2.0.0"
+            source={[
+              'schema/type.graphql',
+              'schema/type-web.graphql',
+              'schema/type-windows.graphql',
+            ]}
+            diff={`  enum IapPlatform {
+    IOS
+    Android
++   Web
++   Windows
+  }
+  enum IapStore {
+    Unknown
+    Apple
+    Google
+    Horizon
+    Amazon
++   Microsoft
++   Stripe
++   Paddle
+  }
+- union Product = ProductAndroid | ProductIOS
++ union Product = ProductAndroid | ProductIOS | ProductWeb | ProductWindows
+- union ProductSubscription = ProductSubscriptionAndroid | ProductSubscriptionIOS
++ union ProductSubscription =
++   | ProductSubscriptionAndroid
++   | ProductSubscriptionIOS
++   | ProductSubscriptionWeb
++   | ProductSubscriptionWindows
+- union Purchase = PurchaseAndroid | PurchaseIOS
++ union Purchase = PurchaseAndroid | PurchaseIOS | PurchaseWeb | PurchaseWindows
+  type ActiveSubscription {
+    ...
++   expirationDateWeb: Float
++   willRenewWeb: Boolean
++   pendingProductIdWeb: String
++   environmentWeb: String
++   expirationDateWindows: Float
+  }`}
+          >
+            Additive, but source-breaking in Swift, Kotlin, and Dart, where an
+            exhaustive match with no default stops compiling. So openiap-apple
+            and openiap-google go to 5.0.0, while the framework libraries ship
+            minors that pin them. The web types are{' '}
+            <Link to="/docs/types/product#product-web">
+              <code>ProductWeb</code>
+            </Link>
+            ,{' '}
+            <Link to="/docs/types/subscription-product#subscription-product-web">
+              <code>ProductSubscriptionWeb</code>
+            </Link>
+            , and{' '}
+            <Link to="/docs/types/purchase#purchase-web">
+              <code>PurchaseWeb</code>
+            </Link>
+            ; the Windows types are{' '}
+            <Link to="/docs/types/product#product-windows">
+              <code>ProductWindows</code>
+            </Link>
+            ,{' '}
+            <Link to="/docs/types/subscription-product#subscription-product-windows">
+              <code>ProductSubscriptionWindows</code>
+            </Link>
+            , and{' '}
+            <Link to="/docs/types/purchase#purchase-windows">
+              <code>PurchaseWindows</code>
+            </Link>
+            .
+          </ClientProtocolChange>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Common changes</h5>
+          <ul>
+            <li>
+              <code>StoreIds</code> gains <code>Microsoft</code>,{' '}
+              <code>Stripe</code>, and <code>Paddle</code>, experimental entries
+              in the{' '}
+              <Link to="/docs/guides/store-providers#registry">
+                store registry
+              </Link>
+              .
+            </li>
+            <li>
+              A community provider or <code>openiapStore</code> can no longer
+              use those ids or a platform name (<code>ios</code>,{' '}
+              <code>android</code>, <code>windows</code>, <code>web</code>).
+            </li>
+            <li>
+              <code>RequestVerifyPurchaseWithIapkitProps</code> gains{' '}
+              <code>stripe</code>, <code>paddle</code>, and{' '}
+              <code>microsoft</code>, the payloads IAPKit verifies{' '}
+              <Link to="/docs/features/validation#hosted-checkout">
+                hosted-checkout
+              </Link>{' '}
+              and{' '}
+              <Link to="/docs/features/validation#microsoft-store">
+                Microsoft Store
+              </Link>{' '}
+              purchases with, in alpha (
+              <a href="https://kit.openiap.dev/docs/release-notes#week-2026-12-21">
+                IAPKit release notes
+              </a>
+              ).
+            </li>
+            <li>
+              On the Amazon Appstore and Vega OS,{' '}
+              <code>verifyPurchaseWithProvider</code> refuses a request that
+              also carries a <code>horizon</code> payload.
+            </li>
+            <li>
+              The step-by-step iOS external purchase calls,{' '}
+              <code>ErrorCode.DuplicatePurchase</code>, and the low-level
+              purchase confirmation helpers are now{' '}
+              <Link to="/docs/updates/migration#next-major">
+                scheduled for removal
+              </Link>{' '}
+              in Client Protocol 3.0.0 instead of 2.0.0.
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>New alpha packages</h5>
+          <ul>
+            <li>
+              <strong>@hyodotdev/openiap-web 0.0.1</strong> (npm): the purchase
+              client and checkout server for Stripe and Paddle, in{' '}
+              <Link to="/docs/setup/platform/web">web and Linux apps</Link> and
+              Windows apps you distribute yourself.
+            </li>
+            <li>
+              <strong>openiap-win 0.0.1</strong> (crates.io): the Rust adapter
+              for{' '}
+              <Link to="/docs/setup/platform/windows">
+                Microsoft Store add-ons
+              </Link>
+              .
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>
+            Protocols and native packages
+          </h5>
+          <ul>
+            <li>
+              <strong>@hyodotdev/openiap-commerce-protocol 0.4.0</strong>: adds
+              alpha{' '}
+              <Link to="/protocols/commerce/client#evidence">evidence</Link> for{' '}
+              <code>stripe</code>, <code>paddle</code>, and{' '}
+              <code>microsoft</code> to <code>verifyPurchase</code>, and for{' '}
+              <code>stripe</code> and <code>paddle</code> to{' '}
+              <code>bindPurchase</code>.
+            </li>
+            <li>
+              <strong>openiap-google 5.0.0</strong>: moves the removal of the
+              legacy Gradle store flags to 6.0.
+            </li>
+            <li>
+              <strong>OpenIAP CLI 0.7.0</strong>:
+              <ul>
+                <li>
+                  <code>openiap kit purchases list</code> and{' '}
+                  <code>openiap kit issues list</code> can filter by the three
+                  new stores.
+                </li>
+                <li>
+                  <code>openiap doctor</code> reports an{' '}
+                  <code>openiapStore</code> set to one of the ids above.
+                </li>
+              </ul>
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Framework libraries</h5>
+          <ul>
+            <li>
+              <strong>All six libraries</strong>: <code>confirmWithIapkit</code>{' '}
+              refuses a Stripe, Paddle, or Microsoft Store purchase with{' '}
+              <code>FeatureNotSupported</code>, and{' '}
+              <code>verifyPurchaseWithProvider</code> refuses their payloads;
+              use <code>@hyodotdev/openiap-web</code> or your server.
+            </li>
+            <li>
+              <strong>
+                react-native-iap 17.8.0, expo-iap 6.9.0, and
+                flutter_inapp_purchase 11.9.0
+              </strong>
+              : <code>ErrorCodeUtils.fromPlatformCode</code> returns{' '}
+              <code>Unknown</code> for a numeric code on <code>web</code> or{' '}
+              <code>windows</code>. In Flutter, <code>transactionIdFor</code>{' '}
+              also returns the transaction id of a <code>PurchaseWeb</code>.
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Integration notes</h5>
+          <ul>
+            <li>
+              Swift, Kotlin, and Dart:{' '}
+              <Link to="/docs/updates/migration#client-protocol-2">
+                add the new cases
+              </Link>{' '}
+              to every exhaustive match, also after a Flutter or KMP minor
+              upgrade.
+            </li>
+            <li>
+              Kotlin: name the arguments of a positional{' '}
+              <code>ActiveSubscription(...)</code> call, since the constructor
+              gains the new fields.
+            </li>
+            <li>
+              TypeScript: give <code>product.platform</code> values{' '}
+              <code>&apos;web&apos;</code> and <code>&apos;windows&apos;</code>{' '}
+              their own branch where code treats every non-iOS product as
+              Android.
+            </li>
+            <li>
+              Community store providers:{' '}
+              <Link to="/docs/updates/migration#client-protocol-2-providers">
+                rebuild against core 5.0.0 and Client Protocol 2.0.0
+              </Link>{' '}
+              before an app takes these versions, framework minors included; a
+              provider built for core 4.x is refused.
+            </li>
+            <li>
+              To sell this way, start with{' '}
+              <Link to="/docs/setup/platform/web">Web and Linux Setup</Link> or{' '}
+              <Link to="/docs/setup/platform/windows">Windows Setup</Link>.
+              Stripe and Paddle checkout run in sandbox only.
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
+          <div
+            style={{
+              border: '1px solid var(--border-color)',
+              borderRadius: '0.5rem',
+              padding: '1rem',
+            }}
+          >
+            <ul style={{ marginBottom: 0, paddingLeft: '1.25rem' }}>
+              {WEB_PLATFORM_TYPES_RELEASES.map((release) => (
+                <li key={release.tag}>
+                  <a
+                    href={`https://github.com/hyodotdev/openiap/releases/tag/${release.tag}`}
+                  >
+                    {getReleaseLabel(release)}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      ),
+    },
+    {
       id: 'ios-product-load-errors-2026-12-26',
       date: new Date('2026-12-26'),
       element: (
@@ -1901,7 +2206,7 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
               <code>flutter config --enable-swift-package-manager</code> if you
               turned it off globally. To stay on CocoaPods, pin{' '}
               <code>flutter_inapp_purchase</code> to 11.6.0. See{' '}
-              <Link to="/docs/setup/flutter#ios-macos-dependency-manager">
+              <Link to="/docs/setup/framework/flutter#ios-macos-dependency-manager">
                 Flutter setup
               </Link>
               .
@@ -2096,7 +2401,7 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
             <li>
               <strong>expo-iap 6.7.0</strong>: validated on Expo SDK 58 and
               React Native 0.88, which the example now runs. See{' '}
-              <Link to="/docs/setup/expo">Expo setup</Link>.
+              <Link to="/docs/setup/framework/expo">Expo setup</Link>.
             </li>
             <li>
               <strong>flutter_inapp_purchase 11.6.0 and kmp-iap 4.5.0</strong>:
@@ -2571,7 +2876,8 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
   presentExternalPurchaseLinkIOS(url: String!): ExternalPurchaseLinkResultIOS! @deprecated`}
           >
             Additive. Four iOS calls are deprecated and keep working until
-            client protocol 2.0.0; no value or default changes.
+            client protocol 2.0.0 (later moved to 3.0.0); no value or default
+            changes.
           </ClientProtocolChange>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>
             Protocols and native packages
@@ -2618,8 +2924,8 @@ npx --yes @hyodotdev/openiap kit grants create --project PROJECT_ID \\
               follows; Play reports it with the external transaction.
             </li>
             <li>
-              Deprecated, removed in client protocol 2.0.0:{' '}
-              <code>canPresentExternalPurchaseNoticeIOS</code> and{' '}
+              Deprecated, removed in client protocol 2.0.0 (later moved to
+              3.0.0): <code>canPresentExternalPurchaseNoticeIOS</code> and{' '}
               <code>isEligibleForExternalPurchaseCustomLinkIOS</code> (use{' '}
               <code>isExternalPurchaseLinkAvailable</code>), and{' '}
               <code>presentExternalPurchaseNoticeSheetIOS</code> and{' '}
@@ -3344,9 +3650,10 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
             Registering purchase listeners before initialization remains safe.
           </p>
           <p>
-            For Expo projects, use <Link to="/docs/setup/expo">expo-iap</Link>{' '}
-            in a native development build. Neither library runs in Expo Go;
-            react-native-iap continues to support bare React Native apps. See{' '}
+            For Expo projects, use{' '}
+            <Link to="/docs/setup/framework/expo">expo-iap</Link> in a native
+            development build. Neither library runs in Expo Go; react-native-iap
+            continues to support bare React Native apps. See{' '}
             <a href="https://github.com/hyodotdev/openiap/pull/561">#561</a>.
           </p>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
@@ -3387,7 +3694,8 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
             source="purchase-flow.ts#L18-L61"
           >
             The low-level confirmers and IAPKit verification types in{' '}
-            <code>/purchase-flow</code> are deprecated for removal in 2.0.
+            <code>/purchase-flow</code> are deprecated for removal in 2.0 (later
+            moved to 3.0).
           </ClientProtocolChange>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Common changes</h5>
           <Callout kind="important" title="Correcting our API design">
@@ -3482,8 +3790,8 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
               names on <code>PurchaseFlow</code>.
             </p>
             <p>
-              Removal is scheduled for Client Protocol 2.0, Expo 7.0, Flutter
-              12.0, Godot 5.0, KMP 5.0 and MAUI 4.0. The{' '}
+              Removal is scheduled for Client Protocol 2.0 (later moved to 3.0),
+              Expo 7.0, Flutter 12.0, Godot 5.0, KMP 5.0 and MAUI 4.0. The{' '}
               <Link to="/docs/updates/migration#next-major">
                 migration table
               </Link>{' '}
@@ -4252,12 +4560,15 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
             <li>
               Replace the shared module&apos;s CocoaPods integration and manual
               OpenIAP embed scripts using the{' '}
-              <Link to="/docs/setup/kmp#ios-config">KMP setup guide</Link>.
+              <Link to="/docs/setup/framework/kmp#ios-config">
+                KMP setup guide
+              </Link>
+              .
             </li>
             <li>
               Older KMP Android toolchains need Kotlin 2.4-compatible Lint and
               R8; follow the{' '}
-              <Link to="/docs/setup/kmp#android-kotlin-metadata">
+              <Link to="/docs/setup/framework/kmp#android-kotlin-metadata">
                 Android toolchain requirements
               </Link>
               .
@@ -4685,8 +4996,10 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
                 <li>
                   Wrapper nodes beside the <code>GodotIapPlugin</code> autoload
                   now initialize; connect purchase signals on{' '}
-                  <Link to="/docs/setup/godot#scene-setup">one wrapper</Link>,
-                  because each re-emits every store event.
+                  <Link to="/docs/setup/framework/godot#scene-setup">
+                    one wrapper
+                  </Link>
+                  , because each re-emits every store event.
                 </li>
                 <li>
                   On iOS, a second wrapper&apos;s <code>init_connection</code>{' '}
@@ -5992,7 +6305,7 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
               <code>openiap/horizon_app_id</code>. Release exports leave{' '}
               <code>res://iapkit.cfg</code> out of the bundle, so a game that
               ships its IAPKit key there loses it;{' '}
-              <Link to="/docs/setup/godot#iapkit-cfg-release-export">
+              <Link to="/docs/setup/framework/godot#iapkit-cfg-release-export">
                 see the fix
               </Link>
               .
@@ -6585,7 +6898,7 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
             Current versions are listed on{' '}
             <Link to="/docs/updates/versions#client-protocol">Versions</Link>,
             and the server-side contract has its own{' '}
-            <Link to="/commerce-protocol">Commerce Protocol</Link> section.
+            <Link to="/protocols/commerce">Commerce Protocol</Link> section.
           </p>
         </div>
       ),
@@ -7628,7 +7941,7 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
               ) merged after 4.8-dev3. On 4.8-dev3 and older — including 4.3
               through 4.7 — the key is ignored, so the errors persist and the
               workaround in{' '}
-              <Link to="/docs/setup/godot#gdextension-non-apple-editor">
+              <Link to="/docs/setup/framework/godot#gdextension-non-apple-editor">
                 Godot Setup
               </Link>{' '}
               still applies: rename <code>godot_iap.gdextension</code> while
@@ -9605,7 +9918,7 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
             and must be re-audited when Apple publishes the final or a newer
             Xcode 27 SDK. Before building any UIKit-based host with Xcode 27,
             follow the{' '}
-            <Link to="/docs/ios-setup#xcode-27-scene-lifecycle">
+            <Link to="/docs/setup/platform/ios#xcode-27-scene-lifecycle">
               UIScene and launch-screen migration checklist
             </Link>
             ; OpenIAP cannot migrate the application lifecycle from inside a
@@ -10241,7 +10554,7 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
                 PR #244
               </a>
               ). Apple TV apps still require the{' '}
-              <Link to="/docs/setup/expo#tvos">
+              <Link to="/docs/setup/framework/expo#tvos">
                 documented tvOS 16.0+ setup
               </Link>
               .
@@ -13625,8 +13938,8 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
             </li>
             <li>
               <strong>Setup docs</strong> — the{' '}
-              <Link to="/docs/setup/godot">Godot setup guide</Link> now
-              documents automatic framework embedding first and keeps manual
+              <Link to="/docs/setup/framework/godot">Godot setup guide</Link>{' '}
+              now documents automatic framework embedding first and keeps manual
               Xcode / <code>Info.plist</code> steps as fallback guidance.
             </li>
           </ul>
@@ -13865,10 +14178,10 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
             run while{' '}
             <Link to="/docs/apis/init-connection">initConnection()</Link> was
             still preparing StoreKit resources. The crash was reported from an{' '}
-            <Link to="/docs/setup/expo">expo-iap</Link> unmount path, but the
-            shared Apple runtime is consumed by all framework SDKs, so the
-            native Apple patch and six framework patches are released together.
-            See{' '}
+            <Link to="/docs/setup/framework/expo">expo-iap</Link> unmount path,
+            but the shared Apple runtime is consumed by all framework SDKs, so
+            the native Apple patch and six framework patches are released
+            together. See{' '}
             <a
               href="https://github.com/hyodotdev/openiap/issues/140"
               target="_blank"
@@ -14119,11 +14432,11 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
             }}
           >
             Published the first official{' '}
-            <Link to="/docs/setup/maui">maui-iap</Link> <strong>1.0.0</strong>{' '}
-            package on NuGet. This gives .NET MAUI apps the same OpenIAP
-            product, purchase, subscription, listener, and verification model
-            used by the existing framework SDKs, backed by the current native
-            Apple and Google packages.
+            <Link to="/docs/setup/framework/maui">maui-iap</Link>{' '}
+            <strong>1.0.0</strong> package on NuGet. This gives .NET MAUI apps
+            the same OpenIAP product, purchase, subscription, listener, and
+            verification model used by the existing framework SDKs, backed by
+            the current native Apple and Google packages.
           </p>
 
           <ul
@@ -14212,11 +14525,11 @@ npx --yes @hyodotdev/openiap kit schema keys create --json`}</CodeBlock>
             }}
           >
             Tightens the non-Godot SDK surface around the{' '}
-            <Link to="/docs/setup/expo">expo-iap</Link> example SSOT. Apple and
-            Google now expose the native wiring needed by the framework
-            examples, while CI gains a parity audit that fails when a new
-            library, route, product id, generated operation, or shared generated
-            helper drifts from the SSOT. See{' '}
+            <Link to="/docs/setup/framework/expo">expo-iap</Link> example SSOT.
+            Apple and Google now expose the native wiring needed by the
+            framework examples, while CI gains a parity audit that fails when a
+            new library, route, product id, generated operation, or shared
+            generated helper drifts from the SSOT. See{' '}
             <a
               href="https://github.com/hyodotdev/openiap/pull/134"
               target="_blank"

@@ -15,6 +15,76 @@ const VALID_GOOGLE_TOKEN = "a".repeat(40);
 const VALID_AMAZON_USER_ID = "amzn1.account.ABC123";
 const VALID_AMAZON_RECEIPT_ID = "amzn1.receipt.ABC123456789=:1";
 
+const VALID_STORE_KEY = `${"a".repeat(40)}.${"b".repeat(80)}.${"c".repeat(40)}`;
+
+describe("verifyPurchaseInputSchema direct stores", () => {
+  test.each([
+    { store: "stripe", checkoutSessionId: "cs_test_a1B2c3D4e5F6" },
+    { store: "stripe", checkoutSessionId: "cs_live_a1B2c3D4e5F6" },
+    { store: "paddle", transactionId: `txn_${"a1".repeat(13)}` },
+    {
+      store: "microsoft",
+      productId: "dev.hyo.martie.certified",
+      storeProductId: "9TESTFIXTURE",
+      collectionsKey: VALID_STORE_KEY,
+    },
+    {
+      store: "microsoft",
+      productId: "dev.hyo.martie.premium",
+      storeProductId: "9TESTFIXTURE",
+      collectionsKey: VALID_STORE_KEY,
+      purchaseKey: VALID_STORE_KEY,
+    },
+  ])("accepts $store evidence", (input) => {
+    const result = parse({ ...input, expectedProductId: "premium.monthly" });
+    expect(result.success).toBe(true);
+  });
+
+  test("reads a null Microsoft purchaseKey as omitted", () => {
+    const result = parse({
+      store: "microsoft",
+      productId: "dev.hyo.martie.certified",
+      storeProductId: "9TESTFIXTURE",
+      collectionsKey: VALID_STORE_KEY,
+      purchaseKey: null,
+    });
+    expect(result.success).toBe(true);
+  });
+
+  test.each([
+    { store: "stripe", checkoutSessionId: "pi_test_a1B2c3D4e5F6" },
+    { store: "stripe", checkoutSessionId: "cs_test_short" },
+    { store: "paddle", transactionId: "txn_short" },
+    { store: "paddle", transactionId: `txn_${"A".repeat(26)}` },
+    { store: "microsoft", productId: "dev.hyo.martie.certified" },
+    {
+      store: "microsoft",
+      productId: "dev.hyo.martie.certified",
+      collectionsKey: VALID_STORE_KEY,
+    },
+    {
+      store: "microsoft",
+      productId: "dev.hyo.martie.premium",
+      storeProductId: "9TESTFIXTURE",
+      purchaseKey: VALID_STORE_KEY,
+    },
+    {
+      store: "microsoft",
+      productId: "dev.hyo.martie.certified",
+      storeProductId: "9TESTFIXTURE",
+      collectionsKey: "not-a-key",
+    },
+    {
+      store: "microsoft",
+      productId: "dev.hyo.martie.certified",
+      collectionsKey: VALID_STORE_KEY,
+      storeProductId: "9nf7",
+    },
+  ])("rejects malformed $store evidence", (input) => {
+    expect(parse(input).success).toBe(false);
+  });
+});
+
 describe("verifyPurchaseInputSchema", () => {
   test("accepts a well-formed Apple payload", () => {
     const result = parse({

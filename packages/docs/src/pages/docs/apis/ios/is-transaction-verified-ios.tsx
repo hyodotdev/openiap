@@ -41,7 +41,7 @@ function IsTransactionVerifiedIOS() {
           swift: (
             <CodeBlock language="swift">{`func isTransactionVerifiedIOS(sku: String) async throws -> Bool`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`suspend fun isTransactionVerifiedIOS(sku: String): Boolean`}</CodeBlock>
           ),
           typescript: (
@@ -88,7 +88,7 @@ function IsTransactionVerifiedIOS() {
           swift: (
             <CodeBlock language="swift">{`let ok = try await OpenIapModule.shared.isTransactionVerifiedIOS(sku: "com.app.premium")`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`// kmp-iap (iOS targets only — no-op on Android)
 val ok = kmpIAP.isTransactionVerifiedIOS(sku = "com.app.premium")`}</CodeBlock>
           ),

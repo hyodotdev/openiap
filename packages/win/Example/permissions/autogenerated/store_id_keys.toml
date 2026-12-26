@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-store-id-keys"
+description = "Enables the store_id_keys command without any pre-configured scope."
+commands.allow = ["store_id_keys"]
+
+[[permission]]
+identifier = "deny-store-id-keys"
+description = "Denies the store_id_keys command without any pre-configured scope."
+commands.deny = ["store_id_keys"]

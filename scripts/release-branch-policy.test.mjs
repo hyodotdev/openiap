@@ -17,12 +17,14 @@ import { isolateGitEnvironment } from "./git-test-environment.mjs";
 
 import {
   assertClientProtocol,
+  assertClientProtocolReleased,
   assertNativesReleased,
   findUnreleasedNativeChanges,
   libraryReleaseTags,
   nativeGateSkipReason,
   nativeReleaseGates,
   assertReleaseBranch,
+  publishedRange,
   readPackageVersion,
   compareSemVer,
   findPrereleaseVersions,
@@ -58,6 +60,7 @@ const releaseWorkflows = {
     filename: "release-react-native.yml",
     guardedJobs: 2,
   },
+  win: { filename: "release-win.yml", guardedJobs: 2 },
 };
 
 const frameworkCiWorkflows = [
@@ -255,6 +258,7 @@ test("release version commits use package@version subjects", () => {
     ["release-kmp.yml", "kmp-iap@$VERSION"],
     ["release-maui.yml", "maui-iap@$VERSION"],
     ["release-openiap.yml", "$PACKAGE_NAME@$VERSION"],
+    ["release-win.yml", "openiap-win@$VERSION"],
   ]) {
     const expectedCommit = `git commit -m "chore(release): ${subject}"`;
     const versionCommits = readWorkflow(filename)
@@ -699,6 +703,12 @@ test("existing release tags must match metadata, origin, and release-branch ance
       "maui",
       "maui-iap-3.1.0",
       "<PropertyGroup><PackageVersion>3.1.0</PackageVersion></PropertyGroup>",
+    ],
+    ["web", "openiap-web-3.1.0", '{"version":"3.1.0"}'],
+    [
+      "win",
+      "openiap-win-3.1.0",
+      '[package]\nname = "openiap-win"\nversion = "3.1.0"\n',
     ],
   ];
 
@@ -2352,6 +2362,7 @@ test("release pushes expose credentials only in their owning step", () => {
     "release-kmp.yml",
     "release-maui.yml",
     "release-react-native.yml",
+    "release-win.yml",
   ]) {
     const workflow = readWorkflow(filename);
     const lines = workflow.split("\n");
@@ -2818,6 +2829,99 @@ test("the native gate refuses a library release while a native change is unrelea
   );
   assert.doesNotThrow(() =>
     assertNativesReleased(nativeVersions, { git: withManifest(() => "") }),
+  );
+});
+
+test("an openiap-web release waits for the Client Protocol it depends on", () => {
+  const versions = { ...nativeVersions, clientProtocol: "2.0.0" };
+  const protocol = (log) => (args) =>
+    args[0] === "show" ? '{"clientProtocol":"2.0.0"}' : log(args);
+  assert.throws(
+    () =>
+      assertClientProtocolReleased(versions, {
+        git: protocol(() =>
+          logEntry(
+            "abc1234 feat(spec): a new type",
+            "specs/client/schema/type-web.graphql",
+          ),
+        ),
+      }),
+    /openiap-web\. @hyodotdev\/openiap-client-protocol since openiap-client-protocol-2\.0\.0: abc1234/,
+  );
+  assert.doesNotThrow(() =>
+    assertClientProtocolReleased(versions, {
+      git: protocol(() =>
+        logEntry("abc1234 docs(spec): notes", "specs/client/README.md"),
+      ),
+    }),
+  );
+  const releaseBranch = parseYaml(readWorkflow("release-openiap.yml")).jobs[
+    "release-branch"
+  ];
+  const gate = releaseBranch.steps.find(({ run }) =>
+    run?.includes("client-protocol-gate"),
+  );
+  assert.equal(gate.if, "inputs.package == 'web'");
+  assert.match(gate.run, /npm view "@hyodotdev\/openiap-client-protocol@/);
+  assert.ok(
+    releaseBranch.steps.some(
+      ({ run }) => run === 'npm view "$PACKAGE_NAME" name',
+    ),
+    "a name missing from npm must stop the run before it tags",
+  );
+});
+
+test("only a workspace range on an npm package of this repository resolves", () => {
+  const protocol = "@hyodotdev/openiap-client-protocol";
+  assert.equal(
+    publishedRange(protocol, "workspace:^"),
+    `^${clientProtocolVersion()}`,
+  );
+  assert.equal(publishedRange("yaml", "^2.0.0"), "^2.0.0");
+  for (const [name, range] of [
+    [protocol, "workspace:*"],
+    ["yaml", "workspace:^"],
+  ]) {
+    assert.throws(() => publishedRange(name, range), /Unsupported npm/);
+  }
+});
+
+test("openiap-web and openiap-win ship their library source only", () => {
+  for (const [packageId, file, expected] of [
+    ["web", "packages/web/src/index.ts", true],
+    ["web", "packages/web/src/core/types.ts", true],
+    ["web", "packages/web/src/server/providers/paddle.ts", true],
+    ["web", "packages/web/src/server/main.ts", false],
+    ["web", "packages/web/src/clients/web/app.ts", false],
+    ["win", "packages/win/src/store.rs", true],
+    ["win", "packages/win/Example/src/main.rs", false],
+  ]) {
+    assert.equal(shipsIn(packageId, file), expected, file);
+  }
+});
+
+test("openiap-win publishes the tagged crate with a short-lived token", () => {
+  const { jobs } = parseYaml(readWorkflow("release-win.yml"));
+  const publish = jobs["publish-crate"];
+  assert.deepEqual(publish.permissions, {
+    contents: "read",
+    "id-token": "write",
+  });
+  assert.match(publish.steps[0].with.ref, /^refs\/tags\/openiap-win-/);
+  assert.doesNotMatch(
+    readWorkflow("release-win.yml"),
+    /CARGO_REGISTRY_TOKEN: \$\{\{ secrets/,
+  );
+  const login = "rust-lang/crates-io-auth-action@";
+  assert.ok(
+    jobs["crates-login-check"].steps[0].uses.startsWith(login) &&
+      jobs.deploy.needs.includes("crates-login-check"),
+    "a missing trusted publisher must stop the run before it tags",
+  );
+  const names = publish.steps.map(({ name }) => name);
+  assert.ok(
+    names.indexOf("Publish to crates.io") <
+      names.indexOf("Verify the published crate matches the tag"),
   );
 });
 

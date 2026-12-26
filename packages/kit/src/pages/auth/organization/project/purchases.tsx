@@ -13,6 +13,7 @@ import { utcDayEnd, utcDayStart } from "@/lib/utils";
 import { AlertTriangle, History, Search, X } from "lucide-react";
 import {
   getPurchaseStateDisplay,
+  isStoreIndicatorKey,
   sortablePurchaseFields,
   storeIndicatorConfig,
   type StoreIndicatorKey,
@@ -76,10 +77,7 @@ export default function ProjectPurchases() {
   const createdTo = utcDayEnd(createdToDay);
   const storeParam = searchParams.get("store");
   const storeFilter =
-    storeParam === "apple" ||
-    storeParam === "google" ||
-    storeParam === "horizon" ||
-    storeParam === "amazon"
+    storeParam !== null && isStoreIndicatorKey(storeParam)
       ? storeParam
       : undefined;
   const sortDirectionParam = searchParams.get("sortDirection") ?? "desc";
@@ -162,6 +160,9 @@ export default function ProjectPurchases() {
         google: 0,
         horizon: 0,
         amazon: 0,
+        microsoft: 0,
+        stripe: 0,
+        paddle: 0,
         googleOrders: 0,
         valid: 0,
         invalid: 0,
@@ -173,6 +174,9 @@ export default function ProjectPurchases() {
       google: activePurchases.stats.google,
       horizon: activePurchases.stats.horizon ?? 0,
       amazon: activePurchases.stats.amazon ?? 0,
+      microsoft: activePurchases.stats.microsoft ?? 0,
+      stripe: activePurchases.stats.stripe ?? 0,
+      paddle: activePurchases.stats.paddle ?? 0,
       googleOrders: activePurchases.stats.googleOrders ?? 0,
       valid: activePurchases.stats.valid,
       invalid: activePurchases.stats.invalid,
