@@ -73,6 +73,12 @@ definitions:
           echo "$(wc -l < sources.txt) sources, $(wc -l < missing.txt) not scanned, $(wc -l < findings.txt) findings"
           cat missing.txt findings.txt
           [ -s sources.txt ] && [ ! -s missing.txt ] && [ ! -s findings.txt ]
+      - name: Test
+        script: |
+          set -euo pipefail
+          # GitHub's 7 GB runners stall with a simulator open, so the bridge tests run here.
+          case "$COMPONENT" in react-native) ;; *) exit 0 ;; esac
+          bash scripts/ci/swift-analysis.sh test "$COMPONENT"
     artifacts:
       - swift.sarif
 
@@ -106,6 +112,9 @@ workflows:
       changeset:
         includes:
           - libraries/react-native-iap/
+          # Its tests run against this checkout's openiap-apple.
+          - packages/apple/Sources/
+          - packages/apple/Package.swift
           - libraries-versions.jsonc
           - openiap-versions.json
           - .github/codeql/

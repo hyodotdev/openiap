@@ -214,6 +214,7 @@ export const cases = Object.freeze([
       "ci:test-ios",
       "ci:test-ios-compiler-boundaries",
       "codemagic:swift-core",
+      "codemagic:swift-react-native",
     ],
   },
   {
@@ -230,6 +231,7 @@ export const cases = Object.freeze([
       "ci:test-ios",
       "ci:test-ios-compiler-boundaries",
       "codemagic:swift-core",
+      "codemagic:swift-react-native",
     ],
   },
   {
@@ -245,6 +247,7 @@ export const cases = Object.freeze([
       "ci:test-ios",
       "ci:test-ios-compiler-boundaries",
       "codemagic:swift-core",
+      "codemagic:swift-react-native",
     ],
   },
   {
