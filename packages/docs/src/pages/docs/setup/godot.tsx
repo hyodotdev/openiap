@@ -712,8 +712,8 @@ func _on_purchase_error(error):
           The App Store and Google Play do not treat this as an error. On iOS
           the product is missing from the list, so the screen may stay blank. On
           Google Play it comes back with an empty title and price, and{' '}
-          <code>product_status_android</code> says why. Amazon and Horizon are
-          covered in{' '}
+          <code>product_status_android</code> can say why. Amazon and Horizon
+          are covered in{' '}
           <a href="/docs/apis/fetch-products">
             <code>fetchProducts</code>
           </a>

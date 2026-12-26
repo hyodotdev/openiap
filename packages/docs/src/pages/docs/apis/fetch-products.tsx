@@ -39,7 +39,7 @@ function FetchProducts() {
         <code>BillingClient.queryProductDetailsAsync</code> with the right{' '}
         <code>ProductType</code> (INAPP/SUBS) per request. On Google Play, an
         unknown SKU is not an error: it comes back with an empty title and
-        price, and <code>productStatusAndroid</code> says why. Amazon leaves
+        price, and <code>productStatusAndroid</code> can say why. Amazon leaves
         unknown SKUs out of the list, as iOS does. Horizon does too, but throws{' '}
         <code>query-product</code> when it finds none of them.{' '}
         <a

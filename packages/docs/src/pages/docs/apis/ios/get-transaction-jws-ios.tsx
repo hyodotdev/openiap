@@ -24,10 +24,11 @@ function GetTransactionJwsIOS() {
         Get the transaction JWS for server-side validation (iOS 15+, macOS 14+).
       </p>
       <p>
-        Returns <code>Transaction.jsonRepresentation</code> (signed JWS) — pass
-        to your backend for cryptographic validation. See the{' '}
+        Returns the signed <code>jwsRepresentation</code> of the latest
+        transaction. OpenIAP does not verify it, so validate the signature on
+        your backend. See the{' '}
         <a
-          href="https://developer.apple.com/documentation/storekit/transaction/jsonrepresentation"
+          href="https://developer.apple.com/documentation/storekit/verificationresult"
           target="_blank"
           rel="noopener noreferrer"
         >
@@ -122,9 +123,9 @@ var jws = await OpenIapClient.Query.GetTransactionJwsIOSAsync(sku: "com.app.prem
       </LanguageTabs>
 
       <p className="type-link">
-        Returns the StoreKit 2 JWS representation of the most recent verified
-        transaction for the given product, or <code>null</code> when none
-        exists. Compare with{' '}
+        Returns the StoreKit 2 JWS representation of the most recent transaction
+        for the given product, or <code>null</code> when none exists. Compare
+        with{' '}
         <Link to="/docs/apis/ios/is-transaction-verified-ios">
           <code>isTransactionVerifiedIOS</code>
         </Link>{' '}

@@ -738,7 +738,7 @@ EXPO_TV=1 npx expo run:ios --device "Apple TV 4K (3rd generation)"`}
           The App Store and Google Play do not treat this as an error. On iOS
           the product is missing from the list, so the screen may stay blank. On
           Google Play it comes back with an empty title and price, and{' '}
-          <code>productStatusAndroid</code> says why. Amazon and Horizon are
+          <code>productStatusAndroid</code> can say why. Amazon and Horizon are
           covered in{' '}
           <a href="/docs/apis/fetch-products">
             <code>fetchProducts</code>

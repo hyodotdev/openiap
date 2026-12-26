@@ -605,7 +605,7 @@ dotnet build -t:Run -f net10.0-maccatalyst`}
           The App Store and Google Play do not treat an unknown product as an
           error. On iOS it is missing from the list. On Google Play it comes
           back with an empty title and price, and{' '}
-          <code>ProductStatusAndroid</code> says why. Amazon and Horizon are
+          <code>ProductStatusAndroid</code> can say why. Amazon and Horizon are
           covered in{' '}
           <a href="/docs/apis/fetch-products">
             <code>fetchProducts</code>
