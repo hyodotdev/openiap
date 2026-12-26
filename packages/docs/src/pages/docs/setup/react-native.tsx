@@ -354,7 +354,9 @@ function Store() {
           <a href="/docs/errors">
             <code>ErrorCode</code>
           </a>{' '}
-          for the full error reference.
+          for the full error reference. If the screen stays blank or a button
+          has no price, see <a href="#products-not-found">Products not found</a>
+          .
         </p>
 
         <Callout kind="warning" title="Critical">
@@ -559,7 +561,18 @@ Alert.alert('Error', getUserFriendlyErrorMessage(error));`}
             #
           </a>
         </h2>
-        <h3>Products not found</h3>
+        <h3 id="products-not-found" className="anchor-heading">
+          Products not found
+          <a href="#products-not-found" className="anchor-link">
+            #
+          </a>
+        </h3>
+        <p>
+          The store does not treat this as an error. On iOS the product is
+          missing from the list, so the screen may stay blank. On Google Play it
+          comes back with an empty title and price, and{' '}
+          <code>productStatusAndroid</code> says why. To fix it:
+        </p>
         <ul>
           <li>
             Ensure all agreements are signed in App Store Connect / Google Play

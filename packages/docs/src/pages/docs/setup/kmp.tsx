@@ -517,6 +517,12 @@ scope.launch {
         </p>
 
         <h3>Products not found</h3>
+        <p>
+          The store does not treat this as an error. On iOS the product is
+          missing from the list, so the screen may stay blank. On Google Play it
+          comes back with an empty title and price, and{' '}
+          <code>productStatusAndroid</code> says why. To fix it:
+        </p>
         <ul>
           <li>
             Ensure all agreements are signed in App Store Connect / Google Play

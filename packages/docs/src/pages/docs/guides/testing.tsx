@@ -340,8 +340,8 @@ function Testing() {
           Products Not Found
         </AnchorLink>
         <p>
-          If <code>fetchProducts</code> returns an empty list, check the
-          following:
+          If <code>fetchProducts</code> returns an empty list on iOS, or
+          products without a title or price on Google Play, check the following:
         </p>
         <ul>
           <li>

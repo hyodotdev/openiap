@@ -707,6 +707,15 @@ func _on_purchase_error(error):
             #
           </a>
         </h3>
+        <p>
+          The store does not treat this as an error. On iOS the product is
+          missing from the list, so the screen may stay blank. On Google Play it
+          comes back with an empty title and price, and{' '}
+          <code>product_status_android</code> says why. If the fetch itself
+          fails, the list is empty too, and <code>products_fetched</code>{' '}
+          arrives with <code>success</code> set to <code>false</code>. To fix
+          it:
+        </p>
         <ul>
           <li>
             Ensure all agreements are signed in App Store Connect / Google Play

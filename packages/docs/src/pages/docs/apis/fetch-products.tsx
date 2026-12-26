@@ -37,8 +37,9 @@ function FetchProducts() {
         </a>
         . <strong>Android:</strong> Calls{' '}
         <code>BillingClient.queryProductDetailsAsync</code> with the right{' '}
-        <code>ProductType</code> (INAPP/SUBS) per request. Unknown SKUs return
-        an empty list, not an error.{' '}
+        <code>ProductType</code> (INAPP/SUBS) per request. On Google Play, an
+        unknown SKU is not an error: it comes back with an empty title and
+        price, and <code>productStatusAndroid</code> says why.{' '}
         <a
           href="https://developer.android.com/reference/com/android/billingclient/api/BillingClient#queryProductDetailsAsync(com.android.billingclient.api.QueryProductDetailsParams,com.android.billingclient.api.ProductDetailsResponseListener)"
           target="_blank"
@@ -192,7 +193,9 @@ public sealed record FetchProductsResultAll(IReadOnlyList<ProductOrSubscription>
           <em>
             (for <code>type: 'in-app'</code>)
           </em>{' '}
-          — Array of one-time products. Empty array if none of the SKUs exist.
+          — Array of one-time products. Empty array on iOS if none of the SKUs
+          exist; on Google Play, check <code>productStatusAndroid</code> on each
+          item.
         </li>
         <li>
           <Link to="/docs/types/subscription-product">
