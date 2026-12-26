@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The builds CodeQL analyzes, shared by .github/workflows/codeql.yml and codemagic.yaml.
-# "prepare" runs before CodeQL traces anything, "build" runs under its tracer.
+# "prepare" runs before CodeQL traces anything, "build" runs under its tracer, and
+# "test" reuses that build afterwards.
 set -euo pipefail
 
 phase="${1:-}"
@@ -8,24 +9,28 @@ component="${2:-}"
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 usage() {
-  echo "Usage: $0 <prepare|build> <core|react-native|expo|expo-onside|flutter|godot>" >&2
+  echo "Usage: $0 <prepare|build|test> <core|react-native|expo|expo-onside|flutter|godot>" >&2
   exit 2
 }
 
-# Usage: build_example <workspace> <scheme> [build setting...]
-# One simulator architecture is enough for the analysis.
-build_example() {
-  local workspace="$1" scheme="$2"
-  shift 2
-  xcodebuild build \
+# Usage: xcodebuild_example <action> <destination> <workspace> <scheme> [argument...]
+# One simulator architecture is enough here.
+xcodebuild_example() {
+  local action="$1" destination="$2" workspace="$3" scheme="$4"
+  shift 4
+  xcodebuild "$action" \
     -workspace "$workspace.xcworkspace" \
     -scheme "$scheme" \
-    -destination 'generic/platform=iOS Simulator' \
+    -destination "$destination" \
     -configuration Debug \
     CODE_SIGNING_ALLOWED=NO \
     COMPILER_INDEX_STORE_ENABLE=NO \
     ARCHS=arm64 \
     "$@"
+}
+
+build_example() {
+  xcodebuild_example build 'generic/platform=iOS Simulator' "$@"
 }
 
 # CocoaPods clears its cache when another tool version uses it.
@@ -99,6 +104,15 @@ case "$phase:$component" in
     cd libraries/react-native-iap/example/ios
     # CodeQL can crash on Nitro's C++ types and then drops every file in the batch.
     build_example example example SWIFT_ENABLE_BATCH_MODE=NO
+    ;;
+  test:react-native)
+    cd libraries/react-native-iap/example/ios
+    simulator="$(xcrun simctl list devices available -j |
+      jq -er '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')"
+    # The traced build's settings, so only the test bundle compiles.
+    xcodebuild_example test "platform=iOS Simulator,id=$simulator" example example \
+      SWIFT_ENABLE_BATCH_MODE=NO \
+      -only-testing:exampleTests/ConnectOnDemandTests
     ;;
   prepare:expo | prepare:expo-onside) prepare_expo ;;
   build:expo | build:expo-onside)

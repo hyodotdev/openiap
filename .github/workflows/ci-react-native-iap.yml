@@ -277,7 +277,7 @@ jobs:
     name: iOS example (Xcode 27)
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -319,36 +319,15 @@ jobs:
           export CP_CACHE_DIR
           bundle exec pod install --repo-update
 
-      - name: Build scene-based iOS example
+      # The bridge tests run on Codemagic (codemagic.yaml): a simulator starves this runner.
+      - name: Build scene-based iOS example and its tests
         working-directory: libraries/react-native-iap/example/ios
         run: |
-          set -o pipefail
-          xcodebuild build \
+          xcodebuild build-for-testing \
             -workspace example.xcworkspace \
             -scheme example \
             -destination 'generic/platform=iOS Simulator' \
             -configuration Debug \
             CODE_SIGNING_ALLOWED=NO \
-            COMPILER_INDEX_STORE_ENABLE=NO
-
-      - name: Test iOS bridge lifecycle and purchase delivery
-        working-directory: libraries/react-native-iap/example/ios
-        run: |
-          set -euo pipefail
-          iap_test_simulator=$(xcrun simctl list devices available -j | node -e '
-            const {readFileSync} = require("node:fs");
-            const devices = JSON.parse(readFileSync(0, "utf8")).devices;
-            const device = Object.values(devices).flat().find(
-              device => device.isAvailable && device.name.startsWith("iPhone")
-            );
-            if (!device) throw new Error("No available iPhone simulator");
-            process.stdout.write(device.udid);
-          ')
-          xcodebuild test \
-            -workspace example.xcworkspace \
-            -scheme example \
-            -destination "platform=iOS Simulator,id=$iap_test_simulator" \
-            -configuration Debug \
-            -only-testing:exampleTests/ConnectOnDemandTests \
-            CODE_SIGNING_ALLOWED=NO \
+            ARCHS=arm64 \
             COMPILER_INDEX_STORE_ENABLE=NO
