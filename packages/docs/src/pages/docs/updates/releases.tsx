@@ -202,6 +202,24 @@ const REACT_NATIVE_NITRO_CAUSE_RELEASES: readonly ReleaseMetadata[] = [
   },
 ];
 
+const IOS_PRODUCT_LOAD_ERROR_RELEASES: readonly ReleaseMetadata[] = [
+  { name: 'openiap-apple', version: '4.5.2', tag: '4.5.2' },
+  {
+    name: 'react-native-iap',
+    version: '17.7.2',
+    tag: 'react-native-iap-17.7.2',
+  },
+  { name: 'expo-iap', version: '6.8.2', tag: 'expo-iap-6.8.2' },
+  {
+    name: 'flutter_inapp_purchase',
+    version: '11.8.2',
+    tag: 'flutter-iap-11.8.2',
+  },
+  { name: 'godot-iap', version: '4.7.2', tag: 'godot-iap-4.7.2' },
+  { name: 'kmp-iap', version: '4.6.2', tag: 'kmp-iap-4.6.2' },
+  { name: 'OpenIap.Maui', version: '3.6.2', tag: 'maui-iap-3.6.2' },
+];
+
 const PURCHASE_RELIABILITY_RELEASES: readonly ReleaseMetadata[] = [
   {
     name: '@hyodotdev/openiap-client-protocol',
@@ -1089,6 +1107,62 @@ function Releases() {
   }
 
   const allNotes: Note[] = [
+    {
+      id: 'ios-product-load-errors-2026-12-26',
+      date: new Date('2026-12-26'),
+      element: (
+        <div key="ios-product-load-errors-2026-12-26" style={noteCardStyle}>
+          {IOS_PRODUCT_LOAD_ERROR_RELEASES.map((release) => (
+            <span key={release.tag} id={release.tag} aria-hidden="true" />
+          ))}
+          <AnchorLink id="ios-product-load-errors-2026-12-26" level="h4">
+            December 26, 2026 - A failed iOS product load is no longer a
+            purchase error
+          </AnchorLink>
+          <p>
+            When <code>fetchProducts</code> fails on iOS, only the call itself
+            fails. The same error no longer reaches{' '}
+            <code>purchaseErrorListener</code> or <code>onPurchaseError</code>,
+            so an app that loads products at launch does not show a payment
+            error to someone who never tried to buy.
+          </p>
+          <ul>
+            <li>
+              <strong>openiap-apple 4.5.2</strong>: <code>OpenIapStore</code>{' '}
+              still records the failure in <code>status.lastError</code>, but
+              leaves <code>currentPurchaseError</code> alone.
+            </li>
+            <li>
+              The framework libraries below include this fix. In React Native
+              and Expo, <code>useIAP</code> still reports a failed load through{' '}
+              <code>onError</code>. In Godot, it still arrives through{' '}
+              <code>products_fetched</code>.
+            </li>
+            <li>
+              <strong>Check your app</strong> if it watches only{' '}
+              <code>purchaseErrorListener</code> for failed product loads on
+              iOS: handle the error from{' '}
+              <Link to="/docs/apis/fetch-products">
+                <code>fetchProducts</code>
+              </Link>{' '}
+              instead.
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
+          <ul>
+            {IOS_PRODUCT_LOAD_ERROR_RELEASES.map((release) => (
+              <li key={release.tag}>
+                <a
+                  href={`https://github.com/hyodotdev/openiap/releases/tag/${release.tag}`}
+                >
+                  {getReleaseLabel(release)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ),
+    },
     {
       id: 'purchase-reliability-2026-12-22',
       date: new Date('2026-12-22'),
