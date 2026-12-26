@@ -29,7 +29,7 @@ function ReactNativeSetup() {
         projects only and requires <strong>React Native 0.79+</strong> (Nitro
         Modules), <strong>iOS 15.0+</strong> (StoreKit 2), and{' '}
         <strong>Android minSdkVersion {ANDROID_SDK.minSdk}+</strong> with{' '}
-        <strong>compileSdkVersion {ANDROID_SDK.compileSdk}+</strong>. Expo
+        <strong>compileSdkVersion {ANDROID_SDK.appCompileSdk}+</strong>. Expo
         support ended in v15.0.0 — use <a href="/docs/setup/expo">expo-iap</a>{' '}
         in a native development build instead; it provides the same API on Expo
         Modules. Neither library runs in Expo Go. If initialized there,
@@ -112,9 +112,30 @@ npm install react-native-iap react-native-nitro-modules`}
         </h3>
         <ul>
           <li>
-            Install CocoaPods:
+            Use CocoaPods for the iOS project. React Native 0.87 and later
+            creates new apps with Swift Package Manager, which react-native-iap{' '}
+            <a
+              href="https://github.com/hyodotdev/openiap/issues/655"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              does not support yet
+            </a>
+            . Create the app with <code>--skip-spm</code>. If yours already uses
+            Swift Package Manager, switch it from its root folder:
             <CodeBlock language="bash">
-              {`cd ios && bundle exec pod install`}
+              {`npx react-native spm deinit`}
+            </CodeBlock>
+            React Native 0.87 and 0.88 also strip <code>ios/Podfile</code> when
+            they create the app, and this command does not restore it. Copy the
+            file from a new app created with <code>--skip-spm</code> and change
+            its target name to yours.
+          </li>
+          <li>
+            Install the pods from the root folder of your app:
+            <CodeBlock language="bash">
+              {`bundle install # once per project
+cd ios && bundle exec pod install`}
             </CodeBlock>
             <code>pod install</code> adds OpenIAP to the project as a Swift
             package at the exact version this release pins, so the first Xcode
@@ -148,7 +169,21 @@ npm install react-native-iap react-native-nitro-modules`}
           </a>
         </h3>
         <ul>
-          <li>No additional native configuration needed</li>
+          <li>
+            React Native 0.80 and later needs no extra configuration. 0.79 needs
+            a newer Kotlin in <code>android/build.gradle</code>:
+            <CodeBlock language="groovy">
+              {`// Change only these lines and keep the rest of the file.
+buildscript {
+    ext {
+        kotlinVersion = "2.1.20"
+    }
+    dependencies {
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.20")
+    }
+}`}
+            </CodeBlock>
+          </li>
           <li>
             Uses Google Play Billing {GOOGLE_PLAY_BILLING.version}+ with
             automatic service reconnection
@@ -333,7 +368,9 @@ function Store() {
           <a href="/docs/errors">
             <code>ErrorCode</code>
           </a>{' '}
-          for the full error reference.
+          for the full error reference. If the screen stays blank or a button
+          has no price, see <a href="#products-not-found">Products not found</a>
+          .
         </p>
 
         <Callout kind="warning" title="Critical">
@@ -538,7 +575,23 @@ Alert.alert('Error', getUserFriendlyErrorMessage(error));`}
             #
           </a>
         </h2>
-        <h3>Products not found</h3>
+        <h3 id="products-not-found" className="anchor-heading">
+          Products not found
+          <a href="#products-not-found" className="anchor-link">
+            #
+          </a>
+        </h3>
+        <p>
+          The App Store and Google Play do not treat this as an error. On iOS
+          the product is missing from the list, so the screen may stay blank. On
+          Google Play it comes back with an empty title and price, and{' '}
+          <code>productStatusAndroid</code> can say why. Amazon and Horizon are
+          covered in{' '}
+          <a href="/docs/apis/fetch-products">
+            <code>fetchProducts</code>
+          </a>
+          . To fix it:
+        </p>
         <ul>
           <li>
             Ensure all agreements are signed in App Store Connect / Google Play
@@ -560,8 +613,21 @@ Alert.alert('Error', getUserFriendlyErrorMessage(error));`}
             iOS: Run <code>cd ios &amp;&amp; bundle exec pod install</code>
           </li>
           <li>
+            iOS:{' '}
+            <code>
+              Package.swift is missing for library &quot;react-native-iap&quot;
+            </code>
+            , or a message that it{' '}
+            <code>has mixed Swift + Objective-C/C++ sources</code>, means the
+            app still uses Swift Package Manager. Switch it to CocoaPods as in{' '}
+            <a href="#ios-setup">iOS</a>. The fixes those messages suggest do
+            not work: one generates a <code>Package.swift</code>, but Nitro
+            Modules cannot compile that way either, and the other leaves the
+            library out of the app.
+          </li>
+          <li>
             Android: Ensure{' '}
-            <code>compileSdkVersion {ANDROID_SDK.compileSdk}+</code> in{' '}
+            <code>compileSdkVersion {ANDROID_SDK.appCompileSdk}+</code> in{' '}
             <code>android/build.gradle</code>
           </li>
           <li>
@@ -576,18 +642,18 @@ Alert.alert('Error', getUserFriendlyErrorMessage(error));`}
         <p>
           If your iOS build fails with{' '}
           <code>'folly/coro/Coroutine.h' file not found</code> from{' '}
-          <code>RCT-Folly/folly/Expected.h</code>, add these defines to your{' '}
-          <code>Podfile</code> post_install block:
+          <code>RCT-Folly/folly/Expected.h</code>, add these defines to the{' '}
+          <code>post_install</code> block your <code>Podfile</code> already has,
+          after <code>react_native_post_install(...)</code>. CocoaPods rejects a
+          second <code>post_install</code> block.
         </p>
         <CodeBlock language="text">
-          {`post_install do |installer|
-  installer.pods_project.targets.each do |target|
-    target.build_configurations.each do |config|
-      config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] ||= ['$(inherited)']
-      config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] << 'FOLLY_NO_CONFIG=1'
-      config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] << 'FOLLY_CFG_NO_COROUTINES=1'
-      config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] << 'FOLLY_HAS_COROUTINES=0'
-    end
+          {`installer.pods_project.targets.each do |target|
+  target.build_configurations.each do |config|
+    config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] ||= ['$(inherited)']
+    config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] << 'FOLLY_NO_CONFIG=1'
+    config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] << 'FOLLY_CFG_NO_COROUTINES=1'
+    config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] << 'FOLLY_HAS_COROUTINES=0'
   end
 end`}
         </CodeBlock>
@@ -597,26 +663,23 @@ end`}
           If you see errors in <code>AnyMap.swift</code> related to{' '}
           <code>cppPart.pointee</code>, switch the <code>NitroModules</code> pod
           to the Swift 5 language mode (<code>SWIFT_VERSION = '5.0'</code>) as a
-          temporary workaround:
+          temporary workaround. Add this to the existing{' '}
+          <code>post_install</code> block in <code>ios/Podfile</code>:
         </p>
         <CodeBlock language="text">
-          {`# ios/Podfile - add inside post_install block
-post_install do |installer|
-  installer.pods_project.targets.each do |target|
-    if target.name == 'NitroModules'
-      target.build_configurations.each do |config|
-        config.build_settings['SWIFT_VERSION'] = '5.0'
-      end
+          {`installer.pods_project.targets.each do |target|
+  if target.name == 'NitroModules'
+    target.build_configurations.each do |config|
+      config.build_settings['SWIFT_VERSION'] = '5.0'
     end
   end
 end`}
         </CodeBlock>
 
         <Callout kind="tip" title="Recommended path">
-          Upgrade to RN 0.79+, update <code>react-native-nitro-modules</code>{' '}
-          and <code>nitro-codegen</code> to latest, then{' '}
-          <code>pod install</code> and do a clean build. If issues persist,
-          share a minimal repro (<code>package.json</code> +{' '}
+          Upgrade to RN 0.79+, update <code>react-native-nitro-modules</code> to
+          latest, then run <code>pod install</code> and do a clean build. If
+          issues persist, share a minimal repro (<code>package.json</code> +{' '}
           <code>Podfile</code>) on{' '}
           <a
             href="https://github.com/hyodotdev/openiap/issues"

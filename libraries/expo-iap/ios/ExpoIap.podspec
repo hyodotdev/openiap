@@ -11,10 +11,9 @@ Pod::Spec.new do |s|
   s.license        = package['license']
   s.author         = package['author']
   s.homepage       = package['homepage']
-  # Do not change iOS from 13.4: 15.0 can make expo prebuild exclude the module in
-  # some Expo SDKs (https://github.com/hyochan/expo-iap/issues/168). Apps still
-  # need iOS 15.0 and tvOS 16.0, the OpenIAP Swift package's minimums.
-  s.platforms      = { :ios => '13.4', :tvos => '16.0' }
+  # The OpenIAP Swift package's minimums. Expo autolinking skips this pod when an
+  # app targets less, so never raise them past a supported Expo SDK's default.
+  s.platforms      = { :ios => '15.0', :tvos => '16.0' }
   s.swift_version  = '5.9'
   s.source         = { :path => '.' }
   s.static_framework = true

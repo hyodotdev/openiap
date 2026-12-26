@@ -38,6 +38,21 @@ class ConnectionStateListenerTest {
     }
 
     @Test
+    fun `a dropped client is closed before listeners can reconnect`() {
+        val module = module()
+        val client = billingClient()
+        setBillingClient(module, client)
+        var stateWhenNotified: Int? = null
+        module.addConnectionStateListener(
+            OpenIapConnectionStateListener { stateWhenNotified = client.connectionState }
+        )
+
+        module.handleBillingServiceDisconnected(client)
+
+        assertEquals(BillingClient.ConnectionState.CLOSED, stateWhenNotified)
+    }
+
+    @Test
     fun `a superseded client does not notify`() {
         val module = module()
         val live = billingClient()

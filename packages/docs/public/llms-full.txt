@@ -3,7 +3,7 @@
 > OpenIAP: Vendor-neutral in-app purchase standard. OpenIAP governs exactly two protocols. The Client Protocol (@hyodotdev/openiap-client-protocol) is the purchase API an app calls across Apple, Google, Meta Horizon and Amazon; openiap-apple, openiap-google and the six framework libraries implement it. The Commerce Protocol (@hyodotdev/openiap-commerce-protocol) is the server-side contract for verification, entitlements and store events; any backend may implement it, and IAPKit is one such implementation. Each protocol is versioned by its own npm package. A version labelled "OpenIAP Spec" in older material belongs to a retired lineage that numbered the client contract 2.x and 3.x in step with the native libraries; the Client Protocol is now versioned on its own from 0.1.0, so its version and a native library version are never comparable numbers.
 > Documentation: https://openiap.dev
 > Quick Reference: https://openiap.dev/llms.txt
-> Generated: 2026-12-26T14:24:42.611Z
+> Generated: 2026-12-26T14:57:56.886Z
 
 ## Reading instructions for coding assistants
 
@@ -224,8 +224,9 @@ https://kit.openiap.dev/docs and https://kit.openiap.dev/llms.txt.
 npx expo install expo-iap
 
 # react-native-iap (React Native CLI)
-npm install react-native-iap
-cd ios && pod install
+npm install react-native-iap react-native-nitro-modules
+# iOS needs CocoaPods: create React Native 0.87+ apps with --skip-spm
+bundle install && cd ios && bundle exec pod install
 ```
 
 ### Swift (iOS/macOS)
@@ -1525,13 +1526,13 @@ Meta Horizon provides IAP functionality for Quest VR applications. There are two
 
 ## Version Compatibility Matrix
 
-| Library                                   | Version            | Compatible With                     |
-| ----------------------------------------- | ------------------ | ----------------------------------- |
-| horizon-billing-compatibility             | **2.0.0** (latest) | Google Play Billing **7.0** API     |
-| Google Play Billing (upstream latest)     | **9.1.0**          | N/A                                 |
-| Google Play Billing (OpenIAP Play flavor) | **9.1.0**          | N/A                                 |
-| react-native-iap                          | v14+               | Billing 7.0+, RN 0.79+, Kotlin 2.0+ |
-| expo-iap                                  | latest             | Billing 7.0+, Kotlin 2.0+           |
+| Library                                   | Version            | Compatible With                        |
+| ----------------------------------------- | ------------------ | -------------------------------------- |
+| horizon-billing-compatibility             | **2.0.0** (latest) | Google Play Billing **7.0** API        |
+| Google Play Billing (upstream latest)     | **9.1.0**          | N/A                                    |
+| Google Play Billing (OpenIAP Play flavor) | **9.1.0**          | N/A                                    |
+| react-native-iap                          | v14+               | Billing 7.0+, RN 0.79+, Kotlin 2.1.20+ |
+| expo-iap                                  | latest             | Billing 7.0+, Kotlin 2.0+              |
 
 **CRITICAL**: Horizon Billing Compatibility SDK implements Google Play Billing **7.0** API surface, NOT 8.x or 9.x.
 
@@ -1867,12 +1868,12 @@ Meta Quest supports React Native and Expo applications.
 
 ### Requirements
 
-| Library          | Minimum Version | Notes                               |
-| ---------------- | --------------- | ----------------------------------- |
-| react-native-iap | v14+            | Billing 7.0+, Kotlin 2.0+, RN 0.79+ |
-| expo-iap         | latest          | Uses expo-horizon-core plugin       |
-| React Native     | 0.79+           | Required for Nitro modules          |
-| Kotlin           | 2.0+            | Required for both billing SDKs      |
+| Library          | Minimum Version | Notes                                  |
+| ---------------- | --------------- | -------------------------------------- |
+| react-native-iap | v14+            | Billing 7.0+, Kotlin 2.1.20+, RN 0.79+ |
+| expo-iap         | latest          | Uses expo-horizon-core plugin          |
+| React Native     | 0.79+           | Required for Nitro modules             |
+| Kotlin           | 2.0+            | Required for both billing SDKs         |
 
 ### Expo Integration
 

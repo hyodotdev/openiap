@@ -12,13 +12,13 @@ Meta Horizon provides IAP functionality for Quest VR applications. There are two
 
 ## Version Compatibility Matrix
 
-| Library                                   | Version            | Compatible With                     |
-| ----------------------------------------- | ------------------ | ----------------------------------- |
-| horizon-billing-compatibility             | **2.0.0** (latest) | Google Play Billing **7.0** API     |
-| Google Play Billing (upstream latest)     | **9.1.0**          | N/A                                 |
-| Google Play Billing (OpenIAP Play flavor) | **9.1.0**          | N/A                                 |
-| react-native-iap                          | v14+               | Billing 7.0+, RN 0.79+, Kotlin 2.0+ |
-| expo-iap                                  | latest             | Billing 7.0+, Kotlin 2.0+           |
+| Library                                   | Version            | Compatible With                        |
+| ----------------------------------------- | ------------------ | -------------------------------------- |
+| horizon-billing-compatibility             | **2.0.0** (latest) | Google Play Billing **7.0** API        |
+| Google Play Billing (upstream latest)     | **9.1.0**          | N/A                                    |
+| Google Play Billing (OpenIAP Play flavor) | **9.1.0**          | N/A                                    |
+| react-native-iap                          | v14+               | Billing 7.0+, RN 0.79+, Kotlin 2.1.20+ |
+| expo-iap                                  | latest             | Billing 7.0+, Kotlin 2.0+              |
 
 **CRITICAL**: Horizon Billing Compatibility SDK implements Google Play Billing **7.0** API surface, NOT 8.x or 9.x.
 
@@ -354,12 +354,12 @@ Meta Quest supports React Native and Expo applications.
 
 ### Requirements
 
-| Library          | Minimum Version | Notes                               |
-| ---------------- | --------------- | ----------------------------------- |
-| react-native-iap | v14+            | Billing 7.0+, Kotlin 2.0+, RN 0.79+ |
-| expo-iap         | latest          | Uses expo-horizon-core plugin       |
-| React Native     | 0.79+           | Required for Nitro modules          |
-| Kotlin           | 2.0+            | Required for both billing SDKs      |
+| Library          | Minimum Version | Notes                                  |
+| ---------------- | --------------- | -------------------------------------- |
+| react-native-iap | v14+            | Billing 7.0+, Kotlin 2.1.20+, RN 0.79+ |
+| expo-iap         | latest          | Uses expo-horizon-core plugin          |
+| React Native     | 0.79+           | Required for Nitro modules             |
+| Kotlin           | 2.0+            | Required for both billing SDKs         |
 
 ### Expo Integration
 

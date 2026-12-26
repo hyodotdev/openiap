@@ -486,6 +486,8 @@ class OpenIapModule(
             client,
             OpenIapError.ServiceDisconnected("Billing service disconnected during purchase"),
         )
+        // The service binding outlives a disconnect, and nothing else can reach this client.
+        if (droppedLiveClient) client.endConnection()
         // Notify last, once module state has settled, and never for a superseded client.
         if (droppedLiveClient) notifyBillingServiceDisconnected()
     }
@@ -1736,7 +1738,7 @@ class OpenIapModule(
                 ).invoke(client, activity, requestParams, listener) as? BillingResult
 
                 if (submitResult != null && submitResult.responseCode != BillingClient.BillingResponseCode.OK) {
-                    operation.fail(OpenIapError.PurchaseFailed(submitResult.debugMessage))
+                    operation.fail(submitResult.toOpenIapError())
                 }
             } catch (e: NoSuchMethodException) {
                 OpenIapLog.error("showInAppMessages not found. Requires Billing Library 4.1.0+", e, TAG)

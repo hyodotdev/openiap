@@ -497,7 +497,8 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
             // macOS: Use NSWindow (macOS 15.2+)
             if #available(macOS 15.2, *) {
                 let window: NSWindow? = await MainActor.run {
-                    NSApplication.shared.windows.first
+                    let app = NSApplication.shared
+                    return app.keyWindow ?? app.mainWindow ?? app.windows.first(where: \.isVisible) ?? app.windows.first
                 }
                 guard let window else {
                     let error = PurchaseError.make(code: .purchaseError, message: "Could not find window")
@@ -797,8 +798,7 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
     /// See: https://openiap.dev/docs/apis/ios/is-transaction-verified-ios
     public func isTransactionVerifiedIOS(sku: String) async throws -> Bool {
         try await ensureConnection()
-        let product = try await storeProduct(for: sku)
-        guard let result = await product.latestTransaction else { return false }
+        guard let result = await Transaction.latest(for: sku) else { return false }
         do {
             _ = try checkVerified(result)
             return true
@@ -811,13 +811,7 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
     /// See: https://openiap.dev/docs/apis/ios/get-transaction-jws-ios
     public func getTransactionJwsIOS(sku: String) async throws -> String? {
         try await ensureConnection()
-        let product = try await storeProduct(for: sku)
-        guard let result = await product.latestTransaction else {
-            let error = PurchaseError.make(code: .skuNotFound, productId: sku)
-            emitPurchaseError(error)
-            throw error
-        }
-        return result.jwsRepresentation
+        return await Transaction.latest(for: sku)?.jwsRepresentation
     }
 
     // MARK: - Validation
@@ -1301,15 +1295,12 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
     /// See: https://openiap.dev/docs/apis/ios/current-entitlement-ios
     public func currentEntitlementIOS(sku: String) async throws -> PurchaseIOS? {
         try await ensureConnection()
-        let product = try await storeProduct(for: sku)
 
+        // Read by ID: a product the store no longer returns keeps its entitlement.
         let entitlements: Transaction.Transactions
-        // Product.currentEntitlements ships in the Xcode 26 SDK and is
-        // back-deployed by StoreKit. Xcode 16.4 also uses Swift 6.1, so the
-        // compiler guard must stay at Swift 6.2+ to keep that SDK buildable.
         #if compiler(>=6.2)
         if #available(iOS 18.4, macOS 15.4, tvOS 18.4, watchOS 11.4, visionOS 2.4, *) {
-            entitlements = product.currentEntitlements
+            entitlements = Transaction.currentEntitlements(for: sku)
         } else {
             entitlements = Transaction.currentEntitlements
         }
@@ -1353,8 +1344,7 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
     /// See: https://openiap.dev/docs/apis/ios/latest-transaction-ios
     public func latestTransactionIOS(sku: String) async throws -> PurchaseIOS? {
         try await ensureConnection()
-        let product = try await storeProduct(for: sku)
-        guard let result = await product.latestTransaction else { return nil }
+        guard let result = await Transaction.latest(for: sku) else { return nil }
         do {
             let transaction = try checkVerified(result)
             return await StoreKitTypesBridge.purchaseIOS(from: transaction, jwsRepresentation: result.jwsRepresentation)
@@ -1378,8 +1368,7 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
         // tvOS: Transaction.beginRefundRequest not available on tvOS
         // watchOS: Transaction.beginRefundRequest not available on watchOS
         #if !os(tvOS) && !os(watchOS)
-        let product = try await storeProduct(for: sku)
-        guard let result = await product.latestTransaction else {
+        guard let result = await Transaction.latest(for: sku) else {
             let error = PurchaseError.make(code: .skuNotFound, productId: sku)
             emitPurchaseError(error)
             throw error

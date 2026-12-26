@@ -40,7 +40,6 @@ fun readOpenIapDependencyVersion(coordinate: String): String {
 val openIapCompileSdk = readOpenIapAndroidInt("compileSdk")
 val openIapMinSdk = readOpenIapAndroidInt("minSdk")
 val openIapTargetSdk = openIapCompileSdk
-val openIapCoreVersion = readOpenIapDependencyVersion("androidx.core:core")
 val openIapLifecycleRuntimeVersion = readOpenIapDependencyVersion("androidx.lifecycle:lifecycle-runtime")
 val openIapLifecycleViewModelVersion = readOpenIapDependencyVersion("androidx.lifecycle:lifecycle-viewmodel")
 val openIapJunitVersion = readOpenIapDependencyVersion("junit:junit")
@@ -153,7 +152,6 @@ dependencies {
     val composeMaterialIconsVersion =
         (project.findProperty("COMPOSE_MATERIAL_ICONS_VERSION") as String?) ?: "1.7.8"
 
-    implementation("androidx.core:core:$openIapCoreVersion")
     implementation("androidx.lifecycle:lifecycle-runtime:$openIapLifecycleRuntimeVersion")
     implementation("androidx.activity:activity-compose:1.13.0")
 
