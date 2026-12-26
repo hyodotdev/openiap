@@ -59,7 +59,7 @@ of writing:
 | Fire tablet | `GN43T503515200BA`          |
 | Quest 3     | `2G0YC5ZG480381`            |
 | Vega device | `G0733M085512021G`          |
-| iPhone      | `00008110-0004081E1A79801E` |
+| iPhone      | `00008110-0009381E1E85401E` |
 
 The iPhone UDID has changed mid-session before (re-enumeration); re-check it
 after any `device was not found` error instead of retrying the stale id. The
