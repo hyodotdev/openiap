@@ -1294,6 +1294,8 @@ test("Swift CodeQL runs on hosted runners and on Codemagic without secrets", () 
     assert.equal(name, `swift-${component}`);
     // Push events alone: a fork's pull request must not reach these machines.
     assert.deepEqual(triggering.events, ["push"], name);
+    // A release needs every check of its commit, so a later push cancels none.
+    assert.equal(triggering.cancel_previous_builds, false, name);
     assert.equal(environment.groups, undefined, name);
     assert.equal(workflow.integrations, undefined, name);
     assert.equal(workflow.publishing, undefined, name);

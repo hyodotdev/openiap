@@ -18,7 +18,8 @@ definitions:
       branch_patterns:
         - pattern: "*"
           include: true
-      cancel_previous_builds: true
+      # A release waits for this commit's checks, so a later push must not cancel them.
+      cancel_previous_builds: false
     scripts:
       - name: Install Bun
         script: |
