@@ -28,6 +28,10 @@ function withPatchedWorkflows(patch, run) {
       path.join(root, ".github/workflows"),
       { recursive: true },
     );
+    fs.copyFileSync(
+      path.join(repositoryRoot, "codemagic.yaml"),
+      path.join(root, "codemagic.yaml"),
+    );
     patch(path.join(root, ".github/workflows"));
     run(root);
   } finally {
@@ -288,7 +292,6 @@ test("rejects negation without the some-with-excludes quantifier", () => {
         ),
         [
           "codeql.yml:codeql-scope/core: negated patterns require predicate-quantifier: some-with-excludes",
-          "codeql.yml:codeql-scope/wrappers: negated patterns require predicate-quantifier: some-with-excludes",
         ],
       );
     },
@@ -298,23 +301,41 @@ test("rejects negation without the some-with-excludes quantifier", () => {
 test("rejects negation forms outside the audited vocabulary", () => {
   withPatchedWorkflows(
     (workflows) => {
-      const file = path.join(workflows, "codeql.yml");
-      fs.writeFileSync(
-        file,
-        fs
-          .readFileSync(file, "utf8")
-          .replace(
-            "              - 'libraries/expo-iap/**'\n              - 'libraries-versions.jsonc'",
-            "              - 'libraries/expo-iap/**'\n              - '!libraries/expo-iap/docs/**'\n              - 'libraries-versions.jsonc'",
-          ),
+      const file = path.join(workflows, "../../codemagic.yaml");
+      const source = fs.readFileSync(file, "utf8");
+      const mutated = source.replace(
+        '          - "**/*.md"\n',
+        '          - "**/*.md"\n          - packages/apple/docs/**\n',
       );
+      assert.notEqual(mutated, source, "excludes fixture did not match");
+      fs.writeFileSync(file, mutated);
     },
     (root) => {
       assert.ok(
         findPolicyViolations(root).some((finding) =>
-          finding.includes(
-            "unsupported negation '!libraries/expo-iap/docs/**'",
-          ),
+          finding.includes("unsupported negation '!packages/apple/docs/**'"),
+        ),
+      );
+    },
+  );
+});
+
+test("rejects a fork filter that differs from the Codemagic core filter", () => {
+  withPatchedWorkflows(
+    (workflows) => {
+      const file = path.join(workflows, "codeql.yml");
+      const source = fs.readFileSync(file, "utf8");
+      const mutated = source.replace(
+        "              - 'packages/conformance/apple/**'\n",
+        "",
+      );
+      assert.notEqual(mutated, source, "core filter fixture did not match");
+      fs.writeFileSync(file, mutated);
+    },
+    (root) => {
+      assert.ok(
+        findPolicyViolations(root).includes(
+          "codeql.yml: the fork filter and codemagic.yaml swift-core must watch the same sources",
         ),
       );
     },

@@ -21,26 +21,23 @@ concurrency:
 jobs:
   codeql-scope:
     name: Detect CodeQL Scope
+    # Codemagic (codemagic.yaml) analyzes Swift for this repository's own branches.
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: read
     outputs:
-      swift_core: ${{ github.event_name != 'pull_request' || steps.core.outputs.swift_core == 'true' }}
-      swift_wrappers: ${{ github.event_name != 'pull_request' || steps.wrappers.outputs.changes != '[]' }}
-      swift_components: >-
-        ${{ github.event_name != 'pull_request' &&
-        '["react-native","expo","expo-onside","flutter","godot"]' ||
-        steps.wrappers.outputs.changes }}
+      swift_core: ${{ steps.core.outputs.swift_core == 'true' }}
     steps:
       - name: Checkout
-        if: github.event_name == 'pull_request'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
       - name: Detect Apple core changes
-        if: github.event_name == 'pull_request'
         id: core
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         with:
@@ -55,54 +52,7 @@ jobs:
               - '.github/workflows/codeql.yml'
               - '.github/codeql/**'
               - '.github/actions/setup-xcode/**'
-              - '!**/*.md'
-
-      - name: Detect Swift wrapper changes
-        if: github.event_name == 'pull_request'
-        id: wrappers
-        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
-        with:
-          predicate-quantifier: some-with-excludes
-          filters: |
-            react-native:
-              - 'libraries/react-native-iap/**'
-              - 'libraries-versions.jsonc'
-              - 'openiap-versions.json'
-              - '.github/workflows/codeql.yml'
-              - '.github/codeql/**'
-              - '.github/actions/setup-xcode/**'
-              - '.github/actions/setup-ruby/**'
-              - '!**/*.md'
-            expo:
-              - 'libraries/expo-iap/**'
-              - 'libraries-versions.jsonc'
-              - 'openiap-versions.json'
-              - '.github/workflows/codeql.yml'
-              - '.github/codeql/**'
-              - '.github/actions/setup-xcode/**'
-              - '!**/*.md'
-            expo-onside:
-              - 'libraries/expo-iap/**'
-              - 'libraries-versions.jsonc'
-              - 'openiap-versions.json'
-              - '.github/workflows/codeql.yml'
-              - '.github/codeql/**'
-              - '.github/actions/setup-xcode/**'
-              - '!**/*.md'
-            flutter:
-              - 'libraries/flutter_inapp_purchase/**'
-              - 'libraries-versions.jsonc'
-              - 'openiap-versions.json'
-              - '.github/workflows/codeql.yml'
-              - '.github/codeql/**'
-              - '.github/actions/setup-xcode/**'
-              - '!**/*.md'
-            godot:
-              - 'libraries/godot-iap/**'
-              - 'openiap-versions.json'
-              - '.github/workflows/codeql.yml'
-              - '.github/codeql/**'
-              - '.github/actions/setup-xcode/**'
+              - 'scripts/ci/swift-analysis.sh'
               - '!**/*.md'
 
   analyze:
@@ -347,7 +297,11 @@ jobs:
   analyze-swift:
     name: Analyze (swift)
     needs: codeql-scope
-    if: needs.codeql-scope.outputs.swift_core == 'true'
+    if: >-
+      !cancelled() &&
+      (github.event_name == 'schedule' ||
+      github.event_name == 'workflow_dispatch' ||
+      needs.codeql-scope.outputs.swift_core == 'true')
     runs-on: macos-26
     timeout-minutes: 45
     permissions:
@@ -362,11 +316,8 @@ jobs:
       - name: Set up Xcode
         uses: ./.github/actions/setup-xcode
 
-      # Tests run before CodeQL's tracer exists: the tracer forces the x86_64
-      # loader path, which cannot load arm64 test bundles.
       - name: Test Apple core
-        working-directory: packages/apple
-        run: swift test
+        run: bash scripts/ci/swift-analysis.sh prepare core
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
@@ -376,12 +327,8 @@ jobs:
           queries: security-extended
           config-file: ./.github/codeql/codeql-config.yml
 
-      # Clean so the traced build recompiles everything; a cache hit would
-      # leave the CodeQL database empty.
       - name: Build Apple core and provider conformance for analysis
-        run: |
-          swift package clean
-          swift build --build-tests
+        run: bash scripts/ci/swift-analysis.sh build core
 
       - name: Analyze
         uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
@@ -390,11 +337,7 @@ jobs:
 
   analyze-swift-wrappers:
     name: Analyze (swift / ${{ matrix.component }})
-    needs: codeql-scope
-    if: >-
-      needs.codeql-scope.outputs.swift_wrappers == 'true' &&
-      (github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     # Not xcode-27: that image cannot load the Swift macro plugin server.
     runs-on: macos-26
     # Expo's traced build has taken up to 85 minutes on a hosted runner.
@@ -404,10 +347,11 @@ jobs:
       security-events: write
     env:
       LANG: en_US.UTF-8
+      COMPONENT: ${{ matrix.component }}
     strategy:
       fail-fast: false
       matrix:
-        component: ${{ fromJSON(needs.codeql-scope.outputs.swift_components) }}
+        component: [react-native, expo, expo-onside, flutter, godot]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -445,14 +389,8 @@ jobs:
         id: xcode
         uses: ./.github/actions/setup-xcode
 
-      # Native test pass before the tracer exists; see the core job's note.
-      - name: Test Godot Swift wrapper
-        if: matrix.component == 'godot'
-        working-directory: libraries/godot-iap
-        run: |
-          make setup-swiftgodot
-          cd ios-gdextension
-          swift test
+      - name: Prepare Swift wrapper
+        run: bash scripts/ci/swift-analysis.sh prepare "$COMPONENT"
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
@@ -462,86 +400,10 @@ jobs:
           queries: security-extended
           config-file: ./.github/codeql/codeql-config.yml
 
-      - name: Build React Native Swift wrapper
-        if: matrix.component == 'react-native'
-        working-directory: libraries/react-native-iap
-        env:
-          CURL_HOME: ${{ runner.temp }}/codeql-react-native-curl
-          # React Native uses this base for the same Maven artifacts and checksums.
-          ENTERPRISE_REPOSITORY: https://repo.maven.apache.org/maven2
-        run: |
-          # CocoaPods downloads can stall even when React Native's own cache is warm.
-          mkdir -p "$CURL_HOME"
-          cat > "$CURL_HOME/.curlrc" <<'CURL_CONFIG'
-          connect-timeout = 30
-          max-time = 300
-          speed-time = 60
-          speed-limit = 1024
-          retry = 2
-          retry-all-errors
-          retry-max-time = 600
-          CURL_CONFIG
-          corepack enable
-          corepack prepare yarn@3.6.1 --activate
-          yarn install --immutable
-          yarn nitrogen
-          cd example
-          BUNDLE_FROZEN=true bundle install
-          cd ios
-          # CocoaPods clears its cache when another tool version uses it.
-          CP_CACHE_DIR="$RUNNER_TOOL_CACHE/cocoapods/$(bundle exec pod --version)"
-          export CP_CACHE_DIR
-          bundle exec pod install --repo-update
-          # One simulator architecture is enough for the analysis.
-          xcodebuild build \
-            -workspace example.xcworkspace \
-            -scheme example \
-            -destination 'generic/platform=iOS Simulator' \
-            -configuration Debug \
-            CODE_SIGNING_ALLOWED=NO \
-            COMPILER_INDEX_STORE_ENABLE=NO \
-            ARCHS=arm64
-
-      - name: Build Expo Swift wrapper
-        if: startsWith(matrix.component, 'expo')
-        working-directory: libraries/expo-iap
-        env:
-          EXPO_IAP_ONSIDE: ${{ matrix.component == 'expo-onside' && '1' || '0' }}
-        run: |
-          bun install --frozen-lockfile
-          bun run build:plugin
-          cd example
-          bun install --frozen-lockfile
-          CP_CACHE_DIR="$RUNNER_TOOL_CACHE/cocoapods/$(pod --version)"
-          export CP_CACHE_DIR
-          npx expo prebuild --platform ios --clean
-          cd ios
-          pod install --repo-update
-          # One simulator architecture is enough for the analysis.
-          xcodebuild build \
-            -workspace expoiapexample.xcworkspace \
-            -scheme ExpoIAPExample \
-            -destination 'generic/platform=iOS Simulator' \
-            -configuration Debug \
-            CODE_SIGNING_ALLOWED=NO \
-            COMPILER_INDEX_STORE_ENABLE=NO \
-            ARCHS=arm64
-
-      - name: Build Flutter Swift wrappers
-        if: matrix.component == 'flutter'
-        working-directory: libraries/flutter_inapp_purchase
+      - name: Build Swift wrapper
         env:
           EXPECTED_XCODE_MAJOR: ${{ steps.xcode.outputs.major }}
-        run: bash scripts/verify-apple-swiftpm-consumer-build.sh
-
-      - name: Build Godot Swift wrapper
-        if: matrix.component == 'godot'
-        working-directory: libraries/godot-iap
-        run: |
-          make setup-swiftgodot
-          cd ios-gdextension
-          swift package clean
-          swift build --build-tests
+        run: bash scripts/ci/swift-analysis.sh build "$COMPONENT"
 
       - name: Analyze
         uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4

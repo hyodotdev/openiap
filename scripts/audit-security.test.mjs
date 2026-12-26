@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -10,10 +10,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { parseDocument } from "yaml";
+import { parseDocument, parse as parseYaml } from "yaml";
 
 import {
   BUN_AUDIT_ATTEMPTS,
@@ -1254,71 +1254,131 @@ test("compiled CodeQL Gradle builds reuse the transient-network retry guard", ()
   assert.match(workflow, /:library:compilePlayDebugKotlinAndroid/u);
 });
 
-test("CodeQL scopes Swift pull requests to public macOS runners", () => {
-  const workflow = readFileSync(
-    new URL("../.github/workflows/codeql.yml", import.meta.url),
-    "utf8",
-  );
-  const scope = workflow.slice(
-    workflow.indexOf("  codeql-scope:"),
-    workflow.indexOf("  analyze:"),
-  );
-  const wrappers = workflow.slice(
-    workflow.indexOf("  analyze-swift-wrappers:"),
-  );
-  const swiftCore = workflow.slice(
-    workflow.indexOf("  analyze-swift:"),
-    workflow.indexOf("  analyze-swift-wrappers:"),
-  );
-  assert.match(
-    workflow,
-    /group: codeql-\$\{\{ github\.event\.pull_request\.number \|\| github\.run_id \}\}/u,
-  );
+test("Swift CodeQL runs on hosted runners and on Codemagic without secrets", () => {
+  const read = (file) =>
+    readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+  const source = read(".github/workflows/codeql.yml");
+  const { concurrency, jobs } = parseYaml(source);
   // A PR push cancels its superseded run; a main run shares its group with none.
-  assert.match(
-    workflow,
-    /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/u,
-  );
+  assert.deepEqual(concurrency, {
+    group: "codeql-${{ github.event.pull_request.number || github.run_id }}",
+    "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
+  });
   // Hosted runners only: a fork PR can add a workflow that targets any
   // self-hosted label, so no YAML gate can keep one safe.
-  assert.doesNotMatch(workflow, /self-hosted|self-mac|vars\.MAC_CI/u);
-  assert.match(scope, /swift_core:/u);
-  assert.match(swiftCore, /needs: codeql-scope\n/u);
+  assert.doesNotMatch(source, /self-hosted|self-mac|vars\.MAC_CI/u);
+  // Codemagic covers this repository's branches; a fork PR is scoped here.
   assert.match(
-    swiftCore,
-    /if: needs\.codeql-scope\.outputs\.swift_core == 'true'/u,
+    jobs["codeql-scope"].if,
+    /github\.event\.pull_request\.head\.repo\.full_name != github\.repository/u,
   );
-  assert.match(swiftCore, /runs-on: macos-26\n/u);
-  assert.match(scope, /react-native:/u);
-  assert.match(scope, /expo-onside:/u);
-  assert.match(scope, /flutter:/u);
-  assert.match(scope, /godot:/u);
-  assert.match(
-    scope,
-    /\["react-native","expo","expo-onside","flutter","godot"\]/u,
+  assert.equal(jobs["analyze-swift"].needs, "codeql-scope");
+  assert.equal(jobs["analyze-swift"]["runs-on"], "macos-26");
+  assert.equal(jobs["analyze-swift-wrappers"]["runs-on"], "macos-26");
+
+  const { workflows } = parseYaml(read("codemagic.yaml"), { merge: true });
+  const wrappers = jobs["analyze-swift-wrappers"].strategy.matrix.component;
+  assert.deepEqual(
+    Object.keys(workflows).sort(),
+    ["core", ...wrappers].map((component) => `swift-${component}`).sort(),
   );
-  assert.match(
-    wrappers,
-    /needs\.codeql-scope\.outputs\.swift_wrappers == 'true'/u,
+
+  const xcode = parseYaml(read(".github/actions/setup-xcode/action.yml"));
+  const flutter = jobs["analyze-swift-wrappers"].steps.find(
+    ({ name }) => name === "Setup Flutter",
+  ).with.version;
+  const { packageManager } = JSON.parse(read("package.json"));
+  for (const [name, workflow] of Object.entries(workflows)) {
+    const { environment, triggering } = workflow;
+    const component = environment.vars.COMPONENT;
+    assert.equal(name, `swift-${component}`);
+    // Push events alone: a fork's pull request must not reach these machines.
+    assert.deepEqual(triggering.events, ["push"], name);
+    // A release needs every check of its commit, so a later push cancels none.
+    assert.equal(triggering.cancel_previous_builds, false, name);
+    assert.equal(environment.groups, undefined, name);
+    assert.equal(workflow.integrations, undefined, name);
+    assert.equal(workflow.publishing, undefined, name);
+    assert.equal(environment.xcode, xcode.inputs["xcode-version"].default);
+    assert.equal(`bun@${environment.vars.BUN_VERSION}`, packageManager);
+    if (component === "flutter") {
+      assert.equal(String(environment.flutter), flutter);
+      assert.equal(
+        environment.vars.EXPECTED_XCODE_MAJOR,
+        environment.xcode.split(".")[0],
+      );
+    }
+  }
+});
+
+test("a Codemagic Swift analysis fails on a finding or an unscanned source", () => {
+  const { workflows } = parseYaml(
+    readFileSync(new URL("../codemagic.yaml", import.meta.url), "utf8"),
+    { merge: true },
   );
-  assert.match(
-    wrappers,
-    /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/u,
+  const { script } = workflows["swift-core"].scripts.find(
+    ({ name }) => name === "Check the results",
   );
-  assert.match(wrappers, /runs-on: macos-26\n/u);
-  // The Flutter build checks it runs on the Xcode the pinned action selected.
-  assert.match(
-    wrappers,
-    /EXPECTED_XCODE_MAJOR: \$\{\{ steps\.xcode\.outputs\.major \}\}/u,
+  const root = mkdtempSync(join(tmpdir(), "openiap-swift-analysis-"));
+  const home = join(root, "home");
+  const clone = join(root, "clone");
+  // A Git hook exports GIT_DIR, which would aim the fixture at this repository.
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
   );
-  assert.match(
-    wrappers,
-    /component: \$\{\{ fromJSON\(needs\.codeql-scope\.outputs\.swift_components\) \}\}/u,
-  );
-  assert.match(
-    wrappers,
-    /EXPO_IAP_ONSIDE: \$\{\{ matrix\.component == 'expo-onside' && '1' \|\| '0' \}\}/u,
-  );
+  const finding = {
+    ruleId: "swift/example",
+    message: { text: "bad" },
+    locations: [
+      {
+        physicalLocation: {
+          artifactLocation: { uri: "src/A.swift" },
+          region: { startLine: 3 },
+        },
+      },
+    ],
+  };
+  const check = (scanned, results) => {
+    rmSync(home, { recursive: true, force: true });
+    mkdirSync(join(home, "codeql-db"), { recursive: true });
+    writeFileSync(
+      join(clone, "swift.sarif"),
+      JSON.stringify({ runs: [{ results }] }),
+    );
+    execFileSync(
+      "zip",
+      [
+        "-q",
+        join(home, "codeql-db/src.zip"),
+        ...scanned.map((file) => join(clone, file).slice(1)),
+      ],
+      { cwd: "/" },
+    );
+    return spawnSync("bash", ["-c", script], {
+      cwd: clone,
+      encoding: "utf8",
+      env: { ...env, HOME: home, CM_BUILD_DIR: clone, SOURCES: "src" },
+    });
+  };
+
+  try {
+    mkdirSync(join(clone, "src"), { recursive: true });
+    for (const file of ["A.swift", "B.swift", "Package.swift"]) {
+      writeFileSync(join(clone, "src", file), "");
+    }
+    execFileSync("git", ["init", "-q"], { cwd: clone, env });
+    execFileSync("git", ["add", "src"], { cwd: clone, env });
+
+    assert.equal(check(["src/A.swift", "src/B.swift"], []).status, 0);
+    const missing = check(["src/A.swift"], []);
+    assert.equal(missing.status, 1);
+    assert.match(missing.stdout, /^src\/B\.swift$/mu);
+    const found = check(["src/A.swift", "src/B.swift"], [finding]);
+    assert.equal(found.status, 1);
+    assert.match(found.stdout, /^swift\/example src\/A\.swift:3 bad$/mu);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("Kit installs security tools from the workspace root", () => {
