@@ -299,16 +299,12 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
     /// See: https://openiap.dev/docs/apis/fetch-products
     public func fetchProducts(_ params: ProductRequest) async throws -> FetchProductsResult {
         guard !params.skus.isEmpty else {
-            let error = PurchaseError.make(code: .emptySkuList)
-            emitPurchaseError(error)
-            throw error
+            throw PurchaseError.make(code: .emptySkuList)
         }
 
         try await ensureConnection()
         guard let productManager = connection.currentProductManager() else {
-            let error = PurchaseError.make(code: .notPrepared)
-            emitPurchaseError(error)
-            throw error
+            throw PurchaseError.make(code: .notPrepared)
         }
 
         let fetchedProducts: [StoreKit.Product]
@@ -320,13 +316,11 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
         } catch is CancellationError {
             throw CancellationError()
         } catch {
-            let purchaseError = PurchaseError.make(
+            throw PurchaseError.make(
                 code: .queryProduct,
                 message: error.localizedDescription,
                 debugMessage: error.localizedDescription
             )
-            emitPurchaseError(purchaseError)
-            throw purchaseError
         }
 
         // Preserve the concrete product variant so subscription-only fields are
