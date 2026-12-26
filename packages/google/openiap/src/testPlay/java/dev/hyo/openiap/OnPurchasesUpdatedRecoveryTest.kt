@@ -161,12 +161,15 @@ class OnPurchasesUpdatedRecoveryTest {
     fun `an unsupported in-app message request reports its own code`() {
         val module = module()
         val activity = Robolectric.buildActivity(Activity::class.java).create().get()
-        setBillingClient(module, RecordingBillingClient())
+        val client = RecordingBillingClient()
+        setBillingClient(module, client)
         Dispatchers.setMain(Dispatchers.Unconfined)
         try {
             val error = runBlocking {
                 runCatching { module.showInAppMessages(activity, null) }.exceptionOrNull()
             }
+            // A failed reflective lookup reports the same error, so the call itself has to be seen.
+            assertEquals(1, client.inAppMessageCalls.get())
             assertTrue("got $error", error is OpenIapError.FeatureNotSupported)
         } finally {
             Dispatchers.resetMain()
@@ -2471,6 +2474,7 @@ class OnPurchasesUpdatedRecoveryTest {
         val queryPurchasesCalls = AtomicInteger(0)
         val queriedProductTypes = mutableListOf<String>()
         val launchCalls = AtomicInteger(0)
+        val inAppMessageCalls = AtomicInteger(0)
         @Volatile var launchParams: BillingFlowParams? = null
         var onLaunch: (() -> Unit)? = null
         var beforeQueryPurchasesResponse: (() -> Unit)? = null
@@ -2545,7 +2549,10 @@ class OnPurchasesUpdatedRecoveryTest {
             activity: Activity,
             params: InAppMessageParams,
             listener: InAppMessageResponseListener
-        ): BillingResult = unsupported()
+        ): BillingResult {
+            inAppMessageCalls.incrementAndGet()
+            return unsupported()
+        }
 
         override fun showBillingProgramInformationDialog(
             activity: Activity,
