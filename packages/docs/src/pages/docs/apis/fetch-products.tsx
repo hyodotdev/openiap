@@ -63,9 +63,10 @@ function FetchProducts() {
           <code>fetchProducts</code> itself is a regular promise-based call —
           its <code>Promise&lt;FetchProductsResult&gt;</code> return value{' '}
           <em>is</em> the canonical way to read the products you queried. A
-          failed load rejects that promise; it is not a purchase error. Before
-          openiap-apple 4.5.2, iOS also sent it to{' '}
-          <code>purchaseErrorListener</code>.
+          failed load rejects that promise, so handle it there. On iOS,{' '}
+          <code>purchaseErrorListener</code> also gets the error when the store
+          connection cannot be opened (<code>init-connection</code>), and before
+          openiap-apple 4.5.2 it got the other load errors too.
         </p>
         <p>
           Reader pitfall to be aware of: the API in this library that{' '}

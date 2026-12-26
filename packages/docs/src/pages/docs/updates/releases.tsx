@@ -1120,11 +1120,13 @@ function Releases() {
             purchase error
           </AnchorLink>
           <p>
-            When <code>fetchProducts</code> fails on iOS, only the call itself
-            fails. The same error no longer reaches{' '}
-            <code>purchaseErrorListener</code> or <code>onPurchaseError</code>,
-            so an app that loads products at launch does not show a payment
-            error to someone who never tried to buy.
+            When <code>fetchProducts</code> fails on iOS, the call throws, but
+            the same error no longer reaches <code>purchaseErrorListener</code>{' '}
+            or <code>onPurchaseError</code>, so an app that loads products at
+            launch does not show a payment error to someone who never tried to
+            buy. The one exception is <code>init-connection</code>: when the
+            store connection cannot be opened, the listener still gets that
+            error too.
           </p>
           <ul>
             <li>
