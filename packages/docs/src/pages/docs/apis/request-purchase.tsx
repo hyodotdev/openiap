@@ -8,6 +8,11 @@ import LanguageTabs from '../../../components/LanguageTabs';
 import SEO from '../../../components/SEO';
 import StoreConnectionCallout from '../../../components/StoreConnectionCallout';
 import { useScrollToHash } from '../../../hooks/useScrollToHash';
+import {
+  WEB_REQUEST_PURCHASE,
+  WINDOWS_REQUEST_PURCHASE,
+} from '../../../lib/webWindowsExamples';
+import { ExperimentalApiNote } from '../../../components/ExperimentalPlatformNotes';
 
 interface PurchaseInProgressDeliveryRow {
   sdk: string;
@@ -176,6 +181,8 @@ function RequestPurchase() {
         </p>
       </Callout>
 
+      <ExperimentalApiNote />
+
       <h2>Signature</h2>
       <LanguageTabs>
         {{
@@ -206,6 +213,16 @@ type RequestPurchaseProps =
 
 // Result is event-based — listen via OpenIapClient.Instance.PurchaseUpdated /
 // PurchaseError. The return value describes the request dispatch result.`}</CodeBlock>
+          ),
+          web: (
+            <CodeBlock language="typescript">{`// Resolves once checkout opens
+requestPurchase(
+  productId: string,
+  options?: { returnUrl?: string; idempotencyKey?: string },
+): Promise<PurchaseAttempt>`}</CodeBlock>
+          ),
+          rust: (
+            <CodeBlock language="rust">{`fn request_purchase(&self, store_id: &str) -> PurchaseResult`}</CodeBlock>
           ),
         }}
       </LanguageTabs>
@@ -575,6 +592,12 @@ await OpenIapClient.Mutation.RequestPurchaseAsync(new RequestPurchaseProps {
     },
     Type = ProductQueryType.InApp,
 });`}</CodeBlock>
+          ),
+          web: (
+            <CodeBlock language="typescript" children={WEB_REQUEST_PURCHASE} />
+          ),
+          rust: (
+            <CodeBlock language="rust" children={WINDOWS_REQUEST_PURCHASE} />
           ),
         }}
       </LanguageTabs>

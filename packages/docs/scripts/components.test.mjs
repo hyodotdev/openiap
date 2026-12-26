@@ -69,6 +69,38 @@ test('marks the selected code language', async () => {
   assert.match(html, /aria-pressed="false"[^>]*>Kotlin</);
 });
 
+test('groups the code tabs by language and names each platform', async () => {
+  const LanguageTabs = await load('/src/components/LanguageTabs.tsx');
+  const { setCodeLanguage } = await vite.ssrLoadModule('/src/lib/signals.ts');
+  const render = (...keys) =>
+    visible(
+      renderToStaticMarkup(
+        h(LanguageTabs, {
+          children: Object.fromEntries(
+            keys.map((key) => [key, h('code', null, `${key}-code`)])
+          ),
+        })
+      )
+    );
+
+  setCodeLanguage('swift');
+  const html = render('swift', 'kotlin', 'typescript', 'kmp', 'web', 'rust');
+  const tabs = [...html.matchAll(/class="language-tab [^>]*>([^<]+)</g)];
+  assert.deepEqual(
+    tabs.map(([, label]) => label),
+    ['Swift', 'Kotlin', 'TypeScript', 'Rust']
+  );
+  assert.match(html, /<span class="language-platform active">iOS \/ macOS</);
+
+  const platform = (html) =>
+    html.match(/class="language-platform active"[^>]*>([^<]+)</)?.[1];
+  for (const [key, label] of [
+    ['rust', 'Windows'],
+    ['csharp', 'MAUI'],
+  ])
+    assert.equal(platform(render(key)), label);
+});
+
 test('opens the page that holds the linked release anchor', async () => {
   const Pagination = await load('/src/components/Pagination.tsx');
   const notes = Array.from({ length: 12 }, (_, index) =>
@@ -513,7 +545,7 @@ test('raw IAPKit sample verifies an Amazon term under its parent SKU', async () 
 
 test('webhook receiver helper matches the signature vectors', async () => {
   const source = await readFile(
-    new URL('../src/pages/commerce-protocol/webhooks.tsx', import.meta.url),
+    new URL('../src/pages/protocols/commerce/webhooks.tsx', import.meta.url),
     'utf8'
   );
   const snippet = source.match(
@@ -628,7 +660,7 @@ test('webhook receiver helper matches the signature vectors', async () => {
 
 test('From your app evidence table matches the protocol schema', async () => {
   const source = await readFile(
-    new URL('../src/pages/commerce-protocol/client.tsx', import.meta.url),
+    new URL('../src/pages/protocols/commerce/client.tsx', import.meta.url),
     'utf8'
   );
   const rows = source.slice(
@@ -637,7 +669,7 @@ test('From your app evidence table matches the protocol schema', async () => {
   );
   const documented = {};
   for (const [, store, member] of rows.matchAll(
-    /<code>(apple|google|amazon|horizon)\.(\w+)<\/code>/g
+    /<code>(apple|google|amazon|horizon|stripe|paddle|microsoft)\.(\w+)<\/code>/g
   )) {
     (documented[store] ??= []).push(member);
   }

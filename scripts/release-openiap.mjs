@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   assertClientProtocol,
   openiapNpmPackages,
+  publishedRange,
   validateVersion,
 } from "./release-branch-policy.mjs";
 
@@ -30,21 +31,41 @@ export function releasePackage(packageId, root = process.cwd()) {
   return { ...config, directory: dirname(config.path), version };
 }
 
+/** npm publishes `workspace:` ranges verbatim, so CI rewrites them in its checkout first. */
+export function resolveWorkspaceRanges(packageId, root = process.cwd()) {
+  const manifestPath = resolve(root, releasePackage(packageId, root).path);
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  for (const [name, range] of Object.entries(manifest.dependencies ?? {})) {
+    manifest.dependencies[name] = publishedRange(name, range, root);
+  }
+  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  return manifest.dependencies ?? {};
+}
+
+function main([packageId, command]) {
+  if (command === "resolve-workspace") {
+    console.log(JSON.stringify(resolveWorkspaceRanges(packageId)));
+    return;
+  }
+  if (command) throw new Error(`Unknown command '${command}'`);
+  const config = releasePackage(packageId);
+  const values = {
+    PACKAGE_NAME: config.name,
+    PACKAGE_DIR: config.directory,
+    PACKAGE_MANIFEST: config.path,
+    TAG_PREFIX: config.tagPrefix,
+  };
+  const output =
+    Object.entries(values)
+      .map(([key, value]) => `${key}=${value}`)
+      .join("\n") + "\n";
+  if (process.env.GITHUB_ENV) appendFileSync(process.env.GITHUB_ENV, output);
+  process.stdout.write(output);
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
-    const config = releasePackage(process.argv[2]);
-    const values = {
-      PACKAGE_NAME: config.name,
-      PACKAGE_DIR: config.directory,
-      PACKAGE_MANIFEST: config.path,
-      TAG_PREFIX: config.tagPrefix,
-    };
-    const output =
-      Object.entries(values)
-        .map(([key, value]) => `${key}=${value}`)
-        .join("\n") + "\n";
-    if (process.env.GITHUB_ENV) appendFileSync(process.env.GITHUB_ENV, output);
-    process.stdout.write(output);
+    main(process.argv.slice(2));
   } catch (error) {
     console.error(`::error::${error.message}`);
     process.exitCode = 1;

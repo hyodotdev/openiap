@@ -1,0 +1,4 @@
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+ignoreUntil = 2027-01-13
+reason = "chrono is unmaintained, and no maintained release exists to move to. This lock lists chrono only as serde_with's optional chrono_0_4 feature, which nothing in the example enables: `cargo tree -i chrono -e all --target all --locked` finds no path to it, so it is never compiled into the example app. Recheck before expiry whether serde_with or Tauri dropped the entry: https://rustsec.org/advisories/RUSTSEC-2026-0543. Checked 2026-12-13."

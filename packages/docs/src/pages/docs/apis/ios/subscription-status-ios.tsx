@@ -47,7 +47,7 @@ function SubscriptionStatusIOS() {
           swift: (
             <CodeBlock language="swift">{`func subscriptionStatusIOS(sku: String) async throws -> [SubscriptionStatusIOS]`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`suspend fun subscriptionStatusIOS(sku: String): List<SubscriptionStatusIOS>`}</CodeBlock>
           ),
           typescript: (
@@ -121,7 +121,7 @@ function SubscriptionStatusIOS() {
           swift: (
             <CodeBlock language="swift">{`let status = try await OpenIapModule.shared.subscriptionStatusIOS(sku: "com.app.monthly")`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`// kmp-iap (iOS targets only — no-op on Android)
 val status = kmpIAP.subscriptionStatusIOS(sku = "com.app.monthly")`}</CodeBlock>
           ),

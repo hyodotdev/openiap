@@ -662,8 +662,9 @@ function Announcements() {
           </div>
           <p style={dateStyle}>May 7, 2026 - maui-iap v1.0.0</p>
           <p style={{ lineHeight: '1.7', marginBottom: '1rem' }}>
-            We're excited to announce <a href="/docs/setup/maui">maui-iap</a>,
-            an official OpenIAP implementation for .NET MAUI! Starting from{' '}
+            We're excited to announce{' '}
+            <a href="/docs/setup/framework/maui">maui-iap</a>, an official
+            OpenIAP implementation for .NET MAUI! Starting from{' '}
             <strong>maui-iap v1.0.0</strong>, C# apps can use the same OpenIAP
             product, purchase, subscription, and listener model already used by
             the React Native, Expo, Flutter, Godot, and Kotlin Multiplatform
@@ -690,7 +691,7 @@ function Announcements() {
             </li>
           </ul>
           <a
-            href="/docs/setup/maui"
+            href="/docs/setup/framework/maui"
             style={{
               display: 'block',
               width: '100%',
@@ -722,7 +723,8 @@ function Announcements() {
             >
               maui-iap source
             </a>
-            . See the <a href="/docs/setup/maui">.NET MAUI setup guide</a> for
+            . See the{' '}
+            <a href="/docs/setup/framework/maui">.NET MAUI setup guide</a> for
             full documentation.
           </Callout>
         </div>
@@ -773,24 +775,24 @@ function Announcements() {
             }}
           >
             <li>
-              <a href="/docs/setup/react-native">react-native-iap</a> — React
-              Native (Nitro Modules) — <strong>v15.0.0+</strong>
+              <a href="/docs/setup/framework/react-native">react-native-iap</a>{' '}
+              — React Native (Nitro Modules) — <strong>v15.0.0+</strong>
             </li>
             <li>
-              <a href="/docs/setup/expo">expo-iap</a> — Expo managed & bare
-              workflow — <strong>v4.0.0+</strong>
+              <a href="/docs/setup/framework/expo">expo-iap</a> — Expo managed &
+              bare workflow — <strong>v4.0.0+</strong>
             </li>
             <li>
-              <a href="/docs/setup/flutter">flutter_inapp_purchase</a> — Flutter
-              — <strong>v9.0.0+</strong>
+              <a href="/docs/setup/framework/flutter">flutter_inapp_purchase</a>{' '}
+              — Flutter — <strong>v9.0.0+</strong>
             </li>
             <li>
-              <a href="/docs/setup/godot">godot-iap</a> — Godot 4.x —{' '}
+              <a href="/docs/setup/framework/godot">godot-iap</a> — Godot 4.x —{' '}
               <strong>v2.0.0+</strong>
             </li>
             <li>
-              <a href="/docs/setup/kmp">kmp-iap</a> — Kotlin Multiplatform —{' '}
-              <strong>v2.0.0+</strong>
+              <a href="/docs/setup/framework/kmp">kmp-iap</a> — Kotlin
+              Multiplatform — <strong>v2.0.0+</strong>
             </li>
           </ul>
           <p style={{ lineHeight: '1.7', marginBottom: '1rem' }}>
@@ -909,7 +911,7 @@ function Announcements() {
           >
             <li>
               <strong>Expo users</strong>: Use{' '}
-              <a href="/docs/setup/expo">expo-iap</a> instead of
+              <a href="/docs/setup/framework/expo">expo-iap</a> instead of
               react-native-iap. The Expo example in react-native-iap has been
               removed — expo-iap is the recommended library for Expo projects.
             </li>

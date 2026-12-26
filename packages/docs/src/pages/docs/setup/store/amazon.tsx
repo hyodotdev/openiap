@@ -365,9 +365,9 @@ dependencies {
           which links kmp-iap&apos;s Amazon build. A MAUI Debug build follows a
           connected Fire device; pin a release with the MSBuild property. Every
           MAUI build also carries the libraries the other stores need (
-          <Link to="/docs/setup/maui#android-store">MAUI Setup</Link>). The
-          public key goes in the Android app&apos;s assets: a KMP app&apos;s{' '}
-          <code>src/androidMain/assets</code>, or a MAUI app&apos;s{' '}
+          <Link to="/docs/setup/framework/maui#android-store">MAUI Setup</Link>
+          ). The public key goes in the Android app&apos;s assets: a KMP
+          app&apos;s <code>src/androidMain/assets</code>, or a MAUI app&apos;s{' '}
           <code>Platforms/Android/Assets</code>.
         </p>
         <CodeBlock language="bash">{`dotnet publish -f net10.0-android -c Release -p:OpenIapStore=amazon`}</CodeBlock>

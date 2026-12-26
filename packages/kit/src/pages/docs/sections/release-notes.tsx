@@ -26,9 +26,35 @@ const RELEASES: ReleaseEntry[] = [
     id: "week-2026-12-21",
     weekStart: "2026-12-21",
     date: "2026-12-22",
+    pullRequests: [664, 677],
     tagline:
-      "A refund for an earlier period no longer ends a renewed subscription, a product sync keeps unsent edits, and dashboard list and form fixes.",
+      "Verify accepts Stripe and Paddle hosted checkouts and Microsoft Store add-ons in alpha, through /v1 and the Commerce Protocol, and external checkouts work for web and desktop apps that have no app store to report to. Also, a refund for an earlier period no longer ends a renewed subscription, a product sync keeps unsent edits, and dashboard list and form fixes.",
     items: [
+      {
+        kind: "feature",
+        topic: "Verification",
+        text: 'Alpha: run against Stripe and Paddle sandboxes and free Microsoft Store add-ons, not yet against a live payment. Store setup has a page for each. POST /v1/purchase/verify accepts store "stripe" with a Checkout Session id, "paddle" with a transaction id, and "microsoft" with the add-on\'s Store ID and Store ID keys the app makes from the new POST /v1/microsoft/service-tickets; the Store lists a subscription only by its Store ID, so that verdict is bound to storeProductId and carries no productId. IAPKit reads each purchase with the project\'s own credentials, set in the deployment\'s IAPKIT_DIRECT_STORES_CONFIG, and saves it with the dashboard, stats and purchase issues like the other stores. A full refund, a lost Stripe dispute or a standing Paddle chargeback makes a payment CANCELED, and a subscription follows the payment of its current period. With includeTransactionDetails, appAccountToken carries the account the store holds for the purchase: Stripe\'s metadata.accountId, else client_reference_id, Paddle\'s buyer-editable custom_data.accountId, or the publisherUserId in the Microsoft collections key; compare it with your own account before granting, and keep your own record of who started a Paddle transaction, since a session id or Store ID key verifies for whoever holds it. Service tickets take a publishable key only and have their own rate bucket. They get no subscription rows or commerce events yet.',
+      },
+      {
+        kind: "feature",
+        topic: "Commerce Protocol",
+        text: "Alpha: verifyPurchase takes the same Stripe, Paddle and Microsoft Store evidence. bindPurchase links a Stripe or Paddle purchase to your user, and each entitlements read checks it with the store again, so a refund or an ended subscription removes the product. A Microsoft Store purchase cannot be linked, because IAPKit keeps no Store ID key to check it with later. Requests for the other stores are unchanged.",
+      },
+      {
+        kind: "feature",
+        topic: "Dashboard",
+        text: "Project Settings says where Stripe, Paddle and Microsoft Store are set up, with a link to each setup page, including for a project that has no iOS or Android section. A user's timeline names each store as the Purchases tab does.",
+      },
+      {
+        kind: "security",
+        topic: "Verification",
+        text: "POST /v1/purchase/verify refuses a secret openiap-kit_sk_ key on a request with an Origin header, answering 403 SECRET_KEY_NOT_ALLOWED, so a secret key pasted into a web page stops working there. Pages verify with a publishable key; backends, which send no Origin, are unchanged. Rotate a secret key that was ever sent from a page.",
+      },
+      {
+        kind: "feature",
+        topic: "External checkouts",
+        text: 'Experimental: a checkout can leave out reporting and name its Stripe integration with integrationId. IAPKit verifies the payment, grants the entitlement, and applies refunds and lost disputes as before, sends no store report, and returns reportingStatus "not_required". The status read lists the Stripe invoices, refunds and disputes it could not verify in unverified, and a verify call retries them. The project needs no reporting profile or app ID. Requests that send reporting are unchanged.',
+      },
       {
         kind: "fix",
         topic: "Entitlements",

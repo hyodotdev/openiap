@@ -40,6 +40,16 @@ class ErrorMappingTest {
     }
 
     @Test
+    fun webAndWindowsUseTheProtocolCode() {
+        for (platform in listOf(IapPlatform.Web, IapPlatform.Windows)) {
+            assertEquals("user-cancelled", ErrorCodeUtils.toPlatformCode(ErrorCode.UserCancelled, platform))
+            for (code in ErrorCode.entries) {
+                assertEquals(code, ErrorCodeUtils.fromPlatformCode(ErrorCodeUtils.toPlatformCode(code, platform), platform))
+            }
+        }
+    }
+
+    @Test
     fun everyAndroidPlatformCodeDecodesToItsErrorCode() {
         for (code in ErrorCode.entries) {
             assertEquals(code, ErrorCodeUtils.fromPlatformCode(ErrorCodeUtils.toPlatformCode(code, IapPlatform.Android), IapPlatform.Android))

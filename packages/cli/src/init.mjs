@@ -25,17 +25,17 @@ export const ROLES = [
   {
     id: "experience",
     label: "Experience — connect a paywall or experiment",
-    guide: "/commerce-protocol/ecosystem#experience",
+    guide: "/protocols/commerce/ecosystem#experience",
   },
   {
     id: "commerce",
     label: "Commerce — provide verification and access",
-    guide: "/commerce-protocol/implementation",
+    guide: "/protocols/commerce/implementation",
   },
   {
     id: "data",
     label: "Data — receive events for analytics or automation",
-    guide: "/commerce-protocol/getting-started#receive-events",
+    guide: "/protocols/commerce/getting-started#receive-events",
   },
 ];
 

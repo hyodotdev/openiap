@@ -42,6 +42,11 @@ export const openiapNpmPackages = {
     path: "packages/cli/package.json",
     tagPrefix: "openiap",
   },
+  web: {
+    name: "@hyodotdev/openiap-web",
+    path: "packages/web/package.json",
+    tagPrefix: "openiap-web",
+  },
 };
 
 const jsonField = (field) => (content) => JSON.parse(content)[field];
@@ -136,6 +141,11 @@ export const versionSources = {
     "libraries/react-native-iap/package.json",
     jsonField("version"),
   ),
+  win: versionSource(
+    "openiap-win",
+    "packages/win/Cargo.toml",
+    firstMatch(/^version = "([^"]+)"/m),
+  ),
 };
 
 function readText(root, relativePath) {
@@ -144,6 +154,18 @@ function readText(root, relativePath) {
 
 function readJson(root, relativePath) {
   return JSON.parse(readText(root, relativePath));
+}
+
+/** The registry range a `workspace:^` dependency on one of the npm packages publishes as. */
+export function publishedRange(name, range, root = repoRoot) {
+  if (!range.startsWith("workspace:")) return range;
+  const dependency = Object.values(openiapNpmPackages).find(
+    (config) => config.name === name,
+  );
+  if (range !== "workspace:^" || !dependency) {
+    throw new Error(`Unsupported npm dependency '${name}@${range}'`);
+  }
+  return `^${validateVersion(readJson(root, dependency.path).version, name)}`;
 }
 
 /** The validated version a released package declares in its own manifest. */
@@ -382,6 +404,11 @@ export const publishedSources = {
     /^specs\/commerce-protocol\/(schema|generated|src|conformance|vectors)\//,
   ],
   cli: [/^packages\/cli\/(src|bin)\//],
+  // The rest of src/ is the example page, desktop client, and sample server.
+  web: [
+    /^packages\/web\/src\/(index\.ts$|core\/|server\/(?!(main|web-assets)\.ts$))/,
+  ],
+  win: [/^packages\/win\/src\//],
   "react-native": [
     /^libraries\/react-native-iap\/(src|ios|android\/src\/main)\//,
     /^libraries\/react-native-iap\/(android\/([^/]+\.gradle|consumer-rules[\w-]*\.pro|CMakeLists\.txt)|NitroIap\.podspec|nitro\.json)$/,
@@ -457,6 +484,18 @@ export const libraryReleaseTags = {
   maui: (version) => `maui-iap-${version}`,
 };
 
+// openiap-win pins no native package, so no gate waits for one.
+export const winReleaseTag = (version) => `openiap-win-${version}`;
+
+// openiap-web publishes the Client Protocol's types and depends on its release.
+export const webReleaseGates = {
+  "client-protocol": {
+    tag: (version) =>
+      `${openiapNpmPackages["client-protocol"].tagPrefix}-${version}`,
+    roots: ["specs/client"],
+  },
+};
+
 function runGit(args, root = repoRoot) {
   return execFileSync("git", args, { cwd: root, encoding: "utf8" });
 }
@@ -519,17 +558,30 @@ function clientProtocolAt(git, tag) {
   }
 }
 
-export function assertNativesReleased(versions, options) {
-  const pending = findUnreleasedNativeChanges(versions, options);
-  if (pending.length === 0) return;
-  const details = pending
+const describePending = (pending) =>
+  pending
     .map(
       ({ label, tag, commits }) =>
         `${label} since ${tag}: ${commits.join("; ")}`,
     )
     .join(" | ");
+
+export function assertNativesReleased(versions, options) {
+  const pending = findUnreleasedNativeChanges(versions, options);
+  if (pending.length === 0) return;
   throw new Error(
-    `Native gate: release the native packages first, or rerun with allow_unreleased_native when this library must not wait. ${details}`,
+    `Native gate: release the native packages first, or rerun with allow_unreleased_native when this library must not wait. ${describePending(pending)}`,
+  );
+}
+
+export function assertClientProtocolReleased(versions, options) {
+  const pending = findUnreleasedNativeChanges(
+    { ...versions, "client-protocol": versions.clientProtocol },
+    { ...options, gates: webReleaseGates },
+  );
+  if (pending.length === 0) return;
+  throw new Error(
+    `Client Protocol gate: release the Client Protocol before openiap-web. ${describePending(pending)}`,
   );
 }
 
@@ -560,6 +612,11 @@ function runGuard(args) {
   }
   if (packageId === "conformance") {
     throw new Error("The standalone conformance npm package is retired");
+  }
+  if (versionMode === "current" && currentVersion === "0.0.0") {
+    throw new Error(
+      `${source.label} 0.0.0 is a placeholder; choose patch for the first release`,
+    );
   }
   const validatedTargetVersion = targetVersion
     ? validateVersion(targetVersion, `${source.label} target version`)
@@ -639,6 +696,26 @@ function runNativeGate(args) {
   );
 }
 
+// Run before an openiap-web release, from a full-history checkout.
+function runClientProtocolGate([versionMode]) {
+  if (!versionMode) {
+    throw new Error(
+      "Usage: release-branch-policy.mjs client-protocol-gate <version-mode>",
+    );
+  }
+  const tag = `${openiapNpmPackages.web.tagPrefix}-${readPackageVersion("web")}`;
+  if (versionMode === "current" && hasReleaseTag(tag)) {
+    console.log(
+      `Client Protocol gate: not needed; ${tag} exists, so this republishes it.`,
+    );
+    return;
+  }
+  assertClientProtocolReleased(readVersionManifest());
+  console.log(
+    "Client Protocol gate: the Client Protocol has no unreleased source changes.",
+  );
+}
+
 function runAssertClientProtocol() {
   const version = assertClientProtocol(readVersionManifest());
   console.log(`Release version policy: client protocol ${version}.`);
@@ -680,6 +757,10 @@ function main() {
     runNativeGate(args);
     return;
   }
+  if (command === "client-protocol-gate") {
+    runClientProtocolGate(args);
+    return;
+  }
   if (command === "update-native") {
     runUpdateNative(args);
     return;
@@ -689,7 +770,7 @@ function main() {
     return;
   }
   throw new Error(
-    "Usage: release-branch-policy.mjs <assert-client-protocol|audit|guard|native-gate|update-native> [arguments]",
+    "Usage: release-branch-policy.mjs <assert-client-protocol|audit|client-protocol-gate|guard|native-gate|update-native> [arguments]",
   );
 }
 

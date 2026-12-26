@@ -1,0 +1,12 @@
+{
+  "name": "@hyodotdev/openiap-win",
+  "private": true,
+  "description": "Experimental Microsoft Store adapter (Rust) and a Windows example app that wraps the web sample",
+  "scripts": {
+    "store:build": "cargo build --examples",
+    "store:test": "cargo test",
+    "example": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-example.ps1",
+    "store:register": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/register.ps1"
+  },
+  "packageManager": "bun@1.3.13"
+}

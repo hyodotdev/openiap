@@ -47,7 +47,7 @@ function CurrentEntitlementIOS() {
           swift: (
             <CodeBlock language="swift">{`func currentEntitlementIOS(sku: String) async throws -> PurchaseIOS?`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`suspend fun currentEntitlementIOS(sku: String): PurchaseIOS?`}</CodeBlock>
           ),
           typescript: (
@@ -97,7 +97,7 @@ function CurrentEntitlementIOS() {
           swift: (
             <CodeBlock language="swift">{`let entitlement = try await OpenIapModule.shared.currentEntitlementIOS(sku: "com.app.premium")`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`// kmp-iap (iOS targets only — no-op on Android)
 val entitlement = kmpIAP.currentEntitlementIOS(sku = "com.app.premium")`}</CodeBlock>
           ),

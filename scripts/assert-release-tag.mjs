@@ -10,6 +10,7 @@ import {
   openiapNpmPackages,
   validateVersion,
   versionSources,
+  winReleaseTag,
 } from "./release-branch-policy.mjs";
 
 export const historicalNextArchive = Object.freeze({
@@ -43,6 +44,7 @@ const releaseTags = {
     nativeReleaseGates.google.tag(version),
     `google-v${version}`,
   ],
+  win: (version) => [winReleaseTag(version)],
 };
 
 // Each release's tag aliases, plus where its version lives (versionSources).

@@ -9,6 +9,22 @@ import SEO from '../../../components/SEO';
 import TLDRBox from '../../../components/TLDRBox';
 import { useScrollToHash } from '../../../hooks/useScrollToHash';
 import { IAPKIT_URL, trackIapKitClick } from '../../../lib/config';
+import { WEB_VERIFY, WINDOWS_VERIFY } from '../../../lib/webWindowsExamples';
+
+const MICROSOFT_VERIFY_EXAMPLE = `import { verifyPurchaseWithProvider } from '@hyodotdev/openiap-web';
+
+const { iapkit } = await verifyPurchaseWithProvider({
+  provider: 'iapkit',
+  iapkit: {
+    apiKey: 'openiap-kit_pk_…', // a publishable key; a secret key is refused
+    microsoft: {
+      productId: 'premium_monthly', // the add-on's product id
+      storeProductId: '9NBLGGH4R315', // its 12-character Store ID
+      collectionsKey,
+      purchaseKey, // subscriptions only
+    },
+  },
+});`;
 
 interface VerifierChoice {
   app: string;
@@ -22,7 +38,7 @@ const VERIFIER_CHOICES: VerifierChoice[] = [
     verifier: (
       <>
         Your backend. It checks with the store itself or calls any{' '}
-        <Link to="/commerce-protocol">Commerce Protocol</Link> provider.
+        <Link to="/protocols/commerce">Commerce Protocol</Link> provider.
       </>
     ),
     call: (
@@ -40,8 +56,8 @@ const VERIFIER_CHOICES: VerifierChoice[] = [
     verifier: (
       <>
         A verification service called from the app: IAPKit through the SDK, or
-        any <Link to="/commerce-protocol">Commerce Protocol</Link> provider with
-        its verification credential.
+        any <Link to="/protocols/commerce">Commerce Protocol</Link> provider
+        with its verification credential.
       </>
     ),
     call: (
@@ -53,7 +69,7 @@ const VERIFIER_CHOICES: VerifierChoice[] = [
         </a>{' '}
         for one call. For another provider, a <code>confirmWithBackend</code>{' '}
         function that calls its{' '}
-        <Link to="/commerce-protocol/client#without-a-backend">
+        <Link to="/protocols/commerce/client#without-a-backend">
           <code>verifyPurchase</code>
         </Link>
       </>
@@ -365,7 +381,7 @@ func verify_on_server(purchase) -> bool:
           </a>
           &apos;s own verification API, the only provider this call supports. To
           use another provider, call its{' '}
-          <Link to="/commerce-protocol/client#backend-call">
+          <Link to="/protocols/commerce/client#backend-call">
             Commerce Protocol <code>verifyPurchase</code>
           </Link>
           . Pass the evidence for the store that sold the purchase, and require
@@ -465,6 +481,8 @@ const iapkitPayloadFor = (purchase: Purchase) => {
       };
     case 'horizon':
       return { horizon: { sku: purchase.productId } };
+    // Stripe, Paddle, and Microsoft Store purchases never reach a mobile app;
+    // verify them with @hyodotdev/openiap-web (see "Web, Linux, and Windows" below).
     default:
       return { google: { purchaseToken: token } };
   }
@@ -652,6 +670,8 @@ if (
     await grant_entitlement(verified_product_id)
     await GodotIapPlugin.finish_transaction(purchase, false)`}</CodeBlock>
             ),
+            web: <CodeBlock language="typescript" children={WEB_VERIFY} />,
+            rust: <CodeBlock language="rust" children={WINDOWS_VERIFY} />,
           }}
         </LanguageTabs>
 
@@ -728,13 +748,13 @@ if (
           Verification providers
         </AnchorLink>
         <p>
-          The <Link to="/commerce-protocol">Commerce Protocol</Link> is an open
+          The <Link to="/protocols/commerce">Commerce Protocol</Link> is an open
           server API built so verification providers, paywall and data services,
           and your own backend can work together through one contract. Any
           provider that implements it can verify purchases for your backend, and
           so can your own server. Choose by what a provider supports, not by
           name: compare{' '}
-          <Link to="/commerce-protocol/operations#providerCapabilities">
+          <Link to="/protocols/commerce/operations#providerCapabilities">
             capability descriptors
           </Link>{' '}
           for the stores and profiles you need.
@@ -771,8 +791,38 @@ if (
           </li>
           <li>
             It covers the App Store, Google Play, Amazon Appstore (Fire OS and
-            Vega OS, through the <code>iapkit.amazon</code> payload), and Meta
-            Horizon.
+            Vega OS, through the <code>iapkit.amazon</code> payload), Meta
+            Horizon, and, in alpha, purchases paid in a Stripe or Paddle hosted
+            checkout (<code>iapkit.stripe</code>, <code>iapkit.paddle</code>),
+            and the Microsoft Store (<code>iapkit.microsoft</code>). Stripe,
+            Paddle, and Microsoft Store purchases need the store&apos;s
+            credentials in the IAPKit deployment, which only its operator can
+            set: the OpenIAP maintainers on kit.openiap.dev, or you when you
+            self-host. See the{' '}
+            <a
+              href="https://kit.openiap.dev/docs/api"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              IAPKit API reference
+            </a>
+            .
+          </li>
+          <li>
+            In the six framework SDKs, <code>confirmWithIapkit</code> refuses
+            Stripe, Paddle, and Microsoft Store purchases with{' '}
+            <code>FeatureNotSupported</code>. In Godot the result has only a
+            message, which starts with <code>feature-not-supported:</code>. A
+            direct <code>verifyPurchaseWithProvider</code> call with those
+            payloads is not supported on mobile and framework SDKs and fails;
+            the error code depends on the SDK and platform. Verify Stripe,
+            Paddle, and Microsoft Store purchases with{' '}
+            <code>verifyPurchaseWithProvider</code> from{' '}
+            <code>@hyodotdev/openiap-web</code> or from your server:{' '}
+            <a href="#hosted-checkout">Stripe and Paddle purchases</a> explains
+            those payloads, and{' '}
+            <a href="#microsoft-store">Microsoft Store purchases</a> the
+            Microsoft one and where the Store ID keys come from.
           </li>
           <li>
             The result reports one <code>state</code> (<code>entitled</code>,{' '}
@@ -783,6 +833,131 @@ if (
             <code>PENDING_ACKNOWLEDGMENT</code>).
           </li>
         </ul>
+      </section>
+
+      <section>
+        <AnchorLink id="web-and-desktop" level="h2">
+          Web, Linux, and Windows
+        </AnchorLink>
+        <Callout kind="important" title="Experimental">
+          Web, Linux, and Windows support is experimental. The setup pages list
+          what has been verified:{' '}
+          <Link to="/docs/setup/platform/web#status">Web and Linux</Link>,{' '}
+          <Link to="/docs/setup/platform/windows#status">Windows</Link>.
+        </Callout>
+
+        <AnchorLink id="hosted-checkout" level="h3">
+          Stripe and Paddle purchases
+        </AnchorLink>
+        <p>
+          <code>verifyPurchaseWithProvider</code> from{' '}
+          <code>@hyodotdev/openiap-web</code> sends one purchase to IAPKit’s{' '}
+          <code>/v1/purchase/verify</code> with a publishable key, as the mobile
+          SDKs do for their stores, and returns the same{' '}
+          <Link to="/docs/types/verify-purchase-with-provider-result">
+            result
+          </Link>
+          . The code is in the <strong>TypeScript → Web / Linux</strong> tab of{' '}
+          <a href="#verify-purchase-with-provider">
+            verifyPurchaseWithProvider
+          </a>
+          . Your server can make the same request with IAPKit’s REST API
+          instead. IAPKit has a setup page for the credentials of{' '}
+          <a href="https://kit.openiap.dev/docs/verification/stripe">Stripe</a>{' '}
+          and{' '}
+          <a href="https://kit.openiap.dev/docs/verification/paddle">Paddle</a>.
+        </p>
+        <p>
+          A hosted-checkout purchase’s <code>purchaseToken</code> is the
+          provider’s checkout reference: a Stripe Checkout Session id (
+          <code>cs_…</code>) or a Paddle transaction id (<code>txn_…</code>).
+          The checkout server has already confirmed the payment; IAPKit checks
+          it again.
+        </p>
+        <p>
+          A Stripe or Paddle purchase grants from <code>entitled</code>. The
+          fields are listed on{' '}
+          <Link to="/docs/types/verify-purchase-with-provider-props#request-verify-purchase-with-iapkit-stripe-props">
+            VerifyPurchaseWithProviderProps
+          </Link>
+          .
+        </p>
+        <p>
+          The answer says that the purchase is real, not whose it is. Before you
+          grant from it, your server has to match the purchase to the account
+          that asks, and grant it once.
+        </p>
+        <p>
+          A server can also use the{' '}
+          <Link to="/protocols/commerce/client#evidence">
+            Commerce Protocol
+          </Link>
+          : it verifies a Stripe or Paddle purchase and links it to your user,
+          so that each entitlements read checks it again.
+        </p>
+
+        <AnchorLink id="microsoft-store" level="h3">
+          Microsoft Store purchases
+        </AnchorLink>
+        <p>
+          The Store’s client API issues no transaction id and no receipt, so{' '}
+          <code>transactionId</code> and <code>purchaseToken</code> are null on
+          a{' '}
+          <Link to="/docs/types/purchase#purchase-windows">
+            <code>PurchaseWindows</code>
+          </Link>
+          . A server checks a purchase with the Store’s own services instead,
+          using keys the app makes on the device:
+        </p>
+        <ol>
+          <li>
+            Get service tickets made with your Microsoft Entra ID app. IAPKit
+            issues them from <code>POST /v1/microsoft/service-tickets</code> as{' '}
+            <code>collectionsTicket</code> and <code>purchaseTicket</code>. Call
+            it with your publishable key; it refuses a secret key.
+          </li>
+          <li>
+            The app passes them to{' '}
+            <Link to="/docs/guides/microsoft-store-reference#methods">
+              <code>store_id_keys</code>
+            </Link>{' '}
+            with your own anonymous id for the signed-in user. Give the purchase
+            ticket only for a subscription.
+          </li>
+          <li>
+            The app sends the keys to your server, with the add-on’s product id
+            and 12-character Store ID.
+          </li>
+        </ol>
+        <p>
+          Microsoft documents a key as valid for 30 days. Anyone who holds it
+          gets the same answer, so treat it as a secret of that user.
+        </p>
+        <p>
+          With IAPKit, the last step is the same{' '}
+          <a href="#hosted-checkout">
+            <code>verifyPurchaseWithProvider</code>
+          </a>{' '}
+          call that verifies a hosted-checkout purchase, with a{' '}
+          <code>microsoft</code> payload:
+        </p>
+        <CodeBlock language="typescript" children={MICROSOFT_VERIFY_EXAMPLE} />
+        <p>
+          The answer for a subscription has no <code>productId</code>, because
+          the Store names it only by Store ID: grant the product that{' '}
+          <code>storeProductId</code> belongs to. A developer-managed consumable
+          is <code>ready-to-consume</code> until you fulfill it; IAPKit does not
+          verify Store-managed consumables. Its{' '}
+          <a href="https://kit.openiap.dev/docs/verification/microsoft">
+            Microsoft Store page
+          </a>{' '}
+          lists the credentials its deployment needs. The{' '}
+          <Link to="/protocols/commerce/client#evidence">
+            Commerce Protocol
+          </Link>{' '}
+          verifies a Microsoft Store purchase too, but cannot link it to your
+          user.
+        </p>
       </section>
 
       <section>

@@ -35,7 +35,7 @@ const STEPS = [
     term: 'Purchase evidence',
     definition:
       'The store’s record of the purchase. It is something the backend can check; it is not proof of which app account owns it.',
-    reference: '/commerce-protocol/operations#verifyPurchase',
+    reference: '/protocols/commerce/operations#verifyPurchase',
     referenceLabel: 'How verification works',
   },
   {
@@ -64,7 +64,7 @@ const STEPS = [
     term: 'Verification',
     definition:
       'Checking store evidence. The API call is verifyPurchase; its isValid result is separate from the user’s access.',
-    reference: '/commerce-protocol/operations#verifyPurchase',
+    reference: '/protocols/commerce/operations#verifyPurchase',
     referenceLabel: 'Verification reference',
   },
   {
@@ -93,7 +93,7 @@ const STEPS = [
     term: 'Authentication',
     definition:
       'Your app login identifies Alice. A separate server credential lets your backend call the provider. The provider credential never replaces your app’s login.',
-    reference: '/commerce-protocol/authentication',
+    reference: '/protocols/commerce/authentication',
     referenceLabel: 'Who may make each request',
   },
   {
@@ -122,7 +122,7 @@ const STEPS = [
     term: 'Entitlements',
     definition:
       'What this user may access now. Subscription status explains the subscription; entitlements answer which products it currently unlocks.',
-    reference: '/commerce-protocol/operations#entitlements',
+    reference: '/protocols/commerce/operations#entitlements',
     referenceLabel: 'Access reference',
   },
   {
@@ -155,7 +155,7 @@ const STEPS = [
     term: 'Webhook',
     definition:
       'An HTTP message the provider sends to your backend when something changes. A signature lets your backend check who sent it and whether it was altered.',
-    reference: '/commerce-protocol/webhooks',
+    reference: '/protocols/commerce/webhooks',
     referenceLabel: 'Events and delivery reference',
   },
   {
@@ -184,7 +184,7 @@ const STEPS = [
     term: 'Account erasure',
     definition:
       'Removing the link to the app user from provider records and copies held by your services. An accepted job can still be queued. Repeat the same erasure request to read its status; provider cleanup is finished at completed.',
-    reference: '/commerce-protocol/operations#eraseUser',
+    reference: '/protocols/commerce/operations#eraseUser',
     referenceLabel: 'Erasure reference',
   },
 ] as const;
@@ -246,7 +246,7 @@ export default function CommercePurchaseJourney(): React.JSX.Element {
         term: 'Current ownership',
         definition:
           'A store answer at the time of the check. Your backend owns caching and retry policy. Consumable credits need a separate durable fulfillment ledger; an owned SKU is not a quantity to credit repeatedly.',
-        reference: '/commerce-protocol/operations#entitlements',
+        reference: '/protocols/commerce/operations#entitlements',
         referenceLabel: 'Access reference',
       };
     if (entry.id === 'changes')
@@ -433,7 +433,7 @@ export default function CommercePurchaseJourney(): React.JSX.Element {
         ) : (
           <Link
             className="btn btn-primary"
-            to={{ pathname: '/commerce-protocol/implementation', search }}
+            to={{ pathname: '/protocols/commerce/implementation', search }}
           >
             Build this for your app
             <ArrowRight size={16} aria-hidden="true" />

@@ -1,7 +1,7 @@
 # OpenIAP Project Context
 
 > **Auto-generated shared context for AI assistants**
-> Last updated: 2026-12-26T09:05:20.492Z
+> Last updated: 2026-12-26T13:54:06.519Z
 >
 > Canonical file: `knowledge/_agent-context/context.md`
 
@@ -20,6 +20,67 @@ These rules define OpenIAP's development philosophy.
 
 > **Priority: MANDATORY**
 > These rules MUST be followed without exception.
+
+## Store, Platform, and Framework
+
+Three separate axes. A name, option, table column, or list uses one of them
+and never mixes them.
+
+| Axis      | Answers                                      | Values                                                                                            | Lives in                                                                |
+| --------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Store     | Who charges the buyer and issues the receipt | `apple`, `play`, `horizon`, `amazon`, `microsoft`, `stripe`, `paddle`, or a community id          | `IapStore`, `storeId`, registry `id`, IAPKit `store`, verification keys |
+| Platform  | Which purchase API the app calls             | `ios`, `android`, `windows`, `web`                                                                | `IapPlatform`, type and field suffixes, registry `platform`             |
+| Framework | Which SDK the app is written with            | react-native-iap, expo-iap, flutter_inapp_purchase, kmp-iap, maui-iap, godot-iap, native packages | package names and docs language tabs                                    |
+
+A store is a payment provider. `apple`, `play`, `horizon`, `amazon`, and
+`microsoft` are stores a platform owner runs; `stripe` and `paddle` are
+payment providers behind the app's own hosted checkout.
+
+A platform names a purchase API, not the device's operating system:
+
+| Platform  | Purchase API                  | Runs on                                                   | Stores                                        |
+| --------- | ----------------------------- | --------------------------------------------------------- | --------------------------------------------- |
+| `ios`     | StoreKit                      | iOS, iPadOS, macOS, tvOS, visionOS                        | `apple`                                       |
+| `android` | Each store's Android SDK      | Android, Fire OS, Horizon OS                              | `play`, `amazon`, `horizon`, community stores |
+| `windows` | Windows.Services.Store        | Windows apps the Microsoft Store distributes              | `microsoft`                                   |
+| `web`     | The app's own hosted checkout | Browsers, Linux, and desktop apps you distribute yourself | `stripe`, `paddle`, another provider's own id |
+
+- The registry (`specs/client/data/store-registry.json`) is the only list of
+  stores and of the platform each one bills on. Code that needs "the stores of
+  other platforms" or "the ids a provider cannot claim" gets a generated block
+  from `bun run stores:generate` (`storeIdsOutside`, `reservedProviderIds`);
+  never write such a list by hand.
+- `google` is not a store id: it is an alias of `play` on Android, the
+  `IapStore` wire value of Play, and Play's Commerce Protocol key.
+- Say "Microsoft Store" for the store and "Windows" for the platform; say
+  "Stripe" or "Paddle" for the provider and "hosted checkout" or "web" for the
+  platform. A Windows app you distribute yourself uses the `web` platform with
+  `stripe` or `paddle`, not `windows`.
+
+## Package Names
+
+A package under `packages/` or `specs/` takes its name from its folder:
+`openiap-<folder>`.
+
+| Folder            | Workspace name (npm)        | Released as                                                       |
+| ----------------- | --------------------------- | ----------------------------------------------------------------- |
+| `packages/apple`  | `@hyodotdev/openiap-apple`  | `openiap-apple` releases (Swift package `OpenIAP`, pod `openiap`) |
+| `packages/google` | `@hyodotdev/openiap-google` | `openiap-google` on Maven Central, plus `-amazon` and `-horizon`  |
+| `packages/win`    | `@hyodotdev/openiap-win`    | `openiap-win` on crates.io (alpha)                                |
+| `packages/linux`  | `@hyodotdev/openiap-linux`  | nothing; holds the `openiap-linux-example` crate                  |
+| `packages/web`    | `@hyodotdev/openiap-web`    | `@hyodotdev/openiap-web` on npm (alpha, `0.0.x`)                  |
+
+- npm: `@hyodotdev/openiap-<folder>`. Crate: `openiap-<folder>`; its example
+  app: `openiap-<folder>-example`.
+- The folder names a host (`apple`, `google`, `win`, `linux`, `web`), not a
+  store: one package can serve several stores (`packages/google` serves Play,
+  Amazon, and Horizon). A store is at most a suffix on that name
+  (`openiap-google-amazon`), never the name itself.
+- A name that was already published stays: `@hyodotdev/openiap` (`packages/cli`),
+  `openiap-conformance` (`packages/conformance`), and
+  `@hyodotdev/openiap-client-protocol` (`specs/client`). Framework libraries
+  keep their registry names.
+- `bun run audit:layout` enforces this (`findPackageNameViolations`).
 
 ## Platform-Specific Function Naming
 
@@ -124,7 +185,7 @@ input RequestPurchaseAndroidProps {
 
 ### Store-Specific Fields (Amazon / Horizon)
 
-A platform type such as `PurchaseAndroid` can carry data that only one *store*
+A platform type such as `PurchaseAndroid` can carry data that only one _store_
 provides (Google Play, Amazon Appstore, Horizon). Rules:
 
 - The `store: IapStore` discriminator identifies the store; store-exclusive
@@ -140,6 +201,28 @@ provides (Google Play, Amazon Appstore, Horizon). Rules:
   (`RequestVerifyPurchaseWithIapkitAmazonProps.userId`).
 - Where react-native-iap defined a legacy name for the same datum, keep that
   exact name (`userIdAmazon`) so migration stays mechanical.
+
+### Web and Windows Suffixes
+
+Client Protocol 2.0.0 adds two platforms with the same rules: `Web` for the
+hosted checkout (`ProductWeb`, `PurchaseWeb`, `isFinishedWeb`,
+`ActiveSubscription.expirationDateWeb`) and `Windows` for the Microsoft Store
+(`ProductWindows`, `PurchaseWindows`, `storeProductIdWindows`,
+`ActiveSubscription.expirationDateWindows`).
+
+- A field of a cross-platform type that only the web or Windows fills takes
+  the suffix, as `…IOS` and `…Android` do.
+- A field of a `Web` or `Windows` type takes the suffix too when the type
+  extends a shared interface (`PurchaseCommon`, `ProductCommon`), so the field
+  stays apart from the other platforms' fields in generated code.
+- Store-scoped verification inputs are named for the store, not the platform:
+  `RequestVerifyPurchaseWithIapkitStripeProps`, `…PaddleProps`,
+  `…MicrosoftProps`, with plain fields inside.
+- The web and Windows packages (`packages/web`, `packages/win`) are not
+  single-platform SDKs for those names: their client methods keep the
+  generated operation names (`fetchProducts`, `finishTransaction`), and
+  methods that exist only there (`changeSubscription`, `setAutoRenew`) need
+  no suffix because no other package has them.
 
 ### Type vs Field Suffix
 
@@ -179,20 +262,20 @@ getStorefront();
 
 ## Action Prefix Rules
 
-| Prefix         | When to Use                      | Examples                                                      |
-| -------------- | -------------------------------- | ------------------------------------------------------------- |
-| `get`          | Synchronous data retrieval       | `getReceiptDataIOS`, `getPackageName`                         |
-| `fetch`        | Async data retrieval from server | `fetchProducts`                                               |
-| `request`      | User-initiated async operations  | `requestPurchase`                                             |
-| `clear`        | Remove/reset data                | `clearTransactionIOS`                                         |
-| `is/has`       | Boolean checks                   | `isEligibleForIntroOfferIOS`, `hasActiveSubscriptions`        |
+| Prefix         | When to Use                      | Examples                                                              |
+| -------------- | -------------------------------- | --------------------------------------------------------------------- |
+| `get`          | Synchronous data retrieval       | `getReceiptDataIOS`, `getPackageName`                                 |
+| `fetch`        | Async data retrieval from server | `fetchProducts`                                                       |
+| `request`      | User-initiated async operations  | `requestPurchase`                                                     |
+| `clear`        | Remove/reset data                | `clearTransactionIOS`                                                 |
+| `is/has`       | Boolean checks                   | `isEligibleForIntroOfferIOS`, `hasActiveSubscriptions`                |
 | `show/present` | Display UI                       | `showManageSubscriptionsIOS`, `presentExternalPurchaseNoticeSheetIOS` |
-| `begin`        | Start a multi-step process       | `beginRefundRequestIOS`                                       |
-| `finish/end`   | Complete a process               | `finishTransaction`, `endConnection`                          |
-| `init`         | Initialize resources             | `initConnection`                                              |
-| `verify`       | Validate data                    | `verifyPurchase`                                              |
-| `acknowledge`  | Confirm receipt (Android)        | `acknowledgePurchase`                                         |
-| `consume`      | Mark as consumed (Android)       | `consumePurchase`                                             |
+| `begin`        | Start a multi-step process       | `beginRefundRequestIOS`                                               |
+| `finish/end`   | Complete a process               | `finishTransaction`, `endConnection`                                  |
+| `init`         | Initialize resources             | `initConnection`                                                      |
+| `verify`       | Validate data                    | `verifyPurchase`                                                      |
+| `acknowledge`  | Confirm receipt (Android)        | `acknowledgePurchase`                                                 |
+| `consume`      | Mark as consumed (Android)       | `consumePurchase`                                                     |
 
 ## Swift Acronym Rules
 
@@ -293,7 +376,10 @@ openiap/
 │   ├── google/        # Android library (Kotlin)
 │   ├── apple/         # iOS/macOS library (Swift)
 │   ├── kit/           # Purchase validation + entitlement infrastructure (Fly.io app)
-│   └── mcp-server/    # IAPKit MCP server (hosted at kit.openiap.dev/mcp)
+│   ├── mcp-server/    # IAPKit MCP server (hosted at kit.openiap.dev/mcp)
+│   ├── web/           # Experimental hosted-checkout client + server for web and desktop (private)
+│   ├── win/           # Experimental Microsoft Store adapter + Windows example app (private)
+│   └── linux/         # Experimental Linux example app (private)
 ├── specs/             # Publishable specifications; never deployed services
 │   ├── client/             # Client GraphQL contract + multiplatform code generation
 │   └── commerce-protocol/  # Vendor-neutral server-side commerce contract
@@ -356,17 +442,25 @@ naming the Objective-C factory class. A missing Apple key uses the App Store
 factory; any other invalid selection fails with a developer error, never a
 fallback.
 
-`IapStore` is frozen: no new cases. Every purchase and verification result
-carries a required `storeId`. Official ids are `apple`, `play`, `horizon`,
-and `amazon` (Play keeps the `google` enum wire value). A new external store
-uses `unknown` with its own stable id; a provider serving an existing store
-reports that store's canonical id and legacy value.
+`IapStore` has a case for each store this repository ships. Every purchase
+and verification result carries a required `storeId`, and a case always pairs
+with its own id: `apple`, `play`, `horizon`, `amazon`, `microsoft`, `stripe`,
+and `paddle` (Play keeps the `google` enum wire value). A store shipped
+outside this repository uses `unknown` with its own stable id, which cannot be
+one of those; a provider serving an existing store reports that store's
+canonical id and enum value. A new case is a public contract change and a new
+enum value, so openiap-apple and openiap-google release it as a major.
 
 Registration is optional. `specs/client/data/store-registry.json` owns ids,
 aliases, tiers, maintainers, repositories, coordinates, and latest conformance
 reports. `experimental` entries have at least one platform binding without a
 passing report; `community` entries carry a passing report for every platform
-binding; `official` entries live in this monorepo. Provider conformance suites
+binding; `official` entries live in this monorepo. The Microsoft Store
+(`windows`) and hosted-checkout (Stripe and Paddle, `web`) bindings have no
+conformance profile yet, so `microsoft`, `stripe`, and `paddle` register an id
+and a monorepo package path only and stay `experimental`, and the capability
+matrix lists the three stores in `UNPROFILED_STORES`.
+Provider conformance suites
 (`packages/conformance`: Kotlin `ProviderConformanceSuite`, Swift
 `ProviderConformanceSuite`) assert the provider profile behaviors while the JS
 runner covers the client behaviors; a report passes only when every required
@@ -1499,7 +1593,7 @@ on the other stores; they never select anything.
 ```text
 1. explicit  openiapStore=<store>   -P / ORG_GRADLE_PROJECT_openiapStore / gradle.properties,
              or fireOsEnabled=true (legacy horizonEnabled, openiapPlatform=none: still read
-             with a warning until the next major release; `bun audit:deprecations` holds that boundary)
+             with a warning through openiap-google 5.x and removed in 6.0; `bun audit:deprecations` holds that boundary)
 2. variant   a requested task carries a store flavor: assembleHorizonRelease, installAmazonDebug
 3. device    debug tasks only: the adb device ANDROID_SERIAL names, or the single
              attached one -> Quest = horizon, Fire = amazon
@@ -2155,6 +2249,9 @@ Use `MenuDropdown` for collapsible parent-child navigation:
 
 - **Never use hash anchors (`#section`)** for sub-section navigation in the sidebar — always use separate routes/pages
 - Parent page (`index.tsx`) should contain the overview; sub-pages contain detailed content
+- Every dropdown head links to its parent page with `titleTo`, and its items sit one path segment below it: the Setup Guide uses `/docs/setup/{platform,framework,store}/<name>`, and `/docs/setup` says which group an app needs
+- A page that moves from a published URL gets a permanent redirect in `packages/docs/vercel.json`; no client route or in-app link keeps the old path
+- The two protocols share one section under the `Protocols` navigation item: `/protocols` compares them, `/protocols/client` describes the Client Protocol and links its reference under `/docs`, and the Commerce Protocol pages sit at `/protocols/commerce/<page>`; the former `/commerce-protocol` URLs redirect there
 - Import paths from sub-directories use `../../../../components/` (one level deeper)
 - Update all internal `<Link to="...">` references when moving files
 
@@ -2792,6 +2889,8 @@ Fix purchase validation error
 | `maui`              | `libraries/maui-iap`                 |
 | `kit`               | `packages/kit`                       |
 | `cli`               | `packages/cli`                       |
+| `web`               | `packages/web`                       |
+| `win`               | `packages/win`                       |
 | `commerce-protocol` | `specs/commerce-protocol`            |
 | `release`           | Version commits from release CI only |
 
@@ -2884,9 +2983,10 @@ release again.
 
 ### CI-Only Package Publishing
 
-External registry publication for npm, Flutter and NuGet packages is CI-only.
-Never run `npm publish`, `flutter pub publish`, `dotnet nuget push`, or an
-equivalent package-publishing command from a local terminal.
+External registry publication for npm, Flutter, NuGet and crates.io packages is
+CI-only. Never run `npm publish`, `flutter pub publish`, `dotnet nuget push`,
+`cargo publish`, or an equivalent package-publishing command from a local
+terminal.
 
 - Enter a stable or prerelease package release only through its guarded
   `workflow_dispatch` source workflow on the allowed release branch.
@@ -3061,6 +3161,21 @@ workflow predates the tag-ref publisher cannot be repaired safely through
 
 - Maven Central: `implementation("io.github.hyochan.openiap:openiap-google:<google-version>")`
 
+### Deploying openiap-web And openiap-win
+
+- `@hyodotdev/openiap-web` ships through "A1. Release: Protocols and CLI" with
+  `package=web`. The workflow refuses it while the Client Protocol has
+  unreleased source, and turns the manifest's `workspace:^` dependency into the
+  released range in its own checkout, since npm publishes that text verbatim.
+- `openiap-win` ships through "A6. Release: openiap-win", which publishes the
+  tagged crate to crates.io with a short-lived trusted-publishing token and
+  checks that the published crate was packaged from the tag's commit.
+- Each registry accepts a trusted publisher only for a name that exists, so both
+  workflows stop before the tag while the name is missing. A6 also logs in to
+  crates.io first. npm has no such login, so check its trusted publisher by hand.
+- Both sit at `0.0.0` in the tree until their first release, which uses
+  `version=patch` and gives `0.0.1`; the guard refuses `current` before that.
+
 ### Library Releases Wait For Their Natives
 
 The google release pushes its version and tag before it publishes, the apple
@@ -3083,6 +3198,12 @@ the registries to serve the natives that tree pins
 - Godot and KMP: Maven Central only, since their iOS builds take OpenIAP from
   source or the SwiftPM tag.
 - MAUI: no wait, since its NuGet package bundles natives built from source.
+
+A runner that Maven Central rate-limits (HTTP 429) accepts the copy on Google's
+Central mirror as proof of publication. The mirror can lag a new release by a
+day or more, so without a copy there the wait backs off and fails after ten
+limited minutes with `Rate limited, so publication is unconfirmed`: rerun the
+job to get another runner. A 404 from Central always keeps waiting.
 
 ### Godot Asset Library
 
@@ -3188,6 +3309,8 @@ Each package uses a different tag format for GitHub Releases:
 | KMP          | `kmp-iap-{version}`          | `kmp-iap-2.2.0`           |
 | Godot        | `godot-iap-{version}`        | `godot-iap-2.2.0`         |
 | MAUI         | `maui-iap-{version}`         | `maui-iap-1.2.1`          |
+| Web          | `openiap-web-{version}`      | `openiap-web-0.0.1`       |
+| Windows      | `openiap-win-{version}`      | `openiap-win-0.0.1`       |
 
 > **Apple is the exception** — it tags with the bare semver version because
 > Swift Package Manager resolves versions directly from the Git tag.
@@ -3219,19 +3342,21 @@ adjacent release notes or assume every package moved in lockstep.
 
 Use these checks before writing a release list:
 
-| Package           | Metadata / Tag Check                                                                                              |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Client Protocol   | `jq -r '.version' specs/client/package.json`; tag `openiap-client-protocol-{version}`                             |
-| Commerce Protocol | `jq -r '.version' specs/commerce-protocol/package.json`; tag `hyodotdev-openiap-commerce-protocol-{version}`      |
-| CLI               | `jq -r '.version' packages/cli/package.json`; tag `openiap-{version}`                                             |
-| Apple             | `jq -r '.apple' openiap-versions.json`; tag `{version}`                                                           |
-| Google            | `jq -r '.google' openiap-versions.json`; tag `google-{version}`                                                   |
-| React Native      | `jq -r '.version' libraries/react-native-iap/package.json`; tag `react-native-iap-{version}`                      |
-| Expo              | `jq -r '.version' libraries/expo-iap/package.json`; tag `expo-iap-{version}`                                      |
-| Flutter           | `awk '/^version:/{print $2}' libraries/flutter_inapp_purchase/pubspec.yaml`; tag `flutter-iap-{version}`          |
-| Godot             | `sed -n 's/^version="\\(.*\\)"/\\1/p' libraries/godot-iap/addons/godot-iap/plugin.cfg`; tag `godot-iap-{version}` |
-| KMP               | `sed -n 's/^libraryVersion=//p' libraries/kmp-iap/gradle.properties`; tag `kmp-iap-{version}`                     |
-| MAUI              | read `<PackageVersion>` from `libraries/maui-iap/src/OpenIap.Maui/OpenIap.Maui.csproj`; tag `maui-iap-{version}`  |
+| Package           | Metadata / Tag Check                                                                                             |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Client Protocol   | `jq -r '.version' specs/client/package.json`; tag `openiap-client-protocol-{version}`                            |
+| Commerce Protocol | `jq -r '.version' specs/commerce-protocol/package.json`; tag `hyodotdev-openiap-commerce-protocol-{version}`     |
+| CLI               | `jq -r '.version' packages/cli/package.json`; tag `openiap-{version}`                                            |
+| Web               | `jq -r '.version' packages/web/package.json`; tag `openiap-web-{version}`                                        |
+| Windows           | `sed -n 's/^version = "\(.*\)"/\1/p' packages/win/Cargo.toml`; tag `openiap-win-{version}`                       |
+| Apple             | `jq -r '.apple' openiap-versions.json`; tag `{version}`                                                          |
+| Google            | `jq -r '.google' openiap-versions.json`; tag `google-{version}`                                                  |
+| React Native      | `jq -r '.version' libraries/react-native-iap/package.json`; tag `react-native-iap-{version}`                     |
+| Expo              | `jq -r '.version' libraries/expo-iap/package.json`; tag `expo-iap-{version}`                                     |
+| Flutter           | `awk '/^version:/{print $2}' libraries/flutter_inapp_purchase/pubspec.yaml`; tag `flutter-iap-{version}`         |
+| Godot             | `sed -n 's/^version="\(.*\)"/\1/p' libraries/godot-iap/addons/godot-iap/plugin.cfg`; tag `godot-iap-{version}`   |
+| KMP               | `sed -n 's/^libraryVersion=//p' libraries/kmp-iap/gradle.properties`; tag `kmp-iap-{version}`                    |
+| MAUI              | read `<PackageVersion>` from `libraries/maui-iap/src/OpenIap.Maui/OpenIap.Maui.csproj`; tag `maui-iap-{version}` |
 
 A PR writes its card ahead of the release with the expected tag links, per
 "Docs Ship With The Change" in `05-docs-patterns.md`. After the release
@@ -3622,6 +3747,26 @@ fails. The React Native hook calls `onError` before rethrowing; it must not map
 the failure to `false`. Godot's compatibility boolean helper is the only
 documented false fallback. Active docs must preserve this distinction so
 callers keep the required rejection handling.
+
+### R16 — Code tabs are grouped by language, then platform
+
+`LanguageTabs` shows one tab per language and, under it, the platforms that
+language runs on: TypeScript holds Expo / React Native and Web / Linux, Kotlin
+holds Android and KMP, C# is MAUI, and Rust is Windows. The groups live only in
+`CODE_LANGUAGE_GROUPS` (`packages/docs/src/lib/signals.ts`). Add a new platform
+under its language there; never add a second tab for a language or write the
+platform into a tab label.
+
+- Every example belongs to the key of the platform it runs on. kmp-iap code goes
+  under `kmp`, never `kotlin`, also on iOS-only pages.
+- Web / Linux (`web`) and Windows (`rust`) examples live in
+  `packages/docs/src/lib/webWindowsExamples.ts`, so pages share them.
+- Web examples import the calls they use from `./iap`, the file shown on
+  `initConnection`, instead of calling methods on a `client` object.
+- Name a tab in prose as `Language → Platform`, such as `Kotlin → KMP`.
+
+`bun run audit:docs` fails kmp-iap code and iOS-suffixed signatures under a
+`kotlin` key.
 
 ## Pre-commit checklist
 
@@ -5989,7 +6134,7 @@ try await ExternalPurchaseLink.open(url: externalURL)
 > calls `canPresentExternalPurchaseNoticeIOS`,
 > `isEligibleForExternalPurchaseCustomLinkIOS`,
 > `presentExternalPurchaseNoticeSheetIOS` and `presentExternalPurchaseLinkIOS`
-> are deprecated until client protocol 2.0.0.
+> are deprecated until client protocol 3.0.0.
 
 
 ---
@@ -6136,12 +6281,16 @@ against the operation surface can verify purchases, read entitlements, bind
 purchases to its own users, and erase them — and later replace the provider
 behind those calls without rewriting the integration.
 
+Verification also covers purchases paid through Stripe, Paddle, and the
+Microsoft Store. That part is **experimental (alpha)**; §12 says what may
+change.
+
 For product composition, see the non-normative
-[ecosystem guide](https://openiap.dev/commerce-protocol/ecosystem).
+[ecosystem guide](https://openiap.dev/protocols/commerce/ecosystem).
 For a practical entry point, start with the
-[integration walkthrough](https://openiap.dev/commerce-protocol/getting-started)
-or the [provider implementation guide](https://openiap.dev/commerce-protocol/implementation).
-[Whitepaper §5](https://openiap.dev/commerce-protocol/whitepaper) provides a non-normative
+[integration walkthrough](https://openiap.dev/protocols/commerce/getting-started)
+or the [provider implementation guide](https://openiap.dev/protocols/commerce/implementation).
+[Whitepaper §5](https://openiap.dev/protocols/commerce/whitepaper) provides a non-normative
 architecture and persistence blueprint. This specification and the authored
 schema remain authoritative for the contract.
 
@@ -6248,6 +6397,7 @@ is replaceable.
 
 ```text
 Apple / Google / Meta / Amazon        the stores
+Stripe / Paddle / Microsoft (alpha)
         │
         │  store-native notifications and APIs
         ▼
@@ -6331,8 +6481,9 @@ ship against Google Play, Amazon Appstore, or Meta Horizon — so platform does
 not identify the authority for a purchase.
 
 The store value space is **open**. This version names `apple`, `google`,
-`horizon`, and `amazon`, but the contract MUST NOT be read as closing the set:
-an implementation observing commerce on another platform is free to emit it, and
+`horizon`, and `amazon`, and as experimental (§12) `stripe`, `paddle`, and
+`microsoft`, but the contract MUST NOT be read as closing the set: an
+implementation observing commerce on another platform is free to emit it, and
 a consumer MUST accept and preserve an unrecognised store opaquely rather than
 reject the event. Which stores a given backend integrates is its own business —
 the point is that no release of this document stands between an adopter and a
@@ -6535,6 +6686,16 @@ the matching evidence member is required, and a provider MUST reject a store
 it does not integrate with `UNSUPPORTED_STORE` rather than failing schema
 validation — a future store is a MINOR addition, not a break.
 
+Stripe and Paddle evidence is the id of a hosted checkout, which the provider
+reads from the payment service with its own credentials. Anyone who learns the
+id can submit it, so a verdict says that the payment stands, never who is
+asking. Microsoft Store evidence is a Store ID key the app makes on the device.
+It answers for the Store user who was signed in there, until it expires, so the
+same limit applies. A provider MUST NOT log one or return it. The Store names a
+subscription only by its Store ID, so a provider cannot compare the evidence's
+`productId` for one: the result then has no `productId`, and a caller MUST grant
+the product that `storeProductId` belongs to, never the `productId` it was sent.
+
 `isValid` is the acceptance gate and the only one: `state` is advisory detail
 in an open token space, and a caller MUST NOT re-derive acceptance from it.
 Store rejection of the evidence is a **successful** operation whose result
@@ -6587,7 +6748,10 @@ Binding is idempotent and never moves an existing binding. For a store the
 provider integrates, `bound: false` covers every non-binding outcome — unknown
 evidence, evidence bound to a different user — without distinguishing them, so
 the operation cannot probe whether someone else's purchase exists. A store the
-provider does not integrate is `UNSUPPORTED_STORE`, as in §4.1. How a provider
+provider does not integrate is `UNSUPPORTED_STORE`, as in §4.1, and so is a
+store whose purchases it can verify but not bind. `BindPurchaseInput` names no
+Microsoft Store evidence for that reason: the keys expire, so a provider could
+not check a binding again. How a provider
 recovers a purchase bound to the wrong user is management plane, outside this
 contract.
 
@@ -7542,6 +7706,15 @@ member: the protocol major does not move, because moving it would relocate
 every REST path and every `eventVersion` for a change that alters no shape.
 Each such rename is listed below, and none may happen once the package reaches
 `1.0.0`.
+
+### Experimental stores
+
+`stripe`, `paddle`, and `microsoft` are experimental: their evidence types,
+their entries in the store facts and mapping tables, and the rules in this
+document that name them. Any of it may change or be removed in a MINOR version
+while this section lists the store. Nothing else in the contract is affected,
+and a provider that integrates none of them stays conformant. A provider that
+does SHOULD say `alpha` in the `notes` of the capabilities it implements.
 
 ### Renamed members before 1.0.0
 

@@ -8,6 +8,7 @@ import { Badge } from "@/components/Badge";
 import { PageLoading } from "@/components/LoadingSpinner";
 import { PURCHASE_ISSUE_CAUSES } from "@/lib/purchaseIssues";
 import { formatUtcDateTime } from "@/lib/utils";
+import { isStoreIndicatorKey, storeIndicatorConfig } from "./receipt-utils";
 
 type OutletContext = { project: { _id: Id<"projects"> } };
 
@@ -98,7 +99,10 @@ export default function UserTimeline() {
                           : (item.productId ?? "unknown product")}
                     </div>
                     <div className="text-xs text-muted-foreground">
-                      {formatUtcDateTime(item.at)} · {item.store}
+                      {formatUtcDateTime(item.at)} ·{" "}
+                      {isStoreIndicatorKey(item.store)
+                        ? storeIndicatorConfig[item.store].label
+                        : item.store}
                       {item.kind === "subscription" && item.expiresAt
                         ? ` · expires ${formatUtcDateTime(item.expiresAt)}`
                         : ""}

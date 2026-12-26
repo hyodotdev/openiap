@@ -131,7 +131,7 @@ function CommerceEcosystem(): React.JSX.Element {
       <p className="commerce-ecosystem-note">
         Own one role or combine them. Your app keeps login and access control;
         partners can supply the rest.{' '}
-        <Link to="/commerce-protocol/getting-started#purchase-flow">
+        <Link to="/protocols/commerce/getting-started#purchase-flow">
           Follow one purchase through the system →
         </Link>
       </p>
@@ -154,7 +154,7 @@ function CommerceEcosystem(): React.JSX.Element {
               </Link>
               <Link
                 className="btn btn-secondary"
-                to="/commerce-protocol/ecosystem"
+                to="/protocols/commerce/ecosystem"
               >
                 Connection rules
               </Link>

@@ -1,6 +1,6 @@
 import { v, type Infer } from "convex/values";
 import type { Id } from "../_generated/dataModel";
-import type { ReceiptResponse } from "./shared";
+import type { PurchaseStore, ReceiptResponse } from "./shared";
 
 export const VERIFICATION_JOB_DEADLINE_MS = 15 * 60_000;
 export const VERIFICATION_JOB_RETENTION_MS = 24 * 60 * 60_000;
@@ -50,7 +50,7 @@ export interface VerificationJobView {
   completedAt?: number;
   receipt?: ReceiptResponse;
   error?: VerificationJobError;
-  store: "apple" | "google" | "amazon" | "horizon";
+  store: PurchaseStore;
   includeClientPayload?: boolean;
   includeTransactionDetails?: boolean;
   correlationId: string;

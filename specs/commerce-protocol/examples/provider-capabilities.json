@@ -204,6 +204,147 @@
         "implementation": false,
         "notes": "This implementation reads no sales report, so it attributes no Amazon revenue with store provenance."
       }
+    },
+    "stripe": {
+      "initialValidation": {
+        "provider": true,
+        "implementation": true,
+        "notes": "Experimental (alpha). This implementation reads the Checkout Session, its subscription, charge and disputes with credentials its operator configures for each project."
+      },
+      "serverNotifications": {
+        "provider": true,
+        "implementation": false,
+        "notes": "This implementation receives no Stripe webhook, so it observes a change only when it reads the purchase again."
+      },
+      "subscriptions": {
+        "provider": true,
+        "implementation": false,
+        "notes": "This implementation answers for a Stripe subscription at verification and keeps no canonical subscription record."
+      },
+      "renewalEvents": {
+        "provider": true,
+        "implementation": false,
+        "notes": "This implementation receives no Stripe webhook, so it emits no renewal."
+      },
+      "refundEvents": {
+        "provider": true,
+        "implementation": false,
+        "notes": "This implementation emits no refund event. A full refund or a lost chargeback makes the next read of the purchase invalid."
+      },
+      "expiration": {
+        "provider": true,
+        "implementation": false,
+        "notes": "This implementation emits no expiration event. The next read of the purchase reports it."
+      },
+      "reconciliation": {
+        "provider": true,
+        "implementation": false,
+        "notes": "This implementation runs no scheduled pass for this store."
+      },
+      "entitlements": {
+        "provider": true,
+        "implementation": true,
+        "notes": "Experimental (alpha). Every entitlements read asks Stripe again about the purchases bound to the user."
+      },
+      "revenueAmount": {
+        "provider": true,
+        "implementation": false,
+        "notes": "This implementation reads no Stripe amount, so it attributes no Stripe revenue."
+      }
+    },
+    "paddle": {
+      "initialValidation": {
+        "provider": true,
+        "implementation": true,
+        "notes": "Experimental (alpha). This implementation reads the transaction, its subscription and adjustments with credentials its operator configures for each project."
+      },
+      "serverNotifications": {
+        "provider": true,
+        "implementation": false,
+        "notes": "This implementation receives no Paddle webhook, so it observes a change only when it reads the purchase again."
+      },
+      "subscriptions": {
+        "provider": true,
+        "implementation": false,
+        "notes": "This implementation answers for a Paddle subscription at verification and keeps no canonical subscription record."
+      },
+      "renewalEvents": {
+        "provider": true,
+        "implementation": false,
+        "notes": "This implementation receives no Paddle webhook, so it emits no renewal."
+      },
+      "refundEvents": {
+        "provider": true,
+        "implementation": false,
+        "notes": "This implementation emits no refund event. A full refund or a lost chargeback makes the next read of the purchase invalid."
+      },
+      "expiration": {
+        "provider": true,
+        "implementation": false,
+        "notes": "This implementation emits no expiration event. The next read of the purchase reports it."
+      },
+      "reconciliation": {
+        "provider": true,
+        "implementation": false,
+        "notes": "This implementation runs no scheduled pass for this store."
+      },
+      "entitlements": {
+        "provider": true,
+        "implementation": true,
+        "notes": "Experimental (alpha). Every entitlements read asks Paddle again about the purchases bound to the user."
+      },
+      "revenueAmount": {
+        "provider": true,
+        "implementation": false,
+        "notes": "This implementation reads no Paddle amount, so it attributes no Paddle revenue."
+      }
+    },
+    "microsoft": {
+      "initialValidation": {
+        "provider": true,
+        "implementation": true,
+        "notes": "Experimental (alpha). This implementation reads the user's add-ons with the Store ID keys in the request and does not store the keys."
+      },
+      "serverNotifications": {
+        "provider": true,
+        "implementation": false,
+        "notes": "This implementation does not read the Clawback queue."
+      },
+      "subscriptions": {
+        "provider": true,
+        "implementation": false,
+        "notes": "This implementation answers for a Microsoft Store subscription at verification and keeps no canonical subscription record."
+      },
+      "renewalEvents": {
+        "provider": false,
+        "implementation": false,
+        "notes": "There is nothing to consume for this store, so this implementation observes a renewal only when the app verifies again."
+      },
+      "refundEvents": {
+        "provider": true,
+        "implementation": false,
+        "notes": "This implementation does not read the Clawback queue, so it observes a refund only when the app verifies again."
+      },
+      "expiration": {
+        "provider": true,
+        "implementation": false,
+        "notes": "This implementation emits no expiration event. The next verification reports it."
+      },
+      "reconciliation": {
+        "provider": true,
+        "implementation": false,
+        "notes": "This implementation does not store Store ID keys, so it cannot read a user's add-ons again by itself."
+      },
+      "entitlements": {
+        "provider": true,
+        "implementation": false,
+        "notes": "This implementation does not store Store ID keys, so it cannot answer for a user later. The app verifies again instead, and bindPurchase answers UNSUPPORTED_STORE."
+      },
+      "revenueAmount": {
+        "provider": false,
+        "implementation": false,
+        "notes": "There is no amount to read for this store, so this implementation attributes no revenue."
+      }
     }
   }
 }

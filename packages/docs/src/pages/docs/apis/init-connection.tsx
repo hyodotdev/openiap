@@ -4,6 +4,8 @@ import CodeBlock from '../../../components/CodeBlock';
 import LanguageTabs from '../../../components/LanguageTabs';
 import SEO from '../../../components/SEO';
 import { useScrollToHash } from '../../../hooks/useScrollToHash';
+import { WEB_CONNECT, WINDOWS_CONNECT } from '../../../lib/webWindowsExamples';
+import { ExperimentalApiNote } from '../../../components/ExperimentalPlatformNotes';
 
 function InitConnection() {
   useScrollToHash();
@@ -65,6 +67,8 @@ function InitConnection() {
         .
       </p>
 
+      <ExperimentalApiNote />
+
       <h2>Signature</h2>
       <LanguageTabs>
         {{
@@ -91,6 +95,14 @@ function InitConnection() {
           ),
           gdscript: (
             <CodeBlock language="gdscript">{`func init_connection(config: Types.InitConnectionConfig = null) -> bool`}</CodeBlock>
+          ),
+          web: (
+            <CodeBlock language="typescript">{`HostedCheckoutClient.connect(
+  options: Omit<HostedCheckoutClientOptions, 'storeId' | 'sandboxRenewal'>,
+): Promise<{ client: HostedCheckoutClient; products: CheckoutProduct[] }>`}</CodeBlock>
+          ),
+          rust: (
+            <CodeBlock language="rust">{`MicrosoftStore::new(window: HWND) -> Result<MicrosoftStore, PurchaseError>`}</CodeBlock>
           ),
         }}
       </LanguageTabs>
@@ -298,6 +310,8 @@ var success = await iap.init_connection(config)
 if not success:
     push_error("Store connection failed")`}</CodeBlock>
           ),
+          web: <CodeBlock language="typescript" children={WEB_CONNECT} />,
+          rust: <CodeBlock language="rust" children={WINDOWS_CONNECT} />,
         }}
       </LanguageTabs>
 

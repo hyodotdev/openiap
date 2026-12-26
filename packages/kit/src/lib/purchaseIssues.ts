@@ -72,7 +72,7 @@ export const PURCHASE_ISSUE_CAUSES: Record<
     label: "Credentials missing",
     meaning: "The project has no server credentials for this store.",
     nextStep:
-      "Upload the App Store key, Play service account, Amazon shared secret, or Meta app secret in project settings.",
+      "Upload the App Store key, Play service account, Amazon shared secret, or Meta app secret in project settings. Stripe, Paddle and Microsoft Store credentials (alpha) go in the deployment's IAPKIT_DIRECT_STORES_CONFIG.",
   },
   CREDENTIALS_REJECTED: {
     label: "Credentials rejected",
@@ -95,7 +95,7 @@ export const PURCHASE_ISSUE_CAUSES: Record<
   },
   BIND_LIMIT_REACHED: {
     label: "Link limit reached",
-    meaning: `This app user already holds ${MAX_BOUND_PURCHASES_PER_USER} valid linked Amazon and Horizon purchases.`,
+    meaning: `This app user already holds ${MAX_BOUND_PURCHASES_PER_USER} valid linked Amazon, Horizon, Stripe and Paddle purchases.`,
     nextStep:
       "Check that each person gets their own app user ID rather than a shared one.",
   },

@@ -55,7 +55,7 @@ function CanMakePaymentsIOS() {
           swift: (
             <CodeBlock language="swift">{`func canMakePaymentsIOS() async throws -> Bool`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`suspend fun canMakePaymentsIOS(): Boolean`}</CodeBlock>
           ),
           typescript: (
@@ -103,7 +103,7 @@ function CanMakePaymentsIOS() {
             <CodeBlock language="swift">{`let canPurchase = try await OpenIapModule.shared.canMakePaymentsIOS()
 removeAdsButton.isEnabled = canPurchase`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`// kmp-iap (iOS targets only; returns false on Android)
 val canPurchase = kmpIAP.canMakePaymentsIOS()`}</CodeBlock>
           ),

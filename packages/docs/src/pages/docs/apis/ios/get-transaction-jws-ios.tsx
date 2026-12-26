@@ -42,7 +42,7 @@ function GetTransactionJwsIOS() {
           swift: (
             <CodeBlock language="swift">{`func getTransactionJwsIOS(sku: String) async throws -> String?`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`suspend fun getTransactionJwsIOS(sku: String): String?`}</CodeBlock>
           ),
           typescript: (
@@ -89,7 +89,7 @@ function GetTransactionJwsIOS() {
           swift: (
             <CodeBlock language="swift">{`let jws = try await OpenIapModule.shared.getTransactionJwsIOS(sku: "com.app.premium")`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`// kmp-iap (iOS targets only — no-op on Android)
 val jws = kmpIAP.getTransactionJwsIOS(sku = "com.app.premium")`}</CodeBlock>
           ),

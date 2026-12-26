@@ -2,6 +2,10 @@ import { createMiddleware } from "hono/factory";
 import type { Context } from "hono";
 import * as crypto from "node:crypto";
 
+import {
+  expectedProductOf,
+  type VerificationInput,
+} from "../../../convex/purchases/verificationInput";
 import { parsePositiveNumber } from "../../utils/env";
 import type { VerificationReceipt } from "./verification-result";
 
@@ -41,7 +45,7 @@ const MAX_FAILURE_PRODUCTS = 8;
 
 // Runs after the JSON validator; its parsed body is the default payload.
 type ReplayGuardEnv = { Variables: ReplayGuardVars };
-type ReplayGuardInput = { out: { json: ReplayPayload } };
+type ReplayGuardInput = { out: { json: VerificationInput } };
 
 export interface ReplayGuardConfig {
   capacity: number;
@@ -58,7 +62,7 @@ export interface ReplayGuardConfig {
    */
   getPayload?: (
     c: Context<ReplayGuardEnv, string, ReplayGuardInput>,
-  ) => ReplayPayload;
+  ) => VerificationInput;
   /** Renders the 429 body; defaults to the /v1 error envelope. */
   respond?: (
     c: Context,
@@ -91,24 +95,12 @@ export interface ReplayConsumeResult {
   rejection?: VerificationReceipt;
 }
 
-export type ReplayPayload =
-  | { store: "apple"; jws: string; expectedProductId?: string }
-  | { store: "google"; purchaseToken: string; expectedProductId?: string }
-  | { store: "horizon"; userId: string; sku: string; sandbox?: boolean }
-  | {
-      store: "amazon";
-      userId: string;
-      receiptId: string;
-      sandbox?: boolean;
-      expectedProductId?: string;
-    };
-
 /**
  * Hashed so the bucket map never holds a plaintext JWS, purchase token, or
  * (userId, sku). A SHA-256 prefix, like `hashApiKey`. Only store evidence
  * counts: varying `expectedProductId` must not buy a fresh bucket.
  */
-export function hashPayload(body: ReplayPayload): string {
+export function hashPayload(body: VerificationInput): string {
   const hasher = crypto.createHash("sha256");
   hasher.update(body.store);
   hasher.update("\0");
@@ -132,6 +124,20 @@ export function hashPayload(body: ReplayPayload): string {
       hasher.update("\0");
       hasher.update(body.sandbox === true ? "sandbox" : "production");
       break;
+    case "stripe":
+      hasher.update(body.checkoutSessionId);
+      break;
+    case "paddle":
+      hasher.update(body.transactionId);
+      break;
+    case "microsoft":
+      // The keys name the user and the Store ID the add-on; productId is the caller's check.
+      hasher.update(body.storeProductId);
+      hasher.update("\0");
+      hasher.update(body.collectionsKey);
+      hasher.update("\0");
+      hasher.update(body.purchaseKey ?? "");
+      break;
   }
   return hasher.digest("hex").slice(0, 16);
 }
@@ -144,10 +150,11 @@ function productKey(productId: string): string {
     .slice(0, 16);
 }
 
-/** The `expectedProductId` a request names, hashed like the evidence. */
-export function replayFailureProduct(body: ReplayPayload): string | undefined {
-  const productId =
-    "expectedProductId" in body ? body.expectedProductId : undefined;
+/** The product a request expects, hashed like the evidence. */
+export function replayFailureProduct(
+  body: VerificationInput,
+): string | undefined {
+  const productId = expectedProductOf(body);
   return productId === undefined ? undefined : productKey(productId);
 }
 
@@ -158,11 +165,10 @@ export function replayFailureProduct(body: ReplayPayload): string | undefined {
  * the named product, or with no product named, holds for the whole receipt.
  */
 export function replayFailureScope(
-  body: ReplayPayload,
+  body: VerificationInput,
   rejection: VerificationReceipt | undefined,
 ): string | undefined {
-  const expected =
-    "expectedProductId" in body ? body.expectedProductId : undefined;
+  const expected = expectedProductOf(body);
   // One Play token can carry several one-time products, consumed separately.
   const consumedItem =
     body.store === "google" && rejection?.state === "CONSUMED"

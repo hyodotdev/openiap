@@ -1,0 +1,41 @@
+[package]
+name = "openiap-win"
+version = "0.0.0"
+edition = "2021"
+description = "Experimental Microsoft Store (Windows.Services.Store) adapter for durable, consumable, and subscription add-ons"
+license = "MIT"
+repository = "https://github.com/hyodotdev/openiap"
+homepage = "https://openiap.dev"
+documentation = "https://docs.rs/openiap-win"
+readme = "README.md"
+keywords = ["openiap", "iap", "microsoft-store", "windows", "purchase"]
+categories = ["os::windows-apis"]
+include = ["src/", "examples/", "README.md", "LICENSE"]
+
+[package.metadata.docs.rs]
+default-target = "x86_64-pc-windows-msvc"
+targets = []
+
+[lib]
+path = "src/lib.rs"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+  "Foundation",
+  "Foundation_Collections",
+  "Services_Store",
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_Security",
+  "Win32_Storage_Packaging_Appx",
+  "Win32_System_Console",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Threading",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+windows-collections = "0.3"
+
+[target.'cfg(windows)'.dev-dependencies]
+# `#[implement]` in the tests expands to paths of this crate.
+windows-core = "0.62"

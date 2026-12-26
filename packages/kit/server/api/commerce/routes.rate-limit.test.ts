@@ -21,6 +21,9 @@ vi.mock("@/convex", () => ({
       android: { verifyGooglePlayReceiptInternalV1: "verifyGoogle" },
       horizon: { verifyMetaHorizonReceiptInternalV1: "verifyHorizon" },
       amazon: { verifyAmazonReceiptInternalV1: "verifyAmazon" },
+      stripe: { verifyStripeReceiptInternalV1: "verifyStripe" },
+      paddle: { verifyPaddleReceiptInternalV1: "verifyPaddle" },
+      microsoft: { verifyMicrosoftReceiptInternalV1: "verifyMicrosoft" },
     },
     subscriptions: {
       query: {

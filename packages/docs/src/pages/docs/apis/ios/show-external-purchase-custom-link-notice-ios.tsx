@@ -55,7 +55,7 @@ function ShowExternalPurchaseCustomLinkNoticeIOS() {
     _ noticeType: ExternalPurchaseCustomLinkNoticeTypeIOS
 ) async throws -> ExternalPurchaseCustomLinkNoticeResultIOS`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`suspend fun showExternalPurchaseCustomLinkNoticeIOS(
     noticeType: ExternalPurchaseCustomLinkNoticeTypeIOS
 ): ExternalPurchaseCustomLinkNoticeResultIOS`}</CodeBlock>
@@ -131,7 +131,7 @@ function ShowExternalPurchaseCustomLinkNoticeIOS() {
     .browser
 )`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`// kmp-iap (iOS targets only — no-op on Android)
 val result = kmpIAP.showExternalPurchaseCustomLinkNoticeIOS(
     noticeType = ExternalPurchaseCustomLinkNoticeTypeIOS.Browser

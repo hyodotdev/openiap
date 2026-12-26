@@ -28,6 +28,9 @@ vi.mock("@/convex", () => ({
       android: { verifyGooglePlayReceiptInternalV1: "verifyGoogle" },
       horizon: { verifyMetaHorizonReceiptInternalV1: "verifyHorizon" },
       amazon: { verifyAmazonReceiptInternalV1: "verifyAmazon" },
+      stripe: { verifyStripeReceiptInternalV1: "verifyStripe" },
+      paddle: { verifyPaddleReceiptInternalV1: "verifyPaddle" },
+      microsoft: { verifyMicrosoftReceiptInternalV1: "verifyMicrosoft" },
     },
     subscriptions: {
       query: {
@@ -361,6 +364,133 @@ describe("commerce REST adapter", () => {
         remoteId: "sandbox:amzn1.account.X:rcpt%2F1",
       },
     );
+  });
+
+  const CHECKOUT = "cs_test_unitcheckout0001";
+  const TRANSACTION = "txn_unitpaddle0000000000000001";
+  const STORE_KEY = `${"a".repeat(60)}.${"b".repeat(60)}.${"c".repeat(20)}`;
+  const MICROSOFT = {
+    productId: "pro",
+    storeProductId: "9UNITSTORE01",
+    collectionsKey: STORE_KEY,
+  };
+
+  it.each([
+    ["stripe", { checkoutSessionId: CHECKOUT }, CHECKOUT],
+    ["paddle", { transactionId: TRANSACTION }, TRANSACTION],
+  ])("binds %s by its checkout id", async (store, evidence, remoteId) => {
+    mocks.mutation.mockResolvedValue({ bound: true });
+    const response = await post(buildApp(), "/commerce/v1/purchases/bind", {
+      userId: "user-1",
+      store,
+      [store]: evidence,
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ bound: true });
+    expect(mocks.mutation).toHaveBeenCalledWith(
+      "bindVerifiedPurchaseAsServer",
+      { apiKey: SERVER_KEY, userId: "user-1", store, remoteId },
+    );
+  });
+
+  it("answers UNSUPPORTED_STORE for a Microsoft Store binding", async () => {
+    const response = await post(buildApp(), "/commerce/v1/purchases/bind", {
+      userId: "user-1",
+      store: "microsoft",
+      microsoft: MICROSOFT,
+    });
+    expect((await response.json()).error.code).toBe("UNSUPPORTED_STORE");
+    expect(mocks.mutation).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["stripe", { checkoutSessionId: CHECKOUT }, "verifyStripe"],
+    ["paddle", { transactionId: TRANSACTION }, "verifyPaddle"],
+    ["microsoft", { ...MICROSOFT, purchaseKey: STORE_KEY }, "verifyMicrosoft"],
+  ])(
+    "verifies %s evidence with its own action",
+    async (store, evidence, action) => {
+      mocks.action.mockResolvedValue({
+        isValid: true,
+        state: "ENTITLED",
+        productId: "pro",
+        environment: "Sandbox",
+        transactionDetails: { transactionId: "private" },
+      });
+      const response = await post(
+        buildApp(),
+        "/commerce/v1/purchases/verify",
+        { store, [store]: evidence },
+        CLIENT_KEY,
+      );
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        store,
+        isValid: true,
+        state: "ENTITLED",
+        productId: "pro",
+        environment: "sandbox",
+      });
+      expect(mocks.action).toHaveBeenCalledWith(
+        action,
+        expect.objectContaining({ apiKey: CLIENT_KEY, ...evidence }),
+      );
+    },
+  );
+
+  it.each([
+    ["stripe", { checkoutSessionId: ".." }],
+    ["stripe", { checkoutSessionId: "pi_123" }],
+    ["paddle", { transactionId: "../customers" }],
+    ["microsoft", { ...MICROSOFT, storeProductId: "short" }],
+    ["microsoft", { ...MICROSOFT, collectionsKey: "not-a-key" }],
+  ])("refuses malformed %s evidence before the store", async (store, bad) => {
+    const response = await post(
+      buildApp(),
+      "/commerce/v1/purchases/verify",
+      { store, [store]: bad },
+      CLIENT_KEY,
+    );
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.code).toBe("INVALID_REQUEST");
+    expect(mocks.action).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["STRIPE_PURCHASE_NOT_FOUND", "stripe", { checkoutSessionId: CHECKOUT }],
+    ["PADDLE_PURCHASE_NOT_FOUND", "paddle", { transactionId: TRANSACTION }],
+    ["MICROSOFT_STORE_PURCHASE_NOT_FOUND", "microsoft", MICROSOFT],
+  ])("reports %s as a rejection, not a failure", async (code, store, input) => {
+    mocks.action.mockRejectedValue(new Error("convex error"));
+    mocks.handleConvexError.mockReturnValue({ code, message: "none" });
+    const response = await post(
+      buildApp(),
+      "/commerce/v1/purchases/verify",
+      { store, [store]: input },
+      CLIENT_KEY,
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      store,
+      isValid: false,
+      state: "INAUTHENTIC",
+    });
+  });
+
+  it.each([
+    ["STRIPE_NOT_CONFIGURED", "stripe", { checkoutSessionId: CHECKOUT }],
+    ["MICROSOFT_STORE_KEY_REJECTED", "microsoft", MICROSOFT],
+  ])("reports %s as a failure, not a rejection", async (code, store, input) => {
+    mocks.action.mockRejectedValue(new Error("convex error"));
+    mocks.handleConvexError.mockReturnValue({ code, message: "detail" });
+    const response = await post(
+      buildApp(),
+      "/commerce/v1/purchases/verify",
+      { store, [store]: input },
+      CLIENT_KEY,
+    );
+    expect(response.status).toBe(502);
+    expect((await response.json()).error.code).toBe("VERIFICATION_FAILED");
   });
 
   it.each([
@@ -941,6 +1071,40 @@ describe("commerce verify admission on both bindings", () => {
     }
     const gql = await (await gqlVerify(app, token)).json();
     expect(gql.errors?.[0].extensions.code).toBe("RATE_LIMITED");
+  });
+
+  it("keeps a Microsoft product mismatch from blocking the right product", async () => {
+    const app = buildApp();
+    const collectionsKey = `${"a".repeat(60)}.${"b".repeat(60)}.mismatch`;
+    const verify = (productId: string) =>
+      post(
+        app,
+        "/commerce/v1/purchases/verify",
+        {
+          store: "microsoft",
+          microsoft: {
+            productId,
+            storeProductId: "9UNITSTORE02",
+            collectionsKey,
+          },
+        },
+        CLIENT_KEY,
+      );
+    mocks.action.mockResolvedValue({
+      isValid: false,
+      state: "INAUTHENTIC",
+      productId: "premium",
+    });
+    expect((await verify("basic")).status).toBe(200);
+    expect((await verify("basic")).status).toBe(429);
+    mocks.action.mockResolvedValue({
+      isValid: true,
+      state: "ENTITLED",
+      productId: "premium",
+    });
+    const right = await verify("premium");
+    expect(right.status).toBe(200);
+    expect((await right.json()).isValid).toBe(true);
   });
 
   it("arms the stable-failure cooldown on both bindings", async () => {

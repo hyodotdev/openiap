@@ -5,6 +5,11 @@ import LanguageTabs from '../../../components/LanguageTabs';
 import SEO from '../../../components/SEO';
 import StoreConnectionCallout from '../../../components/StoreConnectionCallout';
 import { useScrollToHash } from '../../../hooks/useScrollToHash';
+import {
+  WEB_RESTORE_PURCHASES,
+  WINDOWS_RESTORE_PURCHASES,
+} from '../../../lib/webWindowsExamples';
+import { ExperimentalApiNote } from '../../../components/ExperimentalPlatformNotes';
 
 function RestorePurchases() {
   useScrollToHash();
@@ -80,6 +85,8 @@ function RestorePurchases() {
 
       <StoreConnectionCallout />
 
+      <ExperimentalApiNote />
+
       <h2>Signature</h2>
       <LanguageTabs>
         {{
@@ -103,6 +110,13 @@ function RestorePurchases() {
           ),
           gdscript: (
             <CodeBlock language="gdscript">{`func restore_purchases() -> Variant # GodotIapWrapper.RestoreResult`}</CodeBlock>
+          ),
+          web: (
+            <CodeBlock language="typescript">{`restorePurchases(): Promise<void>`}</CodeBlock>
+          ),
+          rust: (
+            <CodeBlock language="rust">{`// The Store has no restore call; read the licenses again
+fn store_ownership(&self) -> Result<Vec<StoreOwnership>, PurchaseError>`}</CodeBlock>
           ),
         }}
       </LanguageTabs>
@@ -232,6 +246,12 @@ if not result.success:
     if result.code != "user-cancelled":
         push_error(result.error)
     return`}</CodeBlock>
+          ),
+          web: (
+            <CodeBlock language="typescript" children={WEB_RESTORE_PURCHASES} />
+          ),
+          rust: (
+            <CodeBlock language="rust" children={WINDOWS_RESTORE_PURCHASES} />
           ),
         }}
       </LanguageTabs>

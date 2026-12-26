@@ -385,9 +385,9 @@ queues are implementation choices, not new protocol requirements. The wire
 contract remains version 1.0. A service with a transactional database and a
 background worker can realize this layout; separate services are unnecessary.
 
-The accompanying [implementation guide](https://openiap.dev/commerce-protocol/implementation)
+The accompanying [implementation guide](https://openiap.dev/protocols/commerce/implementation)
 provides the build milestones and acceptance checklist, and the
-[local example](https://openiap.dev/commerce-protocol/implementation#local-example)
+[local example](https://openiap.dev/protocols/commerce/implementation#local-example)
 exercises the contract without store credentials. The example uses fixture
 evidence; it does not validate a real purchase.
 
@@ -669,7 +669,7 @@ reads and plan the overlap rather than assuming event IDs are shared.
 
 ### 5.6 A recorded implementation and review process
 
-The [implementation walkthrough](https://openiap.dev/commerce-protocol#build-walkthrough)
+The [implementation walkthrough](https://openiap.dev/protocols/commerce#build-walkthrough)
 records six build milestones and a reviewed final source revision in a separate
 [example project](https://github.com/hyodotdev/openiap-commerce-protocol-example),
 adapted from an earlier internal prototype replaced by the example project. Each checkpoint includes the
@@ -775,7 +775,7 @@ identity, issuer/project scope, credentials, stores, and versions. Compatibility
 does not perform onboarding or ownership migration. The app still enforces
 access and coordinates durable fulfillment and transaction finishing.
 
-The [interactive role map](https://openiap.dev/commerce-protocol#architecture)
+The [interactive role map](https://openiap.dev/protocols/commerce#architecture)
 shows specialist and integrated arrangements. The [AI integration brief](https://openiap.dev/commerce-example/integration-brief.md)
 starts from the role being delivered. The example provides executable request
 mapping and a ready receiver, with a [signed HTTP ingestion report](https://openiap.dev/commerce-example/consumer-run.json).

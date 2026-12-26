@@ -12,7 +12,10 @@
         "apple",
         "google",
         "horizon",
-        "amazon"
+        "amazon",
+        "stripe",
+        "paddle",
+        "microsoft"
       ]
     },
     "Environment": {

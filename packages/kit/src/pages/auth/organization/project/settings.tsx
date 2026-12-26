@@ -2433,6 +2433,41 @@ export default function ProjectSettings() {
           </form>
         )}
 
+        <div className="bg-card rounded-lg border border-border p-6 mt-6">
+          <div className="flex items-center gap-2 mb-2">
+            <Info className="w-5 h-5" />
+            <h3 className="font-semibold text-lg">
+              {"Web, Windows and Linux (alpha)"}
+            </h3>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            {
+              "Stripe and Paddle hosted checkouts and Microsoft Store add-ons have no fields on this page. Their credentials are set in the deployment, and verified purchases appear on the Purchases tab with the other stores. Setup: "
+            }
+            <a
+              className="text-primary underline"
+              href="/docs/verification/stripe"
+            >
+              {"Stripe"}
+            </a>
+            {", "}
+            <a
+              className="text-primary underline"
+              href="/docs/verification/paddle"
+            >
+              {"Paddle"}
+            </a>
+            {", "}
+            <a
+              className="text-primary underline"
+              href="/docs/verification/microsoft"
+            >
+              {"Microsoft Store"}
+            </a>
+            {"."}
+          </p>
+        </div>
+
         {/* Guide Modal for iOS */}
         <GuideModal
           isOpen={showIosGuide}

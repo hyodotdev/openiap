@@ -14,6 +14,7 @@ import {ErrorCode} from './types';
 import {RnIapConsole} from './utils/debug';
 import type {
   PricingPhaseAndroid,
+  RequestVerifyPurchaseWithIapkitProps,
   SubResponseCodeAndroid,
   SubscriptionOffer,
   SubscriptionPeriod,
@@ -1360,11 +1361,21 @@ export function createVegaIapModule(service: VegaPurchasingService): RnIap {
       );
     }
 
-    const iapkit = params.iapkit;
+    // The Nitro type omits the stores this SDK cannot verify, but JavaScript callers can send them.
+    const iapkit: RequestVerifyPurchaseWithIapkitProps | null | undefined =
+      params.iapkit;
+    // Vega has no transport for these payloads, so never verify a request without them.
+    if (iapkit?.stripe || iapkit?.paddle || iapkit?.microsoft) {
+      throw createVegaError(
+        ErrorCode.FeatureNotSupported,
+        'This SDK cannot verify Stripe, Paddle or Microsoft Store purchases',
+      );
+    }
     const payloadCount =
       Number(Boolean(iapkit?.amazon)) +
       Number(Boolean(iapkit?.apple)) +
-      Number(Boolean(iapkit?.google));
+      Number(Boolean(iapkit?.google)) +
+      Number(Boolean(iapkit?.horizon));
     const amazon = iapkit?.amazon;
     if (payloadCount !== 1 || !amazon) {
       throw createVegaError(

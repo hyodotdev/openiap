@@ -1596,7 +1596,11 @@ class HybridRnIap : HybridRnIapSpec() {
             dev.hyo.openiap.IapStore.Google -> IapStore.GOOGLE
             dev.hyo.openiap.IapStore.Horizon -> IapStore.HORIZON
             dev.hyo.openiap.IapStore.Amazon -> IapStore.AMAZON
-            dev.hyo.openiap.IapStore.Unknown -> IapStore.UNKNOWN
+            // Microsoft, Stripe and Paddle are not Android stores; Unknown keeps one such purchase from failing a whole restore.
+            dev.hyo.openiap.IapStore.Unknown,
+            dev.hyo.openiap.IapStore.Microsoft,
+            dev.hyo.openiap.IapStore.Stripe,
+            dev.hyo.openiap.IapStore.Paddle -> IapStore.UNKNOWN
         }
     }
 
@@ -2389,6 +2393,9 @@ class HybridRnIap : HybridRnIapSpec() {
                     platform = when (result.platform) {
                         OpenIapPlatform.Ios -> IapPlatform.IOS
                         OpenIapPlatform.Android -> IapPlatform.ANDROID
+                        // An Android billing client never reports the hosted-checkout or Windows platform.
+                        OpenIapPlatform.Web, OpenIapPlatform.Windows ->
+                            throw IllegalStateException("openExternalPurchaseLink returned the ${result.platform.rawValue} platform")
                     },
                     reportToken = result.reportToken.wrapVariant(),
                     status = when (result.status) {

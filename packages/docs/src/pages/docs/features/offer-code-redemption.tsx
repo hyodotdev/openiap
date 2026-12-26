@@ -180,7 +180,7 @@ final class RedemptionManager {
                     ),
                     kotlin: (
                       <CodeBlock language="kotlin">{`// This StoreKit sheet is iOS-only.
-// For shared Kotlin code, use the KMP API shown in the KMP tab.`}</CodeBlock>
+// For shared Kotlin code, use the KMP API shown under Kotlin → KMP.`}</CodeBlock>
                     ),
                     kmp: (
                       <CodeBlock language="kotlin">{`import io.github.hyochan.kmpiap.KmpIAP

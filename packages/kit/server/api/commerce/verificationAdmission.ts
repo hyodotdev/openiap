@@ -13,14 +13,17 @@ import {
   isStoreOutageError,
   markPayloadFailure,
   refundReplayToken,
+  replayFailureProduct,
+  replayFailureScope,
   REPLAY_GUARD,
   tryConsumeReplay,
-  type ReplayPayload,
 } from "../v1/replay-guard";
+import type { VerificationInput } from "../../../convex/purchases/verificationInput";
 
 export interface VerificationVerdict {
   isValid: boolean;
   state: string;
+  productId?: string;
   stableRejection?: boolean;
 }
 
@@ -37,13 +40,21 @@ type Admission =
 // replay guard hashes, so the same receipt keys the same bucket as /v1. Amazon
 // includes `sandbox` in the key so a sandbox failure cannot block a production
 // request for the same receipt id (matching /v1's hashPayload).
-export function verificationReplayPayload(input: unknown): ReplayPayload {
+export function verificationReplayPayload(input: unknown): VerificationInput {
   const evidence = (input ?? {}) as {
     store?: string;
     apple?: { jws?: string };
     google?: { purchaseToken?: string };
     horizon?: { userId?: string; sku?: string };
     amazon?: { userId?: string; receiptId?: string; sandbox?: boolean };
+    stripe?: { checkoutSessionId?: string };
+    paddle?: { transactionId?: string };
+    microsoft?: {
+      productId?: string;
+      storeProductId?: string;
+      collectionsKey?: string;
+      purchaseKey?: string | null;
+    };
   };
   switch (evidence.store) {
     case "apple":
@@ -58,6 +69,24 @@ export function verificationReplayPayload(input: unknown): ReplayPayload {
         store: "horizon",
         userId: evidence.horizon?.userId ?? "",
         sku: evidence.horizon?.sku ?? "",
+      };
+    case "stripe":
+      return {
+        store: "stripe",
+        checkoutSessionId: evidence.stripe?.checkoutSessionId ?? "",
+      };
+    case "paddle":
+      return {
+        store: "paddle",
+        transactionId: evidence.paddle?.transactionId ?? "",
+      };
+    case "microsoft":
+      return {
+        store: "microsoft",
+        productId: evidence.microsoft?.productId ?? "",
+        storeProductId: evidence.microsoft?.storeProductId ?? "",
+        collectionsKey: evidence.microsoft?.collectionsKey ?? "",
+        purchaseKey: evidence.microsoft?.purchaseKey,
       };
     default:
       return {
@@ -89,7 +118,10 @@ export function admitVerification({
   const apiKeyHash = hashApiKey(apiKey);
   const ipHash = hashApiKey(`ip:${requestIp ?? "unknown"}`);
   const store = (input as { store?: string } | null)?.store;
-  const bucketKey = `${apiKeyHash}:${hashPayload(verificationReplayPayload(input))}`;
+  const payload = verificationReplayPayload(input);
+  const bucketKey = `${apiKeyHash}:${hashPayload(payload)}`;
+  // Only Microsoft evidence names a product here; a mismatch must not block the right one.
+  const failureProduct = replayFailureProduct(payload);
 
   const replay = tryConsumeReplay(
     REPLAY_GUARD.store,
@@ -99,6 +131,7 @@ export function admitVerification({
     now,
     REPLAY_GUARD.maxStoreSize,
     REPLAY_GUARD.failureCooldownMs,
+    failureProduct,
   );
   if (!replay.allowed) {
     return {
@@ -127,6 +160,10 @@ export function admitVerification({
             REPLAY_GUARD.capacity,
             Date.now(),
             REPLAY_GUARD.maxStoreSize,
+            undefined,
+            failureProduct === undefined
+              ? undefined
+              : replayFailureScope(payload, verdict),
           );
         }
         return verdict;

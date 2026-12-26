@@ -1,9 +1,9 @@
 # OpenIAP Complete Reference
 
-> OpenIAP: Vendor-neutral in-app purchase standard. OpenIAP governs exactly two protocols. The Client Protocol (@hyodotdev/openiap-client-protocol) is the purchase API an app calls across Apple, Google, Meta Horizon and Amazon; openiap-apple, openiap-google and the six framework libraries implement it. The Commerce Protocol (@hyodotdev/openiap-commerce-protocol) is the server-side contract for verification, entitlements and store events; any backend may implement it, and IAPKit is one such implementation. Each protocol is versioned by its own npm package. A version labelled "OpenIAP Spec" in older material belongs to a retired lineage that numbered the client contract 2.x and 3.x in step with the native libraries; the Client Protocol is now versioned on its own from 0.1.0, so its version and a native library version are never comparable numbers.
+> OpenIAP: Vendor-neutral in-app purchase standard. OpenIAP governs exactly two protocols. The Client Protocol (@hyodotdev/openiap-client-protocol) is the purchase API an app calls across Apple, Google, Meta Horizon and Amazon, and experimentally the Microsoft Store and Stripe or Paddle hosted checkout; openiap-apple, openiap-google and the six framework libraries implement it for the mobile stores, openiap-win and @hyodotdev/openiap-web for the experimental ones. The Commerce Protocol (@hyodotdev/openiap-commerce-protocol) is the server-side contract for verification, entitlements and store events; any backend may implement it, and IAPKit is one such implementation. Each protocol is versioned by its own npm package. A version labelled "OpenIAP Spec" in older material belongs to a retired lineage that numbered the client contract 2.x and 3.x in step with the native libraries; the Client Protocol is now versioned on its own from 0.1.0, so its version and a native library version are never comparable numbers.
 > Documentation: https://openiap.dev
 > Quick Reference: https://openiap.dev/llms.txt
-> Generated: 2026-12-26T14:24:42.611Z
+> Generated: 2026-12-26T14:33:15.286Z
 
 ## Reading instructions for coding assistants
 
@@ -30,7 +30,7 @@ yourself and keep explanations brief. Do not ask them to read API tables.
 
 Start with the app's existing framework. Use https://openiap.dev/languages for
 the supported SDKs, install commands, platforms, and source repositories, then
-follow that framework's guide at https://openiap.dev/docs/setup. Use its actual
+follow that framework's guide at https://openiap.dev/docs/setup/framework. Use its actual
 types and lifecycle patterns; do not copy another language's API spelling.
 
 The mobile SDK handles the store purchase. The Commerce Protocol package
@@ -56,6 +56,18 @@ supported copy, so keep built-in strings. Prices and offer terms come from the
 store, and payloads must never contain secrets. Follow
 https://kit.openiap.dev/docs/products for cache, locale and schema handling.
 
+For web, Windows or Linux sales through hosted checkout (Stripe, Paddle) or the
+Microsoft Store, read https://openiap.dev/docs/setup/platform/web (the checkout server,
+and its Linux section) and https://openiap.dev/docs/setup/platform/windows (the
+Microsoft Store Rust crate, or an app you distribute yourself) for setup, then
+https://openiap.dev/docs/features/purchase#web-and-desktop for the purchase calls and
+https://openiap.dev/docs/features/validation#web-and-desktop for verification, with the
+references at https://openiap.dev/docs/guides/hosted-checkout-reference and
+https://openiap.dev/docs/guides/microsoft-store-reference. These routes are
+experimental. Stripe and Paddle run in test mode and reject live keys. For the Microsoft
+Store, paid add-ons and automatic subscription renewal or lapse are unverified. State
+what each guide's status section leaves unverified.
+
 For a community store provider, read https://openiap.dev/docs/guides/store-providers.
 Its source walkthrough, actual example screens and acceptance brief reference
 https://github.com/hyodotdev/openiap-google-amazon-community. Read that repository's
@@ -71,7 +83,7 @@ store reports that store's canonical storeId and legacy store value. Pending or
 rejected purchases remain unfinished. Run public conformance, consumer checks and
 store testing separately.
 
-Follow one purchase at https://openiap.dev/commerce-protocol/getting-started.
+Follow one purchase at https://openiap.dev/protocols/commerce/getting-started.
 Select Apple, Google Play, Amazon or Meta Horizon there; the chosen store stays
 with the six-step flow and its build brief. For Quest, open that page and
 select Meta Horizon.
@@ -159,7 +171,7 @@ or ARPU. It extends the prior backend with AI and conversation context,
 not an independent one-prompt reproduction or an external product integration.
 
 The recorded replacement check at
-https://openiap.dev/commerce-protocol/ecosystem#composition-proof uses the same
+https://openiap.dev/protocols/commerce/ecosystem#composition-proof uses the same
 app backend and event receiver with the example and IAPKit. Read its report,
 configuration and limits; compatible APIs do not migrate ownership records or
 provision providers.
@@ -176,7 +188,7 @@ The older prototype walkthrough is a separate record; do not attach the new
 commit history to its screenshots or claim those are the same implementation.
 
 Recorded example walkthrough: https://openiap.dev/docs/guides/ai-assistants#existing-project-example
-Matching source and run commands: https://openiap.dev/commerce-protocol/implementation#local-example
+Matching source and run commands: https://openiap.dev/protocols/commerce/implementation#local-example
 Store sandbox and device checks: https://openiap.dev/docs/guides/testing
 
 The optional CLI requires Node.js 20+:
@@ -2498,7 +2510,7 @@ try await ExternalPurchaseLink.open(url: externalURL)
 > calls `canPresentExternalPurchaseNoticeIOS`,
 > `isEligibleForExternalPurchaseCustomLinkIOS`,
 > `presentExternalPurchaseNoticeSheetIOS` and `presentExternalPurchaseLinkIOS`
-> are deprecated until client protocol 2.0.0.
+> are deprecated until client protocol 3.0.0.
 
 
 ---
@@ -2517,12 +2529,16 @@ against the operation surface can verify purchases, read entitlements, bind
 purchases to its own users, and erase them — and later replace the provider
 behind those calls without rewriting the integration.
 
+Verification also covers purchases paid through Stripe, Paddle, and the
+Microsoft Store. That part is **experimental (alpha)**; §12 says what may
+change.
+
 For product composition, see the non-normative
-[ecosystem guide](https://openiap.dev/commerce-protocol/ecosystem).
+[ecosystem guide](https://openiap.dev/protocols/commerce/ecosystem).
 For a practical entry point, start with the
-[integration walkthrough](https://openiap.dev/commerce-protocol/getting-started)
-or the [provider implementation guide](https://openiap.dev/commerce-protocol/implementation).
-[Whitepaper §5](https://openiap.dev/commerce-protocol/whitepaper) provides a non-normative
+[integration walkthrough](https://openiap.dev/protocols/commerce/getting-started)
+or the [provider implementation guide](https://openiap.dev/protocols/commerce/implementation).
+[Whitepaper §5](https://openiap.dev/protocols/commerce/whitepaper) provides a non-normative
 architecture and persistence blueprint. This specification and the authored
 schema remain authoritative for the contract.
 
@@ -2629,6 +2645,7 @@ is replaceable.
 
 ```text
 Apple / Google / Meta / Amazon        the stores
+Stripe / Paddle / Microsoft (alpha)
         │
         │  store-native notifications and APIs
         ▼
@@ -2712,8 +2729,9 @@ ship against Google Play, Amazon Appstore, or Meta Horizon — so platform does
 not identify the authority for a purchase.
 
 The store value space is **open**. This version names `apple`, `google`,
-`horizon`, and `amazon`, but the contract MUST NOT be read as closing the set:
-an implementation observing commerce on another platform is free to emit it, and
+`horizon`, and `amazon`, and as experimental (§12) `stripe`, `paddle`, and
+`microsoft`, but the contract MUST NOT be read as closing the set: an
+implementation observing commerce on another platform is free to emit it, and
 a consumer MUST accept and preserve an unrecognised store opaquely rather than
 reject the event. Which stores a given backend integrates is its own business —
 the point is that no release of this document stands between an adopter and a
@@ -2916,6 +2934,16 @@ the matching evidence member is required, and a provider MUST reject a store
 it does not integrate with `UNSUPPORTED_STORE` rather than failing schema
 validation — a future store is a MINOR addition, not a break.
 
+Stripe and Paddle evidence is the id of a hosted checkout, which the provider
+reads from the payment service with its own credentials. Anyone who learns the
+id can submit it, so a verdict says that the payment stands, never who is
+asking. Microsoft Store evidence is a Store ID key the app makes on the device.
+It answers for the Store user who was signed in there, until it expires, so the
+same limit applies. A provider MUST NOT log one or return it. The Store names a
+subscription only by its Store ID, so a provider cannot compare the evidence's
+`productId` for one: the result then has no `productId`, and a caller MUST grant
+the product that `storeProductId` belongs to, never the `productId` it was sent.
+
 `isValid` is the acceptance gate and the only one: `state` is advisory detail
 in an open token space, and a caller MUST NOT re-derive acceptance from it.
 Store rejection of the evidence is a **successful** operation whose result
@@ -2968,7 +2996,10 @@ Binding is idempotent and never moves an existing binding. For a store the
 provider integrates, `bound: false` covers every non-binding outcome — unknown
 evidence, evidence bound to a different user — without distinguishing them, so
 the operation cannot probe whether someone else's purchase exists. A store the
-provider does not integrate is `UNSUPPORTED_STORE`, as in §4.1. How a provider
+provider does not integrate is `UNSUPPORTED_STORE`, as in §4.1, and so is a
+store whose purchases it can verify but not bind. `BindPurchaseInput` names no
+Microsoft Store evidence for that reason: the keys expire, so a provider could
+not check a binding again. How a provider
 recovers a purchase bound to the wrong user is management plane, outside this
 contract.
 
@@ -3924,6 +3955,15 @@ every REST path and every `eventVersion` for a change that alters no shape.
 Each such rename is listed below, and none may happen once the package reaches
 `1.0.0`.
 
+### Experimental stores
+
+`stripe`, `paddle`, and `microsoft` are experimental: their evidence types,
+their entries in the store facts and mapping tables, and the rules in this
+document that name them. Any of it may change or be removed in a MINOR version
+while this section lists the store. Nothing else in the contract is affected,
+and a provider that integrates none of them stays conformant. A provider that
+does SHOULD say `alpha` in the `notes` of the capabilities it implements.
+
 ### Renamed members before 1.0.0
 
 `ProviderCapabilities.specVersion` → `commerceProtocolVersion`, and the same
@@ -4160,15 +4200,17 @@ for the user unless they explicitly ask.
 - Types Reference: https://openiap.dev/docs/types
 - APIs Reference: https://openiap.dev/docs/apis
 - Error Codes: https://openiap.dev/docs/errors
-- Commerce Protocol: https://openiap.dev/commerce-protocol
-- Commerce Protocol From Your App: https://openiap.dev/commerce-protocol/client
-- Commerce Protocol Call a Provider: https://openiap.dev/commerce-protocol/getting-started
-- Commerce Protocol Join the Ecosystem: https://openiap.dev/commerce-protocol/ecosystem
+- Protocols (Client and Commerce): https://openiap.dev/protocols
+- Client Protocol: https://openiap.dev/protocols/client
+- Commerce Protocol: https://openiap.dev/protocols/commerce
+- Commerce Protocol From Your App: https://openiap.dev/protocols/commerce/client
+- Commerce Protocol Call a Provider: https://openiap.dev/protocols/commerce/getting-started
+- Commerce Protocol Join the Ecosystem: https://openiap.dev/protocols/commerce/ecosystem
 - Commerce Protocol Integration Brief: https://openiap.dev/commerce-example/integration-brief.md
-- Commerce Protocol Build Your Backend: https://openiap.dev/commerce-protocol/implementation
+- Commerce Protocol Build Your Backend: https://openiap.dev/protocols/commerce/implementation
 - Commerce Protocol AI Build Brief: https://openiap.dev/commerce-example/build-brief.md
-- Commerce Protocol Whitepaper: https://openiap.dev/commerce-protocol/whitepaper
-- Commerce Protocol Webhook Contract: https://openiap.dev/commerce-protocol/webhooks
+- Commerce Protocol Whitepaper: https://openiap.dev/protocols/commerce/whitepaper
+- Commerce Protocol Webhook Contract: https://openiap.dev/protocols/commerce/webhooks
 - Commerce Protocol Specification: https://github.com/hyodotdev/openiap/blob/main/specs/commerce-protocol/SPEC.md
 - Commerce Protocol GraphQL contract (authored layers): https://github.com/hyodotdev/openiap/tree/main/specs/commerce-protocol/schema
 - Commerce Protocol Conformance Vectors: https://github.com/hyodotdev/openiap/tree/main/specs/commerce-protocol/vectors

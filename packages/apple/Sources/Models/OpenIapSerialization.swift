@@ -106,7 +106,11 @@ public enum OpenIapSerialization {
             throw PurchaseError.make(code: .developerError, message: "Purchase must be a dictionary")
         }
 
-        if dict["purchaseIos"] != nil || dict["purchaseAndroid"] != nil {
+        // A wrapped purchase, or one tagged as a known member, decodes as that member; any other is read as iOS, as it always was.
+        let wrappers = ["purchaseIos", "purchaseAndroid", "purchaseWeb", "purchaseWindows"]
+        let members = ["PurchaseIOS", "PurchaseAndroid", "PurchaseWeb", "PurchaseWindows"]
+        let isTagged = (dict["__typename"] as? String).map(members.contains) ?? false
+        if isTagged || wrappers.contains(where: { dict[$0] != nil }) {
             return try decode(object: dict, as: PurchaseInput.self)
         }
 
@@ -232,6 +236,10 @@ public enum OpenIapSerialization {
                 return try encodeRequired(value)
             case let .purchaseAndroid(value):
                 return try encodeRequired(value)
+            case let .purchaseWeb(value):
+                return try encodeRequired(value)
+            case let .purchaseWindows(value):
+                return try encodeRequired(value)
             }
         }
     }
@@ -241,6 +249,10 @@ public enum OpenIapSerialization {
         case let .purchaseIos(value):
             return encode(value)
         case let .purchaseAndroid(value):
+            return encode(value)
+        case let .purchaseWeb(value):
+            return encode(value)
+        case let .purchaseWindows(value):
             return encode(value)
         }
     }

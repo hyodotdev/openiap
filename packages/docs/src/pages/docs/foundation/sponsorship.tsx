@@ -200,7 +200,7 @@ function Sponsorship() {
         </AnchorLink>
         <p>
           Purchase verification is standardized in the Commerce Protocol{' '}
-          <Link to="/commerce-protocol/profiles">verification profile</Link>,
+          <Link to="/protocols/commerce/profiles">verification profile</Link>,
           with <Link to="/docs/features/validation">validation guidance</Link>{' '}
           for each store. Integrity and fraud guidance is on the{' '}
           <Link to="/docs/foundation/roadmap-budget#roadmap">roadmap</Link>.

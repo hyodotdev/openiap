@@ -1931,6 +1931,31 @@ describe('Amazon Vega Expo adapter', () => {
     });
   });
 
+  it.each([
+    ['stripe', {checkoutSessionId: 'cs_test_1'}],
+    ['paddle', {transactionId: 'txn_1'}],
+    [
+      'microsoft',
+      {
+        productId: 'premium',
+        storeProductId: '9NBLGGH4R315',
+        collectionsKey: 'key',
+      },
+    ],
+  ])(
+    'refuses a %s IAPKit payload, alone or beside amazon',
+    async (store, payload) => {
+      const module = createExpoIapVegaModule(createService());
+      const amazon = {userId: 'amazon-user', receiptId: 'receipt-vega-1'};
+
+      for (const iapkit of [{[store]: payload}, {amazon, [store]: payload}]) {
+        await expect(
+          module.verifyPurchaseWithProvider({provider: 'iapkit', iapkit}),
+        ).rejects.toMatchObject({code: ErrorCode.FeatureNotSupported});
+      }
+    },
+  );
+
   it('wraps non-JSON IAPKit failures as receipt errors', async () => {
     const service = createService();
     const originalFetch = globalThis.fetch;

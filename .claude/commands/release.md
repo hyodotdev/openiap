@@ -135,18 +135,30 @@ for the remaining affected packages:
    - `cli`: `@hyodotdev/openiap`; independent package version.
      The standalone npm `openiap-conformance` package is retired. Its suite
      remains internal; its historical release tags stay immutable.
-10. Verify Vercel's automatic production deployment of main's head, including
+   - `web`: `@hyodotdev/openiap-web`; independent package version, released
+     after the Client Protocol it depends on. Use `version=patch` for the
+     first release (`0.0.1`).
+10. `release-win.yml`: the `openiap-win` crate on crates.io; independent
+    package version. Use `version=patch` for the first release (`0.0.1`).
+11. Verify Vercel's automatic production deployment of main's head, including
     RC metadata. Use `scripts/deploy.sh` if automatic deployment cannot complete.
     The docs site is not versioned: no tag or GitHub Release.
 
-All three scoped packages use the npm GitHub Trusted Publisher for owner
+All four scoped packages use the npm GitHub Trusted Publisher for owner
 `hyodotdev`, repository `openiap`, workflow `release-openiap.yml`, with no
 GitHub environment and **Allow direct npm publish** enabled. No npm token is
 required. The workflow verifies the source run, immutable tag, and registry
 provenance; a retry must preserve all three.
 
-The initial `0.0.0-bootstrap.0` versions reserve names only. All three scoped
-packages start at `0.1.0`. Use `version=current` for the initial stable release.
+`openiap-win` uses the crates.io trusted publisher for owner `hyodotdev`,
+repository `openiap`, workflow `release-win.yml`, with no environment. crates.io
+accepts a trusted publisher only for a crate that already exists, so the
+maintainer reserves the name once with an API token; no token is stored in
+GitHub.
+
+The initial `0.0.0-bootstrap.0` versions reserve names only. The protocols and
+the CLI start at `0.1.0`; use `version=current` for their initial stable release.
+`openiap-web` and `openiap-win` start at `0.0.1`.
 Commerce uses `hyodotdev-openiap-commerce-protocol-<version>` tags; historical
 unscoped tags stay immutable. Client and CLI use
 `openiap-client-protocol-<version>` and `openiap-<version>` tags. The docs site
@@ -325,6 +337,8 @@ Verify the registry, not only the GitHub Actions conclusion:
 | Godot        | GitHub Release, `godot-iap-{version}.zip`, and the Asset Library 4627 submission receipt                                                                         |
 | KMP          | Maven Central `kmp-iap-{version}.pom` and GitHub Release                                                                                                         |
 | MAUI         | NuGet flat-container package and GitHub Release                                                                                                                  |
+| Web          | `npm view @hyodotdev/openiap-web@{version} version dist-tags --json`                                                                                             |
+| Windows      | `https://index.crates.io/op/en/openiap-win` lists `{version}`, and GitHub Release                                                                                |
 | Docs         | Production `openiap.dev` responds with the new content (no tag)                                                                                                  |
 
 Registry indexing can lag. Poll until the artifact is public or report a real

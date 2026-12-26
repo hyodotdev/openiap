@@ -15,7 +15,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { parse } from "yaml";
-import { releasePackage } from "./release-openiap.mjs";
+import { releasePackage, resolveWorkspaceRanges } from "./release-openiap.mjs";
+import { nextVersion, writeVersion } from "./release-win.mjs";
 import { isolateGitEnvironment } from "./git-test-environment.mjs";
 import { historicalNextArchive } from "./assert-release-tag.mjs";
 
@@ -36,6 +37,22 @@ const entries = [
     "0.1.0",
   ],
   ["cli", "@hyodotdev/openiap", "packages/cli", "openiap", "0.1.0"],
+  ["web", "@hyodotdev/openiap-web", "packages/web", "openiap-web", "0.1.0"],
+];
+
+// [current, mode, prerelease, next]
+const versionCases = [
+  ["1.2.3", "major", "true", "2.0.0-rc.1"],
+  ["1.2.3", "minor", "true", "1.3.0-rc.1"],
+  ["1.2.3", "patch", "true", "1.2.4-rc.1"],
+  ["2.0.0-rc.0", "rc-bump", "false", "2.0.0-rc.1"],
+  ["2.0.0-rc.1", "rc-bump", "false", "2.0.0-rc.2"],
+  ["2.0.0-rc.1", "patch", "false", "2.0.0"],
+  ["2.0.0-rc.1", "major", "false", "2.0.0"],
+  ["2.1.0-rc.1", "minor", "false", "2.1.0"],
+  ["2.0.0-rc.1", "current", "false", "2.0.0-rc.1"],
+  ["2.0.0", "current", "false", "2.0.0"],
+  ["0.0.0", "patch", "false", "0.0.1"],
 ];
 
 function fixture(t) {
@@ -125,6 +142,75 @@ test("a Client Protocol release requires the manifest mirror to already match", 
   );
 });
 
+test("a workspace dependency publishes as the range of its in-tree version", (t) => {
+  const { directory, write } = fixture(t);
+  const [, name, path] = entries.find(([id]) => id === "web");
+  const protocol = entries[0][1];
+  const publish = (range) => {
+    write(`${path}/package.json`, {
+      name,
+      version: "0.1.0",
+      dependencies: { [protocol]: range, other: "^1.0.0" },
+    });
+    resolveWorkspaceRanges("web", directory);
+    return JSON.parse(
+      readFileSync(join(directory, path, "package.json"), "utf8"),
+    ).dependencies;
+  };
+  assert.deepEqual(publish("workspace:^"), {
+    [protocol]: "^0.1.0",
+    other: "^1.0.0",
+  });
+  assert.throws(() => publish("workspace:*"), /Unsupported npm dependency/);
+});
+
+test("the npm lane resolves workspace ranges before it packs or publishes", () => {
+  const { jobs } = parse(
+    readFileSync(join(root, ".github/workflows/release-openiap.yml"), "utf8"),
+  );
+  for (const job of [jobs.validate, jobs["publish-npm"]]) {
+    const runs = job.steps.map(({ run }) => run ?? "");
+    const resolved = runs.findIndex((run) => run.includes("resolve-workspace"));
+    const packed = runs.findIndex((run) =>
+      /^\s*npm (pack|publish) /mu.test(run),
+    );
+    assert.ok(resolved >= 0 && resolved < packed);
+  }
+});
+
+test("openiap-win picks the version npm would and records it in both lockfiles", (t) => {
+  const { directory } = fixture(t);
+  for (const [current, mode, prerelease, expected] of versionCases) {
+    assert.equal(
+      nextVersion(current, mode, prerelease === "true"),
+      expected,
+      `${current} ${mode} ${prerelease}`,
+    );
+  }
+  assert.throws(() => nextVersion("1.0.0", "rc-bump"), /not an rc version/);
+  assert.throws(() => nextVersion("1.0.0", "typo"), /Unknown version mode/);
+
+  const files = ["Cargo.toml", "Cargo.lock", "Example/Cargo.lock"].map(
+    (file) => `packages/win/${file}`,
+  );
+  for (const file of files) {
+    mkdirSync(dirname(join(directory, file)), { recursive: true });
+    copyFileSync(join(root, file), join(directory, file));
+  }
+  writeVersion("9.8.7", directory);
+  for (const file of files) {
+    const before = readFileSync(join(root, file), "utf8").split("\n");
+    const changed = readFileSync(join(directory, file), "utf8")
+      .split("\n")
+      .filter((line, index) => line !== before[index]);
+    assert.deepEqual(
+      changed.map((line) => line.trim()),
+      ['version = "9.8.7"'],
+      file,
+    );
+  }
+});
+
 test("GitHub environment output contains only allowlisted package metadata", (t) => {
   const { directory } = fixture(t);
   const envFile = join(directory, "github-env");
@@ -154,6 +240,7 @@ test("release branch guard permits both main channels and keeps the old suite re
   mkdirSync(dirname(script), { recursive: true });
   copyFileSync(join(root, "scripts/release-branch-policy.mjs"), script);
   write("packages/conformance/package.json", { version: "2.0.0" });
+  write("packages/web/package.json", { version: "0.0.0" });
   for (const [id, mode, prerelease, branch, status] of [
     ["client-protocol", "current", "false", "main", 0],
     ["client-protocol", "patch", "false", "main", 0],
@@ -162,6 +249,8 @@ test("release branch guard permits both main channels and keeps the old suite re
     ["cli", "patch", "false", "main", 0],
     ["cli", "minor", "true", "next", 1],
     ["cli", "minor", "true", "main", 0],
+    ["web", "current", "false", "main", 1],
+    ["web", "patch", "false", "main", 0],
     ["conformance", "current", "false", "main", 1],
   ]) {
     const result = spawnSync(
@@ -413,16 +502,6 @@ test("workflow exact bumps write alpha, beta, and stable versions to the selecte
 
 test("npm workflows start RCs at one and preserve promotion and retry versions", (t) => {
   const { directory } = fixture(t);
-  const cases = [
-    ["1.2.3", "major", "true", "2.0.0-rc.1"],
-    ["1.2.3", "minor", "true", "1.3.0-rc.1"],
-    ["1.2.3", "patch", "true", "1.2.4-rc.1"],
-    ["2.0.0-rc.0", "rc-bump", "false", "2.0.0-rc.1"],
-    ["2.0.0-rc.1", "rc-bump", "false", "2.0.0-rc.2"],
-    ["2.0.0-rc.1", "patch", "false", "2.0.0"],
-    ["2.0.0-rc.1", "current", "false", "2.0.0-rc.1"],
-    ["2.0.0", "current", "false", "2.0.0"],
-  ];
   for (const file of [
     "release-react-native.yml",
     "release-expo.yml",
@@ -437,7 +516,7 @@ test("npm workflows start RCs at one and preserve promotion and retry versions",
     assert.ok(bump?.run, `${file} must declare its version step`);
     const manifest = join(directory, "packages/cli/package.json");
     const output = join(directory, "rc-output");
-    for (const [current, mode, prerelease, expected] of cases) {
+    for (const [current, mode, prerelease, expected] of versionCases) {
       writeFileSync(
         manifest,
         JSON.stringify({ name: "rc-fixture", version: current }),
@@ -484,6 +563,7 @@ test("metadata audit accepts RC and stable docs while rejecting drift", (t) => {
       "libraries/maui-iap/src/OpenIap.Maui/OpenIap.Maui.csproj",
       "<PackageVersion>4.0.0</PackageVersion>",
     ],
+    ["packages/win/Cargo.toml", '[package]\nversion = "4.0.0"\n'],
   ]) {
     mkdirSync(dirname(join(directory, path)), { recursive: true });
     writeFileSync(join(directory, path), text);

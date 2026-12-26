@@ -17,8 +17,15 @@ import {
   verificationSourceValidator,
 } from "../purchases/verificationSource";
 import { MAX_WEBHOOK_BODY_BYTES } from "../webhooks/shared";
-import { checkoutInput, fail, paymentEvents, validPrice } from "./model";
-import { findIntegration, requireProfile } from "./config";
+import {
+  checkoutInput,
+  fail,
+  isRetry,
+  paymentEvents,
+  storeOf,
+  validPrice,
+} from "./model";
+import { findIntegration, requireIntegration, requireProfile } from "./config";
 import {
   appleCountries,
   reportAppleToken,
@@ -129,11 +136,17 @@ export const create = action({
     const project = await projectFor(ctx, apiKey);
     const { orderId, productId, userId, payment, price, reporting, changeOf } =
       input;
-    const { profile, integration } = requireProfile(
-      reporting.profileId,
-      project,
-      reporting.store,
-    );
+    if (!reporting === (input.integrationId === undefined))
+      fail(
+        "INVALID_INPUT",
+        "Checkout needs reporting or integrationId, not both",
+      );
+    const { profile, integration } = reporting
+      ? requireProfile(reporting.profileId, project, reporting.store)
+      : {
+          profile: undefined,
+          integration: requireIntegration(input.integrationId, project),
+        };
     if (
       ![orderId, productId, userId].every((value) => identifier(value)) ||
       !/^[!-~]{1,128}$/.test(key) ||
@@ -143,13 +156,13 @@ export const create = action({
       ) ||
       // Only an invoice can bill nothing, such as a free trial.
       !validPrice(price, payment.kind === "invoice") ||
-      !profile.regions.includes(price.regionCode) ||
+      (profile && !profile.regions.includes(price.regionCode)) ||
       (changeOf !== undefined &&
         (payment.kind !== "invoice" || !identifier(changeOf)))
     )
       fail("INVALID_INPUT", "Checkout fields are invalid");
     if (
-      reporting.store === "apple" &&
+      reporting?.store === "apple" &&
       (!appleCountries[price.regionCode] ||
         !reporting.tokenIds.length ||
         reporting.tokenIds.length > 8 ||
@@ -157,20 +170,20 @@ export const create = action({
     )
       fail("INVALID_INPUT", "Apple checkout requires valid token IDs");
     if (
-      reporting.store === "google" &&
+      reporting?.store === "google" &&
       (!identifier(reporting.externalTransactionToken, 8192) ||
-        (price.regionCode === "IN" && !profile.administrativeArea))
+        (price.regionCode === "IN" && !profile?.administrativeArea))
     )
       fail(
         "INVALID_INPUT",
         "Google checkout requires a token and supported tax address",
       );
     const token =
-      reporting.store === "google"
+      reporting?.store === "google"
         ? reporting.externalTransactionToken
         : undefined;
     const appleTokenIds =
-      reporting.store === "apple"
+      reporting?.store === "apple"
         ? [...new Set(reporting.tokenIds)].sort()
         : undefined;
     const googleTokenHash = token ? hash(token) : undefined;
@@ -186,9 +199,9 @@ export const create = action({
         price.netMinor,
         price.taxMinor,
         price.regionCode,
-        profile.id,
+        profile?.id,
         integration.id,
-        reporting.store,
+        reporting?.store,
         appleTokenIds ?? googleTokenHash,
         changeOf,
       ]),
@@ -200,8 +213,8 @@ export const create = action({
       checkoutId: await ctx.runMutation(state.create, {
         projectId: project._id,
         integrationId: integration.id,
-        profileId: profile.id,
-        store: reporting.store,
+        profileId: profile?.id,
+        store: reporting?.store,
         orderId,
         userId,
         productId,
@@ -235,6 +248,7 @@ type Status = {
   paymentStatus: Doc<"externalCheckouts">["paymentStatus"];
   reportingStatus: Doc<"externalCheckouts">["reportingStatus"];
   entitlement: { active: boolean; expiresAt?: number };
+  unverified?: string[];
 };
 
 export const get = action({
@@ -251,6 +265,10 @@ export const get = action({
           (checkout.expiresAt === undefined || checkout.expiresAt > Date.now()),
         expiresAt: checkout.expiresAt,
       },
+      // A store-bound checkout says this with reportingStatus.
+      ...(!storeOf(checkout) && checkout.unverified?.length
+        ? { unverified: checkout.unverified }
+        : {}),
     };
   },
 });
@@ -305,6 +323,16 @@ export const ingestStripe = action({
   },
 });
 
+function configuredIntegration(
+  checkout: Doc<"externalCheckouts">,
+  project: Doc<"projects">,
+) {
+  const target = storeOf(checkout);
+  return target
+    ? requireProfile(target.profileId, project, target.store).integration
+    : requireIntegration(checkout.integrationId, project);
+}
+
 async function process(
   ctx: ActionCtx,
   job: Doc<"externalCheckoutJobs">,
@@ -326,6 +354,8 @@ async function process(
     });
     if (!data) return;
     const { checkout, transaction, initial, root } = data;
+    const target = storeOf(checkout);
+    if (!target) throw new ExternalJobError("REPORT_WITHOUT_STORE", false);
     const refund = work.kind === "refund" ? work : undefined;
     // A report waits for the earlier reports it refers to: the refunded
     // payment, the checkout's first payment, and the subscription's first.
@@ -340,9 +370,9 @@ async function process(
     )
       return "wait";
     const { integration, profile } = requireProfile(
-      checkout.profileId,
+      target.profileId,
       project,
-      checkout.store,
+      target.store,
     );
     if (integration.id !== checkout.integrationId)
       throw new ExternalJobError("PROFILE_INTEGRATION_CHANGED", false);
@@ -370,11 +400,7 @@ async function process(
       checkoutId: work.checkoutId,
     });
     if (!checkout || checkout.initialPaymentId) return;
-    const { integration } = requireProfile(
-      checkout.profileId,
-      project,
-      checkout.store,
-    );
+    const integration = configuredIntegration(checkout, project);
     if (integration.id !== checkout.integrationId)
       throw new ExternalJobError("PROFILE_INTEGRATION_CHANGED", false);
     const stripe = new Stripe(integration);
@@ -432,25 +458,31 @@ async function process(
     kind === "invoice" ? await stripe.invoice(work.reference) : undefined;
   if (invoice && invoice.id !== work.reference)
     throw new ExternalJobError("STRIPE_INVOICE_MISMATCH", false);
-  const checkout = await ctx.runQuery(state.paymentTarget, {
+  const target = {
     integrationId: integration.id,
     kind,
     reference: work.reference,
     subscriptionId: invoice?.subscription ?? undefined,
-  });
+  };
+  const retriedFor = isRetry(job) ? job.checkoutId : undefined;
+  const listed =
+    retriedFor &&
+    (await ctx.runQuery(state.paymentTarget, { ...target, retriedFor }));
+  // A retried renewal stays with the checkout it names after a plan change.
+  const checkout =
+    listed && bindsCheckout(invoice?.subscription_details?.metadata, listed)
+      ? listed
+      : await ctx.runQuery(state.paymentTarget, target);
   if (!checkout) return "wait";
-  const configured = requireProfile(
-    checkout.profileId,
-    project,
-    checkout.store,
-  );
-  if (configured.integration.id !== integration.id)
+  if (configuredIntegration(checkout, project).id !== integration.id)
     throw new ExternalJobError("PROFILE_INTEGRATION_CHANGED", false);
-  await ctx.runMutation(state.bindJob, {
-    jobId: job._id,
-    attempt: job.attempts,
-    checkoutId: checkout._id,
-  });
+  // A retry keeps the checkout that lists it, so finishing clears that entry.
+  if (!retriedFor)
+    await ctx.runMutation(state.bindJob, {
+      jobId: job._id,
+      attempt: job.attempts,
+      checkoutId: checkout._id,
+    });
   // A renewal that names another order belongs to a plan change, which can
   // be registered after its invoice.
   if (

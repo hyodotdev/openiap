@@ -60,7 +60,7 @@ function GetExternalPurchaseCustomLinkTokenIOS() {
     _ tokenType: ExternalPurchaseCustomLinkTokenTypeIOS
 ) async throws -> ExternalPurchaseCustomLinkTokenResultIOS`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`suspend fun getExternalPurchaseCustomLinkTokenIOS(
     tokenType: ExternalPurchaseCustomLinkTokenTypeIOS
 ): ExternalPurchaseCustomLinkTokenResultIOS`}</CodeBlock>
@@ -119,7 +119,7 @@ function GetExternalPurchaseCustomLinkTokenIOS() {
     .acquisition
 )`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`// kmp-iap (iOS targets only — no-op on Android)
 val token = kmpIAP.getExternalPurchaseCustomLinkTokenIOS(
     tokenType = ExternalPurchaseCustomLinkTokenTypeIOS.Acquisition

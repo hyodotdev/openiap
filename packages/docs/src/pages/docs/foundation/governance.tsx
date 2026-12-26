@@ -252,7 +252,7 @@ function Governance() {
           process above. Reports identify their authors and actual reviewers; a
           project-authored fixture does not count as independent company
           validation. The{' '}
-          <Link to="/commerce-protocol/ecosystem#composition-proof">
+          <Link to="/protocols/commerce/ecosystem#composition-proof">
             runnable composition example
           </Link>{' '}
           provides a starting point for another implementer to reproduce and

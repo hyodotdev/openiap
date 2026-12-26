@@ -423,10 +423,17 @@ const FIXTURES = Object.freeze({
   amazonReceiptId: "conformance-amazon-receipt-0000000001",
   horizonUserId: "1234567890123456",
   horizonSku: "conformance.sku",
+  stripeCheckoutSessionId: "cs_test_conformance0000000001",
+  paddleTransactionId: "txn_conformance000000000000001",
+  microsoftProductId: "conformance_premium",
+  microsoftStoreProductId: "9CONFORMANCE",
+  microsoftCollectionsKey: `eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.${"eyJjb25mb3JtYW5jZSI6dHJ1ZX0".repeat(4)}.${"Y29sbGVjdGlvbnM".repeat(4)}`,
   unknownPurchaseToken: "conformance-google-purchase-token-unknown-9999",
   unknownAppleJws: `eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.${"eyJjb25mb3JtYW5jZSI6dHJ1ZX0".repeat(4)}.${"dW5rbm93bnNpZ25h".repeat(4)}`,
   unknownAmazonReceiptId: "conformance-amazon-receipt-unknown-9999",
   unknownHorizonSku: "conformance.unknown-sku",
+  unknownStripeCheckoutSessionId: "cs_test_conformanceunknown9999",
+  unknownPaddleTransactionId: "txn_conformanceunknown00009999",
   unknownUserId: "conformance-user-the-provider-never-heard-of",
 });
 
@@ -453,6 +460,25 @@ function storeEvidenceFixture(store, known = true) {
           ? FIXTURES.amazonReceiptId
           : FIXTURES.unknownAmazonReceiptId,
         sandbox: true,
+      };
+    case "stripe":
+      return {
+        checkoutSessionId: known
+          ? FIXTURES.stripeCheckoutSessionId
+          : FIXTURES.unknownStripeCheckoutSessionId,
+      };
+    case "paddle":
+      return {
+        transactionId: known
+          ? FIXTURES.paddleTransactionId
+          : FIXTURES.unknownPaddleTransactionId,
+      };
+    // No operation binds a Microsoft Store purchase, so it has no unknown form.
+    case "microsoft":
+      return {
+        productId: FIXTURES.microsoftProductId,
+        storeProductId: FIXTURES.microsoftStoreProductId,
+        collectionsKey: FIXTURES.microsoftCollectionsKey,
       };
     default:
       throw new Error(`No conformance evidence fixture for store ${store}`);

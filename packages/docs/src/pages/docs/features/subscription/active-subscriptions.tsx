@@ -4,6 +4,10 @@ import LanguageTabs from '../../../../components/LanguageTabs';
 import PlatformTabs from '../../../../components/PlatformTabs';
 import SEO from '../../../../components/SEO';
 import { useScrollToHash } from '../../../../hooks/useScrollToHash';
+import {
+  WEB_ACTIVE_SUBSCRIPTIONS,
+  WINDOWS_ACTIVE_SUBSCRIPTIONS,
+} from '../../../../lib/webWindowsExamples';
 
 function ActiveSubscriptions() {
   useScrollToHash();
@@ -160,6 +164,18 @@ var canUsePremium = active.Any(sub => sub.IsActive);
 
 var hasPremium = await OpenIapClient.Query
     .HasActiveSubscriptionsAsync(premiumIds);`}</CodeBlock>
+            ),
+            web: (
+              <CodeBlock
+                language="typescript"
+                children={WEB_ACTIVE_SUBSCRIPTIONS}
+              />
+            ),
+            rust: (
+              <CodeBlock
+                language="rust"
+                children={WINDOWS_ACTIVE_SUBSCRIPTIONS}
+              />
             ),
           }}
         </LanguageTabs>

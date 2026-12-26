@@ -5,6 +5,11 @@ import LanguageTabs from '../../../components/LanguageTabs';
 import SEO from '../../../components/SEO';
 import StoreConnectionCallout from '../../../components/StoreConnectionCallout';
 import { useScrollToHash } from '../../../hooks/useScrollToHash';
+import {
+  WEB_HAS_ACTIVE_SUBSCRIPTIONS,
+  WINDOWS_HAS_ACTIVE_SUBSCRIPTIONS,
+} from '../../../lib/webWindowsExamples';
+import { ExperimentalApiNote } from '../../../components/ExperimentalPlatformNotes';
 
 function HasActiveSubscriptions() {
   useScrollToHash();
@@ -44,6 +49,8 @@ function HasActiveSubscriptions() {
         .
       </p>
 
+      <ExperimentalApiNote feature="subscription" />
+
       <h2>Signature</h2>
       <LanguageTabs>
         {{
@@ -76,6 +83,12 @@ function HasActiveSubscriptions() {
 func has_active_subscriptions_result(subscription_ids: Array[String] = []) -> Dictionary
 # { "success": true, "hasActive": bool }
 # { "success": false, "code": String, "error": String }`}</CodeBlock>
+          ),
+          web: (
+            <CodeBlock language="typescript">{`hasActiveSubscriptions(subscriptionIds?: string[] | null): Promise<boolean>`}</CodeBlock>
+          ),
+          rust: (
+            <CodeBlock language="rust">{`fn store_ownership(&self) -> Result<Vec<StoreOwnership>, PurchaseError>`}</CodeBlock>
           ),
         }}
       </LanguageTabs>
@@ -194,6 +207,18 @@ if not result.success:
     push_error("Subscription status failed: %s (%s)" % [result.error, result.code])
     return
 var is_premium: bool = result.hasActive`}</CodeBlock>
+          ),
+          web: (
+            <CodeBlock
+              language="typescript"
+              children={WEB_HAS_ACTIVE_SUBSCRIPTIONS}
+            />
+          ),
+          rust: (
+            <CodeBlock
+              language="rust"
+              children={WINDOWS_HAS_ACTIVE_SUBSCRIPTIONS}
+            />
           ),
         }}
       </LanguageTabs>

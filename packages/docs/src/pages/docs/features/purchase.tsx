@@ -5,6 +5,24 @@ import CodeBlock from '../../../components/CodeBlock';
 import LanguageTabs from '../../../components/LanguageTabs';
 import SEO from '../../../components/SEO';
 import { useScrollToHash } from '../../../hooks/useScrollToHash';
+import {
+  DESKTOP_BUILD,
+  DESKTOP_CAPABILITY,
+  DESKTOP_PAGE,
+  DESKTOP_SHELL,
+  WEB_COMPLETE,
+  WEB_CONNECT,
+  WEB_FINISH_TRANSACTION,
+  WEB_PENDING_PURCHASES,
+  WEB_REQUEST_PURCHASE,
+  WINDOWS_COMPLETE,
+  WINDOWS_CONNECT,
+  WINDOWS_FINISH_TRANSACTION,
+  WINDOWS_PENDING_PURCHASES,
+  WINDOWS_REQUEST_PURCHASE,
+} from '../../../lib/webWindowsExamples';
+
+const PACKAGES_REPO = 'https://github.com/hyodotdev/openiap/tree/main/packages';
 
 function Purchase() {
   useScrollToHash();
@@ -429,6 +447,8 @@ func _exit_tree() -> void:
     if not ended:
         push_warning("Store teardown did not complete")`}</CodeBlock>
             ),
+            web: <CodeBlock language="typescript" children={WEB_CONNECT} />,
+            rust: <CodeBlock language="rust" children={WINDOWS_CONNECT} />,
           }}
         </LanguageTabs>
       </section>
@@ -655,6 +675,15 @@ func purchase_product(product_id: String) -> void:
 
 # Example usage
 await purchase_product("com.app.coins_100")`}</CodeBlock>
+            ),
+            web: (
+              <CodeBlock
+                language="typescript"
+                children={WEB_REQUEST_PURCHASE}
+              />
+            ),
+            rust: (
+              <CodeBlock language="rust" children={WINDOWS_REQUEST_PURCHASE} />
             ),
           }}
         </LanguageTabs>
@@ -922,6 +951,18 @@ func handle_purchase(purchase: Variant) -> void:
     await iap.finish_transaction(purchase, is_consumable)
 
     print("Transaction finished successfully")`}</CodeBlock>
+            ),
+            web: (
+              <CodeBlock
+                language="typescript"
+                children={WEB_FINISH_TRANSACTION}
+              />
+            ),
+            rust: (
+              <CodeBlock
+                language="rust"
+                children={WINDOWS_FINISH_TRANSACTION}
+              />
             ),
           }}
         </LanguageTabs>
@@ -1633,8 +1674,180 @@ func _exit_tree() -> void:
     if not ended:
         push_warning("Store teardown did not complete")`}</CodeBlock>
             ),
+            web: <CodeBlock language="typescript" children={WEB_COMPLETE} />,
+            rust: <CodeBlock language="rust" children={WINDOWS_COMPLETE} />,
           }}
         </LanguageTabs>
+      </section>
+
+      <section>
+        <AnchorLink id="web-and-desktop" level="h2">
+          Web, Linux, and Windows
+        </AnchorLink>
+        <Callout kind="important" title="Experimental">
+          Web, Linux, and Windows support is experimental. The setup pages list
+          what has been verified:{' '}
+          <Link to="/docs/setup/platform/web#status">Web and Linux</Link>,{' '}
+          <Link to="/docs/setup/platform/windows#status">Windows</Link>.
+        </Callout>
+        <p>
+          The <strong>TypeScript → Web / Linux</strong> and{' '}
+          <strong>Rust → Windows</strong> tabs above hold the code for these
+          platforms. This section covers what works differently from a mobile
+          store.
+        </p>
+        <ul>
+          <li>
+            A web page, a Linux app, and a Windows app you distribute yourself
+            buy through hosted checkout with <code>@hyodotdev/openiap-web</code>
+            . Set it up with{' '}
+            <Link to="/docs/setup/platform/web">Web and Linux Setup</Link>.
+          </li>
+          <li>
+            A Windows app installed from the Microsoft Store buys with the Rust
+            crate <code>openiap-win</code>. Set it up with{' '}
+            <Link to="/docs/setup/platform/windows">Windows Setup</Link>.
+          </li>
+        </ul>
+
+        <AnchorLink id="hosted-checkout-web" level="h3">
+          Hosted checkout: buy from a web page
+        </AnchorLink>
+        <ul>
+          <li>
+            Serve the page from the{' '}
+            <Link to="/docs/guides/hosted-checkout-reference#client-options">
+              checkout server’s origin
+            </Link>
+            . The return URL must be on it too: after checkout the browser lands
+            there with two query parameters: <code>attempt</code>, the attempt’s
+            id, and <code>result</code>, which is <code>success</code> or{' '}
+            <code>cancel</code>.
+          </li>
+          <li>
+            If finishing fails, the purchase stays unfinished and is handled
+            again on the next load, so save <code>purchase.id</code> and the
+            grant in one database transaction. Do not key it by product id: a
+            consumable can be bought again.
+          </li>
+          <li>
+            Do not grant from an id the page sends. Your own server asks the
+            checkout server for <code>GET /v1/purchases</code> with the buyer’s
+            session headers, and grants what that list holds.
+          </li>
+          <li>
+            The server holds the account’s purchases, so they are there after a
+            reload and on another device.
+          </li>
+          <li>
+            A request that fails rejects with a <code>PurchaseError</code>. The{' '}
+            <Link to="/docs/guides/hosted-checkout-reference#errors">
+              error table
+            </Link>{' '}
+            says what to do for each code.
+          </li>
+        </ul>
+
+        <AnchorLink id="hosted-checkout-desktop" level="h3">
+          Hosted checkout: buy from a Linux or Windows app
+        </AnchorLink>
+        <p>
+          A desktop app you distribute yourself uses the same client and server,
+          but it opens checkout in the system browser and listens on a loopback
+          address for the browser’s return. Start the server with{' '}
+          <code>allowLoopbackReturn: true</code> so it accepts an{' '}
+          <code>http://127.0.0.1</code> return URL; a server that only serves a
+          web page should leave it off.
+        </p>
+        <p>
+          With Tauri, <code>iap.ts</code> differs from the web in two options:{' '}
+          <code>channel: &apos;desktop-direct&apos;</code> and{' '}
+          <code>{"openUrl: (url) => invoke('open_external', { url })"}</code>,
+          with <code>invoke</code> from <code>@tauri-apps/api/core</code>.
+        </p>
+        <p>
+          The page waits for the purchase itself, since the browser returns to
+          the app and not to a page. This <code>purchaseProduct</code> replaces
+          the call that opens checkout and the code that reads{' '}
+          <code>location.search</code> in the tabs above. The rest of the tabs
+          work unchanged, <code>handlePurchase</code> included:
+        </p>
+        <CodeBlock language="typescript" children={DESKTOP_PAGE} />
+        <p>
+          The Rust side opens the browser and receives the return. It is the
+          same file on Linux and on Windows, and needs the <code>tauri</code>{' '}
+          and <code>getrandom</code> crates:
+        </p>
+        <CodeBlock language="rust" children={DESKTOP_SHELL} />
+        <p>
+          Paddle’s checkout page is on your own server, so while that server
+          runs on <code>http://localhost</code> the shell has to allow that
+          address too.
+        </p>
+        <p>
+          The window loads the page from the checkout server: set its{' '}
+          <code>url</code> in <code>tauri.conf.json</code> to an address there,
+          such as <code>https://shop.example.com/shop</code>. Tauri refuses
+          commands from such a page unless <code>build.rs</code> declares them:
+        </p>
+        <CodeBlock language="rust" children={DESKTOP_BUILD} />
+        <p>
+          They also need a grant for that origin, in a file such as{' '}
+          <code>src-tauri/capabilities/shop.json</code>:
+        </p>
+        <CodeBlock language="json" children={DESKTOP_CAPABILITY} />
+        <p>
+          <code>waitForAttempt</code> returns the last status it read when the
+          time runs out, which may not be final. Deliver only on{' '}
+          <code>succeeded</code>; for a status that can still change, call{' '}
+          <code>waitForAttempt</code> again with the same id.
+        </p>
+        <p>
+          The repository has a complete Tauri example app for{' '}
+          <a href={`${PACKAGES_REPO}/linux`}>Linux</a> and for{' '}
+          <a href={`${PACKAGES_REPO}/win`}>Windows</a>. They also close the
+          listener when a checkout fails to start.
+        </p>
+
+        <AnchorLink id="microsoft-store" level="h3">
+          Microsoft Store: buy in a Windows app
+        </AnchorLink>
+        <ul>
+          <li>
+            A product has two ids. <code>id</code> is the product id you chose
+            in Partner Center; <code>store_id</code> is the 12-character one the
+            Store calls take.
+          </li>
+          <li>
+            Report a consumable with <code>fulfill_consumable</code>; the{' '}
+            <Link to="/docs/guides/microsoft-store-reference#methods">
+              quantity
+            </Link>{' '}
+            depends on who manages it. A durable or a subscription needs nothing
+            after <code>Succeeded</code>.
+          </li>
+          <li>
+            If the app closes between the purchase and the report,{' '}
+            <code>unfulfilled_consumables</code> still lists the consumable at
+            the next start. Fulfill it then with the same saved tracking id.
+          </li>
+          <li>
+            A license belongs to the Microsoft account, not to your app’s
+            account. On a shared PC, another user of your app sees the same
+            licenses. If your app has its own sign-in,{' '}
+            <Link to="/docs/features/validation#microsoft-store">
+              verify the purchase on a server
+            </Link>{' '}
+            and record which account it belongs to.
+          </li>
+        </ul>
+        <p>
+          The{' '}
+          <Link to="/docs/guides/microsoft-store-reference">
+            Microsoft Store reference
+          </Link>{' '}
+          lists the calls and error codes of the crate.
+        </p>
       </section>
 
       <section>
@@ -1855,6 +2068,15 @@ func _ready() -> void:
 
     # Then check for pending purchases
     await check_pending_purchases()`}</CodeBlock>
+            ),
+            web: (
+              <CodeBlock
+                language="typescript"
+                children={WEB_PENDING_PURCHASES}
+              />
+            ),
+            rust: (
+              <CodeBlock language="rust" children={WINDOWS_PENDING_PURCHASES} />
             ),
           }}
         </LanguageTabs>

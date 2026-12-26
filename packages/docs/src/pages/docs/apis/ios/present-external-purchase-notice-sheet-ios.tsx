@@ -27,7 +27,7 @@ function PresentExternalPurchaseNoticeSheetIOS() {
           openExternalPurchaseLink
         </Link>{' '}
         instead. It runs the required store disclosure and opens the link in one
-        call. This API keeps working until client protocol 2.0.0.
+        call. This API keeps working until client protocol 3.0.0.
       </Callout>
       <p>Present Apple's compliance notice sheet (iOS 17.4+, macOS 14.4+).</p>
       <p>
@@ -55,7 +55,7 @@ struct ExternalPurchaseNoticeResultIOS {
     let externalPurchaseToken: String?
 }`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`suspend fun presentExternalPurchaseNoticeSheetIOS(): ExternalPurchaseNoticeResultIOS`}</CodeBlock>
           ),
           typescript: (
@@ -122,7 +122,7 @@ struct ExternalPurchaseNoticeResultIOS {
           swift: (
             <CodeBlock language="swift">{`let result = try await OpenIapModule.shared.presentExternalPurchaseNoticeSheetIOS()`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`// kmp-iap (iOS targets only — no-op on Android)
 val result = kmpIAP.presentExternalPurchaseNoticeSheetIOS()`}</CodeBlock>
           ),

@@ -80,7 +80,7 @@ function GetPendingTransactionsIOS() {
           swift: (
             <CodeBlock language="swift">{`func getPendingTransactionsIOS() async throws -> [PurchaseIOS]`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`suspend fun getPendingTransactionsIOS(): List<PurchaseIOS>`}</CodeBlock>
           ),
           typescript: (
@@ -118,7 +118,7 @@ function GetPendingTransactionsIOS() {
           swift: (
             <CodeBlock language="swift">{`let txs = try await OpenIapModule.shared.getPendingTransactionsIOS()`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`// kmp-iap (iOS targets only — no-op on Android)
 val txs = kmpIAP.getPendingTransactionsIOS()`}</CodeBlock>
           ),

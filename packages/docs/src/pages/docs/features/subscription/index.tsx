@@ -6,6 +6,12 @@ import LanguageTabs from '../../../../components/LanguageTabs';
 import PlatformTabs from '../../../../components/PlatformTabs';
 import SEO from '../../../../components/SEO';
 import { useScrollToHash } from '../../../../hooks/useScrollToHash';
+import {
+  WEB_ACTIVE_SUBSCRIPTIONS,
+  WEB_MANAGE_SUBSCRIPTIONS,
+  WINDOWS_ACTIVE_SUBSCRIPTIONS,
+  WINDOWS_MANAGE_SUBSCRIPTIONS,
+} from '../../../../lib/webWindowsExamples';
 
 function Subscription() {
   useScrollToHash();
@@ -422,7 +428,7 @@ if let offers = subscription?.subscriptionOffers {
                     ),
                     kotlin: (
                       <CodeBlock language="kotlin">{`// StoreKit product fields are iOS-only.
-// Use the Swift tab in a native Apple app, or the KMP tab in shared code.`}</CodeBlock>
+// Use the Swift tab in a native Apple app, or Kotlin → KMP in shared code.`}</CodeBlock>
                     ),
                     kmp: (
                       <CodeBlock language="kotlin">{`import io.github.hyochan.kmpiap.KmpIAP
@@ -602,7 +608,7 @@ if isEligible, let offerText = displayIntroOffer(subscription) {
                     ),
                     kotlin: (
                       <CodeBlock language="kotlin">{`// StoreKit product fields are iOS-only.
-// Use the Swift tab in a native Apple app, or the KMP tab in shared code.`}</CodeBlock>
+// Use the Swift tab in a native Apple app, or Kotlin → KMP in shared code.`}</CodeBlock>
                     ),
                     kmp: (
                       <CodeBlock language="kotlin">{`import io.github.hyochan.kmpiap.KmpIAP
@@ -775,7 +781,7 @@ func purchaseWithPromoOffer(
                     ),
                     kotlin: (
                       <CodeBlock language="kotlin">{`// StoreKit promotional offers are iOS-only.
-// Use the Swift tab in a native Apple app, or the KMP tab in shared code.`}</CodeBlock>
+// Use the Swift tab in a native Apple app, or Kotlin → KMP in shared code.`}</CodeBlock>
                     ),
                     kmp: (
                       <CodeBlock language="kotlin">{`import io.github.hyochan.kmpiap.KmpIAP
@@ -975,7 +981,7 @@ func purchaseSubscription(subscriptionId: String) async throws {
                     ),
                     kotlin: (
                       <CodeBlock language="kotlin">{`// StoreKit subscriptions are iOS-only.
-// Use the Swift tab in a native Apple app, or the KMP tab in shared code.`}</CodeBlock>
+// Use the Swift tab in a native Apple app, or Kotlin → KMP in shared code.`}</CodeBlock>
                     ),
                     kmp: (
                       <CodeBlock language="kotlin">{`import io.github.hyochan.kmpiap.KmpIAP
@@ -3036,6 +3042,18 @@ for subscription in active_subscriptions:
     if subscription.expiration_date_ios:
         print("Expires: %s" % subscription.expiration_date_ios)`}</CodeBlock>
             ),
+            web: (
+              <CodeBlock
+                language="typescript"
+                children={WEB_ACTIVE_SUBSCRIPTIONS}
+              />
+            ),
+            rust: (
+              <CodeBlock
+                language="rust"
+                children={WINDOWS_ACTIVE_SUBSCRIPTIONS}
+              />
+            ),
           }}
         </LanguageTabs>
 
@@ -4037,8 +4055,86 @@ await OpenIapClient.Mutation.DeepLinkToSubscriptionsAsync();`}</CodeBlock>
 func manage_subscriptions() -> void:
     await iap.deep_link_to_subscriptions()`}</CodeBlock>
             ),
+            web: (
+              <CodeBlock
+                language="typescript"
+                children={WEB_MANAGE_SUBSCRIPTIONS}
+              />
+            ),
+            rust: (
+              <CodeBlock
+                language="rust"
+                children={WINDOWS_MANAGE_SUBSCRIPTIONS}
+              />
+            ),
           }}
         </LanguageTabs>
+      </section>
+
+      <section>
+        <AnchorLink id="web-and-desktop" level="h2">
+          Web, Linux, and Windows
+        </AnchorLink>
+        <Callout kind="important" title="Experimental">
+          Web, Linux, and Windows support is experimental. The setup pages list
+          what has been verified:{' '}
+          <Link to="/docs/setup/platform/web#status">Web and Linux</Link>,{' '}
+          <Link to="/docs/setup/platform/windows#status">Windows</Link>.
+        </Callout>
+
+        <p>
+          The <strong>TypeScript → Web / Linux</strong> and{' '}
+          <strong>Rust → Windows</strong> tabs under{' '}
+          <a href="#check-active-subscriptions">Check Active Subscriptions</a>{' '}
+          and <a href="#manage-subscriptions">Manage Subscriptions</a> hold the
+          code for these platforms. A subscription is{' '}
+          <Link to="/docs/features/purchase#request-purchase-consumable">
+            bought with the same call as any product
+          </Link>
+          .
+        </p>
+
+        <AnchorLink id="hosted-checkout-subscriptions" level="h3">
+          Hosted checkout: change or cancel a plan
+        </AnchorLink>
+        <p>
+          A web page, a Linux app, and a Windows app you distribute yourself
+          change the plan with <code>@hyodotdev/openiap-web</code>:
+        </p>
+        <CodeBlock language="typescript">{`import { changeSubscription, setAutoRenew } from './iap'; // see initConnection
+
+await changeSubscription('premium_yearly'); // upgrade now, downgrade at renewal
+await setAutoRenew(false); // cancel at period end; true reactivates`}</CodeBlock>
+        <p>
+          <code>subscriptionTier</code> in the catalog orders the plans: moving
+          to a higher tier switches now with a prorated charge, and moving to a
+          lower tier takes effect at the renewal. After a cancel, turn renewal
+          back on before you change the plan: the server refuses the change with{' '}
+          <Link to="/docs/guides/hosted-checkout-reference#errors">
+            <code>purchase-error</code>
+          </Link>
+          .
+        </p>
+        <p>
+          When a renewal payment fails, the subscription stays active while the
+          provider retries, and <code>entitlements()</code> reports its state as{' '}
+          <code>InGracePeriod</code>. Ask the buyer to update the payment method
+          on the management page. Once the retries end, or the subscription is
+          paused, it no longer grants access and is no longer listed.
+        </p>
+
+        <AnchorLink id="microsoft-store-subscriptions" level="h3">
+          Microsoft Store
+        </AnchorLink>
+        <p>
+          A Microsoft Store subscription is an add-on with a license that
+          expires. The Store gives an app no call that changes or cancels a
+          plan;{' '}
+          <Link to="/docs/setup/platform/windows#add-on-types">
+            Choose the add-on type
+          </Link>{' '}
+          says where the buyer does that.
+        </p>
       </section>
 
       <section>

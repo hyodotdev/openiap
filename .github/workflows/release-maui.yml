@@ -599,7 +599,7 @@ jobs:
 
           ### Documentation
 
-          - [Setup guide — .NET MAUI](https://openiap.dev/docs/setup/maui)
+          - [Setup guide — .NET MAUI](https://openiap.dev/docs/setup/framework/maui)
           - [API reference](https://openiap.dev/docs/apis)
           - [Release notes](https://openiap.dev/docs/updates/releases#maui-iap-$VERSION)
 

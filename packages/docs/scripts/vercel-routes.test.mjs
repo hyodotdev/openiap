@@ -18,7 +18,7 @@ const shellRoutes = vercel.rewrites
 const routers = {
   'src/App.tsx': '/',
   'src/pages/docs/index.tsx': '/docs/',
-  'src/pages/commerce-protocol/index.tsx': '/commerce-protocol/',
+  'src/pages/protocols/index.tsx': '/protocols/',
 };
 // A `/:path*` source also matches its bare prefix.
 const redirects = vercel.redirects.map((redirect) => {

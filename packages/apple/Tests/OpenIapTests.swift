@@ -309,6 +309,17 @@ final class OpenIapTests: XCTestCase {
         XCTAssertThrowsError(try OpenIapSerialization.purchaseInput(from: payload))
     }
 
+    func testPurchaseInputReadsAnUnknownOrNullTagAsIOS() throws {
+        for tag in ["Purchase", NSNull()] as [Any] {
+            var payload = OpenIapSerialization.encode(makeSamplePurchase())
+            payload["__typename"] = tag
+
+            guard case .purchaseIos = try OpenIapSerialization.purchaseInput(from: payload) else {
+                return XCTFail("Expected an iOS purchase for tag \(tag)")
+            }
+        }
+    }
+
     func testPurchaseInputPrefersCanonicalTransactionId() throws {
         var payload = OpenIapSerialization.encode(makeSamplePurchase())
         payload["id"] = "purchase-identity"

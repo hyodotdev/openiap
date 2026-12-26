@@ -31,7 +31,7 @@ function IsEligibleForExternalPurchaseCustomLinkIOS() {
           openExternalPurchaseLink
         </Link>
         , which shows the disclosure and opens the link. This API keeps working
-        until client protocol 2.0.0.
+        until client protocol 3.0.0.
       </Callout>
       <p>
         Check whether the app is eligible to use the{' '}
@@ -65,7 +65,7 @@ function IsEligibleForExternalPurchaseCustomLinkIOS() {
           swift: (
             <CodeBlock language="swift">{`func isEligibleForExternalPurchaseCustomLinkIOS() async throws -> Bool`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`suspend fun isEligibleForExternalPurchaseCustomLinkIOS(): Boolean`}</CodeBlock>
           ),
           typescript: (
@@ -99,7 +99,7 @@ function IsEligibleForExternalPurchaseCustomLinkIOS() {
           swift: (
             <CodeBlock language="swift">{`let ok = try await OpenIapModule.shared.isEligibleForExternalPurchaseCustomLinkIOS()`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`// kmp-iap (iOS targets only — no-op on Android)
 val ok = kmpIAP.isEligibleForExternalPurchaseCustomLinkIOS()`}</CodeBlock>
           ),

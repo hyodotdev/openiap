@@ -32,7 +32,7 @@ and do not invent request fields, response shapes, role rules, or enum values.
 Follow my repository's instructions. Keep work uncommitted for review.
 
 Read this example alongside [IAPKit's service source](https://github.com/hyodotdev/openiap/tree/main/packages/kit).
-The [purchase walkthrough](https://openiap.dev/commerce-protocol/getting-started)
+The [purchase walkthrough](https://openiap.dev/protocols/commerce/getting-started)
 connects each step to both implementations and their checks. Use this example
 to understand the small SQLite flow; use IAPKit to study real store adapters,
 project authorization, account erasure, and the GraphQL adapter. Compare the

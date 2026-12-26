@@ -21,6 +21,8 @@ extension PurchaseDisplayMapping on Purchase {
     final preference = switch (purchase) {
       PurchaseAndroid() => purchase.autoRenewingAndroid,
       PurchaseIOS() => purchase.renewalInfoIOS?.willAutoRenew,
+      PurchaseWeb() => purchase.isAutoRenewing,
+      PurchaseWindows() => purchase.isAutoRenewing,
     };
     return preference?.toString() ?? 'unknown';
   }

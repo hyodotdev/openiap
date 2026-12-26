@@ -6244,7 +6244,7 @@ function checkFrameworkDependencyHygiene() {
       ".github/workflows/release-godot.yml",
       [
         "./scripts/write-gdap.sh dist/addons/godot-iap/android/GodotIap.gdap",
-        "https://openiap.dev/docs/setup/godot",
+        "https://openiap.dev/docs/setup/framework/godot",
         "https://openiap.dev/docs/apis",
         "https://openiap.dev/docs/updates/releases",
       ],

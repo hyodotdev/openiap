@@ -1,9 +1,9 @@
 // IAPKit's dual-binding conformance proof: the spec package's portable runner
 // drives the real commerce routes — REST and GraphQL, through the real
 // adapters, shared handlers, auth, and validation — against an in-memory
-// Convex substitute seeded from the runner's own fixtures. Amazon and Horizon
-// purchases run through IAPKit's own purchase functions, answered by fixture
-// store responses; no request reaches a store. SPEC.md 11.3 scopes what this
+// Convex substitute seeded from the runner's own fixtures. Every store but
+// Apple and Google runs through IAPKit's own purchase functions, answered by
+// fixture store responses; no request reaches a store. SPEC.md 11.3 scopes what this
 // certifies.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -32,6 +32,9 @@ import { getProjectByApiKey as getProjectByApiKeyQuery } from "../../../convex/p
 import { readBoundPurchaseEntitlements as readBoundPurchaseEntitlementsAction } from "../../../convex/purchases/action";
 import { verifyAmazonReceiptInternalV1 } from "../../../convex/purchases/amazon";
 import { verifyMetaHorizonReceiptInternalV1 } from "../../../convex/purchases/horizon";
+import { verifyMicrosoftReceiptInternalV1 } from "../../../convex/purchases/microsoft";
+import { verifyPaddleReceiptInternalV1 } from "../../../convex/purchases/paddle";
+import { verifyStripeReceiptInternalV1 } from "../../../convex/purchases/stripe";
 import {
   buildAmazonRemoteId,
   buildHorizonRemoteId,
@@ -160,6 +163,10 @@ const FIXTURES = operationVectors.fixtures as {
   amazonReceiptId: string;
   horizonUserId: string;
   horizonSku: string;
+  stripeCheckoutSessionId: string;
+  paddleTransactionId: string;
+  microsoftProductId: string;
+  microsoftStoreProductId: string;
 };
 
 const mocks = vi.hoisted(() => ({
@@ -182,6 +189,9 @@ vi.mock("@/convex", () => ({
       android: { verifyGooglePlayReceiptInternalV1: "verifyGoogle" },
       horizon: { verifyMetaHorizonReceiptInternalV1: "verifyHorizon" },
       amazon: { verifyAmazonReceiptInternalV1: "verifyAmazon" },
+      stripe: { verifyStripeReceiptInternalV1: "verifyStripe" },
+      paddle: { verifyPaddleReceiptInternalV1: "verifyPaddle" },
+      microsoft: { verifyMicrosoftReceiptInternalV1: "verifyMicrosoft" },
     },
     subscriptions: {
       query: {
@@ -265,6 +275,15 @@ const verifyAmazonReceipt = testableFunction(
 const verifyHorizonReceipt = testableFunction(
   verifyMetaHorizonReceiptInternalV1,
 )._handler;
+const verifyStripeReceipt = testableFunction(
+  verifyStripeReceiptInternalV1,
+)._handler;
+const verifyPaddleReceipt = testableFunction(
+  verifyPaddleReceiptInternalV1,
+)._handler;
+const verifyMicrosoftReceipt = testableFunction(
+  verifyMicrosoftReceiptInternalV1,
+)._handler;
 
 type Row = Record<string, unknown> & { _id: string };
 type ConvexReference = Parameters<typeof getFunctionName>[0];
@@ -277,6 +296,23 @@ type FieldFilter = {
 const PROJECT_ID = "projects:conformance";
 const ORGANIZATION_ID = "organizations:conformance";
 const AMAZON_PRODUCT = "conformance.amazon.premium";
+const STRIPE_PRODUCT = "conformance.stripe.premium";
+const PADDLE_PRODUCT = "conformance.paddle.premium";
+// Made-up credentials: every host they would reach is answered below.
+const DIRECT_STORES_CONFIG = JSON.stringify({
+  projects: [
+    {
+      projectId: PROJECT_ID,
+      stripe: { apiKey: "rk_test_conformance" },
+      paddle: { environment: "sandbox", apiKey: "conformance" },
+      microsoft: {
+        tenantId: "conformance-tenant",
+        clientId: "conformance-client",
+        clientSecret: "conformance",
+      },
+    },
+  ],
+});
 
 // The slice of ctx.db the purchase functions use: equality index lookups, a
 // field filter, get, insert, and patch.
@@ -337,7 +373,7 @@ function memoryDatabase(tables: Record<string, Row[]>) {
   };
 }
 
-// One project whose Amazon and Horizon purchases are already bound to the
+// One project whose bindable purchases are already bound to the
 // fixture user, so both bindings read the same state in any case order.
 function purchaseTables(): Record<string, Row[]> {
   const bound = (
@@ -397,6 +433,12 @@ function purchaseTables(): Record<string, Row[]> {
         FIXTURES.horizonSku,
         { userId: FIXTURES.horizonUserId, sku: FIXTURES.horizonSku },
       ),
+      bound("stripe", FIXTURES.stripeCheckoutSessionId, STRIPE_PRODUCT, {
+        checkoutSessionId: FIXTURES.stripeCheckoutSessionId,
+      }),
+      bound("paddle", FIXTURES.paddleTransactionId, PADDLE_PRODUCT, {
+        transactionId: FIXTURES.paddleTransactionId,
+      }),
     ],
     subscriptionUserErasureJobs: [],
   };
@@ -419,7 +461,7 @@ function purchaseFunctions() {
     remoteId?: string;
     state: string;
     isValid: boolean;
-  }): null {
+  }): string {
     const row = tables.purchases.find(
       (purchase) =>
         purchase.store === verdict.store &&
@@ -427,7 +469,7 @@ function purchaseFunctions() {
     );
     if (row)
       Object.assign(row, { state: verdict.state, isValid: verdict.isValid });
-    return null;
+    return row?._id ?? "purchases:new";
   }
   async function runInternal(
     reference: ConvexReference,
@@ -476,7 +518,9 @@ function purchaseFunctions() {
 // the run never reaches a real store.
 const storeRequests: string[] = [];
 async function storeFetch(input: string | URL | Request): Promise<Response> {
-  const { hostname } = new URL(input instanceof Request ? input.url : input);
+  const { hostname, pathname } = new URL(
+    input instanceof Request ? input.url : input,
+  );
   storeRequests.push(hostname);
   if (hostname === "appstore-sdk.amazon.com") {
     return Response.json({
@@ -488,6 +532,57 @@ async function storeFetch(input: string | URL | Request): Promise<Response> {
   }
   if (hostname === "graph.oculus.com") {
     return Response.json({ success: true, grant_time: 1_758_000_000 });
+  }
+  if (hostname === "api.stripe.com") {
+    return Response.json({
+      id: FIXTURES.stripeCheckoutSessionId,
+      livemode: false,
+      mode: "payment",
+      status: "complete",
+      payment_status: "paid",
+      metadata: { productId: STRIPE_PRODUCT },
+      payment_intent: {
+        id: "pi_conformance",
+        status: "succeeded",
+        latest_charge: {
+          id: "ch_conformance",
+          refunded: false,
+          disputed: false,
+        },
+      },
+    });
+  }
+  if (hostname === "sandbox-api.paddle.com") {
+    if (pathname === "/adjustments") return Response.json({ data: [] });
+    return Response.json({
+      data: {
+        id: FIXTURES.paddleTransactionId,
+        status: "completed",
+        items: [
+          {
+            quantity: 1,
+            price: { custom_data: { productId: PADDLE_PRODUCT } },
+          },
+        ],
+      },
+    });
+  }
+  if (hostname === "login.microsoftonline.com") {
+    return Response.json({ access_token: "conformance" });
+  }
+  if (hostname === "collections.mp.microsoft.com") {
+    return Response.json({
+      items: [
+        {
+          itemId: "conformance-item",
+          productId: FIXTURES.microsoftStoreProductId,
+          productType: "Durable",
+          inAppOfferToken: FIXTURES.microsoftProductId,
+          status: "Active",
+          modifiedDate: "2026-01-01T00:00:00Z",
+        },
+      ],
+    });
   }
   throw new Error(`Unexpected store request to ${hostname}`);
 }
@@ -531,6 +626,12 @@ function seedConvexFixtures() {
         return verifyAmazonReceipt(purchases, args);
       case "verifyHorizon":
         return verifyHorizonReceipt(purchases, args);
+      case "verifyStripe":
+        return verifyStripeReceipt(purchases, args);
+      case "verifyPaddle":
+        return verifyPaddleReceipt(purchases, args);
+      case "verifyMicrosoft":
+        return verifyMicrosoftReceipt(purchases, args);
       default:
         return cannedVerdict(name, args);
     }
@@ -600,6 +701,7 @@ describe("IAPKit dual-binding conformance", () => {
     seedConvexFixtures();
     storeRequests.length = 0;
     vi.stubGlobal("fetch", storeFetch);
+    vi.stubEnv("IAPKIT_DIRECT_STORES_CONFIG", DIRECT_STORES_CONFIG);
   });
 
   afterEach(() => {
@@ -638,13 +740,20 @@ describe("IAPKit dual-binding conformance", () => {
     expect(report.ok).toBe(true);
     const bindings = new Set(report.results.map((result) => result.binding));
     expect([...bindings].sort()).toEqual(["graphql", "rest"]);
-    // The Amazon and Horizon paths reached the fixture store answers.
+    // Every path but Apple's and Google's reached the fixture store answers.
     expect(new Set(storeRequests)).toEqual(
-      new Set(["appstore-sdk.amazon.com", "graph.oculus.com"]),
+      new Set([
+        "appstore-sdk.amazon.com",
+        "graph.oculus.com",
+        "api.stripe.com",
+        "sandbox-api.paddle.com",
+        "login.microsoftonline.com",
+        "collections.mp.microsoft.com",
+      ]),
     );
   });
 
-  it("lists store-confirmed Amazon and Horizon products without subscription records", async () => {
+  it("lists store-confirmed products without subscription records", async () => {
     const response = await buildApp().request(
       `/commerce/v1/entitlements?userId=${FIXTURES.userId}`,
       { headers: { Authorization: `Bearer ${CREDENTIALS.server}` } },
@@ -652,7 +761,13 @@ describe("IAPKit dual-binding conformance", () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.productIds.sort()).toEqual(
-      ["premium.monthly", AMAZON_PRODUCT, FIXTURES.horizonSku].sort(),
+      [
+        "premium.monthly",
+        AMAZON_PRODUCT,
+        FIXTURES.horizonSku,
+        STRIPE_PRODUCT,
+        PADDLE_PRODUCT,
+      ].sort(),
     );
     expect(
       body.subscriptions.map(
@@ -663,7 +778,7 @@ describe("IAPKit dual-binding conformance", () => {
 
   // The runner also accepts VERIFICATION_FAILED for these vectors, so pin the
   // verdict itself.
-  it.each(["amazon", "horizon"])(
+  it.each(["amazon", "horizon", "stripe", "paddle", "microsoft"])(
     "verifies the %s fixture purchase against the fixture store answer",
     async (store) => {
       const vector = operationVectors.cases.find(

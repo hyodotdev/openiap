@@ -6,6 +6,13 @@ import LanguageTabs from '../../../components/LanguageTabs';
 import SEO from '../../../components/SEO';
 import StoreConnectionCallout from '../../../components/StoreConnectionCallout';
 import { useScrollToHash } from '../../../hooks/useScrollToHash';
+import {
+  WEB_FETCH_ALL,
+  WEB_FETCH_PRODUCTS,
+  WINDOWS_FETCH_ALL,
+  WINDOWS_FETCH_PRODUCTS,
+} from '../../../lib/webWindowsExamples';
+import { ExperimentalApiNote } from '../../../components/ExperimentalPlatformNotes';
 
 function FetchProducts() {
   useScrollToHash();
@@ -96,6 +103,8 @@ function FetchProducts() {
         </p>
       </Callout>
 
+      <ExperimentalApiNote />
+
       <h2>Signature</h2>
       <LanguageTabs>
         {{
@@ -144,6 +153,12 @@ public abstract record FetchProductsResult;
 public sealed record FetchProductsResultProducts(IReadOnlyList<Product>? Value) : FetchProductsResult;
 public sealed record FetchProductsResultSubscriptions(IReadOnlyList<ProductSubscription>? Value) : FetchProductsResult;
 public sealed record FetchProductsResultAll(IReadOnlyList<ProductOrSubscription>? Value) : FetchProductsResult;`}</CodeBlock>
+          ),
+          web: (
+            <CodeBlock language="typescript">{`fetchProducts(request?: ProductRequest | null): Promise<CheckoutProduct[]>`}</CodeBlock>
+          ),
+          rust: (
+            <CodeBlock language="rust">{`fn fetch_products(&self, store_ids: &[String]) -> Result<Vec<Product>, PurchaseError>`}</CodeBlock>
           ),
         }}
       </LanguageTabs>
@@ -347,6 +362,8 @@ if (result is FetchProductsResultAll allResult) {
     }
 }`}</CodeBlock>
           ),
+          web: <CodeBlock language="typescript" children={WEB_FETCH_ALL} />,
+          rust: <CodeBlock language="rust" children={WINDOWS_FETCH_ALL} />,
         }}
       </LanguageTabs>
 
@@ -463,6 +480,10 @@ var products = result switch {
     _ => Array.Empty<Product>(),
 };`}</CodeBlock>
           ),
+          web: (
+            <CodeBlock language="typescript" children={WEB_FETCH_PRODUCTS} />
+          ),
+          rust: <CodeBlock language="rust" children={WINDOWS_FETCH_PRODUCTS} />,
         }}
       </LanguageTabs>
 

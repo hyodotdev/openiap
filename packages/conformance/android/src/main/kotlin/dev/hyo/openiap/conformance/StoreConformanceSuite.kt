@@ -16,6 +16,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.Rule
 
+// Selection words, the unknown discriminator, Play's Commerce key, and the stores of other platforms.
+private val reservedStoreIds = setOf("auto", "none", "unknown", "google", "apple", "microsoft", "stripe", "paddle", "ios", "android", "windows", "web")
+
 /**
  * Behavioral conformance expectations for every Android store, declared once
  * and compiled into each store's test source set.
@@ -234,7 +237,7 @@ abstract class StoreConformanceSuite {
         val official = mapOf(IapStore.Google to "play", IapStore.Horizon to "horizon", IapStore.Amazon to "amazon")
         assertTrue("storeId must be a stable Android provider id", adapter.storeId.matches(Regex("[a-z][a-z0-9_]*")))
         if (adapter.store == IapStore.Unknown) {
-            assertTrue("community providers cannot reuse official ids", adapter.storeId !in official.values && adapter.storeId !in setOf("apple", "google", "auto", "none", "unknown"))
+            assertTrue("community providers cannot reuse official ids", adapter.storeId !in official.values && adapter.storeId !in reservedStoreIds)
         } else {
             assertEquals(official[adapter.store], adapter.storeId)
         }

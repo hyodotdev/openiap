@@ -491,7 +491,7 @@ jobs:
 
           ### Documentation
 
-          - [Setup guide — Expo](https://openiap.dev/docs/setup/expo)
+          - [Setup guide — Expo](https://openiap.dev/docs/setup/framework/expo)
           - [API reference](https://openiap.dev/docs/apis)
           - [Release notes](https://openiap.dev/docs/updates/releases#expo-iap-$VERSION)
 

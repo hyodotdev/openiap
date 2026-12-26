@@ -214,6 +214,9 @@ fun OfferCodeScreen(navController: NavController) {
                         }
                     }
                 }
+
+                // This example runs on Apple and Android stores only.
+                IapPlatform.Web, IapPlatform.Windows -> Unit
             }
             
             // Result display
@@ -275,6 +278,8 @@ fun OfferCodeScreen(navController: NavController) {
                                 color = AppColors.Secondary
                             )
                         }
+                        // This example runs on Apple and Android stores only.
+                        IapPlatform.Web, IapPlatform.Windows -> Unit
                     }
                 }
             }

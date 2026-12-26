@@ -19,12 +19,12 @@
     },
     {
       "source": "/docs/commerce-protocol",
-      "destination": "/commerce-protocol",
+      "destination": "/protocols/commerce",
       "permanent": true
     },
     {
       "source": "/docs/commerce-protocol/:path*",
-      "destination": "/commerce-protocol/:path*",
+      "destination": "/protocols/commerce/:path*",
       "permanent": true
     },
     {
@@ -169,7 +169,7 @@
     },
     {
       "source": "/docs/webhooks",
-      "destination": "/commerce-protocol/webhooks",
+      "destination": "/protocols/commerce/webhooks",
       "permanent": true
     },
     {
@@ -255,6 +255,56 @@
     {
       "source": "/docs/updates/deprecations",
       "destination": "/docs/updates/migration",
+      "permanent": true
+    },
+    {
+      "source": "/docs/ios-setup",
+      "destination": "/docs/setup/platform/ios",
+      "permanent": true
+    },
+    {
+      "source": "/docs/android-setup",
+      "destination": "/docs/setup/platform/android",
+      "permanent": true
+    },
+    {
+      "source": "/docs/setup/expo",
+      "destination": "/docs/setup/framework/expo",
+      "permanent": true
+    },
+    {
+      "source": "/docs/setup/react-native",
+      "destination": "/docs/setup/framework/react-native",
+      "permanent": true
+    },
+    {
+      "source": "/docs/setup/flutter",
+      "destination": "/docs/setup/framework/flutter",
+      "permanent": true
+    },
+    {
+      "source": "/docs/setup/kmp",
+      "destination": "/docs/setup/framework/kmp",
+      "permanent": true
+    },
+    {
+      "source": "/docs/setup/maui",
+      "destination": "/docs/setup/framework/maui",
+      "permanent": true
+    },
+    {
+      "source": "/docs/setup/godot",
+      "destination": "/docs/setup/framework/godot",
+      "permanent": true
+    },
+    {
+      "source": "/commerce-protocol",
+      "destination": "/protocols/commerce",
+      "permanent": true
+    },
+    {
+      "source": "/commerce-protocol/:path*",
+      "destination": "/protocols/commerce/:path*",
       "permanent": true
     }
   ],
