@@ -164,7 +164,7 @@ export const EXPO_PACKAGE = Object.freeze({
 export const REACT_NATIVE_PACKAGE = Object.freeze({
   name: 'react-native-iap',
   version: REACT_NATIVE_PACKAGE_VERSION,
-  installCommand: 'npm install react-native-iap',
+  installCommand: 'npm install react-native-iap react-native-nitro-modules',
   dependencyLine: `"react-native-iap": "^${REACT_NATIVE_PACKAGE_VERSION}"`,
   npmUrl: 'https://www.npmjs.com/package/react-native-iap',
 });
