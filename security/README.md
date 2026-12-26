@@ -156,14 +156,14 @@ gates remain independent of that hosted view.
   read the fork's workflow changes before approving. Check the setting with
   `gh api repos/hyodotdev/openiap/actions/permissions/fork-pr-contributor-approval`.
 - CodeQL's traced Kotlin jobs build the Google and KMP Android cores plus the
-  React Native, Expo, Flutter, Godot, and MAUI JVM wrappers. Its traced Swift
-  jobs build the Apple core and the React Native, Expo, Flutter, and Godot
-  wrappers. The KMP Swift bridge is compiled in the same job but after the
-  analysis step, so it is checked without being traced. Its whole source is one
-  `@_exported import` and its package pins openiap to a released tag, so tracing
-  it put a second, older copy of the Apple core in the database rather than new
-  coverage — and an alert against that copy would name code no pull request can
-  change. Nothing else in CI compiles the package, so the build itself stays.
+  React Native, Expo, Flutter, Godot, and MAUI JVM wrappers.
+- The traced Swift builds cover the Apple core and the React Native, Expo,
+  Flutter, and Godot wrappers. For pushes to this repository, `codemagic.yaml`
+  runs them on Codemagic for the components that changed, and a finding or an
+  unscanned source fails the check. GitHub runs all of them weekly and on
+  demand, uploads the results to code scanning, and analyzes the Apple core for
+  fork pull requests that change it. The Codemagic app holds no secrets, and
+  forks cannot start its builds.
 - CodeQL's Kotlin extractor traces JVM compilation, so it cannot analyse
   Kotlin/Native. This is a CodeQL platform limitation, not an OpenIAP
   configuration gap: no CodeQL setting reaches this code. The uncovered shipped

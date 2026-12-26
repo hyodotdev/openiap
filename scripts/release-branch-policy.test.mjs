@@ -173,11 +173,15 @@ test("Ruby dependencies are locked and installed frozen", () => {
     ["ci-react-native-iap.yml", "Install Ruby dependencies", example],
     ["release-react-native.yml", "Install Ruby dependencies", example],
     ["release-apple.yml", "Install CocoaPods", null],
-    ["codeql.yml", "Build React Native Swift wrapper", example],
+    ["codeql.yml", "scripts/ci/swift-analysis.sh", example],
   ]) {
     const workflow = readWorkflow(filename);
     const setup = extractNamedStep(workflow, "Setup Ruby").source;
-    const install = extractNamedStep(workflow, installStep).source;
+    const install = installStep.endsWith(".sh")
+      ? readFileSync(resolve(repoRoot, installStep), "utf8").match(
+          /^prepare_react_native\(\) \{$[\s\S]*?^\}$/mu,
+        )?.[0]
+      : extractNamedStep(workflow, installStep).source;
     assert.match(setup, /uses: \.\/\.github\/actions\/setup-ruby/u);
     if (directory) {
       assert.ok(setup.includes(`working-directory: ${directory}`), filename);
