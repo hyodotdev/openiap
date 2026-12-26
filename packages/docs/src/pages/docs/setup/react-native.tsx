@@ -607,18 +607,18 @@ Alert.alert('Error', getUserFriendlyErrorMessage(error));`}
         <p>
           If your iOS build fails with{' '}
           <code>'folly/coro/Coroutine.h' file not found</code> from{' '}
-          <code>RCT-Folly/folly/Expected.h</code>, add these defines to your{' '}
-          <code>Podfile</code> post_install block:
+          <code>RCT-Folly/folly/Expected.h</code>, add these defines to the{' '}
+          <code>post_install</code> block your <code>Podfile</code> already has,
+          after <code>react_native_post_install(...)</code>. CocoaPods rejects a
+          second <code>post_install</code> block.
         </p>
         <CodeBlock language="text">
-          {`post_install do |installer|
-  installer.pods_project.targets.each do |target|
-    target.build_configurations.each do |config|
-      config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] ||= ['$(inherited)']
-      config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] << 'FOLLY_NO_CONFIG=1'
-      config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] << 'FOLLY_CFG_NO_COROUTINES=1'
-      config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] << 'FOLLY_HAS_COROUTINES=0'
-    end
+          {`installer.pods_project.targets.each do |target|
+  target.build_configurations.each do |config|
+    config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] ||= ['$(inherited)']
+    config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] << 'FOLLY_NO_CONFIG=1'
+    config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] << 'FOLLY_CFG_NO_COROUTINES=1'
+    config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] << 'FOLLY_HAS_COROUTINES=0'
   end
 end`}
         </CodeBlock>
@@ -628,26 +628,23 @@ end`}
           If you see errors in <code>AnyMap.swift</code> related to{' '}
           <code>cppPart.pointee</code>, switch the <code>NitroModules</code> pod
           to the Swift 5 language mode (<code>SWIFT_VERSION = '5.0'</code>) as a
-          temporary workaround:
+          temporary workaround. Add this to the existing{' '}
+          <code>post_install</code> block in <code>ios/Podfile</code>:
         </p>
         <CodeBlock language="text">
-          {`# ios/Podfile - add inside post_install block
-post_install do |installer|
-  installer.pods_project.targets.each do |target|
-    if target.name == 'NitroModules'
-      target.build_configurations.each do |config|
-        config.build_settings['SWIFT_VERSION'] = '5.0'
-      end
+          {`installer.pods_project.targets.each do |target|
+  if target.name == 'NitroModules'
+    target.build_configurations.each do |config|
+      config.build_settings['SWIFT_VERSION'] = '5.0'
     end
   end
 end`}
         </CodeBlock>
 
         <Callout kind="tip" title="Recommended path">
-          Upgrade to RN 0.79+, update <code>react-native-nitro-modules</code>{' '}
-          and <code>nitro-codegen</code> to latest, then{' '}
-          <code>pod install</code> and do a clean build. If issues persist,
-          share a minimal repro (<code>package.json</code> +{' '}
+          Upgrade to RN 0.79+, update <code>react-native-nitro-modules</code> to
+          latest, then run <code>pod install</code> and do a clean build. If
+          issues persist, share a minimal repro (<code>package.json</code> +{' '}
           <code>Podfile</code>) on{' '}
           <a
             href="https://github.com/hyodotdev/openiap/issues"
