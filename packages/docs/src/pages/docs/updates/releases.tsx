@@ -205,20 +205,7 @@ const REACT_NATIVE_NITRO_CAUSE_RELEASES: readonly ReleaseMetadata[] = [
 const LOWER_ANDROID_REQUIREMENT_RELEASES: readonly ReleaseMetadata[] = [
   { name: 'openiap-apple', version: '4.5.3', tag: '4.5.3' },
   { name: 'openiap-google', version: '4.5.2', tag: 'google-4.5.2' },
-  {
-    name: 'react-native-iap',
-    version: '17.7.3',
-    tag: 'react-native-iap-17.7.3',
-  },
   { name: 'expo-iap', version: '6.8.3', tag: 'expo-iap-6.8.3' },
-  {
-    name: 'flutter_inapp_purchase',
-    version: '11.8.3',
-    tag: 'flutter-iap-11.8.3',
-  },
-  { name: 'godot-iap', version: '4.7.3', tag: 'godot-iap-4.7.3' },
-  { name: 'kmp-iap', version: '4.6.3', tag: 'kmp-iap-4.6.3' },
-  { name: 'OpenIap.Maui', version: '3.6.3', tag: 'maui-iap-3.6.3' },
 ];
 
 const IOS_PRODUCT_LOAD_ERROR_RELEASES: readonly ReleaseMetadata[] = [
@@ -1135,12 +1122,15 @@ function Releases() {
             <span key={release.tag} id={release.tag} aria-hidden="true" />
           ))}
           <AnchorLink id="lower-android-requirements-2026-12-27" level="h4">
-            December 27, 2026 - Android apps no longer need compileSdk 36
+            December 27, 2026 - Native Android and Expo apps no longer need
+            compileSdk 36
           </AnchorLink>
           <p>
-            Android apps now build with <code>compileSdk 35</code> and Android
-            Gradle Plugin 8.6.0, down from 36 and 8.9.1. iOS apps can read a
-            purchase even when the store no longer returns its product.
+            Native Android and Expo apps now build with{' '}
+            <code>compileSdk 35</code> and Android Gradle Plugin 8.6.0, down
+            from 36 and 8.9.1. iOS apps can read a purchase even when the store
+            no longer returns its product. The other SDKs get both native
+            packages in their next release.
           </p>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>
             Protocols and native packages
@@ -1160,8 +1150,7 @@ function Releases() {
                 <li>
                   <code>getTransactionJwsIOS</code> returns <code>null</code>{' '}
                   when there is no transaction, as documented, instead of{' '}
-                  <code>sku-not-found</code>. Expo and Godot return an empty
-                  string.
+                  <code>sku-not-found</code>. Expo returns an empty string.
                 </li>
                 <li>
                   On macOS 15.2 and later, the purchase sheet opens in the
@@ -1190,21 +1179,9 @@ function Releases() {
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Framework libraries</h5>
           <ul>
             <li>
-              <strong>react-native-iap 17.7.3</strong>: React Native 0.80 needs
-              no build changes, and 0.79 needs only{' '}
-              <Link to="/docs/setup/react-native#android-setup">
-                Kotlin 2.1.20
-              </Link>
-              .
-            </li>
-            <li>
-              <strong>expo-iap 6.8.3</strong>: the iOS pod declares its real
-              minimum, iOS 15.0. Every supported Expo SDK already targets 15.1
-              or later.
-            </li>
-            <li>
-              <strong>godot-iap 4.7.3</strong>: the stock Android templates of
-              Godot 4.5 and later export without being upgraded.
+              <strong>expo-iap 6.8.3</strong>: includes both native packages.
+              The iOS pod declares its real minimum, iOS 15.0. Every supported
+              Expo SDK already targets 15.1 or later.
             </li>
           </ul>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>

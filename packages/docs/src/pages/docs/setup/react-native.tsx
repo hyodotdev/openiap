@@ -29,11 +29,12 @@ function ReactNativeSetup() {
         projects only and requires <strong>React Native 0.79+</strong> (Nitro
         Modules), <strong>iOS 15.0+</strong> (StoreKit 2), and{' '}
         <strong>Android minSdkVersion {ANDROID_SDK.minSdk}+</strong> with{' '}
-        <strong>compileSdkVersion {ANDROID_SDK.appCompileSdk}+</strong>. Expo
-        support ended in v15.0.0 — use <a href="/docs/setup/expo">expo-iap</a>{' '}
-        in a native development build instead; it provides the same API on Expo
-        Modules. Neither library runs in Expo Go. If initialized there,
-        react-native-iap reports this requirement before loading Nitro.
+        <strong>compileSdkVersion {ANDROID_SDK.appCompileSdk}+</strong> (
+        <a href="#android-setup">36+ up to 17.7.2</a>). Expo support ended in
+        v15.0.0 — use <a href="/docs/setup/expo">expo-iap</a> in a native
+        development build instead; it provides the same API on Expo Modules.
+        Neither library runs in Expo Go. If initialized there, react-native-iap
+        reports this requirement before loading Nitro.
       </p>
 
       <Callout kind="important" title="Before you start">
@@ -169,9 +170,17 @@ cd ios && bundle exec pod install`}
           </a>
         </h3>
         <ul>
+          <li>React Native 0.81 and later needs no extra configuration.</li>
           <li>
-            React Native 0.80 and later needs no extra configuration. 0.79 needs
-            a newer Kotlin in <code>android/build.gradle</code>:
+            React Native 0.79 and 0.80 default to{' '}
+            <code>compileSdkVersion 35</code>, which works with releases after
+            17.7.2. Version 17.7.2 and earlier need{' '}
+            <code>compileSdkVersion 36</code> and Android Gradle Plugin 8.9.1 or
+            later.
+          </li>
+          <li>
+            React Native 0.79 also needs a newer Kotlin in{' '}
+            <code>android/build.gradle</code>:
             <CodeBlock language="groovy">
               {`// Change only these lines and keep the rest of the file.
 buildscript {
@@ -626,9 +635,9 @@ Alert.alert('Error', getUserFriendlyErrorMessage(error));`}
             library out of the app.
           </li>
           <li>
-            Android: Ensure{' '}
-            <code>compileSdkVersion {ANDROID_SDK.appCompileSdk}+</code> in{' '}
-            <code>android/build.gradle</code>
+            Android: Ensure <code>compileSdkVersion</code> in{' '}
+            <code>android/build.gradle</code> meets the{' '}
+            <a href="#android-setup">minimum for your version</a>
           </li>
           <li>
             Metro bundler issues: <code>yarn start --reset-cache</code>
