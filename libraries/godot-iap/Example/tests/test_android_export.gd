@@ -2,7 +2,7 @@ extends SceneTree
 
 const AndroidExport = preload("res://addons/godot-iap/android_export.gd")
 const Plugin = preload("res://addons/godot-iap/godot_iap_plugin.gd")
-const WRAPPER := "distributionUrl=https\\://services.gradle.org/distributions/gradle-8.11.1-bin.zip\n"
+const WRAPPER := "distributionUrl=https\\://services.gradle.org/distributions/gradle-8.7-bin.zip\n"
 
 class PresetExportPlugin extends Plugin.GodotIapExportPlugin:
 	var options := {}
@@ -40,8 +40,8 @@ func _run() -> void:
 	_directory = template_directory.path_join("build")
 	DirAccess.make_dir_recursive_absolute(_directory.path_join("gradle/wrapper"))
 	_write("gradle/wrapper/gradle-wrapper.properties", WRAPPER)
-	var stock := "versions = [\n    androidGradlePlugin: '8.6.1',\n    compileSdk: 35,\n    targetSdk: 35,\n    kotlinVersion: '2.1.21'\n]\n"
-	var upgraded := stock.replace("8.6.1", "8.9.1").replace("compileSdk: 35", "compileSdk: 36")
+	var stock := "versions = [\n    androidGradlePlugin: '8.2.0',\n    compileSdk: 34,\n    targetSdk: 34,\n    kotlinVersion: '1.9.20'\n]\n"
+	var upgraded := stock.replace("8.2.0", "8.6.0").replace("compileSdk: 34", "compileSdk: 35")
 	_write("config.gradle", stock)
 	var export_plugin := PresetExportPlugin.new()
 	export_plugin.options = {
@@ -73,14 +73,18 @@ func _run() -> void:
 	_check("stock template upgraded", result.get("changed", false))
 	_check("target SDK and other settings unchanged", FileAccess.get_file_as_string(_directory.path_join("config.gradle")) == upgraded)
 	_check("second export makes no change", AndroidExport.prepare(_directory) == {"changed": false})
-	var custom := stock.replace("8.6.1", "8.13.2").replace("compileSdk: 35", "compileSdk: 37")
+	var current := stock.replace("8.2.0", "8.6.1").replace("compileSdk: 34", "compileSdk: 35")
+	_write("config.gradle", current)
+	_check("Godot 4.5 and later stock template needs no change", AndroidExport.prepare(_directory) == {"changed": false})
+	_check("Godot 4.5 and later stock template preserved", FileAccess.get_file_as_string(_directory.path_join("config.gradle")) == current)
+	var custom := stock.replace("8.2.0", "8.13.2").replace("compileSdk: 34", "compileSdk: 37")
 	_write("config.gradle", custom)
-	_check("AGP 8.13 rejects Gradle 8.11.1", AndroidExport.prepare(_directory).has("error"))
+	_check("AGP 8.13 rejects Gradle 8.7", AndroidExport.prepare(_directory).has("error"))
 	_check("incompatible custom pair leaves config unchanged", FileAccess.get_file_as_string(_directory.path_join("config.gradle")) == custom)
 	_write("gradle/wrapper/gradle-wrapper.properties", "distributionUrl=https\\://services.gradle.org/distributions/gradle-8.13-bin.zip\n")
 	_check("newer AGP retained", AndroidExport.prepare(_directory) == {"changed": false})
 	_check("custom template byte-for-byte preserved", FileAccess.get_file_as_string(_directory.path_join("config.gradle")) == custom)
-	for pair in [["8.11.0", "8.13.0"], ["8.12.0", "8.13.0"], ["9.0.0", "9.1.0"], ["9.1.0", "9.3.1"], ["9.2.0", "9.4.1"], ["9.3.0", "9.5.0"], ["9.4.0", "9.6.0"]]:
+	for pair in [["8.7.0", "8.9.0"], ["8.8.0", "8.10.2"], ["8.9.1", "8.11.1"], ["8.10.0", "8.11.1"], ["8.11.0", "8.13.0"], ["8.12.0", "8.13.0"], ["9.0.0", "9.1.0"], ["9.1.0", "9.3.1"], ["9.2.0", "9.4.1"], ["9.3.0", "9.5.0"], ["9.4.0", "9.6.0"]]:
 		var selected := custom.replace("8.13.2", pair[0])
 		_write("config.gradle", selected)
 		_write("gradle/wrapper/gradle-wrapper.properties", WRAPPER)
@@ -94,16 +98,16 @@ func _run() -> void:
 	_write("gradle/wrapper/gradle-wrapper.properties", "distributionUrl=https\\://services.gradle.org/distributions/gradle-9.2.0-rc-1-bin.zip\n")
 	_check("higher preview toolchain accepted", AndroidExport.prepare(_directory) == {"changed": false})
 	_check("preview template byte-for-byte preserved", FileAccess.get_file_as_string(_directory.path_join("config.gradle")) == preview)
-	_write("config.gradle", stock.replace("8.6.1", "8.9.1-rc01"))
+	_write("config.gradle", stock.replace("8.2.0", "8.6.0-rc01"))
 	_check("preview below the stable floor upgraded", AndroidExport.prepare(_directory).get("changed", false))
 	_check("preview AGP replaced by the stable floor", FileAccess.get_file_as_string(_directory.path_join("config.gradle")) == upgraded)
-	_write("gradle/wrapper/gradle-wrapper.properties", "distributionUrl=https\\://services.gradle.org/distributions/gradle-8.11.1-rc-1-bin.zip\n")
+	_write("gradle/wrapper/gradle-wrapper.properties", "distributionUrl=https\\://services.gradle.org/distributions/gradle-8.7-rc-1-bin.zip\n")
 	_check("wrapper preview below the stable floor rejected", AndroidExport.prepare(_directory).has("error"))
 	_write("config.gradle", stock)
-	_write("gradle/wrapper/gradle-wrapper.properties", "distributionUrl=https\\://services.gradle.org/distributions/gradle-8.10-bin.zip\n")
+	_write("gradle/wrapper/gradle-wrapper.properties", "distributionUrl=https\\://services.gradle.org/distributions/gradle-8.2-bin.zip\n")
 	_check("old wrapper rejected", AndroidExport.prepare(_directory).has("error"))
 	_check("incompatible template not changed", FileAccess.get_file_as_string(_directory.path_join("config.gradle")) == stock)
-	var old_wrapper := WRAPPER.replace("8.11.1", "8.10")
+	var old_wrapper := WRAPPER.replace("8.7", "8.2")
 	_write("gradle/wrapper/gradle-wrapper.properties", "# " + WRAPPER + "! " + WRAPPER + old_wrapper)
 	_check("commented compatible URLs cannot hide an old active wrapper", AndroidExport.prepare(_directory).has("error"))
 	_check("commented URL rejection leaves config unchanged", FileAccess.get_file_as_string(_directory.path_join("config.gradle")) == stock)

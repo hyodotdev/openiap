@@ -63,7 +63,6 @@ fun readMauiAndroidMinSdk(): Int {
 val googleCompileSdk = readGoogleAndroidInt("compileSdk")
 val googleMinSdk = readGoogleAndroidInt("minSdk")
 val mauiAndroidMinSdk = readMauiAndroidMinSdk()
-val googleCoreVersion = readGoogleDependencyVersion("androidx.core:core")
 val googleCoroutinesVersion = readGoogleVariable("coroutinesVersion")
 // One facade AAR serves every store: it ships compiled against Play, and CI
 // also compiles it against Horizon and Amazon with -PopeniapCompileStore, a
@@ -118,7 +117,6 @@ dependencies {
     testImplementation("junit:junit:${readGoogleDependencyVersion("junit:junit")}")
     testImplementation("org.robolectric:robolectric:${readGoogleDependencyVersion("org.robolectric:robolectric")}")
 
-    implementation("androidx.core:core:$googleCoreVersion")
     implementation("com.google.code.gson:gson:$gsonVersion")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:$googleCoroutinesVersion")
 }

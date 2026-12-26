@@ -1,10 +1,10 @@
 @tool
 extends RefCounted
 
-# AndroidX Core's consumer floor, independent of the plugin's build toolchain.
-const MIN_AGP := "8.9.1"
-const MIN_GRADLE := "8.11.1"
-const MIN_COMPILE_SDK := 36
+# The highest floor among the AndroidX libraries openiap-google links.
+const MIN_AGP := "8.6.0"
+const MIN_GRADLE := "8.7.0"
+const MIN_COMPILE_SDK := 35
 # https://developer.android.com/build/releases/about-agp#updating-gradle
 const GRADLE_REQUIREMENTS := [
 	["9.4.0", "9.6.0"],
@@ -13,6 +13,9 @@ const GRADLE_REQUIREMENTS := [
 	["9.1.0", "9.3.1"],
 	["9.0.0", "9.1.0"],
 	["8.11.0", "8.13.0"],
+	["8.9.0", "8.11.1"],
+	["8.8.0", "8.10.2"],
+	["8.7.0", "8.9.0"],
 ]
 
 

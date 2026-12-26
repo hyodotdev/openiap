@@ -40,11 +40,12 @@ signals on one wrapper only, either that autoload or your own
 `GodotIapWrapper` node: every wrapper re-emits each store event, so listening
 on two would finish a purchase twice.
 
-Android exports require **AGP 8.9.1+**, **Gradle 8.11.1+**, **Android SDK 36+**, and **JDK 17**.
+Android exports require **AGP 8.6.0+**, **Gradle 8.7+**, **Android SDK 35+**, and **JDK 17**.
+The stock templates of Godot 4.5 and later already meet this.
 Install the Android build template and enable **Use Gradle Build**.
-Update any wrapper older than Gradle 8.11.1 before exporting; Godot 4.3's
+Update any wrapper older than Gradle 8.7 before exporting; Godot 4.3's
 stock template needs this step. With a compatible wrapper, the addon raises
-AGP to 8.9.1 and compile SDK to 36 during export, preserving newer versions
+AGP to 8.6.0 and compile SDK to 35 during export, preserving newer versions
 and your target SDK. Newer AGP versions require their corresponding Gradle
 version; the export error names the required wrapper version. Do not force
 older AndroidX libraries to bypass this requirement.
