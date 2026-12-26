@@ -175,7 +175,8 @@ cd ios && bundle exec pod install`}
             : 0.80 needs <code>compileSdkVersion = 36</code>, and 0.79 needs
             these lines changed:
             <CodeBlock language="groovy">
-              {`buildscript {
+              {`// Change only these lines and keep the rest of the file.
+buildscript {
     ext {
         compileSdkVersion = 36
         kotlinVersion = "2.1.20"
@@ -585,10 +586,15 @@ Alert.alert('Error', getUserFriendlyErrorMessage(error));`}
           </a>
         </h3>
         <p>
-          The store does not treat this as an error. On iOS the product is
-          missing from the list, so the screen may stay blank. On Google Play it
-          comes back with an empty title and price, and{' '}
-          <code>productStatusAndroid</code> says why. To fix it:
+          The App Store and Google Play do not treat this as an error. On iOS
+          the product is missing from the list, so the screen may stay blank. On
+          Google Play it comes back with an empty title and price, and{' '}
+          <code>productStatusAndroid</code> says why. Amazon and Horizon are
+          covered in{' '}
+          <a href="/docs/apis/fetch-products">
+            <code>fetchProducts</code>
+          </a>
+          . To fix it:
         </p>
         <ul>
           <li>
@@ -614,11 +620,14 @@ Alert.alert('Error', getUserFriendlyErrorMessage(error));`}
             iOS:{' '}
             <code>
               Package.swift is missing for library &quot;react-native-iap&quot;
-            </code>{' '}
-            means the app still uses Swift Package Manager. Switch it to
-            CocoaPods as in <a href="#ios-setup">iOS</a>. Generating a{' '}
-            <code>Package.swift</code>, as the error suggests, is not enough:
-            Swift Package Manager cannot compile Nitro Modules either.
+            </code>
+            , or a message that it{' '}
+            <code>has mixed Swift + Objective-C/C++ sources</code>, means the
+            app still uses Swift Package Manager. Switch it to CocoaPods as in{' '}
+            <a href="#ios-setup">iOS</a>. The fixes those messages suggest do
+            not work: one generates a <code>Package.swift</code>, but Nitro
+            Modules cannot compile that way either, and the other leaves the
+            library out of the app.
           </li>
           <li>
             Android: Ensure{' '}
