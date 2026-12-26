@@ -86,7 +86,7 @@ Before installing React Native IAP, make sure you have:
 
 #### Android Configuration
 
-**Kotlin compatibility:** React Native IAP uses the Kotlin and Android Gradle Plugin versions supplied by the host React Native project. Published OpenIAP Android artifacts are validated against Kotlin `2.1.20`, while the standalone source-build fallback is Kotlin `2.2.0`. React Native 0.79 projects that still use Kotlin 2.0.21 must upgrade their Android Kotlin plugin; newer React Native releases should keep their supplied compiler version.
+**Kotlin compatibility:** React Native IAP uses the Kotlin and Android Gradle Plugin versions supplied by the host React Native project. Published OpenIAP Android artifacts are validated against Kotlin `2.1.20`, while the standalone source-build fallback is Kotlin `2.2.0`. React Native 0.79 projects must raise Kotlin, `compileSdkVersion` and the Android Gradle Plugin, and 0.80 projects `compileSdkVersion`, as the [setup guide](https://openiap.dev/docs/setup/react-native#android-setup) shows; newer React Native releases should keep their supplied compiler version.
 
 #### iOS Configuration
 

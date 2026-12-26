@@ -169,7 +169,24 @@ cd ios && bundle exec pod install`}
           </a>
         </h3>
         <ul>
-          <li>No additional native configuration needed</li>
+          <li>
+            React Native 0.81 and later needs no extra configuration. Older
+            versions need newer build tools in <code>android/build.gradle</code>
+            : 0.80 needs <code>compileSdkVersion = 36</code>, and 0.79 needs
+            these lines changed:
+            <CodeBlock language="groovy">
+              {`buildscript {
+    ext {
+        compileSdkVersion = 36
+        kotlinVersion = "2.1.20"
+    }
+    dependencies {
+        classpath("com.android.tools.build:gradle:8.9.1")
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.20")
+    }
+}`}
+            </CodeBlock>
+          </li>
           <li>
             Uses Google Play Billing {GOOGLE_PLAY_BILLING.version}+ with
             automatic service reconnection
