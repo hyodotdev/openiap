@@ -8,7 +8,7 @@ import {Platform} from 'react-native';
 import * as IAP from '../index';
 import type {Purchase} from '../types';
 import behaviorErrors from './fixtures/behavior-errors.json';
-import {Iap, IapError, resetIap} from './fixtures/iap';
+import {emit, Iap, IapError, resetIap} from './fixtures/iap';
 
 type FakeRecord = {
   token: string;
@@ -97,9 +97,12 @@ const installFakeStore = (): void => {
       state: outcome === 'pending' ? 'pending' : 'purchased',
     };
     owned.set(record.token, record);
-    return outcome === 'community'
-      ? {...toPurchase(record), store: 'unknown', storeId: COMMUNITY_STORE_ID}
-      : toPurchase(record);
+    const purchase =
+      outcome === 'community'
+        ? {...toPurchase(record), store: 'unknown', storeId: COMMUNITY_STORE_ID}
+        : toPurchase(record);
+    emit('onPurchaseUpdated', purchase);
+    return purchase;
   });
 
   Iap.getAvailablePurchases.mockImplementation(async () =>
@@ -227,7 +230,11 @@ describe('conformance: crosstive-iap', () => {
   // --- purchases ----------------------------------------------------------
 
   it('purchases.request-emits-purchase-updated-on-success', async () => {
+    const delivered = jest.fn();
+    const subscription = IAP.purchaseUpdatedListener(delivered);
     const purchase = await buy('dev.hyo.martie.10bulbs');
+    subscription.remove();
+    expect(delivered.mock.calls).toEqual([[purchase]]);
     expect(purchase.productId).toBe('dev.hyo.martie.10bulbs');
     expect(purchase.purchaseState).toBe('purchased');
   });

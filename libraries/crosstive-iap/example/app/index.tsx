@@ -7,7 +7,7 @@ import {
   View,
 } from 'react-native';
 import {useRouter, type Href} from '@crosstive/router';
-import {getStorefront} from 'crosstive-iap';
+import {getStorefront, initConnection} from 'crosstive-iap';
 
 type MenuItem = {
   id: string;
@@ -83,7 +83,9 @@ export default function Home() {
   const [storefront, setStorefront] = useState<string | null>(null);
 
   useEffect(() => {
-    getStorefront()
+    // Google Play answers only once the store is connected.
+    initConnection()
+      .then(() => getStorefront())
       .then((code) => {
         setStorefront(code);
       })

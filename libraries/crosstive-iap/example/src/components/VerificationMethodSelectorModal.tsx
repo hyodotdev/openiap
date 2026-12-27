@@ -1,16 +1,12 @@
 import {Modal, Pressable, StyleSheet, Text, View} from 'react-native';
 import type {VerificationMethod} from '../utils/purchaseFlow';
 
+// Android only; iOS shows an action sheet, which adds the on-device method.
 const VERIFICATION_METHOD_OPTIONS: readonly {
   description: string;
   label: string;
   value: VerificationMethod;
 }[] = [
-  {
-    value: 'local',
-    label: 'Local (Device)',
-    description: 'Match a verified unfinished Apple transaction.',
-  },
   {
     value: 'iapkit-localhost',
     label: 'Local (IAPKit)',

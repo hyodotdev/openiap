@@ -278,6 +278,8 @@ const PlanChangeControls = React.memo(function PlanChangeControls({
 
 type SubscriptionFlowProps = {
   connected: boolean;
+  connectionError: string | null;
+  isLoadingSubscriptions: boolean;
   subscriptions: ProductSubscription[];
   activeSubscriptions: ActiveSubscription[];
   purchaseResult: string;
@@ -289,6 +291,8 @@ type SubscriptionFlowProps = {
   verificationMethod: VerificationMethod;
   setProcessingProductId: (productId: string | null) => void;
   setPurchaseResult: (value: string) => void;
+  onPurchaseFailed: (error: PurchaseError) => void;
+  onReconnect: () => void;
   onSubscribe: (productId: string) => void;
   onRetryLoadSubscriptions: () => void;
   onRefreshStatus: () => void;
@@ -298,6 +302,8 @@ type SubscriptionFlowProps = {
 
 function SubscriptionFlow({
   connected,
+  connectionError,
+  isLoadingSubscriptions,
   subscriptions,
   activeSubscriptions,
   purchaseResult,
@@ -309,6 +315,8 @@ function SubscriptionFlow({
   verificationMethod,
   setProcessingProductId,
   setPurchaseResult,
+  onPurchaseFailed,
+  onReconnect,
   onSubscribe,
   onRetryLoadSubscriptions,
   onRefreshStatus,
@@ -475,31 +483,7 @@ function SubscriptionFlow({
                     },
                   },
                   type: 'subs',
-                }).catch((err: PurchaseError) => {
-                  console.log('Plan change failed:', {
-                    code: err.code,
-                    message: err.message,
-                  });
-
-                  // More helpful error messages
-                  let errorMessage = err.message;
-                  if (
-                    err.message?.includes('DEVELOPER_ERROR') ||
-                    err.message?.includes('Invalid arguments')
-                  ) {
-                    errorMessage =
-                      'Unable to change subscription plan. This may be due to:\n' +
-                      '• Replacement mode not supported by the target plan\n' +
-                      '• Invalid offer configuration\n' +
-                      '• Missing purchase token\n\n' +
-                      'Original error: ' +
-                      err.message;
-                  }
-
-                  setProcessingProductId(null);
-                  setPurchaseResult(`❌ Plan change failed: ${err.message}`);
-                  Alert.alert('Plan Change Failed', errorMessage);
-                });
+                }).catch(onPurchaseFailed);
               }
             },
           },
@@ -511,6 +495,7 @@ function SubscriptionFlow({
       activeSubscriptions,
       setProcessingProductId,
       setPurchaseResult,
+      onPurchaseFailed,
     ],
   );
 
@@ -684,7 +669,7 @@ function SubscriptionFlow({
   }, [selectedSubscription]);
 
   if (!connected) {
-    return <Loading message="Connecting to Store..." />;
+    return <Loading error={connectionError} onRetry={onReconnect} />;
   }
 
   const renderIntroductoryOffer = (subscription: ProductSubscription) => {
@@ -1394,7 +1379,9 @@ function SubscriptionFlow({
         ) : (
           <View style={styles.emptyState}>
             <Text style={styles.emptyStateText}>
-              No subscriptions found. Please configure your products.
+              {isLoadingSubscriptions
+                ? 'Loading subscriptions...'
+                : 'No subscriptions found. Please configure your products.'}
             </Text>
             <TouchableOpacity
               style={styles.retryButton}
@@ -1484,6 +1471,8 @@ function SubscriptionFlow({
  *   Notifications V2 or Play RTDN.
  */
 function SubscriptionFlowContainer() {
+  const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [isLoadingSubscriptions, setIsLoadingSubscriptions] = useState(true);
   // From requestPurchase until that product's outcome or a purchase error.
   const [processingProductId, setProcessingProductId] = useState<string | null>(
     null,
@@ -1522,7 +1511,9 @@ function SubscriptionFlowContainer() {
     fetchProducts,
     getAvailablePurchases,
     getActiveSubscriptions,
+    reconnect,
   } = useIAP({
+    onError: (error) => setConnectionError(getErrorMessage(error)),
     purchaseFlow,
     onPurchaseFlowOutcome: ({purchase, status}) => {
       const productId = subscriptionProductId(purchase);
@@ -1549,6 +1540,11 @@ function SubscriptionFlowContainer() {
       }
     },
   });
+
+  const handleReconnect = () => {
+    setConnectionError(null);
+    void reconnect();
+  };
 
   // A requested upgrade, downgrade, or prepaid top-up the store has not
   // applied. useIAP refreshes availablePurchases after every outcome, so the
@@ -1585,13 +1581,13 @@ function SubscriptionFlowContainer() {
 
   useEffect(() => {
     if (!connected) return;
-    fetchProducts({skus: SUBSCRIPTION_PRODUCT_IDS, type: 'subs'}).catch(
-      (error) => {
+    fetchProducts({skus: SUBSCRIPTION_PRODUCT_IDS, type: 'subs'})
+      .catch((error) => {
         setPurchaseResult(
           `❌ Subscription loading failed: ${getErrorMessage(error)}`,
         );
-      },
-    );
+      })
+      .finally(() => setIsLoadingSubscriptions(false));
     // Shows a plan change still pending from an earlier session.
     getAvailablePurchases().catch((error) => {
       console.log('[SubscriptionFlow] getAvailablePurchases error:', error);
@@ -1838,6 +1834,8 @@ function SubscriptionFlowContainer() {
     <>
       <SubscriptionFlow
         connected={connected}
+        connectionError={connectionError}
+        isLoadingSubscriptions={isLoadingSubscriptions}
         subscriptions={subscriptions}
         activeSubscriptions={activeSubscriptions}
         purchaseResult={purchaseResult}
@@ -1849,6 +1847,8 @@ function SubscriptionFlowContainer() {
         verificationMethod={verificationMethod}
         setProcessingProductId={setProcessingProductId}
         setPurchaseResult={setPurchaseResult}
+        onPurchaseFailed={showPurchaseError}
+        onReconnect={handleReconnect}
         onSubscribe={handleSubscription}
         onRetryLoadSubscriptions={handleRetryLoadSubscriptions}
         onRefreshStatus={handleRefreshStatus}

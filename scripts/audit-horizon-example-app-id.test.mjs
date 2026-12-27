@@ -68,10 +68,12 @@ test("a Crosstive config needs a literal id under android.metaData", () => {
   const name = "com.meta.horizon.platform.HORIZON_APP_ID";
   assert.equal(inspect({ [name]: "31705015229097839" }), null);
   assert.equal(inspect({}), `does not declare ${name}`);
-  assert.equal(
-    inspect({ [name]: "HORIZON_APP_ID" }),
-    `declares ${name} without a literal app id`,
-  );
+  for (const value of ["HORIZON_APP_ID", 317050, ["31705015229097839"]]) {
+    assert.equal(
+      inspect({ [name]: value }),
+      `declares ${name} without a literal app id`,
+    );
+  }
 });
 
 test("a manifest with no Horizon meta-data is rejected", () => {
@@ -422,8 +424,6 @@ test("tools:node=removeAll deletes the declaration too", () => {
   );
 });
 
-
-
 test("the reader answers for every shape review has raised", () => {
   const t = (src) => inspectHorizonAppIdSource(src, "expo-plugin-config");
   const tail = `\nexport default {plugins:[["../app.plugin.js",options]]};`;
@@ -467,7 +467,11 @@ test("the reader answers for every shape review has raised", () => {
     `const options=options;`,
   ];
   for (const source of reported) {
-    assert.notEqual(t(source.includes("plugins") ? source : source + tail), null, source);
+    assert.notEqual(
+      t(source.includes("plugins") ? source : source + tail),
+      null,
+      source,
+    );
   }
 
   // And these are ordinary configs a maintainer would write, which earlier
@@ -862,7 +866,6 @@ test("the reader answers for every shape review has raised", () => {
   );
 });
 
-
 test("a shorthand binding must be direct and in scope", () => {
   // `{android: {experimental: {horizon}}}` is not the path the plugin reads.
   assert.equal(
@@ -926,8 +929,6 @@ test("a shorthand binding must be direct and in scope", () => {
   );
 });
 
-
-
 test("a horizon nested inside horizon is not a direct member", () => {
   // The key walker resumed past the matched `{`, so brace depth never counted
   // the value it had just matched: everything inside `horizon: {…}` read as a
@@ -943,7 +944,6 @@ test("a horizon nested inside horizon is not a direct member", () => {
   );
 });
 
-
 test("an object-shaped type annotation is read, not refused", () => {
   assert.equal(
     inspectHorizonAppIdSource(
@@ -958,7 +958,6 @@ test("an object-shaped type annotation is read, not refused", () => {
     null,
   );
 });
-
 
 test("an uninitialised declaration does not adopt the next object", () => {
   // `let options;` followed by `const metadata = {` used to match as one
@@ -976,7 +975,6 @@ test("an uninitialised declaration does not adopt the next object", () => {
     "passes no options object to the OpenIAP config plugin",
   );
 });
-
 
 test("a source the audit cannot read is reported", () => {
   assert.match(

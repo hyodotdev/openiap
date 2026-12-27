@@ -62,7 +62,9 @@ describe('first purchase notice', () => {
   it('waits for a completed purchase', async () => {
     const {show, claim, log} = setup();
     show({...purchase, purchaseState: 'pending'} as PurchaseInput);
+    await flush();
     expect(claim).not.toHaveBeenCalled();
+    expect(log).not.toHaveBeenCalled();
     show(purchase);
     await flush();
     expect(log).toHaveBeenCalledTimes(1);

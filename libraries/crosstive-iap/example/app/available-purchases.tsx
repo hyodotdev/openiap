@@ -20,7 +20,7 @@ const subscriptionIds = [
 ];
 
 export default function AvailablePurchases() {
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [isCheckingStatus, setIsCheckingStatus] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [restoreStatus, setRestoreStatus] = useState<string | null>(null);
@@ -133,12 +133,14 @@ export default function AvailablePurchases() {
 
       // Then load available purchases
       console.log('[AVAILABLE-PURCHASES] Loading available purchases...');
-      getAvailablePurchases().catch((error) => {
-        console.log(
-          '[AVAILABLE-PURCHASES] Failed to load available purchases:',
-          error,
-        );
-      });
+      getAvailablePurchases()
+        .catch((error) => {
+          console.log(
+            '[AVAILABLE-PURCHASES] Failed to load available purchases:',
+            error,
+          );
+        })
+        .finally(() => setLoading(false));
     }
   }, [connected, fetchProducts, getAvailablePurchases]);
 
@@ -289,7 +291,9 @@ export default function AvailablePurchases() {
         </Text>
 
         {availablePurchases.length === 0 && activeSubscriptions.length === 0 ? (
-          <Text style={styles.emptyText}>No purchase history found</Text>
+          <Text style={styles.emptyText}>
+            {loading ? 'Loading purchases...' : 'No purchase history found'}
+          </Text>
         ) : availablePurchases.length === 0 ? (
           <Text style={styles.emptyText}>
             No historical purchases found (active subscriptions shown above)

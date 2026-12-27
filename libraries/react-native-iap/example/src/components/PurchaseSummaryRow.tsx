@@ -12,7 +12,7 @@ const storeStyle = (store?: string | null) => {
   switch (normalized) {
     case 'apple':
       return styles.badgeIOS;
-    case 'google-play':
+    case 'google':
     case 'amazon':
     case 'horizon':
       return styles.badgeAndroid;

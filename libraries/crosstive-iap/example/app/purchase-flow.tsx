@@ -37,6 +37,8 @@ const NON_CONSUMABLE_PRODUCT_ID_SET = new Set(NON_CONSUMABLE_PRODUCT_IDS);
 
 type PurchaseFlowProps = {
   connected: boolean;
+  connectionError: string | null;
+  isLoadingProducts: boolean;
   products: Product[];
   purchaseResult: string;
   isProcessing: boolean;
@@ -45,6 +47,7 @@ type PurchaseFlowProps = {
   isFetchingStorefront: boolean;
   verificationMethod: VerificationMethod;
   onPurchase: (productId: string) => void;
+  onReconnect: () => void;
   onRefreshStorefront: () => void;
   onChangeVerificationMethod: () => void;
 };
@@ -56,6 +59,8 @@ type PurchaseFlowProps = {
 
 function PurchaseFlow({
   connected,
+  connectionError,
+  isLoadingProducts,
   products,
   purchaseResult,
   isProcessing,
@@ -64,6 +69,7 @@ function PurchaseFlow({
   isFetchingStorefront,
   verificationMethod,
   onPurchase,
+  onReconnect,
   onRefreshStorefront,
   onChangeVerificationMethod,
 }: PurchaseFlowProps) {
@@ -90,7 +96,7 @@ function PurchaseFlow({
   };
 
   if (!connected) {
-    return <Loading message="Connecting to Store..." />;
+    return <Loading error={connectionError} onRetry={onReconnect} />;
   }
 
   return (
@@ -164,9 +170,9 @@ function PurchaseFlow({
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Available Products</Text>
           <Text style={styles.sectionSubtitle}>
-            {products.length > 0
-              ? `${products.length} product(s) available`
-              : 'Loading products...'}
+            {isLoadingProducts
+              ? 'Loading products...'
+              : `${products.length} product(s) available`}
           </Text>
 
           {products.map((product, index) => (
@@ -220,7 +226,7 @@ function PurchaseFlow({
             </View>
           ))}
 
-          {products.length === 0 && connected && (
+          {products.length === 0 && !isLoadingProducts && (
             <View style={styles.emptyState}>
               <Text style={styles.emptyStateText}>
                 No products available. Please check your app store
@@ -477,6 +483,8 @@ function PurchaseFlow({
  *    (src/utils/purchaseFlow.ts).
  */
 function PurchaseFlowContainer() {
+  const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [isLoadingProducts, setIsLoadingProducts] = useState(true);
   const [purchaseResult, setPurchaseResult] = useState('');
   // From requestPurchase until that product's outcome or a purchase error.
   const [processingProductId, setProcessingProductId] = useState<string | null>(
@@ -506,7 +514,7 @@ function PurchaseFlowContainer() {
     );
   }, []);
 
-  const {connected, products, fetchProducts} = useIAP({
+  const {connected, products, fetchProducts, reconnect} = useIAP({
     purchaseFlow,
     onPurchaseFlowOutcome: ({purchase, status}) => {
       if (!PRODUCT_IDS.includes(purchase.productId)) return;
@@ -518,7 +526,13 @@ function PurchaseFlowContainer() {
       alertPurchaseOutcome(status);
     },
     onPurchaseError: showPurchaseError,
+    onError: (error) => setConnectionError(getErrorMessage(error)),
   });
+
+  const handleReconnect = () => {
+    setConnectionError(null);
+    void reconnect();
+  };
 
   const fetchStorefront = useCallback(async () => {
     setFetchingStorefront(true);
@@ -538,9 +552,11 @@ function PurchaseFlowContainer() {
       setStorefront(null);
       return;
     }
-    fetchProducts({skus: PRODUCT_IDS, type: 'in-app'}).catch((error) => {
-      setPurchaseResult(`Product loading failed: ${getErrorMessage(error)}`);
-    });
+    fetchProducts({skus: PRODUCT_IDS, type: 'in-app'})
+      .catch((error) => {
+        setPurchaseResult(`Product loading failed: ${getErrorMessage(error)}`);
+      })
+      .finally(() => setIsLoadingProducts(false));
     void fetchStorefront();
   }, [connected, fetchProducts, fetchStorefront]);
 
@@ -565,6 +581,8 @@ function PurchaseFlowContainer() {
     <>
       <PurchaseFlow
         connected={connected}
+        connectionError={connectionError}
+        isLoadingProducts={isLoadingProducts}
         products={products}
         purchaseResult={purchaseResult}
         isProcessing={processingProductId !== null}
@@ -573,6 +591,7 @@ function PurchaseFlowContainer() {
         isFetchingStorefront={fetchingStorefront}
         verificationMethod={verificationMethod}
         onPurchase={handlePurchase}
+        onReconnect={handleReconnect}
         onRefreshStorefront={() => void fetchStorefront()}
         onChangeVerificationMethod={showVerificationMethodSelector}
       />

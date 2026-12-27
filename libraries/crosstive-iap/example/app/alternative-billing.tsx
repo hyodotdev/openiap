@@ -87,8 +87,22 @@ function AlternativeBillingScreen() {
   const [lastPurchase, setLastPurchase] = useState<Purchase | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isReconnecting, setIsReconnecting] = useState(false);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
 
-  const {connected, products, fetchProducts} = useIAP({
+  // Every failed purchase reaches both the listener and requestPurchase's
+  // rejection, so this is safe to run twice; only the listener alerts.
+  const showPurchaseError = useCallback((error: PurchaseError) => {
+    console.log('Purchase failed:', error);
+    setIsProcessing(false);
+    setPurchaseResult(
+      error.code === 'user-cancelled'
+        ? 'ℹ️ User cancelled'
+        : `❌ Purchase failed: ${error.message}`,
+    );
+  }, []);
+
+  const {connected, products, fetchProducts, reconnect} = useIAP({
+    onError: (error) => setConnectionError(error.message),
     enableBillingProgramAndroid:
       Platform.OS === 'android' ? billingProgram : undefined,
     purchaseFlow,
@@ -100,10 +114,7 @@ function AlternativeBillingScreen() {
       alertPurchaseOutcome(status);
     },
     onPurchaseError: (error: PurchaseError) => {
-      console.log('Purchase failed:', error);
-      setIsProcessing(false);
-      setPurchaseResult(`❌ Purchase failed: ${error.message}`);
-
+      showPurchaseError(error);
       if (error.code !== 'user-cancelled') {
         Alert.alert('Error', error.message);
       }
@@ -115,6 +126,11 @@ function AlternativeBillingScreen() {
       );
     },
   });
+
+  const handleReconnect = () => {
+    setConnectionError(null);
+    void reconnect();
+  };
 
   // Load products when connected
   useEffect(() => {
@@ -340,19 +356,11 @@ function AlternativeBillingScreen() {
           },
           type: 'in-app',
         });
-      } catch (error: any) {
-        console.log('[Android] Billing choice error:', error);
-        setIsProcessing(false);
-
-        if (error.code !== 'user-cancelled') {
-          setPurchaseResult(`❌ Error: ${error.message}`);
-          Alert.alert('Error', error.message);
-        } else {
-          setPurchaseResult('ℹ️ User cancelled');
-        }
+      } catch (error) {
+        showPurchaseError(error as PurchaseError);
       }
     },
-    [androidBillingMode, externalUrl],
+    [androidBillingMode, externalUrl, showPurchaseError],
   );
 
   // Handle purchase based on platform and mode
@@ -381,7 +389,7 @@ function AlternativeBillingScreen() {
   );
 
   if (!connected) {
-    return <Loading message="Connecting to Store..." />;
+    return <Loading error={connectionError} onRetry={handleReconnect} />;
   }
 
   return (

@@ -1,6 +1,6 @@
 import type {Json, Subscription} from 'crosstive';
 import {Platform} from 'react-native';
-import {Iap} from '../src';
+import {Iap} from './native';
 import type {
   DeveloperProvidedBillingDetailsAndroid,
   Product,

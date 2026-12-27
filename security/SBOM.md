@@ -98,7 +98,8 @@ published releases rather than chosen:
 
 The CLI has only a metadata bootstrap package so far, and `crosstive-iap` has
 no release yet, so both stay in `UNRELEASED_COMPONENTS` until their first
-functional release.
+functional release. Right after that release, remove the component from
+`UNRELEASED_COMPONENTS` and add its tag to `SBOM_COVERAGE_FLOOR` and this table.
 
 Every released component is anchored here. "Covered from its first release"
 cannot be proved from a release list that might be missing that release, so a

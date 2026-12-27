@@ -293,11 +293,15 @@ final class IapModule: IapSpec {
     /// only while JavaScript does.
     func promotedProductIOS() -> AsyncStream<Json> {
         AsyncStream { [store] continuation in
-            let subscription = store.promotedProductListenerIOS { _ in
+            let subscription = store.promotedProductListenerIOS { sku in
                 Task {
-                    // The tap carries an id; without its product there is nothing to show.
-                    guard let product = try? await store.getPromotedProductIOS() else { return }
-                    continuation.yield(json(OpenIapSerialization.encode(product)))
+                    // The tap's own id: getPromotedProductIOS returns only the newest tap.
+                    // Without its product there is nothing to show.
+                    let request = ProductRequest(skus: [sku], type: .all)
+                    guard let result = try? await store.fetchProducts(request),
+                        let product = OpenIapSerialization.products(result).first
+                    else { return }
+                    continuation.yield(json(product))
                 }
             }
             continuation.onTermination = { _ in store.removeListener(subscription) }

@@ -3383,6 +3383,29 @@ test("RN, Expo and Flutter record OpenIAP as the Swift package they add", async 
   }
 });
 
+test("crosstive-iap records the host-provided Crosstive runtime and React Native", async () => {
+  const declared = COMPONENTS.crosstive.source.sources.filter(
+    (entry) => entry.kind === "declared",
+  );
+  const dependencies = (
+    await Promise.all(
+      declared.map((entry) => extractDirectDependencies(repoRoot, entry)),
+    )
+  ).flat();
+  assert.deepEqual(
+    dependencies.map(({ name, properties }) => [
+      name,
+      properties.some(
+        (property) => property.name === "openiap:dependency:host-provided",
+      ),
+    ]),
+    [
+      ["CrosstiveRuntime", true],
+      ["com.facebook.react:react-android", true],
+    ],
+  );
+});
+
 test("podspec inventories accept the openiap pod before spm_dependency and reject it after", async (t) => {
   const scratch = mkdtempSync(resolve(tmpdir(), "openiap-podspec-sbom-"));
   t.after(() => rmSync(scratch, { recursive: true, force: true }));

@@ -8,7 +8,7 @@ The functions, types, error codes, and `useIAP` hook match [react-native-iap](ht
 
 ## Requirements
 
-- Crosstive 0.2, React Native 0.88 or later
+- Crosstive 0.2.1 or a later 0.2 release, React Native 0.88 or later
 - iOS 15.1 or later, Android API 24 or later
 
 ## Installation
@@ -19,7 +19,7 @@ npm install crosstive-iap
 
 Then rebuild the app with `crosstive run ios` or `crosstive run android`. Crosstive links the module and adds the store libraries.
 
-Android builds use Google Play unless you name another store:
+An Android debug build links the store of the connected device: Meta Horizon for a Quest, Amazon for a Fire device, and Google Play for anything else. A release build links Google Play unless you name another store:
 
 ```bash
 cd android && ./gradlew assembleRelease -PopeniapStore=horizon
@@ -29,6 +29,9 @@ cd android && ./gradlew assembleRelease -PopeniapStore=horizon
 
 ```tsx
 import {useIAP} from 'crosstive-iap';
+
+// Products the user can buy again. Android consumes these, so list no others.
+const CONSUMABLE_IDS = ['coins_100'];
 
 export function Store() {
   const {
@@ -40,7 +43,10 @@ export function Store() {
   } = useIAP({
     onPurchaseSuccess: async (purchase) => {
       // Verify the purchase on your server and grant it before finishing.
-      await finishTransaction({purchase, isConsumable: true});
+      await finishTransaction({
+        purchase,
+        isConsumable: CONSUMABLE_IDS.includes(purchase.productId),
+      });
     },
     onPurchaseError: (error) => console.warn(error.code, error.message),
   });
@@ -52,7 +58,7 @@ export function Store() {
 ## Limits
 
 - Vega OS and the Onside marketplace are not supported.
-- `requestPurchase` rejects when a purchase fails or the user cancels, as in expo-iap; react-native-iap resolves with an empty list. The listeners get the same error, so show it in one place only.
+- `requestPurchase` rejects when a purchase fails or the user cancels, as in expo-iap; react-native-iap resolves with an empty list. A store failure or cancellation reaches the error listener too, so show it in one place only; an invalid request only rejects.
 
 ## AI assistants
 

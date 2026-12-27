@@ -38,6 +38,7 @@ function AllProducts() {
   >(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   const handleLoadError = useCallback((error: unknown) => {
     const message = getErrorMessage(error);
@@ -45,9 +46,9 @@ function AllProducts() {
     setLoadError(message);
   }, []);
 
-  const {connected, products, subscriptions, fetchProducts} = useIAP({
-    onError: handleLoadError,
-  });
+  const {connected, products, subscriptions, fetchProducts, reconnect} = useIAP(
+    {onError: handleLoadError},
+  );
 
   useEffect(() => {
     console.log('[AllProducts] useEffect - connected:', connected);
@@ -67,7 +68,8 @@ function AllProducts() {
         .then(() => {
           console.log('[AllProducts] fetchProducts completed');
         })
-        .catch(handleLoadError);
+        .catch(handleLoadError)
+        .finally(() => setIsLoading(false));
     }
   }, [connected, fetchProducts, handleLoadError]);
 
@@ -170,7 +172,11 @@ function AllProducts() {
 
   // Show loading screen while disconnected
   if (!connected) {
-    return <Loading message="Connecting to Store..." />;
+    const retry = () => {
+      setLoadError(null);
+      void reconnect();
+    };
+    return <Loading error={loadError} onRetry={retry} />;
   }
 
   const renderItem = ({item}: {item: Product | ProductSubscription}) => (
@@ -244,7 +250,9 @@ function AllProducts() {
 
   const ListEmptyComponent = () => (
     <View style={styles.emptyState}>
-      <Text style={styles.emptyStateText}>No products available</Text>
+      <Text style={styles.emptyStateText}>
+        {isLoading ? 'Loading products...' : 'No products available'}
+      </Text>
     </View>
   );
 

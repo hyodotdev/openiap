@@ -182,8 +182,9 @@ export function Store() {
           <li>
             <code>requestPurchase</code> rejects when a purchase fails or the
             user cancels, as in expo-iap; react-native-iap resolves with an
-            empty list. The listeners get the same error, so show it in one
-            place only.
+            empty list. A store failure or cancellation reaches the error
+            listener too, so show it in one place only; an invalid request only
+            rejects.
           </li>
           <li>
             <code>deepLinkToSubscriptionsIOS</code> is not exported. Call{' '}

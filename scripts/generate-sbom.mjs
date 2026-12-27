@@ -80,6 +80,8 @@ const ALL_OPENIAP_NATIVE_VARIANTS = {
 };
 
 const PODSPEC_DEPENDENCY_PATTERN = /^\s*s\.dependency\s+['"]([^'"]+)['"]/gmu;
+const PODSPEC_IOS_DEPENDENCY_PATTERN =
+  /^\s*s\.ios\.dependency\s+['"]([^'"]+)['"]/gmu;
 // Flutter's podspec declared its pods through 11.6.0; it now only raises.
 const FLUTTER_PODSPEC =
   "libraries/flutter_inapp_purchase/ios/flutter_inapp_purchase.podspec";
@@ -300,8 +302,60 @@ const COMPONENTS = {
         },
         {
           kind: "declared",
-          dependencies: [],
+          manifest: "libraries/crosstive-iap/modules/iap/CrosstiveIap.podspec",
           inventories: [
+            {
+              file: "libraries/crosstive-iap/modules/iap/CrosstiveIap.podspec",
+              pattern: PODSPEC_IOS_DEPENDENCY_PATTERN,
+              expected: ["CrosstiveRuntime"],
+            },
+            {
+              file: "libraries/crosstive-iap/modules/iap/CrosstiveIap.podspec",
+              pattern: PODSPEC_SWIFT_PACKAGE_PATTERN,
+              expected: ["OpenIAP"],
+            },
+          ],
+          dependencies: [
+            {
+              ecosystem: "cocoapods",
+              name: "CrosstiveRuntime",
+              version: "any",
+              marker: "s.ios.dependency 'CrosstiveRuntime'",
+              platform: "apple",
+              hostProvided: true,
+              spdxLicense: "MIT",
+              supplier: "hyodotdev",
+            },
+          ],
+        },
+        {
+          kind: "declared",
+          manifest:
+            "libraries/crosstive-iap/modules/iap/generated/build.gradle",
+          dependencies: [
+            {
+              ecosystem: "maven",
+              group: "com.facebook.react",
+              artifact: "react-android",
+              version: "any",
+              marker: "com.facebook.react:react-android",
+              platform: "android",
+              hostProvided: true,
+              spdxLicense: "MIT",
+              supplier: "Meta Platforms, Inc.",
+            },
+          ],
+          inventories: [
+            {
+              file: "libraries/crosstive-iap/modules/iap/generated/build.gradle",
+              pattern: GRADLE_COORDINATE_PATTERN,
+              expected: ["com.facebook.react:react-android"],
+            },
+            {
+              file: "libraries/crosstive-iap/modules/iap/generated/build.gradle",
+              pattern: GRADLE_PROJECT_PATTERN,
+              expected: [":crosstive"],
+            },
             storeResolverInventory(
               "libraries/crosstive-iap/modules/iap/android/dependencies.gradle",
               "api",

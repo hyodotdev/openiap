@@ -9,6 +9,8 @@ import {
   type PurchaseErrorProps,
 } from './utils/errorMapping';
 
+export {Iap};
+
 /** An OpenIAP input in the form the native module takes. */
 export const json = (value: object | null | undefined): Json =>
   (value ?? null) as Json;
