@@ -40,9 +40,9 @@ signals on one wrapper only, either that autoload or your own
 `GodotIapWrapper` node: every wrapper re-emits each store event, so listening
 on two would finish a purchase twice.
 
-Android exports require **AGP 8.9.1+**, **Gradle 8.11.1+**, **Android SDK 36+**, and **JDK 17**.
-Releases after 4.7.2 need only AGP 8.6.0+, Gradle 8.7+ and Android SDK 35+, which
-the stock templates of Godot 4.5 and later already meet.
+Android exports require **AGP 8.6.0+**, **Gradle 8.7+**, **Android SDK 35+**, and **JDK 17**.
+The stock templates of Godot 4.5 and later already meet this. Version 4.7.2 and
+earlier need AGP 8.9.1+, Gradle 8.11.1+ and Android SDK 36+.
 Install the Android build template and enable **Use Gradle Build**.
 Update any older Gradle wrapper before exporting; Godot 4.3's
 stock template needs this step. With a compatible wrapper, the addon raises

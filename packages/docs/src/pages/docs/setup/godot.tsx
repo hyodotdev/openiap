@@ -52,11 +52,11 @@ function GodotSetup() {
             Android devices: <strong>API level 24+</strong>
           </li>
           <li>
-            Android exports: <strong>AGP 8.9.1+</strong>,{' '}
-            <strong>Gradle 8.11.1+</strong>, <strong>Android SDK 36+</strong>,
-            and <strong>JDK 17</strong>. Releases after 4.7.2 need only AGP
-            8.6.0+, Gradle 8.7+ and Android SDK 35+, which the stock templates
-            of Godot 4.5 and later already meet.
+            Android exports: <strong>AGP 8.6.0+</strong>,{' '}
+            <strong>Gradle 8.7+</strong>, <strong>Android SDK 35+</strong>, and{' '}
+            <strong>JDK 17</strong>. The stock templates of Godot 4.5 and later
+            already meet this. godot-iap 4.7.2 and earlier need AGP 8.9.1+,
+            Gradle 8.11.1+ and Android SDK 36+.
           </li>
         </ul>
         <Callout kind="warning" title="iOS 17 is required">
