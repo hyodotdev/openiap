@@ -5,8 +5,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/hyodotdev/openiap.git",
       "state" : {
-        "revision" : "b9c762044c19446ef328455cc1e14421b746fba2",
-        "version" : "4.5.1"
+        "revision" : "30f8f87baa7182500a8ce3b5ed3cbbe7119216e7",
+        "version" : "4.5.2"
       }
     }
   ],
