@@ -2,6 +2,7 @@ export * from './types';
 export * from './android';
 export * from './ios';
 export * from './operations';
+export {isVegaOS} from './store';
 export {
   developerProvidedBillingListenerAndroid,
   promotedProductListenerIOS,

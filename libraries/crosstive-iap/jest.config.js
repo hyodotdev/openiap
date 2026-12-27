@@ -15,6 +15,8 @@ module.exports = {
     '^react-native$':
       '<rootDir>/modules/iap/lib/__tests__/fixtures/react-native.ts',
     '(^|/)\\.\\./src$': '<rootDir>/modules/iap/lib/__tests__/fixtures/iap.ts',
+    '^@amazon-devices/keplerscript-appstore-iap-lib$':
+      '<rootDir>/modules/iap/lib/__tests__/fixtures/vega.ts',
   },
   collectCoverageFrom: [
     'modules/iap/lib/**/*.{ts,tsx}',

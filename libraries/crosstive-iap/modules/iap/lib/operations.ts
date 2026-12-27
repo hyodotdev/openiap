@@ -3,6 +3,7 @@ import {isProductAndroid} from './android';
 import {isProductIOS} from './ios';
 import {forgetSeenTransactions} from './listeners';
 import {callStore, json, storePlatform} from './native';
+import {currentPlatform} from './store';
 import {
   ErrorCode,
   resolveStoreId,
@@ -136,7 +137,8 @@ export const hasActiveSubscriptions: QueryField<'hasActiveSubscriptions'> = (
  * @see {@link https://openiap.dev/docs/apis/get-storefront}
  */
 export const getStorefront: QueryField<'getStorefront'> = async () => {
-  if (Platform.OS !== 'ios' && Platform.OS !== 'android') {
+  const platform = currentPlatform();
+  if (!platform) {
     throw createPurchaseError({
       code: ErrorCode.FeatureNotSupported,
       message: `Storefront lookup is not supported on ${Platform.OS}.`,
@@ -147,7 +149,7 @@ export const getStorefront: QueryField<'getStorefront'> = async () => {
     throw createPurchaseError({
       code: ErrorCode.ServiceError,
       message: 'Storefront lookup returned no country code.',
-      platform: Platform.OS,
+      platform,
     });
   }
   return storefront;
@@ -396,7 +398,7 @@ export const verifyPurchaseWithProvider: MutationField<
 export const verifyAppOwnership: QueryField<'verifyAppOwnership'> = async (
   options,
 ) => {
-  if (Platform.OS !== 'ios' && Platform.OS !== 'android') {
+  if (!currentPlatform()) {
     return {status: 'unknown', reason: 'unsupported', storeId: 'unknown'};
   }
   return callStore((iap) => iap.verifyAppOwnership(json(options ?? {})));

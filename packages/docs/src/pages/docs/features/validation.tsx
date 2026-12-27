@@ -389,7 +389,9 @@ func verify_on_server(purchase) -> bool:
             &lt;meta-data android:name="dev.iapkit.API_KEY"
             android:value="openiap-kit_pk_…" /&gt;
           </code>{' '}
-          in AndroidManifest.xml. Other SDKs, Crosstive included, need it in
+          in AndroidManifest.xml. Crosstive reads the same two names, set under{' '}
+          <code>ios.infoPlist</code> and <code>android.metaData</code> in{' '}
+          <code>crosstive.json</code>. Vega OS builds and other SDKs need it in
           each call.
         </p>
 

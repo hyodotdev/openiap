@@ -11,6 +11,7 @@ module.exports = tseslint.config(
       'modules/iap/lib/types.ts',
       'modules/iap/lib/kit-api.ts',
       'modules/iap/lib/purchase-flow-*.ts',
+      'modules/iap/lib/vega-adapter.ts',
     ],
   },
   ...tseslint.configs.recommended,

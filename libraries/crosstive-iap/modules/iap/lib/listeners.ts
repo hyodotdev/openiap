@@ -1,6 +1,6 @@
 import type {Subscription} from 'crosstive';
 import {Platform} from 'react-native';
-import {Iap} from './native';
+import {currentPlatform, Iap} from './store';
 import type {
   DeveloperProvidedBillingDetailsAndroid,
   Product,
@@ -94,7 +94,7 @@ const listenOn = (
   name: string,
   listen: () => Subscription,
 ): Subscription => {
-  if (Platform.OS === platform) return listen();
+  if (currentPlatform() === platform) return listen();
   const label = platform === 'ios' ? 'iOS' : 'Android';
   console.warn(`[crosstive-iap] ${name} is only available on ${label}`);
   return {remove: () => {}};

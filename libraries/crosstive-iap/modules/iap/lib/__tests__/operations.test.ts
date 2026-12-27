@@ -294,6 +294,12 @@ describe('platform operations', () => {
     ['getReceiptDataIOS', () => IAP.getReceiptDataIOS(), [], 'receipt'],
     ['getAppTransactionIOS', () => IAP.getAppTransactionIOS(), [], null],
     [
+      'deepLinkToSubscriptions',
+      () => IAP.deepLinkToSubscriptionsIOS(),
+      [{}],
+      null,
+    ],
+    [
       'beginRefundRequestIOS',
       () => IAP.beginRefundRequestIOS('premium'),
       ['premium'],
@@ -362,6 +368,23 @@ describe('platform operations', () => {
     expect(Iap[member]).toHaveBeenCalledWith(...sent);
   });
 
+  it('syncs with the App Store before it reads a refreshed receipt', async () => {
+    const calls: string[] = [];
+    Iap.syncIOS.mockImplementation(async () => {
+      calls.push('sync');
+      return true;
+    });
+    Iap.getReceiptDataIOS.mockImplementation(async () => {
+      calls.push('receipt');
+      return 'receipt';
+    });
+    await expect(IAP.requestReceiptRefreshIOS()).resolves.toBe('receipt');
+    expect(calls).toEqual(['sync', 'receipt']);
+
+    Iap.getReceiptDataIOS.mockResolvedValue(null);
+    await expect(IAP.requestReceiptRefreshIOS()).resolves.toBe('');
+  });
+
   it.each([
     ['getPendingTransactionsIOS', () => IAP.getPendingTransactionsIOS()],
     ['getAllTransactionsIOS', () => IAP.getAllTransactionsIOS()],
@@ -424,6 +447,18 @@ describe('platform operations', () => {
       () => IAP.showInAppMessagesAndroid(),
       [null],
       {responseCode: 'no-action-needed'},
+    ],
+    [
+      'deepLinkToSubscriptions',
+      () => IAP.deepLinkToSubscriptionsAndroid({skuAndroid: 'premium'}),
+      [{skuAndroid: 'premium'}],
+      null,
+    ],
+    [
+      'deepLinkToSubscriptions',
+      () => IAP.deepLinkToSubscriptionsAndroid(),
+      [{}],
+      null,
     ],
     [
       'deepLinkToSubscriptions',

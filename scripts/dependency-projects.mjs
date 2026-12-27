@@ -21,6 +21,10 @@ export const BUN_PROJECTS = [
     lockfile: "libraries/crosstive-iap/example/bun.lock",
   },
   {
+    directory: "libraries/crosstive-iap/example/vega",
+    lockfile: "libraries/crosstive-iap/example/vega/bun.lock",
+  },
+  {
     directory: "libraries/react-native-iap/example/vega",
     lockfile: "libraries/react-native-iap/example/vega/bun.lock",
   },

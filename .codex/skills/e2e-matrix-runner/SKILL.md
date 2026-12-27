@@ -22,15 +22,15 @@ Seven frameworks: `react-native-iap`, `expo-iap`, `crosstive-iap`, `flutter_inap
 `kmp-iap`, `maui-iap`, `godot-iap`, plus the native `packages/google`
 (Android) and `packages/apple` (iOS) rows.
 
-| Store        | Frameworks                         | Device            | Depth                                                                                                             |
-| ------------ | ---------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------- |
-| iOS          | all seven + `packages/apple`       | iPhone (physical) | device purchase flow each                                                                                         |
-| Google Play  | all seven + `packages/google`      | Play phone        | device purchase flow each                                                                                         |
-| Amazon       | all seven + `packages/google`      | Fire tablet       | device purchase flow each                                                                                         |
-| Meta Horizon | all seven + `packages/google`      | Quest 3           | build + install + launch + normal checkout navigation; apply the canonical Horizon payment gate before confirming |
-| VegaOS       | react-native-iap and expo-iap only | Vega device       | build + install + launch; purchase attempt when device input allows                                               |
+| Store        | Frameworks                    | Device            | Depth                                                                                                             |
+| ------------ | ----------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------- |
+| iOS          | all seven + `packages/apple`  | iPhone (physical) | device purchase flow each                                                                                         |
+| Google Play  | all seven + `packages/google` | Play phone        | device purchase flow each                                                                                         |
+| Amazon       | all seven + `packages/google` | Fire tablet       | device purchase flow each                                                                                         |
+| Meta Horizon | all seven + `packages/google` | Quest 3           | build + install + launch + normal checkout navigation; apply the canonical Horizon payment gate before confirming |
+| VegaOS       | RN, Expo, and Crosstive only  | Vega device       | build + install + launch; purchase attempt when device input allows                                               |
 
-That is 8 iOS + 24 Android/Horizon + 2 VegaOS cells. Do not silently drop a
+That is 8 iOS + 24 Android/Horizon + 3 VegaOS cells. Do not silently drop a
 cell.
 
 ## Standing approvals for E2E runs

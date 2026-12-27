@@ -317,6 +317,7 @@ test("dependency inventory covers every supported repository lock", () => {
 
 test("Vega builds install only their committed lock graphs", () => {
   for (const builder of [
+    "../libraries/crosstive-iap/example/scripts/build-vega-example.mjs",
     "../libraries/expo-iap/example/scripts/build-vega-example.mjs",
     "../libraries/react-native-iap/example/scripts/build-vega-example.mjs",
   ]) {

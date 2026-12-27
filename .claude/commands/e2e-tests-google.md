@@ -24,11 +24,11 @@ scope.
   `maui-iap`, `godot-iap`). With a Quest attached, navigate to checkout and
   follow the canonical **Horizon Test Accounts and Payments** gate before
   confirming; without one, report build-only coverage.
-- VegaOS rows: `react-native-iap` and `expo-iap` only.
+- VegaOS rows: `react-native-iap`, `expo-iap`, and `crosstive-iap` only.
 - Local (IAPKit) receipt vertical on Android
   (`## Local (IAPKit) Receipt Vertical`).
 
-That is the 24 Android/Horizon cells plus the 2 VegaOS cells of the full
+That is the 24 Android/Horizon cells plus the 3 VegaOS cells of the full
 matrix. Report every unavailable row as `BLOCKED` with its exact missing
 prerequisite.
 

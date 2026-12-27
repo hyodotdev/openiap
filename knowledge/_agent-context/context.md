@@ -1,7 +1,7 @@
 # OpenIAP Project Context
 
 > **Auto-generated shared context for AI assistants**
-> Last updated: 2026-12-27T18:31:28.300Z
+> Last updated: 2026-12-27T19:30:32.135Z
 >
 > Canonical file: `knowledge/_agent-context/context.md`
 
@@ -1478,12 +1478,13 @@ bridges.
   (`OpenIapSerialization` in Swift, `toJson` / `fromJson` in Kotlin) and holds
   no purchase rule. Logic both platforms need belongs in `packages/apple` and
   `packages/google`.
-- **The package keeps what only it has**: the Expo config plugin and Onside, the
-  Vega adapters, the Nitro spec, and Crosstive's generated files.
+- **The package keeps what only it has**: the Expo config plugin and Onside,
+  React Native's Vega adapter, the Nitro spec, and Crosstive's generated files.
 - **Sharing is a mirrored file, not another npm package.** `types.ts` and the
   purchase flow come from `specs/client`; React Native helpers are edited in
   `react-native-iap` and mirrored by
-  `specs/client/generated-sync-manifest.mjs`. Put the shared tests in a
+  `specs/client/generated-sync-manifest.mjs`. The Vega adapter is edited in
+  `expo-iap` and mirrored to `crosstive-iap`. Put the shared tests in a
   `*.shared.test.ts` and mirror them too, so each package runs them.
 
 ### Behavior that still differs
@@ -1491,14 +1492,13 @@ bridges.
 These are published behavior. Change one only as a reviewed public change, not
 while moving code into a shared file:
 
-| Behavior                                                     | `react-native-iap`                             | `expo-iap`                                  | `crosstive-iap`                                          |
-| ------------------------------------------------------------ | ---------------------------------------------- | ------------------------------------------- | -------------------------------------------------------- |
-| `requestPurchase` that failed, was cancelled, or was refused | Resolves with `[]`; an invalid request rejects | Rejects with the error                      | Rejects with the error                                   |
-| `getActiveSubscriptions` from `useIAP`                       | Returns the list                               | Returns nothing; read `activeSubscriptions` | Returns the list                                         |
-| `deepLinkToSubscriptionsIOS`                                 | Resolves with a boolean                        | Resolves with nothing                       | Not exported; `deepLinkToSubscriptions` does it          |
-| `deepLinkToSubscriptionsAndroid`                             | Not exported                                   | Resolves with nothing                       | Not exported; `deepLinkToSubscriptions` does it          |
-| `requestReceiptRefreshIOS`                                   | Returns the receipt                            | Returns the receipt                         | Not exported; `syncIOS` then `getReceiptDataIOS` does it |
-| IAPKit key when a call passes none                           | From Info.plist or the Android manifest        | From the config plugin                      | None; every call passes `apiKey`                         |
+| Behavior                                                     | `react-native-iap`                             | `expo-iap`                                  | `crosstive-iap`                         |
+| ------------------------------------------------------------ | ---------------------------------------------- | ------------------------------------------- | --------------------------------------- |
+| `requestPurchase` that failed, was cancelled, or was refused | Resolves with `[]`; an invalid request rejects | Rejects with the error                      | Rejects with the error                  |
+| `getActiveSubscriptions` from `useIAP`                       | Returns the list                               | Returns nothing; read `activeSubscriptions` | Returns the list                        |
+| `deepLinkToSubscriptionsIOS`                                 | Resolves with a boolean                        | Resolves with nothing                       | Resolves with nothing                   |
+| `deepLinkToSubscriptionsAndroid`                             | Not exported                                   | Resolves with nothing                       | Resolves with nothing                   |
+| IAPKit key when a call passes none                           | From Info.plist or the Android manifest        | From the config plugin                      | From Info.plist or the Android manifest |
 
 ### Order of work
 

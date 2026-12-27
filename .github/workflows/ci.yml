@@ -179,6 +179,7 @@ jobs:
             libraries/expo-iap/example/vega \
             libraries/crosstive-iap \
             libraries/crosstive-iap/example \
+            libraries/crosstive-iap/example/vega \
             libraries/react-native-iap/example/vega \
             scripts/agent; do
             (cd "$directory" && bun install --frozen-lockfile --ignore-scripts)
@@ -227,6 +228,7 @@ jobs:
             --lockfile=libraries/expo-iap/example/vega/bun.lock \
             --lockfile=libraries/crosstive-iap/bun.lock \
             --lockfile=libraries/crosstive-iap/example/bun.lock \
+            --lockfile=libraries/crosstive-iap/example/vega/bun.lock \
             --lockfile=libraries/react-native-iap/example/vega/bun.lock \
             --lockfile=libraries/react-native-iap/example/Gemfile.lock \
             --lockfile=packages/apple/Gemfile.lock \
@@ -331,6 +333,7 @@ jobs:
               - 'libraries/godot-iap/prebuilt-binaries.sha256'
               - 'libraries/godot-iap/addons/godot-iap/bin/**'
               - 'libraries/godot-iap/addons/godot-iap/android/**'
+              - 'libraries/crosstive-iap/example/scripts/build-vega-example.mjs'
               - 'libraries/expo-iap/example/scripts/build-vega-example.mjs'
               - 'libraries/react-native-iap/example/scripts/build-vega-example.mjs'
               - 'packages/kit/Dockerfile'

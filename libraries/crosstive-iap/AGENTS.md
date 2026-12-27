@@ -23,7 +23,7 @@ The package is a folder of its own because SwiftPM scans every file under a pack
 Never edit these by hand:
 
 - `src/`, `types/`, `generated/`, `spec.ir.json`, `Package.swift`, `CrosstiveIap.podspec`, and `react-native.config.js` come from the spec and `crosstive-module.json`. Run `bun run generate` (it needs Rust).
-- `lib/types.ts`, `lib/kit-api.ts`, `lib/purchase-flow-*.ts`, the mirrored `lib/utils/*.ts`, and the `*.shared.test.ts` files come from `specs/client/generated-sync-manifest.mjs`. Edit the source it names, then run `cd specs/client && bun run generate`.
+- `lib/types.ts`, `lib/vega-adapter.ts`, `lib/kit-api.ts`, `lib/purchase-flow-*.ts`, the mirrored `lib/utils/*.ts`, and the `*.shared.test.ts` files come from `specs/client/generated-sync-manifest.mjs`. Edit the source it names, then run `cd specs/client && bun run generate`.
 - `example/ios`, `example/android`, and `example/web` are written by `crosstive build` and are not committed. Change `example/crosstive.json`.
 
 `scripts/sync-versions.sh` moves the openiap-apple version in `crosstive-module.json`, `Package.swift`, and the podspec at each release.
@@ -31,7 +31,7 @@ Never edit these by hand:
 ## Rules
 
 - Purchase rules go in shared TypeScript or in `packages/apple` and `packages/google`. The bridges only convert OpenIAP's JSON forms.
-- Reach the native module only through `lib/native.ts`. The tests replace it there with a fake store.
+- Reach the store only through `lib/store.ts`, or `lib/store.kepler.ts` on Vega OS. The tests replace `lib/native.ts` with a fake store.
 - A `Json` argument drops `undefined`, so pass it through `json()`.
 - iOS always reports duplicate transactions; `lib/listeners.ts` drops them.
 
@@ -50,7 +50,10 @@ bun run verify:consumer-install
 ```bash
 cd example && bun install
 bun run ios        # or: bun run android
+bun run build:vega:release
 ```
+
+Crosstive has no Vega OS build, so `App.kepler.tsx` and `example/vega/` build the same screens with Amazon's React Native. `example/vega-shims/` stands in for the Crosstive packages the screens import.
 
 The example uses the published openiap-apple and openiap-google releases that `openiap-versions.json` names, so it cannot test unreleased native changes.
 

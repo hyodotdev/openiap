@@ -4,6 +4,7 @@ import type {
   BillingProgramAndroid,
   BillingProgramInformationDialogParamsAndroid,
   BillingProgramReportingDetailsAndroid,
+  DeepLinkOptions,
   DeveloperBillingTypeAndroid,
   GetBillingChoiceInfoParamsAndroid,
   MutationCreateBillingProgramReportingDetailsAndroidArgs,
@@ -58,6 +59,22 @@ export const consumePurchaseAndroid: MutationField<
   );
   return true;
 };
+
+/**
+ * Open Google Play's page for managing a subscription.
+ * `deepLinkToSubscriptions` does the same on both platforms.
+ *
+ * @param options `skuAndroid` and `packageNameAndroid` name the subscription.
+ *
+ * @platform Android
+ * @see {@link https://openiap.dev/docs/apis/deep-link-to-subscriptions}
+ */
+export const deepLinkToSubscriptionsAndroid = (
+  options?: DeepLinkOptions | null,
+): Promise<void> =>
+  callAndroid('deepLinkToSubscriptionsAndroid', (iap) =>
+    iap.deepLinkToSubscriptions(json(options ?? {})),
+  );
 
 /**
  * Whether a billing program is available to this user.

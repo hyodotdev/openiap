@@ -106,12 +106,13 @@ export default function Home() {
     </View>
   );
 
-  const renderItem = (item: MenuItem) => {
+  const renderItem = (item: MenuItem, index: number) => {
     return (
       <TouchableOpacity
         key={item.id}
         accessibilityRole="button"
         activeOpacity={0.65}
+        hasTVPreferredFocus={index === 0}
         onPress={() => router.push(item.href)}
         style={styles.menuItem}
       >

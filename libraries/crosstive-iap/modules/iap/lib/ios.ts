@@ -1,4 +1,4 @@
-import {callStoreOn} from './native';
+import {callStoreOn, json} from './native';
 import type {IapModule} from '../src';
 import type {MutationField, PurchaseIOS, QueryField} from './types';
 import {decodeApplePurchases} from './utils/availablePurchases';
@@ -193,6 +193,20 @@ export const getReceiptDataIOS: QueryField<'getReceiptDataIOS'> = () =>
   callIOS('getReceiptDataIOS', (iap) => iap.getReceiptDataIOS());
 
 /**
+ * Sync with the App Store, then read the receipt. Use it after a first
+ * purchase, when `getReceiptDataIOS` can be empty. It can ask the user to sign
+ * in.
+ *
+ * @platform iOS
+ * @see {@link https://openiap.dev/docs/apis/ios/get-receipt-data-ios}
+ */
+export const requestReceiptRefreshIOS = (): Promise<string> =>
+  callIOS('requestReceiptRefreshIOS', async (iap) => {
+    await iap.syncIOS();
+    return (await iap.getReceiptDataIOS()) ?? '';
+  });
+
+/**
  * The transaction that got the user the app, or null below iOS 16.
  *
  * @platform iOS
@@ -228,6 +242,18 @@ export const showManageSubscriptionsIOS: MutationField<
     callIOS('showManageSubscriptionsIOS', (iap) =>
       iap.showManageSubscriptionsIOS(),
     ),
+  );
+
+/**
+ * Open the App Store's subscription management sheet.
+ * `deepLinkToSubscriptions` does the same on both platforms.
+ *
+ * @platform iOS
+ * @see {@link https://openiap.dev/docs/apis/deep-link-to-subscriptions}
+ */
+export const deepLinkToSubscriptionsIOS = (): Promise<void> =>
+  callIOS('deepLinkToSubscriptionsIOS', (iap) =>
+    iap.deepLinkToSubscriptions(json({})),
   );
 
 /**

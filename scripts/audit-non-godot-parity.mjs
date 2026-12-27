@@ -2047,7 +2047,7 @@ function expectNoApi24ConcurrentKeySets() {
   }
 }
 
-// Expo and Crosstive share the file-based screens; only Expo builds a Vega app.
+// Expo and Crosstive share the file-based screens.
 function checkFileRouterExample(base, importSource) {
   for (const route of routes) {
     expectFile(rel(base, "app", `${route}.tsx`));
@@ -7313,6 +7313,7 @@ function checkFrameworkDependencyHygiene() {
     );
     for (const vegaDependencyFile of [
       "libraries/expo-iap/plugin/src/withVega.ts",
+      "libraries/crosstive-iap/example/vega/package.json",
       "libraries/expo-iap/example/vega/package.json",
       "libraries/react-native-iap/example/vega/package.json",
     ]) {
@@ -7335,6 +7336,7 @@ function checkFrameworkDependencyHygiene() {
     for (const vegaManifestFile of [
       "libraries/expo-iap/plugin/src/withVega.ts",
       "libraries/expo-iap/example/scripts/vega-build-config.mjs",
+      "libraries/crosstive-iap/example/manifest.toml",
       "libraries/react-native-iap/example/manifest.toml",
     ]) {
       expectIncludes(
@@ -7352,6 +7354,7 @@ function checkFrameworkDependencyHygiene() {
     );
     for (const literalVegaManifest of [
       "libraries/expo-iap/example/scripts/vega-build-config.mjs",
+      "libraries/crosstive-iap/example/manifest.toml",
       "libraries/react-native-iap/example/manifest.toml",
     ]) {
       expectIncludes(
@@ -8879,16 +8882,17 @@ checkKitBuilderCopiesRuntimeWorkspaceSources();
 checkKitDockerfileCopiesWorkspaceManifests();
 checkGoogleStoreConformanceSuite();
 checkFrameworkOperationBindings();
-checkFileRouterExample("libraries/expo-iap/example", "src/utils/constants.ts");
-expectIncludes(
-  "libraries/expo-iap/example/App.kepler.tsx",
-  routes.map((route) => `'/${route}'`),
-  "libraries/expo-iap/example Vega navigation",
-);
-checkFileRouterExample(
+for (const example of [
   "libraries/crosstive-iap/example",
-  "src/utils/constants.ts",
-);
+  "libraries/expo-iap/example",
+]) {
+  checkFileRouterExample(example, "src/utils/constants.ts");
+  expectIncludes(
+    rel(example, "App.kepler.tsx"),
+    routes.map((route) => `'/${route}'`),
+    `${example} Vega navigation`,
+  );
+}
 checkReactNativeClassic();
 checkFlutter();
 checkKmp();

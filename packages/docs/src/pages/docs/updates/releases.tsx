@@ -1150,9 +1150,9 @@ function Releases() {
           <p>
             Apps built with Crosstive can now use OpenIAP through{' '}
             <code>crosstive-iap</code>. It has the types, error codes,{' '}
-            <code>useIAP</code> hook and nearly every function of
-            react-native-iap and expo-iap, for the App Store, Google Play, Meta
-            Horizon and Amazon Appstore.{' '}
+            <code>useIAP</code> hook and functions of react-native-iap and
+            expo-iap, for the App Store, Google Play, Meta Horizon, and Amazon
+            Appstore on Fire OS and Vega OS.{' '}
             <Link to="/docs/setup/crosstive">Crosstive Setup</Link> shows how to
             start and lists the differences.
           </p>

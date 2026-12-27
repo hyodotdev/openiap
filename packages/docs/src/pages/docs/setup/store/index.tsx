@@ -181,8 +181,9 @@ plugins {
               <td>Amazon Vega OS</td>
               <td>
                 Vega devices run apps on Amazon's Kepler JavaScript runtime
-                instead of Android; <code>react-native-iap</code> and{' '}
-                <code>expo-iap</code> switch to their Kepler adapter at runtime.
+                instead of Android; <code>react-native-iap</code>,{' '}
+                <code>expo-iap</code> and <code>crosstive-iap</code> switch to
+                their Kepler adapter.
               </td>
               <td>
                 <Link to="/docs/setup/store/amazon#vega-os">

@@ -7,6 +7,8 @@ modules/iap/lib/types.ts
 modules/iap/lib/kit-api.ts
 modules/iap/lib/purchase-flow-core.ts
 modules/iap/lib/purchase-flow-confirmers.ts
+modules/iap/lib/vega-adapter.ts
+modules/iap/lib/__tests__/vega-adapter.shared.test.ts
 CHANGELOG.md
 example/android
 example/ios

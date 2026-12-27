@@ -1,39 +1,43 @@
-import {execFileSync} from 'node:child_process';
-import fs from 'node:fs';
-import net from 'node:net';
-import path from 'node:path';
-import {fileURLToPath} from 'node:url';
+// Installs a Vega example on a Fire TV with App Tester's catalog and starts it.
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import net from "node:net";
+import path from "node:path";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const exampleRoot = path.resolve(__dirname, '..');
+const [exampleRoot, packageName, packageId, buildArgument] =
+  process.argv.slice(2);
+if (!packageId) {
+  throw new Error(
+    "Usage: run-vega-firetv.mjs <example folder> <package name> <package id> [Release]",
+  );
+}
 // Pass `Release` for purchases: a 1 GB device kills the Debug package.
-const buildType = process.argv[2] === 'Release' ? 'release' : 'debug';
-const packageFile = path.join(
+const buildType = buildArgument === "Release" ? "release" : "debug";
+const packageFile = path.resolve(
   exampleRoot,
-  `build/armv7-${buildType}/rniapvegaexample_armv7.vpkg`,
+  `build/armv7-${buildType}/${packageName}_armv7.vpkg`,
 );
-const packageId = 'dev.hyo.openiap.rniap.example';
-const appId = 'dev.hyo.openiap.rniap.example.main';
-const appTesterPackageId = 'com.amazonappstore.iap.tester';
-const appTesterUi = 'pkg://com.amazonappstore.iap.tester.ui';
+const appId = `${packageId}.main`;
+const appTesterPackageId = "com.amazonappstore.iap.tester";
+const appTesterUi = "pkg://com.amazonappstore.iap.tester.ui";
 const tcpDevicePattern = /^.+:\d+$/;
-const shouldLaunchAppTesterUi = process.env.VEGA_LAUNCH_APP_TESTER_UI === '1';
+const shouldLaunchAppTesterUi = process.env.VEGA_LAUNCH_APP_TESTER_UI === "1";
 
 const run = (args, options = {}) => {
   try {
-    return execFileSync('vega', args, {
+    return execFileSync("vega", args, {
       cwd: exampleRoot,
       encoding: options.encoding,
-      stdio: options.encoding ? ['ignore', 'pipe', 'pipe'] : 'inherit',
+      stdio: options.encoding ? ["ignore", "pipe", "pipe"] : "inherit",
       timeout: options.timeout,
     });
   } catch (error) {
-    if (options.allowFailure) return '';
+    if (options.allowFailure) return "";
     throw error;
   }
 };
 
-const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const findFirstVegaDeviceId = (output) => {
   for (const line of output.split(/\r?\n/)) {
@@ -47,14 +51,14 @@ const findFirstVegaDeviceId = (output) => {
 const resolveDeviceId = () => {
   if (process.env.VEGA_DEVICE_ID) return process.env.VEGA_DEVICE_ID;
 
-  const deviceListOutput = run(['device', 'list'], {
+  const deviceListOutput = run(["device", "list"], {
     allowFailure: true,
-    encoding: 'utf8',
+    encoding: "utf8",
   });
   const vegaDeviceId = findFirstVegaDeviceId(deviceListOutput);
   if (vegaDeviceId) return vegaDeviceId;
 
-  const output = run(['exec', 'vda', 'devices'], {encoding: 'utf8'});
+  const output = run(["exec", "vda", "devices"], { encoding: "utf8" });
   const deviceLine = output
     .split(/\r?\n/)
     .find((line) => /\sdevice$/.test(line.trim()));
@@ -62,7 +66,7 @@ const resolveDeviceId = () => {
 
   if (!deviceId) {
     throw new Error(
-      'No Vega device found. Connect a Fire TV device or set VEGA_DEVICE_ID.',
+      "No Vega device found. Connect a Fire TV device or set VEGA_DEVICE_ID.",
     );
   }
 
@@ -92,16 +96,16 @@ const canReachTcpDevice = (deviceId) =>
     };
 
     socket.setTimeout(1500);
-    socket.once('connect', () => finish(true));
-    socket.once('error', () => finish(false));
-    socket.once('timeout', () => finish(false));
+    socket.once("connect", () => finish(true));
+    socket.once("error", () => finish(false));
+    socket.once("timeout", () => finish(false));
     socket.connect(Number(portText), host);
   });
 
 const isDeviceReady = (deviceId) => {
-  const output = run(['exec', 'vda', 'devices'], {
+  const output = run(["exec", "vda", "devices"], {
     allowFailure: true,
-    encoding: 'utf8',
+    encoding: "utf8",
   });
 
   return output
@@ -113,13 +117,13 @@ const waitForDevice = async (deviceId) => {
   for (let attempt = 1; attempt <= 8; attempt += 1) {
     if (isDeviceReady(deviceId)) return;
 
-    run(['exec', 'vda', 'reconnect', 'offline'], {allowFailure: true});
+    run(["exec", "vda", "reconnect", "offline"], { allowFailure: true });
     if (
       tcpDevicePattern.test(deviceId) &&
       (await canReachTcpDevice(deviceId))
     ) {
-      run(['exec', 'vda', 'disconnect', deviceId], {allowFailure: true});
-      run(['exec', 'vda', 'connect', deviceId], {allowFailure: true});
+      run(["exec", "vda", "disconnect", deviceId], { allowFailure: true });
+      run(["exec", "vda", "connect", deviceId], { allowFailure: true });
     }
     await sleep(2000);
   }
@@ -130,64 +134,64 @@ const waitForDevice = async (deviceId) => {
 };
 
 const shell = (deviceId, args, options = {}) => {
-  run(['exec', 'vda', '-s', deviceId, 'shell', ...args], options);
+  run(["exec", "vda", "-s", deviceId, "shell", ...args], options);
 };
 
 const shellOutput = (deviceId, args) =>
-  run(['exec', 'vda', '-s', deviceId, 'shell', ...args], {
+  run(["exec", "vda", "-s", deviceId, "shell", ...args], {
     allowFailure: true,
-    encoding: 'utf8',
+    encoding: "utf8",
   });
 
 const pushToDevice = (deviceId, source, destination) => {
-  run(['exec', 'vda', '-s', deviceId, 'push', source, destination]);
+  run(["exec", "vda", "-s", deviceId, "push", source, destination]);
 };
 
 // The Kepler copy can stall; time out instead of hanging the run.
 const copyToDevice = (deviceId, source, destinationDirectory, options = {}) => {
   run(
     [
-      'device',
-      'copy-to',
-      '-d',
+      "device",
+      "copy-to",
+      "-d",
       deviceId,
-      '-s',
+      "-s",
       source,
-      '-o',
+      "-o",
       destinationDirectory,
     ],
-    {timeout: 60000, ...options},
+    { timeout: 60000, ...options },
   );
 };
 
 if (!fs.existsSync(packageFile)) {
   throw new Error(
-    `Missing ${path.relative(exampleRoot, packageFile)}. Run yarn build:vega:${buildType} first.`,
+    `Missing ${path.relative(exampleRoot, packageFile)}. Run the build:vega:${buildType} script first.`,
   );
 }
 
 const deviceId = resolveDeviceId();
 await waitForDevice(deviceId);
-const appTesterCatalog = path.join(exampleRoot, 'amazon.sdktester.json');
-const appSandboxConfig = path.join(exampleRoot, 'amazon.config.json');
+const appTesterCatalog = path.join(exampleRoot, "amazon.sdktester.json");
+const appSandboxConfig = path.join(exampleRoot, "amazon.config.json");
 const launchApp = () => {
-  run(['device', '-d', deviceId, 'launch-app', '--appName', appId], {
+  run(["device", "-d", deviceId, "launch-app", "--appName", appId], {
     allowFailure: true,
   });
 };
 const cancelQueuedInstalls = () => {
-  const output = shellOutput(deviceId, ['vpm', 'query-installs']);
-  const packageBaseName = path.basename(packageFile, '.vpkg');
+  const output = shellOutput(deviceId, ["vpm", "query-installs"]);
+  const packageBaseName = path.basename(packageFile, ".vpkg");
   const tokenPattern = new RegExp(
     `InstallRequestStatus token: (\\S*${escapeRegExp(packageBaseName)}\\S*) status: REQUEST_ENQUEUED`,
-    'g',
+    "g",
   );
   const tokens = new Set(
     [...output.matchAll(tokenPattern)].map((match) => match[1]),
   );
 
   for (const token of tokens) {
-    shell(deviceId, ['vpm', 'cancel-download', token, '--timeout=5'], {
+    shell(deviceId, ["vpm", "cancel-download", token, "--timeout=5"], {
       allowFailure: true,
     });
   }
@@ -195,7 +199,7 @@ const cancelQueuedInstalls = () => {
 const installApp = () => {
   try {
     run(
-      ['device', '-d', deviceId, 'install-app', '--packagePath', packageFile],
+      ["device", "-d", deviceId, "install-app", "--packagePath", packageFile],
       {
         timeout: 90000,
       },
@@ -203,26 +207,26 @@ const installApp = () => {
     return;
   } catch {
     console.warn(
-      'vega device install-app failed; retrying with vpm install-async.',
+      "vega device install-app failed; retrying with vpm install-async.",
     );
   }
 
   cancelQueuedInstalls();
   const remotePackageFile = `/tmp/${path.basename(packageFile)}`;
-  const token = `${path.basename(packageFile, '.vpkg')}_${Date.now()}`;
+  const token = `${path.basename(packageFile, ".vpkg")}_${Date.now()}`;
   pushToDevice(deviceId, packageFile, remotePackageFile);
   shell(deviceId, [
-    'vpm',
-    'install-async',
+    "vpm",
+    "install-async",
     remotePackageFile,
     `--token=${token}`,
-    '--timeout=60',
-    '--high-priority',
-    '--force',
-    '--update-max-timeout=5',
-    '--terminate-on-max-timeout',
+    "--timeout=60",
+    "--high-priority",
+    "--force",
+    "--update-max-timeout=5",
+    "--terminate-on-max-timeout",
   ]);
-  shell(deviceId, ['vpm', 'query-installs', `--token=${token}`], {
+  shell(deviceId, ["vpm", "query-installs", `--token=${token}`], {
     allowFailure: true,
   });
 };
@@ -230,49 +234,49 @@ const submitParentalPin = () => {
   if (!process.env.VEGA_PARENTAL_PIN) return;
 
   for (const digit of process.env.VEGA_PARENTAL_PIN) {
-    shell(deviceId, ['inputd-cli', 'button_press', `KEY_${digit}`], {
+    shell(deviceId, ["inputd-cli", "button_press", `KEY_${digit}`], {
       allowFailure: true,
     });
   }
 };
 
-run(['device', '-d', deviceId, 'terminate-app', '--appName', appId], {
+run(["device", "-d", deviceId, "terminate-app", "--appName", appId], {
   allowFailure: true,
 });
-run(['device', '-d', deviceId, 'uninstall-app', '--appName', appId], {
+run(["device", "-d", deviceId, "uninstall-app", "--appName", appId], {
   allowFailure: true,
 });
 
 shell(
   deviceId,
   [
-    'mkdir',
-    '-p',
+    "mkdir",
+    "-p",
     `/tmp/scratch/${appTesterPackageId}`,
     `/tmp/scratch/${packageId}`,
     `/tmp/scratch/${appId}`,
   ],
   {
     allowFailure: true,
-    encoding: 'utf8',
+    encoding: "utf8",
   },
 );
 copyToDevice(deviceId, appTesterCatalog, `/tmp/scratch/${appTesterPackageId}`);
 copyToDevice(deviceId, appSandboxConfig, `/tmp/scratch/${packageId}`, {
   allowFailure: true,
-  encoding: 'utf8',
+  encoding: "utf8",
 });
 copyToDevice(deviceId, appSandboxConfig, `/tmp/scratch/${appId}`);
 
 shell(
   deviceId,
-  ['vlcm', 'terminate-app', '--pkg-id', appTesterPackageId, '--force'],
+  ["vlcm", "terminate-app", "--pkg-id", appTesterPackageId, "--force"],
   {
     allowFailure: true,
   },
 );
 if (shouldLaunchAppTesterUi) {
-  shell(deviceId, ['vlcm', 'launch-app', appTesterUi], {allowFailure: true});
+  shell(deviceId, ["vlcm", "launch-app", appTesterUi], { allowFailure: true });
 }
 installApp();
 launchApp();

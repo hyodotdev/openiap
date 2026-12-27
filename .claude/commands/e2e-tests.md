@@ -41,18 +41,18 @@ When `e2e-tests` is requested without a narrower scope, run every applicable
 row and report every unavailable row as `BLOCKED` or `UNSUPPORTED` with the
 exact missing command, tool, device, or store prerequisite.
 
-| Target                      | Android / Play      | FireOS / Amazon     | Horizon    | iOS                 | VegaOS    | Onside     |
-| --------------------------- | ------------------- | ------------------- | ---------- | ------------------- | --------- | ---------- |
-| `packages/kit` local IAPKit | Martie live receipt | n/a                 | n/a        | Martie live receipt | n/a       | n/a        |
-| `packages/google` native    | tests + device flow | tests + device flow | build-only | n/a                 | n/a       | n/a        |
-| `packages/apple` native     | n/a                 | n/a                 | n/a        | build + tests       | n/a       | n/a        |
-| `react-native-iap`          | build + device flow | build + device flow | build-only | build + device flow | RN only   | n/a        |
-| `expo-iap`                  | build + device flow | build + device flow | build-only | build + device flow | Expo only | build-only |
-| `crosstive-iap`             | build + device flow | build + device flow | build-only | build + device flow | n/a       | n/a        |
-| `flutter_inapp_purchase`    | build + device flow | build + device flow | build-only | build + device flow | n/a       | n/a        |
-| `kmp-iap`                   | build + device flow | build + device flow | build-only | build + device flow | n/a       | n/a        |
-| `maui-iap`                  | build + device flow | build + device flow | build-only | build + device flow | n/a       | n/a        |
-| `godot-iap`                 | build + device flow | build + device flow | build-only | build + device flow | n/a       | n/a        |
+| Target                      | Android / Play      | FireOS / Amazon     | Horizon    | iOS                 | VegaOS         | Onside     |
+| --------------------------- | ------------------- | ------------------- | ---------- | ------------------- | -------------- | ---------- |
+| `packages/kit` local IAPKit | Martie live receipt | n/a                 | n/a        | Martie live receipt | n/a            | n/a        |
+| `packages/google` native    | tests + device flow | tests + device flow | build-only | n/a                 | n/a            | n/a        |
+| `packages/apple` native     | n/a                 | n/a                 | n/a        | build + tests       | n/a            | n/a        |
+| `react-native-iap`          | build + device flow | build + device flow | build-only | build + device flow | RN only        | n/a        |
+| `expo-iap`                  | build + device flow | build + device flow | build-only | build + device flow | Expo only      | build-only |
+| `crosstive-iap`             | build + device flow | build + device flow | build-only | build + device flow | Crosstive only | n/a        |
+| `flutter_inapp_purchase`    | build + device flow | build + device flow | build-only | build + device flow | n/a            | n/a        |
+| `kmp-iap`                   | build + device flow | build + device flow | build-only | build + device flow | n/a            | n/a        |
+| `maui-iap`                  | build + device flow | build + device flow | build-only | build + device flow | n/a            | n/a        |
+| `godot-iap`                 | build + device flow | build + device flow | build-only | build + device flow | n/a            | n/a        |
 
 Notes:
 
@@ -75,7 +75,7 @@ Notes:
   pass the package for an example other than `dev.hyo.martie`. Use a debug
   build: R8 can strip the log line it asserts on. Run it before the Live App
   Testing pass, not instead of it.
-- VegaOS is required only for `react-native-iap` and `expo-iap`.
+- VegaOS is required only for `react-native-iap`, `expo-iap`, and `crosstive-iap`.
 - Horizon is build-only unless the user explicitly provides a Horizon device and
   the library has a runnable Horizon example.
 - **A connected Quest never needs to be worn.** `screencap` and plain `scrcpy`
@@ -779,6 +779,18 @@ adb -s "$ANDROID_SERIAL" shell monkey -p dev.hyo.martie 1
 With no Quest attached, build with `ORG_GRADLE_PROJECT_openiapStore=horizon` and
 no `ANDROID_SERIAL`, as in the React Native section.
 
+VegaOS/Kepler path:
+
+```bash
+cd libraries/crosstive-iap/example
+if [ -f "$HOME/vega/env" ]; then source "$HOME/vega/env"; fi
+bun run build:vega:debug
+bun run build:vega:release
+# Build-only regression can stop here.
+: "${VEGA_DEVICE_ID:?Set VEGA_DEVICE_ID to the target Vega device ID}"
+VEGA_DEVICE_ID="$VEGA_DEVICE_ID" bun run run:vega:firetv Release
+```
+
 iOS physical device:
 
 ```bash
@@ -1183,6 +1195,7 @@ Crosstive Android     | {serial}      | build/install/purchase | PASS | ...
 Crosstive FireOS      | {serial}      | build/install/purchase | PASS | ...
 Crosstive Horizon     | {serial/local Gradle} | build[/install/store flow] | PASS | ...
 Crosstive iOS         | {UDID}        | build/install/purchase | PASS | ...
+Crosstive Vega        | {device id}   | build debug/release/run | PASS | ...
 Flutter Android       | {serial}      | build/install/purchase | PASS | ...
 Flutter FireOS        | {serial}      | build/install/purchase | PASS | ...
 Flutter Horizon       | {serial/local Gradle} | build[/install/store flow] | PASS | ...

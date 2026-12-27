@@ -213,6 +213,21 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
       crosstive: target('libraries/crosstive-iap/modules/iap/lib/utils/availablePurchases.ts', 'availablePurchases → crosstive-iap'),
     },
   }),
+  // react-native-iap's adapter returns Nitro types, so expo-iap owns this one too.
+  vegaAdapter: group({
+    source: 'libraries/expo-iap/src/vega-adapter.ts',
+    generated: false,
+    targets: {
+      crosstive: target('libraries/crosstive-iap/modules/iap/lib/vega-adapter.ts', 'vega-adapter → crosstive-iap'),
+    },
+  }),
+  vegaAdapterTests: group({
+    source: 'libraries/expo-iap/src/__tests__/vega-adapter.shared.test.ts',
+    generated: false,
+    targets: {
+      crosstive: target('libraries/crosstive-iap/modules/iap/lib/__tests__/vega-adapter.shared.test.ts', 'vega-adapter tests → crosstive-iap'),
+    },
+  }),
   errorMapping: group({
     source: 'libraries/react-native-iap/src/utils/errorMapping.ts',
     generated: false,

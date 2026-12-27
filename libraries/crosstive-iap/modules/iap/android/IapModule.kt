@@ -1,6 +1,7 @@
 package io.github.hyodotdev.crosstive.iap
 
 import android.app.Activity
+import android.content.pm.PackageManager
 import dev.hyo.openiap.BillingProgramAndroid
 import dev.hyo.openiap.BillingProgramInformationDialogParamsAndroid
 import dev.hyo.openiap.DeepLinkOptions
@@ -218,7 +219,16 @@ class IapModule : IapSpec {
 
     override suspend fun verifyPurchaseWithProvider(options: Json) = run(OpenIapError.VerificationFailed.CODE) {
         val props = required(VerifyPurchaseWithProviderProps.fromJson(options.fields()))
-        Json.from(store.verifyPurchaseWithProvider(props).toJson())
+        val iapkit = props.iapkit?.let { if (it.apiKey.isNullOrBlank()) it.copy(apiKey = appIapkitKey()) else it }
+        Json.from(store.verifyPurchaseWithProvider(props.copy(iapkit = iapkit)).toJson())
+    }
+
+    /** The key that `android.metaData` in crosstive.json gives the whole app. */
+    private fun appIapkitKey(): String? {
+        val context = Crosstive.applicationContext
+        return context.packageManager
+            .getApplicationInfo(context.packageName, PackageManager.GET_META_DATA)
+            .metaData?.getString("dev.iapkit.API_KEY")
     }
 
     override suspend fun verifyAppOwnership(options: Json) = run {

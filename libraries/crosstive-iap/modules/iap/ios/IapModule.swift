@@ -142,7 +142,9 @@ final class IapModule: IapSpec {
 
     func verifyPurchaseWithProvider(options: Json) async throws(IapError) -> Json {
         try await run("verifyPurchaseWithProvider", .purchaseVerificationFailed) {
-            try object(try await self.store.verifyPurchaseWithProvider(try decode(options)))
+            var props: VerifyPurchaseWithProviderProps = try decode(options)
+            if (props.iapkit?.apiKey ?? "").isEmpty { props.iapkit?.apiKey = appIapkitKey() }
+            return try object(try await self.store.verifyPurchaseWithProvider(props))
         }
     }
 
@@ -355,6 +357,11 @@ private final class Reload: @unchecked Sendable {
     }
 
     func finished() async { await lock.withLock { cleanup }?.value }
+}
+
+/// The key that `ios.infoPlist` in crosstive.json gives the whole app.
+private func appIapkitKey() -> String? {
+    Bundle.main.object(forInfoDictionaryKey: "IAPKitAPIKey") as? String
 }
 
 private func json(_ value: Any) -> Json { Json(jsonObject: value) ?? .null }

@@ -76,7 +76,7 @@ test("a PR that updates the release card passes", () => {
 test("tests, examples, docs, and manifests need no release card", () => {
   assert.deepEqual(
     findUnnotedSourceChanges([
-      "libraries/expo-iap/src/__tests__/vega-adapter.test.ts",
+      "libraries/expo-iap/src/__tests__/vega-adapter.shared.test.ts",
       "libraries/expo-iap/example/eas.json",
       "packages/google/openiap/src/testAmazon/java/dev/hyo/openiap/AmazonSubscriptionProductMappingTest.kt",
       "packages/google/Example/build.gradle.kts",

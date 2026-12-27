@@ -1,4 +1,4 @@
-import {Iap} from '../native';
+import {Iap} from '../store';
 import type {PurchaseInput} from '../types';
 
 // Byte-identical to consoleNotice in packages/docs/community-touchpoints.json.

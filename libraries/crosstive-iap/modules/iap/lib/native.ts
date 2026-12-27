@@ -1,8 +1,9 @@
-// The one place that touches the native module. The spec passes the schema's
-// JSON forms, so each caller names the type it expects back.
+// The one place that calls the store. The spec passes the schema's JSON forms,
+// so each caller names the type it expects back.
 import type {Json} from 'crosstive';
 import {Platform} from 'react-native';
-import {Iap, IapError, type IapModule} from '../src';
+import type {IapModule} from '../src';
+import {currentPlatform, Iap, storeFailure} from './store';
 import type {IapPlatform} from './types';
 import {
   createPurchaseErrorFromPlatform,
@@ -17,7 +18,8 @@ export const json = (value: object | null | undefined): Json =>
 
 /** The store platform, or an error where there is no store. */
 export const storePlatform = (): IapPlatform => {
-  if (Platform.OS === 'ios' || Platform.OS === 'android') return Platform.OS;
+  const platform = currentPlatform();
+  if (platform) return platform;
   throw new Error(`Unsupported platform: ${Platform.OS}`);
 };
 
@@ -33,8 +35,9 @@ export async function callStore<T>(
   try {
     return (await call(Iap)) as T;
   } catch (error) {
-    if (!(error instanceof IapError)) throw error;
-    const reported = Object.entries(error.details ?? {}).filter(
+    const failure = storeFailure(error);
+    if (!failure) throw error;
+    const reported = Object.entries(failure).filter(
       ([, value]) => value != null,
     );
     throw createPurchaseErrorFromPlatform(
@@ -51,7 +54,7 @@ export async function callStoreOn<T>(
   call: (iap: IapModule) => Promise<unknown>,
   context?: PurchaseErrorProps,
 ): Promise<T> {
-  if (Platform.OS !== platform) {
+  if (currentPlatform() !== platform) {
     const name = platform === 'ios' ? 'iOS' : 'Android';
     throw new Error(`${operation} is only available on ${name}`);
   }

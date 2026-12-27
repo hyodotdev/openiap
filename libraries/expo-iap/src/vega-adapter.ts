@@ -1,5 +1,7 @@
+// Amazon Vega OS purchases, shared by Expo and Crosstive. Edit the expo-iap copy;
+// `bun run sync` in specs/client mirrors it. react-native-iap returns Nitro types,
+// so it keeps its own.
 import {ErrorCode} from './types';
-import {ExpoIapConsole} from './utils/debug';
 import type {
   ActiveSubscription,
   IapkitPurchaseState,
@@ -132,7 +134,7 @@ export interface VegaPurchasingService {
   purchase(request: {sku: string}): Promise<VegaPurchaseResponse>;
 }
 
-export interface ExpoIapVegaModule {
+export interface VegaModule {
   ERROR_CODES: Record<string, string>;
   acknowledgePurchaseAndroid(purchaseToken: string): Promise<void>;
   addListener(eventName: string, listener: VegaListener): {remove: () => void};
@@ -778,9 +780,9 @@ function mapReceipt(
   };
 }
 
-export function createExpoIapVegaModule(
+export function createVegaModule(
   service: VegaPurchasingService,
-): ExpoIapVegaModule {
+): VegaModule {
   const productTypesBySku = new Map<string, unknown>();
   const subscriptionBasesBySku = new Map<string, string>();
   const subscriptionParentsBySku = new Map<string, string>();
@@ -793,7 +795,7 @@ export function createExpoIapVegaModule(
       try {
         listener(payload);
       } catch (error) {
-        ExpoIapConsole.error(`${eventName} listener failed:`, error);
+        console.error(`[openiap] ${eventName} listener failed:`, error);
       }
     }
   };
@@ -1388,7 +1390,7 @@ export function createExpoIapVegaModule(
     };
   };
 
-  const vegaModule: ExpoIapVegaModule = {
+  const vegaModule: VegaModule = {
     ERROR_CODES: ErrorCode,
     async initConnection(): Promise<boolean> {
       return true;

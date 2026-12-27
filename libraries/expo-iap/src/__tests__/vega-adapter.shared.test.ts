@@ -1,5 +1,5 @@
 import {
-  createExpoIapVegaModule,
+  createVegaModule,
   type VegaPurchasingService,
 } from '../vega-adapter';
 import {ErrorCode} from '../types';
@@ -93,7 +93,7 @@ const fetchPremiumOffers = async (periods: {
       ],
     ]),
   });
-  const [product] = await createExpoIapVegaModule(service).fetchProducts(
+  const [product] = await createVegaModule(service).fetchProducts(
     'subs',
     ['dev.hyo.martie.premium'],
   );
@@ -103,7 +103,7 @@ const fetchPremiumOffers = async (periods: {
 describe('Amazon Vega Expo adapter', () => {
   it('initializes without fetching Amazon user data', async () => {
     const service = createService();
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     await expect(module.initConnection()).resolves.toBe(true);
 
@@ -112,7 +112,7 @@ describe('Amazon Vega Expo adapter', () => {
 
   it('returns the store-authoritative Amazon marketplace', async () => {
     const service = createService();
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     await expect(module.getStorefront()).resolves.toBe('US');
     expect(service.getUserData).toHaveBeenCalledWith({
@@ -126,7 +126,7 @@ describe('Amazon Vega Expo adapter', () => {
   ])('rejects missing Amazon storefront data', async (response) => {
     const service = createService();
     service.getUserData.mockResolvedValueOnce(response);
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     await expect(module.getStorefront()).rejects.toMatchObject({
       code: ErrorCode.ServiceError,
@@ -141,7 +141,7 @@ describe('Amazon Vega Expo adapter', () => {
         '[AmazonIAPSDK] Unable to parse the response : userId is not found while parsing Json',
       ),
     );
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     await expect(module.getStorefront()).rejects.toMatchObject({
       code: ErrorCode.ServiceError,
@@ -154,7 +154,7 @@ describe('Amazon Vega Expo adapter', () => {
     service.getUserData.mockRejectedValueOnce(
       Object.assign(new Error('request timed out'), {code: 'ETIMEDOUT'}),
     );
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     await expect(module.getStorefront()).rejects.toMatchObject({
       code: ErrorCode.ServiceError,
@@ -164,7 +164,7 @@ describe('Amazon Vega Expo adapter', () => {
 
   it('maps Vega product data to OpenIAP Android products', async () => {
     const service = createService();
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     const products = await module.fetchProducts('all', [
       'coins_100',
@@ -212,7 +212,7 @@ describe('Amazon Vega Expo adapter', () => {
         ],
       ]),
     });
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     await expect(module.fetchProducts('all', ['coins_100'])).resolves.toEqual([
       expect.objectContaining({
@@ -243,7 +243,7 @@ describe('Amazon Vega Expo adapter', () => {
         },
       },
     });
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     await expect(
       module.fetchProducts('all', [
@@ -406,7 +406,7 @@ describe('Amazon Vega Expo adapter', () => {
 
   it('emits purchase updates and acknowledges receipts', async () => {
     const service = createService();
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
     const listener = jest.fn();
 
     module.addListener('purchase-updated', listener);
@@ -444,7 +444,7 @@ describe('Amazon Vega Expo adapter', () => {
 
   it('supports subscription checks and consumption', async () => {
     const service = createService();
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     await expect(module.hasActiveSubscriptions()).resolves.toBe(true);
     await expect(
@@ -459,7 +459,7 @@ describe('Amazon Vega Expo adapter', () => {
 
   it('clears cached state and removed listeners on disconnect', async () => {
     const service = createService();
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
     const subscriptionListener = jest.fn();
     const directListener = jest.fn();
     const subscription = module.addListener(
@@ -483,7 +483,7 @@ describe('Amazon Vega Expo adapter', () => {
   it('normalizes non-error purchase failures for listeners', async () => {
     const service = createService();
     service.purchase.mockRejectedValueOnce('purchase failed');
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
     const listener = jest.fn();
     module.addListener('purchase-error', listener);
 
@@ -503,7 +503,7 @@ describe('Amazon Vega Expo adapter', () => {
     service.notifyFulfillment
       .mockResolvedValueOnce({responseCode: 'FAILED'})
       .mockResolvedValueOnce({responseCode: 1});
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     try {
       const result = module.acknowledgePurchaseAndroid('receipt-1');
@@ -526,7 +526,7 @@ describe('Amazon Vega Expo adapter', () => {
     service.notifyFulfillment.mockImplementationOnce(
       () => new Promise(() => {}),
     );
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     try {
       const result = module.acknowledgePurchaseAndroid('receipt-1');
@@ -575,7 +575,7 @@ describe('Amazon Vega Expo adapter', () => {
         },
       ],
     });
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
     await module.fetchProducts('subs', ['premium_monthly']);
 
     await expect(
@@ -600,7 +600,7 @@ describe('Amazon Vega Expo adapter', () => {
         },
       ],
     });
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
     const listener = jest.fn();
     const errorListener = jest.fn();
     module.addListener('purchase-updated', listener);
@@ -650,7 +650,7 @@ describe('Amazon Vega Expo adapter', () => {
           },
         ],
       });
-      const module = createExpoIapVegaModule(service);
+      const module = createVegaModule(service);
       const listener = jest.fn();
       const errorListener = jest.fn();
       module.addListener('purchase-updated', listener);
@@ -702,7 +702,7 @@ describe('Amazon Vega Expo adapter', () => {
           },
         ],
       });
-      const module = createExpoIapVegaModule(service);
+      const module = createVegaModule(service);
       const listener = jest.fn();
       const errorListener = jest.fn();
       module.addListener('purchase-updated', listener);
@@ -740,7 +740,7 @@ describe('Amazon Vega Expo adapter', () => {
       subResponseCodeAndroid: 'user-ineligible' as const,
     });
     service.purchase.mockRejectedValueOnce(purchaseError);
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
     const errorListener = jest.fn();
     module.addListener('purchase-error', errorListener);
 
@@ -777,7 +777,7 @@ describe('Amazon Vega Expo adapter', () => {
         },
       ],
     });
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     await expect(
       module.requestPurchase({
@@ -810,7 +810,7 @@ describe('Amazon Vega Expo adapter', () => {
         },
       ],
     });
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
     const listener = jest.fn();
     module.addListener('purchase-updated', listener);
 
@@ -864,7 +864,7 @@ describe('Amazon Vega Expo adapter', () => {
         },
       ],
     });
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     await module.fetchProducts('subs', ['premium_monthly']);
 
@@ -916,7 +916,7 @@ describe('Amazon Vega Expo adapter', () => {
         },
       ],
     });
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     await module.fetchProducts('subs', ['premium_monthly']);
 
@@ -943,7 +943,7 @@ describe('Amazon Vega Expo adapter', () => {
         '[AmazonIAPSDK] Unable to parse the response : userId is not found while parsing Json',
       ),
     );
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
     const errorListener = jest.fn();
     module.addListener('purchase-error', errorListener);
 
@@ -972,7 +972,7 @@ describe('Amazon Vega Expo adapter', () => {
       responseCode: 1,
       receiptList: [],
     });
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
     const errorListener = jest.fn();
     module.addListener('purchase-error', errorListener);
 
@@ -996,7 +996,7 @@ describe('Amazon Vega Expo adapter', () => {
 
   it('returns active subscriptions from purchase updates', async () => {
     const service = createService();
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     const subscriptions = await module.getActiveSubscriptions([
       'premium_monthly',
@@ -1043,7 +1043,7 @@ describe('Amazon Vega Expo adapter', () => {
         },
       ],
     });
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
     const purchases = await module.getAvailableItems();
     expect(purchases).toEqual(
       expect.arrayContaining([
@@ -1108,7 +1108,7 @@ describe('Amazon Vega Expo adapter', () => {
         },
       ],
     });
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     await module.fetchProducts('subs', ['premium_monthly']);
 
@@ -1137,7 +1137,7 @@ describe('Amazon Vega Expo adapter', () => {
         },
       ],
     });
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     await expect(
       module.getActiveSubscriptions(['premium_monthly']),
@@ -1164,7 +1164,7 @@ describe('Amazon Vega Expo adapter', () => {
         sku: 'premium_monthly',
       },
     });
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
     const listener = jest.fn();
     module.addListener('purchase-updated', listener);
 
@@ -1194,7 +1194,7 @@ describe('Amazon Vega Expo adapter', () => {
 
   it('preserves subscription plan identifiers in available purchases', async () => {
     const service = createService();
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     await expect(module.getAvailableItems()).resolves.toEqual([
       expect.objectContaining({
@@ -1231,7 +1231,7 @@ describe('Amazon Vega Expo adapter', () => {
           },
         ],
       });
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     const purchases = await module.getAvailableItems();
 
@@ -1254,7 +1254,7 @@ describe('Amazon Vega Expo adapter', () => {
         '[AmazonIAPSDK] Unable to parse the response : userId is not found while parsing Json',
       ),
     );
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     await expect(module.getAvailableItems()).rejects.toMatchObject({
       code: ErrorCode.BillingResponseJsonParseError,
@@ -1280,7 +1280,7 @@ describe('Amazon Vega Expo adapter', () => {
           '[AmazonIAPSDK] Unable to parse the response : userId is not found while parsing Json',
         ),
       );
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     await expect(module.getAvailableItems()).rejects.toMatchObject({
       code: ErrorCode.BillingResponseJsonParseError,
@@ -1305,7 +1305,7 @@ describe('Amazon Vega Expo adapter', () => {
           },
         ],
       });
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     try {
       const result = module.getAvailableItems();
@@ -1341,7 +1341,7 @@ describe('Amazon Vega Expo adapter', () => {
         '[AmazonIAPSDK] Unable to parse the response : userId is not found while parsing Json',
       ),
     );
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     await expect(
       module.getActiveSubscriptions(['premium_monthly']),
@@ -1357,7 +1357,7 @@ describe('Amazon Vega Expo adapter', () => {
       hasMore: true,
       receiptList: [],
     });
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     await expect(module.getAvailableItems()).rejects.toMatchObject({
       code: ErrorCode.ServiceError,
@@ -1387,7 +1387,7 @@ describe('Amazon Vega Expo adapter', () => {
         ]),
       ),
     }));
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     const products = await module.fetchProducts('all', skus);
 
@@ -1427,7 +1427,7 @@ describe('Amazon Vega Expo adapter', () => {
         ]),
       ),
     }));
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     const purchases = await module.getAvailableItems();
 
@@ -1459,7 +1459,7 @@ describe('Amazon Vega Expo adapter', () => {
         },
       ],
     });
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     await expect(module.getAvailableItems()).resolves.toEqual([
       expect.objectContaining({
@@ -1503,7 +1503,7 @@ describe('Amazon Vega Expo adapter', () => {
         },
       ],
     });
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
     await module.fetchProducts('subs', ['premium_monthly', 'premium_yearly']);
 
     await expect(module.getAvailableItems()).resolves.toEqual([
@@ -1547,7 +1547,7 @@ describe('Amazon Vega Expo adapter', () => {
         },
       ],
     });
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
     await module.fetchProducts('subs', ['premium_monthly', 'premium_yearly']);
 
     await expect(
@@ -1576,7 +1576,7 @@ describe('Amazon Vega Expo adapter', () => {
         {receiptId: 'monthly', sku: 'premium.parent', productType: 3},
       ],
     });
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
     await module.fetchProducts('subs', ['premium_monthly']);
 
     await expect(module.getAvailableItems()).resolves.toEqual([
@@ -1585,7 +1585,7 @@ describe('Amazon Vega Expo adapter', () => {
   });
 
   it('completes a paid Vega purchase when a listener throws', async () => {
-    const module = createExpoIapVegaModule(createService());
+    const module = createVegaModule(createService());
     const consoleError = jest.spyOn(console, 'error').mockImplementation();
     const failed = jest.fn();
     const next = jest.fn();
@@ -1633,7 +1633,7 @@ describe('Amazon Vega Expo adapter', () => {
         },
       ],
     });
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
     await module.fetchProducts('subs', ['premium_monthly']);
 
     await expect(module.getAvailableItems()).resolves.toEqual([
@@ -1665,7 +1665,7 @@ describe('Amazon Vega Expo adapter', () => {
         },
       ],
     });
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     await expect(module.getAvailableItems()).resolves.toEqual([
       expect.objectContaining({
@@ -1694,7 +1694,7 @@ describe('Amazon Vega Expo adapter', () => {
     globalThis.fetch = fetchMock;
 
     try {
-      const module = createExpoIapVegaModule(service);
+      const module = createVegaModule(service);
 
       await expect(
         module.verifyPurchaseWithProvider({
@@ -1766,7 +1766,7 @@ describe('Amazon Vega Expo adapter', () => {
     globalThis.fetch = fetchMock;
 
     try {
-      const module = createExpoIapVegaModule(service);
+      const module = createVegaModule(service);
       const result = await module.verifyPurchaseWithProvider({
         provider: 'iapkit',
         iapkit: {
@@ -1830,7 +1830,7 @@ describe('Amazon Vega Expo adapter', () => {
     globalThis.URL = KeplerUrl as unknown as typeof URL;
 
     try {
-      const module = createExpoIapVegaModule(service);
+      const module = createVegaModule(service);
 
       await module.verifyPurchaseWithProvider({
         provider: 'iapkit',
@@ -1884,7 +1884,7 @@ describe('Amazon Vega Expo adapter', () => {
     globalThis.fetch = fetchMock;
 
     try {
-      const module = createExpoIapVegaModule(service);
+      const module = createVegaModule(service);
 
       await expect(
         module.verifyPurchaseWithProvider({
@@ -1909,7 +1909,7 @@ describe('Amazon Vega Expo adapter', () => {
 
   it('rejects mixed IAPKit payloads on the Amazon Vega adapter', async () => {
     const service = createService();
-    const module = createExpoIapVegaModule(service);
+    const module = createVegaModule(service);
 
     await expect(
       module.verifyPurchaseWithProvider({
@@ -1941,7 +1941,7 @@ describe('Amazon Vega Expo adapter', () => {
     globalThis.fetch = fetchMock;
 
     try {
-      const module = createExpoIapVegaModule(service);
+      const module = createVegaModule(service);
 
       await expect(
         module.verifyPurchaseWithProvider({
@@ -1979,7 +1979,7 @@ describe('Amazon Vega Expo adapter', () => {
     globalThis.fetch = fetchMock;
 
     try {
-      const module = createExpoIapVegaModule(service);
+      const module = createVegaModule(service);
 
       await expect(
         module.verifyPurchaseWithProvider({
@@ -2015,7 +2015,7 @@ describe('Amazon Vega Expo adapter', () => {
     globalThis.fetch = fetchMock;
 
     try {
-      const module = createExpoIapVegaModule(service);
+      const module = createVegaModule(service);
 
       await expect(
         module.verifyPurchaseWithProvider({
@@ -2046,7 +2046,7 @@ describe('Amazon Vega Expo adapter', () => {
     globalThis.fetch = fetchMock;
 
     try {
-      const module = createExpoIapVegaModule(service);
+      const module = createVegaModule(service);
 
       await expect(
         module.verifyPurchaseWithProvider({
@@ -2087,7 +2087,7 @@ describe('Amazon Vega Expo adapter', () => {
     globalThis.fetch = fetchMock;
 
     try {
-      const module = createExpoIapVegaModule(service);
+      const module = createVegaModule(service);
 
       await expect(
         module.verifyPurchaseWithProvider({
@@ -2118,7 +2118,7 @@ describe('Amazon Vega Expo adapter', () => {
     globalThis.fetch = fetchMock;
 
     try {
-      const module = createExpoIapVegaModule(service);
+      const module = createVegaModule(service);
 
       await expect(
         module.verifyPurchaseWithProvider({
@@ -2156,7 +2156,7 @@ describe('Amazon Vega Expo adapter', () => {
     globalThis.fetch = fetchMock;
 
     try {
-      const module = createExpoIapVegaModule(service);
+      const module = createVegaModule(service);
 
       await expect(
         module.verifyPurchaseWithProvider({
@@ -2201,7 +2201,7 @@ describe('Amazon Vega Expo adapter', () => {
       globalThis.fetch = fetchMock;
 
       try {
-        const module = createExpoIapVegaModule(service);
+        const module = createVegaModule(service);
 
         const result = await module.verifyPurchaseWithProvider({
           provider: 'iapkit',
@@ -2239,7 +2239,7 @@ describe('Amazon Vega Expo adapter', () => {
     globalThis.fetch = fetchMock;
 
     try {
-      const module = createExpoIapVegaModule(service);
+      const module = createVegaModule(service);
 
       await expect(
         module.verifyPurchaseWithProvider({
@@ -2269,7 +2269,7 @@ describe('Amazon Vega Expo adapter', () => {
     globalThis.fetch = fetchMock;
 
     try {
-      const module = createExpoIapVegaModule(service);
+      const module = createVegaModule(service);
 
       await expect(
         module.verifyPurchaseWithProvider({
@@ -2303,7 +2303,7 @@ describe('Amazon Vega Expo adapter', () => {
     globalThis.fetch = fetchMock;
 
     try {
-      const module = createExpoIapVegaModule(service);
+      const module = createVegaModule(service);
 
       await expect(
         module.verifyPurchaseWithProvider({

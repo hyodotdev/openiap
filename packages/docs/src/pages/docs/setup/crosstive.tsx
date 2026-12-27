@@ -181,29 +181,19 @@ export function Store() {
           Limits
         </AnchorLink>
         <ul>
-          <li>Vega OS and the Onside marketplace are not supported.</li>
+          <li>The Onside marketplace is not supported.</li>
+          <li>
+            Crosstive itself has no Vega OS build. A Vega app uses React Native
+            for Vega; see{' '}
+            <Link to="/docs/setup/store/amazon#crosstive-vega-os">Vega OS</Link>
+            .
+          </li>
           <li>
             <code>requestPurchase</code> rejects when a purchase fails or the
             user cancels, as in expo-iap; react-native-iap resolves with an
             empty list. A store failure or cancellation reaches the error
             listener too, so show it in one place only; an invalid request only
             rejects.
-          </li>
-          <li>
-            Pass <code>apiKey</code> in every IAPKit call. There is no app
-            setting for it.
-          </li>
-          <li>
-            <code>deepLinkToSubscriptionsIOS</code> and{' '}
-            <code>deepLinkToSubscriptionsAndroid</code> are not exported. Call{' '}
-            <Link to="/docs/apis/deep-link-to-subscriptions">
-              <code>deepLinkToSubscriptions</code>
-            </Link>{' '}
-            on both platforms.
-          </li>
-          <li>
-            <code>requestReceiptRefreshIOS</code> is not exported. Call{' '}
-            <code>syncIOS()</code>, then <code>getReceiptDataIOS()</code>.
           </li>
         </ul>
       </section>
