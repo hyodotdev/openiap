@@ -189,6 +189,22 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
       crosstive: target('libraries/crosstive-iap/modules/iap/lib/__tests__/purchaseRequest.shared.test.ts', 'purchaseRequest tests → crosstive-iap'),
     },
   }),
+  purchaseDelivery: group({
+    source: 'libraries/react-native-iap/src/utils/purchaseDelivery.ts',
+    generated: false,
+    targets: {
+      expo: target('libraries/expo-iap/src/utils/purchaseDelivery.ts', 'purchaseDelivery → expo-iap'),
+      crosstive: target('libraries/crosstive-iap/modules/iap/lib/utils/purchaseDelivery.ts', 'purchaseDelivery → crosstive-iap'),
+    },
+  }),
+  purchaseDeliveryTests: group({
+    source: 'libraries/react-native-iap/src/__tests__/purchaseDelivery.shared.test.ts',
+    generated: false,
+    targets: {
+      expo: target('libraries/expo-iap/src/__tests__/purchaseDelivery.shared.test.ts', 'purchaseDelivery tests → expo-iap'),
+      crosstive: target('libraries/crosstive-iap/modules/iap/lib/__tests__/purchaseDelivery.shared.test.ts', 'purchaseDelivery tests → crosstive-iap'),
+    },
+  }),
   // react-native-iap gets typed purchases from Nitro, so expo-iap owns this one.
   availablePurchases: group({
     source: 'libraries/expo-iap/src/utils/availablePurchases.ts',

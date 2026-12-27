@@ -155,11 +155,11 @@ import { useIAP } from 'expo-iap';
 
 function AppWithHook() {
   useIAP({
-    onPurchaseSuccess: (purchase) => {
-      void handlePurchase(purchase).catch((error) => {
+    // Return the promise, so owned purchases refresh once you finish.
+    onPurchaseSuccess: (purchase) =>
+      handlePurchase(purchase).catch((error) => {
         console.warn('Purchase processing failed:', error);
-      });
-    },
+      }),
     onPurchaseError: (error) => {
       handlePurchaseError(error);
     },
@@ -767,11 +767,11 @@ import { useIAP } from 'expo-iap';
 
 function PurchaseScreen() {
   useIAP({
-    onPurchaseSuccess: (purchase) => {
-      void handlePurchase(purchase).catch((error) =>
+    // Return the promise, so owned purchases refresh once you finish.
+    onPurchaseSuccess: (purchase) =>
+      handlePurchase(purchase).catch((error) =>
         console.warn('Purchase processing failed:', error),
-      );
-    },
+      ),
   });
 
   return null;
@@ -1072,11 +1072,11 @@ function PurchaseProviderWithHook({ children }: { children: React.ReactNode }) {
   }, []);
 
   const { connected, products, fetchProducts } = useIAP({
-    onPurchaseSuccess: (purchase) => {
-      void processPurchase(purchase).catch((error) => {
+    // Return the promise, so owned purchases refresh once you finish.
+    onPurchaseSuccess: (purchase) =>
+      processPurchase(purchase).catch((error) => {
         console.warn('Purchase processing failed:', error);
-      });
-    },
+      }),
     onPurchaseError: (error) => {
       console.warn('Purchase error:', error.code, error.message);
       setIsProcessing(false);
@@ -1736,11 +1736,11 @@ import { useIAP } from 'expo-iap';
 
 function PendingPurchaseHandler() {
   const { connected, availablePurchases, getAvailablePurchases } = useIAP({
-    onPurchaseSuccess: (purchase) => {
-      void handlePurchase(purchase).catch((error) => {
+    // Return the promise, so owned purchases refresh once you finish.
+    onPurchaseSuccess: (purchase) =>
+      handlePurchase(purchase).catch((error) => {
         console.warn('Pending purchase processing failed:', error);
-      });
-    },
+      }),
   });
 
   useEffect(() => {

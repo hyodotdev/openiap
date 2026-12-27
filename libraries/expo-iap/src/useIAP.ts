@@ -29,6 +29,7 @@ import {
 } from './index';
 import ExpoIapModule from './ExpoIapModule';
 import {ExpoIapConsole} from './utils/debug';
+import {deliverPurchase} from './utils/purchaseDelivery';
 import type {PurchaseFlow, PurchaseFlowOutcome} from './purchase-flow-core';
 import {getPromotedProductIOS} from './modules/ios';
 import {restorePurchasesNative} from './utils/restorePurchases';
@@ -134,6 +135,10 @@ type UseIap = {
 };
 
 export interface UseIAPOptions {
+  /**
+   * Verify, grant and finish the purchase here. Return the promise of that work,
+   * so `availablePurchases` and `activeSubscriptions` refresh once it is done.
+   */
   onPurchaseSuccess?: (purchase: Purchase) => void;
   /**
    * The app's flow from `createPurchaseFlow`, which confirms and finishes
@@ -654,22 +659,18 @@ export function useIAP(options?: UseIAPOptions): UseIap {
       // this purchase is stale.
       invalidateReads(availablePurchasesReads.current);
       invalidateReads(activeSubscriptionsReads.current);
-      // Deliver first so a store refresh cannot delay finishing the transaction.
-      try {
-        const callbackResult: unknown =
-          optionsRef.current?.onPurchaseSuccess?.(purchase);
-        Promise.resolve(callbackResult).catch((error: unknown) => {
-          ExpoIapConsole.error('[useIAP] onPurchaseSuccess failed:', error);
-        });
-      } catch (error) {
-        ExpoIapConsole.error('[useIAP] onPurchaseSuccess failed:', error);
-      }
-
-      // With a purchase flow, its outcome refreshes once the purchase is
-      // finished instead.
-      if (!optionsRef.current?.purchaseFlow) {
-        await refreshAfterPurchase(purchase.productId);
-      }
+      await deliverPurchase({
+        deliver: () => optionsRef.current?.onPurchaseSuccess?.(purchase),
+        onDeliverFailed: (error) =>
+          ExpoIapConsole.error('[useIAP] onPurchaseSuccess failed:', error),
+        // With a purchase flow, its outcome refreshes once the purchase is
+        // finished instead.
+        refresh: async () => {
+          if (!optionsRef.current?.purchaseFlow) {
+            await refreshAfterPurchase(purchase.productId);
+          }
+        },
+      });
     },
     [refreshAfterPurchase],
   );

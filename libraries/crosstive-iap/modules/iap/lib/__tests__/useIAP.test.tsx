@@ -346,6 +346,16 @@ describe('purchases', () => {
     expect(Iap.fetchProducts).toHaveBeenCalledTimes(2);
   });
 
+  it('refreshes again once an async onPurchaseSuccess is done', async () => {
+    const work = deferred<void>();
+    await mount({onPurchaseSuccess: () => work.promise});
+    await act(() => emit('onPurchaseUpdated', purchase('1')));
+    expect(Iap.getAvailablePurchases).toHaveBeenCalledTimes(1);
+
+    await act(async () => work.resolve());
+    expect(Iap.getAvailablePurchases).toHaveBeenCalledTimes(2);
+  });
+
   it('drops a read that started before the purchase', async () => {
     const {hook} = await mount();
     const stale = deferred<never>();
@@ -371,17 +381,21 @@ describe('purchases', () => {
       () => {
         throw new Error('app');
       },
+      1,
     ],
-    ['rejects', () => Promise.reject(new Error('app'))],
-  ])('logs a callback that %s and still refreshes', async (_name, callback) => {
-    await mount({onPurchaseSuccess: callback});
-    await act(() => emit('onPurchaseUpdated', purchase('1')));
-    expect(consoleError).toHaveBeenCalledWith(
-      '[crosstive-iap] onPurchaseSuccess failed:',
-      expect.any(Error),
-    );
-    expect(Iap.getAvailablePurchases).toHaveBeenCalledTimes(1);
-  });
+    ['rejects', () => Promise.reject(new Error('app')), 2],
+  ])(
+    'logs a callback that %s and still refreshes',
+    async (_name, callback, refreshes) => {
+      await mount({onPurchaseSuccess: callback});
+      await act(() => emit('onPurchaseUpdated', purchase('1')));
+      expect(consoleError).toHaveBeenCalledWith(
+        '[crosstive-iap] onPurchaseSuccess failed:',
+        expect.any(Error),
+      );
+      expect(Iap.getAvailablePurchases).toHaveBeenCalledTimes(refreshes);
+    },
+  );
 
   it('calls the callback of the newest render', async () => {
     const older = jest.fn();

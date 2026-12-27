@@ -228,11 +228,11 @@ async function handlePurchase(purchase: Purchase) {
 
 function StoreScreen() {
   const { products, fetchProducts, requestPurchase } = useIAP({
-    onPurchaseSuccess: (purchase) => {
-      void handlePurchase(purchase).catch((error) => {
+    // Return the promise, so owned purchases refresh once you finish.
+    onPurchaseSuccess: (purchase) =>
+      handlePurchase(purchase).catch((error) => {
         reportPurchaseError(error);
-      });
-    },
+      }),
     onPurchaseError: (error) => {
       reportPurchaseError(error);
     },

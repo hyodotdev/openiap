@@ -43,6 +43,7 @@ import {
   isUserCancelledError,
   type PurchaseError,
 } from './utils/errorMapping';
+import {deliverPurchase} from './utils/purchaseDelivery';
 
 const report = (
   level: 'warn' | 'error',
@@ -62,6 +63,10 @@ const releaseConnection = (): void => {
 };
 
 export interface UseIAPOptions {
+  /**
+   * Verify, grant and finish the purchase here. Return the promise of that work,
+   * so `availablePurchases` and `activeSubscriptions` refresh once it is done.
+   */
   onPurchaseSuccess?: (purchase: Purchase) => void;
   /**
    * The app's flow from `createPurchaseFlow`, which confirms and finishes
@@ -384,20 +389,17 @@ export function useIAP(options?: UseIAPOptions): UseIAP {
       // Before the callback, which may read again.
       purchaseReads.invalidate();
       subscriptionReads.invalidate();
-      // The app hears first, so a refresh cannot delay finishing the purchase.
-      try {
-        const result: unknown =
-          optionsRef.current?.onPurchaseSuccess?.(purchase);
-        Promise.resolve(result).catch((error: unknown) => {
-          report('error', 'onPurchaseSuccess failed:', error);
-        });
-      } catch (error) {
-        report('error', 'onPurchaseSuccess failed:', error);
-      }
-      // A purchase flow refreshes when it settles the purchase instead.
-      if (!optionsRef.current?.purchaseFlow) {
-        await refreshAfterPurchase(purchase.productId);
-      }
+      await deliverPurchase({
+        deliver: () => optionsRef.current?.onPurchaseSuccess?.(purchase),
+        onDeliverFailed: (error) =>
+          report('error', 'onPurchaseSuccess failed:', error),
+        // A purchase flow refreshes when it settles the purchase instead.
+        refresh: async () => {
+          if (!optionsRef.current?.purchaseFlow) {
+            await refreshAfterPurchase(purchase.productId);
+          }
+        },
+      });
     },
     [purchaseReads, refreshAfterPurchase, subscriptionReads],
   );

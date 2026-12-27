@@ -327,14 +327,47 @@ describe('hooks/useIAP (renderer)', () => {
     });
 
     expect(onPurchaseSuccess).toHaveBeenCalledTimes(1);
-    expect(mockGetActiveSubscriptions).toHaveBeenCalledTimes(1);
-    expect(mockGetAvailablePurchases).toHaveBeenCalledTimes(1);
+    expect(mockGetActiveSubscriptions).toHaveBeenCalledTimes(2);
+    expect(mockGetAvailablePurchases).toHaveBeenCalledTimes(2);
     expect(consoleError).toHaveBeenCalledWith(
       '[RN-IAP]',
       '[useIAP] onPurchaseSuccess failed:',
       callbackError,
     );
     consoleError.mockRestore();
+  });
+
+  it.each([
+    ['refreshes again once an async onPurchaseSuccess is done', false, 2],
+    ['stops refreshing once the hook unmounts', true, 1],
+  ])('%s', async (_label, unmounts, refreshes) => {
+    let finish: () => void = () => {};
+    const onPurchaseSuccess = () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+    const Harness = () => {
+      useIAP({onPurchaseSuccess});
+      return null;
+    };
+    let renderer: ReturnType<typeof TestRenderer.create> | undefined;
+    await act(async () => {
+      renderer = TestRenderer.create(React.createElement(Harness));
+    });
+    mockGetAvailablePurchases.mockClear();
+
+    let delivery: unknown;
+    await act(async () => {
+      delivery = capturedPurchaseListener?.({id: 't1', productId: 'p1'});
+    });
+    expect(mockGetAvailablePurchases).toHaveBeenCalledTimes(1);
+
+    if (unmounts) await act(async () => renderer?.unmount());
+    await act(async () => {
+      finish();
+      await delivery;
+    });
+    expect(mockGetAvailablePurchases).toHaveBeenCalledTimes(refreshes);
   });
 
   it('reports a post-purchase refresh failure after delivering success', async () => {

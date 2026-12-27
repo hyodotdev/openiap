@@ -2,6 +2,7 @@
 import {useCallback, useEffect, useLayoutEffect, useState, useRef} from 'react';
 import {Platform} from 'react-native';
 import {RnIapConsole} from '../utils/debug';
+import {deliverPurchase} from '../utils/purchaseDelivery';
 import {
   restorePurchasesNative,
   toRestorePurchaseError,
@@ -299,6 +300,10 @@ type UseIap = {
 };
 
 export interface UseIapOptions {
+  /**
+   * Verify, grant and finish the purchase here. Return the promise of that work,
+   * so `availablePurchases` and `activeSubscriptions` refresh once it is done.
+   */
   onPurchaseSuccess?: (purchase: Purchase) => void;
   /**
    * The app's flow from `createPurchaseFlow`, which confirms and finishes
@@ -577,6 +582,7 @@ export function useIAP(options?: UseIapOptions): UseIap {
   );
 
   const refreshOwnership = useCallback(async (): Promise<void> => {
+    if (!isMountedRef.current) return;
     try {
       await getActiveSubscriptionsInternal();
     } catch (e) {
@@ -696,21 +702,16 @@ export function useIAP(options?: UseIapOptions): UseIap {
           // below publishes a newer one.
           invalidateReads(availablePurchasesReads.current);
           invalidateReads(activeSubscriptionsReads.current);
-          // Deliver first so store refresh latency cannot delay verification
-          // and transaction finalization in the host app.
-          try {
-            const callbackResult =
-              optionsRef.current?.onPurchaseSuccess?.(purchase);
-            void Promise.resolve(callbackResult).catch((e) => {
-              RnIapConsole.error('[useIAP] onPurchaseSuccess failed:', e);
-            });
-          } catch (e) {
-            RnIapConsole.error('[useIAP] onPurchaseSuccess failed:', e);
-          }
-
-          // With a purchase flow, its outcome refreshes once the purchase is
-          // finished instead.
-          if (!optionsRef.current?.purchaseFlow) await refreshOwnership();
+          await deliverPurchase({
+            deliver: () => optionsRef.current?.onPurchaseSuccess?.(purchase),
+            onDeliverFailed: (e) =>
+              RnIapConsole.error('[useIAP] onPurchaseSuccess failed:', e),
+            // With a purchase flow, its outcome refreshes once the purchase is
+            // finished instead.
+            refresh: async () => {
+              if (!optionsRef.current?.purchaseFlow) await refreshOwnership();
+            },
+          });
         },
         optionsRef.current?.purchaseUpdatedListenerOptions,
       );

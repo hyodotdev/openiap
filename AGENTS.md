@@ -213,11 +213,11 @@ them and syncs every target in `specs/client/generated-sync-manifest.mjs`:
 - `libraries/react-native-iap/src/purchase-flow.ts` (Expo owns its compatibility facade independently)
 - `libraries/expo-iap/src/utils/errorMapping.ts` and its
   `__tests__/errorMapping.shared.test.ts`, and
-  `libraries/expo-iap/src/utils/{purchaseFlowBinding,purchaseRequest}.ts`
+  `libraries/expo-iap/src/utils/{purchaseDelivery,purchaseFlowBinding,purchaseRequest}.ts`
   (mirrored from react-native-iap)
-- `libraries/expo-iap/src/__tests__/{kit-api,purchaseFlow,purchaseRequest}.shared.test.ts` (mirrored from react-native-iap)
+- `libraries/expo-iap/src/__tests__/{kit-api,purchaseDelivery,purchaseFlow,purchaseRequest}.shared.test.ts` (mirrored from react-native-iap)
 - `libraries/crosstive-iap/modules/iap/lib/{kit-api,purchase-flow-core,purchase-flow-confirmers}.ts`,
-  its `lib/utils/{errorMapping,purchaseFlowBinding,purchaseRequest}.ts`, and its
+  its `lib/utils/{errorMapping,purchaseDelivery,purchaseFlowBinding,purchaseRequest}.ts`, and its
   `*.shared.test.ts` files (mirrored); `src/`, `types/`, and `generated/` there
   come from `crosstive generate`
 - each library's `purchase-flow.vectors.json` test fixture (copied from

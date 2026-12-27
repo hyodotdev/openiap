@@ -180,7 +180,7 @@ onPurchaseSuccess: (purchase) => {
   // DON'T rely on purchase.currentPlanId - it may be wrong!
   const actualBasePlanId = purchasedBasePlanId;
 
-  // Save to your backend; hook callback promises are not observed.
+  // Save to your backend.
   void saveToBackend({
     purchaseToken: purchase.purchaseToken,
     basePlanId: actualBasePlanId,  // Use YOUR tracked value
