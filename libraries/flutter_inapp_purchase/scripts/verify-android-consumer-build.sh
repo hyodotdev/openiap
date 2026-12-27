@@ -13,14 +13,16 @@ cleanup() {
 }
 trap cleanup EXIT
 
-package_copy="$tmp_root/flutter_inapp_purchase"
+# The repository layout, so Gradle finds the Robolectric runtimes script.
+package_copy="$tmp_root/libraries/flutter_inapp_purchase"
 local_google_copy="$tmp_root/packages/google/openiap"
 local_core_copy="$tmp_root/packages/google/core"
 consumer_app="$tmp_root/openiap_consumer_smoke"
 conformance_copy="$tmp_root/packages/conformance/src/spec"
 
-cp -R "$package_root" "$tmp_root/"
-mkdir -p "$(dirname "$local_google_copy")"
+mkdir -p "$tmp_root/libraries" "$tmp_root/packages/google/gradle"
+cp -R "$package_root" "$tmp_root/libraries/"
+cp "$repo_root/packages/google/gradle/robolectric-runtimes.gradle" "$tmp_root/packages/google/gradle/"
 cp -R "$repo_root/packages/google/openiap" "$local_google_copy"
 cp -R "$repo_root/packages/google/core" "$local_core_copy"
 mkdir -p "$conformance_copy"
