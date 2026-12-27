@@ -68,8 +68,9 @@ npx crosstive run android`}</CodeBlock>
           A debug build links the store of the connected device: Meta Horizon
           for a Quest, Amazon for a Fire device, and Google Play for anything
           else. With several devices attached, <code>ANDROID_SERIAL</code> picks
-          one; without it the build links Google Play. A release build links
-          Google Play too. A store you name always wins:
+          one; without it the build links Google Play. A release build defaults
+          to Google Play. Name a store to override either default; it must match
+          the store flavor when the Gradle task names one:
         </p>
         <CodeBlock language="bash">{`npx crosstive build android --no-compile
 cd android
