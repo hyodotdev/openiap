@@ -273,12 +273,12 @@ prove that real store purchases work.
 ## Check scope
 
 Run `doctor` at the target app root, not the monorepo root. It does not
-recursively discover apps. Framework hints recognize Expo, React Native,
-Flutter, and KMP dependency declarations; other stacks report `unknown`.
+recursively discover apps. Framework hints recognize Expo, Crosstive,
+React Native, Flutter, and KMP dependency declarations; other stacks report `unknown`.
 The four `init` roles select guides, not four sets of diagnostic checks.
 
 Android checks inspect conventional `android/` Gradle and manifest files.
-iOS scene checks apply to Expo and React Native `ios/` projects. IAPKit key and
+iOS scene checks apply to Expo, Crosstive, and React Native `ios/` projects. IAPKit key and
 URL checks read env and app configuration files, including relevant Flutter
 assets. They are not a general source-code or secret scan. A custom layout or
 missing native directory can leave a check skipped; inspect

@@ -210,6 +210,7 @@ const CROSSTIVE_RELEASES: readonly ReleaseMetadata[] = [
     tag: 'react-native-iap-17.7.5',
   },
   { name: 'expo-iap', version: '6.8.5', tag: 'expo-iap-6.8.5' },
+  { name: '@hyodotdev/openiap', version: '0.6.2', tag: 'openiap-0.6.2' },
 ];
 
 const LOWER_ANDROID_REQUIREMENT_RELEASES: readonly ReleaseMetadata[] = [
@@ -1156,7 +1157,7 @@ function Releases() {
             <Link to="/docs/setup/crosstive">Crosstive Setup</Link> shows how to
             start and lists the differences.
           </p>
-          <h5 style={{ margin: '0 0 0.5rem 0' }}>Fixes in other libraries</h5>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Other packages</h5>
           <ul>
             <li>
               <strong>react-native-iap 17.7.5 and expo-iap 6.8.5</strong>: a
@@ -1172,6 +1173,11 @@ function Releases() {
               </Link>{' '}
               reports the product of each tap. Two quick taps could report the
               newer product twice.
+            </li>
+            <li>
+              <strong>@hyodotdev/openiap 0.6.2</strong>:{' '}
+              <code>openiap doctor</code> and <code>openiap kit setup</code>{' '}
+              recognize Crosstive apps.
             </li>
           </ul>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>

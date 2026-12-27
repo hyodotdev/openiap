@@ -1,6 +1,14 @@
+/** The React Native frameworks share one API, so only the package name differs. */
+const REACT_NATIVE_PACKAGES = {
+  expo: "expo-iap",
+  "react-native": "react-native-iap",
+  crosstive: "crosstive-iap",
+};
+
 export const SETUP_FRAMEWORKS = [
   "expo",
   "react-native",
+  "crosstive",
   "flutter",
   "kmp",
   "godot",
@@ -26,12 +34,13 @@ function renderSetupSnippet(framework, apiKey, productId) {
   switch (framework) {
     case "expo":
     case "react-native":
+    case "crosstive":
       return `import { Platform } from 'react-native';
 import {
   finishTransaction,
   verifyPurchaseWithProvider,
   type Purchase,
-} from '${framework === "expo" ? "expo-iap" : "react-native-iap"}';
+} from '${REACT_NATIVE_PACKAGES[framework]}';
 
 const iapkitPublishableKey = ${apiKeyLiteral};
 const expectedProductId = ${productIdLiteral};

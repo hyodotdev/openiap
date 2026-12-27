@@ -662,6 +662,28 @@ test("a workspace-linked project still detects its framework", () => {
   );
 });
 
+test("a Crosstive app is not reported as React Native", () => {
+  // It declares react-native too, and its iOS project gets the same checks.
+  withProject(
+    {
+      "package.json": JSON.stringify({
+        dependencies: { crosstive: "0.2.1", "react-native": "0.88.1" },
+      }),
+      ".env": "EXPO_PUBLIC_IAPKIT_API_KEY=openiap-kit_pk_1\n",
+      "ios/App/Info.plist":
+        "<key>UISceneDelegateClassName</key><string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>",
+    },
+    (root) => {
+      const result = doctor(root);
+      assert.equal(result.framework, "crosstive");
+      assert.deepEqual(result.findings.map((one) => one.id).sort(), [
+        "iapkit-env-unexpected-expo-prefix",
+        "ios-scene-delegate-missing",
+      ]);
+    },
+  );
+});
+
 test("react-native-iap inside an Expo app follows the Expo env rule", () => {
   withProject(
     {

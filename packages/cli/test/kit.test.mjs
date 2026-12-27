@@ -329,6 +329,21 @@ test("setup renders the shared framework snippets without authentication", async
   assert.equal(requests.length, count);
 });
 
+test("setup imports the package of the React Native framework asked for", async () => {
+  for (const [framework, name] of [
+    ["expo", "expo-iap"],
+    ["react-native", "react-native-iap"],
+    ["crosstive", "crosstive-iap"],
+  ]) {
+    const result = await run(["setup", "--framework", framework, "--json"]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(
+      JSON.parse(result.stdout).data.snippet.includes(`} from '${name}';`),
+      framework,
+    );
+  }
+});
+
 test("setup supports .NET MAUI and says what the example covers", async () => {
   const result = await run(["setup", "--framework", "maui", "--json"]);
   assert.equal(result.status, 0, result.stderr);
