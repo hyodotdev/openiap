@@ -320,11 +320,11 @@ bridges.
 These are published behavior. Change one only as a reviewed public change, not
 while moving code into a shared file:
 
-| Behavior                                                     | `react-native-iap`      | `expo-iap`                                  | `crosstive-iap`                                 |
-| ------------------------------------------------------------ | ----------------------- | ------------------------------------------- | ----------------------------------------------- |
-| `requestPurchase` that failed, was cancelled, or was refused | Resolves with `[]`      | Rejects with the error                      | Rejects with the error                          |
-| `getActiveSubscriptions` from `useIAP`                       | Returns the list        | Returns nothing; read `activeSubscriptions` | Returns the list                                |
-| `deepLinkToSubscriptionsIOS`                                 | Resolves with a boolean | Resolves with nothing                       | Not exported; `deepLinkToSubscriptions` does it |
+| Behavior                                                     | `react-native-iap`                             | `expo-iap`                                  | `crosstive-iap`                                 |
+| ------------------------------------------------------------ | ---------------------------------------------- | ------------------------------------------- | ----------------------------------------------- |
+| `requestPurchase` that failed, was cancelled, or was refused | Resolves with `[]`; an invalid request rejects | Rejects with the error                      | Rejects with the error                          |
+| `getActiveSubscriptions` from `useIAP`                       | Returns the list                               | Returns nothing; read `activeSubscriptions` | Returns the list                                |
+| `deepLinkToSubscriptionsIOS`                                 | Resolves with a boolean                        | Resolves with nothing                       | Not exported; `deepLinkToSubscriptions` does it |
 
 ### Order of work
 

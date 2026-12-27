@@ -67,8 +67,9 @@ npx crosstive run android`}</CodeBlock>
         <p>
           A debug build links the store of the connected device: Meta Horizon
           for a Quest, Amazon for a Fire device, and Google Play for anything
-          else. A release build links Google Play. To build for another store,
-          name it:
+          else. With several devices attached, <code>ANDROID_SERIAL</code> picks
+          one; without it the build links Google Play. A release build links
+          Google Play too. A store you name always wins:
         </p>
         <CodeBlock language="bash">{`npx crosstive build android --no-compile
 cd android

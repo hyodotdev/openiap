@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import type {PurchaseError} from 'crosstive-iap';
 import {useIAP, deepLinkToSubscriptions} from 'crosstive-iap';
+import Loading from '../src/components/Loading';
 import {useDataModal} from '../src/contexts/DataModalContext';
 import {getErrorMessage} from '../src/utils/errorUtils';
 import {purchaseFlow} from '../src/utils/purchaseFlow';
@@ -20,6 +21,7 @@ const subscriptionIds = [
 ];
 
 export default function AvailablePurchases() {
+  const [connectionError, setConnectionError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [isCheckingStatus, setIsCheckingStatus] = useState(false);
   const [restoring, setRestoring] = useState(false);
@@ -40,7 +42,9 @@ export default function AvailablePurchases() {
     getActiveSubscriptions,
     fetchProducts,
     restorePurchases,
+    reconnect,
   } = useIAP({
+    onError: (error) => setConnectionError(getErrorMessage(error)),
     // Restore re-confirms owned purchases through the app's purchase flow.
     purchaseFlow,
     onPurchaseSuccess: (purchase) => {
@@ -192,6 +196,14 @@ export default function AvailablePurchases() {
       );
     });
   };
+
+  if (!connected) {
+    const retry = () => {
+      setConnectionError(null);
+      void reconnect();
+    };
+    return <Loading error={connectionError} onRetry={retry} />;
+  }
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
