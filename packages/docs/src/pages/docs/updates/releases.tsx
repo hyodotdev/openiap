@@ -1150,7 +1150,7 @@ function Releases() {
                 <li>
                   <code>getTransactionJwsIOS</code> returns <code>null</code>{' '}
                   when there is no transaction, as documented, instead of{' '}
-                  <code>sku-not-found</code>. Expo returns an empty string.
+                  <code>sku-not-found</code>.
                 </li>
                 <li>
                   On macOS 15.2 and later, the purchase sheet opens in the
