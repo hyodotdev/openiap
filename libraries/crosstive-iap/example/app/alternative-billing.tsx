@@ -89,8 +89,9 @@ function AlternativeBillingScreen() {
   const [isReconnecting, setIsReconnecting] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
 
-  // Every failed purchase reaches both the listener and requestPurchase's
-  // rejection, so this is safe to run twice; only the listener alerts.
+  // A store failure reaches the listener and requestPurchase's rejection, so
+  // only the listener alerts. An invalid request only rejects; the status text
+  // shows it.
   const showPurchaseError = useCallback((error: PurchaseError) => {
     console.log('Purchase failed:', error);
     setIsProcessing(false);
