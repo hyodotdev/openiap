@@ -12,7 +12,7 @@ let package = Package(
     ],
     dependencies: [
         .package(name: "FlutterFramework", path: "../FlutterFramework"),
-        .package(url: "https://github.com/hyodotdev/openiap.git", from: "4.5.2"),
+        .package(url: "https://github.com/hyodotdev/openiap.git", from: "4.5.3"),
     ],
     targets: [
         .target(
