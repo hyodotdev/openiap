@@ -12,7 +12,7 @@
     "@crosstive/clipboard": "0.2.1",
     "@crosstive/router": "0.2.1",
     "crosstive": "0.2.1",
-    "crosstive-iap": "link:../modules/iap",
+    "crosstive-iap": "workspace:*",
     "react": "19.3.0",
     "react-native": "0.88.1",
     "react-native-safe-area-context": "^5.5.2",
@@ -33,5 +33,8 @@
   },
   "engines": {
     "node": ">= 22.13.0"
-  }
+  },
+  "workspaces": [
+    "../modules/iap"
+  ]
 }

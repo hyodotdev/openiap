@@ -8,7 +8,7 @@
         "@crosstive/clipboard": "0.2.1",
         "@crosstive/router": "0.2.1",
         "crosstive": "0.2.1",
-        "crosstive-iap": "link:../modules/iap",
+        "crosstive-iap": "workspace:*",
         "react": "19.3.0",
         "react-native": "0.88.1",
         "react-native-safe-area-context": "^5.5.2",
@@ -26,6 +26,15 @@
         "@types/react": "^19.2.0",
         "react-native-dotenv": "^3.4.11",
         "typescript": "^5.9.2",
+      },
+    },
+    "../modules/iap": {
+      "name": "crosstive-iap",
+      "version": "0.0.0",
+      "peerDependencies": {
+        "crosstive": ">=0.2.1 <0.3.0",
+        "react": ">=19.0.0",
+        "react-native": ">=0.88.0",
       },
     },
   },
@@ -390,7 +399,7 @@
 
     "crosstive": ["crosstive@0.2.1", "", { "optionalDependencies": { "@crosstive/cli-darwin-arm64": "0.2.1", "@crosstive/cli-darwin-x64": "0.2.1", "@crosstive/cli-linux-arm64": "0.2.1", "@crosstive/cli-linux-x64": "0.2.1", "@crosstive/cli-win32-x64": "0.2.1" }, "peerDependencies": { "react": ">=19.0.0", "react-native": ">=0.88.0" }, "optionalPeers": ["react", "react-native"], "bin": { "crosstive": "bin/crosstive.js" } }, "sha512-CXaaMgSKNnHYS8QV94Oyw21BNGTeT+agTWS+g89kgzgvxaVfmVRL6zqFUAmmu+OxHQtX8DYSgYe60G3HzHrfIw=="],
 
-    "crosstive-iap": ["crosstive-iap@link:../modules/iap", {}],
+    "crosstive-iap": ["crosstive-iap@workspace:../modules/iap"],
 
     "csstype": ["csstype@3.2.4", "", {}, "sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ=="],
 
