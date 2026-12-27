@@ -9,7 +9,7 @@
 //
 //   node scripts/e2e/android/run.mjs [--store play|amazon|horizon]
 //     [--cells google,rn,expo,flutter,kmp,maui,godot]
-//     [--scenarios consumable,non-consumable,subscription,upgrade,restore,cancel-subscription]
+//     [--scenarios consumable,non-consumable,subscription,upgrade,restore,api-check,cancel-subscription]
 //     [--serial SERIAL] [--out DIR] [--skip-build (reinstall the last build)]
 //     [--max-expiry-wait MINUTES] [--host-port 3101]
 //
@@ -23,6 +23,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
+import { judgeApiCheck } from "../api-check.mjs";
 import { health, startKitServer, verifyRequestsSince } from "../kit-server.mjs";
 import {
   finishOnInterrupt,
@@ -30,7 +31,7 @@ import {
   wasInterrupted,
 } from "../on-interrupt.mjs";
 import { createRunDir, tableCell } from "../run-output.mjs";
-import { Device, listDevices } from "./adb.mjs";
+import { allText, Device, listDevices } from "./adb.mjs";
 import { AppTester } from "./app-tester.mjs";
 import { canvasPoints, CELLS } from "./cells.mjs";
 import { cancelPlaySubscriptions } from "./play-subscriptions.mjs";
@@ -61,6 +62,7 @@ const DEFAULT_SCENARIOS = [
   "non-consumable",
   "subscription",
   "restore",
+  "api-check",
   "cancel-subscription",
 ];
 const SCENARIO_ORDER = [
@@ -69,6 +71,7 @@ const SCENARIO_ORDER = [
   "subscription",
   "upgrade",
   "restore",
+  "api-check",
   "cancel-subscription",
 ];
 
@@ -555,6 +558,16 @@ async function cancelSubscription(cellCtx) {
   return outcome;
 }
 
+async function loggedApiCheck() {
+  let log = "";
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    log = device.logcat(["-s", "godot:I"]);
+    if (log.includes("API check:")) break;
+    await sleep(2000);
+  }
+  return log;
+}
+
 async function runScenario(cellCtx, scenario) {
   switch (scenario) {
     case "consumable": {
@@ -657,6 +670,15 @@ async function runScenario(cellCtx, scenario) {
           ? `restore lists ${expected.join(", ")}`
           : "restore finished (nothing owned to list)",
       };
+    }
+    case "api-check": {
+      const { canvas } = CELLS[cellCtx.cell];
+      if (canvas) device.logcatClear();
+      maestro(cellCtx, "api-check");
+      // A canvas example (Godot) logs its result instead of exposing text.
+      return judgeApiCheck(
+        canvas ? await loggedApiCheck() : allText(await device.nodes()),
+      );
     }
     case "cancel-subscription": {
       if (state.subscription === "prepaid")

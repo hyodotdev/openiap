@@ -62,6 +62,23 @@ function storeEnv(ctx) {
 }
 const storeSource = (ctx) => (ctx.store === "horizon" ? "explicit" : "device");
 
+/** Publishes this checkout's openiap-google to a folder: a Godot export links it only from a Maven repository. */
+function publishGoogle(ctx) {
+  const repo = path.join(ctx.cellOut, "maven");
+  const google = path.join(ctx.repoRoot, "packages/google");
+  ctx.run(
+    path.join(google, "gradlew"),
+    [
+      ":openiap-core:publishMavenPublicationToMavenLocal",
+      ":openiap:publishMavenPublicationToMavenLocal",
+      `-POPENIAP_PUBLISH_VARIANT=${ctx.store}`,
+      `-Dmaven.repo.local=${repo}`,
+    ],
+    { cwd: google },
+  );
+  return repo;
+}
+
 // Embeds the JS bundle in the debug APK so no Metro is needed (React Native and Expo).
 function embedBundleInitScript(out) {
   const file = path.join(out, "embed-js-bundle.gradle");
@@ -357,11 +374,20 @@ export const CELLS = {
       ),
     async build(ctx) {
       const lib = path.join(ctx.repoRoot, "libraries/maui-iap");
+      const google = path.join(ctx.repoRoot, "packages/google");
+      const gradlew = path.join(google, "gradlew");
+      // The example links these prebuilt AARs, and dotnet does not rebuild them.
       ctx.run(
-        path.join(ctx.repoRoot, "packages/google/gradlew"),
-        [":openiap:assembleRelease"],
-        { cwd: path.join(lib, "android") },
+        gradlew,
+        [
+          ":openiap-core:assembleRelease",
+          `:openiap:assemble${FLAVOR[ctx.store]}Release`,
+        ],
+        { cwd: google },
       );
+      ctx.run(gradlew, [":openiap:assembleRelease"], {
+        cwd: path.join(lib, "android"),
+      });
       // An incremental build can ship stale resource ids, and the app then dies at launch with
       // Resources$NotFoundException; build the Android target from clean outputs.
       for (const dir of ["bin", "obj"])
@@ -404,6 +430,7 @@ export const CELLS = {
         SUBSCRIPTION: [360, 624],
         UPGRADE: [360, 709],
         RESTORE: [360, 819],
+        API_CHECK: [360, 989],
       },
     },
     preflight(ctx) {
@@ -453,7 +480,11 @@ export const CELLS = {
               ),
           );
         }
-        ctx.run("make", ["export-android"], { cwd: lib, env: storeEnv(ctx) });
+        ctx.run(
+          "make",
+          ["export-android", `OPENIAP_MAVEN_REPO=${publishGoogle(ctx)}`],
+          { cwd: lib, env: storeEnv(ctx) },
+        );
       });
       return requireStoreLine(ctx.buildLog, ctx.store, storeSource(ctx));
     },

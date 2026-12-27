@@ -7,7 +7,7 @@
 // verified. At the end it puts the device and sandbox account back.
 //
 //   node scripts/e2e/ios/run.mjs [--cells apple,rn,expo,expo-onside,flutter,kmp,maui,godot]
-//     [--scenarios consumable,non-consumable,subscription,restore,cancel-subscription,upgrade]
+//     [--scenarios consumable,non-consumable,subscription,restore,api-check,cancel-subscription,upgrade]
 //     [--device UDID] [--team TEAM_ID] [--out DIR] [--skip-build (reinstall the last build)]
 //     [--enter-sandbox-password] [--clear-sandbox-history]
 //
@@ -24,6 +24,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
+import { judgeApiCheck } from "../api-check.mjs";
 import { health, startKitServer, verifyRequestsSince } from "../kit-server.mjs";
 import {
   finishOnInterrupt,
@@ -61,6 +62,7 @@ const DEFAULT_SCENARIOS = [
   "non-consumable",
   "subscription",
   "restore",
+  "api-check",
   "cancel-subscription",
 ];
 const SCENARIO_ORDER = [
@@ -69,6 +71,7 @@ const SCENARIO_ORDER = [
   "subscription",
   "upgrade",
   "restore",
+  "api-check",
   "cancel-subscription",
 ];
 
@@ -545,6 +548,53 @@ async function restoreScenario(cell, cellOut, kitLog) {
     : { result: "FAIL", detail: "restore logged no valid Apple verification" };
 }
 
+async function loggedApiCheck(cell, cellOut) {
+  const copy = path.join(cellOut, "api-check.log");
+  fs.rmSync(copy, { force: true });
+  let log = "";
+  for (let attempt = 0; attempt < 15; attempt += 1) {
+    spawnSync(
+      "xcrun",
+      [
+        ...["devicectl", "device", "copy", "from", "--device", udid],
+        ...["--domain-type", "appDataContainer"],
+        ...["--domain-identifier", BUNDLE_ID],
+        ...["--source", CELLS[cell].logFile, "--destination", copy],
+      ],
+      { stdio: "ignore" },
+    );
+    if (fs.existsSync(copy)) log = fs.readFileSync(copy, "utf8");
+    if (log.includes("API check:")) break;
+    await sleep(2000);
+  }
+  return log;
+}
+
+async function apiCheckScenario(cell, cellOut) {
+  return flowThenSheet(
+    cell,
+    "api-check",
+    cellOut,
+    { appearWithinMs: 3000 },
+    async (wda, sheet) => {
+      const row = judgeApiCheck(
+        CELLS[cell].logFile
+          ? await loggedApiCheck(cell, cellOut)
+          : flatten(await wda.tree())
+              .map((node) => node.label)
+              .join("\n"),
+      );
+      if (sheet.outcome !== "no-sheet") {
+        row.result = "FAIL";
+        row.detail += `; a store sheet opened (${sheet.outcome})`;
+      }
+      if (row.result === "FAIL")
+        row.detail += `; screen: ${await saveScreen(wda, cellOut, "api-check")}`;
+      return row;
+    },
+  );
+}
+
 async function cancelScenario(cell, cellOut) {
   const { cancelTried } = state;
   maestro(cell, "manage", cellOut);
@@ -686,6 +736,8 @@ async function runCell(cell, ctx) {
     try {
       if (scenario === "restore")
         row(scenario, await restoreScenario(cell, cellOut, ctx.kitLog));
+      else if (scenario === "api-check")
+        row(scenario, await apiCheckScenario(cell, cellOut));
       else if (scenario === "cancel-subscription")
         row(scenario, await cancelScenario(cell, cellOut));
       else

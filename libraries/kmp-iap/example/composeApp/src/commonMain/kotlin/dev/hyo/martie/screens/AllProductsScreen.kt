@@ -31,6 +31,7 @@ fun AllProductsScreen(navController: NavController) {
     val scope = rememberCoroutineScope()
     var products by remember { mutableStateOf<List<Product>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
+    var connected by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
 
     fun loadProducts() {
@@ -38,7 +39,7 @@ fun AllProductsScreen(navController: NavController) {
             loading = true
             message = null
             try {
-                kmpIapInstance.initConnection()
+                connected = kmpIapInstance.initConnection()
                 products = kmpIapInstance.fetchProducts {
                     skus = AllProductIds
                     type = ProductQueryType.All
@@ -85,6 +86,8 @@ fun AllProductsScreen(navController: NavController) {
             ) {
                 Text(if (loading) "Loading..." else "Reload Products")
             }
+
+            if (connected) StoreApiCheckSection()
 
             if (loading) {
                 Box(

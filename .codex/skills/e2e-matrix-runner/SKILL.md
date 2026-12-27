@@ -132,7 +132,8 @@ even when payment cannot proceed; mark the missing completion step `BLOCKED`.
 
 **iOS.** `bun run e2e:ios` (`scripts/e2e/ios/run.mjs`) runs the iOS cells
 unattended. Per example it builds against this checkout, installs, and runs the
-scenarios `consumable`, `non-consumable`, `subscription`, `restore` and
+scenarios `consumable`, `non-consumable`, `subscription`, `restore`, `api-check`
+(the example's Check Store APIs button; needs no purchase) and
 `cancel-subscription` (`upgrade` is opt-in: its yearly sandbox plan takes an
 hour to expire). Maestro drives the app with `scripts/e2e/ios/flows/<cell>/`,
 maestro-runner's cached WebDriverAgent completes Apple's sheets, and a purchase
@@ -173,7 +174,8 @@ cancels subscriptions and waits for expiry, consumes or re-buys Certified to
 match the pre-run ownership, deletes only the App Tester rows the run created (a
 Certified row from before the run makes `non-consumable` a `SKIP`), reinstalls
 the previously installed APK and removes its reverse rule. Horizon is
-build-only. Martie's Play `premium` monthly plan is prepaid, so
+build-only. `api-check` taps **Check Store APIs** in each example and passes only
+when every check does. Martie's Play `premium` monthly plan is prepaid, so
 `cancel-subscription` needs `upgrade` in the same run. The Flutter cell needs
 the Flutter version CI pins on `PATH`: 3.50 requires AGP 9, and the example
 takes its AGP from `packages/google`. Narrow with `--cells`, `--scenarios` and

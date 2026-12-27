@@ -80,6 +80,10 @@ struct AllProductsView: View {
                             emptyStateCard
                         }
 
+                        if store.isConnected && !isLoading {
+                            StoreApiCheckCard()
+                        }
+
                         // Display all products sorted by type: non-consumable, consumable, then subscriptions
                         ForEach(sortedAllProducts, id: \.id) { unifiedProduct in
                             switch unifiedProduct {

@@ -24,6 +24,10 @@ config/icon="res://openiap-logo.png"
 GodotIapPlugin="*res://addons/godot-iap/godot_iap.gd"
 IapManager="*res://iap_manager.gd"
 
+[debug]
+
+file_logging/enable_file_logging=true
+
 [display]
 
 window/size/viewport_width=720
