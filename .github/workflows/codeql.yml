@@ -241,6 +241,8 @@ jobs:
           # A retry may clear the NDK this job half-installed (React Native's default).
           GRADLE_NETWORK_RETRY_NDK_VERSION: "27.1.12297006"
         run: |
+          # The example resolves the published openiap-google.
+          node "$GITHUB_WORKSPACE/scripts/ci/wait-for-openiap-natives.mjs" google
           bun install --frozen-lockfile
           bunx crosstive build android --no-compile
           "$GITHUB_WORKSPACE/scripts/ci/retry-gradle.sh" android/gradlew \

@@ -120,6 +120,8 @@ case "$phase:$component" in
     build_example expoiapexample ExpoIAPExample
     ;;
   prepare:crosstive)
+    # The example resolves the published Swift package, which a release tags last.
+    node scripts/ci/wait-for-openiap-natives.mjs apple-swiftpm
     cd libraries/crosstive-iap/example
     bun install --frozen-lockfile
     # Codemagic installs only the bun binary, without its bunx link.
