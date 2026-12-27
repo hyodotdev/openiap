@@ -69,8 +69,9 @@ npx crosstive run android`}</CodeBlock>
           for a Quest, Amazon for a Fire device, and Google Play for anything
           else. With several devices attached, <code>ANDROID_SERIAL</code> picks
           one; without it the build links Google Play. A release build defaults
-          to Google Play. Name a store to override either default; it must match
-          the store flavor when the Gradle task names one:
+          to Google Play. To override either default, name the store with{' '}
+          <code>openiapStore</code> or a store flavor in the Gradle task; if you
+          use both, they must match:
         </p>
         <CodeBlock language="bash">{`npx crosstive build android --no-compile
 cd android
