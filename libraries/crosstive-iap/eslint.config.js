@@ -5,6 +5,7 @@ const tseslint = require('typescript-eslint');
 module.exports = tseslint.config(
   {
     ignores: [
+      'modules/iap/dist',
       'modules/iap/src',
       'modules/iap/types',
       'modules/iap/generated',

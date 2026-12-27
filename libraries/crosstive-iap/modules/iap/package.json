@@ -3,10 +3,11 @@
   "version": "0.0.0",
   "description": "In-app purchases for Crosstive apps, on the OpenIAP Client Protocol",
   "main": "lib/index.ts",
-  "types": "lib/index.ts",
+  "types": "dist/lib/index.d.ts",
   "files": [
     "lib",
     "!lib/**/__tests__",
+    "dist",
     "src",
     "types",
     "generated",

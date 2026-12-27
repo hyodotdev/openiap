@@ -1,5 +1,6 @@
 node_modules/
 build/
+modules/*/dist/
 coverage/
 .swiftpm/
 .gradle/

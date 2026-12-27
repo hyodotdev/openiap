@@ -24,6 +24,7 @@ Never edit these by hand:
 
 - `src/`, `types/`, `generated/`, `spec.ir.json`, `Package.swift`, `CrosstiveIap.podspec`, and `react-native.config.js` come from the spec and `crosstive-module.json`. Run `bun run generate` (it needs Rust).
 - `lib/types.ts`, `lib/vega-adapter.ts`, `lib/kit-api.ts`, `lib/purchase-flow-*.ts`, the mirrored `lib/utils/*.ts`, and the `*.shared.test.ts` files come from `specs/client/generated-sync-manifest.mjs`. Edit the source it names, then run `cd specs/client && bun run generate`.
+- `modules/iap/dist` holds the type files the package publishes, so an app never type-checks this source. `bun run build:types` writes it; it is not committed.
 - `example/ios`, `example/android`, and `example/web` are written by `crosstive build` and are not committed. Change `example/crosstive.json`.
 
 `scripts/sync-versions.sh` moves the openiap-apple version in `crosstive-module.json`, `Package.swift`, and the podspec at each release.

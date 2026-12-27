@@ -8,9 +8,10 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
+    "build:types": "tsc -p tsconfig.types.json",
     "test": "jest",
     "test:coverage": "jest --coverage",
-    "verify:consumer-install": "node ../../scripts/verify-npm-consumer-install.mjs --package modules/iap --package-name crosstive-iap --required openiap-versions.json --required lib/index.ts --required android/openiap-store.gradle --required Package.swift"
+    "verify:consumer-install": "bun run build:types && node ../../scripts/verify-npm-consumer-install.mjs --package modules/iap --package-name crosstive-iap --required openiap-versions.json --required lib/index.ts --required dist/lib/index.d.ts --required android/openiap-store.gradle --required Package.swift"
   },
   "devDependencies": {
     "@types/jest": "^29.5.14",
