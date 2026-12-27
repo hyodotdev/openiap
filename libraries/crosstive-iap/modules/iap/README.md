@@ -2,7 +2,7 @@
 
 In-app purchases for [Crosstive](https://www.npmjs.com/package/crosstive) apps, on the [OpenIAP Client Protocol](https://openiap.dev). StoreKit 2 on iOS; Google Play, Meta Horizon, or Amazon Appstore on Android.
 
-The functions, types, error codes, and `useIAP` hook match [react-native-iap](https://github.com/hyodotdev/openiap/tree/main/libraries/react-native-iap) and [expo-iap](https://github.com/hyodotdev/openiap/tree/main/libraries/expo-iap). Only the native bridge differs: this package is a Crosstive module, so your app needs neither Nitro nor Expo.
+The functions, types, error codes, and `useIAP` hook match [react-native-iap](https://github.com/hyodotdev/openiap/tree/main/libraries/react-native-iap) and [expo-iap](https://github.com/hyodotdev/openiap/tree/main/libraries/expo-iap), apart from the [limits](#limits) below. This package is a Crosstive module, so your app needs neither Nitro nor Expo.
 
 **[Setup guide](https://openiap.dev/docs/setup/crosstive)** · [API reference](https://openiap.dev/docs/apis) · [Errors](https://openiap.dev/docs/errors)
 
@@ -59,6 +59,8 @@ export function Store() {
 
 - Vega OS and the Onside marketplace are not supported.
 - `requestPurchase` rejects when a purchase fails or the user cancels, as in expo-iap; react-native-iap resolves with an empty list. A store failure or cancellation reaches the error listener too, so show it in one place only; an invalid request only rejects.
+- Pass `apiKey` in every IAPKit call. There is no app setting for it.
+- `deepLinkToSubscriptionsIOS` and `deepLinkToSubscriptionsAndroid` are not exported; `deepLinkToSubscriptions` works on both platforms. For `requestReceiptRefreshIOS`, call `syncIOS()` and then `getReceiptDataIOS()`.
 
 ## AI assistants
 

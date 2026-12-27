@@ -76,6 +76,7 @@ class IapModule : IapSpec {
     private val connection = Mutex()
 
     override fun javaScriptStopped() {
+        forgetEvents()
         Crosstive.scope.launch(Dispatchers.Main) { runCatching { disconnect() } }
     }
 
@@ -113,10 +114,14 @@ class IapModule : IapSpec {
         try {
             !lazyStore.isInitialized() || store.endConnection()
         } finally {
-            // Events of a closed connection must not reach the next one.
-            listOf(updates, errors, billingIssues, userChoices, developerBilling).forEach { events ->
-                events.forget { true }
-            }
+            forgetEvents()
+        }
+    }
+
+    // Events of a closed connection must not reach the next one.
+    private fun forgetEvents() {
+        listOf(updates, errors, billingIssues, userChoices, developerBilling).forEach { events ->
+            events.forget { true }
         }
     }
 

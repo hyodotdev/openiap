@@ -1,3 +1,4 @@
+import type {Json} from 'crosstive';
 import * as React from 'react';
 import {Platform} from 'react-native';
 import {createRoot, type Root} from 'test-renderer';
@@ -23,7 +24,7 @@ const purchase = (id: string, productId = 'premium') =>
     quantity: 1,
     purchaseState: 'purchased',
     isAutoRenewing: true,
-  }) as unknown as Purchase;
+  }) as const;
 
 const deferred = <T,>() => {
   let resolve!: (value: T) => void;
@@ -200,6 +201,24 @@ describe('connection', () => {
     expect(hook().connected).toBe(false);
   });
 
+  it('keeps a newer connection when an older attempt fails', async () => {
+    const onError = jest.fn();
+    const {hook} = await mount({onError});
+    const older = deferred<boolean>();
+    Iap.initConnection
+      .mockReturnValueOnce(older.promise)
+      .mockResolvedValueOnce(true);
+    await act(async () => {
+      const first = hook().reconnect();
+      await hook().reconnect();
+      older.reject(storeError('init-connection'));
+      expect(await first).toBe(false);
+    });
+    expect(hook().connected).toBe(true);
+    expect(listenerCount('onPurchaseUpdated')).toBe(1);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
   it('ignores work that outlives the component', async () => {
     const pending = deferred<boolean>();
     Iap.initConnection.mockReturnValueOnce(pending.promise);
@@ -223,14 +242,14 @@ describe('store reads', () => {
 
   it('never replaces a product with an older response', async () => {
     const {hook} = await mount();
-    const older = deferred<never>();
+    const older = deferred<Json>();
     Iap.fetchProducts
       .mockReturnValueOnce(older.promise)
       .mockResolvedValueOnce([product('coins', '$3')]);
     await act(async () => {
       const first = hook().fetchProducts({skus: ['coins', 'gems']});
       await hook().fetchProducts({skus: ['coins']});
-      older.resolve([product('coins', '$1'), product('gems', '$2')] as never);
+      older.resolve([product('coins', '$1'), product('gems', '$2')]);
       await first;
     });
     expect(
@@ -256,26 +275,26 @@ describe('store reads', () => {
 
   it('publishes the newest read, or an older one when that fails', async () => {
     const {hook} = await mount();
-    const older = deferred<never>();
+    const older = deferred<Json>();
     Iap.getAvailablePurchases
       .mockReturnValueOnce(older.promise)
-      .mockResolvedValueOnce([purchase('new')] as never);
+      .mockResolvedValueOnce([purchase('new')]);
     await act(async () => {
       const first = hook().getAvailablePurchases();
       await hook().getAvailablePurchases();
-      older.resolve([purchase('old')] as never);
+      older.resolve([purchase('old')]);
       await first;
     });
     expect(hook().availablePurchases.map(({id}) => id)).toEqual(['new']);
 
-    const second = deferred<never>();
+    const second = deferred<Json>();
     Iap.getAvailablePurchases
       .mockReturnValueOnce(second.promise)
       .mockRejectedValueOnce(storeError('service-error'));
     await act(async () => {
       const slow = hook().getAvailablePurchases();
       await expect(hook().getAvailablePurchases()).rejects.toThrow();
-      second.resolve([purchase('slow')] as never);
+      second.resolve([purchase('slow')]);
       await slow;
     });
     expect(hook().availablePurchases.map(({id}) => id)).toEqual(['slow']);
@@ -312,7 +331,7 @@ describe('store reads', () => {
 
   it('restores, then reads purchases with the caller’s options', async () => {
     const {hook} = await mount();
-    Iap.getAvailablePurchases.mockResolvedValue([purchase('1')] as never);
+    Iap.getAvailablePurchases.mockResolvedValue([purchase('1')]);
     await act(() =>
       hook().restorePurchases({onlyIncludeActiveItemsIOS: false}),
     );
@@ -356,16 +375,29 @@ describe('purchases', () => {
     expect(Iap.getAvailablePurchases).toHaveBeenCalledTimes(2);
   });
 
+  it('stops refreshing when it unmounts during onPurchaseSuccess', async () => {
+    const work = deferred<void>();
+    const other = await mount();
+    const {unmount} = await mount({onPurchaseSuccess: () => work.promise});
+    await act(() => emit('onPurchaseUpdated', purchase('1')));
+    Iap.getAvailablePurchases.mockClear();
+
+    await unmount();
+    await act(async () => work.resolve());
+    expect(Iap.getAvailablePurchases).not.toHaveBeenCalled();
+    expect(other.hook().connected).toBe(true);
+  });
+
   it('drops a read that started before the purchase', async () => {
     const {hook} = await mount();
-    const stale = deferred<never>();
+    const stale = deferred<Json>();
     Iap.getAvailablePurchases
       .mockReturnValueOnce(stale.promise)
       .mockRejectedValueOnce(storeError('service-error'));
     await act(async () => {
       const read = hook().getAvailablePurchases();
       emit('onPurchaseUpdated', purchase('1'));
-      stale.resolve([purchase('stale')] as never);
+      stale.resolve([purchase('stale')]);
       await read;
     });
     expect(hook().availablePurchases).toEqual([]);

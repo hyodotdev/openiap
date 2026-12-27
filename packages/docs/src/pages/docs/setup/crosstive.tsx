@@ -190,11 +190,20 @@ export function Store() {
             rejects.
           </li>
           <li>
-            <code>deepLinkToSubscriptionsIOS</code> is not exported. Call{' '}
+            Pass <code>apiKey</code> in every IAPKit call. There is no app
+            setting for it.
+          </li>
+          <li>
+            <code>deepLinkToSubscriptionsIOS</code> and{' '}
+            <code>deepLinkToSubscriptionsAndroid</code> are not exported. Call{' '}
             <Link to="/docs/apis/deep-link-to-subscriptions">
               <code>deepLinkToSubscriptions</code>
             </Link>{' '}
             on both platforms.
+          </li>
+          <li>
+            <code>requestReceiptRefreshIOS</code> is not exported. Call{' '}
+            <code>syncIOS()</code>, then <code>getReceiptDataIOS()</code>.
           </li>
         </ul>
       </section>

@@ -1,4 +1,4 @@
-import type {Json, Subscription} from 'crosstive';
+import type {Subscription} from 'crosstive';
 import {Platform} from 'react-native';
 import {Iap} from './native';
 import type {
@@ -14,8 +14,8 @@ import {
   type PurchaseErrorProps,
 } from './utils/errorMapping';
 
-// The native module sends the JSON form of a schema type.
-const payload = <T>(event: Json): T => event as unknown as T;
+// As in `callStore`, the caller names the schema type whose JSON form it gets.
+const payload = <T>(event: unknown): T => event as T;
 
 // StoreKit replays transactions, so each listener drops the ids it has seen.
 const SEEN_LIMIT = 512;

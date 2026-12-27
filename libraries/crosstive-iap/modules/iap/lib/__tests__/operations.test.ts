@@ -14,14 +14,14 @@ const applePurchase = {
   quantity: 1,
   purchaseState: 'purchased',
   isAutoRenewing: false,
-};
+} as const;
 const googlePurchase = {
   ...applePurchase,
   store: 'google',
   storeId: 'play',
   platform: 'android',
   purchaseToken: 'token',
-} as unknown as Purchase;
+} as const;
 
 const setPlatform = (os: string): void =>
   void Object.assign(Platform, {OS: os});
@@ -141,12 +141,14 @@ describe('requestPurchase', () => {
     setPlatform('android');
     await expect(
       IAP.requestPurchase({
-        request: {google: {skus: ['premium'], purchaseToken: 'old'}} as never,
+        // @ts-expect-error JavaScript callers can pass a subscription option here
+        request: {google: {skus: ['premium'], purchaseToken: 'old'}},
         type: 'in-app',
       }),
     ).rejects.toMatchObject({code: ErrorCode.DeveloperError});
     await expect(
-      IAP.requestPurchase({request: both, type: 'all' as never}),
+      // @ts-expect-error only fetchProducts takes 'all'
+      IAP.requestPurchase({request: both, type: 'all'}),
     ).rejects.toMatchObject({code: ErrorCode.DeveloperError});
   });
 });
@@ -182,9 +184,8 @@ describe('purchases', () => {
 
 describe('finishTransaction', () => {
   it('sends iOS the purchase', async () => {
-    const purchase = applePurchase as unknown as Purchase;
-    await IAP.finishTransaction({purchase});
-    expect(Iap.finishTransaction).toHaveBeenCalledWith(purchase, false);
+    await IAP.finishTransaction({purchase: applePurchase});
+    expect(Iap.finishTransaction).toHaveBeenCalledWith(applePurchase, false);
   });
 
   it('acknowledges or consumes by token on Android', async () => {
@@ -368,7 +369,7 @@ describe('platform operations', () => {
   ] as const)('%s rejects another store’s purchase', async (member, call) => {
     Iap[member].mockResolvedValue([applePurchase]);
     await expect(call()).resolves.toEqual([applePurchase]);
-    Iap[member].mockResolvedValue([googlePurchase as never]);
+    Iap[member].mockResolvedValue([googlePurchase]);
     await expect(call()).rejects.toMatchObject({
       code: ErrorCode.BillingResponseJsonParseError,
     });
@@ -388,6 +389,16 @@ describe('platform operations', () => {
           program: 'external-offer',
         }),
       ['external-offer', undefined],
+      {externalTransactionToken: 't'},
+    ],
+    [
+      'createBillingProgramReportingDetailsAndroid',
+      () =>
+        IAP.createBillingProgramReportingDetailsAndroid(
+          'billing-choice',
+          'external-link',
+        ),
+      ['billing-choice', 'external-link'],
       {externalTransactionToken: 't'},
     ],
     [
@@ -441,7 +452,7 @@ describe('platform operations', () => {
     expect(Iap.consumePurchaseAndroid).toHaveBeenCalledWith('token');
     await IAP.showBillingProgramInformationDialogAndroid({
       externalTransactionToken: 't',
-    } as never);
+    });
     expect(Iap.showBillingProgramInformationDialogAndroid).toHaveBeenCalledWith(
       {
         billingProgram: 'billing-choice',

@@ -389,7 +389,8 @@ func verify_on_server(purchase) -> bool:
             &lt;meta-data android:name="dev.iapkit.API_KEY"
             android:value="openiap-kit_pk_…" /&gt;
           </code>{' '}
-          in AndroidManifest.xml.
+          in AndroidManifest.xml. Other SDKs, Crosstive included, need it in
+          each call.
         </p>
 
         <h4>Example</h4>

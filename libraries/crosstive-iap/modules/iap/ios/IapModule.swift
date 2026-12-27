@@ -4,6 +4,8 @@ import OpenIAP
 
 /// Hands OpenIAP's JSON forms to JavaScript and back. Purchase rules live in
 /// openiap-apple and in the package's TypeScript, not here.
+///
+/// It starts at launch, so StoreKit can report the promoted product that opened the app.
 final class IapModule: IapSpec {
     private let store = OpenIapModule.shared
     private let updates = Broadcast<Json>(waits: true)
@@ -25,7 +27,10 @@ final class IapModule: IapSpec {
 
     func javaScriptStopped() {
         forgetEvents()
-        reload.start { [store] in _ = try? await store.endConnection() }
+        reload.start { [self] in
+            _ = try? await store.endConnection()
+            forgetEvents()
+        }
     }
 
     // MARK: - Connection

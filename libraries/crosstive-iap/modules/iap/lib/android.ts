@@ -1,8 +1,12 @@
 import type {IapModule} from '../src';
 import {callStoreOn, json} from './native';
 import type {
+  BillingProgramAndroid,
   BillingProgramInformationDialogParamsAndroid,
+  BillingProgramReportingDetailsAndroid,
+  DeveloperBillingTypeAndroid,
   GetBillingChoiceInfoParamsAndroid,
+  MutationCreateBillingProgramReportingDetailsAndroidArgs,
   MutationField,
   QueryField,
 } from './types';
@@ -68,13 +72,7 @@ export const isBillingProgramAvailableAndroid: MutationField<
     iap.isBillingProgramAvailableAndroid(program),
   );
 
-/**
- * The token to report a transaction made outside Google Play.
- *
- * @platform Android
- * @see {@link https://openiap.dev/docs/apis/android/create-billing-program-reporting-details-android}
- */
-export const createBillingProgramReportingDetailsAndroid: MutationField<
+const createBillingProgramReportingDetailsAndroidField: MutationField<
   'createBillingProgramReportingDetailsAndroid'
 > = ({program, developerBillingType}) =>
   callAndroid('createBillingProgramReportingDetailsAndroid', (iap) =>
@@ -83,6 +81,32 @@ export const createBillingProgramReportingDetailsAndroid: MutationField<
       developerBillingType,
     ),
   );
+
+/**
+ * The token to report a transaction made outside Google Play.
+ *
+ * @platform Android
+ * @see {@link https://openiap.dev/docs/apis/android/create-billing-program-reporting-details-android}
+ */
+export function createBillingProgramReportingDetailsAndroid(
+  args: MutationCreateBillingProgramReportingDetailsAndroidArgs,
+): Promise<BillingProgramReportingDetailsAndroid>;
+export function createBillingProgramReportingDetailsAndroid(
+  program: BillingProgramAndroid,
+  developerBillingType?: DeveloperBillingTypeAndroid | null,
+): Promise<BillingProgramReportingDetailsAndroid>;
+export function createBillingProgramReportingDetailsAndroid(
+  programOrArgs:
+    | BillingProgramAndroid
+    | MutationCreateBillingProgramReportingDetailsAndroidArgs,
+  developerBillingType?: DeveloperBillingTypeAndroid | null,
+): Promise<BillingProgramReportingDetailsAndroid> {
+  return createBillingProgramReportingDetailsAndroidField(
+    typeof programOrArgs === 'string'
+      ? {program: programOrArgs, developerBillingType}
+      : programOrArgs,
+  );
+}
 
 /**
  * Play's assets and texts for a Billing Choice screen you draw yourself.
