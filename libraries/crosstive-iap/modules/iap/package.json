@@ -1,0 +1,69 @@
+{
+  "name": "crosstive-iap",
+  "version": "0.0.0",
+  "description": "In-app purchases for Crosstive apps, on the OpenIAP Client Protocol",
+  "main": "lib/index.ts",
+  "types": "lib/index.ts",
+  "files": [
+    "lib",
+    "!lib/**/__tests__",
+    "src",
+    "types",
+    "generated",
+    "ios",
+    "android",
+    "!android/build",
+    "!generated/build",
+    "CrosstiveIap.podspec",
+    "Package.swift",
+    "crosstive-module.json",
+    "openiap-versions.json",
+    "react-native.config.js",
+    "spec.ir.json"
+  ],
+  "keywords": [
+    "react-native",
+    "crosstive",
+    "openiap",
+    "in-app-purchase",
+    "iap",
+    "ios",
+    "android"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hyodotdev/openiap.git",
+    "directory": "libraries/crosstive-iap/modules/iap"
+  },
+  "bugs": {
+    "url": "https://github.com/hyodotdev/openiap/issues"
+  },
+  "author": "hyochan <hyochan.dev@gmail.com> (https://github.com/hyochan)",
+  "license": "MIT",
+  "homepage": "https://openiap.dev/docs/setup/crosstive",
+  "funding": [
+    {
+      "type": "github",
+      "url": "https://github.com/sponsors/hyodotdev"
+    },
+    {
+      "type": "paypal",
+      "url": "https://www.paypal.me/dooboolab"
+    }
+  ],
+  "peerDependencies": {
+    "crosstive": ">=0.2.1 <0.3.0",
+    "react": ">=19.0.0",
+    "react-native": ">=0.88.0"
+  },
+  "codegenConfig": {
+    "name": "CrosstiveIapSpec",
+    "type": "modules",
+    "jsSrcsDir": "src",
+    "ios": {
+      "modulesProvider": {
+        "CrosstiveIap": "CrosstiveIapProvider"
+      }
+    }
+  }
+}

@@ -211,6 +211,14 @@ function AmazonStoreSetup() {
               </td>
             </tr>
             <tr>
+              <td>Crosstive</td>
+              <td>
+                Resolved at build time by the shared Gradle resolver;{' '}
+                <code>openiapStore=amazon</code> pins it.
+              </td>
+              <td>Not a Kepler target.</td>
+            </tr>
+            <tr>
               <td>Flutter</td>
               <td>
                 Resolved at build time by the shared Gradle resolver;{' '}
@@ -344,6 +352,17 @@ dependencies {
           <code>-PopeniapStore=amazon</code>, or{' '}
           <code>-PfireOsEnabled=true</code> then selects Amazon, exactly as for{' '}
           <Link to="/docs/setup/store/horizon">Horizon OS</Link>.
+        </p>
+
+        <AnchorLink id="crosstive-fire-os" level="h3">
+          Crosstive
+        </AnchorLink>
+        <p>
+          Run <code>npx crosstive build android --no-compile</code>, then put{' '}
+          <code>AppstoreAuthenticationKey.pem</code> in{' '}
+          <code>android/app/src/main/assets</code>. Later builds keep the file;{' '}
+          <code>--clean</code> deletes it. Pin a release build with{' '}
+          <code>-PopeniapStore=amazon</code>.
         </p>
 
         <AnchorLink id="flutter-fire-os" level="h3">

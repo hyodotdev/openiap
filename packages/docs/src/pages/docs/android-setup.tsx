@@ -327,6 +327,10 @@ dependencies {
             Native projects (Nitro Modules)
           </li>
           <li>
+            <a href="/docs/setup/crosstive">crosstive-iap</a> - For Crosstive
+            projects
+          </li>
+          <li>
             <a href="/docs/setup/flutter">flutter_inapp_purchase</a> - For
             Flutter projects
           </li>

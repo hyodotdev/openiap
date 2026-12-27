@@ -24,6 +24,12 @@ coverage:
         informational: false
         flags:
           - expo-iap
+      crosstive-iap:
+        target: 90%
+        threshold: 0%
+        informational: false
+        flags:
+          - crosstive-iap
       flutter-inapp-purchase:
         target: 90%
         threshold: 0%
@@ -59,6 +65,12 @@ coverage:
         informational: false
         flags:
           - expo-iap
+      crosstive-iap:
+        target: 90%
+        threshold: 0%
+        informational: false
+        flags:
+          - crosstive-iap
       flutter-inapp-purchase:
         target: 90%
         threshold: 0%
@@ -87,6 +99,10 @@ flags:
     paths:
       - "libraries/expo-iap/src/**"
     carryforward: true
+  crosstive-iap:
+    paths:
+      - "libraries/crosstive-iap/modules/iap/lib/**"
+    carryforward: true
   flutter-inapp-purchase:
     paths:
       - "libraries/flutter_inapp_purchase/lib/**"
@@ -111,6 +127,12 @@ component_management:
         - "libraries/expo-iap/src/**"
       flag_regexes:
         - "^expo-iap$"
+    - component_id: crosstive-iap
+      name: Crosstive IAP
+      paths:
+        - "libraries/crosstive-iap/modules/iap/lib/**"
+      flag_regexes:
+        - "^crosstive-iap$"
     - component_id: flutter-inapp-purchase
       name: flutter_inapp_purchase
       paths:
@@ -140,6 +162,7 @@ comment:
 ignore:
   - "libraries/react-native-iap/src/types.ts"
   - "libraries/expo-iap/src/types.ts"
+  - "libraries/crosstive-iap/modules/iap/lib/types.ts"
   # Generated mirrors of specs/client/src/purchase-flow{,-confirmers}.ts, tested there.
   - "libraries/react-native-iap/src/purchase-flow.ts"
   - "libraries/react-native-iap/src/purchase-flow-confirmers.ts"

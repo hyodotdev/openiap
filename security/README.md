@@ -77,10 +77,10 @@ contributors look for it.
 ## Dependency monitoring coverage
 
 CI installs and scans every committed dependency lock: the root Bun workspace,
-the standalone Expo package and example, the Expo and React Native Vega
+the standalone Expo and Crosstive packages and examples, the Expo and React Native Vega
 examples, the agent toolchain, and the React Native Yarn and Ruby projects.
 OSV-Scanner also covers the Apple package's Bundler lock. The
-six Bun graphs are also submitted as exact GitHub dependency snapshots.
+eight Bun graphs are also submitted as exact GitHub dependency snapshots.
 Dependabot version-update pull requests cover `packages/kit`, GitHub Actions,
 the kit Dockerfile, and the React Native CocoaPods toolchain:
 
@@ -88,9 +88,9 @@ the kit Dockerfile, and the React Native CocoaPods toolchain:
   tree. It is the component where a vulnerable dependency has the most
   immediate consequence, and where we control the deployed version.
 - **The published JavaScript SDK artifacts** (`react-native-iap`, `expo-iap`,
-  `openiap-conformance`) declare no npm runtime `dependencies`. Their build and
+  `crosstive-iap`, `openiap-conformance`) declare no npm runtime `dependencies`. Their build and
   release graphs are still locked and scanned here; their peer dependencies are
-  resolved and owned by the consuming application. React Native and Expo SBOMs
+  resolved and owned by the consuming application. React Native, Expo, and Crosstive SBOMs
   separately include the native Apple and Google contracts selected at build
   time.
 - **The React Native CocoaPods toolchain** has a committed Bundler lock and a
@@ -122,7 +122,7 @@ git grep -n ignoreUntil -- '*osv-scanner.toml'
 
 GitHub does not parse `bun.lock` directly. The
 [`dependency-submission.yml`](../.github/workflows/dependency-submission.yml)
-workflow converts every exact npm resolution in all six Bun locks into
+workflow converts every exact npm resolution in all eight Bun locks into
 commit-bound dependency snapshots. Pull requests validate the snapshot with a
 read-only token. Submission runs only after changes reach `main`, on the weekly
 schedule, or through a manual dispatch. React Native's Yarn lock remains covered
@@ -156,9 +156,9 @@ gates remain independent of that hosted view.
   read the fork's workflow changes before approving. Check the setting with
   `gh api repos/hyodotdev/openiap/actions/permissions/fork-pr-contributor-approval`.
 - CodeQL's traced Kotlin jobs build the Google and KMP Android cores plus the
-  React Native, Expo, Flutter, Godot, and MAUI JVM wrappers.
+  React Native, Expo, Crosstive, Flutter, Godot, and MAUI JVM wrappers.
 - The traced Swift builds cover the Apple core and the React Native, Expo,
-  Flutter, and Godot wrappers. For pushes to this repository, `codemagic.yaml`
+  Crosstive, Flutter, and Godot wrappers. For pushes to this repository, `codemagic.yaml`
   runs them on Codemagic for the components that changed, and a finding or an
   unscanned source fails the check. GitHub runs all of them weekly and on
   demand, uploads the results to code scanning, and analyzes the Apple core for
@@ -209,15 +209,15 @@ What each lane proves about the bytes a consumer actually receives. The
 distinction that matters is whether a check runs against the _published_
 artifact or against a local copy that was never at risk.
 
-| Lane                                                             | Attested                                       | Post-publication check                                                     |
-| ---------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------- |
-| npm (`react-native`, `expo`, `conformance`, `commerce-protocol`) | npm provenance, bound to the published tarball | `scripts/verify-npm-release-provenance.mjs`                                |
-| GitHub Release (`godot`)                                         | `attest-build-provenance` over the ZIP         | downloads the served asset, compares SHA-256, runs `gh attestation verify` |
-| Maven Central (`google`, `kmp`)                                  | no                                             | none                                                                       |
-| pub.dev (`flutter`)                                              | no                                             | none                                                                       |
-| NuGet (`maui`)                                                   | no                                             | none                                                                       |
-| SwiftPM (`apple`)                                                | no                                             | none                                                                       |
-| SBOM artifacts (all components)                                  | `attest-build-provenance` over the `.cdx.json` | `sbom.yml` re-verifies an existing SBOM before replacing it                |
+| Lane                                                                          | Attested                                       | Post-publication check                                                     |
+| ----------------------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------- |
+| npm (`react-native`, `expo`, `crosstive`, `conformance`, `commerce-protocol`) | npm provenance, bound to the published tarball | `scripts/verify-npm-release-provenance.mjs`                                |
+| GitHub Release (`godot`)                                                      | `attest-build-provenance` over the ZIP         | downloads the served asset, compares SHA-256, runs `gh attestation verify` |
+| Maven Central (`google`, `kmp`)                                               | no                                             | none                                                                       |
+| pub.dev (`flutter`)                                                           | no                                             | none                                                                       |
+| NuGet (`maui`)                                                                | no                                             | none                                                                       |
+| SwiftPM (`apple`)                                                             | no                                             | none                                                                       |
+| SBOM artifacts (all components)                                               | `attest-build-provenance` over the `.cdx.json` | `sbom.yml` re-verifies an existing SBOM before replacing it                |
 
 The `curl`-based HTTP status checks in the Maven, pub.dev, and NuGet lanes are
 **pre-publish** guards that stop a duplicate upload. They answer "does this

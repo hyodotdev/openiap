@@ -8,7 +8,7 @@ import {
   purchaseErrorFromEvent,
 } from '../errorMapping';
 
-// Mirrored into expo-iap with errorMapping.ts by specs/client `bun run sync`.
+// Mirrored into the other packages with errorMapping.ts by specs/client `bun run sync`.
 describe('shared errorMapping', () => {
   it('maps Play response codes on Android only', () => {
     expect(ErrorCodeUtils.fromPlatformCode(1, 'android')).toBe(

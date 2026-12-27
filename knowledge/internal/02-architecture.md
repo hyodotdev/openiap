@@ -23,6 +23,7 @@ openiap/
 ├── libraries/         # Framework SDK implementations
 │   ├── react-native-iap/  # React Native (npm, Yarn 3, Nitro Modules)
 │   ├── expo-iap/          # Expo (npm, Bun, Expo Modules)
+│   ├── crosstive-iap/     # Crosstive (npm, Bun, Crosstive module)
 │   ├── flutter_inapp_purchase/  # Flutter (pub.dev, Dart)
 │   ├── godot-iap/         # Godot 4.x (GitHub Release, GDScript)
 │   ├── kmp-iap/           # Kotlin Multiplatform (Maven Central)

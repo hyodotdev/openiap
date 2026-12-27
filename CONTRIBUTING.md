@@ -30,6 +30,7 @@ from that directory. CI runs the same commands.
 | Commerce Protocol (`specs/commerce-protocol`) | Bun, Node.js 20               | See [Changing the Commerce Protocol](#changing-the-commerce-protocol)                                                         |
 | `libraries/react-native-iap`                  | Node 22.13+, Yarn 3, Corepack | `yarn install && yarn lint:tsc && yarn test:ci`                                                                               |
 | `libraries/expo-iap`                          | Bun, Node.js 22               | `bun install && bun run lint:tsc && bun run test`                                                                             |
+| `libraries/crosstive-iap`                     | Bun; Rust to edit the spec    | `bun install && bun run typecheck && bun run lint && bun run test`                                                            |
 | `libraries/flutter_inapp_purchase`            | Flutter 3.44                  | `flutter pub get && flutter analyze && flutter test`                                                                          |
 | `libraries/godot-iap`                         | Godot 4.7.1                   | `make test`                                                                                                                   |
 | `libraries/kmp-iap`                           | JDK 17, Android SDK           | `./gradlew :library:testPlayDebugUnitTest`                                                                                    |

@@ -177,6 +177,8 @@ jobs:
             libraries/expo-iap \
             libraries/expo-iap/example \
             libraries/expo-iap/example/vega \
+            libraries/crosstive-iap \
+            libraries/crosstive-iap/example \
             libraries/react-native-iap/example/vega \
             scripts/agent; do
             (cd "$directory" && bun install --frozen-lockfile --ignore-scripts)
@@ -223,6 +225,8 @@ jobs:
             --lockfile=libraries/expo-iap/bun.lock \
             --lockfile=libraries/expo-iap/example/bun.lock \
             --lockfile=libraries/expo-iap/example/vega/bun.lock \
+            --lockfile=libraries/crosstive-iap/bun.lock \
+            --lockfile=libraries/crosstive-iap/example/bun.lock \
             --lockfile=libraries/react-native-iap/example/vega/bun.lock \
             --lockfile=libraries/react-native-iap/example/Gemfile.lock \
             --lockfile=packages/apple/Gemfile.lock \
@@ -306,6 +310,7 @@ jobs:
               - 'packages/kit/convex/webhooks/conformance.test.ts'
               - 'libraries/react-native-iap/src/__tests__/conformance.test.ts'
               - 'libraries/expo-iap/src/__tests__/conformance.test.ts'
+              - 'libraries/crosstive-iap/modules/iap/lib/__tests__/conformance.test.ts'
               - 'specs/client/package.json'
               - 'specs/client/data/capability-matrix.mjs'
               - 'specs/client/generated/types.ts'

@@ -102,6 +102,11 @@ export const versionSources = {
     "libraries/expo-iap/package.json",
     jsonField("version"),
   ),
+  crosstive: versionSource(
+    "crosstive-iap",
+    "libraries/crosstive-iap/modules/iap/package.json",
+    jsonField("version"),
+  ),
   flutter: versionSource(
     "flutter_inapp_purchase",
     "libraries/flutter_inapp_purchase/pubspec.yaml",
@@ -390,6 +395,10 @@ export const publishedSources = {
     /^libraries\/expo-iap\/(src|ios|onside|plugin\/src|android\/src\/main)\//,
     /^libraries\/expo-iap\/(android\/[^/]+\.gradle|app\.plugin\.js|expo-module\.config\.json)$/,
   ],
+  crosstive: [
+    /^libraries\/crosstive-iap\/modules\/iap\/(lib|src|types|generated|ios|android)\//,
+    /^libraries\/crosstive-iap\/modules\/iap\/(CrosstiveIap\.podspec|Package\.swift|crosstive-module\.json|react-native\.config\.js|spec\.ir\.json)$/,
+  ],
   flutter: [
     /^libraries\/flutter_inapp_purchase\/(lib|ios|macos|android\/src\/(main|none|store))\//,
     /^libraries\/flutter_inapp_purchase\/android\/[^/]+\.gradle$/,
@@ -451,6 +460,7 @@ export const nativeReleaseGates = {
 export const libraryReleaseTags = {
   "react-native": (version) => `react-native-iap-${version}`,
   expo: (version) => `expo-iap-${version}`,
+  crosstive: (version) => `crosstive-iap-${version}`,
   flutter: (version) => `flutter-iap-${version}`,
   godot: (version) => `godot-iap-${version}`,
   kmp: (version) => `kmp-iap-${version}`,

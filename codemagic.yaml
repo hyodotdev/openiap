@@ -24,7 +24,7 @@ definitions:
       - name: Install Bun
         script: |
           set -euo pipefail
-          case "$COMPONENT" in expo*) ;; *) exit 0 ;; esac
+          case "$COMPONENT" in expo* | crosstive) ;; *) exit 0 ;; esac
           tools="$HOME/tools"
           mkdir -p "$tools/bun"
           curl -fsSL --retry 3 -o "$tools/bun.zip" \
@@ -176,6 +176,27 @@ workflows:
         <<: *tool_versions
         COMPONENT: expo-onside
         SOURCES: libraries/expo-iap/ios
+
+  swift-crosstive:
+    <<: *swift_analysis
+    name: Swift analysis (crosstive)
+    when:
+      changeset:
+        includes:
+          - libraries/crosstive-iap/
+          - openiap-versions.json
+          - .github/codeql/
+          - codemagic.yaml
+          - scripts/ci/swift-analysis.sh
+        excludes:
+          - "**/*.md"
+    environment:
+      xcode: "26.6"
+      node: 22
+      vars:
+        <<: *tool_versions
+        COMPONENT: crosstive
+        SOURCES: libraries/crosstive-iap/modules/iap/ios
 
   swift-flutter:
     <<: *swift_analysis

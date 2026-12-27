@@ -9,7 +9,7 @@ component="${2:-}"
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 usage() {
-  echo "Usage: $0 <prepare|build|test> <core|react-native|expo|expo-onside|flutter|godot>" >&2
+  echo "Usage: $0 <prepare|build|test> <core|react-native|expo|expo-onside|crosstive|flutter|godot>" >&2
   exit 2
 }
 
@@ -118,6 +118,16 @@ case "$phase:$component" in
   build:expo | build:expo-onside)
     cd libraries/expo-iap/example/ios
     build_example expoiapexample ExpoIAPExample
+    ;;
+  prepare:crosstive)
+    cd libraries/crosstive-iap/example
+    bun install --frozen-lockfile
+    bunx crosstive build ios --no-compile
+    ;;
+  build:crosstive)
+    cd libraries/crosstive-iap/example/ios
+    # The project has no workspace of its own; Xcode keeps one inside it.
+    build_example CrosstiveIapExample.xcodeproj/project CrosstiveIapExample
     ;;
   prepare:flutter) flutter --version ;;
   build:flutter)

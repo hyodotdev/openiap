@@ -1,0 +1,16 @@
+import groovy.json.JsonSlurper
+
+// Gradle runs this from `generated/`, the project React Native autolinks.
+def openiapVersions = new JsonSlurper().parse(file('../openiap-versions.json'))
+
+// Store selection: explicit property > task flavor > connected debug device > play.
+apply from: file('../android/openiap-store.gradle')
+def openiapSelection = openIapResolveStore('crosstive-iap')
+
+android {
+    defaultConfig {
+        missingDimensionStrategy 'platform', openiapSelection.platform
+    }
+}
+
+openIapAddStoreDependencies('api', openiapVersions.google, ':openiap-google')

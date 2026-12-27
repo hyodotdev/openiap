@@ -202,6 +202,10 @@ const REACT_NATIVE_NITRO_CAUSE_RELEASES: readonly ReleaseMetadata[] = [
   },
 ];
 
+const CROSSTIVE_RELEASES: readonly ReleaseMetadata[] = [
+  { name: 'crosstive-iap', version: '0.1.0', tag: 'crosstive-iap-0.1.0' },
+];
+
 const LOWER_ANDROID_REQUIREMENT_RELEASES: readonly ReleaseMetadata[] = [
   { name: 'openiap-apple', version: '4.5.3', tag: '4.5.3' },
   { name: 'openiap-google', version: '4.5.2', tag: 'google-4.5.2' },
@@ -1126,6 +1130,39 @@ function Releases() {
   }
 
   const allNotes: Note[] = [
+    {
+      id: 'crosstive-iap-2026-12-27',
+      date: new Date('2026-12-27'),
+      element: (
+        <div key="crosstive-iap-2026-12-27" style={noteCardStyle}>
+          {CROSSTIVE_RELEASES.map((release) => (
+            <span key={release.tag} id={release.tag} aria-hidden="true" />
+          ))}
+          <AnchorLink id="crosstive-iap-2026-12-27" level="h4">
+            December 27, 2026 - In-app purchases for Crosstive apps
+          </AnchorLink>
+          <p>
+            Apps built with Crosstive can now use OpenIAP through{' '}
+            <code>crosstive-iap</code>. It has the functions, types, error codes
+            and <code>useIAP</code> hook of react-native-iap and expo-iap, for
+            the App Store, Google Play, Meta Horizon and Amazon Appstore. Start
+            with <Link to="/docs/setup/crosstive">Crosstive Setup</Link>.
+          </p>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
+          <ul>
+            {CROSSTIVE_RELEASES.map((release) => (
+              <li key={release.tag}>
+                <a
+                  href={`https://github.com/hyodotdev/openiap/releases/tag/${release.tag}`}
+                >
+                  {getReleaseLabel(release)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ),
+    },
     {
       id: 'lower-android-requirements-2026-12-27',
       date: new Date('2026-12-27'),

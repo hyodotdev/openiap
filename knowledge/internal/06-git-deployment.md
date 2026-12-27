@@ -122,6 +122,7 @@ its final diff rather than copying every label from its linked issue.
 | `specs/commerce-protocol/`            | `⬡ protocol`       |
 | `libraries/react-native-iap/`         | `react-native-iap` |
 | `libraries/expo-iap/`                 | `expo-iap`         |
+| `libraries/crosstive-iap/`            | `crosstive-iap`    |
 | `libraries/flutter_inapp_purchase/`   | `flutter-iap`      |
 | `libraries/godot-iap/`                | `godot-iap`        |
 | `libraries/kmp-iap/`                  | `kmp-iap`          |
@@ -245,6 +246,7 @@ Fix purchase validation error
 | `docs`              | `packages/docs`                      |
 | `rn`                | `libraries/react-native-iap`         |
 | `expo`              | `libraries/expo-iap`                 |
+| `crosstive`         | `libraries/crosstive-iap`            |
 | `flutter`           | `libraries/flutter_inapp_purchase`   |
 | `kmp`               | `libraries/kmp-iap`                  |
 | `godot`             | `libraries/godot-iap`                |
@@ -643,6 +645,7 @@ Each package uses a different tag format for GitHub Releases:
 | Google       | `google-{version}`           | `google-2.1.0`            |
 | React Native | `react-native-iap-{version}` | `react-native-iap-15.2.0` |
 | Expo         | `expo-iap-{version}`         | `expo-iap-4.1.0`          |
+| Crosstive    | `crosstive-iap-{version}`    | `crosstive-iap-0.1.0`     |
 | Flutter      | `flutter-iap-{version}`      | `flutter-iap-9.2.0`       |
 | KMP          | `kmp-iap-{version}`          | `kmp-iap-2.2.0`           |
 | Godot        | `godot-iap-{version}`        | `godot-iap-2.2.0`         |
@@ -687,6 +690,7 @@ Use these checks before writing a release list:
 | Google            | `jq -r '.google' openiap-versions.json`; tag `google-{version}`                                                   |
 | React Native      | `jq -r '.version' libraries/react-native-iap/package.json`; tag `react-native-iap-{version}`                      |
 | Expo              | `jq -r '.version' libraries/expo-iap/package.json`; tag `expo-iap-{version}`                                      |
+| Crosstive         | `jq -r '.version' libraries/crosstive-iap/modules/iap/package.json`; tag `crosstive-iap-{version}`                |
 | Flutter           | `awk '/^version:/{print $2}' libraries/flutter_inapp_purchase/pubspec.yaml`; tag `flutter-iap-{version}`          |
 | Godot             | `sed -n 's/^version="\\(.*\\)"/\\1/p' libraries/godot-iap/addons/godot-iap/plugin.cfg`; tag `godot-iap-{version}` |
 | KMP               | `sed -n 's/^libraryVersion=//p' libraries/kmp-iap/gradle.properties`; tag `kmp-iap-{version}`                     |

@@ -26,6 +26,7 @@ test("the audit covers every target that builds the Horizon flavor", () => {
   assert.deepEqual(
     HORIZON_APP_ID_SOURCES.map((source) => source.library).sort(),
     [
+      "crosstive-iap",
       "expo-iap",
       "flutter_inapp_purchase",
       "kmp-iap",
@@ -55,6 +56,21 @@ test("a manifest that binds the id to the Horizon meta-data passes", () => {
       "android-manifest",
     ),
     null,
+  );
+});
+
+test("a Crosstive config needs a literal id under android.metaData", () => {
+  const inspect = (metaData) =>
+    inspectHorizonAppIdSource(
+      JSON.stringify({ android: { metaData } }),
+      "crosstive-config",
+    );
+  const name = "com.meta.horizon.platform.HORIZON_APP_ID";
+  assert.equal(inspect({ [name]: "31705015229097839" }), null);
+  assert.equal(inspect({}), `does not declare ${name}`);
+  assert.equal(
+    inspect({ [name]: "HORIZON_APP_ID" }),
+    `declares ${name} without a literal app id`,
   );
 });
 

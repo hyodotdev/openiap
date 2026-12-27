@@ -12,6 +12,7 @@ body:
       options:
         - react-native-iap
         - expo-iap
+        - crosstive-iap
         - flutter_inapp_purchase
         - kmp-iap
         - godot-iap

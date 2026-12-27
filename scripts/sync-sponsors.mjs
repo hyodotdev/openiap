@@ -18,6 +18,7 @@ export const communityBlockEnd = "<!-- community:end -->";
 
 // The package each README's community section names.
 export const communityReadmes = {
+  "libraries/crosstive-iap/modules/iap/README.md": "crosstive-iap",
   "libraries/expo-iap/README.md": "expo-iap",
   "libraries/flutter_inapp_purchase/README.md": "flutter_inapp_purchase",
   "libraries/godot-iap/README.md": "godot-iap",
@@ -615,6 +616,7 @@ export function discoverReadmes(
       .filter(
         (relative) =>
           relative === "README.md" ||
+          relative in communityReadmes ||
           /^(?:packages|libraries|specs)\/[^/]+\/README\.md$/u.test(relative),
       )
       .sort();
@@ -636,6 +638,16 @@ export function discoverReadmes(
       if (fs.existsSync(path.join(root, relative))) {
         readmes.push(relative);
       }
+    }
+  }
+
+  // crosstive-iap publishes from a folder inside its workspace.
+  for (const relative of Object.keys(communityReadmes)) {
+    if (
+      !readmes.includes(relative) &&
+      fs.existsSync(path.join(root, relative))
+    ) {
+      readmes.push(relative);
     }
   }
 

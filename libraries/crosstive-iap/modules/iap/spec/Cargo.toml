@@ -1,0 +1,10 @@
+[package]
+name = "crosstive-iap-spec"
+version = "0.0.0"
+description = "Spec of the Iap module: declarations only."
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+crosstive = "0.2.1"

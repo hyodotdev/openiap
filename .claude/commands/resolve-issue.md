@@ -102,6 +102,7 @@ git checkout -b fix/<library>-<short-description>
 | `packages/google/`                  | `cd packages/google && ./gradlew :openiap:compilePlayDebugKotlin && ./gradlew :openiap:compileHorizonDebugKotlin && ./gradlew :openiap:compileAmazonDebugKotlin` |
 | `libraries/react-native-iap/`       | `cd libraries/react-native-iap && yarn typecheck && yarn lint`                                                                                                   |
 | `libraries/expo-iap/`               | `cd libraries/expo-iap && bun run lint:tsc && bun run lint`                                                                                                      |
+| `libraries/crosstive-iap/`          | `cd libraries/crosstive-iap && bun run typecheck && bun run lint && bun run test`                                                                                |
 | `libraries/flutter_inapp_purchase/` | `cd libraries/flutter_inapp_purchase && flutter analyze && flutter test`                                                                                         |
 | `libraries/kmp-iap/`                | `cd libraries/kmp-iap && ./gradlew :library:build`                                                                                                               |
 

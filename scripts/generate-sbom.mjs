@@ -279,6 +279,40 @@ const COMPONENTS = {
       ],
     },
   },
+  crosstive: {
+    sbomName: "crosstive-iap",
+    type: "library",
+    purl: (version) => `pkg:npm/crosstive-iap@${version}`,
+    distribution: (version) =>
+      `https://www.npmjs.com/package/crosstive-iap/v/${version}`,
+    directory: "libraries/crosstive-iap/modules/iap",
+    source: {
+      kind: "aggregate",
+      sources: [
+        {
+          kind: "npm",
+          manifest: "libraries/crosstive-iap/modules/iap/package.json",
+        },
+        {
+          ...ALL_OPENIAP_NATIVE_VARIANTS,
+          appleSwiftPMManifest:
+            "libraries/crosstive-iap/modules/iap/CrosstiveIap.podspec",
+        },
+        {
+          kind: "declared",
+          dependencies: [],
+          inventories: [
+            storeResolverInventory(
+              "libraries/crosstive-iap/modules/iap/android/dependencies.gradle",
+              "api",
+              "openiapVersions.google",
+              ":openiap-google",
+            ),
+          ],
+        },
+      ],
+    },
+  },
   flutter: {
     sbomName: "flutter_inapp_purchase",
     type: "library",
@@ -771,7 +805,7 @@ export function sbomFileName(componentId, version) {
 // pass between merging it and publishing. Listing it here is the explicit,
 // reviewable way to say "not shipped yet"; the entry comes out when it ships
 // and the floor goes in.
-export const UNRELEASED_COMPONENTS = new Set(["cli"]);
+export const UNRELEASED_COMPONENTS = new Set(["cli", "crosstive"]);
 
 // The first stable release of each component that is required to carry an SBOM.
 // Entries are legacy exemptions only, derived from the published releases: they

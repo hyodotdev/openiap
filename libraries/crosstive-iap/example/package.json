@@ -1,0 +1,37 @@
+{
+  "name": "crosstive-iap-example",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "start": "react-native start",
+    "ios": "crosstive run ios",
+    "android": "crosstive run android",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@crosstive/clipboard": "0.2.1",
+    "@crosstive/router": "0.2.1",
+    "crosstive": "0.2.1",
+    "crosstive-iap": "link:../modules/iap",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "^5.5.2",
+    "react-native-screens": "^4.31.0"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.25.2",
+    "@babel/runtime": "^7.25.0",
+    "@react-native-community/cli": "20.2.0",
+    "@react-native-community/cli-platform-android": "20.2.0",
+    "@react-native-community/cli-platform-ios": "20.2.0",
+    "@react-native/babel-preset": "0.88.1",
+    "@react-native/metro-config": "0.88.1",
+    "@react-native/typescript-config": "0.88.1",
+    "@types/react": "^19.2.0",
+    "react-native-dotenv": "^3.4.11",
+    "typescript": "^5.9.2"
+  },
+  "engines": {
+    "node": ">= 22.13.0"
+  }
+}

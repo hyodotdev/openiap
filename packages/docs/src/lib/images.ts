@@ -6,6 +6,7 @@
 // =============================================================================
 
 import {
+  CROSSTIVE_PACKAGE,
   EXPO_PACKAGE,
   FLUTTER_PACKAGE,
   GODOT_PACKAGE,
@@ -19,6 +20,7 @@ export const LIBRARY_IMAGES = {
   'openiap-google': '/frameworks/google.svg',
   'expo-iap': '/frameworks/expo.svg',
   'react-native-iap': '/frameworks/react-native.webp',
+  'crosstive-iap': '/frameworks/crosstive.svg',
   flutter_inapp_purchase: '/frameworks/flutter.svg',
   'kmp-iap': '/frameworks/kmp.svg',
   'maui-iap': '/frameworks/maui.webp',
@@ -34,6 +36,7 @@ export type LibraryName = keyof typeof LIBRARY_IMAGES;
 export type FrameworkLibraryName =
   | 'expo-iap'
   | 'react-native-iap'
+  | 'crosstive-iap'
   | 'flutter_inapp_purchase'
   | 'kmp-iap'
   | 'maui-iap'
@@ -52,7 +55,8 @@ export interface LibraryInfo {
   homeLabel: string;
   modules?: readonly LibraryModuleInfo[];
   version: string;
-  deprecatedApiRemovalVersion: string;
+  /** Absent when the package was first published without the removed APIs. */
+  deprecatedApiRemovalVersion?: string;
   setupPath: string;
   language: string;
   description: string;
@@ -125,6 +129,25 @@ export const LIBRARIES: LibraryInfo[] = [
     url: 'https://github.com/hyodotdev/openiap/tree/main/libraries/react-native-iap',
     image: LIBRARY_IMAGES['react-native-iap'],
     imageAlt: 'React Native IAP',
+  },
+  {
+    name: 'crosstive-iap',
+    displayName: 'crosstive-iap',
+    frameworkName: 'Crosstive',
+    homeLabel: 'Crosstive',
+    version: CROSSTIVE_PACKAGE.version,
+    setupPath: '/docs/setup/crosstive',
+    language: 'TypeScript',
+    description: 'Crosstive (React Native)',
+    languagesDescription:
+      'Crosstive implementation of the OpenIAP Client Protocol',
+    setupDescription:
+      'React Native apps built with Crosstive. Same functions and `useIAP` hook as react-native-iap, linked as a Crosstive module.',
+    installCommand: CROSSTIVE_PACKAGE.installCommand,
+    documentationUrl: 'https://openiap.dev/docs/setup/crosstive',
+    url: 'https://github.com/hyodotdev/openiap/tree/main/libraries/crosstive-iap',
+    image: LIBRARY_IMAGES['crosstive-iap'],
+    imageAlt: 'Crosstive IAP',
   },
   {
     name: 'flutter_inapp_purchase',

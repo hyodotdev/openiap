@@ -39,7 +39,7 @@ const FRAMEWORK_MARKS: Partial<Record<FrameworkLibraryName, string>> = {
   flutter_inapp_purchase: '/logos/flutter.webp',
   'kmp-iap': '/logos/kmp.webp',
   'godot-iap': '/logos/godot.webp',
-  // maui-iap falls back to /frameworks/maui.webp.
+  // maui-iap and crosstive-iap fall back to their /frameworks art.
 };
 
 /** Flat black artwork - has to flip to white in dark mode. */
@@ -64,6 +64,7 @@ const SQUARE_ART = new Set([
   '/logos/flutter_inapp_purchase.webp',
   '/logos/kmp-iap.webp',
   '/frameworks/maui.webp',
+  '/frameworks/crosstive.svg',
 ]);
 
 interface DiagramMark {

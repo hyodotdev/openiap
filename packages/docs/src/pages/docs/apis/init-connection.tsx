@@ -185,11 +185,11 @@ function InitConnection() {
         response code, such as <code>billing-unavailable</code>. Other Android
         failures, such as <code>DEVELOPER_ERROR</code> or no setup answer within
         15 seconds, resolve <code>false</code> in the native module, which
-        react-native-iap and expo-iap reject as <code>init-connection</code>;
-        godot-iap returns <code>false</code> and reports the code through{' '}
-        <code>purchase_error</code>. react-native-iap on iOS resolves{' '}
-        <code>false</code> after sending the error to the purchase error
-        listener, so check the result too. On iOS, kmp-iap throws{' '}
+        react-native-iap, expo-iap and crosstive-iap reject as{' '}
+        <code>init-connection</code>; godot-iap returns <code>false</code> and
+        reports the code through <code>purchase_error</code>. react-native-iap
+        on iOS resolves <code>false</code> after sending the error to the
+        purchase error listener, so check the result too. On iOS, kmp-iap throws{' '}
         <code>ServiceTimeout</code> when the App Store connection does not
         answer within 15 seconds.
       </p>

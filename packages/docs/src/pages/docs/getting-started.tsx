@@ -78,6 +78,10 @@ function GettingStarted() {
               React Native CLI projects (RN 0.79+)
             </li>
             <li>
+              <Link to="/docs/setup/crosstive">crosstive-iap</Link> — Crosstive
+              projects
+            </li>
+            <li>
               <Link to="/docs/setup/flutter">flutter_inapp_purchase</Link> —
               Flutter / Dart
             </li>

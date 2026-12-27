@@ -29,6 +29,7 @@ function fixture(t) {
     "specs/client/package.json",
     "specs/commerce-protocol/package.json",
     "libraries/expo-iap/package.json",
+    "libraries/crosstive-iap/modules/iap/package.json",
     "libraries/react-native-iap/package.json",
     "libraries/flutter_inapp_purchase/pubspec.yaml",
     "libraries/godot-iap/addons/godot-iap/plugin.cfg",

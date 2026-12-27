@@ -26,6 +26,7 @@ const KIT_CLIENT_CONTRACT_PATHS = Object.freeze([
 const KIT_RUNTIME_CONTRACT_PATH = "specs/commerce-protocol/**";
 
 export const nativeWorkflows = Object.freeze([
+  "ci-crosstive-iap.yml",
   "ci-expo-iap.yml",
   "ci-flutter-inapp-purchase.yml",
   "ci-godot-iap.yml",
@@ -33,6 +34,11 @@ export const nativeWorkflows = Object.freeze([
   "ci-maui-iap.yml",
   "ci-react-native-iap.yml",
 ]);
+
+// crosstive-iap builds against the published openiap-google instead.
+const localGoogleWorkflows = nativeWorkflows.filter(
+  (name) => name !== "ci-crosstive-iap.yml",
+);
 
 export const ciFilterJobs = Object.freeze({
   agent: ["ci:test-agent"],
@@ -160,6 +166,7 @@ export function selectJobs(files, root = repositoryRoot) {
 }
 
 const ALL_SWIFT_WRAPPERS = [
+  "codemagic:swift-crosstive",
   "codemagic:swift-expo",
   "codemagic:swift-expo-onside",
   "codemagic:swift-flutter",
@@ -361,6 +368,23 @@ export const cases = Object.freeze([
     ],
   },
   {
+    name: "crosstive-docs-only",
+    files: [
+      "libraries/crosstive-iap/AGENTS.md",
+      "libraries/crosstive-iap/modules/iap/README.md",
+    ],
+    jobs: ["ci:audit-parity"],
+  },
+  {
+    name: "crosstive-swift-source",
+    files: ["libraries/crosstive-iap/modules/iap/ios/IapModule.swift"],
+    jobs: [
+      "ci:audit-parity",
+      "ci-crosstive-iap.yml",
+      "codemagic:swift-crosstive",
+    ],
+  },
+  {
     name: "flutter-docs-only",
     files: [
       "libraries/flutter_inapp_purchase/CHANGELOG.md",
@@ -409,21 +433,21 @@ export const cases = Object.freeze([
     jobs: ["ci:audit-parity"],
   },
   {
-    // Every wrapper's Android build compiles the local openiap-google modules.
+    // These wrappers' Android builds compile the local openiap-google modules.
     name: "google-source",
     files: ["packages/google/openiap/src/main/java/dev/hyo/openiap/Types.kt"],
-    jobs: ["ci:audit-parity", ...nativeWorkflows, "ci:test-android"],
+    jobs: ["ci:audit-parity", ...localGoogleWorkflows, "ci:test-android"],
   },
   {
     name: "google-core-module",
     files: ["packages/google/core/build.gradle.kts"],
-    jobs: ["ci:audit-parity", ...nativeWorkflows, "ci:test-android"],
+    jobs: ["ci:audit-parity", ...localGoogleWorkflows, "ci:test-android"],
   },
   {
     // Wrappers read plugin and SDK versions from it.
     name: "google-root-build-script",
     files: ["packages/google/build.gradle.kts"],
-    jobs: ["ci:audit-parity", ...nativeWorkflows, "ci:test-android"],
+    jobs: ["ci:audit-parity", ...localGoogleWorkflows, "ci:test-android"],
   },
   {
     name: "root-version-manifest",
@@ -446,6 +470,7 @@ export const cases = Object.freeze([
     files: ["packages/google/gradle/openiap-store.gradle"],
     jobs: [
       "ci:audit-parity",
+      "ci-crosstive-iap.yml",
       "ci-expo-iap.yml",
       "ci-flutter-inapp-purchase.yml",
       "ci-kmp-iap.yml",

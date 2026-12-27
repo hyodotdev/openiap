@@ -146,6 +146,7 @@ create_symlink "libraries/flutter_inapp_purchase/openiap-versions.json" "../../o
 create_symlink "libraries/godot-iap/openiap-versions.json" "../../openiap-versions.json"
 create_symlink "libraries/kmp-iap/openiap-versions.json" "../../openiap-versions.json"
 create_symlink "libraries/maui-iap/openiap-versions.json" "../../openiap-versions.json"
+create_symlink "libraries/crosstive-iap/modules/iap/openiap-versions.json" "../../../../openiap-versions.json"
 
 # Flutter's Package.swift holds the openiap-apple floor as a literal; the podspec reads the JSON.
 sync_flutter_swiftpm_floor() {
@@ -172,6 +173,34 @@ PY
 }
 
 sync_flutter_swiftpm_floor
+
+# crosstive-module.json holds the floor as a literal, and Crosstive copies it
+# into the two generated manifests; patching all three spares releases a regenerate.
+sync_crosstive_swiftpm_floor() {
+    python3 - <<'PY'
+import json
+import re
+
+apple = json.load(open("openiap-versions.json", encoding="utf-8"))["apple"]
+package = "libraries/crosstive-iap/modules/iap"
+floors = {
+    "crosstive-module.json": r'("version": ")[^"]+',
+    "Package.swift": r'(\.package\(url: "https://github\.com/hyodotdev/openiap", from: ")[^"]+',
+    "CrosstiveIap.podspec": r"(minimumVersion: ')[^']+",
+}
+for name, pattern in floors.items():
+    path = f"{package}/{name}"
+    text = open(path, encoding="utf-8").read()
+    synced, count = re.subn(pattern, lambda match: match.group(1) + apple, text)
+    if count != 1:
+        raise SystemExit(f"{path}: expected one OpenIAP SwiftPM floor")
+    if synced != text:
+        open(path, "w", encoding="utf-8").write(synced)
+PY
+    echo "  ✓ libraries/crosstive-iap SwiftPM floor -> apple"
+}
+
+sync_crosstive_swiftpm_floor
 
 sync_maui_android_versions() {
     local google_build="packages/google/openiap/build.gradle.kts"

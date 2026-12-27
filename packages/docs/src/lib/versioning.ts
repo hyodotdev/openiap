@@ -51,6 +51,10 @@ const EXPO_PACKAGE_VERSION = readRequiredMetadataString(
   'expoPackageVersion',
   'expoPackageVersion'
 );
+const CROSSTIVE_PACKAGE_VERSION = readRequiredMetadataString(
+  'crosstivePackageVersion',
+  'crosstivePackageVersion'
+);
 const REACT_NATIVE_PACKAGE_VERSION = readRequiredMetadataString(
   'reactNativePackageVersion',
   'reactNativePackageVersion'
@@ -169,6 +173,14 @@ export const REACT_NATIVE_PACKAGE = Object.freeze({
   installCommand: 'npm install react-native-iap react-native-nitro-modules',
   dependencyLine: `"react-native-iap": "^${REACT_NATIVE_PACKAGE_VERSION}"`,
   npmUrl: 'https://www.npmjs.com/package/react-native-iap',
+});
+
+export const CROSSTIVE_PACKAGE = Object.freeze({
+  name: 'crosstive-iap',
+  version: CROSSTIVE_PACKAGE_VERSION,
+  installCommand: 'npm install crosstive-iap',
+  dependencyLine: `"crosstive-iap": "^${CROSSTIVE_PACKAGE_VERSION}"`,
+  npmUrl: 'https://www.npmjs.com/package/crosstive-iap',
 });
 
 export const GODOT_PACKAGE = Object.freeze({

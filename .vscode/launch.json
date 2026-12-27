@@ -98,6 +98,24 @@
             "cwd": "${workspaceFolder}/libraries/expo-iap/example",
             "console": "integratedTerminal"
         },
+        {
+            "name": "📱 Crosstive IAP: iOS",
+            "type": "node",
+            "request": "launch",
+            "runtimeExecutable": "bash",
+            "runtimeArgs": ["-lc", "npx kill-port 8081 || true && (cd .. && bun install) && bun install && bun run ios"],
+            "cwd": "${workspaceFolder}/libraries/crosstive-iap/example",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "📱 Crosstive IAP: Android",
+            "type": "node",
+            "request": "launch",
+            "runtimeExecutable": "bash",
+            "runtimeArgs": ["-lc", "npx kill-port 8081 || true && (cd .. && bun install) && bun install && bun run android"],
+            "cwd": "${workspaceFolder}/libraries/crosstive-iap/example",
+            "console": "integratedTerminal"
+        },
         // Flutter iOS debug: "flutter run" may fail to connect to Dart VM service
         // on physical iPad (service protocol connection reset). This is a known
         // Flutter tooling issue. Workaround: open ios/Runner.xcworkspace in Xcode.

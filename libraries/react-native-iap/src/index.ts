@@ -91,6 +91,7 @@ import {
   type PurchaseFlowSdk,
   type SdkPurchaseFlowOptions,
 } from './utils/purchaseFlowBinding';
+import {assertAndroidOptionsMatchType} from './utils/purchaseRequest';
 import {
   type PurchaseFlow,
   type PurchaseFlowOptions,
@@ -1771,29 +1772,10 @@ export const requestPurchase: MutationField<'requestPurchase'> = async (
     }
 
     if (isAndroidStoreRuntime() && androidRequestSource) {
-      const rawAndroidRequest = androidRequestSource as unknown as Record<
-        string,
-        unknown
-      >;
-      const subscriptionOnlyFields = [
-        'subscriptionOffers',
-        'subscriptionProductReplacementParams',
-        'purchaseToken',
-        'originalExternalTransactionId',
-      ];
-      if (
-        (!isSubs &&
-          subscriptionOnlyFields.some(
-            (field) => rawAndroidRequest[field] != null,
-          )) ||
-        (isSubs && rawAndroidRequest.offerToken != null)
-      ) {
-        throw createPurchaseError({
-          message:
-            'Invalid request for Android. Purchase options must match the selected product type.',
-          code: ErrorCode.DeveloperError,
-        });
-      }
+      assertAndroidOptionsMatchType(
+        androidRequestSource,
+        isSubs ? 'subs' : 'in-app',
+      );
       const androidRequest = isSubs
         ? (androidRequestSource as RequestSubscriptionAndroidProps)
         : (androidRequestSource as RequestPurchaseAndroidProps);
@@ -2277,7 +2259,7 @@ export type {SdkPurchaseFlowOptions} from './utils/purchaseFlowBinding';
 
 const purchaseFlowSdk: PurchaseFlowSdk = {
   finishTransaction: (args) => finishTransaction(args),
-  // The active-only iOS list drops subscriptions in billing grace.
+  // The active-only iOS list leaves out consumables and expired subscriptions.
   getAvailablePurchases: () =>
     getAvailablePurchases({onlyIncludeActiveItemsIOS: false}),
   getPendingTransactionsIOS:

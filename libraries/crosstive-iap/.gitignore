@@ -1,0 +1,11 @@
+node_modules/
+build/
+coverage/
+.swiftpm/
+.gradle/
+*.tgz
+*.tsbuildinfo
+modules/*/spec/target/
+modules/*/spec/Cargo.lock
+package-lock.json
+yarn.lock

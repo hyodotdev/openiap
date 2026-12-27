@@ -252,6 +252,7 @@ Run `node scripts/coverage-report.mjs` for the current matrix.
 | Implementation                         | Bound to spec                                                              | Notes                                                                              |
 | -------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | expo-iap                               | products, purchases, restoration, subscriptions, identifiers, verification | Real SDK over a fake native module                                                 |
+| crosstive-iap                          | products, purchases, restoration, subscriptions, identifiers, verification | Real SDK over a fake native module                                                 |
 | react-native-iap                       | + completion, verification                                                 | Real SDK over a fake Nitro module                                                  |
 | Android stores (Play, Horizon, Amazon) | subscriptions, errors, identifiers                                         | Real flavor code, one suite for all three                                          |
 | Apple client                           | errors, identifiers, verification, capabilities                            | Purchase flows need a live StoreKit session (StoreKitTest), unavailable to SwiftPM |
