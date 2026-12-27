@@ -890,21 +890,26 @@ jobs:
           swift test --package-path packages/apple/compatibility/community-provider
           swift run --package-path packages/apple/compatibility/community-provider/consumer -c release FixtureConsumer
 
+      # In this job so the older compilers do not each queue for a macOS runner.
+      - name: Build with older Xcode 26 compilers in Swift 5 language mode
+        if: ${{ !cancelled() }}
+        working-directory: packages/apple
+        run: |
+          failed=0
+          for version in 26.0.1 26.4.1; do
+            echo "::group::Xcode $version"
+            DEVELOPER_DIR="/Applications/Xcode_$version.app" swift build \
+              --scratch-path "$RUNNER_TEMP/swift-build-$version" \
+              -Xswiftc -swift-version -Xswiftc 5 || failed=1
+            echo "::endgroup::"
+          done
+          exit "$failed"
+
   test-ios-compiler-boundaries:
-    name: Build iOS guard boundary (Xcode ${{ matrix.xcode-version }})
+    name: Build iOS guard boundary (Xcode 16.3)
     needs: changes
     if: needs.changes.outputs.ios == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: macos-15
-            xcode-version: "16.3"
-          - runner: macos-26
-            xcode-version: "26.0.1"
-          - runner: macos-26
-            xcode-version: "26.4.1"
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-15
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -914,7 +919,7 @@ jobs:
       - name: Set up Xcode
         uses: ./.github/actions/setup-xcode
         with:
-          xcode-version: ${{ matrix.xcode-version }}
+          xcode-version: "16.3"
 
       - name: Build in Swift 5 language mode
         working-directory: packages/apple
