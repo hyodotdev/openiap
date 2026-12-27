@@ -215,7 +215,7 @@ them and syncs every target in `specs/client/generated-sync-manifest.mjs`:
   `__tests__/errorMapping.shared.test.ts`, and
   `libraries/expo-iap/src/utils/{purchaseFlowBinding,purchaseRequest}.ts`
   (mirrored from react-native-iap)
-- `libraries/expo-iap/src/__tests__/{purchaseFlow,purchaseRequest}.shared.test.ts` (mirrored from react-native-iap)
+- `libraries/expo-iap/src/__tests__/{kit-api,purchaseFlow,purchaseRequest}.shared.test.ts` (mirrored from react-native-iap)
 - `libraries/crosstive-iap/modules/iap/lib/{kit-api,purchase-flow-core,purchase-flow-confirmers}.ts`,
   its `lib/utils/{errorMapping,purchaseFlowBinding,purchaseRequest}.ts`, and its
   `*.shared.test.ts` files (mirrored); `src/`, `types/`, and `generated/` there

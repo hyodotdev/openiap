@@ -233,7 +233,11 @@ describe('kitApi requests', () => {
       });
       await api.clientPayload('premium', 'IOS');
       await api.clientPayload('premium', 'IOS', {refresh: true});
-      expect(fetchImpl.mock.calls[1]?.[1]?.headers).toEqual({
+      const merged = fetchImpl.mock.calls[1]?.[1]?.headers as Record<
+        string,
+        string
+      >;
+      expect(merged).toEqual({
         'If-None-Match': '"fallback-v3"',
         accept: 'application/json',
       });

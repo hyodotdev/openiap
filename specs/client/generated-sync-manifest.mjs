@@ -165,6 +165,14 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
       crosstive: target('libraries/crosstive-iap/modules/iap/lib/__tests__/purchaseFlow.shared.test.ts', 'purchase-flow mirror tests → crosstive-iap'),
     },
   }),
+  kitApiTests: group({
+    source: 'libraries/react-native-iap/src/__tests__/kit-api.shared.test.ts',
+    generated: false,
+    targets: {
+      expo: target('libraries/expo-iap/src/__tests__/kit-api.shared.test.ts', 'kit-api tests → expo-iap'),
+      crosstive: target('libraries/crosstive-iap/modules/iap/lib/__tests__/kit-api.shared.test.ts', 'kit-api tests → crosstive-iap'),
+    },
+  }),
   purchaseRequest: group({
     source: 'libraries/react-native-iap/src/utils/purchaseRequest.ts',
     generated: false,

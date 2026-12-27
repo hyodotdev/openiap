@@ -247,6 +247,216 @@ describe('platform operations', () => {
     expect(Iap.currentEntitlementIOS).not.toHaveBeenCalled();
   });
 
+  const link = {url: 'https://example.com'};
+
+  it.each<[keyof typeof Iap, () => Promise<unknown>, unknown[], unknown]>([
+    ['syncIOS', () => IAP.syncIOS(), [], true],
+    ['canMakePaymentsIOS', () => IAP.canMakePaymentsIOS(), [], true],
+    ['clearTransactionIOS', () => IAP.clearTransactionIOS(), [], true],
+    ['getPromotedProductIOS', () => IAP.getPromotedProductIOS(), [], {id: 'a'}],
+    [
+      'currentEntitlementIOS',
+      () => IAP.currentEntitlementIOS('premium'),
+      ['premium'],
+      applePurchase,
+    ],
+    [
+      'latestTransactionIOS',
+      () => IAP.latestTransactionIOS('premium'),
+      ['premium'],
+      applePurchase,
+    ],
+    [
+      'subscriptionStatusIOS',
+      () => IAP.subscriptionStatusIOS('premium'),
+      ['premium'],
+      [{state: 'subscribed'}],
+    ],
+    [
+      'isEligibleForIntroOfferIOS',
+      () => IAP.isEligibleForIntroOfferIOS('group'),
+      ['group'],
+      true,
+    ],
+    [
+      'isTransactionVerifiedIOS',
+      () => IAP.isTransactionVerifiedIOS('premium'),
+      ['premium'],
+      true,
+    ],
+    [
+      'getTransactionJwsIOS',
+      () => IAP.getTransactionJwsIOS('premium'),
+      ['premium'],
+      null,
+    ],
+    ['getReceiptDataIOS', () => IAP.getReceiptDataIOS(), [], 'receipt'],
+    ['getAppTransactionIOS', () => IAP.getAppTransactionIOS(), [], null],
+    [
+      'beginRefundRequestIOS',
+      () => IAP.beginRefundRequestIOS('premium'),
+      ['premium'],
+      'success',
+    ],
+    [
+      'canPresentExternalPurchaseNoticeIOS',
+      () => IAP.canPresentExternalPurchaseNoticeIOS(),
+      [],
+      false,
+    ],
+    [
+      'presentExternalPurchaseNoticeSheetIOS',
+      () => IAP.presentExternalPurchaseNoticeSheetIOS(),
+      [],
+      {result: 'continue'},
+    ],
+    [
+      'presentExternalPurchaseLinkIOS',
+      () => IAP.presentExternalPurchaseLinkIOS(link.url),
+      [link.url],
+      {success: true},
+    ],
+    [
+      'isEligibleForExternalPurchaseCustomLinkIOS',
+      () => IAP.isEligibleForExternalPurchaseCustomLinkIOS(),
+      [],
+      true,
+    ],
+    [
+      'getExternalPurchaseCustomLinkTokenIOS',
+      () => IAP.getExternalPurchaseCustomLinkTokenIOS('acquisition'),
+      ['acquisition'],
+      {token: 't'},
+    ],
+    [
+      'showExternalPurchaseCustomLinkNoticeIOS',
+      () => IAP.showExternalPurchaseCustomLinkNoticeIOS('browser'),
+      ['browser'],
+      {continued: true},
+    ],
+    ['openRedeemOfferCode', () => IAP.openRedeemOfferCode(), [], null],
+    [
+      'isExternalPurchaseLinkAvailable',
+      () => IAP.isExternalPurchaseLinkAvailable(),
+      [],
+      true,
+    ],
+    [
+      'openExternalPurchaseLink',
+      () => IAP.openExternalPurchaseLink(link),
+      [link],
+      {opened: true},
+    ],
+    [
+      'verifyPurchase',
+      () => IAP.verifyPurchase({apple: {sku: 'premium'}}),
+      [{apple: {sku: 'premium'}}],
+      {isValid: true},
+    ],
+    ['verifyAppOwnership', () => IAP.verifyAppOwnership(), [{}], {status: 'a'}],
+  ])('%s passes its arguments and result through on iOS', async (...row) => {
+    const [member, call, sent, result] = row;
+    (Iap[member] as jest.Mock).mockResolvedValue(result);
+    await expect(call()).resolves.toEqual(result);
+    expect(Iap[member]).toHaveBeenCalledWith(...sent);
+  });
+
+  it.each([
+    ['getPendingTransactionsIOS', () => IAP.getPendingTransactionsIOS()],
+    ['getAllTransactionsIOS', () => IAP.getAllTransactionsIOS()],
+    ['showManageSubscriptionsIOS', () => IAP.showManageSubscriptionsIOS()],
+  ] as const)('%s rejects another store’s purchase', async (member, call) => {
+    Iap[member].mockResolvedValue([applePurchase]);
+    await expect(call()).resolves.toEqual([applePurchase]);
+    Iap[member].mockResolvedValue([googlePurchase as never]);
+    await expect(call()).rejects.toMatchObject({
+      code: ErrorCode.BillingResponseJsonParseError,
+    });
+  });
+
+  it.each<[keyof typeof Iap, () => Promise<unknown>, unknown[], unknown]>([
+    [
+      'isBillingProgramAvailableAndroid',
+      () => IAP.isBillingProgramAvailableAndroid('external-offer'),
+      ['external-offer'],
+      {isAvailable: true},
+    ],
+    [
+      'createBillingProgramReportingDetailsAndroid',
+      () =>
+        IAP.createBillingProgramReportingDetailsAndroid({
+          program: 'external-offer',
+        }),
+      ['external-offer', undefined],
+      {externalTransactionToken: 't'},
+    ],
+    [
+      'launchExternalLinkAndroid',
+      () =>
+        IAP.launchExternalLinkAndroid({
+          billingProgram: 'external-offer',
+          launchMode: 'launch-in-external-browser-or-app',
+          linkType: 'link-to-digital-content-offer',
+          linkUri: link.url,
+        }),
+      [expect.objectContaining({linkUri: link.url})],
+      true,
+    ],
+    [
+      'showAlternativeBillingOnlyInformationDialogAndroid',
+      () => IAP.showAlternativeBillingOnlyInformationDialogAndroid(),
+      [],
+      {responseCode: 0},
+    ],
+    [
+      'showInAppMessagesAndroid',
+      () => IAP.showInAppMessagesAndroid(),
+      [null],
+      {responseCode: 'no-action-needed'},
+    ],
+    [
+      'deepLinkToSubscriptions',
+      () =>
+        IAP.deepLinkToSubscriptions({
+          skuAndroid: 'premium',
+          packageNameAndroid: 'dev.app',
+        }),
+      [{skuAndroid: 'premium', packageNameAndroid: 'dev.app'}],
+      null,
+    ],
+  ])(
+    '%s passes its arguments and result through on Android',
+    async (...row) => {
+      setPlatform('android');
+      const [member, call, sent, result] = row;
+      (Iap[member] as jest.Mock).mockResolvedValue(result);
+      await expect(call()).resolves.toEqual(result);
+      expect(Iap[member]).toHaveBeenCalledWith(...sent);
+    },
+  );
+
+  it('consumes by token and fills the billing program on Android', async () => {
+    setPlatform('android');
+    await expect(IAP.consumePurchaseAndroid('token')).resolves.toBe(true);
+    expect(Iap.consumePurchaseAndroid).toHaveBeenCalledWith('token');
+    await IAP.showBillingProgramInformationDialogAndroid({
+      externalTransactionToken: 't',
+    } as never);
+    expect(Iap.showBillingProgramInformationDialogAndroid).toHaveBeenCalledWith(
+      {
+        billingProgram: 'billing-choice',
+        externalTransactionToken: 't',
+      },
+    );
+  });
+
+  it('tells each platform’s products apart', () => {
+    expect(IAP.isProductIOS({platform: 'ios'})).toBe(true);
+    expect(IAP.isProductIOS({platform: 'android'})).toBe(false);
+    expect(IAP.isProductAndroid({platform: 'android'})).toBe(true);
+    expect(IAP.isProductAndroid(null)).toBe(false);
+  });
+
   it('fills Billing Choice defaults on Android', async () => {
     setPlatform('android');
     await IAP.getBillingChoiceInfoAndroid({});
