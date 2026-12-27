@@ -7,7 +7,7 @@ import {
   View,
 } from 'react-native';
 import {useRouter, type Href} from '@crosstive/router';
-import {getStorefront, initConnection} from 'crosstive-iap';
+import {getStorefront, useIAP} from 'crosstive-iap';
 
 type MenuItem = {
   id: string;
@@ -80,12 +80,13 @@ const MENU_ITEMS: MenuItem[] = [
 /** Example app landing page: navigation to each purchase flow example. */
 export default function Home() {
   const router = useRouter();
+  // Keeps the store connected while the app is open.
+  const {connected} = useIAP();
   const [storefront, setStorefront] = useState<string | null>(null);
 
   useEffect(() => {
-    // Google Play answers only once the store is connected.
-    initConnection()
-      .then(() => getStorefront())
+    if (!connected) return;
+    getStorefront()
       .then((code) => {
         setStorefront(code);
       })
@@ -93,7 +94,7 @@ export default function Home() {
         // Silently fail on unsupported platforms
         console.log('Storefront not available:', error.message);
       });
-  }, []);
+  }, [connected]);
 
   const renderHeader = () => (
     <View style={styles.headerContainer}>
