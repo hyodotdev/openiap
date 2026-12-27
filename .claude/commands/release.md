@@ -153,6 +153,16 @@ unscoped tags stay immutable. Client and CLI use
 `openiap-client-protocol-<version>` and `openiap-<version>` tags. The docs site
 is not versioned and cuts no tag.
 
+`crosstive-iap` starts at `0.1.0`: dispatch its first stable release with
+`version=minor`. Before that, Hyo claims the npm name with a one-time
+`0.0.0-bootstrap.0` placeholder on the `bootstrap` dist-tag, which is the only
+publish allowed outside CI, and sets the package's Trusted Publisher to
+workflow `release-crosstive.yml` with the owner, repository, and settings above.
+npm cannot do that for a package that does not exist, so a release without it
+pushes its tag and then fails to publish. The Crosstive repository also records
+its exception for this package first
+([hyodotdev/openiap#676](https://github.com/hyodotdev/openiap/issues/676)).
+
 For an explicitly authorized alpha or beta on `main`, select `version=exact`
 and `target_version=0.1.0-alpha.0` (or the requested prerelease). Leave
 `target_version` empty for other modes. Prereleases publish to npm's `next`

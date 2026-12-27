@@ -323,11 +323,11 @@ merging a PR does not publish a package.
   card for each RC publication.
 - Release one package at a time. Before each later dispatch in a train, wait
   until every check on the previous version commit, CodeQL included, has
-  finished green, and fix or rerun a red one first. The six "Swift analysis"
-  checks come from Codemagic (`codemagic.yaml`), which hides a check until its
-  build starts and reports an unaffected one as skipped. Wait until all six are
-  listed and finished, and start a failed or missing one again in Codemagic. The
-  React Native check also runs the iOS bridge tests.
+  finished green, and fix or rerun a red one first. Every "Swift analysis"
+  check comes from Codemagic, which hides a check until its build starts and
+  reports an unaffected one as skipped. Wait until every workflow in
+  `codemagic.yaml` is listed and finished, and start a failed or missing one
+  again in Codemagic. The React Native check also runs the iOS bridge tests.
 
 The executable policy is `scripts/release-branch-policy.mjs`. CI validates
 version consistency; every package publisher requires `main`:
@@ -351,7 +351,7 @@ equivalent package-publishing command from a local terminal.
 
 - Enter a stable or prerelease package release only through its guarded
   `workflow_dispatch` source workflow on the allowed release branch.
-- React Native and Expo source workflows create an immutable release tag; the
+- React Native, Expo, and Crosstive source workflows create an immutable release tag; the
   tag-ref child publisher performs the npm registry write with OIDC.
 - The Flutter source workflow is dispatched, but the actual pub.dev registry
   write runs only from the immutable tag-push `publish-flutter.yml` workflow.
@@ -532,12 +532,13 @@ tag on a `current` retry), waits up to 45 minutes before it pushes anything for
 the registries to serve the natives that tree pins
 (`scripts/ci/wait-for-openiap-natives.mjs`):
 
-- React Native, Expo, and Flutter: Maven Central (core, the Play, Horizon, and
+- React Native, Expo, Crosstive, and Flutter: Maven Central (core, the Play, Horizon, and
   Fire OS flavors, and the Gradle plugin) and the `Package.swift` of the apple
   version tag. Before publishing, the React Native and Expo `validate-ios` jobs
   also build the example against that published Swift package
   (each library's `scripts/verify-ios-swiftpm-consumer.sh`), since the example itself builds
-  the local `packages/apple`.
+  the local `packages/apple`. The Crosstive example already resolves the
+  published natives, so its CI waits for them too.
 - Flutter installs on iOS and macOS as a Swift package only. Its podspecs
   raise a message that sends a CocoaPods build to Swift Package Manager, so no
   Flutter release pairs new Dart code with the last openiap pod, 4.4.0.

@@ -320,11 +320,14 @@ bridges.
 These are published behavior. Change one only as a reviewed public change, not
 while moving code into a shared file:
 
-| Behavior                                                     | `react-native-iap`                             | `expo-iap`                                  | `crosstive-iap`                                 |
-| ------------------------------------------------------------ | ---------------------------------------------- | ------------------------------------------- | ----------------------------------------------- |
-| `requestPurchase` that failed, was cancelled, or was refused | Resolves with `[]`; an invalid request rejects | Rejects with the error                      | Rejects with the error                          |
-| `getActiveSubscriptions` from `useIAP`                       | Returns the list                               | Returns nothing; read `activeSubscriptions` | Returns the list                                |
-| `deepLinkToSubscriptionsIOS`                                 | Resolves with a boolean                        | Resolves with nothing                       | Not exported; `deepLinkToSubscriptions` does it |
+| Behavior                                                     | `react-native-iap`                             | `expo-iap`                                  | `crosstive-iap`                                          |
+| ------------------------------------------------------------ | ---------------------------------------------- | ------------------------------------------- | -------------------------------------------------------- |
+| `requestPurchase` that failed, was cancelled, or was refused | Resolves with `[]`; an invalid request rejects | Rejects with the error                      | Rejects with the error                                   |
+| `getActiveSubscriptions` from `useIAP`                       | Returns the list                               | Returns nothing; read `activeSubscriptions` | Returns the list                                         |
+| `deepLinkToSubscriptionsIOS`                                 | Resolves with a boolean                        | Resolves with nothing                       | Not exported; `deepLinkToSubscriptions` does it          |
+| `deepLinkToSubscriptionsAndroid`                             | Not exported                                   | Resolves with nothing                       | Not exported; `deepLinkToSubscriptions` does it          |
+| `requestReceiptRefreshIOS`                                   | Returns the receipt                            | Returns the receipt                         | Not exported; `syncIOS` then `getReceiptDataIOS` does it |
+| IAPKit key when a call passes none                           | From Info.plist or the Android manifest        | From the config plugin                      | None; every call passes `apiKey`                         |
 
 ### Order of work
 
@@ -746,7 +749,6 @@ cd libraries/flutter_inapp_purchase && flutter analyze && flutter test
 cd libraries/react-native-iap/example/android && ./gradlew :react-native-iap:compileDebugKotlin
 cd libraries/expo-iap/example/android && ./gradlew :expo-iap:compileDebugKotlin
 cd libraries/kmp-iap && ./gradlew :library:build -x test
-cd libraries/crosstive-iap/example && bunx crosstive build android --no-compile && cd android && ./gradlew assembleDebug
 
 # iOS (Apple) downstream compile — framework libraries consume
 # openiap-apple as a Swift package, so swift build on the source
@@ -754,6 +756,12 @@ cd libraries/crosstive-iap/example && bunx crosstive build android --no-compile 
 # change is non-additive.
 cd packages/apple && swift build && swift test --filter OpenIapTests
 ```
+
+`crosstive-iap` is not in this list: its example compiles the published natives
+only. For such a change, also read `libraries/crosstive-iap/modules/iap/ios` and
+`android` against the new signatures. The native release commit then builds the
+example through `ci-crosstive-iap.yml`; fix a failure there before releasing
+`crosstive-iap`.
 
 ### Mechanical grep guard
 

@@ -206,10 +206,10 @@ const CROSSTIVE_RELEASES: readonly ReleaseMetadata[] = [
   { name: 'crosstive-iap', version: '0.1.0', tag: 'crosstive-iap-0.1.0' },
   {
     name: 'react-native-iap',
-    version: '17.7.4',
-    tag: 'react-native-iap-17.7.4',
+    version: '17.7.5',
+    tag: 'react-native-iap-17.7.5',
   },
-  { name: 'expo-iap', version: '6.8.4', tag: 'expo-iap-6.8.4' },
+  { name: 'expo-iap', version: '6.8.5', tag: 'expo-iap-6.8.5' },
 ];
 
 const LOWER_ANDROID_REQUIREMENT_RELEASES: readonly ReleaseMetadata[] = [
@@ -1149,22 +1149,24 @@ function Releases() {
           </AnchorLink>
           <p>
             Apps built with Crosstive can now use OpenIAP through{' '}
-            <code>crosstive-iap</code>. It has the functions, types, error codes
-            and <code>useIAP</code> hook of react-native-iap and expo-iap, for
-            the App Store, Google Play, Meta Horizon and Amazon Appstore. Start
-            with <Link to="/docs/setup/crosstive">Crosstive Setup</Link>.
+            <code>crosstive-iap</code>. It has the types, error codes,{' '}
+            <code>useIAP</code> hook and nearly every function of
+            react-native-iap and expo-iap, for the App Store, Google Play, Meta
+            Horizon and Amazon Appstore.{' '}
+            <Link to="/docs/setup/crosstive">Crosstive Setup</Link> shows how to
+            start and lists the differences.
           </p>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Fixes in other libraries</h5>
           <ul>
             <li>
-              <strong>react-native-iap 17.7.4 and expo-iap 6.8.4</strong>: a
+              <strong>react-native-iap 17.7.5 and expo-iap 6.8.5</strong>: a
               consumable you finished in <code>onPurchaseSuccess</code> no
               longer stays in <code>availablePurchases</code>. Return the
               promise of your work from the callback, and <code>useIAP</code>{' '}
               refreshes owned purchases again once it is done.
             </li>
             <li>
-              <strong>expo-iap 6.8.4</strong>:{' '}
+              <strong>expo-iap 6.8.5</strong>:{' '}
               <Link to="/docs/events/ios/promoted-product-listener-ios">
                 <code>promotedProductListenerIOS</code>
               </Link>{' '}

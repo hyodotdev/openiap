@@ -48,6 +48,7 @@ exact missing command, tool, device, or store prerequisite.
 | `packages/apple` native     | n/a                 | n/a                 | n/a        | build + tests       | n/a       | n/a        |
 | `react-native-iap`          | build + device flow | build + device flow | build-only | build + device flow | RN only   | n/a        |
 | `expo-iap`                  | build + device flow | build + device flow | build-only | build + device flow | Expo only | build-only |
+| `crosstive-iap`             | build + device flow | build + device flow | build-only | build + device flow | n/a       | n/a        |
 | `flutter_inapp_purchase`    | build + device flow | build + device flow | build-only | build + device flow | n/a       | n/a        |
 | `kmp-iap`                   | build + device flow | build + device flow | build-only | build + device flow | n/a       | n/a        |
 | `maui-iap`                  | build + device flow | build + device flow | build-only | build + device flow | n/a       | n/a        |
@@ -748,6 +749,59 @@ kepler device is-app-running \
   -a dev.hyo.openiap.rniap.example.main
 ```
 
+## Crosstive Checks
+
+The example links the published openiap-google and openiap-apple that
+`openiap-versions.json` names, so report those versions as `registry` and do not
+count this row as coverage of unreleased native changes.
+
+```bash
+cd libraries/crosstive-iap
+bun install --frozen-lockfile
+bun run generate:check && bun run typecheck && bun run test
+cd example
+bun install --frozen-lockfile
+```
+
+Android, with `ANDROID_SERIAL` naming the Play, Fire OS, or Horizon device:
+
+```bash
+cd libraries/crosstive-iap/example
+: "${ANDROID_SERIAL:?Set ANDROID_SERIAL to the target Android device serial}"
+bunx crosstive build android --no-compile
+cd android
+./gradlew :app:assembleDebug | grep -F 'openiap: store='
+# Build-only regression can stop here.
+adb -s "$ANDROID_SERIAL" install -r app/build/outputs/apk/debug/app-debug.apk
+adb -s "$ANDROID_SERIAL" shell monkey -p dev.hyo.martie 1
+```
+
+With no Quest attached, build with `ORG_GRADLE_PROJECT_openiapStore=horizon` and
+no `ANDROID_SERIAL`, as in the React Native section.
+
+iOS physical device:
+
+```bash
+cd libraries/crosstive-iap/example
+: "${IOS_UDID:?Set IOS_UDID to the target iOS device UDID}"
+: "${TEAM_ID:?Set TEAM_ID to the Apple development team ID}"
+bunx crosstive build ios --no-compile
+xcodebuild \
+  -project ios/CrosstiveIapExample.xcodeproj \
+  -configuration Release \
+  -scheme CrosstiveIapExample \
+  -destination "id=$IOS_UDID" \
+  DEVELOPMENT_TEAM="$TEAM_ID" \
+  -derivedDataPath build/DerivedData \
+  -allowProvisioningUpdates \
+  -allowProvisioningDeviceRegistration
+# Build-only regression can stop here.
+xcrun devicectl device install app \
+  --device "$IOS_UDID" \
+  build/DerivedData/Build/Products/Release-iphoneos/CrosstiveIapExample.app
+xcrun devicectl device process launch --device "$IOS_UDID" dev.hyo.martie
+```
+
 ## Flutter Checks
 
 Library and Dart tests:
@@ -1125,6 +1179,10 @@ Expo Horizon          | {serial/local Gradle} | build[/install/store flow] | PAS
 Expo iOS              | {UDID}        | build/install/purchase | PASS | ...
 Expo Onside           | generic iOS   | prebuild/build | PASS | build-only
 Expo Vega             | {device id}   | build debug/release/run | PASS | ...
+Crosstive Android     | {serial}      | build/install/purchase | PASS | ...
+Crosstive FireOS      | {serial}      | build/install/purchase | PASS | ...
+Crosstive Horizon     | {serial/local Gradle} | build[/install/store flow] | PASS | ...
+Crosstive iOS         | {UDID}        | build/install/purchase | PASS | ...
 Flutter Android       | {serial}      | build/install/purchase | PASS | ...
 Flutter FireOS        | {serial}      | build/install/purchase | PASS | ...
 Flutter Horizon       | {serial/local Gradle} | build[/install/store flow] | PASS | ...

@@ -6,7 +6,7 @@
 // sheets, and the local IAPKit server's log decides whether a purchase
 // verified. At the end it puts the device and sandbox account back.
 //
-//   node scripts/e2e/ios/run.mjs [--cells apple,rn,expo,expo-onside,flutter,kmp,maui,godot]
+//   node scripts/e2e/ios/run.mjs [--cells apple,rn,expo,expo-onside,crosstive,flutter,kmp,maui,godot]
 //     [--scenarios consumable,non-consumable,subscription,restore,cancel-subscription,upgrade]
 //     [--device UDID] [--team TEAM_ID] [--out DIR] [--skip-build (reinstall the last build)]
 //     [--enter-sandbox-password] [--clear-sandbox-history]
@@ -184,7 +184,8 @@ for (const name of list(values.scenarios))
 
 const out = createRunDir("openiap-e2e-ios", values.out);
 const maestroPath = `${path.join(os.homedir(), ".maestro-runner/bin")}:${process.env.PATH}`;
-const flowFile = (cell, flow) => path.join(here, "flows", cell, `${flow}.yaml`);
+const flowFile = (cell, flow) =>
+  path.join(here, "flows", CELLS[cell].flows ?? cell, `${flow}.yaml`);
 
 // What the sandbox account holds because of this run.
 // E2E_IOS_SANDBOX_ACCOUNT names the tester up front; otherwise the first Sandbox sheet does.

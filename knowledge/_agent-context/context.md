@@ -1,7 +1,7 @@
 # OpenIAP Project Context
 
 > **Auto-generated shared context for AI assistants**
-> Last updated: 2026-12-27T11:31:01.922Z
+> Last updated: 2026-12-27T18:31:28.300Z
 >
 > Canonical file: `knowledge/_agent-context/context.md`
 
@@ -1491,11 +1491,14 @@ bridges.
 These are published behavior. Change one only as a reviewed public change, not
 while moving code into a shared file:
 
-| Behavior                                                     | `react-native-iap`                             | `expo-iap`                                  | `crosstive-iap`                                 |
-| ------------------------------------------------------------ | ---------------------------------------------- | ------------------------------------------- | ----------------------------------------------- |
-| `requestPurchase` that failed, was cancelled, or was refused | Resolves with `[]`; an invalid request rejects | Rejects with the error                      | Rejects with the error                          |
-| `getActiveSubscriptions` from `useIAP`                       | Returns the list                               | Returns nothing; read `activeSubscriptions` | Returns the list                                |
-| `deepLinkToSubscriptionsIOS`                                 | Resolves with a boolean                        | Resolves with nothing                       | Not exported; `deepLinkToSubscriptions` does it |
+| Behavior                                                     | `react-native-iap`                             | `expo-iap`                                  | `crosstive-iap`                                          |
+| ------------------------------------------------------------ | ---------------------------------------------- | ------------------------------------------- | -------------------------------------------------------- |
+| `requestPurchase` that failed, was cancelled, or was refused | Resolves with `[]`; an invalid request rejects | Rejects with the error                      | Rejects with the error                                   |
+| `getActiveSubscriptions` from `useIAP`                       | Returns the list                               | Returns nothing; read `activeSubscriptions` | Returns the list                                         |
+| `deepLinkToSubscriptionsIOS`                                 | Resolves with a boolean                        | Resolves with nothing                       | Not exported; `deepLinkToSubscriptions` does it          |
+| `deepLinkToSubscriptionsAndroid`                             | Not exported                                   | Resolves with nothing                       | Not exported; `deepLinkToSubscriptions` does it          |
+| `requestReceiptRefreshIOS`                                   | Returns the receipt                            | Returns the receipt                         | Not exported; `syncIOS` then `getReceiptDataIOS` does it |
+| IAPKit key when a call passes none                           | From Info.plist or the Android manifest        | From the config plugin                      | None; every call passes `apiKey`                         |
 
 ### Order of work
 
@@ -1917,7 +1920,6 @@ cd libraries/flutter_inapp_purchase && flutter analyze && flutter test
 cd libraries/react-native-iap/example/android && ./gradlew :react-native-iap:compileDebugKotlin
 cd libraries/expo-iap/example/android && ./gradlew :expo-iap:compileDebugKotlin
 cd libraries/kmp-iap && ./gradlew :library:build -x test
-cd libraries/crosstive-iap/example && bunx crosstive build android --no-compile && cd android && ./gradlew assembleDebug
 
 # iOS (Apple) downstream compile — framework libraries consume
 # openiap-apple as a Swift package, so swift build on the source
@@ -1925,6 +1927,12 @@ cd libraries/crosstive-iap/example && bunx crosstive build android --no-compile 
 # change is non-additive.
 cd packages/apple && swift build && swift test --filter OpenIapTests
 ```
+
+`crosstive-iap` is not in this list: its example compiles the published natives
+only. For such a change, also read `libraries/crosstive-iap/modules/iap/ios` and
+`android` against the new signatures. The native release commit then builds the
+example through `ci-crosstive-iap.yml`; fix a failure there before releasing
+`crosstive-iap`.
 
 ### Mechanical grep guard
 
@@ -2937,11 +2945,11 @@ merging a PR does not publish a package.
   card for each RC publication.
 - Release one package at a time. Before each later dispatch in a train, wait
   until every check on the previous version commit, CodeQL included, has
-  finished green, and fix or rerun a red one first. The six "Swift analysis"
-  checks come from Codemagic (`codemagic.yaml`), which hides a check until its
-  build starts and reports an unaffected one as skipped. Wait until all six are
-  listed and finished, and start a failed or missing one again in Codemagic. The
-  React Native check also runs the iOS bridge tests.
+  finished green, and fix or rerun a red one first. Every "Swift analysis"
+  check comes from Codemagic, which hides a check until its build starts and
+  reports an unaffected one as skipped. Wait until every workflow in
+  `codemagic.yaml` is listed and finished, and start a failed or missing one
+  again in Codemagic. The React Native check also runs the iOS bridge tests.
 
 The executable policy is `scripts/release-branch-policy.mjs`. CI validates
 version consistency; every package publisher requires `main`:
@@ -2965,7 +2973,7 @@ equivalent package-publishing command from a local terminal.
 
 - Enter a stable or prerelease package release only through its guarded
   `workflow_dispatch` source workflow on the allowed release branch.
-- React Native and Expo source workflows create an immutable release tag; the
+- React Native, Expo, and Crosstive source workflows create an immutable release tag; the
   tag-ref child publisher performs the npm registry write with OIDC.
 - The Flutter source workflow is dispatched, but the actual pub.dev registry
   write runs only from the immutable tag-push `publish-flutter.yml` workflow.
@@ -3146,12 +3154,13 @@ tag on a `current` retry), waits up to 45 minutes before it pushes anything for
 the registries to serve the natives that tree pins
 (`scripts/ci/wait-for-openiap-natives.mjs`):
 
-- React Native, Expo, and Flutter: Maven Central (core, the Play, Horizon, and
+- React Native, Expo, Crosstive, and Flutter: Maven Central (core, the Play, Horizon, and
   Fire OS flavors, and the Gradle plugin) and the `Package.swift` of the apple
   version tag. Before publishing, the React Native and Expo `validate-ios` jobs
   also build the example against that published Swift package
   (each library's `scripts/verify-ios-swiftpm-consumer.sh`), since the example itself builds
-  the local `packages/apple`.
+  the local `packages/apple`. The Crosstive example already resolves the
+  published natives, so its CI waits for them too.
 - Flutter installs on iOS and macOS as a Swift package only. Its podspecs
   raise a message that sends a CocoaPods build to Swift Package Manager, so no
   Flutter release pairs new Dart code with the last openiap pod, 4.4.0.

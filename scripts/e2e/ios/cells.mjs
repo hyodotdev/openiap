@@ -271,6 +271,61 @@ export const CELLS = {
     },
   },
 
+  // Its screens are React Native's, so it runs the same flows. It links the
+  // published openiap-apple, not this checkout's.
+  crosstive: {
+    flows: "rn",
+    taps: {
+      consumable: { below: TEN_BULBS, target: /^Purchase$/ },
+      "non-consumable": { below: "Certified Badge", target: /^Purchase$/ },
+      subscription: SUBSCRIBE_MONTHLY,
+      manage: { target: /^Manage$/ },
+      restore: { target: /^Restore Purchases$/ },
+    },
+    app: (ctx) =>
+      path.join(
+        ctx.repoRoot,
+        "libraries/crosstive-iap/example/build/DerivedData/Build/Products/Release-iphoneos/CrosstiveIapExample.app",
+      ),
+    async build(ctx) {
+      const example = path.join(
+        ctx.repoRoot,
+        "libraries/crosstive-iap/example",
+      );
+      ctx.run("bun", ["install", "--frozen-lockfile"], { cwd: example });
+      ctx.run("bunx", ["crosstive", "build", "ios", "--no-compile"], {
+        cwd: example,
+      });
+      // Release embeds the JS bundle, so no Metro; .env.local overrides .env's Android loopback URL.
+      await withRestoredFiles(
+        ctx.repoRoot,
+        ["libraries/crosstive-iap/example/.env.local"],
+        () => {
+          fs.writeFileSync(
+            path.join(example, ".env.local"),
+            `IAPKIT_BASE_URL=${ctx.iapkitUrl}\n`,
+          );
+          ctx.run(
+            "xcodebuild",
+            [
+              "-project",
+              "ios/CrosstiveIapExample.xcodeproj",
+              "-configuration",
+              "Release",
+              "-scheme",
+              "CrosstiveIapExample",
+              "-derivedDataPath",
+              "build/DerivedData",
+              ...xcodeSigning(ctx),
+            ],
+            { cwd: example },
+          );
+        },
+      );
+      return this.app(ctx);
+    },
+  },
+
   flutter: {
     taps: {
       consumable: { below: TEN_BULBS, target: /^Buy$/ },
