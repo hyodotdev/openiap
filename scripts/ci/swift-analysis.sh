@@ -122,7 +122,8 @@ case "$phase:$component" in
   prepare:crosstive)
     cd libraries/crosstive-iap/example
     bun install --frozen-lockfile
-    bunx crosstive build ios --no-compile
+    # Codemagic installs only the bun binary, without its bunx link.
+    bun x crosstive build ios --no-compile
     ;;
   build:crosstive)
     cd libraries/crosstive-iap/example/ios
