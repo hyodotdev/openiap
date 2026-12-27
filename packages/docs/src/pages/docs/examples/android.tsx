@@ -265,7 +265,8 @@ const products = await fetchProducts({
   type: 'in-app',
 });
 const [product] = products ?? [];
-if (!product) throw new Error('Play product not found');
+// Google Play returns an unknown product with an empty price.
+if (!product?.displayPrice) throw new Error('Play product not found');
 
 await requestPurchase({
   request: { google: { skus: [product.id] } },

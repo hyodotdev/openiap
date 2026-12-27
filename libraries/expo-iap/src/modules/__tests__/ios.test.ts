@@ -576,12 +576,12 @@ describe('iOS Module Functions', () => {
       expect(result).toBe(mockJws);
     });
 
-    it('getTransactionJwsIOS returns empty string when native returns null', async () => {
+    it('getTransactionJwsIOS returns null when there is no transaction', async () => {
       (ExpoIapModule.getTransactionJwsIOS as jest.Mock).mockResolvedValue(null);
 
       const result = await getTransactionJwsIOS('com.example.product');
 
-      expect(result).toBe('');
+      expect(result).toBeNull();
     });
 
     it('getTransactionJwsIOS throws when SKU missing', async () => {

@@ -77,7 +77,6 @@ function mavenPom(dependencies) {
 const googleDependencies = [
   ["com.android.billingclient", "billing", "9.1.0", "compile"],
   ["org.jetbrains.kotlin", "kotlin-stdlib", "2.2.0", "compile"],
-  ["androidx.core", "core", "1.18.0"],
   ["androidx.lifecycle", "lifecycle-runtime", "2.10.0"],
   ["org.jetbrains.kotlinx", "kotlinx-coroutines-core", "1.11.0"],
   ["org.jetbrains.kotlinx", "kotlinx-coroutines-android", "1.11.0"],
@@ -1401,7 +1400,7 @@ test("published metadata matches the consumer-visible artifacts", async () => {
     runGit: stubGit,
   });
   const googleNames = google.document.components.map((entry) => entry.name);
-  assert.equal(google.directCount, 18);
+  assert.equal(google.directCount, 17);
   assert.ok(googleNames.includes("org.jetbrains.kotlin:kotlin-stdlib"));
   assert.ok(
     googleNames.includes(

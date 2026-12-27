@@ -133,6 +133,8 @@ export const ANDROID_SDK = Object.freeze({
   minSdk: GOOGLE_MIN_SDK,
   compileSdk: GOOGLE_COMPILE_SDK,
   targetSdk: GOOGLE_COMPILE_SDK,
+  /** The lowest compileSdk an app can link openiap-google with; packages/google/compatibility/release-consumer proves it. */
+  appCompileSdk: '35',
 });
 
 export const GOOGLE_PLAY_BILLING = Object.freeze({
@@ -164,7 +166,7 @@ export const EXPO_PACKAGE = Object.freeze({
 export const REACT_NATIVE_PACKAGE = Object.freeze({
   name: 'react-native-iap',
   version: REACT_NATIVE_PACKAGE_VERSION,
-  installCommand: 'npm install react-native-iap',
+  installCommand: 'npm install react-native-iap react-native-nitro-modules',
   dependencyLine: `"react-native-iap": "^${REACT_NATIVE_PACKAGE_VERSION}"`,
   npmUrl: 'https://www.npmjs.com/package/react-native-iap',
 });

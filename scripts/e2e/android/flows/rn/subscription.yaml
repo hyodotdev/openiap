@@ -10,7 +10,7 @@ appId: dev.hyo.martie
       - tapOn: "OK"
 - tapOn: "Subscription Flow"
 - extendedWaitUntil:
-    visible: "Subscribe"
+    visible: "Subscribe|Purchase completed successfully!"
     timeout: 30000
 # On Amazon the app verifies items the account already owns on connect, and the
 # alert covers the button.

@@ -278,7 +278,7 @@ export const isTransactionVerifiedIOS: QueryField<
  * The JWS (JSON Web Signature) can be verified on your server using Apple's public keys.
  *
  * @param sku The product's SKU (on iOS)
- * @returns Promise resolving to JWS representation of the transaction
+ * @returns The latest transaction's JWS, or null when there is no transaction
  * @throws Error if called on non-iOS platform
  *
  * @platform iOS
@@ -292,10 +292,7 @@ export const getTransactionJwsIOS: QueryField<'getTransactionJwsIOS'> = async (
   if (!sku) {
     throw new Error('getTransactionJwsIOS requires a SKU');
   }
-  const jws = await callNativeIOS(() =>
-    ExpoIapModule.getTransactionJwsIOS(sku),
-  );
-  return jws ?? '';
+  return callNativeIOS(() => ExpoIapModule.getTransactionJwsIOS(sku));
 };
 
 /**

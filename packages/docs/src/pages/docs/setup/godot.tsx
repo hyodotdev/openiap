@@ -52,9 +52,11 @@ function GodotSetup() {
             Android devices: <strong>API level 24+</strong>
           </li>
           <li>
-            Android exports: <strong>AGP 8.9.1+</strong>,{' '}
-            <strong>Gradle 8.11.1+</strong>, <strong>Android SDK 36+</strong>,
-            and <strong>JDK 17</strong>
+            Android exports: <strong>AGP 8.6.0+</strong>,{' '}
+            <strong>Gradle 8.7+</strong>, <strong>Android SDK 35+</strong>, and{' '}
+            <strong>JDK 17</strong>. The stock templates of Godot 4.5 and later
+            already meet this. godot-iap 4.7.2 and earlier need AGP 8.9.1+,
+            Gradle 8.11.1+ and Android SDK 36+.
           </li>
         </ul>
         <Callout kind="warning" title="iOS 17 is required">
@@ -255,11 +257,12 @@ codesign --force --deep --sign - --timestamp=none addons/godot-iap/bin/macos/God
 
         <p>
           Update older wrappers, including Godot 4.3&apos;s stock template, to
-          Gradle 8.11.1+ before exporting. With a compatible wrapper, the addon
-          raises AGP to 8.9.1 and compile SDK to 36 during export, keeping newer
-          versions and your target SDK. For newer AGP versions, use the Gradle
-          version required by that AGP; the export error names the requirement.
-          Keep AndroidX dependencies at their shipped versions.
+          the <a href="#prerequisites">Gradle version your release needs</a>{' '}
+          before exporting. With a compatible wrapper, the addon raises AGP and
+          compile SDK to its minimums during export, keeping newer versions and
+          your target SDK. For newer AGP versions, use the Gradle version
+          required by that AGP; the export error names the requirement. Keep
+          AndroidX dependencies at their shipped versions.
         </p>
 
         <h3 id="ios-xcode" className="anchor-heading">
@@ -707,6 +710,19 @@ func _on_purchase_error(error):
             #
           </a>
         </h3>
+        <p>
+          The App Store and Google Play do not treat this as an error. On iOS
+          the product is missing from the list, so the screen may stay blank. On
+          Google Play it comes back with an empty title and price, and{' '}
+          <code>product_status_android</code> can say why. Amazon and Horizon
+          are covered in{' '}
+          <a href="/docs/apis/fetch-products">
+            <code>fetchProducts</code>
+          </a>
+          . If the fetch itself fails, the list is empty too, and{' '}
+          <code>products_fetched</code> arrives with <code>success</code> set to{' '}
+          <code>false</code>. To fix it:
+        </p>
         <ul>
           <li>
             Ensure all agreements are signed in App Store Connect / Google Play

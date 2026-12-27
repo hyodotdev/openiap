@@ -11,12 +11,13 @@ def artifact = store == 'play' ? 'openiap-google' : "openiap-google-${store}"
 
 android {
   namespace = 'dev.hyo.openiap.compatibility.release'
-  compileSdk = 36
+  // The documented app floor; a dependency that needs more fails this build.
+  compileSdk = 35
 
   defaultConfig {
     applicationId = 'dev.hyo.openiap.compatibility.release'
     minSdk = 23
-    targetSdk = 36
+    targetSdk = 35
   }
 
   buildTypes {

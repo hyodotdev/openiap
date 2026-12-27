@@ -122,10 +122,10 @@ jobs:
           grep -qF "'compatibility_minimum = \"$GODOT_MINIMUM\"'" Makefile
           grep -qF "config/features=PackedStringArray(\"${GODOT_CURRENT_SEMVER%.*}\"" \
             Example/project.godot
-          # android_export.gd's AGP, Gradle, and SDK floors were validated
-          # against this androidx.core; revalidate them before moving it.
+          # android_export.gd's AGP, Gradle, and SDK floors come from the
+          # androidx.core this Compose UI pulls in; revalidate them before moving it.
           for gradle in openiap core; do
-            grep -qF 'implementation("androidx.core:core:1.18.0")' \
+            grep -qE 'val composeUiVersion = .*"COMPOSE_UI_VERSION".* \?: "1\.11\.4"' \
               "$GITHUB_WORKSPACE/packages/google/$gradle/build.gradle.kts"
           done
 

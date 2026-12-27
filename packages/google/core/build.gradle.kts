@@ -117,7 +117,6 @@ extensions.configure<KotlinAndroidProjectExtension> {
 dependencies {
     api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
-    implementation("androidx.core:core:1.18.0")
     api("androidx.lifecycle:lifecycle-runtime:2.10.0")
     api("androidx.lifecycle:lifecycle-viewmodel:2.10.0")
     implementation("com.google.code.gson:gson:2.14.0")

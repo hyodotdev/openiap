@@ -526,7 +526,9 @@ dependencies {
           </a>
         </h3>
         <p>
-          <strong>Problem:</strong> fetchProducts() returns empty array
+          <strong>Problem:</strong> fetchProducts() returns products with an
+          empty title and price, and <code>productStatusAndroid</code> is not{' '}
+          <code>'ok'</code>
         </p>
         <p>
           <strong>Solutions:</strong>

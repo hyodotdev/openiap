@@ -465,8 +465,9 @@ https://kit.openiap.dev/docs and https://kit.openiap.dev/llms.txt.
 npx expo install expo-iap
 
 # react-native-iap (React Native CLI)
-npm install react-native-iap
-cd ios && pod install
+npm install react-native-iap react-native-nitro-modules
+# iOS needs CocoaPods: create React Native 0.87+ apps with --skip-spm
+bundle install && cd ios && bundle exec pod install
 \`\`\`
 
 ### Swift (iOS/macOS)
@@ -916,7 +917,7 @@ ${implementationEntryPoints}
 npx expo install expo-iap
 
 # react-native-iap (React Native CLI)
-npm install react-native-iap
+npm install react-native-iap react-native-nitro-modules
 \`\`\`
 
 ### Native
