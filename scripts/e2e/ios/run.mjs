@@ -548,6 +548,8 @@ async function restoreScenario(cell, cellOut, kitLog) {
 async function loggedApiCheck(cell, cellOut) {
   const copy = path.join(cellOut, "api-check.log");
   let log = "";
+  // An interrupted run can leave its copy in a reused --out folder.
+  fs.rmSync(copy, { force: true });
   for (let attempt = 0; attempt < 15; attempt += 1) {
     spawnSync(
       "xcrun",

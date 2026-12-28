@@ -137,7 +137,7 @@ func _setup_store_panel() -> void:
 		var api_check_btn := Button.new()
 		api_check_btn.text = "Check Store APIs"
 		api_check_btn.custom_minimum_size.y = 70
-		api_check_btn.pressed.connect(_on_check_store_apis_pressed)
+		api_check_btn.pressed.connect(_on_check_store_apis_pressed.bind(api_check_btn))
 		store_contents.add_child(api_check_btn)
 		var fetch_failure_btn := Button.new()
 		fetch_failure_btn.text = "Debug: fetch with no SKUs"
@@ -489,9 +489,11 @@ func _on_fetch_without_skus_pressed() -> void:
 	await GodotIapPlugin.fetch_products(Types.ProductRequest.new())
 
 
-func _on_check_store_apis_pressed() -> void:
+func _on_check_store_apis_pressed(button: Button) -> void:
 	_show_store_status("Checking...")
+	button.disabled = true
 	var result: String = await StoreApiCheck.new().run()
+	button.disabled = false
 	print(result)
 	_show_store_status(result)
 
