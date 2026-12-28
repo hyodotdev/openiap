@@ -70,7 +70,7 @@
     "lodash": "4.18.1",
     "uuid": "11.1.1",
     "shell-quote": "1.12.0",
-    "node-forge": "1.4.4",
+    "node-forge": "1.5.0",
     "joi": "17.13.9",
     "image-size": "2.0.3"
   },
