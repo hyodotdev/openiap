@@ -23,6 +23,7 @@ import io.github.hyochan.kmpiap.openiap.ProductRequest
 import io.github.hyochan.kmpiap.openiap.ProductSubscriptionIOS
 import io.github.hyochan.kmpiap.openiap.ProductType
 import io.github.hyochan.kmpiap.openiap.Purchase
+import io.github.hyochan.kmpiap.openiap.PurchaseOptions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -88,7 +89,8 @@ private val androidChecks = listOf(
 private val iosChecks = listOf(
     StoreApiCheck("canMakePaymentsIOS") { kmpIapInstance.canMakePaymentsIOS() },
     StoreApiCheck("currentEntitlementIOS") {
-        kmpIapInstance.currentEntitlementIOS(certifiedId)?.productId == certifiedIn(kmpIapInstance.getAvailablePurchases())
+        val active = kmpIapInstance.getAvailablePurchases(PurchaseOptions(onlyIncludeActiveItemsIOS = true))
+        kmpIapInstance.currentEntitlementIOS(certifiedId)?.productId == certifiedIn(active)
     },
     StoreApiCheck("latestTransactionIOS") {
         kmpIapInstance.latestTransactionIOS(certifiedId)?.productId == certifiedIn(kmpIapInstance.getAllTransactionsIOS())
@@ -119,7 +121,7 @@ private val iosChecks = listOf(
     },
     StoreApiCheck("getReceiptDataIOS") { kmpIapInstance.getReceiptDataIOS() != "" },
     // Null unless the app was opened from a promoted product.
-    StoreApiCheck("getPromotedProductIOS") { kmpIapInstance.getPromotedProductIOS() == null },
+    StoreApiCheck("getPromotedProductIOS") { kmpIapInstance.getPromotedProductIOS()?.id != "" },
     StoreApiCheck("canPresentExternalPurchaseNoticeIOS") {
         kmpIapInstance.canPresentExternalPurchaseNoticeIOS()
         true

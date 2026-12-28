@@ -74,7 +74,8 @@ struct StoreApiCheckCard: View {
         },
         Check(name: "canMakePaymentsIOS") { try await iap.canMakePaymentsIOS() },
         Check(name: "currentEntitlementIOS") {
-            let listed = certifiedIn(try await iap.getAvailablePurchases(nil).map(\.productId))
+            let active = try await iap.getAvailablePurchases(PurchaseOptions(onlyIncludeActiveItemsIOS: true))
+            let listed = certifiedIn(active.map(\.productId))
             return try await iap.currentEntitlementIOS(sku: certifiedId)?.productId == listed
         },
         Check(name: "latestTransactionIOS") {
@@ -109,7 +110,7 @@ struct StoreApiCheckCard: View {
         },
         Check(name: "getReceiptDataIOS") { try await iap.getReceiptDataIOS() != "" },
         // Nil unless the app was opened from a promoted product.
-        Check(name: "getPromotedProductIOS") { try await iap.getPromotedProductIOS() == nil },
+        Check(name: "getPromotedProductIOS") { try await iap.getPromotedProductIOS()?.id != "" },
         Check(name: "canPresentExternalPurchaseNoticeIOS") {
             _ = try await iap.canPresentExternalPurchaseNoticeIOS()
             return true

@@ -8,12 +8,14 @@ const IN_APP_IDS: Array[String] = [IapManager.PRODUCT_10_BULBS, IapManager.PRODU
 const SUBSCRIPTION_IDS: Array[String] = [IapManager.PRODUCT_PREMIUM, IapManager.PRODUCT_PREMIUM_YEAR]
 
 var _error := ""
+var _answered := {}
 
 
 ## Returns one line per check, and the "API check: N passed, M failed" summary first.
 func run() -> String:
+	var android: bool = GodotIapPlugin.get_platform() == "Android"
 	var checks := _shared_checks()
-	checks.merge(_android_checks() if GodotIapPlugin.get_platform() == "Android" else _ios_checks())
+	checks.merge(_android_checks() if android else _ios_checks())
 	# Wrappers report a failure through these signals and then return an empty value.
 	GodotIapPlugin.purchase_error.connect(_on_purchase_error)
 	GodotIapPlugin.products_fetched.connect(_on_result)
@@ -21,7 +23,15 @@ func run() -> String:
 	var failed := 0
 	for check_name: String in checks:
 		_error = ""
+		_answered.clear()
 		var ok: bool = await checks[check_name].call()
+		# A wrapper resumes its caller before it emits the signal.
+		await Engine.get_main_loop().process_frame
+		# A call that timed out returns an empty value and emits nothing.
+		var method := check_name.get_slice(" ", 0)
+		var asynchronous := not android or method == "isExternalPurchaseLinkAvailable"
+		if asynchronous and _error.is_empty() and not _answered.has(method):
+			_error = "the store did not answer"
 		if ok and _error.is_empty():
 			lines.append("✅ %s" % check_name)
 		else:
@@ -39,6 +49,7 @@ func _on_purchase_error(error: Dictionary) -> void:
 
 ## Every asynchronous native call ends here, not only product queries.
 func _on_result(result: Dictionary) -> void:
+	_answered[result.get("method", "")] = true
 	if not result.get("success", true):
 		_error = str(result.get("error", result.get("code", "failed")))
 
@@ -139,7 +150,8 @@ func _ios_checks() -> Dictionary:
 			return true,
 		# Null unless the app was opened from a promoted product.
 		"getPromotedProductIOS": func() -> bool:
-			return await GodotIapPlugin.get_promoted_product_ios() == null,
+			var product = await GodotIapPlugin.get_promoted_product_ios()
+			return product == null or not product.id.is_empty(),
 		"canPresentExternalPurchaseNoticeIOS": func() -> bool:
 			await GodotIapPlugin.can_present_external_purchase_notice_ios()
 			return true,

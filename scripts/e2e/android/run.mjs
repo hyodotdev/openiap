@@ -24,6 +24,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import { judgeApiCheck } from "../api-check.mjs";
+import { apiCheckCount } from "../api-coverage.mjs";
 import { health, startKitServer, verifyRequestsSince } from "../kit-server.mjs";
 import {
   finishOnInterrupt,
@@ -559,9 +560,12 @@ async function cancelSubscription(cellCtx) {
 }
 
 async function loggedApiCheck() {
+  // The flow started a new process, so an earlier run's result cannot match.
+  const pid = device.shell(`pidof ${APP_ID}`, { allowFailure: true }).trim();
+  if (!pid) return "";
   let log = "";
   for (let attempt = 0; attempt < 30; attempt += 1) {
-    log = device.logcat(["-s", "godot:I"]);
+    log = device.logcat([`--pid=${pid}`, "-s", "godot:I"]);
     if (log.includes("API check:")) break;
     await sleep(2000);
   }
@@ -673,11 +677,11 @@ async function runScenario(cellCtx, scenario) {
     }
     case "api-check": {
       const { canvas } = CELLS[cellCtx.cell];
-      if (canvas) device.logcatClear();
       maestro(cellCtx, "api-check");
       // A canvas example (Godot) logs its result instead of exposing text.
       return judgeApiCheck(
         canvas ? await loggedApiCheck() : allText(await device.nodes()),
+        apiCheckCount(cellCtx.cell, "android"),
       );
     }
     case "cancel-subscription": {

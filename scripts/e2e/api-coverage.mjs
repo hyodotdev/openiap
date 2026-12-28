@@ -127,3 +127,20 @@ export const API_CHECK_SOURCES = {
     platforms: ["android", "ios"],
   },
 };
+
+/** The operations a cell's API check must call on `platform`. */
+export function apiCheckOperations(cell, platform) {
+  const { without = [] } = API_CHECK_SOURCES[cell];
+  return Object.keys(API_COVERAGE).filter((name) => {
+    const { scenario, platform: only } = API_COVERAGE[name];
+    return (
+      scenario === "api-check" &&
+      (only === "all" || only === platform) &&
+      !without.includes(name)
+    );
+  });
+}
+
+/** How many checks a complete run reports: fetchProducts has one per query type (all, in-app, subs). */
+export const apiCheckCount = (cell, platform) =>
+  apiCheckOperations(cell, platform).length + 2;

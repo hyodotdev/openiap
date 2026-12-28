@@ -100,7 +100,8 @@ export async function closeEverything(wda) {
  * mode "purchase": confirm, type the keychain password if asked, accept the result.
  * mode "stop-at-password": confirm, then close the sheet when the password prompt
  * appears (verifies every step except the password itself).
- * Returns { outcome: "purchased" | "stopped-at-password" | "no-sheet" | "not-sandbox" |
+ * mode "reject": close any sheet unconfirmed, for a flow that must not open one.
+ * Returns { outcome: "purchased" | "stopped-at-password" | "no-sheet" | "not-sandbox" | "rejected" |
  * "password-not-entered" | "password-rejected" | "alert-dismissed", steps }.
  * "alert-dismissed" means an alert (Local Network, or the app's own) covered the
  * app before any sheet, so the tap that should have opened it was lost; the
@@ -159,6 +160,11 @@ async function driveSheet(
     const sheet = await snapshot(wda, account);
     if (!confirmed && !submits) await stopCheck();
     if (sheet.state === "payment" || sheet.state === "password") closedAt = 0;
+    if (mode === "reject" && /^(payment|password)$/.test(sheet.state)) {
+      note(`unexpected ${sheet.state} sheet; closing`);
+      await closeEverything(wda);
+      return { outcome: "rejected", steps };
+    }
     if (sheet.state === "local-network" && sheet.allow) {
       note("Local Network alert: tap Allow");
       await wda.tapNode(sheet.allow);

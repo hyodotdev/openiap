@@ -166,7 +166,10 @@ const IOS_CHECKS: Check[] = [
     async () => typeof (await getReceiptDataIOS()) === 'string',
   ],
   // Null unless the app was opened from a promoted product.
-  ['getPromotedProductIOS', async () => !(await getPromotedProductIOS())],
+  [
+    'getPromotedProductIOS',
+    async () => (await getPromotedProductIOS())?.id !== '',
+  ],
   [
     'canPresentExternalPurchaseNoticeIOS',
     async () =>

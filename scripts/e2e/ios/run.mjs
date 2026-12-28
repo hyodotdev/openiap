@@ -25,6 +25,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import { judgeApiCheck } from "../api-check.mjs";
+import { apiCheckCount } from "../api-coverage.mjs";
 import { health, startKitServer, verifyRequestsSince } from "../kit-server.mjs";
 import {
   finishOnInterrupt,
@@ -319,7 +320,8 @@ async function verifiedSince(kitLog, logOffset, { attempts = 20, state } = {}) {
 async function flowThenSheet(cell, flow, cellOut, options, withSheet) {
   const tap = CELLS[cell].taps?.[flow];
   const log = (step) => say(`${cell} ${flow}:   ${step}`);
-  const { onPurchase } = options;
+  // Read for each drive: an earlier one may have learned the sandbox account.
+  const driver = () => ({ ...sheetOptions(log), ...options });
   for (let attempt = 1; ; attempt += 1) {
     await stopIfInterrupted();
     let flowError = null;
@@ -332,8 +334,7 @@ async function flowThenSheet(cell, flow, cellOut, options, withSheet) {
       // A failed flow is often an alert Maestro cannot see; clear it and try again.
       if (flowError) {
         const sheet = await completeSandboxSheet(wda, {
-          ...sheetOptions(log),
-          onPurchase,
+          ...driver(),
           appearWithinMs: 3000,
         });
         if (sheet.outcome === "alert-dismissed" && attempt < 3) return null;
@@ -342,17 +343,13 @@ async function flowThenSheet(cell, flow, cellOut, options, withSheet) {
       if (tap) {
         // An alert raised by the flow's last screen would swallow the tap.
         const pending = await completeSandboxSheet(wda, {
-          ...sheetOptions(log),
-          onPurchase,
+          ...driver(),
           appearWithinMs: 2000,
         });
         if (pending.outcome === "alert-dismissed" && attempt < 3) return null;
         log(`tap ${await scrollAndTap(wda, tap)}`);
       }
-      const sheet = await completeSandboxSheet(wda, {
-        ...sheetOptions(log),
-        ...options,
-      });
+      const sheet = await completeSandboxSheet(wda, driver());
       return sheet.outcome === "alert-dismissed" && attempt < 3
         ? null
         : withSheet(wda, sheet);
@@ -550,7 +547,6 @@ async function restoreScenario(cell, cellOut, kitLog) {
 
 async function loggedApiCheck(cell, cellOut) {
   const copy = path.join(cellOut, "api-check.log");
-  fs.rmSync(copy, { force: true });
   let log = "";
   for (let attempt = 0; attempt < 15; attempt += 1) {
     spawnSync(
@@ -564,6 +560,8 @@ async function loggedApiCheck(cell, cellOut) {
       { stdio: "ignore" },
     );
     if (fs.existsSync(copy)) log = fs.readFileSync(copy, "utf8");
+    // The app's whole log, which can name purchases, does not belong in the results.
+    fs.rmSync(copy, { force: true });
     if (log.includes("API check:")) break;
     await sleep(2000);
   }
@@ -575,7 +573,7 @@ async function apiCheckScenario(cell, cellOut) {
     cell,
     "api-check",
     cellOut,
-    { appearWithinMs: 3000 },
+    { mode: "reject", appearWithinMs: 3000 },
     async (wda, sheet) => {
       const row = judgeApiCheck(
         CELLS[cell].logFile
@@ -583,6 +581,7 @@ async function apiCheckScenario(cell, cellOut) {
           : flatten(await wda.tree())
               .map((node) => node.label)
               .join("\n"),
+        apiCheckCount(cell, "ios"),
       );
       if (sheet.outcome !== "no-sheet") {
         row.result = "FAIL";

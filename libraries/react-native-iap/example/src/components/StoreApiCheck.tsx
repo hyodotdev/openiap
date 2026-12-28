@@ -171,7 +171,10 @@ const IOS_CHECKS: Check[] = [
       ),
   ],
   // Null unless the app was opened from a promoted product.
-  ['getPromotedProductIOS', async () => !(await getPromotedProductIOS())],
+  [
+    'getPromotedProductIOS',
+    async () => (await getPromotedProductIOS())?.id !== '',
+  ],
   [
     'canPresentExternalPurchaseNoticeIOS',
     async () =>

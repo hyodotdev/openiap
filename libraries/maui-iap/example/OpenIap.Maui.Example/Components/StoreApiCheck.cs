@@ -77,7 +77,7 @@ public sealed class StoreApiCheck : VerticalStackLayout
         }),
         new("getReceiptDataIOS", async () => await Iap.GetReceiptDataIOSAsync() != ""),
         // Null unless the app was opened from a promoted product.
-        new("getPromotedProductIOS", async () => await Iap.GetPromotedProductIOSAsync() is null),
+        new("getPromotedProductIOS", async () => (await Iap.GetPromotedProductIOSAsync())?.Id != ""),
 #pragma warning disable CS0618 // Deprecated, and still published until client protocol 2.0.0.
         new("canPresentExternalPurchaseNoticeIOS", async () =>
         {

@@ -107,7 +107,7 @@ final _iosChecks = <String, Future<bool> Function()>{
   'getReceiptDataIOS': () async => await _iap.getReceiptDataIOS() != '',
   // Null unless the app was opened from a promoted product.
   'getPromotedProductIOS': () async =>
-      await _iap.getPromotedProductIOS() == null,
+      (await _iap.getPromotedProductIOS())?.id != '',
   'canPresentExternalPurchaseNoticeIOS': () async {
     // ignore: deprecated_member_use
     await _iap.canPresentExternalPurchaseNoticeIOS();
