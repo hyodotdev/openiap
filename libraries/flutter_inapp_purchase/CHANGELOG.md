@@ -1,5 +1,11 @@
 # Changelog
 
+## 11.8.4 (2026-12-28)
+
+- fix(rn): return all products on Android (#687)
+- See the consolidated OpenIAP release notes: https://openiap.dev/docs/updates/releases#flutter-iap-11.8.4
+
+
 ## 11.8.3 (2026-12-27)
 
 - fix: lower the Android and Expo build requirements (#683)
