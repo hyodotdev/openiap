@@ -1,5 +1,11 @@
 # Changelog
 
+## 11.8.3 (2026-12-27)
+
+- fix: lower the Android and Expo build requirements (#683)
+- See the consolidated OpenIAP release notes: https://openiap.dev/docs/updates/releases#flutter-iap-11.8.3
+
+
 ## 11.8.2 (2026-12-26)
 
 - fix(apple): stop purchase errors on failed fetches (#680)
