@@ -11,7 +11,7 @@ internal suspend fun OpenIapProtocol.externalPurchaseLinkAvailable(): Boolean =
     } catch (_: OpenIapError.FeatureNotSupported) {
         false
     } catch (_: OpenIapError.BillingUnavailable) {
-        false // Play's answer for an unenrolled app or ineligible country.
+        false // A provider may report an unenrolled app or ineligible country this way.
     }
 
 internal suspend fun OpenIapProtocol.openExternalPurchaseLinkFlow(

@@ -1,0 +1,14 @@
+# packages/google example: All Products, then Check Store APIs. The runner reads the result.
+appId: dev.hyo.martie
+---
+- launchApp
+- tapOn: "Test .*"
+- extendedWaitUntil:
+    visible: "Check Store APIs"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "Check Store APIs"
+- extendedWaitUntil:
+    visible: "API check: .*"
+    timeout: 90000

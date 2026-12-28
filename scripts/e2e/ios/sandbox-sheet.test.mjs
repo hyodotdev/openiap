@@ -327,6 +327,26 @@ test("reports a purchase as soon as the store may have sold it", async () => {
   assert.equal(await buy(lost), 0);
 });
 
+test("reject mode closes a store sheet without confirming or typing", async () => {
+  for (const sheet of [paymentSheet(), passwordPrompt()]) {
+    const tapped = [];
+    const screens = [
+      sheet,
+      sheet,
+      { type: "XCUIElementTypeApplication", rect },
+    ];
+    const { outcome } = await completeSandboxSheet(
+      {
+        tree: async () => (screens.length > 1 ? screens.shift() : screens[0]),
+        tapNode: async (target) => tapped.push(target.label),
+      },
+      { mode: "reject", onPurchase: () => tapped.push("bought") },
+    );
+    assert.equal(outcome, "rejected");
+    assert.deepEqual(tapped, ["close"]);
+  }
+});
+
 test("an interrupt stops the drive before Confirm, but not after it", async () => {
   const drive = async (interruptedAfter) => {
     const tapped = [];

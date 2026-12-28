@@ -7,7 +7,7 @@
 // verified. At the end it puts the device and sandbox account back.
 //
 //   node scripts/e2e/ios/run.mjs [--cells apple,rn,expo,expo-onside,flutter,kmp,maui,godot]
-//     [--scenarios consumable,non-consumable,subscription,restore,cancel-subscription,upgrade]
+//     [--scenarios consumable,non-consumable,subscription,restore,api-check,cancel-subscription,upgrade]
 //     [--device UDID] [--team TEAM_ID] [--out DIR] [--skip-build (reinstall the last build)]
 //     [--enter-sandbox-password] [--clear-sandbox-history]
 //
@@ -24,6 +24,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
+import { judgeApiCheck } from "../api-check.mjs";
+import { apiCheckCount } from "../api-coverage.mjs";
 import { health, startKitServer, verifyRequestsSince } from "../kit-server.mjs";
 import {
   finishOnInterrupt,
@@ -61,6 +63,7 @@ const DEFAULT_SCENARIOS = [
   "non-consumable",
   "subscription",
   "restore",
+  "api-check",
   "cancel-subscription",
 ];
 const SCENARIO_ORDER = [
@@ -69,6 +72,7 @@ const SCENARIO_ORDER = [
   "subscription",
   "upgrade",
   "restore",
+  "api-check",
   "cancel-subscription",
 ];
 
@@ -316,7 +320,8 @@ async function verifiedSince(kitLog, logOffset, { attempts = 20, state } = {}) {
 async function flowThenSheet(cell, flow, cellOut, options, withSheet) {
   const tap = CELLS[cell].taps?.[flow];
   const log = (step) => say(`${cell} ${flow}:   ${step}`);
-  const { onPurchase } = options;
+  // Read for each drive: an earlier one may have learned the sandbox account.
+  const driver = () => ({ ...sheetOptions(log), ...options });
   for (let attempt = 1; ; attempt += 1) {
     await stopIfInterrupted();
     let flowError = null;
@@ -329,8 +334,7 @@ async function flowThenSheet(cell, flow, cellOut, options, withSheet) {
       // A failed flow is often an alert Maestro cannot see; clear it and try again.
       if (flowError) {
         const sheet = await completeSandboxSheet(wda, {
-          ...sheetOptions(log),
-          onPurchase,
+          ...driver(),
           appearWithinMs: 3000,
         });
         if (sheet.outcome === "alert-dismissed" && attempt < 3) return null;
@@ -339,17 +343,13 @@ async function flowThenSheet(cell, flow, cellOut, options, withSheet) {
       if (tap) {
         // An alert raised by the flow's last screen would swallow the tap.
         const pending = await completeSandboxSheet(wda, {
-          ...sheetOptions(log),
-          onPurchase,
+          ...driver(),
           appearWithinMs: 2000,
         });
         if (pending.outcome === "alert-dismissed" && attempt < 3) return null;
         log(`tap ${await scrollAndTap(wda, tap)}`);
       }
-      const sheet = await completeSandboxSheet(wda, {
-        ...sheetOptions(log),
-        ...options,
-      });
+      const sheet = await completeSandboxSheet(wda, driver());
       return sheet.outcome === "alert-dismissed" && attempt < 3
         ? null
         : withSheet(wda, sheet);
@@ -545,6 +545,57 @@ async function restoreScenario(cell, cellOut, kitLog) {
     : { result: "FAIL", detail: "restore logged no valid Apple verification" };
 }
 
+async function loggedApiCheck(cell, cellOut) {
+  const copy = path.join(cellOut, "api-check.log");
+  let log = "";
+  // An interrupted run can leave its copy in a reused --out folder.
+  fs.rmSync(copy, { force: true });
+  for (let attempt = 0; attempt < 15; attempt += 1) {
+    spawnSync(
+      "xcrun",
+      [
+        ...["devicectl", "device", "copy", "from", "--device", udid],
+        ...["--domain-type", "appDataContainer"],
+        ...["--domain-identifier", BUNDLE_ID],
+        ...["--source", CELLS[cell].logFile, "--destination", copy],
+      ],
+      { stdio: "ignore" },
+    );
+    if (fs.existsSync(copy)) log = fs.readFileSync(copy, "utf8");
+    // The app's whole log, which can name purchases, does not belong in the results.
+    fs.rmSync(copy, { force: true });
+    if (log.includes("API check:")) break;
+    await sleep(2000);
+  }
+  return log;
+}
+
+async function apiCheckScenario(cell, cellOut) {
+  return flowThenSheet(
+    cell,
+    "api-check",
+    cellOut,
+    { mode: "reject", appearWithinMs: 3000 },
+    async (wda, sheet) => {
+      const row = judgeApiCheck(
+        CELLS[cell].logFile
+          ? await loggedApiCheck(cell, cellOut)
+          : flatten(await wda.tree())
+              .map((node) => node.label)
+              .join("\n"),
+        apiCheckCount(cell, "ios"),
+      );
+      if (sheet.outcome !== "no-sheet") {
+        row.result = "FAIL";
+        row.detail += `; a store sheet opened (${sheet.outcome})`;
+      }
+      if (row.result === "FAIL")
+        row.detail += `; screen: ${await saveScreen(wda, cellOut, "api-check")}`;
+      return row;
+    },
+  );
+}
+
 async function cancelScenario(cell, cellOut) {
   const { cancelTried } = state;
   maestro(cell, "manage", cellOut);
@@ -686,6 +737,8 @@ async function runCell(cell, ctx) {
     try {
       if (scenario === "restore")
         row(scenario, await restoreScenario(cell, cellOut, ctx.kitLog));
+      else if (scenario === "api-check")
+        row(scenario, await apiCheckScenario(cell, cellOut));
       else if (scenario === "cancel-subscription")
         row(scenario, await cancelScenario(cell, cellOut));
       else

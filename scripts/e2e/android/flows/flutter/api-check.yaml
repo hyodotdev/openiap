@@ -1,0 +1,20 @@
+# flutter_inapp_purchase example: All Products, then Check Store APIs. The runner reads the result.
+appId: dev.hyo.martie
+---
+- launchApp
+- tapOn: "All Products"
+- extendedWaitUntil:
+    visible: "Check Store APIs"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "Check Store APIs"
+# A redelivered purchase's banner can push the button away from the tap; it reads "Checking..." once tapped.
+- runFlow:
+    when:
+      visible: "Check Store APIs"
+    commands:
+      - tapOn: "Check Store APIs"
+- extendedWaitUntil:
+    visible: "API check: .*"
+    timeout: 90000

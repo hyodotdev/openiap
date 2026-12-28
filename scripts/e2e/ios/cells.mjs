@@ -425,6 +425,8 @@ export const CELLS = {
   },
 
   godot: {
+    // The canvas shows no text to WDA, so the API check is read from this file in the app's data.
+    logFile: "Documents/logs/godot.log",
     // The canvas is letterboxed, so the flows' positions only fit tall iPhones.
     screenRatio: { min: 2.05, max: 2.27 },
     app: (ctx) =>

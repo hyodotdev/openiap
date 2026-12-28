@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import {useIAP} from 'react-native-iap';
 import Loading from '../src/components/Loading';
+import StoreApiCheck from '../src/components/StoreApiCheck';
 import {
   PRODUCT_IDS,
   SUBSCRIPTION_PRODUCT_IDS,
@@ -20,8 +21,8 @@ import {getErrorMessage} from '../src/utils/errorUtils';
 import type {Product, ProductSubscription} from 'react-native-iap';
 
 /**
- * All Products Example: fetches in-app products and subscriptions separately
- * and shows both in one list, as the API returns them.
+ * All Products Example: fetches in-app products and subscriptions with one
+ * `type: 'all'` query and shows both in one list, as the API returns them.
  *
  * Also shows discriminated-union narrowing on the OpenIAP gql 1.2.4+ types:
  * - `type` ('in-app' | 'subs') separates Product (ProductIOS | ProductAndroid)
@@ -54,16 +55,16 @@ function AllProducts() {
 
     if (connected) {
       console.log(
-        '[AllProducts] Fetching product groups with SKUs:',
+        '[AllProducts] Fetching all products with SKUs:',
         PRODUCT_IDS,
         SUBSCRIPTION_PRODUCT_IDS,
       );
       setLoadError(null);
 
-      Promise.all([
-        fetchProducts({skus: PRODUCT_IDS, type: 'in-app'}),
-        fetchProducts({skus: SUBSCRIPTION_PRODUCT_IDS, type: 'subs'}),
-      ])
+      fetchProducts({
+        skus: [...PRODUCT_IDS, ...SUBSCRIPTION_PRODUCT_IDS],
+        type: 'all',
+      })
         .then(() => {
           console.log('[AllProducts] fetchProducts completed');
         })
@@ -216,7 +217,7 @@ function AllProducts() {
     </View>
   );
 
-  const ListHeaderComponent = () => (
+  const listHeader = (
     <>
       <View style={styles.header}>
         <Text style={styles.title}>All Products</Text>
@@ -239,6 +240,7 @@ function AllProducts() {
           <Text style={styles.errorText}>{loadError}</Text>
         </View>
       ) : null}
+      <StoreApiCheck />
     </>
   );
 
@@ -255,7 +257,7 @@ function AllProducts() {
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
         renderSectionHeader={renderSectionHeader}
-        ListHeaderComponent={ListHeaderComponent}
+        ListHeaderComponent={listHeader}
         ListEmptyComponent={ListEmptyComponent}
         contentContainerStyle={styles.listContent}
         stickySectionHeadersEnabled={false}

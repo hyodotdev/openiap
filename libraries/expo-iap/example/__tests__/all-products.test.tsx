@@ -57,7 +57,7 @@ beforeEach(() => jest.clearAllMocks());
 
 it('browses readable product metadata and details without starting a purchase', async () => {
   const screen = await render(<AllProducts />);
-  await waitFor(() => expect(mockFetchProducts).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(mockFetchProducts).toHaveBeenCalledTimes(1));
 
   expect(screen.getByText('10 Bulbs')).toBeTruthy();
   expect(screen.getByText('₩1,400')).toBeTruthy();
@@ -73,7 +73,7 @@ it('browses readable product metadata and details without starting a purchase', 
 
 it('makes the route from catalog to purchase demo explicit', async () => {
   const screen = await render(<AllProducts />);
-  await waitFor(() => expect(mockFetchProducts).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(mockFetchProducts).toHaveBeenCalledTimes(1));
   await fireEvent.press(
     screen.getByRole('button', {name: 'Open purchase screen'}),
   );
@@ -84,7 +84,7 @@ it('makes the route from catalog to purchase demo explicit', async () => {
 
 it('renders a zero cycle count inside subscription offer details', async () => {
   const screen = await render(<AllProducts />);
-  await waitFor(() => expect(mockFetchProducts).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(mockFetchProducts).toHaveBeenCalledTimes(1));
   await fireEvent.press(
     screen.getByRole('button', {name: 'Details for Premium Year'}),
   );

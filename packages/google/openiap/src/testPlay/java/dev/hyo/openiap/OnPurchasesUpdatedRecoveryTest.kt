@@ -156,6 +156,27 @@ class OnPurchasesUpdatedRecoveryTest {
         }
     }
 
+    @Test
+    fun `a billing program Play does not offer is unavailable, not an error`() {
+        val client = RecordingBillingClient()
+        val module = module()
+        setBillingClient(module, client)
+        val program = BillingProgramAndroid.ExternalOffer
+        runBlocking {
+            listOf(
+                BillingClient.BillingResponseCode.BILLING_UNAVAILABLE,
+                BillingClient.BillingResponseCode.FEATURE_NOT_SUPPORTED,
+            ).forEach { code ->
+                client.programAvailability = code
+                assertEquals(false, module.isBillingProgramAvailable(program).isAvailable)
+            }
+            client.programAvailability = BillingClient.BillingResponseCode.NETWORK_ERROR
+            assertTrue(runCatching {
+                module.isBillingProgramAvailable(program)
+            }.exceptionOrNull() is OpenIapError.NetworkFailure)
+        }
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun `an unsupported in-app message request reports its own code`() {
@@ -2465,6 +2486,7 @@ class OnPurchasesUpdatedRecoveryTest {
         private val consumeResponseCode: Int? = null,
     ) : BillingClient() {
         var alternativeAvailability = BillingResponseCode.FEATURE_NOT_SUPPORTED
+        var programAvailability = BillingResponseCode.OK
         var alternativeDialogStart = BillingResponseCode.FEATURE_NOT_SUPPORTED
         var alternativeDialogResponse = BillingResponseCode.OK
         var alternativeReportingResponse = BillingResponseCode.OK
@@ -2626,7 +2648,7 @@ class OnPurchasesUpdatedRecoveryTest {
             billingProgram: Int,
             listener: BillingProgramAvailabilityListener
         ) = listener.onBillingProgramAvailabilityResponse(
-            result(BillingResponseCode.OK),
+            result(programAvailability),
             BillingProgramAvailabilityDetails::class.java
                 .getDeclaredConstructor(Int::class.javaPrimitiveType)
                 .apply { isAccessible = true }

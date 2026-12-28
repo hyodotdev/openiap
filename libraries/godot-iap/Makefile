@@ -74,6 +74,7 @@ help:
 	@echo "  GODOT          - Path to Godot executable (default: $(GODOT))"
 	@echo "  MACOS_ARCHS    - macOS architectures for source builds (default: $(MACOS_ARCHS))"
 	@echo "  RELEASE_TAG    - GitHub release tag to test (default: latest)"
+	@echo "  OPENIAP_MAVEN_REPO - Maven folder with an unpublished openiap-google for Android exports"
 
 # Download godot-lib.aar for Android builds
 setup: setup-swiftgodot
@@ -262,7 +263,11 @@ prepare-android-export-template:
 	rm -rf "$(EXAMPLE_DIR)/android/build"; \
 	mkdir -p "$(EXAMPLE_DIR)/android/build"; \
 	unzip -q "$$template_zip" -d "$(EXAMPLE_DIR)/android/build"; \
-	printf '%s\n' "$(GODOT_VERSION).stable" > "$(EXAMPLE_DIR)/android/.build_version"
+	printf '%s\n' "$(GODOT_VERSION).stable" > "$(EXAMPLE_DIR)/android/.build_version"; \
+	if [ -n "$(OPENIAP_MAVEN_REPO)" ]; then \
+		printf '\nallprojects { repositories { exclusiveContent {\n    forRepository { maven { url = uri("%s") } }\n    filter { includeGroup("io.github.hyochan.openiap") }\n} } }\n' \
+			"$(OPENIAP_MAVEN_REPO)" >> "$(EXAMPLE_DIR)/android/build/build.gradle"; \
+	fi
 
 # Export Android APK
 export-android: android prepare-android-export-template

@@ -135,6 +135,12 @@ fun AllProductsScreen(
                 contentPadding = PaddingValues(vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                if (connectionStatus) {
+                    item {
+                        StoreApiCheckSection(iapStore, Modifier.padding(horizontal = 16.dp))
+                    }
+                }
+
                 // Display all products in one list
                 if (allProducts.isNotEmpty()) {
                     items(allProducts) { product ->

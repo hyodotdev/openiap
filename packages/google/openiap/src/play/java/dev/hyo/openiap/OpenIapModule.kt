@@ -1192,7 +1192,9 @@ class OpenIapModule(
 
                         val isAvailable = when (result.responseCode) {
                             BillingClient.BillingResponseCode.OK -> true
-                            BillingClient.BillingResponseCode.FEATURE_NOT_SUPPORTED -> false
+                            BillingClient.BillingResponseCode.FEATURE_NOT_SUPPORTED,
+                            // Play's answer for an unenrolled app or ineligible country.
+                            BillingClient.BillingResponseCode.BILLING_UNAVAILABLE -> false
                             else -> {
                                 operation.fail(result.toOpenIapError())
                                 return@newProxyInstance null
