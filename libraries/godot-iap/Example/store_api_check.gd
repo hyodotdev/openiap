@@ -7,8 +7,20 @@ const CERTIFIED := IapManager.PRODUCT_CERTIFIED
 const IN_APP_IDS: Array[String] = [IapManager.PRODUCT_10_BULBS, IapManager.PRODUCT_30_BULBS, CERTIFIED]
 const SUBSCRIPTION_IDS: Array[String] = [IapManager.PRODUCT_PREMIUM, IapManager.PRODUCT_PREMIUM_YEAR]
 
+## The native calls a check makes when it is not just the one it is named after.
+const CALLS := {
+	"getAvailablePurchases": ["getAvailablePurchases", "getAvailablePurchases"],
+	"getActiveSubscriptions": ["getActiveSubscriptions", "getActiveSubscriptions"],
+	"hasActiveSubscriptions": ["getActiveSubscriptions", "hasActiveSubscriptions", "hasActiveSubscriptions"],
+	"currentEntitlementIOS": ["currentEntitlementIOS", "getAvailablePurchases"],
+	"latestTransactionIOS": ["latestTransactionIOS", "getAllTransactionsIOS"],
+	"isTransactionVerifiedIOS": ["latestTransactionIOS", "isTransactionVerifiedIOS"],
+	"getTransactionJwsIOS": ["latestTransactionIOS", "getTransactionJwsIOS"],
+	"isEligibleForIntroOfferIOS": ["fetchProducts", "isEligibleForIntroOfferIOS"],
+}
+
 var _error := ""
-var _answered := {}
+var _answered: Array[String] = []
 
 
 ## Returns one line per check, and the "API check: N passed, M failed" summary first.
@@ -30,8 +42,11 @@ func run() -> String:
 		# A call that timed out returns an empty value and emits nothing.
 		var method := check_name.get_slice(" ", 0)
 		var asynchronous := not android or method == "isExternalPurchaseLinkAvailable"
-		if asynchronous and _error.is_empty() and not _answered.has(method):
-			_error = "the store did not answer"
+		if asynchronous and _error.is_empty():
+			for call_name: String in CALLS.get(method, [method]):
+				if not _answered.has(call_name):
+					_error = "the store did not answer %s" % call_name
+				_answered.erase(call_name)
 		if ok and _error.is_empty():
 			lines.append("✅ %s" % check_name)
 		else:
@@ -49,7 +64,7 @@ func _on_purchase_error(error: Dictionary) -> void:
 
 ## Every asynchronous native call ends here, not only product queries.
 func _on_result(result: Dictionary) -> void:
-	_answered[result.get("method", "")] = true
+	_answered.append(str(result.get("method", "")))
 	if not result.get("success", true):
 		_error = str(result.get("error", result.get("code", "failed")))
 
@@ -95,14 +110,17 @@ func _shared_checks() -> Dictionary:
 			return not (await GodotIapPlugin.get_storefront()).is_empty(),
 		"getAvailablePurchases": func() -> bool:
 			var result: Dictionary = await GodotIapPlugin.get_available_purchases_result()
-			return result.get("success", false) and _all_named(await GodotIapPlugin.get_available_purchases()),
+			var purchases: Array = await GodotIapPlugin.get_available_purchases()
+			return result.get("success", false) and purchases.size() == result["purchases"].size() and _all_named(purchases),
 		"getActiveSubscriptions": func() -> bool:
 			var result: Dictionary = await GodotIapPlugin.get_active_subscriptions_result()
-			return result.get("success", false) and _all_named(await GodotIapPlugin.get_active_subscriptions()),
-		"hasActiveSubscriptions": func() -> bool:
 			var active: Array = await GodotIapPlugin.get_active_subscriptions()
+			return result.get("success", false) and active.size() == result["subscriptions"].size() and _all_named(active),
+		"hasActiveSubscriptions": func() -> bool:
+			var active: Dictionary = await GodotIapPlugin.get_active_subscriptions_result()
 			var result: Dictionary = await GodotIapPlugin.has_active_subscriptions_result()
-			return result.get("success", false) and await GodotIapPlugin.has_active_subscriptions() == not active.is_empty(),
+			var has_active: bool = await GodotIapPlugin.has_active_subscriptions()
+			return active.get("success", false) and result.get("success", false) and has_active == not active["subscriptions"].is_empty(),
 		"isExternalPurchaseLinkAvailable": func() -> bool:
 			await GodotIapPlugin.is_external_purchase_link_available()
 			return true,

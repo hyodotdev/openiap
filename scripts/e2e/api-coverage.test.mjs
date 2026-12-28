@@ -35,9 +35,12 @@ function operationsIn(schema) {
 // Method names differ only in case, underscores, and the suffix a single-platform package drops.
 const normalize = (text) => text.toLowerCase().replaceAll("_", "");
 
-/** Drops comments, so a check that is commented out does not count. */
+/** Drops comments but not a marker inside a string, so a check that is commented out does not count. */
 const code = (source) =>
-  source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)(\/\/|#).*$/gm, "");
+  source.replace(
+    /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|\/\*[\s\S]*?\*\/|(?:\/\/|#).*/g,
+    "$1",
+  );
 
 function missingCalls(cell, source) {
   const called = normalize(code(source));
@@ -94,11 +97,13 @@ test("a check that is commented out does not count", () => {
     ["expo", "//"],
     ["godot", "#"],
   ]) {
-    const source = readSource(cell).replace(
-      /^.*get_?storefront.*\(.*$/gim,
-      (line) => `${mark} ${line}`,
-    );
-    assert.deepEqual(missingCalls(cell, source), ["getStorefront"]);
+    for (const before of ["", "],", '"https://openiap.dev",']) {
+      const source = readSource(cell).replace(
+        /^.*get_?storefront.*\(.*$/gim,
+        (line) => `${before}${mark}${line}`,
+      );
+      assert.deepEqual(missingCalls(cell, source), ["getStorefront"]);
+    }
   }
 });
 
