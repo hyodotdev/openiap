@@ -10,6 +10,8 @@ internal suspend fun OpenIapProtocol.externalPurchaseLinkAvailable(): Boolean =
         isBillingProgramAvailable(BillingProgramAndroid.ExternalOffer).isAvailable
     } catch (_: OpenIapError.FeatureNotSupported) {
         false
+    } catch (_: OpenIapError.BillingUnavailable) {
+        false // A provider may report an unenrolled app or ineligible country this way.
     }
 
 internal suspend fun OpenIapProtocol.openExternalPurchaseLinkFlow(

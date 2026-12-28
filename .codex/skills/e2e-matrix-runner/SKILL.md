@@ -175,7 +175,8 @@ match the pre-run ownership, deletes only the App Tester rows the run created (a
 Certified row from before the run makes `non-consumable` a `SKIP`), reinstalls
 the previously installed APK and removes its reverse rule. Horizon is
 build-only. `api-check` taps **Check Store APIs** in each example and passes only
-when every check does. Martie's Play `premium` monthly plan is prepaid, so
+when every check does; on a Quest `getStorefront` always fails, because Meta
+does not offer it. Martie's Play `premium` monthly plan is prepaid, so
 `cancel-subscription` needs `upgrade` in the same run. The Flutter cell needs
 the Flutter version CI pins on `PATH`: 3.50 requires AGP 9, and the example
 takes its AGP from `packages/google`. Narrow with `--cells`, `--scenarios` and
