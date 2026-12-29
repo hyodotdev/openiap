@@ -418,17 +418,19 @@ export function useIAP(options?: UseIAPOptions): UseIap {
    */
   const getAvailablePurchasesInternal = useCallback(
     async (options?: PurchaseOptions): Promise<void> => {
-      const mayPublish = purchaseReads.start();
       try {
-        const result = await getAvailablePurchases({
-          alsoPublishToEventListenerIOS:
-            options?.alsoPublishToEventListenerIOS ?? false,
-          onlyIncludeActiveItemsIOS: options?.onlyIncludeActiveItemsIOS ?? true,
-          includeSuspendedAndroid: options?.includeSuspendedAndroid ?? false,
-        });
-        if (mayPublish()) {
-          setAvailablePurchases(result);
-        }
+        await purchaseReads.read(
+          () =>
+            getAvailablePurchases({
+              alsoPublishToEventListenerIOS:
+                options?.alsoPublishToEventListenerIOS ?? false,
+              onlyIncludeActiveItemsIOS:
+                options?.onlyIncludeActiveItemsIOS ?? true,
+              includeSuspendedAndroid:
+                options?.includeSuspendedAndroid ?? false,
+            }),
+          setAvailablePurchases,
+        );
       } catch (error) {
         ExpoIapConsole.error('Error fetching available purchases:', error);
         invokeOnError(error);
@@ -445,12 +447,11 @@ export function useIAP(options?: UseIAPOptions): UseIap {
    */
   const getActiveSubscriptionsInternal = useCallback(
     async (subscriptionIds?: string[]): Promise<void> => {
-      const mayPublish = subscriptionReads.start();
       try {
-        const result = await getActiveSubscriptions(subscriptionIds);
-        if (mayPublish()) {
-          setActiveSubscriptions(result);
-        }
+        await subscriptionReads.read(
+          () => getActiveSubscriptions(subscriptionIds),
+          setActiveSubscriptions,
+        );
       } catch (error) {
         ExpoIapConsole.error('Error getting active subscriptions:', error);
         invokeOnError(error);
@@ -596,16 +597,18 @@ export function useIAP(options?: UseIAPOptions): UseIap {
           await restorePurchasesNative();
         }
 
-        const mayPublish = purchaseReads.start();
-        const purchases = await getAvailablePurchases({
-          alsoPublishToEventListenerIOS:
-            options?.alsoPublishToEventListenerIOS ?? false,
-          onlyIncludeActiveItemsIOS: options?.onlyIncludeActiveItemsIOS ?? true,
-          includeSuspendedAndroid: options?.includeSuspendedAndroid ?? false,
-        });
-        if (mayPublish()) {
-          setAvailablePurchases(purchases);
-        }
+        await purchaseReads.read(
+          () =>
+            getAvailablePurchases({
+              alsoPublishToEventListenerIOS:
+                options?.alsoPublishToEventListenerIOS ?? false,
+              onlyIncludeActiveItemsIOS:
+                options?.onlyIncludeActiveItemsIOS ?? true,
+              includeSuspendedAndroid:
+                options?.includeSuspendedAndroid ?? false,
+            }),
+          setAvailablePurchases,
+        );
       } catch (error) {
         ExpoIapConsole.warn('Failed to restore purchases:', error);
         invokeOnError(error);

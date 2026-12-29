@@ -526,17 +526,21 @@ export function useIAP(options?: UseIapOptions): UseIap {
 
   const getAvailablePurchasesInternal = useCallback(
     async (options?: PurchaseOptions): Promise<void> => {
-      const mayPublish = purchaseReads.start();
       try {
-        const result = await getAvailablePurchases({
-          alsoPublishToEventListenerIOS:
-            options?.alsoPublishToEventListenerIOS ?? false,
-          onlyIncludeActiveItemsIOS: options?.onlyIncludeActiveItemsIOS ?? true,
-          includeSuspendedAndroid: options?.includeSuspendedAndroid ?? false,
-        });
-        if (isMountedRef.current && mayPublish()) {
-          setAvailablePurchases(result);
-        }
+        await purchaseReads.read(
+          () =>
+            getAvailablePurchases({
+              alsoPublishToEventListenerIOS:
+                options?.alsoPublishToEventListenerIOS ?? false,
+              onlyIncludeActiveItemsIOS:
+                options?.onlyIncludeActiveItemsIOS ?? true,
+              includeSuspendedAndroid:
+                options?.includeSuspendedAndroid ?? false,
+            }),
+          (result) => {
+            if (isMountedRef.current) setAvailablePurchases(result);
+          },
+        );
       } catch (error) {
         RnIapConsole.error('Error fetching available purchases:', error);
         invokeOnError(error);
@@ -548,13 +552,13 @@ export function useIAP(options?: UseIapOptions): UseIap {
 
   const getActiveSubscriptionsInternal = useCallback(
     async (subscriptionIds?: string[]): Promise<ActiveSubscription[]> => {
-      const mayPublish = subscriptionReads.start();
       try {
-        const result = await getActiveSubscriptions(subscriptionIds);
-        if (isMountedRef.current && mayPublish()) {
-          setActiveSubscriptions(result);
-        }
-        return result;
+        return await subscriptionReads.read(
+          () => getActiveSubscriptions(subscriptionIds),
+          (result) => {
+            if (isMountedRef.current) setActiveSubscriptions(result);
+          },
+        );
       } catch (error) {
         RnIapConsole.error('Error getting active subscriptions:', error);
         invokeOnError(error);

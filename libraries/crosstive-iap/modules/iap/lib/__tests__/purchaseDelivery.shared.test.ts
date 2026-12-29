@@ -3,6 +3,20 @@ import {ReadOrder} from '../utils/readOrder';
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
+const read = (list: ReadOrder) =>
+  list.read(
+    async () => undefined,
+    () => {},
+  );
+
+const failedRead = (list: ReadOrder) =>
+  list
+    .read(
+      () => Promise.reject(new Error('store')),
+      () => {},
+    )
+    .catch(() => {});
+
 describe('deliverPurchase', () => {
   const setup = (deliver: () => unknown) => {
     const order: string[] = [];
@@ -79,7 +93,7 @@ describe('deliverPurchase', () => {
         for (const [name, list] of Object.entries({owned, active})) {
           if (!isUnread(list)) continue;
           pass.push(name);
-          list.refresh(() => list.start());
+          void list.refresh(() => read(list));
           whileLoading(name, active);
           await flush();
         }
@@ -91,7 +105,7 @@ describe('deliverPurchase', () => {
   it('leaves a list the app reads at once out of both refreshes', async () => {
     expect(
       await setupLists(async (owned) => {
-        owned.start();
+        await read(owned);
       }),
     ).toEqual([['active'], ['active']]);
   });
@@ -102,7 +116,7 @@ describe('deliverPurchase', () => {
         await flush();
         await flush();
         await flush();
-        owned.start();
+        await read(owned);
       }),
     ).toEqual([['owned', 'active'], ['active']]);
   });
@@ -112,7 +126,7 @@ describe('deliverPurchase', () => {
       await setupLists(
         () => undefined,
         (name, active) => {
-          if (name === 'owned') active.start();
+          if (name === 'owned') void read(active);
         },
       ),
     ).toEqual([['owned']]);
@@ -121,9 +135,38 @@ describe('deliverPurchase', () => {
   it('does not refresh again when the app read every list', async () => {
     expect(
       await setupLists(async (owned, active) => {
-        owned.start();
-        active.start();
+        await Promise.all([read(owned), read(active)]);
       }),
     ).toEqual([[]]);
+  });
+
+  it('refreshes a list whose read by the app failed', async () => {
+    expect(
+      await setupLists(async (owned, active) => {
+        await Promise.all([failedRead(owned), read(active)]);
+      }),
+    ).toEqual([[], ['owned']]);
+  });
+
+  it('keeps a list the app read before another read failed', async () => {
+    expect(
+      await setupLists(async (owned, active) => {
+        await Promise.all([read(owned), failedRead(owned), read(active)]);
+      }),
+    ).toEqual([[]]);
+  });
+
+  it('ignores a read from before the purchase that fails later', async () => {
+    const list = new ReadOrder();
+    let fail: (error: Error) => void = () => {};
+    const early = list.read(
+      () => new Promise<void>((_, reject) => (fail = reject)),
+      () => {},
+    );
+    list.invalidate();
+    await read(list);
+    fail(new Error('store'));
+    await expect(early).rejects.toThrow('store');
+    expect(list.isReadByApp).toBe(true);
   });
 });

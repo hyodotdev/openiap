@@ -283,21 +283,22 @@ export function useIAP(options?: UseIAPOptions): UseIAP {
   const getAvailablePurchases = useCallback(
     (purchaseOptions?: PurchaseOptions): Promise<void> =>
       reporting(async () => {
-        const mayPublish = purchaseReads.start();
-        const purchases = await store.getAvailablePurchases(purchaseOptions);
-        if (mayPublish()) setAvailablePurchases(purchases);
+        await purchaseReads.read(
+          () => store.getAvailablePurchases(purchaseOptions),
+          setAvailablePurchases,
+        );
       }),
     [purchaseReads, reporting],
   );
 
   const getActiveSubscriptions = useCallback(
     (subscriptionIds?: string[]): Promise<ActiveSubscription[]> =>
-      reporting(async () => {
-        const mayPublish = subscriptionReads.start();
-        const active = await store.getActiveSubscriptions(subscriptionIds);
-        if (mayPublish()) setActiveSubscriptions(active);
-        return active;
-      }),
+      reporting(() =>
+        subscriptionReads.read(
+          () => store.getActiveSubscriptions(subscriptionIds),
+          setActiveSubscriptions,
+        ),
+      ),
     [reporting, subscriptionReads],
   );
 
@@ -327,9 +328,10 @@ export function useIAP(options?: UseIAPOptions): UseIAP {
           await store.restorePurchases();
         }
 
-        const mayPublish = purchaseReads.start();
-        const purchases = await store.getAvailablePurchases(purchaseOptions);
-        if (mayPublish()) setAvailablePurchases(purchases);
+        await purchaseReads.read(
+          () => store.getAvailablePurchases(purchaseOptions),
+          setAvailablePurchases,
+        );
       }),
     [purchaseReads, reporting],
   );
