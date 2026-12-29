@@ -23,6 +23,20 @@ const CHANGE_GROUPS = [
 
 const RELEASES: ReleaseEntry[] = [
   {
+    id: "week-2026-12-28",
+    weekStart: "2026-12-28",
+    date: "2026-12-29",
+    pullRequests: [685],
+    tagline: "Projects can be set up for Crosstive apps.",
+    items: [
+      {
+        kind: "feature",
+        topic: "Dashboard",
+        text: "The React Native choice for a new project now names Crosstive too. Apps built with crosstive-iap verify purchases with the same project and API key as React Native and Expo apps.",
+      },
+    ],
+  },
+  {
     id: "week-2026-12-21",
     weekStart: "2026-12-21",
     date: "2026-12-22",
