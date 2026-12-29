@@ -1,7 +1,7 @@
 # Submit your app to the OpenIAP showcase
 
-Shipped an app with `react-native-iap`, `expo-iap`, `flutter_inapp_purchase`,
-`kmp-iap`, `maui-iap`, or `godot-iap`? Add it to the
+Shipped an app with `react-native-iap`, `expo-iap`, `crosstive-iap`,
+`flutter_inapp_purchase`, `kmp-iap`, `maui-iap`, or `godot-iap`? Add it to the
 **[Apps built with OpenIAP](https://www.openiap.dev)** section on the home page.
 
 Submit with your AI assistant through the private review queue, or contribute
@@ -119,19 +119,19 @@ entries are excluded through `github.excludedPackages`.
 
 ## Fields
 
-| Field                  | Required | Notes                                                                                                |
-| ---------------------- | -------- | ---------------------------------------------------------------------------------------------------- |
-| `name`                 | ✅       | App name as it appears on the stores.                                                                |
-| `tagline`              | ✅       | One short line. Keep it under ~70 characters so cards stay even.                                     |
-| `category`             | ✅       | App purpose, using an existing category in the catalog.                                              |
-| `logo`                 | ✅       | Path under `packages/docs/public` (e.g. `/showcase/your-app.webp`) or a full https URL.              |
-| `ratings` / `installs` | —        | Maintainer-managed ordering metrics. Leave these out.                                                |
-| `library`              | ✅       | One of `expo-iap`, `react-native-iap`, `flutter_inapp_purchase`, `kmp-iap`, `maui-iap`, `godot-iap`. |
-| `iapkit`               | —        | Set to `true` only when the app uses IAPKit. Omit it otherwise.                                      |
-| `ios`                  | —        | App Store URL.                                                                                       |
-| `android`              | —        | Google Play URL.                                                                                     |
-| `web`                  | —        | Website or other store, shown as "Website".                                                          |
-| `github`               | —        | Repository URL, shown as a GitHub icon.                                                              |
+| Field                  | Required | Notes                                                                                                                 |
+| ---------------------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
+| `name`                 | ✅       | App name as it appears on the stores.                                                                                 |
+| `tagline`              | ✅       | One short line. Keep it under ~70 characters so cards stay even.                                                      |
+| `category`             | ✅       | App purpose, using an existing category in the catalog.                                                               |
+| `logo`                 | ✅       | Path under `packages/docs/public` (e.g. `/showcase/your-app.webp`) or a full https URL.                               |
+| `ratings` / `installs` | —        | Maintainer-managed ordering metrics. Leave these out.                                                                 |
+| `library`              | ✅       | One of `expo-iap`, `react-native-iap`, `crosstive-iap`, `flutter_inapp_purchase`, `kmp-iap`, `maui-iap`, `godot-iap`. |
+| `iapkit`               | —        | Set to `true` only when the app uses IAPKit. Omit it otherwise.                                                       |
+| `ios`                  | —        | App Store URL.                                                                                                        |
+| `android`              | —        | Google Play URL.                                                                                                      |
+| `web`                  | —        | Website or other store, shown as "Website".                                                                           |
+| `github`               | —        | Repository URL, shown as a GitHub icon.                                                                               |
 
 At least one of `ios`, `android`, `web`, or `github` is required — entries without a link
 are skipped at render time.

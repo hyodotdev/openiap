@@ -40,6 +40,7 @@ defects found" is a valid result.
 | Android native       | `packages/google`: shared, Play, Horizon and Amazon sources separately |
 | React Native         | `libraries/react-native-iap`, VegaOS included                          |
 | Expo                 | `libraries/expo-iap`, its config plugin, VegaOS and Onside included    |
+| Crosstive            | `libraries/crosstive-iap`, its Rust spec, VegaOS and example           |
 | Flutter              | `libraries/flutter_inapp_purchase`                                     |
 | Godot                | `libraries/godot-iap`                                                  |
 | Kotlin Multiplatform | `libraries/kmp-iap`                                                    |

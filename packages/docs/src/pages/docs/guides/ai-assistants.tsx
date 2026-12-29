@@ -827,8 +827,8 @@ Desired outcome: [describe one thing your customer should be able to do]`}</Code
           </CodeBlock>
           <p>
             It checks supported Android store settings, IAPKit keys and base
-            URLs, env variable names, and React Native/Expo iOS scene
-            declarations. Findings include stable IDs, file locations, and
+            URLs, env variable names, and React Native, Expo and Crosstive iOS
+            scene declarations. Findings include stable IDs, file locations, and
             suggested fixes. Have the assistant inspect the finding, fix its
             cause, and rerun the command. These checks can run the same way for
             a developer, an agent, or CI; pin the CLI version when using it in

@@ -68,11 +68,11 @@ async function grant(
   // Ownership grants everything else; only consumables are credited.
   if (!isConsumable) return;
   if (creditedPurchaseIds.has(purchase.id)) {
-    console.log('[purchaseFlow] Already credited', purchase.id);
+    console.log('[purchaseFlow] Already credited', purchase.productId);
     return;
   }
   creditedPurchaseIds.add(purchase.id);
-  console.log('[purchaseFlow] Crediting', purchase.productId, purchase.id);
+  console.log('[purchaseFlow] Crediting', purchase.productId);
 }
 
 /** The app's one purchase flow; every purchase screen passes it to useIAP. */

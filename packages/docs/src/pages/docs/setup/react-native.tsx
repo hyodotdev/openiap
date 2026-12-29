@@ -314,11 +314,11 @@ function Store() {
     fetchProducts,
     requestPurchase,
   } = useIAP({
-    onPurchaseSuccess: (purchase) => {
-      void handlePurchase(purchase).catch((error) => {
+    // Return the promise, so owned purchases refresh once you finish.
+    onPurchaseSuccess: (purchase) =>
+      handlePurchase(purchase).catch((error) => {
         console.warn('Purchase handling failed:', error);
-      });
-    },
+      }),
     onPurchaseError: (error) => {
       if (error.code === ErrorCode.UserCancelled) return;
       // A second tap on Android; the first purchase is still running.

@@ -2,12 +2,12 @@ import {Platform} from 'react-native';
 // eslint-disable-next-line import/no-unresolved
 import {PurchasingService} from '@amazon-devices/keplerscript-appstore-iap-lib';
 import {
-  createExpoIapVegaModule,
-  type ExpoIapVegaModule,
+  createVegaModule,
+  type VegaModule,
   type VegaPurchasingService,
 } from './vega-adapter';
 
-let cachedVegaModule: ExpoIapVegaModule | null = null;
+let cachedVegaModule: VegaModule | null = null;
 
 /**
  * Returns true when the current React Native platform is Amazon Vega/Kepler.
@@ -19,10 +19,10 @@ export const isVegaOS = (): boolean => {
 /**
  * Lazily creates the Vega IAP adapter backed by Amazon's Kepler Appstore IAP service.
  */
-export const getVegaIapModule = (): ExpoIapVegaModule | null => {
+export const getVegaIapModule = (): VegaModule | null => {
   if (!isVegaOS()) return null;
   if (!cachedVegaModule) {
-    cachedVegaModule = createExpoIapVegaModule(
+    cachedVegaModule = createVegaModule(
       PurchasingService as unknown as VegaPurchasingService,
     );
   }

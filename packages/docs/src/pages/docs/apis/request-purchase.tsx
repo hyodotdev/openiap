@@ -31,7 +31,7 @@ const PURCHASE_IN_PROGRESS_DELIVERY: PurchaseInProgressDeliveryRow[] = [
     ),
   },
   {
-    sdk: 'expo-iap',
+    sdk: 'expo-iap, crosstive-iap',
     call: 'Rejects with the error',
     event: (
       <>

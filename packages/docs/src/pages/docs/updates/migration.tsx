@@ -1284,21 +1284,27 @@ const inGrace = subs.some(
             </tr>
           </thead>
           <tbody>
-            {LIBRARIES.map((library) => (
-              <tr key={library.name}>
-                <td>
-                  <Link to={library.setupPath}>{library.displayName}</Link>
-                </td>
-                <td>
-                  <code>
-                    {lastCompatibleMajor(library.deprecatedApiRemovalVersion)}
-                  </code>
-                </td>
-                <td>
-                  <code>{library.deprecatedApiRemovalVersion}</code>
-                </td>
-              </tr>
-            ))}
+            {LIBRARIES.flatMap(({ deprecatedApiRemovalVersion, ...library }) =>
+              deprecatedApiRemovalVersion
+                ? [
+                    <tr key={library.name}>
+                      <td>
+                        <Link to={library.setupPath}>
+                          {library.displayName}
+                        </Link>
+                      </td>
+                      <td>
+                        <code>
+                          {lastCompatibleMajor(deprecatedApiRemovalVersion)}
+                        </code>
+                      </td>
+                      <td>
+                        <code>{deprecatedApiRemovalVersion}</code>
+                      </td>
+                    </tr>,
+                  ]
+                : []
+            )}
           </tbody>
         </table>
 

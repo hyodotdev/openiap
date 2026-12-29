@@ -32,6 +32,10 @@ export const reusableChecks = Object.freeze({
     workflow: "ci-expo-iap.yml",
     jobs: ["iOS example (Xcode 27)", "Published Swift package (Xcode 26.6)"],
   },
+  crosstive: {
+    workflow: "ci-crosstive-iap.yml",
+    jobs: ["iOS example (Xcode 27)"],
+  },
   flutter: {
     workflow: "ci-flutter-inapp-purchase.yml",
     jobs: ["Apple examples (Flutter 3.44 + Xcode 27)"],
@@ -94,7 +98,7 @@ export function versionCommitPackage(commit, git = runGit) {
 }
 
 // Codemagic lists a check only once its build starts, so count them.
-const SWIFT_ANALYSES = 6;
+const SWIFT_ANALYSES = 7;
 const swiftAnalyses = (checks) =>
   checks.filter((check) => check.name.startsWith("Swift analysis ("));
 

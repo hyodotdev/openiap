@@ -110,6 +110,10 @@ export const API_CHECK_SOURCES = {
     file: "libraries/expo-iap/example/src/components/StoreApiCheck.tsx",
     platforms: ["android", "ios"],
   },
+  crosstive: {
+    file: "libraries/crosstive-iap/example/src/components/StoreApiCheck.tsx",
+    platforms: ["android", "ios"],
+  },
   flutter: {
     file: "libraries/flutter_inapp_purchase/example/lib/src/widgets/store_api_check.dart",
     platforms: ["android", "ios"],

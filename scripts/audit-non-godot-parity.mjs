@@ -130,6 +130,7 @@ function checkDeprecationSchedule() {
 const TODO_MARKER = "TO" + "DO";
 
 const parityCoveredLibraries = new Set([
+  "crosstive-iap",
   "expo-iap",
   "flutter_inapp_purchase",
   "kmp-iap",
@@ -341,6 +342,7 @@ function checkNoReflectionIntoOpenIap() {
     "packages/google/openiap/src/main",
     "libraries/react-native-iap/android/src/main",
     "libraries/expo-iap/android/src/main",
+    "libraries/crosstive-iap/modules/iap/android",
     "libraries/flutter_inapp_purchase/android/src",
     "libraries/maui-iap/android",
     "libraries/godot-iap/android",
@@ -490,6 +492,7 @@ function checkNoOutboundWebhookStream() {
     "packages/kit/convex/webhooks",
     "libraries/react-native-iap",
     "libraries/expo-iap",
+    "libraries/crosstive-iap",
     "libraries/flutter_inapp_purchase",
     "libraries/godot-iap",
     "libraries/kmp-iap",
@@ -707,6 +710,16 @@ function checkCoverageReporting() {
       testCommand: "run: bun run test:coverage",
       testJob: "test",
       workflowFile: "ci-expo-iap.yml",
+    },
+    {
+      componentId: "crosstive-iap",
+      componentName: "Crosstive IAP",
+      coveragePath: "libraries/crosstive-iap/modules/iap/lib",
+      generatedCoverageFile: "types.ts",
+      libraryPath: "libraries/crosstive-iap",
+      testCommand: "run: bun run test:coverage",
+      testJob: "test",
+      workflowFile: "ci-crosstive-iap.yml",
     },
     {
       componentId: "flutter-inapp-purchase",
@@ -1368,6 +1381,15 @@ function checkFrameworkOperationBindings() {
       ],
       kind,
     );
+    expectTypeScriptFieldBindings(
+      `Crosstive ${kind}`,
+      [
+        "libraries/crosstive-iap/modules/iap/lib/operations.ts",
+        "libraries/crosstive-iap/modules/iap/lib/android.ts",
+        "libraries/crosstive-iap/modules/iap/lib/ios.ts",
+      ],
+      kind,
+    );
   }
 
   const flutter = read(
@@ -1644,6 +1666,7 @@ function checkConformanceSuite() {
     "packages/apple/Tests/OpenIapTests/StoreConformanceTests.swift",
     "libraries/react-native-iap/src/__tests__/conformance.test.ts",
     "libraries/expo-iap/src/__tests__/conformance.test.ts",
+    "libraries/crosstive-iap/modules/iap/lib/__tests__/conformance.test.ts",
   ]) {
     expectFile(relativePath);
   }
@@ -1768,6 +1791,14 @@ function checkConformanceNotPublished() {
   if (!rnFiles.includes("!**/__tests__")) {
     fail(
       'libraries/react-native-iap/package.json "files" must keep "!**/__tests__" so conformance fixtures are not published',
+    );
+  }
+
+  const crosstiveFiles =
+    readJson("libraries/crosstive-iap/modules/iap/package.json").files ?? [];
+  if (!crosstiveFiles.includes("!lib/**/__tests__")) {
+    fail(
+      'libraries/crosstive-iap/modules/iap/package.json "files" must keep "!lib/**/__tests__" so conformance fixtures are not published',
     );
   }
 
@@ -1959,6 +1990,7 @@ function expectNoExampleStorefrontIOS() {
   const roots = [
     "libraries/expo-iap/example",
     "libraries/react-native-iap/example",
+    "libraries/crosstive-iap/example",
     "libraries/flutter_inapp_purchase/example",
     "libraries/kmp-iap/example",
     "libraries/maui-iap/example",
@@ -1992,6 +2024,7 @@ function expectNoApi24ConcurrentKeySets() {
     "libraries/flutter_inapp_purchase/example/android/app/src",
     "libraries/godot-iap/android/src",
     "libraries/react-native-iap/android/src",
+    "libraries/crosstive-iap/modules/iap/android",
   ];
   for (const searchRoot of androidSourceRoots) {
     for (const file of walk(abs(searchRoot))) {
@@ -2014,7 +2047,8 @@ function expectNoApi24ConcurrentKeySets() {
   }
 }
 
-function checkExpoRouterExample(base, importSource) {
+// Expo and Crosstive share the file-based screens.
+function checkFileRouterExample(base, importSource) {
   for (const route of routes) {
     expectFile(rel(base, "app", `${route}.tsx`));
   }
@@ -2027,11 +2061,6 @@ function checkExpoRouterExample(base, importSource) {
     rel(base, "app/index.tsx"),
     routes.map((route) => `/${route}`),
     `${base} home`,
-  );
-  expectIncludes(
-    rel(base, "App.kepler.tsx"),
-    routes.map((route) => `'/${route}'`),
-    `${base} Vega navigation`,
   );
   expectIncludes(rel(base, "app/index.tsx"), ["getStorefront"], `${base} home`);
   expectIncludes(
@@ -3182,6 +3211,11 @@ function checkPurchaseFlowPorts() {
       ["createPurchaseFlow(", "confirmWithIapkit("],
     ],
     [
+      "crosstive-iap",
+      "libraries/crosstive-iap/example/src/utils/purchaseFlow.ts",
+      ["createPurchaseFlow(", "confirmWithIapkit("],
+    ],
+    [
       "flutter_inapp_purchase",
       "libraries/flutter_inapp_purchase/example/lib/src/app_purchase_flow.dart",
       ["createPurchaseFlow(", "confirmWithIapkit("],
@@ -3213,6 +3247,8 @@ function checkPurchaseFlowPorts() {
     "libraries/react-native-iap/example/screens/SubscriptionFlow.tsx",
     "libraries/expo-iap/example/app/purchase-flow.tsx",
     "libraries/expo-iap/example/app/subscription-flow.tsx",
+    "libraries/crosstive-iap/example/app/purchase-flow.tsx",
+    "libraries/crosstive-iap/example/app/subscription-flow.tsx",
     "libraries/flutter_inapp_purchase/example/lib/src/screens/purchase_flow_screen.dart",
     "libraries/flutter_inapp_purchase/example/lib/src/screens/subscription_flow_screen.dart",
     "libraries/kmp-iap/example/composeApp/src/commonMain/kotlin/dev/hyo/martie/screens/PurchaseFlowScreen.kt",
@@ -4076,6 +4112,12 @@ function checkFrameworkDependencyHygiene() {
       `${libraryVersionLink} version SSOT link`,
     );
   }
+  // The published package sits two folders deeper than the others.
+  expectSymlinkTarget(
+    "libraries/crosstive-iap/modules/iap/openiap-versions.json",
+    "../../../../openiap-versions.json",
+    "crosstive-iap version SSOT link",
+  );
   expectFile("packages/docs/openiap-versions.json");
   if (
     exists("packages/docs/openiap-versions.json") &&
@@ -4094,6 +4136,7 @@ function checkFrameworkDependencyHygiene() {
   for (const libraryPath of [
     "libraries/react-native-iap",
     "libraries/expo-iap",
+    "libraries/crosstive-iap",
     "libraries/flutter_inapp_purchase",
     "libraries/godot-iap",
     "libraries/kmp-iap",
@@ -5435,6 +5478,7 @@ function checkFrameworkDependencyHygiene() {
   );
   for (const [npmReleaseWorkflow, npmPackage] of [
     [".github/workflows/release-expo.yml", "expo-iap"],
+    [".github/workflows/release-crosstive.yml", "crosstive-iap"],
     [".github/workflows/release-react-native.yml", "react-native-iap"],
   ]) {
     expectIncludes(
@@ -5658,6 +5702,7 @@ function checkFrameworkDependencyHygiene() {
   );
   for (const [packageJsonPath, packageName] of [
     ["libraries/expo-iap/package.json", "expo-iap"],
+    ["libraries/crosstive-iap/package.json", "crosstive-iap"],
     ["libraries/react-native-iap/package.json", "react-native-iap"],
   ]) {
     expectIncludes(
@@ -5672,8 +5717,9 @@ function checkFrameworkDependencyHygiene() {
       `${packageJsonPath} must expose npm consumer smoke test`,
     );
   }
-  // npm drops symlinks, and both wrappers link these two files.
+  // npm drops symlinks, and every npm wrapper links these two files.
   for (const workflowPath of [
+    ".github/workflows/release-crosstive.yml",
     ".github/workflows/release-expo.yml",
     ".github/workflows/release-react-native.yml",
   ]) {
@@ -5695,6 +5741,14 @@ function checkFrameworkDependencyHygiene() {
   );
   for (const [workflowPath, command] of [
     [".github/workflows/ci-expo-iap.yml", "bun run verify:consumer-install"],
+    [
+      ".github/workflows/ci-crosstive-iap.yml",
+      "bun run verify:consumer-install",
+    ],
+    [
+      ".github/workflows/release-crosstive.yml",
+      "bun run verify:consumer-install --pack-ignore-scripts",
+    ],
     [
       ".github/workflows/ci-react-native-iap.yml",
       "yarn verify:consumer-install",
@@ -6697,26 +6751,37 @@ function checkFrameworkDependencyHygiene() {
     );
     // A Gradle script cannot ship in the AAR, so each wrapper links the
     // google-owned resolver into android/ and its package publishes the file.
-    for (const wrapper of [
-      "libraries/react-native-iap/android",
-      "libraries/expo-iap/android",
-      "libraries/flutter_inapp_purchase/android",
+    for (const [wrapper, up, script, apply] of [
+      ...[
+        "libraries/react-native-iap/android",
+        "libraries/expo-iap/android",
+        "libraries/flutter_inapp_purchase/android",
+      ].map((directory) => [
+        directory,
+        "../../..",
+        "build.gradle",
+        "apply from: project.file('openiap-store.gradle')",
+      ]),
+      // Crosstive owns build.gradle and applies this file from generated/.
+      [
+        "libraries/crosstive-iap/modules/iap/android",
+        "../../../../..",
+        "dependencies.gradle",
+        "apply from: file('../android/openiap-store.gradle')",
+      ],
     ]) {
       expectSymlinkTarget(
         `${wrapper}/openiap-store.gradle`,
-        "../../../packages/google/gradle/openiap-store.gradle",
+        `${up}/packages/google/gradle/openiap-store.gradle`,
         `${wrapper}/openiap-store.gradle`,
       );
       expectIncludes(
-        `${wrapper}/build.gradle`,
-        [
-          "apply from: project.file('openiap-store.gradle')",
-          "openIapResolveStore(",
-        ],
+        `${wrapper}/${script}`,
+        [apply, "openIapResolveStore("],
         "Android wrappers must select the store through openiap-store.gradle",
       );
       expectNotIncludes(
-        `${wrapper}/build.gradle`,
+        `${wrapper}/${script}`,
         [
           "findProperty('horizonEnabled')",
           "findProperty('fireOsEnabled')",
@@ -7258,6 +7323,7 @@ function checkFrameworkDependencyHygiene() {
     );
     for (const vegaDependencyFile of [
       "libraries/expo-iap/plugin/src/withVega.ts",
+      "libraries/crosstive-iap/example/vega/package.json",
       "libraries/expo-iap/example/vega/package.json",
       "libraries/react-native-iap/example/vega/package.json",
     ]) {
@@ -7280,6 +7346,7 @@ function checkFrameworkDependencyHygiene() {
     for (const vegaManifestFile of [
       "libraries/expo-iap/plugin/src/withVega.ts",
       "libraries/expo-iap/example/scripts/vega-build-config.mjs",
+      "libraries/crosstive-iap/example/manifest.toml",
       "libraries/react-native-iap/example/manifest.toml",
     ]) {
       expectIncludes(
@@ -7297,6 +7364,7 @@ function checkFrameworkDependencyHygiene() {
     );
     for (const literalVegaManifest of [
       "libraries/expo-iap/example/scripts/vega-build-config.mjs",
+      "libraries/crosstive-iap/example/manifest.toml",
       "libraries/react-native-iap/example/manifest.toml",
     ]) {
       expectIncludes(
@@ -8826,7 +8894,17 @@ checkKitBuilderCopiesRuntimeWorkspaceSources();
 checkKitDockerfileCopiesWorkspaceManifests();
 checkGoogleStoreConformanceSuite();
 checkFrameworkOperationBindings();
-checkExpoRouterExample("libraries/expo-iap/example", "src/utils/constants.ts");
+for (const example of [
+  "libraries/crosstive-iap/example",
+  "libraries/expo-iap/example",
+]) {
+  checkFileRouterExample(example, "src/utils/constants.ts");
+  expectIncludes(
+    rel(example, "App.kepler.tsx"),
+    routes.map((route) => `'/${route}'`),
+    `${example} Vega navigation`,
+  );
+}
 checkReactNativeClassic();
 checkFlutter();
 checkKmp();

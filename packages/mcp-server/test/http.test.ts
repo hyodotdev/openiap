@@ -1132,6 +1132,7 @@ describe("remote MCP HTTP server", () => {
       expo: "await finishTransaction({ purchase, isConsumable: false })",
       "react-native":
         "await finishTransaction({ purchase, isConsumable: false })",
+      crosstive: "await finishTransaction({ purchase, isConsumable: false })",
       flutter: "await FlutterInappPurchase.instance.finishTransaction(",
       kmp: "kmpIapInstance.finishTransaction(purchase = purchase, isConsumable = false)",
       godot: "await GodotIapPlugin.finish_transaction_dict(purchase, false)",

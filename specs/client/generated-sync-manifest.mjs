@@ -63,6 +63,7 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
     targets: {
       reactNative: target('libraries/react-native-iap/src/types.ts', 'TypeScript → react-native-iap'),
       expo: target('libraries/expo-iap/src/types.ts', 'TypeScript → expo-iap'),
+      crosstive: target('libraries/crosstive-iap/modules/iap/lib/types.ts', 'TypeScript → crosstive-iap'),
     },
   }),
   csharp: group({
@@ -80,6 +81,7 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
     targets: {
       reactNative: target('libraries/react-native-iap/src/kit-api.ts', 'kit-api → react-native-iap'),
       expo: target('libraries/expo-iap/src/kit-api.ts', 'kit-api → expo-iap'),
+      crosstive: target('libraries/crosstive-iap/modules/iap/lib/kit-api.ts', 'kit-api → crosstive-iap'),
     },
   }),
   purchaseFlow: group({
@@ -104,6 +106,7 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
         "purchase-flow-core → expo-iap",
         "typescript-bundler",
       ),
+      crosstive: target('libraries/crosstive-iap/modules/iap/lib/purchase-flow-core.ts', 'purchase-flow-core → crosstive-iap', 'typescript-bundler'),
     },
   }),
   purchaseFlowConfirmers: group({
@@ -116,6 +119,11 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
         'typescript-bundler',
       ),
       expo: target('libraries/expo-iap/src/purchase-flow-confirmers.ts', 'purchase-flow-confirmers → expo-iap', 'typescript-bundler'),
+      crosstive: target(
+        'libraries/crosstive-iap/modules/iap/lib/purchase-flow-confirmers.ts',
+        'purchase-flow-confirmers → crosstive-iap',
+        'typescript-bundler',
+      ),
     },
   }),
   purchaseFlowVectors: group({
@@ -135,6 +143,10 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
         'libraries/maui-iap/tests/OpenIap.Maui.Tests/Fixtures/purchase-flow.vectors.json',
         'purchase-flow vectors → maui-iap',
       ),
+      crosstive: target(
+        'libraries/crosstive-iap/modules/iap/lib/__tests__/fixtures/purchase-flow.vectors.json',
+        'purchase-flow vectors → crosstive-iap',
+      ),
     },
   }),
   purchaseFlowBinding: group({
@@ -142,6 +154,7 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
     generated: false,
     targets: {
       expo: target('libraries/expo-iap/src/utils/purchaseFlowBinding.ts', 'purchaseFlowBinding → expo-iap'),
+      crosstive: target('libraries/crosstive-iap/modules/iap/lib/utils/purchaseFlowBinding.ts', 'purchaseFlowBinding → crosstive-iap'),
     },
   }),
   purchaseFlowTests: group({
@@ -149,6 +162,78 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
     generated: false,
     targets: {
       expo: target('libraries/expo-iap/src/__tests__/purchaseFlow.shared.test.ts', 'purchase-flow mirror tests → expo-iap'),
+      crosstive: target('libraries/crosstive-iap/modules/iap/lib/__tests__/purchaseFlow.shared.test.ts', 'purchase-flow mirror tests → crosstive-iap'),
+    },
+  }),
+  kitApiTests: group({
+    source: 'libraries/react-native-iap/src/__tests__/kit-api.shared.test.ts',
+    generated: false,
+    targets: {
+      expo: target('libraries/expo-iap/src/__tests__/kit-api.shared.test.ts', 'kit-api tests → expo-iap'),
+      crosstive: target('libraries/crosstive-iap/modules/iap/lib/__tests__/kit-api.shared.test.ts', 'kit-api tests → crosstive-iap'),
+    },
+  }),
+  purchaseRequest: group({
+    source: 'libraries/react-native-iap/src/utils/purchaseRequest.ts',
+    generated: false,
+    targets: {
+      expo: target('libraries/expo-iap/src/utils/purchaseRequest.ts', 'purchaseRequest → expo-iap'),
+      crosstive: target('libraries/crosstive-iap/modules/iap/lib/utils/purchaseRequest.ts', 'purchaseRequest → crosstive-iap'),
+    },
+  }),
+  purchaseRequestTests: group({
+    source: 'libraries/react-native-iap/src/__tests__/purchaseRequest.shared.test.ts',
+    generated: false,
+    targets: {
+      expo: target('libraries/expo-iap/src/__tests__/purchaseRequest.shared.test.ts', 'purchaseRequest tests → expo-iap'),
+      crosstive: target('libraries/crosstive-iap/modules/iap/lib/__tests__/purchaseRequest.shared.test.ts', 'purchaseRequest tests → crosstive-iap'),
+    },
+  }),
+  purchaseDelivery: group({
+    source: 'libraries/react-native-iap/src/utils/purchaseDelivery.ts',
+    generated: false,
+    targets: {
+      expo: target('libraries/expo-iap/src/utils/purchaseDelivery.ts', 'purchaseDelivery → expo-iap'),
+      crosstive: target('libraries/crosstive-iap/modules/iap/lib/utils/purchaseDelivery.ts', 'purchaseDelivery → crosstive-iap'),
+    },
+  }),
+  readOrder: group({
+    source: 'libraries/react-native-iap/src/utils/readOrder.ts',
+    generated: false,
+    targets: {
+      expo: target('libraries/expo-iap/src/utils/readOrder.ts', 'readOrder → expo-iap'),
+      crosstive: target('libraries/crosstive-iap/modules/iap/lib/utils/readOrder.ts', 'readOrder → crosstive-iap'),
+    },
+  }),
+  purchaseDeliveryTests: group({
+    source: 'libraries/react-native-iap/src/__tests__/purchaseDelivery.shared.test.ts',
+    generated: false,
+    targets: {
+      expo: target('libraries/expo-iap/src/__tests__/purchaseDelivery.shared.test.ts', 'purchaseDelivery tests → expo-iap'),
+      crosstive: target('libraries/crosstive-iap/modules/iap/lib/__tests__/purchaseDelivery.shared.test.ts', 'purchaseDelivery tests → crosstive-iap'),
+    },
+  }),
+  // react-native-iap gets typed purchases from Nitro, so expo-iap owns this one.
+  availablePurchases: group({
+    source: 'libraries/expo-iap/src/utils/availablePurchases.ts',
+    generated: false,
+    targets: {
+      crosstive: target('libraries/crosstive-iap/modules/iap/lib/utils/availablePurchases.ts', 'availablePurchases → crosstive-iap'),
+    },
+  }),
+  // react-native-iap's adapter returns Nitro types, so expo-iap owns this one too.
+  vegaAdapter: group({
+    source: 'libraries/expo-iap/src/vega-adapter.ts',
+    generated: false,
+    targets: {
+      crosstive: target('libraries/crosstive-iap/modules/iap/lib/vega-adapter.ts', 'vega-adapter → crosstive-iap'),
+    },
+  }),
+  vegaAdapterTests: group({
+    source: 'libraries/expo-iap/src/__tests__/vega-adapter.shared.test.ts',
+    generated: false,
+    targets: {
+      crosstive: target('libraries/crosstive-iap/modules/iap/lib/__tests__/vega-adapter.shared.test.ts', 'vega-adapter tests → crosstive-iap'),
     },
   }),
   errorMapping: group({
@@ -156,6 +241,7 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
     generated: false,
     targets: {
       expo: target('libraries/expo-iap/src/utils/errorMapping.ts', 'errorMapping → expo-iap'),
+      crosstive: target('libraries/crosstive-iap/modules/iap/lib/utils/errorMapping.ts', 'errorMapping → crosstive-iap'),
     },
   }),
   errorMappingTests: group({
@@ -166,6 +252,7 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
         'libraries/expo-iap/src/utils/__tests__/errorMapping.shared.test.ts',
         'errorMapping tests → expo-iap',
       ),
+      crosstive: target('libraries/crosstive-iap/modules/iap/lib/utils/__tests__/errorMapping.shared.test.ts', 'errorMapping tests → crosstive-iap'),
     },
   }),
 });

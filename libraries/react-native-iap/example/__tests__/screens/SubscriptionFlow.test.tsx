@@ -135,7 +135,10 @@ describe('SubscriptionFlow Screen', () => {
         type: 'subs',
       });
     });
-    expect(getAvailablePurchases).toHaveBeenCalledTimes(1);
+    // The status check that runs after connecting reads them.
+    await waitFor(() => {
+      expect(getAvailablePurchases).toHaveBeenCalledTimes(1);
+    });
     expect(options?.purchaseFlow).toBe(purchaseFlow);
   });
 
@@ -155,11 +158,38 @@ describe('SubscriptionFlow Screen', () => {
     expect(requestPurchaseMock).toHaveBeenCalledWith({
       request: {
         apple: {sku: 'dev.hyo.martie.premium'},
-        // No offer: the store picks its default, and Amazon has none.
+        // Amazon subscriptions have no offer to name.
         google: {skus: ['dev.hyo.martie.premium']},
       },
       type: 'subs',
     });
+  });
+
+  it('names the first offer when the plan has several', async () => {
+    const offer = {
+      displayPrice: '$9.99',
+      price: 9.99,
+      type: 'introductory',
+    } as const;
+    mockIapState({
+      subscriptions: [
+        {
+          ...sampleSubscription,
+          subscriptionOffers: [
+            {...offer, id: 'trial', offerTokenAndroid: 'trial-token'},
+            {...offer, id: 'paid', offerTokenAndroid: 'paid-token'},
+          ],
+        },
+      ],
+    });
+    const {getByText} = await render(<SubscriptionFlow />);
+
+    await fireEvent.press(getByText('Subscribe'));
+
+    const {request} = requestPurchaseMock.mock.calls[0][0];
+    expect(request.google.subscriptionOffers).toEqual([
+      {sku: sampleSubscription.id, offerToken: 'trial-token'},
+    ]);
   });
 
   it('refreshes subscription status when Check Status pressed', async () => {

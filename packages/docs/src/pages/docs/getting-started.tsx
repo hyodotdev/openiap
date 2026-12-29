@@ -78,6 +78,10 @@ function GettingStarted() {
               React Native CLI projects (RN 0.79+)
             </li>
             <li>
+              <Link to="/docs/setup/crosstive">crosstive-iap</Link> — Crosstive
+              projects
+            </li>
+            <li>
               <Link to="/docs/setup/flutter">flutter_inapp_purchase</Link> —
               Flutter / Dart
             </li>
@@ -467,6 +471,7 @@ await iap.request_purchase(props)`}</CodeBlock>
               — install + native config per framework (
               <Link to="/docs/setup/expo">Expo</Link>,{' '}
               <Link to="/docs/setup/react-native">React Native</Link>,{' '}
+              <Link to="/docs/setup/crosstive">Crosstive</Link>,{' '}
               <Link to="/docs/setup/flutter">Flutter</Link>,{' '}
               <Link to="/docs/setup/kmp">Kotlin Multiplatform</Link>,{' '}
               <Link to="/docs/setup/maui">.NET MAUI</Link>,{' '}

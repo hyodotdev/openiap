@@ -9,17 +9,19 @@ component="${2:-}"
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 usage() {
-  echo "Usage: $0 <prepare|build|test> <core|react-native|expo|expo-onside|flutter|godot>" >&2
+  echo "Usage: $0 <prepare|build|test> <core|react-native|expo|expo-onside|crosstive|flutter|godot>" >&2
   exit 2
 }
 
-# Usage: xcodebuild_example <action> <destination> <workspace> <scheme> [argument...]
+# Usage: xcodebuild_example <action> <destination> <workspace|project.xcodeproj> <scheme> [argument...]
 # One simulator architecture is enough here.
 xcodebuild_example() {
-  local action="$1" destination="$2" workspace="$3" scheme="$4"
+  local action="$1" destination="$2" scheme="$4"
+  local container=(-workspace "$3.xcworkspace")
+  [[ "$3" != *.xcodeproj ]] || container=(-project "$3")
   shift 4
   xcodebuild "$action" \
-    -workspace "$workspace.xcworkspace" \
+    "${container[@]}" \
     -scheme "$scheme" \
     -destination "$destination" \
     -configuration Debug \
@@ -118,6 +120,18 @@ case "$phase:$component" in
   build:expo | build:expo-onside)
     cd libraries/expo-iap/example/ios
     build_example expoiapexample ExpoIAPExample
+    ;;
+  prepare:crosstive)
+    # The example resolves the published Swift package, which a release tags last.
+    node scripts/ci/wait-for-openiap-natives.mjs apple-swiftpm
+    cd libraries/crosstive-iap/example
+    bun install --frozen-lockfile
+    # Codemagic installs only the bun binary, without its bunx link.
+    bun x crosstive build ios --no-compile
+    ;;
+  build:crosstive)
+    cd libraries/crosstive-iap/example/ios
+    build_example CrosstiveIapExample.xcodeproj CrosstiveIapExample
     ;;
   prepare:flutter) flutter --version ;;
   build:flutter)

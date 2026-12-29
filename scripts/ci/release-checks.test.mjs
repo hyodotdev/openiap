@@ -63,6 +63,7 @@ const SWIFT = [
   "react-native",
   "expo",
   "expo-onside",
+  "crosstive",
   "flutter",
   "godot",
 ];
@@ -178,6 +179,19 @@ test("rebuilds unless every Swift analysis on that commit passed", async () => {
   assert.equal(
     (await find(source, results, { commitChecks: unlisted })).reuse,
     false,
+  );
+});
+
+test("counts every Swift analysis Codemagic runs", () => {
+  const codemagic = readFileSync(
+    path.resolve(workflowsDir, "../../codemagic.yaml"),
+    "utf8",
+  );
+  assert.deepEqual(
+    [...codemagic.matchAll(/^ {4}name: Swift analysis \((.+)\)$/gmu)].map(
+      ([, name]) => name,
+    ),
+    SWIFT,
   );
 });
 

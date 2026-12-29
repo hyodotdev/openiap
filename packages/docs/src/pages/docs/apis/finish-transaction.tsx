@@ -157,8 +157,9 @@ import { useIAP } from 'expo-iap';
 
 function PurchaseScreen() {
   const { finishTransaction } = useIAP({
-    onPurchaseSuccess: (purchase) => {
-      void verifyOnServer(purchase)
+    // Return the promise, so owned purchases refresh once you finish.
+    onPurchaseSuccess: (purchase) =>
+      verifyOnServer(purchase)
         .then(async (verified) => {
           if (!verified) return;
 
@@ -168,8 +169,7 @@ function PurchaseScreen() {
         })
         .catch((error) =>
           console.warn('Purchase finalization failed:', error),
-        );
-    },
+        ),
   });
 
   return null;

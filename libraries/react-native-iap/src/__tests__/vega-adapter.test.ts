@@ -2026,27 +2026,31 @@ describe('Amazon Vega adapter', () => {
     }
   });
 
-  it('rejects mixed IAPKit payloads on the Amazon Vega adapter', async () => {
-    const service = createService();
-    const module = createVegaIapModule(service);
+  it.each([
+    ['google', {google: {purchaseToken: 'google-token'}}],
+    ['horizon', {horizon: {sku: 'premium', userId: 'horizon-user'}}],
+  ])(
+    'rejects mixed IAPKit payloads on the Amazon Vega adapter: %s',
+    async (_, other) => {
+      const service = createService();
+      const module = createVegaIapModule(service);
 
-    await expect(
-      module.verifyPurchaseWithProvider({
-        provider: 'iapkit',
-        iapkit: {
-          amazon: {
-            userId: 'amazon-user',
-            receiptId: 'receipt-vega-1',
+      await expect(
+        module.verifyPurchaseWithProvider({
+          provider: 'iapkit',
+          iapkit: {
+            amazon: {
+              userId: 'amazon-user',
+              receiptId: 'receipt-vega-1',
+            },
+            ...other,
           },
-          google: {
-            purchaseToken: 'google-token',
-          },
-        },
-      }),
-    ).rejects.toThrow(
-      'Amazon Vega IAPKit verification requires exactly one amazon payload.',
-    );
-  });
+        }),
+      ).rejects.toThrow(
+        'Amazon Vega IAPKit verification requires exactly one amazon payload.',
+      );
+    },
+  );
 
   it('wraps non-JSON IAPKit failures as receipt errors', async () => {
     const service = createService();

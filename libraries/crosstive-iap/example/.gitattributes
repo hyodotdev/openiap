@@ -1,0 +1,3 @@
+# `crosstive build --check` compares bytes, so Windows checks out the same line ends.
+* text=auto eol=lf
+*.bat text eol=crlf

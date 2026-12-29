@@ -59,6 +59,16 @@ function subscriptionProductId(purchase: Purchase): string | undefined {
     : undefined;
 }
 
+// The plans a change asked for that Play has not applied; it reports them on the
+// current plan's purchase.
+function pendingProductIds(purchase: Purchase): string[] {
+  return (
+    ('pendingPurchaseUpdateAndroid' in purchase
+      ? purchase.pendingPurchaseUpdateAndroid?.products
+      : null) ?? []
+  );
+}
+
 // Without the current plan's token, Play sells a second subscription, so this
 // asks the store instead of trusting a list that may not have loaded. The
 // target itself is no replacement: Play reports it as already owned.
@@ -1107,20 +1117,20 @@ function SubscriptionFlow({
               lastPurchasedPlan={lastPurchasedPlan}
             />
           )}
-
-          <TouchableOpacity
-            style={styles.refreshButton}
-            onPress={onRefreshStatus}
-            disabled={isCheckingStatus}
-          >
-            {isCheckingStatus ? (
-              <ActivityIndicator color="#007AFF" />
-            ) : (
-              <Text style={styles.refreshButtonText}>Check Status</Text>
-            )}
-          </TouchableOpacity>
         </View>
       )}
+
+      <TouchableOpacity
+        style={styles.refreshButton}
+        onPress={onRefreshStatus}
+        disabled={isCheckingStatus}
+      >
+        {isCheckingStatus ? (
+          <ActivityIndicator color="#007AFF" />
+        ) : (
+          <Text style={styles.refreshButtonText}>Check Status</Text>
+        )}
+      </TouchableOpacity>
 
       {/* Subscription Upgrade Detection - iOS renewalInfo from ActiveSubscription */}
       {Platform.OS === 'ios' &&
@@ -1529,8 +1539,9 @@ function SubscriptionFlowContainer() {
       const productId = subscriptionProductId(purchase);
       if (!productId) return;
       setLastPurchase(purchase);
+      const settled = [productId, ...pendingProductIds(purchase)];
       setProcessingProductId((current) =>
-        current === productId ? null : current,
+        current && settled.includes(current) ? null : current,
       );
       // StoreKit can report both plans during a transition.
       if (Platform.OS === 'ios') {
@@ -1551,13 +1562,10 @@ function SubscriptionFlowContainer() {
   // note stays until the store applies it.
   const pendingPlanChange = useMemo(() => {
     for (const purchase of availablePurchases) {
-      const change =
-        'pendingPurchaseUpdateAndroid' in purchase
-          ? purchase.pendingPurchaseUpdateAndroid
-          : null;
-      if (change && subscriptionProductId(purchase)) {
+      const pending = pendingProductIds(purchase);
+      if (pending.length > 0 && subscriptionProductId(purchase)) {
         return (
-          `Plan change to ${change.products.join(', ')} is pending. ` +
+          `Plan change to ${pending.join(', ')} is pending. ` +
           `${purchase.productId} stays active until it applies.`
         );
       }
@@ -1588,11 +1596,7 @@ function SubscriptionFlowContainer() {
         );
       },
     );
-    // Shows a plan change still pending from an earlier session.
-    getAvailablePurchases().catch((error) => {
-      console.log('[SubscriptionFlow] getAvailablePurchases error:', error);
-    });
-  }, [connected, fetchProducts, getAvailablePurchases]);
+  }, [connected, fetchProducts]);
 
   // Log discount and promotional offer data
   useEffect(() => {
@@ -1647,7 +1651,11 @@ function SubscriptionFlowContainer() {
     setIsCheckingStatus(true);
     try {
       // The key status API; results carry platform-specific renewal info.
-      const activeSubs = await getActiveSubscriptions();
+      // The purchases show a plan change that is still pending.
+      const [activeSubs] = await Promise.all([
+        getActiveSubscriptions(),
+        getAvailablePurchases(),
+      ]);
       console.log('\n===== Active Subscriptions Check =====');
       console.log('Total subscriptions:', activeSubs.length);
       console.log(
@@ -1736,14 +1744,16 @@ function SubscriptionFlowContainer() {
         console.log('===================================\n');
       }
     } catch (error) {
-      console.log(
-        'Error checking subscription status:',
-        getErrorMessage(error),
-      );
+      Alert.alert('Status Check Failed', getErrorMessage(error));
     } finally {
       setIsCheckingStatus(false);
     }
-  }, [connected, getActiveSubscriptions, isCheckingStatus]);
+  }, [
+    connected,
+    getActiveSubscriptions,
+    getAvailablePurchases,
+    isCheckingStatus,
+  ]);
 
   useEffect(() => {
     if (connected && !statusAutoCheckedRef.current) {
@@ -1769,10 +1779,10 @@ function SubscriptionFlowContainer() {
       setProcessingProductId(itemId);
       setPurchaseResult('Processing subscription...');
 
-      // Without subscriptionOffers Play sells the first offer; Amazon
-      // subscriptions have none.
-      const defaultOffer = subscriptions.find(({id}) => id === itemId)
+      // Horizon needs an offer named when a plan has several; Amazon has none.
+      const firstOffer = subscriptions.find(({id}) => id === itemId)
         ?.subscriptionOffers?.[0];
+      const offerToken = firstOffer?.offerTokenAndroid;
 
       currentPlayPlan(itemId)
         .then((playPlan) =>
@@ -1781,11 +1791,14 @@ function SubscriptionFlowContainer() {
               apple: {sku: itemId},
               google: {
                 skus: [itemId],
+                ...(offerToken && {
+                  subscriptionOffers: [{sku: itemId, offerToken}],
+                }),
                 ...(playPlan && {
                   purchaseToken: playPlan.purchaseToken,
                   subscriptionProductReplacementParams: {
                     oldProductId: playPlan.productId,
-                    replacementMode: replacementModeFor(defaultOffer),
+                    replacementMode: replacementModeFor(firstOffer),
                   },
                 }),
               },

@@ -260,6 +260,61 @@ export const CELLS = {
     },
   },
 
+  // Its screens are React Native's, so it runs the same flows.
+  crosstive: {
+    title: "crosstive-iap example",
+    flows: "rn",
+    unavailable: {
+      amazon: {
+        upgrade: "the example offers plan changes only for Play base plans",
+      },
+    },
+    preflight(ctx) {
+      const example = path.join(
+        ctx.repoRoot,
+        "libraries/crosstive-iap/example",
+      );
+      const env = {
+        ...readEnv(path.join(example, ".env")),
+        ...readEnv(path.join(example, ".env.local")),
+      };
+      requireConfig(
+        "libraries/crosstive-iap/example/.env",
+        {
+          apiKey: env.IAPKIT_API_KEY,
+          baseUrl: env.IAPKIT_BASE_URL,
+          sandbox: env.AMAZON_RVS_SANDBOX,
+        },
+        ctx.store,
+      );
+    },
+    apk: (ctx) =>
+      path.join(
+        ctx.repoRoot,
+        "libraries/crosstive-iap/example/android/app/build/outputs/apk/debug/app-debug.apk",
+      ),
+    async build(ctx) {
+      const example = path.join(
+        ctx.repoRoot,
+        "libraries/crosstive-iap/example",
+      );
+      ctx.run("bun", ["install", "--frozen-lockfile"], { cwd: example });
+      ctx.run("bunx", ["crosstive", "build", "android", "--no-compile"], {
+        cwd: example,
+      });
+      ctx.run(
+        "./gradlew",
+        [
+          "--init-script",
+          embedBundleInitScript(ctx.cellOut),
+          ":app:assembleDebug",
+        ],
+        { cwd: path.join(example, "android"), env: storeEnv(ctx) },
+      );
+      return requireStoreLine(ctx.buildLog, ctx.store, storeSource(ctx));
+    },
+  },
+
   flutter: {
     title: "flutter_inapp_purchase example",
     preflight(ctx) {

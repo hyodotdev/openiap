@@ -115,6 +115,17 @@ function Ecosystem() {
           </li>
           <li style={{ marginBottom: '1rem' }}>
             <a
+              href="https://github.com/hyodotdev/openiap/tree/main/libraries/crosstive-iap"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <strong>crosstive-iap</strong>
+            </a>
+            : Crosstive module for in-app purchases.{' '}
+            <a href="/docs/setup/crosstive">Setup Guide</a>
+          </li>
+          <li style={{ marginBottom: '1rem' }}>
+            <a
               href="https://github.com/hyodotdev/openiap/tree/main/libraries/flutter_inapp_purchase"
               target="_blank"
               rel="noopener noreferrer"

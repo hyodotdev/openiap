@@ -156,7 +156,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        component: [react-native, expo, flutter, godot, maui]
+        component: [react-native, expo, crosstive, flutter, godot, maui]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -173,13 +173,13 @@ jobs:
         uses: ./.github/actions/setup-gradle
 
       - name: Setup Node.js
-        if: matrix.component == 'react-native' || matrix.component == 'expo'
+        if: matrix.component == 'react-native' || matrix.component == 'expo' || matrix.component == 'crosstive'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 22
 
       - name: Setup Bun
-        if: matrix.component == 'expo'
+        if: matrix.component == 'expo' || matrix.component == 'crosstive'
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version-file: package.json
@@ -230,6 +230,21 @@ jobs:
           bun install --frozen-lockfile
           npx expo prebuild --platform android --clean
           chmod +x android/gradlew
+          "$GITHUB_WORKSPACE/scripts/ci/retry-gradle.sh" android/gradlew \
+            -p android --no-daemon --no-build-cache --rerun-tasks \
+            :app:compileDebugKotlin
+
+      - name: Build Crosstive Android wrapper
+        if: matrix.component == 'crosstive'
+        working-directory: libraries/crosstive-iap/example
+        env:
+          # A retry may clear the NDK this job half-installed (React Native's default).
+          GRADLE_NETWORK_RETRY_NDK_VERSION: "27.1.12297006"
+        run: |
+          # The example resolves the published openiap-google.
+          node "$GITHUB_WORKSPACE/scripts/ci/wait-for-openiap-natives.mjs" google
+          bun install --frozen-lockfile
+          bunx crosstive build android --no-compile
           "$GITHUB_WORKSPACE/scripts/ci/retry-gradle.sh" android/gradlew \
             -p android --no-daemon --no-build-cache --rerun-tasks \
             :app:compileDebugKotlin
@@ -351,7 +366,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        component: [react-native, expo, expo-onside, flutter, godot]
+        component: [react-native, expo, expo-onside, crosstive, flutter, godot]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -359,7 +374,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node.js
-        if: matrix.component == 'react-native' || startsWith(matrix.component, 'expo')
+        if: matrix.component == 'react-native' || matrix.component == 'crosstive' || startsWith(matrix.component, 'expo')
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 22
@@ -371,7 +386,7 @@ jobs:
           working-directory: libraries/react-native-iap/example
 
       - name: Setup Bun
-        if: startsWith(matrix.component, 'expo')
+        if: matrix.component == 'crosstive' || startsWith(matrix.component, 'expo')
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version-file: package.json

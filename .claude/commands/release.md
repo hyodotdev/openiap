@@ -121,21 +121,22 @@ for the remaining affected packages:
 2. `release-google.yml`
 3. `release-react-native.yml`
 4. `release-expo.yml`
-5. `release-flutter.yml`
-6. `release-godot.yml`
-7. `release-kmp.yml`
-8. `release-maui.yml`
-9. `release-openiap.yml` — select one affected package per run:
-   - `client-protocol`: `@hyodotdev/openiap-client-protocol`. Its package
-     version _is_ the Client Protocol version; a release with patch, minor,
-     major, rc-bump or exact moves `clientProtocol` through sync, while
-     `current` publishes the in-tree version.
-   - `commerce-protocol`: `@hyodotdev/openiap-commerce-protocol`; independent
-     package version, released when its contract, runner, or artifacts change.
-   - `cli`: `@hyodotdev/openiap`; independent package version.
-     The standalone npm `openiap-conformance` package is retired. Its suite
-     remains internal; its historical release tags stay immutable.
-10. Verify Vercel's automatic production deployment of main's head, including
+5. `release-crosstive.yml`
+6. `release-flutter.yml`
+7. `release-godot.yml`
+8. `release-kmp.yml`
+9. `release-maui.yml`
+10. `release-openiap.yml` — select one affected package per run:
+    - `client-protocol`: `@hyodotdev/openiap-client-protocol`. Its package
+      version _is_ the Client Protocol version; a release with patch, minor,
+      major, rc-bump or exact moves `clientProtocol` through sync, while
+      `current` publishes the in-tree version.
+    - `commerce-protocol`: `@hyodotdev/openiap-commerce-protocol`; independent
+      package version, released when its contract, runner, or artifacts change.
+    - `cli`: `@hyodotdev/openiap`; independent package version.
+      The standalone npm `openiap-conformance` package is retired. Its suite
+      remains internal; its historical release tags stay immutable.
+11. Verify Vercel's automatic production deployment of main's head, including
     RC metadata. Use `scripts/deploy.sh` if automatic deployment cannot complete.
     The docs site is not versioned: no tag or GitHub Release.
 
@@ -151,6 +152,17 @@ Commerce uses `hyodotdev-openiap-commerce-protocol-<version>` tags; historical
 unscoped tags stay immutable. Client and CLI use
 `openiap-client-protocol-<version>` and `openiap-<version>` tags. The docs site
 is not versioned and cuts no tag.
+
+`crosstive-iap` starts at `0.1.0`: dispatch its first stable release with
+`version=minor`. Before any release, prereleases included, Hyo claims the npm
+name with a one-time
+`0.0.0-bootstrap.0` placeholder on the `bootstrap` dist-tag, which is the only
+publish allowed outside CI, and sets the package's Trusted Publisher to
+workflow `release-crosstive.yml` with the owner, repository, and settings above.
+npm cannot do that for a package that does not exist, so a release without it
+pushes its tag and then fails to publish. The Crosstive repository also records
+its exception for this package first
+([hyodotdev/openiap#676](https://github.com/hyodotdev/openiap/issues/676)).
 
 For an explicitly authorized alpha or beta on `main`, select `version=exact`
 and `target_version=0.1.0-alpha.0` (or the requested prerelease). Leave
@@ -288,7 +300,7 @@ independent version edits:
    stable bump (normally `minor` for a dependency modernization train),
    following the native and framework ordering above and verifying each public
    registry before the next dispatch.
-8. For React Native and Expo, treat the tag-ref npm publisher triggered by the
+8. For React Native, Expo, and Crosstive, treat the tag-ref npm publisher triggered by the
    release workflow as part of the same release. Verify that child run used the
    exact release tag ref, matched the source run's run-scoped authorization
    artifact for that tag/SHA, and succeeded before accepting the npm registry
@@ -322,6 +334,7 @@ Verify the registry, not only the GitHub Actions conclusion:
 | Google       | Maven Central POMs for core, Play, Amazon, Horizon, plugin and its marker; stable releases also verify the independent conformance suite; tag `google-{version}` |
 | React Native | `npm view react-native-iap@{version} version dist-tags --json`                                                                                                   |
 | Expo         | `npm view expo-iap@{version} version dist-tags --json`                                                                                                           |
+| Crosstive    | `npm view crosstive-iap@{version} version dist-tags --json`                                                                                                      |
 | Flutter      | `https://pub.dev/api/packages/flutter_inapp_purchase/versions/{version}`                                                                                         |
 | Godot        | GitHub Release, `godot-iap-{version}.zip`, and the Asset Library 4627 submission receipt                                                                         |
 | KMP          | Maven Central `kmp-iap-{version}.pom` and GitHub Release                                                                                                         |

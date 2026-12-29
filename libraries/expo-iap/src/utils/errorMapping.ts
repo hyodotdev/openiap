@@ -1,7 +1,7 @@
 /**
- * Error-code helpers shared by react-native-iap and expo-iap.
+ * Error-code helpers shared by every React Native package.
  * Edit the react-native-iap copy; `bun run sync` in specs/client mirrors it to
- * expo-iap, and the parity audit fails if the copies drift.
+ * the others, and the parity audit fails if the copies drift.
  */
 
 import {

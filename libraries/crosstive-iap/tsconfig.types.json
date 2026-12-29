@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "rootDir": "modules/iap",
+    "outDir": "modules/iap/dist"
+  },
+  "include": [],
+  "files": ["modules/iap/lib/index.ts"]
+}

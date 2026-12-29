@@ -1,6 +1,14 @@
+/** The React Native frameworks share one API, so only the package name differs. */
+const REACT_NATIVE_PACKAGES = {
+  expo: "expo-iap",
+  "react-native": "react-native-iap",
+  crosstive: "crosstive-iap",
+};
+
 export const SETUP_FRAMEWORKS = [
   "expo",
   "react-native",
+  "crosstive",
   "flutter",
   "kmp",
   "godot",
@@ -10,7 +18,7 @@ export const SETUP_FRAMEWORKS = [
 ];
 
 const SETUP_COVERAGE =
-  "The example covers one purchase: verify with IAPKit, grant on a valid result, then finish the transaction; follow https://openiap.dev/docs/lifecycle for when to finish, restore and duplicate deliveries.";
+  "The example covers one App Store or Google Play purchase; Amazon and Meta Horizon take their own payload, described at https://openiap.dev/docs/types/verify-purchase-with-provider-props. Verify with IAPKit, grant on a valid result, then finish the transaction; follow https://openiap.dev/docs/lifecycle for when to finish, restore and duplicate deliveries.";
 
 export function renderSetupGuide(framework, apiKey, productId) {
   return {
@@ -26,17 +34,22 @@ function renderSetupSnippet(framework, apiKey, productId) {
   switch (framework) {
     case "expo":
     case "react-native":
+    case "crosstive":
       return `import { Platform } from 'react-native';
 import {
   finishTransaction,
   verifyPurchaseWithProvider,
   type Purchase,
-} from '${framework === "expo" ? "expo-iap" : "react-native-iap"}';
+} from '${REACT_NATIVE_PACKAGES[framework]}';
 
 const iapkitPublishableKey = ${apiKeyLiteral};
 const expectedProductId = ${productIdLiteral};
 
 export async function verifyAndGrant(purchase: Purchase) {
+  // Amazon and Meta Horizon purchases take their own payload.
+  if (purchase.store !== 'apple' && purchase.store !== 'google') {
+    throw new Error(\`This example cannot verify store \${purchase.store}\`);
+  }
   const token = purchase.purchaseToken ?? '';
   const result = await verifyPurchaseWithProvider({
     provider: 'iapkit',

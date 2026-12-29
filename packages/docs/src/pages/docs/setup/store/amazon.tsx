@@ -211,6 +211,20 @@ function AmazonStoreSetup() {
               </td>
             </tr>
             <tr>
+              <td>Crosstive</td>
+              <td>
+                Resolved at build time by the shared Gradle resolver;{' '}
+                <code>openiapStore=amazon</code> pins it.
+              </td>
+              <td>
+                Not a Kepler target. crosstive-iap runs on Vega OS in a{' '}
+                <a href="#crosstive-vega-os">
+                  separate React Native for Vega project
+                </a>
+                .
+              </td>
+            </tr>
+            <tr>
               <td>Flutter</td>
               <td>
                 Resolved at build time by the shared Gradle resolver;{' '}
@@ -344,6 +358,17 @@ dependencies {
           <code>-PopeniapStore=amazon</code>, or{' '}
           <code>-PfireOsEnabled=true</code> then selects Amazon, exactly as for{' '}
           <Link to="/docs/setup/store/horizon">Horizon OS</Link>.
+        </p>
+
+        <AnchorLink id="crosstive-fire-os" level="h3">
+          Crosstive
+        </AnchorLink>
+        <p>
+          Run <code>npx crosstive build android --no-compile</code>, then put{' '}
+          <code>AppstoreAuthenticationKey.pem</code> in{' '}
+          <code>android/app/src/main/assets</code>. Later builds keep the file;{' '}
+          <code>--clean</code> deletes it. Pin a release build with{' '}
+          <code>-PopeniapStore=amazon</code>.
         </p>
 
         <AnchorLink id="flutter-fire-os" level="h3">
@@ -506,6 +531,25 @@ id = "/com.amazon.vega.os@IVega_1_2"
 [os.version]
 target = "1.2"
 min = "1.2"`}</CodeBlock>
+
+        <AnchorLink id="crosstive-vega-os" level="h3">
+          Crosstive
+        </AnchorLink>
+        <p>
+          Crosstive does not build for Vega OS, so the Vega app is a separate
+          React Native for Vega project with the same <code>manifest.toml</code>{' '}
+          as above. <code>crosstive-iap</code> uses its Amazon adapter there and
+          needs no native build. React Native for Vega is older than the
+          versions <code>crosstive-iap</code> declares, so npm needs{' '}
+          <code>--legacy-peer-deps</code>.
+        </p>
+        <CodeBlock language="bash">{`# In the Vega-only React Native target
+npm install --legacy-peer-deps crosstive-iap
+npm install --legacy-peer-deps @amazon-devices/keplerscript-appstore-iap-lib@~2.13.0 @amazon-devices/react-native-kepler@^2.0.0`}</CodeBlock>
+        <p>
+          Pass the IAPKit <code>apiKey</code> in each call on Vega OS; the app
+          settings for it are read on iOS and Android only.
+        </p>
       </section>
 
       <section>

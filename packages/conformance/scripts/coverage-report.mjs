@@ -195,6 +195,7 @@ const ANDROID_SUITES = 'packages/conformance/android/src/main/kotlin/dev/hyo/ope
 for (const [name, path] of [
   ['react-native-iap', 'libraries/react-native-iap/src/__tests__/conformance.test.ts'],
   ['expo-iap', 'libraries/expo-iap/src/__tests__/conformance.test.ts'],
+  ['crosstive-iap', 'libraries/crosstive-iap/modules/iap/lib/__tests__/conformance.test.ts'],
 ]) {
   IMPLEMENTATIONS.push({ name, store: 'Google', covered: frameworkTestIds(path) });
 }

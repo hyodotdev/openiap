@@ -25,6 +25,7 @@ import {
   type PurchaseFlowSdk,
   type SdkPurchaseFlowOptions,
 } from './utils/purchaseFlowBinding';
+import {assertAndroidOptionsMatchType} from './utils/purchaseRequest';
 import {
   isProductAndroid,
   deepLinkToSubscriptionsAndroid,
@@ -860,31 +861,6 @@ function normalizeRequestProps(
   return request.google;
 }
 
-function validateAndroidPurchaseBranchOptions(
-  request: unknown,
-  type: ProductQueryType,
-): void {
-  if (request == null || typeof request !== 'object') return;
-  const fields = request as Record<string, unknown>;
-  const subscriptionOnlyFields = [
-    'subscriptionOffers',
-    'subscriptionProductReplacementParams',
-    'purchaseToken',
-    'originalExternalTransactionId',
-  ];
-  if (
-    (type === 'in-app' &&
-      subscriptionOnlyFields.some((field) => fields[field] != null)) ||
-    (type === 'subs' && fields.offerToken != null)
-  ) {
-    throw createPurchaseError({
-      code: ErrorCode.DeveloperError,
-      message:
-        'Invalid request for Android. Purchase options must match the selected product type.',
-    });
-  }
-}
-
 /** Verify app acquisition; send Android integrity tokens to your backend. */
 export const verifyAppOwnership: QueryField<'verifyAppOwnership'> = async (
   options,
@@ -1015,14 +991,9 @@ const requestPurchaseFromStore: MutationField<'requestPurchase'> = async (
   }
 
   if (isAndroidStoreRuntime()) {
-    validateAndroidPurchaseBranchOptions(
-      (
-        request as
-          | RequestPurchasePropsByPlatforms
-          | RequestSubscriptionPropsByPlatforms
-      )?.google,
-      canonical,
-    );
+    if (request.google) {
+      assertAndroidOptionsMatchType(request.google, canonical);
+    }
     if (isInAppPurchase) {
       const normalizedRequest = normalizeRequestProps(
         request as RequestPurchasePropsByPlatforms,
@@ -1463,7 +1434,7 @@ export type {SdkPurchaseFlowOptions} from './utils/purchaseFlowBinding';
 
 const purchaseFlowSdk: PurchaseFlowSdk = {
   finishTransaction: (args) => finishTransaction(args),
-  // The active-only iOS list drops subscriptions in billing grace.
+  // The active-only iOS list leaves out consumables and expired subscriptions.
   getAvailablePurchases: () =>
     getAvailablePurchases({onlyIncludeActiveItemsIOS: false}),
   getPendingTransactionsIOS:

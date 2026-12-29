@@ -2692,13 +2692,20 @@ test("each component's declared licence matches what it publishes", async () => 
   };
 
   assert.equal(await declared("kmp"), "Apache-2.0");
-  for (const componentId of ["apple", "expo", "react-native", "conformance"]) {
+  for (const componentId of [
+    "apple",
+    "expo",
+    "crosstive",
+    "react-native",
+    "conformance",
+  ]) {
     assert.equal(await declared(componentId), "MIT", componentId);
   }
 
   // The npm components state it in their own manifest; keep the two in step.
   for (const [componentId, manifest] of [
     ["expo", "libraries/expo-iap/package.json"],
+    ["crosstive", "libraries/crosstive-iap/modules/iap/package.json"],
     ["react-native", "libraries/react-native-iap/package.json"],
     ["conformance", "packages/conformance/package.json"],
   ]) {
@@ -3361,7 +3368,7 @@ test("SDK resolver inventories retain legacy declarations and reject missing or 
 });
 
 test("RN, Expo and Flutter record OpenIAP as the Swift package they add", async () => {
-  for (const id of ["react-native", "expo", "flutter"]) {
+  for (const id of ["react-native", "expo", "crosstive", "flutter"]) {
     const native = COMPONENTS[id].source.sources.find(
       (entry) => entry.kind === "openiap-native",
     );
@@ -3374,6 +3381,29 @@ test("RN, Expo and Flutter record OpenIAP as the Swift package they add", async 
       id,
     );
   }
+});
+
+test("crosstive-iap records the host-provided Crosstive runtime and React Native", async () => {
+  const declared = COMPONENTS.crosstive.source.sources.filter(
+    (entry) => entry.kind === "declared",
+  );
+  const dependencies = (
+    await Promise.all(
+      declared.map((entry) => extractDirectDependencies(repoRoot, entry)),
+    )
+  ).flat();
+  assert.deepEqual(
+    dependencies.map(({ name, properties }) => [
+      name,
+      properties.some(
+        (property) => property.name === "openiap:dependency:host-provided",
+      ),
+    ]),
+    [
+      ["CrosstiveRuntime", true],
+      ["com.facebook.react:react-android", true],
+    ],
+  );
 });
 
 test("podspec inventories accept the openiap pod before spm_dependency and reject it after", async (t) => {

@@ -183,7 +183,7 @@ When in doubt, run the example in a real example app before publishing.
 
 iOS-suffixed APIs (`syncIOS`, `getReceiptDataIOS`, …) and Android-suffixed
 APIs (`acknowledgePurchaseAndroid`, …) are exposed via every framework
-wrapper (expo-iap, rn-iap, kmp-iap, flutter, godot-iap). The TS / Dart /
+wrapper (expo-iap, rn-iap, crosstive-iap, kmp-iap, flutter, godot-iap). The TS / Dart /
 KMP / GDScript example tabs MUST show how to call the function from each
 wrapper, with a `Platform.OS === 'ios'` (or `Platform.isIOS` / etc.)
 guard so readers don't accidentally call iOS-only methods on Android.
@@ -343,6 +343,7 @@ bun run lint
 # 2. Cross-library typecheck for SDKs you touched
 cd libraries/expo-iap && bun run lint:tsc
 cd libraries/react-native-iap && yarn typecheck
+cd libraries/crosstive-iap && bun run typecheck
 cd libraries/flutter_inapp_purchase && dart analyze lib
 cd packages/apple && swift build
 cd packages/google && ./gradlew :openiap:compilePlayDebugKotlin

@@ -32,7 +32,7 @@ const PLATFORM_OPTIONS = [
   {
     value: "react-native",
     label: "React Native",
-    description: "React Native / Expo",
+    description: "React Native / Expo / Crosstive",
     icon: Smartphone,
   },
   {

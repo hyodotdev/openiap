@@ -11,7 +11,7 @@
     "tvos:prebuild": "EXPO_TV=1 npx expo prebuild --platform ios --clean",
     "build:vega:release": "node scripts/build-vega-example.mjs Release",
     "build:vega:debug": "node scripts/build-vega-example.mjs Debug",
-    "run:vega:firetv": "node scripts/run-vega-firetv.mjs",
+    "run:vega:firetv": "node ../../../scripts/run-vega-firetv.mjs . expoiapvegaexample dev.hyo.openiap.expo.example",
     "test:vega-config": "node --test scripts/vega-build-config.test.mjs",
     "eas:preview:android": "eas build --profile preview --platform android --local",
     "test": "jest",

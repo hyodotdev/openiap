@@ -49,6 +49,7 @@ const releaseWorkflows = {
   apple: { filename: "release-apple.yml", guardedJobs: 1 },
   openiap: { filename: "release-openiap.yml", guardedJobs: 1 },
   expo: { filename: "release-expo.yml", guardedJobs: 2 },
+  crosstive: { filename: "release-crosstive.yml", guardedJobs: 2 },
   flutter: { filename: "release-flutter.yml", guardedJobs: 2 },
   godot: { filename: "release-godot.yml", guardedJobs: 2 },
   google: { filename: "release-google.yml", guardedJobs: 1 },
@@ -62,6 +63,7 @@ const releaseWorkflows = {
 
 const frameworkCiWorkflows = [
   "ci-expo-iap.yml",
+  "ci-crosstive-iap.yml",
   "ci-flutter-inapp-purchase.yml",
   "ci-godot-iap.yml",
   "ci-kmp-iap.yml",
@@ -250,6 +252,7 @@ test("release version commits use package@version subjects", () => {
     ["release-google.yml", "openiap-google@$VERSION"],
     ["release-react-native.yml", "react-native-iap@${NEW_VERSION}"],
     ["release-expo.yml", "expo-iap@${NEW_VERSION}"],
+    ["release-crosstive.yml", "crosstive-iap@${NEW_VERSION}"],
     ["release-flutter.yml", "flutter_inapp_purchase@${NEW_VERSION}"],
     ["release-godot.yml", "godot-iap@$VERSION"],
     ["release-kmp.yml", "kmp-iap@$VERSION"],
@@ -634,6 +637,7 @@ test("finds prerelease metadata before production docs deploy", () => {
 test("tag-ref publishers authorize main for both release channels", () => {
   for (const filename of [
     "release-expo.yml",
+    "release-crosstive.yml",
     "release-react-native.yml",
     "release-openiap.yml",
     "publish-flutter.yml",
@@ -691,6 +695,7 @@ test("existing release tags must match metadata, origin, and release-branch ance
       '{"name":"@hyodotdev/openiap-commerce-protocol","version":"3.1.0"}',
     ],
     ["expo", "expo-iap-3.1.0", '{"version":"3.1.0"}'],
+    ["crosstive", "crosstive-iap-3.1.0", '{"version":"3.1.0"}'],
     ["react-native", "react-native-iap-3.1.0", '{"version":"3.1.0"}'],
     ["flutter", "flutter-iap-3.1.0", "version: 3.1.0\n"],
     ["godot", "godot-iap-3.1.0", 'version="3.1.0"\n'],
@@ -938,6 +943,7 @@ test("framework release workflows refuse stale dispatch heads", () => {
     ["release-apple.yml", "apple"],
     ["release-google.yml", "google"],
     ["release-expo.yml", "expo"],
+    ["release-crosstive.yml", "crosstive"],
     ["release-react-native.yml", "react-native"],
     ["release-flutter.yml", "flutter"],
   ]) {
@@ -978,6 +984,7 @@ test("framework release workflows refuse stale dispatch heads", () => {
       "if: steps.version.outputs.skip_version_commit == 'true' && steps.check_tag.outputs.exists == 'true'",
     ],
     ["release-expo.yml", "if: ${{ inputs.version == 'current' }}"],
+    ["release-crosstive.yml", "if: ${{ inputs.version == 'current' }}"],
     ["release-react-native.yml", "if: ${{ inputs.version == 'current' }}"],
     ["release-flutter.yml", "if: ${{ inputs.version == 'current' }}"],
   ]) {
@@ -1063,6 +1070,7 @@ test("framework release workflows refuse stale dispatch heads", () => {
 
   for (const filename of [
     "release-expo.yml",
+    "release-crosstive.yml",
     "release-flutter.yml",
     "release-godot.yml",
     "release-kmp.yml",
@@ -1083,6 +1091,7 @@ test("framework release workflows refuse stale dispatch heads", () => {
     if (
       [
         "release-expo.yml",
+        "release-crosstive.yml",
         "release-flutter.yml",
         "release-react-native.yml",
       ].includes(filename)
@@ -1126,6 +1135,7 @@ test("framework release workflows refuse stale dispatch heads", () => {
 
   for (const [filename, registryStep] of [
     ["release-expo.yml", "- name: Check if npm package already published"],
+    ["release-crosstive.yml", "- name: Check if npm package already published"],
     [
       "release-react-native.yml",
       "- name: Check if npm package already published",
@@ -1148,7 +1158,13 @@ test("framework release workflows refuse stale dispatch heads", () => {
       `${filename} must verify its registry before creating a missing tag`,
     );
     assert.doesNotMatch(workflow, /gitHead 2>\/dev\/null \|\| true/);
-    if (["release-expo.yml", "release-react-native.yml"].includes(filename)) {
+    if (
+      [
+        "release-crosstive.yml",
+        "release-expo.yml",
+        "release-react-native.yml",
+      ].includes(filename)
+    ) {
       const recoveryPushIndex = workflow.indexOf(
         '"refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"',
       );
@@ -1194,14 +1210,14 @@ test("framework release workflows refuse stale dispatch heads", () => {
       );
       assert.match(
         workflow,
-        /gh workflow run release-(?:expo|react-native)\.yml --ref "\$TAG" \\\n\s+-f version=current \\\n\s+-f publish_only=true \\\n\s+-f source_run_id="\$GITHUB_RUN_ID" \\\n\s+-f source_run_attempt="\$GITHUB_RUN_ATTEMPT"/,
+        /gh workflow run release-(?:crosstive|expo|react-native)\.yml --ref "\$TAG" \\\n\s+-f version=current \\\n\s+-f publish_only=true \\\n\s+-f source_run_id="\$GITHUB_RUN_ID" \\\n\s+-f source_run_attempt="\$GITHUB_RUN_ATTEMPT"/,
       );
       assert.match(workflow, /if: \$\{\{ inputs\.publish_only \}\}/);
       assert.match(workflow, /actions: read/);
       assert.match(workflow, /fetch-depth: 0/);
       assert.match(
         workflow,
-        /EXPECTED_REF="refs\/tags\/(?:expo|react-native)-iap-\$VERSION"/,
+        /EXPECTED_REF="refs\/tags\/(?:crosstive|expo|react-native)-iap-\$VERSION"/,
       );
       assert.match(
         workflow,
@@ -2322,6 +2338,7 @@ test("npm trusted publishers use a supported Node runtime", () => {
   for (const filename of [
     "release-openiap.yml",
     "release-expo.yml",
+    "release-crosstive.yml",
     "release-react-native.yml",
   ]) {
     const workflow = readWorkflow(filename);
@@ -2346,6 +2363,7 @@ test("release pushes expose credentials only in their owning step", () => {
     "release-apple.yml",
     "release-openiap.yml",
     "release-expo.yml",
+    "release-crosstive.yml",
     "release-flutter.yml",
     "release-godot.yml",
     "release-google.yml",
@@ -2472,6 +2490,7 @@ test("library releases wait for the natives of the tree they publish", () => {
   for (const [library, natives] of [
     ["react-native", "google apple-swiftpm"],
     ["expo", "google apple-swiftpm"],
+    ["crosstive", "google apple-swiftpm"],
     ["flutter", "google apple-swiftpm"],
     ["godot", "google"],
     ["kmp", "google"],
@@ -2742,6 +2761,12 @@ test("the client protocol's purchase-flow helper and its mirrors need a release 
     ["expo", "libraries/expo-iap/src/purchase-flow.ts"],
     ["expo", "libraries/expo-iap/src/purchase-flow-core.ts"],
     ["expo", "libraries/expo-iap/src/purchase-flow-confirmers.ts"],
+    [
+      "crosstive",
+      "libraries/crosstive-iap/modules/iap/lib/purchase-flow-core.ts",
+    ],
+    ["crosstive", "libraries/crosstive-iap/modules/iap/android/IapModule.kt"],
+    ["crosstive", "libraries/crosstive-iap/modules/iap/ios/IapModule.swift"],
   ];
   for (const [packageId, file] of published) {
     assert.equal(shipsIn(packageId, file), true, file);

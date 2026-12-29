@@ -337,12 +337,15 @@ enum ExpoIapHelper {
 
         let owner = ObjectIdentifier(module)
         guard promotedProductSubs[owner] == nil else { return }
-        promotedProductSubs[owner] = OpenIapModule.shared.promotedProductListenerIOS { [weak module] _ in
+        promotedProductSubs[owner] = OpenIapModule.shared.promotedProductListenerIOS { [weak module] sku in
             Task { @MainActor in
                 do {
+                    // The tap's own id: getPromotedProductIOS returns only the newest tap.
                     // A Product needs StoreKit's price and type, so a failed load sends nothing.
-                    guard let product = try await OpenIapModule.shared.getPromotedProductIOS() else { return }
-                    let payload = sanitizeDictionary(OpenIapSerialization.encode(product))
+                    let request = ProductRequest(skus: [sku], type: .all)
+                    let result = try await OpenIapModule.shared.fetchProducts(request)
+                    guard let product = OpenIapSerialization.products(result).first else { return }
+                    let payload = sanitizeDictionary(product)
                     module?.sendEvent(IapEvent.promotedProductIos.rawValue, payload)
                 } catch {
                     ExpoIapLog.failure("promotedProductListenerIOS", error: error)

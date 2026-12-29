@@ -1,0 +1,3 @@
+[install]
+# React Native tools look for each package directly in node_modules.
+linker = "hoisted"

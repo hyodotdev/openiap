@@ -222,6 +222,10 @@ test("version sync preserves the npm versions that are independent", (t) => {
     "packages/google/package.json",
     "packages/google/openiap/build.gradle.kts",
     "libraries/expo-iap/package.json",
+    "libraries/crosstive-iap/modules/iap/package.json",
+    "libraries/crosstive-iap/modules/iap/crosstive-module.json",
+    "libraries/crosstive-iap/modules/iap/Package.swift",
+    "libraries/crosstive-iap/modules/iap/CrosstiveIap.podspec",
     "libraries/react-native-iap/package.json",
     "libraries/flutter_inapp_purchase/pubspec.yaml",
     "libraries/flutter_inapp_purchase/ios/flutter_inapp_purchase/Package.swift",
@@ -426,6 +430,7 @@ test("npm workflows start RCs at one and preserve promotion and retry versions",
   for (const file of [
     "release-react-native.yml",
     "release-expo.yml",
+    "release-crosstive.yml",
     "release-openiap.yml",
   ]) {
     const workflow = parse(
@@ -473,6 +478,7 @@ test("metadata audit accepts RC and stable docs while rejecting drift", (t) => {
   for (const path of [
     "packages/conformance/package.json",
     "libraries/expo-iap/package.json",
+    "libraries/crosstive-iap/modules/iap/package.json",
     "libraries/react-native-iap/package.json",
   ])
     write(path, { version: "4.0.0" });
@@ -618,6 +624,11 @@ test("documented npm RC promotion retains the stable base version", (t) => {
   const { directory, write } = fixture(t);
   for (const [filename, path, job] of [
     ["release-expo.yml", "libraries/expo-iap", "release-npm"],
+    [
+      "release-crosstive.yml",
+      "libraries/crosstive-iap/modules/iap",
+      "release-npm",
+    ],
     ["release-react-native.yml", "libraries/react-native-iap", "release-npm"],
     ["release-openiap.yml", "packages/cli", "deploy"],
   ]) {

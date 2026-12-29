@@ -244,7 +244,7 @@ function SecurityOverview() {
           How dependencies are monitored
         </AnchorLink>
         <p>
-          OpenIAP submits all six Bun lock graphs as exact dependency snapshots
+          OpenIAP submits all nine Bun lock graphs as exact dependency snapshots
           for repository vulnerability monitoring — coverage motivated by
           ecosystem-scale research showing a handful of unmaintained packages or
           compromised maintainer accounts can reach most of a dependency network

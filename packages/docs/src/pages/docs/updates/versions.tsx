@@ -64,7 +64,7 @@ function Versions() {
           SDK exposes is generated from it.
         </p>
         <p>
-          <code>openiap-apple</code>, <code>openiap-google</code>, and the six
+          <code>openiap-apple</code>, <code>openiap-google</code>, and the seven
           framework libraries <strong>implement</strong> this protocol. None of
           them defines it, and none may extend the contract locally &mdash; a
           new API starts as a schema change in the protocol.

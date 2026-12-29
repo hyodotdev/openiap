@@ -1422,7 +1422,7 @@ function parseDocPage(filePath: string) {
 }
 
 const PACKAGE_RELEASE_ITEM_RE =
-  /\b(?:openiap-(?:gql|apple|google)|react-native-iap|expo-iap|flutter_inapp_purchase|godot-iap|kmp-iap|maui-iap)\s+v?\d+\.\d+\.\d+(?:[-\w.]+)?\b/;
+  /\b(?:openiap-(?:gql|apple|google)|react-native-iap|expo-iap|crosstive-iap|flutter_inapp_purchase|godot-iap|kmp-iap|maui-iap)\s+v?\d+\.\d+\.\d+(?:[-\w.]+)?\b/;
 const GITHUB_RELEASE_LINK_RE =
   /href=["']https:\/\/github\.com\/hyodotdev\/openiap\/releases\/tag\/[^"']+["']/;
 

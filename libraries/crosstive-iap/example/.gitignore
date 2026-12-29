@@ -1,0 +1,11 @@
+node_modules/
+.env
+
+# `crosstive build` and `crosstive run` write these from crosstive.json.
+ios/
+android/
+web/
+
+# Metro
+.metro-health-check*
+*.jsbundle

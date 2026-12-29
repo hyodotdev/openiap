@@ -27,6 +27,9 @@ for directory in \
   libraries/expo-iap \
   libraries/expo-iap/example \
   libraries/expo-iap/example/vega \
+  libraries/crosstive-iap \
+  libraries/crosstive-iap/example \
+  libraries/crosstive-iap/example/vega \
   libraries/react-native-iap/example/vega \
   scripts/agent; do
   (cd "$directory" && bun install --frozen-lockfile --ignore-scripts)
@@ -41,6 +44,9 @@ osv-scanner scan source \
   --lockfile=libraries/expo-iap/bun.lock \
   --lockfile=libraries/expo-iap/example/bun.lock \
   --lockfile=libraries/expo-iap/example/vega/bun.lock \
+  --lockfile=libraries/crosstive-iap/bun.lock \
+  --lockfile=libraries/crosstive-iap/example/bun.lock \
+  --lockfile=libraries/crosstive-iap/example/vega/bun.lock \
   --lockfile=libraries/react-native-iap/example/vega/bun.lock \
   --lockfile=libraries/react-native-iap/example/Gemfile.lock \
   --lockfile=libraries/react-native-iap/yarn.lock \

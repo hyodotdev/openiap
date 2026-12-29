@@ -1,5 +1,5 @@
 // The purchase flow bound to one SDK entry point's store functions. Synced to
-// expo-iap; each entry point (index, index.kepler) passes its own functions.
+// the other React Native packages; each entry point passes its own functions.
 import {
   createPurchaseFlow,
   PURCHASE_REQUEST_CLOCK_SKEW_MS,

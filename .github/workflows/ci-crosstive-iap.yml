@@ -1,0 +1,262 @@
+name: CI - crosstive-iap
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "libraries/crosstive-iap/**"
+      - "openiap-versions.json"
+      - "packages/google/gradle/openiap-store.gradle"
+      - "codecov.yml"
+      - "scripts/install-security-tool.sh"
+      - "scripts/assert-lcov-coverage.mjs"
+      - ".github/actions/coverage-report/**"
+      - "scripts/ci/retry-gradle.sh"
+      - "scripts/ci/wait-for-openiap-natives.mjs"
+      - ".github/actions/setup-gradle/**"
+      - ".github/workflows/ci-crosstive-iap.yml"
+      - ".java-version"
+      - "package.json"
+      - "!**/*.md"
+  push:
+    branches: [main]
+    paths:
+      - "libraries/crosstive-iap/**"
+      - "openiap-versions.json"
+      - "packages/google/gradle/openiap-store.gradle"
+      - "codecov.yml"
+      - "scripts/install-security-tool.sh"
+      - "scripts/assert-lcov-coverage.mjs"
+      - ".github/actions/coverage-report/**"
+      - "scripts/ci/retry-gradle.sh"
+      - "scripts/ci/wait-for-openiap-natives.mjs"
+      - ".github/actions/setup-gradle/**"
+      - ".github/workflows/ci-crosstive-iap.yml"
+      - ".java-version"
+      - "package.json"
+      - "!**/*.md"
+
+permissions:
+  contents: read
+
+# A PR push cancels its superseded run; a started main run always finishes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    working-directory: libraries/crosstive-iap
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('libraries/crosstive-iap/bun.lock', 'libraries/crosstive-iap/example/bun.lock') }}
+          restore-keys: ${{ runner.os }}-bun-
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install example dependencies
+        working-directory: libraries/crosstive-iap/example
+        run: bun install --frozen-lockfile
+
+      # Reads the Rust spec, so it needs the runner's Rust toolchain.
+      - name: Check the generated bindings
+        run: bun run generate:check
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Check formatting
+        run: bun run format:check
+
+      - name: Type check
+        run: bun run typecheck
+
+      - name: Type check the example
+        working-directory: libraries/crosstive-iap/example
+        run: bun run typecheck
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('libraries/crosstive-iap/bun.lock', 'libraries/crosstive-iap/example/bun.lock') }}
+          restore-keys: ${{ runner.os }}-bun-
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Test
+        run: bun run test:coverage
+
+      - name: Enforce project and patch coverage
+        env:
+          COVERAGE_BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD^' }}
+        run: node ../../scripts/assert-lcov-coverage.mjs coverage/lcov.info --component crosstive-iap
+
+      - name: Consumer install smoke test
+        run: bun run verify:consumer-install
+
+      - name: Preserve and report coverage
+        uses: ./.github/actions/coverage-report
+        with:
+          package-path: libraries/crosstive-iap
+          flag: crosstive-iap
+          use-oidc: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+
+  # The examples resolve the published natives, and a native release pushes its
+  # version before its registry serves it.
+  natives-published:
+    name: OpenIAP natives are published
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+
+      - name: Wait for the pinned natives
+        working-directory: .
+        run: node scripts/ci/wait-for-openiap-natives.mjs google apple-swiftpm
+
+  android:
+    name: Android example (${{ matrix.store }})
+    needs: natives-published
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        store: [play, horizon, amazon]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('libraries/crosstive-iap/bun.lock', 'libraries/crosstive-iap/example/bun.lock') }}
+          restore-keys: ${{ runner.os }}-bun-
+
+      - name: Install example dependencies
+        working-directory: libraries/crosstive-iap/example
+        run: bun install --frozen-lockfile
+
+      - name: Install JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: "temurin"
+          java-version-file: .java-version
+
+      - uses: ./.github/actions/setup-gradle
+
+      - name: Generate the Android project
+        working-directory: libraries/crosstive-iap/example
+        run: bunx crosstive build android --no-compile
+
+      - name: Build the Android example
+        working-directory: libraries/crosstive-iap/example/android
+        env:
+          STORE: ${{ matrix.store }}
+        run: |
+          "$GITHUB_WORKSPACE/scripts/ci/retry-gradle.sh" ./gradlew assembleDebug \
+            -PopeniapStore="$STORE" -PreactNativeArchitectures=arm64-v8a --stacktrace
+
+  ios-xcode-27:
+    name: iOS example (Xcode 27)
+    needs: natives-published
+    # A version commit builds the same source as the commit before it.
+    if: >-
+      github.actor != 'openiap-release-ci[bot]' &&
+      (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install example dependencies
+        working-directory: libraries/crosstive-iap/example
+        run: bun install --frozen-lockfile
+
+      - name: Generate the iOS project
+        working-directory: libraries/crosstive-iap/example
+        run: bunx crosstive build ios --no-compile
+
+      - name: Build the iOS example
+        working-directory: libraries/crosstive-iap/example/ios
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project CrosstiveIapExample.xcodeproj \
+            -scheme CrosstiveIapExample \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO

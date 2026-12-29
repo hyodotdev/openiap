@@ -202,6 +202,17 @@ const REACT_NATIVE_NITRO_CAUSE_RELEASES: readonly ReleaseMetadata[] = [
   },
 ];
 
+const CROSSTIVE_RELEASES: readonly ReleaseMetadata[] = [
+  { name: 'crosstive-iap', version: '0.1.0', tag: 'crosstive-iap-0.1.0' },
+  {
+    name: 'react-native-iap',
+    version: '17.7.5',
+    tag: 'react-native-iap-17.7.5',
+  },
+  { name: 'expo-iap', version: '6.8.5', tag: 'expo-iap-6.8.5' },
+  { name: '@hyodotdev/openiap', version: '0.6.2', tag: 'openiap-0.6.2' },
+];
+
 const ANDROID_ALL_PRODUCTS_RELEASES: readonly ReleaseMetadata[] = [
   { name: 'openiap-google', version: '4.5.3', tag: 'google-4.5.3' },
   {
@@ -1144,6 +1155,67 @@ function Releases() {
   }
 
   const allNotes: Note[] = [
+    {
+      id: 'crosstive-iap-2026-12-29',
+      date: new Date('2026-12-29'),
+      element: (
+        <div key="crosstive-iap-2026-12-29" style={noteCardStyle}>
+          {CROSSTIVE_RELEASES.map((release) => (
+            <span key={release.tag} id={release.tag} aria-hidden="true" />
+          ))}
+          <AnchorLink id="crosstive-iap-2026-12-29" level="h4">
+            December 29, 2026 - In-app purchases for Crosstive apps
+          </AnchorLink>
+          <p>
+            Apps built with Crosstive can now use OpenIAP through{' '}
+            <code>crosstive-iap</code>. It has the types, error codes,{' '}
+            <code>useIAP</code> hook and functions of react-native-iap and
+            expo-iap, for the App Store, Google Play, Meta Horizon, and Amazon
+            Appstore on Fire OS and Vega OS.{' '}
+            <Link to="/docs/setup/crosstive">Crosstive Setup</Link> shows how to
+            start and lists the differences.
+          </p>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Other packages</h5>
+          <ul>
+            <li>
+              <strong>react-native-iap 17.7.5 and expo-iap 6.8.5</strong>: a
+              consumable you finished in <code>onPurchaseSuccess</code> no
+              longer stays in <code>availablePurchases</code>. Return the
+              promise of your work from the callback, and <code>useIAP</code>{' '}
+              refreshes owned purchases again once it is done, except a list the
+              callback read itself. On Vega OS, IAPKit verification now rejects
+              a request with both an <code>amazon</code> and a{' '}
+              <code>horizon</code> payload.
+            </li>
+            <li>
+              <strong>expo-iap 6.8.5</strong>:{' '}
+              <Link to="/docs/events/ios/promoted-product-listener-ios">
+                <code>promotedProductListenerIOS</code>
+              </Link>{' '}
+              reports the product of each tap. Two quick taps could report the
+              newer product twice.
+            </li>
+            <li>
+              <strong>@hyodotdev/openiap 0.6.2</strong>:{' '}
+              <code>openiap doctor</code> and <code>openiap kit setup</code>{' '}
+              recognize Crosstive apps.
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
+          <ul>
+            {CROSSTIVE_RELEASES.map((release) => (
+              <li key={release.tag}>
+                <a
+                  href={`https://github.com/hyodotdev/openiap/releases/tag/${release.tag}`}
+                >
+                  {getReleaseLabel(release)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ),
+    },
     {
       id: 'android-all-products-2026-12-28',
       date: new Date('2026-12-28'),

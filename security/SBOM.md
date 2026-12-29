@@ -39,6 +39,7 @@ The distribution and release-tag columns are prose and are not machine-checked:
 | `google`            | `openiap-google`            | Maven Central                                | `google-<version>`                              |
 | `react-native`      | `react-native-iap`          | npm                                          | `react-native-iap-<version>`                    |
 | `expo`              | `expo-iap`                  | npm                                          | `expo-iap-<version>`                            |
+| `crosstive`         | `crosstive-iap`             | npm                                          | `crosstive-iap-<version>`                       |
 | `conformance`       | `openiap-conformance`       | npm (retired)                                | `openiap-conformance-<version>`                 |
 | `flutter`           | `flutter_inapp_purchase`    | pub.dev                                      | `flutter-iap-<version>`                         |
 | `kmp`               | `kmp-iap`                   | Maven Central                                | `kmp-iap-<version>`                             |
@@ -95,8 +96,10 @@ published releases rather than chosen:
 | `conformance`       | `openiap-conformance-1.0.0`             |
 | `commerce-protocol` | `openiap-commerce-protocol-0.1.0`       |
 
-The CLI has only a metadata bootstrap package so far, so it stays in
-`UNRELEASED_COMPONENTS` until its first functional release.
+The CLI has only a metadata bootstrap package so far, and `crosstive-iap` has
+no release yet, so both stay in `UNRELEASED_COMPONENTS` until their first
+functional release. Right after that release, remove the component from
+`UNRELEASED_COMPONENTS` and add its tag to `SBOM_COVERAGE_FLOOR` and this table.
 
 Every released component is anchored here. "Covered from its first release"
 cannot be proved from a release list that might be missing that release, so a

@@ -83,6 +83,16 @@ function subscriptionProductId(purchase: Purchase): string | undefined {
     : undefined;
 }
 
+// The plans a change asked for that Play has not applied; it reports them on the
+// current plan's purchase.
+function pendingProductIds(purchase: Purchase): string[] {
+  return (
+    ('pendingPurchaseUpdateAndroid' in purchase
+      ? purchase.pendingPurchaseUpdateAndroid?.products
+      : null) ?? []
+  );
+}
+
 // Without the current plan's token, Play sells a second subscription, so this
 // asks the store instead of trusting a list that may not have loaded. The
 // target itself is no replacement: Play reports it as already owned.
@@ -1483,8 +1493,9 @@ function SubscriptionFlowContainer() {
       if (!productId) return;
       observeOutcome(purchase, receiptOutcome(status));
       setLastPurchase(purchase);
+      const settled = [productId, ...pendingProductIds(purchase)];
       setProcessingProductId((current) =>
-        current === productId ? null : current,
+        current && settled.includes(current) ? null : current,
       );
       setPurchaseResult(describePurchaseOutcome(status));
       alertPurchaseOutcome(status);
@@ -1497,13 +1508,10 @@ function SubscriptionFlowContainer() {
   // note stays until the store applies it.
   const pendingPlanChange = useMemo(() => {
     for (const purchase of availablePurchases) {
-      const change =
-        'pendingPurchaseUpdateAndroid' in purchase
-          ? purchase.pendingPurchaseUpdateAndroid
-          : null;
-      if (change && subscriptionProductId(purchase)) {
+      const pending = pendingProductIds(purchase);
+      if (pending.length > 0 && subscriptionProductId(purchase)) {
         return (
-          `Plan change to ${change.products.join(', ')} is pending. ` +
+          `Plan change to ${pending.join(', ')} is pending. ` +
           `${purchase.productId} stays active until it applies.`
         );
       }
@@ -1545,20 +1553,15 @@ function SubscriptionFlowContainer() {
     isCheckingStatusRef.current = true;
     setIsCheckingStatus(true);
     try {
-      await getActiveSubscriptions();
+      // The purchases show a plan change that is still pending.
+      await Promise.all([getActiveSubscriptions(), getAvailablePurchases()]);
     } catch (error) {
-      console.log(
-        'Error checking subscription status:',
-        extractErrorMessage(error),
-      );
-      console.log(
-        'Subscription status check failed, but existing state preserved',
-      );
+      Alert.alert('Status Check Failed', extractErrorMessage(error));
     } finally {
       isCheckingStatusRef.current = false;
       setIsCheckingStatus(false);
     }
-  }, [connected, getActiveSubscriptions]);
+  }, [connected, getActiveSubscriptions, getAvailablePurchases]);
 
   useEffect(() => {
     if (!connected) return;
@@ -1568,11 +1571,7 @@ function SubscriptionFlowContainer() {
         setPurchaseResult(`Subscription loading failed: ${message}`);
       },
     );
-    // Shows a plan change still pending from an earlier session.
-    getAvailablePurchases().catch((error) => {
-      console.log('[SubscriptionFlow] getAvailablePurchases error:', error);
-    });
-  }, [connected, fetchProducts, getAvailablePurchases]);
+  }, [connected, fetchProducts]);
 
   // ============================================================
   // On App Launch - Check Existing Subscriptions

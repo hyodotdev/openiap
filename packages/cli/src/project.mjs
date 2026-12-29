@@ -306,6 +306,7 @@ export function manifestIsMalformed(root) {
 export function detectFramework(root) {
   const deps = dependencies(root);
   if (deps.expo || deps["expo-iap"]) return "expo";
+  if (deps.crosstive || deps["crosstive-iap"]) return "crosstive";
   if (deps["react-native"] || deps["react-native-iap"]) return "react-native";
   const pubspec = read(root, "pubspec.yaml");
   if (pubspec && /^\s*(flutter_inapp_purchase|flutter)\s*:/m.test(pubspec)) {
@@ -313,6 +314,11 @@ export function detectFramework(root) {
   }
   if (declaresKmpIap(root)) return "kmp";
   return "unknown";
+}
+
+/** The frameworks whose app is a React Native `ios/` project. */
+export function runsReactNative(framework) {
+  return ["expo", "crosstive", "react-native"].includes(framework);
 }
 
 /**

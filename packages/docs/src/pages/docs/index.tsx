@@ -108,6 +108,7 @@ import AmazonStoreSetup from './setup/store/amazon';
 import OnsideStoreSetup from './setup/store/onside';
 import ReactNativeSetup from './setup/react-native';
 import ExpoSetup from './setup/expo';
+import CrosstiveSetup from './setup/crosstive';
 import FlutterSetup from './setup/flutter';
 import GodotSetup from './setup/godot';
 import KmpSetup from './setup/kmp';
@@ -1145,6 +1146,7 @@ function Docs() {
         <Route path="setup/store/onside" element={<OnsideStoreSetup />} />
         <Route path="setup/react-native" element={<ReactNativeSetup />} />
         <Route path="setup/expo" element={<ExpoSetup />} />
+        <Route path="setup/crosstive" element={<CrosstiveSetup />} />
         <Route path="setup/flutter" element={<FlutterSetup />} />
         <Route path="setup/godot" element={<GodotSetup />} />
         <Route path="setup/kmp" element={<KmpSetup />} />

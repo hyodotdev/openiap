@@ -1,6 +1,6 @@
 // Maven Central answers hosted runners with 429, so every repository that
-// points at it reads Google's mirror instead. Central itself is appended last,
-// for anything the mirror does not have yet.
+// points at it reads Google's mirror instead. Central itself is appended after
+// the others, for anything the mirror does not have yet.
 def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2/'
 def centralHosts = ['repo.maven.apache.org', 'repo1.maven.org']
 def fallbackName = 'MavenCentralFallback'
@@ -13,21 +13,23 @@ def useMirror = { repos ->
     }
   }
 }
-// The plugin portal forwards what it lacks to Maven Central, so it goes last.
-def portalLast = { repos ->
-  repos.findAll { it instanceof MavenArtifactRepository && it.url?.host == 'plugins.gradle.org' }.each {
+def moveLast = { repos, host ->
+  repos.findAll { it instanceof MavenArtifactRepository && it.url?.host == host }.each {
     repos.remove(it)
     repos.add(it)
   }
 }
-// Runs once a build's repositories are all declared, so Central stays last.
+// Runs once a build's repositories are all declared, so Central follows them.
 def addFallback = { repos ->
-  if (repos.any { it instanceof MavenArtifactRepository && it.url?.toString() == mirrorUrl }) {
+  if (!repos.findByName(fallbackName) &&
+      repos.any { it instanceof MavenArtifactRepository && it.url?.toString() == mirrorUrl }) {
     repos.maven {
       name = fallbackName
       url = 'https://repo.maven.apache.org/maven2/'
     }
   }
+  // JitPack can answer 401 for a package it lacks, which stops the search.
+  moveLast(repos, 'www.jitpack.io')
 }
 
 beforeSettings { settings ->
@@ -35,7 +37,8 @@ beforeSettings { settings ->
   useMirror(settings.dependencyResolutionManagement.repositories)
 }
 settingsEvaluated { settings ->
-  portalLast(settings.pluginManagement.repositories)
+  // The plugin portal forwards what it lacks to Maven Central, so it goes last.
+  moveLast(settings.pluginManagement.repositories, 'plugins.gradle.org')
   addFallback(settings.pluginManagement.repositories)
   addFallback(settings.dependencyResolutionManagement.repositories)
 }
@@ -43,4 +46,8 @@ allprojects { project ->
   useMirror(project.buildscript.repositories)
   useMirror(project.repositories)
   project.afterEvaluate { addFallback(project.repositories) }
+}
+// React Native adds the app's repositories after the hook above has run.
+gradle.projectsEvaluated {
+  gradle.rootProject.allprojects { project -> addFallback(project.repositories) }
 }

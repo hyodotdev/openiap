@@ -23,6 +23,7 @@ openiap/
 ├── libraries/         # Framework SDK implementations
 │   ├── react-native-iap/  # React Native (npm, Yarn 3, Nitro Modules)
 │   ├── expo-iap/          # Expo (npm, Bun, Expo Modules)
+│   ├── crosstive-iap/     # Crosstive (npm, Bun, Crosstive module)
 │   ├── flutter_inapp_purchase/  # Flutter (pub.dev, Dart)
 │   ├── godot-iap/         # Godot 4.x (GitHub Release, GDScript)
 │   ├── kmp-iap/           # Kotlin Multiplatform (Maven Central)
@@ -37,7 +38,7 @@ openiap/
 └── .github/workflows/ # CI/CD workflows
 ```
 
-Libraries reference local `packages/apple` and `packages/google` source directly (not published CocoaPods/Maven artifacts), enabling immediate development without waiting for native releases.
+Libraries reference local `packages/apple` and `packages/google` source directly (not published CocoaPods/Maven artifacts), enabling immediate development without waiting for native releases. `crosstive-iap` is the exception: it links the published packages.
 
 ## Ownership Model
 

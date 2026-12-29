@@ -13,6 +13,7 @@ import {
   parseProperties,
   read,
   readFirst,
+  runsReactNative,
   codeLines,
   isGeneratedDir,
   pubspecAssets,
@@ -684,7 +685,7 @@ const IOS_SOURCE = /\.(swift|m|mm|h)$/;
  * the app shows a black screen with no crash to explain it.
  */
 export function iosSceneChecks(root, framework) {
-  if (framework !== "expo" && framework !== "react-native") return [];
+  if (!runsReactNative(framework)) return [];
   const findings = [];
   // Sources live wherever the target groups them, so read the whole ios/ tree
   // rather than only the directory holding the plist.

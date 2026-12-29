@@ -23,6 +23,7 @@ export function docsVersionMetadata(root = repoRoot) {
     clientProtocolPackageVersion: version("client-protocol"),
     commerceProtocolPackageVersion: version("commerce-protocol"),
     expoPackageVersion: version("expo"),
+    crosstivePackageVersion: version("crosstive"),
     reactNativePackageVersion: version("react-native"),
     flutterPackageVersion: version("flutter"),
     godotPackageVersion: version("godot"),

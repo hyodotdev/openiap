@@ -166,6 +166,16 @@ function HorizonStoreSetup() {
               <td>The app writes Android manifest meta-data directly.</td>
             </tr>
             <tr>
+              <td>Crosstive</td>
+              <td>
+                Resolved at build time by the shared Gradle resolver;{' '}
+                <code>openiapStore=horizon</code> pins it.
+              </td>
+              <td>
+                <code>android.metaData</code> in <code>crosstive.json</code>.
+              </td>
+            </tr>
+            <tr>
               <td>Flutter</td>
               <td>
                 Resolved at build time by the shared Gradle resolver;{' '}
@@ -286,6 +296,23 @@ android {
         <CodeBlock language="xml">{`<meta-data
     android:name="com.meta.horizon.platform.HORIZON_APP_ID"
     android:value="\${HORIZON_APP_ID}" />`}</CodeBlock>
+      </section>
+
+      <section>
+        <AnchorLink id="crosstive" level="h2">
+          Crosstive
+        </AnchorLink>
+        <p>
+          Put the app id in <code>crosstive.json</code>, then build the app
+          again. Crosstive writes it to the Android manifest.
+        </p>
+        <CodeBlock language="json">{`{
+  "android": {
+    "metaData": {
+      "com.meta.horizon.platform.HORIZON_APP_ID": "YOUR_HORIZON_APP_ID"
+    }
+  }
+}`}</CodeBlock>
       </section>
 
       <section>

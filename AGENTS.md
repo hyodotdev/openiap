@@ -39,6 +39,7 @@ openiap/
 ├── libraries/         # Framework SDK implementations
 │   ├── react-native-iap/  # React Native (npm)
 │   ├── expo-iap/          # Expo (npm)
+│   ├── crosstive-iap/     # Crosstive (npm)
 │   ├── flutter_inapp_purchase/  # Flutter (pub.dev)
 │   ├── godot-iap/         # Godot 4.x (GitHub Release)
 │   ├── kmp-iap/           # Kotlin Multiplatform (Maven Central)
@@ -74,6 +75,7 @@ providers through the same public interface.
 3. **For framework libraries, read the library-specific AGENTS.md**:
    - [`libraries/react-native-iap/AGENTS.md`](libraries/react-native-iap/AGENTS.md) — Yarn 3, Nitro Modules, useIAP hook semantics, error handling
    - [`libraries/expo-iap/AGENTS.md`](libraries/expo-iap/AGENTS.md) — Bun, Expo Modules, podspec minimums and Expo autolinking
+   - [`libraries/crosstive-iap/AGENTS.md`](libraries/crosstive-iap/AGENTS.md) — Bun, Crosstive module generated from a Rust spec, package in `modules/iap`
    - [`libraries/flutter_inapp_purchase/AGENTS.md`](libraries/flutter_inapp_purchase/AGENTS.md) — Flutter/Dart, generated types.dart, fetchProducts generic API
    - [`libraries/godot-iap/AGENTS.md`](libraries/godot-iap/AGENTS.md) — GDScript conventions, GDExtension (iOS), AAR plugin (Android)
    - [`libraries/kmp-iap/AGENTS.md`](libraries/kmp-iap/AGENTS.md) — Kotlin Multiplatform, Flow-based API, SwiftPM iOS integration
@@ -105,6 +107,13 @@ providers through the same public interface.
   directory, per the
   [Directory Ownership Guardrail](knowledge/internal/02-architecture.md#directory-ownership-guardrail);
   run `bun run audit:layout` after moving directories.
+
+### React Native Packages Share Behavior
+
+`react-native-iap`, `expo-iap`, and `crosstive-iap` stay separate packages with
+one shared behavior: a rule goes in a mirrored TypeScript file,
+and the native bridge only converts.
+[Rule](knowledge/internal/04-platform-packages.md#react-native-packages).
 
 ### Docs Ship With The Change
 
@@ -195,6 +204,7 @@ them and syncs every target in `specs/client/generated-sync-manifest.mjs`:
 - `packages/google/openiap/src/main/java/dev/hyo/openiap/Types.kt`
 - `libraries/react-native-iap/src/types.ts`
 - `libraries/expo-iap/src/types.ts`
+- `libraries/crosstive-iap/modules/iap/lib/types.ts`
 - `libraries/flutter_inapp_purchase/lib/types.dart`
 - `libraries/godot-iap/addons/godot-iap/types.gd`
 - `libraries/kmp-iap/library/src/commonMain/kotlin/io/github/hyochan/kmpiap/openiap/Types.kt`
@@ -203,9 +213,15 @@ them and syncs every target in `specs/client/generated-sync-manifest.mjs`:
 - `libraries/react-native-iap/src/purchase-flow.ts` (Expo owns its compatibility facade independently)
 - `libraries/expo-iap/src/utils/errorMapping.ts` and its
   `__tests__/errorMapping.shared.test.ts`, and
-  `libraries/expo-iap/src/utils/purchaseFlowBinding.ts` (mirrored from
-  react-native-iap)
-- `libraries/expo-iap/src/__tests__/purchaseFlow.shared.test.ts` (mirrored from react-native-iap)
+  `libraries/expo-iap/src/utils/{purchaseDelivery,purchaseFlowBinding,purchaseRequest}.ts`
+  (mirrored from react-native-iap)
+- `libraries/expo-iap/src/__tests__/{kit-api,purchaseDelivery,purchaseFlow,purchaseRequest}.shared.test.ts` (mirrored from react-native-iap)
+- `libraries/crosstive-iap/modules/iap/lib/vega-adapter.ts` and its shared test
+  (mirrored from expo-iap)
+- `libraries/crosstive-iap/modules/iap/lib/{kit-api,purchase-flow-core,purchase-flow-confirmers}.ts`,
+  its `lib/utils/{errorMapping,purchaseDelivery,purchaseFlowBinding,purchaseRequest}.ts`, and its
+  `*.shared.test.ts` files (mirrored); `src/`, `types/`, and `generated/` there
+  come from `crosstive generate`
 - each library's `purchase-flow.vectors.json` test fixture (copied from
   `specs/client/vectors/purchase-flow.vectors.json`)
 

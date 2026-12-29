@@ -9,6 +9,7 @@ import {
   listDir,
   manifestIsMalformed,
   read,
+  runsReactNative,
   unreadable,
 } from "./project.mjs";
 export { FINDING_IDS } from "./findings.mjs";
@@ -59,7 +60,7 @@ function skippedChecks(root, framework) {
     ...iosDirs.map((one) => `ios/${one}/Info.plist`),
   ];
   const iosPlist = iosPlists.some((file) => read(root, file) !== null);
-  if (framework !== "expo" && framework !== "react-native") {
+  if (!runsReactNative(framework)) {
     skipped.push(`iOS scene delegate: not checked for ${framework} projects.`);
   } else if (!iosPlist && !hasUnreadablePath("ios")) {
     skipped.push("iOS scene delegate: no ios/ Info.plist was found here.");

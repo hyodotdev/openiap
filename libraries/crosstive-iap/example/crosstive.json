@@ -1,0 +1,29 @@
+{
+  "name": "CrosstiveIapExample",
+  "displayName": "crosstive-iap",
+  "icon": "assets/icon.png",
+  "splash": {
+    "backgroundColor": "#FFFFFF",
+    "image": "assets/splash-icon.png",
+    "imageWidth": 200
+  },
+  "ios": {
+    "bundleIdentifier": "dev.hyo.martie",
+    "teamId": "PRDQGB267K",
+    "infoPlist": {
+      "NSAppTransportSecurity": {
+        "NSAllowsLocalNetworking": true
+      }
+    }
+  },
+  "android": {
+    "package": "dev.hyo.martie",
+    "adaptiveIcon": {
+      "foregroundImage": "assets/adaptive-icon.png",
+      "backgroundColor": "#000000"
+    },
+    "metaData": {
+      "com.meta.horizon.platform.HORIZON_APP_ID": "31705015229097839"
+    }
+  }
+}

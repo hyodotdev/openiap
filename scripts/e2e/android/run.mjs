@@ -8,7 +8,7 @@
 // purchase verified. At the end it puts the device and test account back.
 //
 //   node scripts/e2e/android/run.mjs [--store play|amazon|horizon]
-//     [--cells google,rn,expo,flutter,kmp,maui,godot]
+//     [--cells google,rn,expo,crosstive,flutter,kmp,maui,godot]
 //     [--scenarios consumable,non-consumable,subscription,upgrade,restore,api-check,cancel-subscription]
 //     [--serial SERIAL] [--out DIR] [--skip-build (reinstall the last build)]
 //     [--max-expiry-wait MINUTES] [--host-port 3101]
@@ -120,7 +120,8 @@ const verifyStore = store === "amazon" ? "amazon" : "google";
 
 const out = createRunDir(`openiap-e2e-android-${store}`, values.out);
 const maestroPath = `${path.join(os.homedir(), ".maestro-runner/bin")}:${process.env.PATH}`;
-const flowFile = (cell, flow) => path.join(here, "flows", cell, `${flow}.yaml`);
+const flowFile = (cell, flow) =>
+  path.join(here, "flows", CELLS[cell].flows ?? cell, `${flow}.yaml`);
 const gitStatus = () =>
   execFileSync("git", ["status", "--short"], {
     cwd: repoRoot,

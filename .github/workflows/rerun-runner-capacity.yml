@@ -8,6 +8,7 @@ on:
   workflow_run:
     workflows:
       - CI
+      - CI - crosstive-iap
       - CI - expo-iap
       - CI - flutter_inapp_purchase
       - CI - godot-iap

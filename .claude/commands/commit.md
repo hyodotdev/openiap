@@ -120,6 +120,7 @@ change is committed on `main` directly, with no branch and no PR
 
 - `rn` or `react-native` → react-native-iap
 - `expo` → expo-iap
+- `crosstive` → crosstive-iap
 - `flutter` → flutter_inapp_purchase
 - `godot` → godot-iap
 - `kmp` → kmp-iap

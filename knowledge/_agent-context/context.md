@@ -1,7 +1,7 @@
 # OpenIAP Project Context
 
 > **Auto-generated shared context for AI assistants**
-> Last updated: 2026-12-29T02:01:25.415Z
+> Last updated: 2026-12-29T07:05:12.500Z
 >
 > Canonical file: `knowledge/_agent-context/context.md`
 
@@ -302,6 +302,7 @@ openiap/
 ├── libraries/         # Framework SDK implementations
 │   ├── react-native-iap/  # React Native (npm, Yarn 3, Nitro Modules)
 │   ├── expo-iap/          # Expo (npm, Bun, Expo Modules)
+│   ├── crosstive-iap/     # Crosstive (npm, Bun, Crosstive module)
 │   ├── flutter_inapp_purchase/  # Flutter (pub.dev, Dart)
 │   ├── godot-iap/         # Godot 4.x (GitHub Release, GDScript)
 │   ├── kmp-iap/           # Kotlin Multiplatform (Maven Central)
@@ -316,7 +317,7 @@ openiap/
 └── .github/workflows/ # CI/CD workflows
 ```
 
-Libraries reference local `packages/apple` and `packages/google` source directly (not published CocoaPods/Maven artifacts), enabling immediate development without waiting for native releases.
+Libraries reference local `packages/apple` and `packages/google` source directly (not published CocoaPods/Maven artifacts), enabling immediate development without waiting for native releases. `crosstive-iap` is the exception: it links the published packages.
 
 ## Ownership Model
 
@@ -1397,6 +1398,7 @@ For every new/changed handler in the generated types, verify **all five** of the
 | -------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **react-native-iap**       | `src/types.ts` (generated)                                          | `src/index.ts` export (Nitro or composed TS)                                                                                                                                                                                                       | `ios/HybridRnIap.swift` (iOS), `android/.../HybridRnIap.kt` (Android)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Not required (flat exports)                                                                                            | Mock stub in every `mockIap` object under `src/__tests__/` (`grep -rl mockIap src/__tests__`)                                                                                                                                                                                                                                                                                                      |
 | **expo-iap**               | `src/types.ts` (generated)                                          | `src/modules/ios.ts` / `android.ts` export, re-exported from `src/index.ts`                                                                                                                                                                        | `ios/ExpoIapModule.swift` `AsyncFunction`, `android/.../ExpoIapModule.kt`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Not required (flat exports)                                                                                            | `src/modules/__tests__/*.test.ts`                                                                                                                                                                                                                                                                                                                                                                  |
+| **crosstive-iap**          | `lib/types.ts` (generated)                                          | `lib/{operations,ios,android}.ts` export, re-exported from `lib/index.ts`                                                                                                                                                                          | `ios/IapModule.swift`, `android/IapModule.kt`, after adding the member to `spec/src/lib.rs` and running `bun run generate`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Not required (flat exports)                                                                                            | `lib/__tests__/*.test.ts`                                                                                                                                                                                                                                                                                                                                                                          |
 | **flutter_inapp_purchase** | `lib/types.dart` (generated)                                        | getter on `FlutterInappPurchase` in `lib/flutter_inapp_purchase.dart`                                                                                                                                                                              | `case "<name>":` in `ios/flutter_inapp_purchase/Sources/flutter_inapp_purchase/FlutterInappPurchasePlugin.swift` and `macos/flutter_inapp_purchase/Sources/flutter_inapp_purchase/FlutterInappPurchasePlugin.swift`, Android plugin `onMethodCall`                                                                                                                                                                                                                                                                                                                                                   | `queryHandlers` / `mutationHandlers` / `subscriptionHandlers` bundles near the bottom of `flutter_inapp_purchase.dart` | Mock + test in `test/ios_methods_test.dart` (and the `errors_unit_test.dart` error-mapping test)                                                                                                                                                                                                                                                                                                   |
 | **kmp-iap**                | `library/src/commonMain/.../openiap/Types.kt` (generated interface) | exposed via `KmpInAppPurchase` / `kmpIapInstance`                                                                                                                                                                                                  | `library/src/iosMain/.../InAppPurchaseIOS.kt` — must call `openIapModule.<name>WithCompletion { ... }`, **never** `throw UnsupportedOperationException`                                                                                                                                                                                                                                                                                                                                                                                                                                              | Not required (interface dispatch)                                                                                      | `library/src/commonTest/` if testable cross-platform                                                                                                                                                                                                                                                                                                                                               |
 | **godot-iap**              | `addons/godot-iap/types.gd` (generated)                             | public `snake_case` function in `addons/godot-iap/godot_iap.gd`                                                                                                                                                                                    | `ios-gdextension/Sources/GodotIap/GodotIap.swift` (iOS), `android/src/main/java/.../GodotIap.java` (Android)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Not required                                                                                                           | `make test` covers generated types, API surface, native-extension loading, envelope parsing, and public GDScript behavior; physical devices remain required for store purchases                                                                                                                                                                                                                    |
@@ -1450,6 +1452,77 @@ rg -n "UnsupportedOperationException.*$NAME" libraries/
 Any empty result for a layer that _should_ have the handler (per the suffix rule) is a gap that must be filled before merging.
 
 ---
+
+## React Native Packages
+
+React Native apps are one audience with one JavaScript runtime, so the store
+behavior they see is written once. The packages stay separate because an app
+installs and builds each one differently:
+
+| Package            | For                                         | Native bridge                        |
+| ------------------ | ------------------------------------------- | ------------------------------------ |
+| `react-native-iap` | React Native apps without Expo or Crosstive | Nitro Modules                        |
+| `expo-iap`         | Expo apps, set up through its config plugin | Expo Modules                         |
+| `crosstive-iap`    | Crosstive apps                              | Generated from a Crosstive Rust spec |
+
+Do not merge the packages, rename one, or make one a wrapper of another:
+existing apps depend on both names, and a wrapper would carry two native
+bridges.
+
+### One behavior, thin bridges
+
+- **Shared TypeScript owns behavior**: request validation, conversion to the
+  native request, error normalization, and the purchase flow. A rule that two
+  packages need goes in a shared file; never write it a second time.
+- **The bridge only converts.** It passes OpenIAP's own JSON forms
+  (`OpenIapSerialization` in Swift, `toJson` / `fromJson` in Kotlin) and holds
+  no purchase rule. Logic both platforms need belongs in `packages/apple` and
+  `packages/google`.
+- **The package keeps what only it has**: the Expo config plugin and Onside,
+  React Native's Vega adapter, the Nitro spec, and Crosstive's generated files.
+- **Sharing is a mirrored file, not another npm package.** `types.ts` and the
+  purchase flow come from `specs/client`; React Native helpers are edited in
+  `react-native-iap` and mirrored by
+  `specs/client/generated-sync-manifest.mjs`. The Vega adapter is edited in
+  `expo-iap` and mirrored to `crosstive-iap`. Put the shared tests in a
+  `*.shared.test.ts` and mirror them too, so each package runs them.
+
+### Behavior that still differs
+
+These are published behavior. Change one only as a reviewed public change, not
+while moving code into a shared file:
+
+| Behavior                                                     | `react-native-iap`                             | `expo-iap`                                  | `crosstive-iap`                         |
+| ------------------------------------------------------------ | ---------------------------------------------- | ------------------------------------------- | --------------------------------------- |
+| `requestPurchase` that failed, was cancelled, or was refused | Resolves with `[]`; an invalid request rejects | Rejects with the error                      | Rejects with the error                  |
+| `getActiveSubscriptions` from `useIAP`                       | Returns the list                               | Returns nothing; read `activeSubscriptions` | Returns the list                        |
+| `deepLinkToSubscriptionsIOS`                                 | Resolves with a boolean                        | Resolves with nothing                       | Resolves with nothing                   |
+| `deepLinkToSubscriptionsAndroid`                             | Not exported                                   | Resolves with nothing                       | Resolves with nothing                   |
+| IAPKit key when a call passes none                           | From Info.plist or the Android manifest        | From the config plugin                      | From Info.plist or the Android manifest |
+
+### Order of work
+
+`crosstive-iap` is built on the shared files only. It had no published behavior
+to preserve, so its operations define the shared version.
+
+1. Move rules that are already identical into shared files, one at a time, with
+   both test suites unchanged. `utils/purchaseRequest.ts` is the first.
+2. Move `react-native-iap` and `expo-iap` onto the `crosstive-iap` operations
+   one by one.
+3. Settle the differences above, and share `useIAP`, in the next major release
+   of each package.
+
+### Crosstive
+
+The module's spec is a private transport: one member per operation, with
+`crosstive::Json` for every value the OpenIAP schema types. The package exports
+its own entry point with the types from `types.ts`, because Crosstive generates
+`src/index.ts`. The GraphQL schema stays the only place a type is authored.
+
+`crosstive-iap` is an exception to Crosstive's rule that every module lives in
+its repository
+([hyodotdev/openiap#676](https://github.com/hyodotdev/openiap/issues/676)).
+Crosstive has to record that exception before this package is published.
 
 ## Google Package (packages/google)
 
@@ -1529,7 +1602,8 @@ purchase and keeps its own names.
 
 **SSOT.** `packages/google/gradle/openiap-store.gradle` implements the rule;
 edit only that file. A Gradle script cannot ship in the AAR, so
-`libraries/react-native-iap/android`, `libraries/expo-iap/android`, and
+`libraries/react-native-iap/android`, `libraries/expo-iap/android`,
+`libraries/crosstive-iap/modules/iap/android`, and
 `libraries/flutter_inapp_purchase/android` symlink it, as the libraries do with
 `openiap-versions.json`, and `bun audit:parity` checks the link targets. Each
 wrapper publishes it as a real file: the npm release steps copy it over the
@@ -1540,6 +1614,7 @@ file into its jar at build time. Every other build system reads the same names:
 | Consumer                            | Input                                                                                               |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------- |
 | react-native-iap, expo-iap, Flutter | wrapper `build.gradle` applies the script; example apps do the same                                 |
+| crosstive-iap                       | module `build.gradle` applies the script; the example gets its store from it                        |
 | expo-iap config plugin              | `modules.amazon.fireOS` pins amazon; deprecated `modules.horizon` still pins                        |
 | kmp-iap                             | library flavors match an app `platform` dimension, or the Gradle plugin picks one                   |
 | OpenIAP Gradle plugin (native, KMP) | applied in settings; selects kmp-iap's store variant and swaps `openiap-google` for the store       |
@@ -1763,10 +1838,10 @@ navigation, and purchase screens. Add a feature to that example before testing
 it on a device so users can run the same check. Native package rows use their
 checked-in sample apps.
 
-The two native package examples and six framework examples must expose the same
+The two native package examples and seven framework examples must expose the same
 catalog, purchase, subscription, restore, verification, and ownership flows with
 the same meaning and visible results. Add new diagnostic features to those
-existing screens and keep the eight-example acceptance matrix current. A
+existing screens and keep the nine-example acceptance matrix current. A
 platform-only feature must show its supported-platform limit explicitly; it
 must not silently disappear or turn into a separate test app. A Kit-only change
 may reuse existing example flows, but does not count as completing missing
@@ -1860,6 +1935,13 @@ cd libraries/kmp-iap && ./gradlew :library:build -x test
 # change is non-additive.
 cd packages/apple && swift build && swift test --filter OpenIapTests
 ```
+
+`crosstive-iap` is not in this list: its example compiles the published natives
+only. For such a change, also read `libraries/crosstive-iap/modules/iap/ios` and
+`android` against the new signatures. The native release commit then builds the
+Android example through `ci-crosstive-iap.yml`, and `release-crosstive.yml`
+builds the iOS example before it publishes; fix a failure in either before
+releasing `crosstive-iap`.
 
 ### Mechanical grep guard
 
@@ -2671,6 +2753,7 @@ its final diff rather than copying every label from its linked issue.
 | `specs/commerce-protocol/`            | `⬡ protocol`       |
 | `libraries/react-native-iap/`         | `react-native-iap` |
 | `libraries/expo-iap/`                 | `expo-iap`         |
+| `libraries/crosstive-iap/`            | `crosstive-iap`    |
 | `libraries/flutter_inapp_purchase/`   | `flutter-iap`      |
 | `libraries/godot-iap/`                | `godot-iap`        |
 | `libraries/kmp-iap/`                  | `kmp-iap`          |
@@ -2794,6 +2877,7 @@ Fix purchase validation error
 | `docs`              | `packages/docs`                      |
 | `rn`                | `libraries/react-native-iap`         |
 | `expo`              | `libraries/expo-iap`                 |
+| `crosstive`         | `libraries/crosstive-iap`            |
 | `flutter`           | `libraries/flutter_inapp_purchase`   |
 | `kmp`               | `libraries/kmp-iap`                  |
 | `godot`             | `libraries/godot-iap`                |
@@ -2875,7 +2959,7 @@ merging a PR does not publish a package.
   every job in the last 30 commits green. Fix or rerun a red one first. A train
   therefore waits for full CI once, not once per package; after the last
   release, wait until every version commit's checks have finished green too.
-- The six "Swift analysis" checks come from Codemagic (`codemagic.yaml`), which
+- The seven "Swift analysis" checks come from Codemagic (`codemagic.yaml`), which
   hides a check until its build starts and reports an unaffected one as skipped.
   Start a failed or missing one again in Codemagic. The React Native check also
   runs the iOS bridge tests.
@@ -2908,7 +2992,7 @@ equivalent package-publishing command from a local terminal.
 
 - Enter a stable or prerelease package release only through its guarded
   `workflow_dispatch` source workflow on the allowed release branch.
-- React Native and Expo source workflows create an immutable release tag; the
+- React Native, Expo, and Crosstive source workflows create an immutable release tag; the
   tag-ref child publisher performs the npm registry write with OIDC.
 - The Flutter source workflow is dispatched, but the actual pub.dev registry
   write runs only from the immutable tag-push `publish-flutter.yml` workflow.
@@ -3089,12 +3173,13 @@ tag on a `current` retry), waits up to 45 minutes before it pushes anything for
 the registries to serve the natives that tree pins
 (`scripts/ci/wait-for-openiap-natives.mjs`):
 
-- React Native, Expo, and Flutter: Maven Central (core, the Play, Horizon, and
+- React Native, Expo, Crosstive, and Flutter: Maven Central (core, the Play, Horizon, and
   Fire OS flavors, and the Gradle plugin) and the `Package.swift` of the apple
   version tag. Before publishing, the React Native and Expo `validate-ios` jobs
   also build the example against that published Swift package
   (each library's `scripts/verify-ios-swiftpm-consumer.sh`), since the example itself builds
-  the local `packages/apple`.
+  the local `packages/apple`. The Crosstive example already resolves the
+  published natives, so its CI waits for them too.
 - Flutter installs on iOS and macOS as a Swift package only. Its podspecs
   raise a message that sends a CocoaPods build to Swift Package Manager, so no
   Flutter release pairs new Dart code with the last openiap pod, 4.4.0.
@@ -3202,6 +3287,7 @@ Each package uses a different tag format for GitHub Releases:
 | Google       | `google-{version}`           | `google-2.1.0`            |
 | React Native | `react-native-iap-{version}` | `react-native-iap-15.2.0` |
 | Expo         | `expo-iap-{version}`         | `expo-iap-4.1.0`          |
+| Crosstive    | `crosstive-iap-{version}`    | `crosstive-iap-0.1.0`     |
 | Flutter      | `flutter-iap-{version}`      | `flutter-iap-9.2.0`       |
 | KMP          | `kmp-iap-{version}`          | `kmp-iap-2.2.0`           |
 | Godot        | `godot-iap-{version}`        | `godot-iap-2.2.0`         |
@@ -3246,6 +3332,7 @@ Use these checks before writing a release list:
 | Google            | `jq -r '.google' openiap-versions.json`; tag `google-{version}`                                                   |
 | React Native      | `jq -r '.version' libraries/react-native-iap/package.json`; tag `react-native-iap-{version}`                      |
 | Expo              | `jq -r '.version' libraries/expo-iap/package.json`; tag `expo-iap-{version}`                                      |
+| Crosstive         | `jq -r '.version' libraries/crosstive-iap/modules/iap/package.json`; tag `crosstive-iap-{version}`                |
 | Flutter           | `awk '/^version:/{print $2}' libraries/flutter_inapp_purchase/pubspec.yaml`; tag `flutter-iap-{version}`          |
 | Godot             | `sed -n 's/^version="\\(.*\\)"/\\1/p' libraries/godot-iap/addons/godot-iap/plugin.cfg`; tag `godot-iap-{version}` |
 | KMP               | `sed -n 's/^libraryVersion=//p' libraries/kmp-iap/gradle.properties`; tag `kmp-iap-{version}`                     |
@@ -3494,7 +3581,7 @@ When in doubt, run the example in a real example app before publishing.
 
 iOS-suffixed APIs (`syncIOS`, `getReceiptDataIOS`, …) and Android-suffixed
 APIs (`acknowledgePurchaseAndroid`, …) are exposed via every framework
-wrapper (expo-iap, rn-iap, kmp-iap, flutter, godot-iap). The TS / Dart /
+wrapper (expo-iap, rn-iap, crosstive-iap, kmp-iap, flutter, godot-iap). The TS / Dart /
 KMP / GDScript example tabs MUST show how to call the function from each
 wrapper, with a `Platform.OS === 'ios'` (or `Platform.isIOS` / etc.)
 guard so readers don't accidentally call iOS-only methods on Android.
@@ -3654,6 +3741,7 @@ bun run lint
 # 2. Cross-library typecheck for SDKs you touched
 cd libraries/expo-iap && bun run lint:tsc
 cd libraries/react-native-iap && yarn typecheck
+cd libraries/crosstive-iap && bun run typecheck
 cd libraries/flutter_inapp_purchase && dart analyze lib
 cd packages/apple && swift build
 cd packages/google && ./gradlew :openiap:compilePlayDebugKotlin
@@ -3734,6 +3822,7 @@ asking.
 | ---------------------- | -------------------------------------------------------- | ---------------------------------------------- | -------------------------------- | ----------------------------------------- | ---------------------------------------- |
 | react-native-iap       | `finishTransaction` in `src/index.ts`                    | `__DEV__`                                      | `JEST_WORKER_ID`                 | Nitro `claimFirstPurchaseNotice`          | `console.log` (DevTools, Logcat, Xcode)  |
 | expo-iap               | `finishTransaction` in `src/index.ts`                    | `__DEV__`                                      | `JEST_WORKER_ID`                 | Expo module `claimFirstPurchaseNotice`    | `console.log` (Expo CLI terminal)        |
+| crosstive-iap          | `finishTransaction` in `lib/operations.ts`               | `__DEV__`                                      | `JEST_WORKER_ID`                 | module `claimFirstPurchaseNotice`         | `console.log` (DevTools, Logcat, Xcode)  |
 | flutter_inapp_purchase | `finishTransaction` in `lib/flutter_inapp_purchase.dart` | `kDebugMode`                                   | `FLUTTER_TEST` environment       | method channel `claimFirstPurchaseNotice` | `debugPrint` (`flutter run`)             |
 | godot-iap              | `finish_transaction` in `godot_iap.gd`                   | `OS.is_debug_build()`                          | headless display server          | plugin method `claimFirstPurchaseNotice`  | `print` (Godot output)                   |
 | kmp-iap                | Android `finishTransaction`                              | host `FLAG_DEBUGGABLE`; iOS none, so no notice | JUnit on the classpath           | openiap-google helper                     | `Log.i` (Logcat)                         |
@@ -3754,13 +3843,13 @@ assembly's `DebuggableAttribute`, is unverified on iOS.
 
 ## Where each text appears
 
-- **Console notice:** the six libraries above, from their own constant.
+- **Console notice:** the seven libraries above, from their own constant.
 - **Note for coding assistants:** `llms.txt` and `llms-full.txt` (generated by
   `scripts/agent/compile-context.ts`), the AI assistants guide, the end of every
   `openiap init` brief, and the wrap-up of `plugins/openiap/skills/openiap`.
   Never in this repository's `AGENTS.md` files, `.claude/`, or `.codex/`, which
   serve contributors, and never in IAPKit MCP responses.
-- **README section:** the six library READMEs and the CLI README, with the
+- **README section:** the seven library READMEs and the CLI README, with the
   package name substituted.
 - **Funding:** `bun run sponsors:sync` writes npm `funding` and pubspec
   `funding:` from `packages/docs/sponsor-registry.json`, as it does for

@@ -122,6 +122,7 @@ its final diff rather than copying every label from its linked issue.
 | `specs/commerce-protocol/`            | `⬡ protocol`       |
 | `libraries/react-native-iap/`         | `react-native-iap` |
 | `libraries/expo-iap/`                 | `expo-iap`         |
+| `libraries/crosstive-iap/`            | `crosstive-iap`    |
 | `libraries/flutter_inapp_purchase/`   | `flutter-iap`      |
 | `libraries/godot-iap/`                | `godot-iap`        |
 | `libraries/kmp-iap/`                  | `kmp-iap`          |
@@ -245,6 +246,7 @@ Fix purchase validation error
 | `docs`              | `packages/docs`                      |
 | `rn`                | `libraries/react-native-iap`         |
 | `expo`              | `libraries/expo-iap`                 |
+| `crosstive`         | `libraries/crosstive-iap`            |
 | `flutter`           | `libraries/flutter_inapp_purchase`   |
 | `kmp`               | `libraries/kmp-iap`                  |
 | `godot`             | `libraries/godot-iap`                |
@@ -326,7 +328,7 @@ merging a PR does not publish a package.
   every job in the last 30 commits green. Fix or rerun a red one first. A train
   therefore waits for full CI once, not once per package; after the last
   release, wait until every version commit's checks have finished green too.
-- The six "Swift analysis" checks come from Codemagic (`codemagic.yaml`), which
+- The seven "Swift analysis" checks come from Codemagic (`codemagic.yaml`), which
   hides a check until its build starts and reports an unaffected one as skipped.
   Start a failed or missing one again in Codemagic. The React Native check also
   runs the iOS bridge tests.
@@ -359,7 +361,7 @@ equivalent package-publishing command from a local terminal.
 
 - Enter a stable or prerelease package release only through its guarded
   `workflow_dispatch` source workflow on the allowed release branch.
-- React Native and Expo source workflows create an immutable release tag; the
+- React Native, Expo, and Crosstive source workflows create an immutable release tag; the
   tag-ref child publisher performs the npm registry write with OIDC.
 - The Flutter source workflow is dispatched, but the actual pub.dev registry
   write runs only from the immutable tag-push `publish-flutter.yml` workflow.
@@ -540,12 +542,13 @@ tag on a `current` retry), waits up to 45 minutes before it pushes anything for
 the registries to serve the natives that tree pins
 (`scripts/ci/wait-for-openiap-natives.mjs`):
 
-- React Native, Expo, and Flutter: Maven Central (core, the Play, Horizon, and
+- React Native, Expo, Crosstive, and Flutter: Maven Central (core, the Play, Horizon, and
   Fire OS flavors, and the Gradle plugin) and the `Package.swift` of the apple
   version tag. Before publishing, the React Native and Expo `validate-ios` jobs
   also build the example against that published Swift package
   (each library's `scripts/verify-ios-swiftpm-consumer.sh`), since the example itself builds
-  the local `packages/apple`.
+  the local `packages/apple`. The Crosstive example already resolves the
+  published natives, so its CI waits for them too.
 - Flutter installs on iOS and macOS as a Swift package only. Its podspecs
   raise a message that sends a CocoaPods build to Swift Package Manager, so no
   Flutter release pairs new Dart code with the last openiap pod, 4.4.0.
@@ -653,6 +656,7 @@ Each package uses a different tag format for GitHub Releases:
 | Google       | `google-{version}`           | `google-2.1.0`            |
 | React Native | `react-native-iap-{version}` | `react-native-iap-15.2.0` |
 | Expo         | `expo-iap-{version}`         | `expo-iap-4.1.0`          |
+| Crosstive    | `crosstive-iap-{version}`    | `crosstive-iap-0.1.0`     |
 | Flutter      | `flutter-iap-{version}`      | `flutter-iap-9.2.0`       |
 | KMP          | `kmp-iap-{version}`          | `kmp-iap-2.2.0`           |
 | Godot        | `godot-iap-{version}`        | `godot-iap-2.2.0`         |
@@ -697,6 +701,7 @@ Use these checks before writing a release list:
 | Google            | `jq -r '.google' openiap-versions.json`; tag `google-{version}`                                                   |
 | React Native      | `jq -r '.version' libraries/react-native-iap/package.json`; tag `react-native-iap-{version}`                      |
 | Expo              | `jq -r '.version' libraries/expo-iap/package.json`; tag `expo-iap-{version}`                                      |
+| Crosstive         | `jq -r '.version' libraries/crosstive-iap/modules/iap/package.json`; tag `crosstive-iap-{version}`                |
 | Flutter           | `awk '/^version:/{print $2}' libraries/flutter_inapp_purchase/pubspec.yaml`; tag `flutter-iap-{version}`          |
 | Godot             | `sed -n 's/^version="\\(.*\\)"/\\1/p' libraries/godot-iap/addons/godot-iap/plugin.cfg`; tag `godot-iap-{version}` |
 | KMP               | `sed -n 's/^libraryVersion=//p' libraries/kmp-iap/gradle.properties`; tag `kmp-iap-{version}`                     |

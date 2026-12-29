@@ -72,6 +72,22 @@ bun run audit:commerce-evidence || echo "commerce evidence audit is advisory; se
     CODE_SIGNING_ALLOWED=NO \
     COMPILER_INDEX_STORE_ENABLE=NO)
 
+# Crosstive bridge tests and example builds
+(cd libraries/crosstive-iap && bun install && bun run generate:check && \
+  bun run typecheck && bun run lint && bun run test && \
+  bun run verify:consumer-install)
+(cd libraries/crosstive-iap/example && bun install && \
+  bunx crosstive build android --no-compile && \
+  bunx crosstive build ios --no-compile)
+(cd libraries/crosstive-iap/example/android && ./gradlew assembleDebug --stacktrace)
+(cd libraries/crosstive-iap/example/ios && \
+  xcodebuild build \
+    -project CrosstiveIapExample.xcodeproj \
+    -scheme CrosstiveIapExample \
+    -destination 'generic/platform=iOS Simulator' \
+    -configuration Debug \
+    CODE_SIGNING_ALLOWED=NO)
+
 # Expo bridge tests and clean native prebuilds/consumer builds
 (cd libraries/expo-iap && bun run build:plugin && bun run lint:tsc && bun run test)
 (cd libraries/expo-iap/example && bun run test -- --runInBand)
@@ -203,10 +219,11 @@ bun run audit:parity
 The GQL suite derives source/target paths from
 `specs/client/generated-sync-manifest.mjs`; do not add a hard-coded file loop.
 
-Also verify `COMMON_ERROR_CODE_MAP` in react-native-iap and expo-iap includes all ErrorCode entries:
+Also verify `COMMON_ERROR_CODE_MAP` in react-native-iap, expo-iap and crosstive-iap includes all ErrorCode entries:
 
 - `libraries/react-native-iap/src/utils/errorMapping.ts`
 - `libraries/expo-iap/src/utils/errorMapping.ts`
+- `libraries/crosstive-iap/modules/iap/lib/utils/errorMapping.ts`
 
 And Swift switch exhaustiveness:
 
@@ -219,7 +236,7 @@ And Swift switch exhaustiveness:
 set -euo pipefail
 
 broken=0
-for lib in react-native-iap expo-iap flutter_inapp_purchase godot-iap kmp-iap maui-iap; do
+for lib in react-native-iap expo-iap crosstive-iap/modules/iap flutter_inapp_purchase godot-iap kmp-iap maui-iap; do
   if [ -L "libraries/$lib/openiap-versions.json" ] && \
      [ -f "libraries/$lib/openiap-versions.json" ]; then
     echo "$lib: OK"
@@ -283,7 +300,7 @@ diff llms-full.txt packages/docs/public/llms-full.txt
 
 ### 6. Documentation
 
-- All 6 framework setup pages exist: `packages/docs/src/pages/docs/setup/{react-native,expo,flutter,godot,kmp,maui}.tsx`
+- All 7 framework setup pages exist: `packages/docs/src/pages/docs/setup/{react-native,expo,crosstive,flutter,godot,kmp,maui}.tsx`
 - Testing & Sandbox guide exists: `packages/docs/src/pages/docs/guides/testing.tsx`
 - All LanguageTabs have KMP tab where kotlin tab exists
 - GDScript examples use `await` for async calls
@@ -295,7 +312,7 @@ All release workflows exist and have valid YAML:
 ```bash
 set -euo pipefail
 
-ls .github/workflows/release-{apple,google,react-native,expo,flutter,godot,kmp,maui}.yml
+ls .github/workflows/release-{apple,google,react-native,expo,crosstive,flutter,godot,kmp,maui}.yml
 ruby -e 'require "yaml"; Dir[".github/workflows/*.yml"].each { |f| YAML.safe_load(File.read(f), [], [], true) }'
 ```
 

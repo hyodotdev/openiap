@@ -1,5 +1,7 @@
+import { Link } from 'react-router-dom';
 import Callout from '../../components/Callout';
 import SEO from '../../components/SEO';
+import { LIBRARIES } from '../../lib/images';
 import { GOOGLE_PLAY_BILLING, OPENIAP_VERSIONS } from '../../lib/versioning';
 
 function AndroidSetup() {
@@ -318,28 +320,11 @@ dependencies {
         </p>
 
         <ul>
-          <li>
-            <a href="/docs/setup/expo">expo-iap</a> - For Expo projects (Expo
-            Modules)
-          </li>
-          <li>
-            <a href="/docs/setup/react-native">react-native-iap</a> - For React
-            Native projects (Nitro Modules)
-          </li>
-          <li>
-            <a href="/docs/setup/flutter">flutter_inapp_purchase</a> - For
-            Flutter projects
-          </li>
-          <li>
-            <a href="/docs/setup/kmp">kmp-iap</a> - For Kotlin Multiplatform
-            projects
-          </li>
-          <li>
-            <a href="/docs/setup/maui">maui-iap</a> - For .NET MAUI projects
-          </li>
-          <li>
-            <a href="/docs/setup/godot">godot-iap</a> - For Godot 4.x projects
-          </li>
+          {LIBRARIES.map(({ name, setupPath, description }) => (
+            <li key={name}>
+              <Link to={setupPath}>{name}</Link> — {description}
+            </li>
+          ))}
         </ul>
 
         <p>

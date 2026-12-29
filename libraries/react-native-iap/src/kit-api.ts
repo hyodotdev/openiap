@@ -1,4 +1,4 @@
-// Fetch wrapper for kit's `/v1` API, used by react-native-iap and expo-iap.
+// Fetch wrapper for kit's `/v1` API, used by the React Native packages.
 // It mirrors `packages/mcp-server/src/kit-client.ts`, so both share one URL
 // layout.
 

@@ -42,6 +42,7 @@ Framework SDK implementations built on top of OpenIAP. These libraries are manag
 | Library                                                    | Platform             | Package                                                                                                        | Downloads                                                    |
 | ---------------------------------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | [expo-iap](libraries/expo-iap)                             | Expo                 | [![expo stable][expo-stable-badge]][expo-npm]                                                                  | [![npm downloads][expo-downloads-badge]][expo-npm]           |
+| [crosstive-iap](libraries/crosstive-iap)                   | Crosstive            | [![crosstive stable][crosstive-stable-badge]][crosstive-npm]                                                   | [![npm downloads][crosstive-downloads-badge]][crosstive-npm] |
 | [react-native-iap](libraries/react-native-iap)             | React Native         | [![rn stable][rn-stable-badge]][rn-npm]                                                                        | [![npm downloads][rn-downloads-badge]][rn-npm]               |
 | [flutter_inapp_purchase](libraries/flutter_inapp_purchase) | Flutter              | [![flutter stable][flutter-stable-badge]][flutter-pub]                                                         | [![pub.dev downloads][flutter-downloads-badge]][flutter-pub] |
 | [kmp-iap](libraries/kmp-iap)                               | Kotlin Multiplatform | [![kmp stable][kmp-stable-badge]][kmp-maven]                                                                   | —                                                            |
@@ -51,6 +52,9 @@ Framework SDK implementations built on top of OpenIAP. These libraries are manag
 [expo-stable-badge]: https://img.shields.io/npm/v/expo-iap/latest?label=stable&logo=npm&color=CB3837
 [expo-downloads-badge]: https://img.shields.io/npm/dm/expo-iap?label=npm&color=CB3837
 [expo-npm]: https://www.npmjs.com/package/expo-iap
+[crosstive-stable-badge]: https://img.shields.io/npm/v/crosstive-iap/latest?label=stable&logo=npm&color=CB3837
+[crosstive-downloads-badge]: https://img.shields.io/npm/dm/crosstive-iap?label=npm&color=CB3837
+[crosstive-npm]: https://www.npmjs.com/package/crosstive-iap
 [rn-stable-badge]: https://img.shields.io/npm/v/react-native-iap/latest?label=stable&logo=npm&color=CB3837
 [rn-downloads-badge]: https://img.shields.io/npm/dm/react-native-iap?label=npm&color=CB3837
 [rn-npm]: https://www.npmjs.com/package/react-native-iap

@@ -44,6 +44,8 @@ const SELECTION: Record<string, string> = {
   'react-native-iap': 'Set both properties in android/gradle.properties.',
   'expo-iap':
     'Set android.store and android.provider in the expo-iap config plugin, then prebuild.',
+  'crosstive-iap':
+    'Pass both properties to Gradle, for example as ORG_GRADLE_PROJECT_ environment variables.',
   flutter_inapp_purchase:
     'Set both properties in android/gradle.properties. Keep openiapPlatform unset.',
   'kmp-iap':
@@ -108,7 +110,7 @@ export default function StoreProviders() {
     <div className="doc-page">
       <SEO
         title="Community store providers"
-        description="Build, verify, register, and select an independent Apple or Android store provider across all six OpenIAP SDKs."
+        description="Build, verify, register, and select an independent Apple or Android store provider across all seven OpenIAP SDKs."
         path="/docs/guides/store-providers"
       />
       <h1>Community store providers</h1>

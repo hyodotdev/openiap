@@ -8,6 +8,6 @@ appId: dev.hyo.martie
     optional: true
 - tapOn: "Purchase Flow"
 - extendedWaitUntil:
-    visible: "10 Bulbs"
+    visible: "[0-9]+ product.s. available"
     timeout: 30000
-# The runner then taps the Purchase button under Certified Badge (cells.mjs).
+# The runner then scrolls to Certified Badge and taps its Purchase button (cells.mjs): the order varies.

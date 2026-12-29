@@ -29,6 +29,7 @@ export const HORIZON_APP_ID_META_DATA_NAME =
 //                         resolved value is checked against a merged manifest
 //                         in that target's own CI workflow
 // "expo-plugin-config"  — the config plugin binds the id
+// "crosstive-config"    — crosstive.json lists the <application> meta-data
 export const HORIZON_APP_ID_SOURCES = [
   {
     library: "packages/google",
@@ -44,6 +45,11 @@ export const HORIZON_APP_ID_SOURCES = [
     library: "expo-iap",
     file: "libraries/expo-iap/example/app.config.ts",
     kind: "expo-plugin-config",
+  },
+  {
+    library: "crosstive-iap",
+    file: "libraries/crosstive-iap/example/crosstive.json",
+    kind: "crosstive-config",
   },
   {
     library: "flutter_inapp_purchase",
@@ -345,11 +351,12 @@ const bindsParameter = (scope, name) => {
 const lookup = (identifier) => {
   for (let scope = identifier.parent; scope; scope = scope.parent) {
     // A switch body is one scope across every clause, not one per clause.
-    const statements = ts.isSourceFile(scope) || ts.isBlock(scope) || ts.isModuleBlock(scope)
-      ? scope.statements
-      : ts.isCaseBlock(scope)
-        ? scope.clauses.flatMap((clause) => clause.statements)
-        : null;
+    const statements =
+      ts.isSourceFile(scope) || ts.isBlock(scope) || ts.isModuleBlock(scope)
+        ? scope.statements
+        : ts.isCaseBlock(scope)
+          ? scope.clauses.flatMap((clause) => clause.statements)
+          : null;
     for (const statement of statements ?? []) {
       const bound = declarationsIn(statement);
       if (bound.has(identifier.text)) return bound.get(identifier.text);
@@ -388,7 +395,8 @@ const referencedIn = (literal) => {
       return;
     }
     if (
-      (ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) &&
+      (ts.isPropertyAssignment(node) ||
+        ts.isShorthandPropertyAssignment(node)) &&
       node.name &&
       !ts.isComputedPropertyName(node.name)
     ) {
@@ -577,8 +585,7 @@ const configObjects = (source) => {
       resolve(node, () => false);
       const bound = resolveBinding(node);
       if (bound) queue.push(bound);
-    }
-    else if (ts.isCallExpression(node)) queue.push(...node.arguments);
+    } else if (ts.isCallExpression(node)) queue.push(...node.arguments);
     else if (
       ts.isArrowFunction(node) ||
       ts.isFunctionExpression(node) ||
@@ -587,7 +594,8 @@ const configObjects = (source) => {
       if (node.body && ts.isBlock(node.body)) {
         const returns = (statement) => {
           if (ts.isReturnStatement(statement)) queue.push(statement.expression);
-          if (!ts.isFunctionLike(statement)) ts.forEachChild(statement, returns);
+          if (!ts.isFunctionLike(statement))
+            ts.forEachChild(statement, returns);
         };
         ts.forEachChild(node.body, returns);
       } else if (node.body) {
@@ -723,7 +731,8 @@ const writesThrough = (source, bindings) => {
     }
     if (ts.isObjectLiteralExpression(bare)) {
       return bare.properties.some((member) => {
-        if (ts.isPropertyAssignment(member)) return targeted(member.initializer);
+        if (ts.isPropertyAssignment(member))
+          return targeted(member.initializer);
         if (ts.isSpreadAssignment(member)) return targeted(member.expression);
         return false;
       });
@@ -860,10 +869,27 @@ const inspectExpoPluginConfig = (contents) => {
   return null;
 };
 
+const inspectCrosstiveConfig = (contents) => {
+  let value;
+  try {
+    value =
+      JSON.parse(contents).android?.metaData?.[HORIZON_APP_ID_META_DATA_NAME];
+  } catch (error) {
+    return `is not valid JSON: ${error.message}`;
+  }
+  if (value === undefined)
+    return `does not declare ${HORIZON_APP_ID_META_DATA_NAME}`;
+  // A JSON number this long is rounded, so only a string holds the id written.
+  return typeof value === "string" && LITERAL_APP_ID.test(value)
+    ? null
+    : `declares ${HORIZON_APP_ID_META_DATA_NAME} without a literal app id`;
+};
+
 const INSPECTORS = {
   "android-manifest": (contents) => inspectManifest(contents, false),
   "templated-manifest": (contents) => inspectManifest(contents, true),
   "expo-plugin-config": inspectExpoPluginConfig,
+  "crosstive-config": inspectCrosstiveConfig,
 };
 
 export function inspectHorizonAppIdSource(contents, kind) {

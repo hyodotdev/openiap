@@ -38,9 +38,9 @@ function StoreSetup() {
           Keep every store credential in the project — the Horizon app id and
           the Amazon <code>AppstoreAuthenticationKey.pem</code> are inert on the
           other stores — and let the build pick the store. The Gradle wrappers
-          (React Native, Expo, and Flutter) apply the whole rule, first match
-          wins, and so does the OpenIAP Gradle plugin in native Android and KMP
-          apps. A Godot export applies it with the{' '}
+          (React Native, Expo, Crosstive, and Flutter) apply the whole rule,
+          first match wins, and so does the OpenIAP Gradle plugin in native
+          Android and KMP apps. A Godot export applies it with the{' '}
           <code>openiap/android_store</code> export option as the explicit step
           and no Variant step, and a MAUI build the same way with the{' '}
           <code>OpenIapStore</code> MSBuild property:
@@ -181,8 +181,9 @@ plugins {
               <td>Amazon Vega OS</td>
               <td>
                 Vega devices run apps on Amazon's Kepler JavaScript runtime
-                instead of Android; <code>react-native-iap</code> and{' '}
-                <code>expo-iap</code> switch to their Kepler adapter at runtime.
+                instead of Android; <code>react-native-iap</code>,{' '}
+                <code>expo-iap</code> and <code>crosstive-iap</code> switch to
+                their Kepler adapter.
               </td>
               <td>
                 <Link to="/docs/setup/store/amazon#vega-os">
@@ -212,7 +213,8 @@ plugins {
           Every store guide shows two setup paths, so know which one your
           project uses. Expo projects declare store values in the Expo config,
           and a config plugin writes the native files during{' '}
-          <code>expo prebuild</code>. Bare React Native, Flutter, KMP, MAUI,
+          <code>expo prebuild</code>. Crosstive projects set the Horizon app id
+          in <code>crosstive.json</code>. Bare React Native, Flutter, KMP, MAUI,
           Godot, and native Android projects edit their native build files
           directly.
         </p>
