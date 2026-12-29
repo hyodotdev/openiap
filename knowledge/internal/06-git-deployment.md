@@ -319,13 +319,23 @@ merging a PR does not publish a package.
   archive tag or the historical release tags.
 - Keep the eventual stable release card with its source PR; do not add a second
   card for each RC publication.
-- Release one package at a time. Before each later dispatch in a train, wait
-  until every check on the previous version commit, CodeQL included, has
-  finished green, and fix or rerun a red one first. The six "Swift analysis"
-  checks come from Codemagic (`codemagic.yaml`), which hides a check until its
-  build starts and reports an unaffected one as skipped. Wait until all six are
-  listed and finished, and start a failed or missing one again in Codemagic. The
-  React Native check also runs the iOS bridge tests.
+- Release one package at a time. Before each dispatch, run
+  `node scripts/ci/release-checks.mjs ready` on an up-to-date `main` and
+  dispatch only on `READY`. It wants every check finished on the train's source
+  commit, the newest one that is not a version commit, and the newest result of
+  every job in the last 30 commits green. Fix or rerun a red one first. A train
+  therefore waits for full CI once, not once per package; after the last
+  release, wait until every version commit's checks have finished green too.
+- The six "Swift analysis" checks come from Codemagic (`codemagic.yaml`), which
+  hides a check until its build starts and reports an unaffected one as skipped.
+  Start a failed or missing one again in Codemagic. The React Native check also
+  runs the iOS bridge tests.
+- Version commits pushed by the release App skip CI's Mac jobs, because they
+  build the same source as the commit before them. A release also skips its own
+  Mac validation when `release-checks.mjs reuse` finds that main already built
+  that source; any doubt, or a new openiap-apple since then, builds it again.
+  A CI job listed in `reusableChecks` must keep covering what the release job
+  it replaces builds.
 
 The executable policy is `scripts/release-branch-policy.mjs`. CI validates
 version consistency; every package publisher requires `main`:

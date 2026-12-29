@@ -244,7 +244,7 @@ jobs:
     # The release ZIP ships the committed pair; refresh it with the current
     # App Store toolchain whenever its sources change.
     needs: apple-changes
-    if: needs.apple-changes.outputs.apple == 'true' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: needs.apple-changes.outputs.apple == 'true' && github.actor != 'openiap-release-ci[bot]' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: xcode-27
     timeout-minutes: 60
     steps:
@@ -279,6 +279,8 @@ jobs:
 
   swift-test:
     name: Swift Test
+    # A version commit builds the same source as the commit before it.
+    if: github.actor != 'openiap-release-ci[bot]'
     # SwiftGodot v0.79.0 declares a Swift 6.3 package manifest. Keep this
     # source-build lane on Xcode 26.5 or newer so Swift can parse it.
     runs-on: macos-26

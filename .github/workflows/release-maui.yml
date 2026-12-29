@@ -42,6 +42,12 @@ jobs:
   release-branch:
     name: Validate release branch
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    outputs:
+      mac_verified: ${{ steps.reuse.outputs.mac_verified }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -72,6 +78,12 @@ jobs:
         run: >-
           node scripts/release-branch-policy.mjs native-gate maui
           "$VERSION_TYPE" "$IS_PRERELEASE"
+
+      - name: Reuse the Mac build that passed on main
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/release-checks.mjs reuse maui
 
   validate:
     needs: [release-branch]
@@ -105,6 +117,7 @@ jobs:
 
   validate-multitarget:
     needs: [release-branch]
+    if: needs.release-branch.outputs.mac_verified != 'true'
     name: Validate (net10.0 platform TFMs)
     # Keep the upcoming SDK as a source-compatibility lane. The publish job
     # separately rebuilds the packaged Apple sidecar with the stable App Store
@@ -169,7 +182,15 @@ jobs:
           user: hyochan # nuget.org user who created the Trusted Publishing policy
 
   publish:
-    needs: [validate, validate-multitarget, nuget-login-check]
+    needs: [release-branch, validate, validate-multitarget, nuget-login-check]
+    # A reused Mac build leaves its job skipped, which would skip this one too.
+    if: >-
+      ${{ !cancelled() &&
+      needs.release-branch.result == 'success' &&
+      needs.validate.result == 'success' &&
+      needs.nuget-login-check.result == 'success' &&
+      (needs.validate-multitarget.result == 'success' ||
+      (needs.validate-multitarget.result == 'skipped' && needs.release-branch.outputs.mac_verified == 'true')) }}
     environment: release
     permissions:
       contents: read # pushes use the release App token
@@ -479,6 +500,8 @@ jobs:
 
   publish-nuget:
     needs: [publish]
+    # A skipped validation above would skip this job too.
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
     name: Publish to NuGet.org
     environment: release
     permissions:
@@ -523,6 +546,7 @@ jobs:
   # The release notes and GitHub Release run from the tag, without a NuGet key.
   github-release:
     needs: [publish, publish-nuget]
+    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.publish-nuget.result == 'success' }}
     name: Create GitHub Release
     permissions:
       actions: write

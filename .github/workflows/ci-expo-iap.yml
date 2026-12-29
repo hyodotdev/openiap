@@ -22,6 +22,7 @@ on:
       - ".github/actions/coverage-report/**"
       - "scripts/test-ios-log-sanitizers.sh"
       - "scripts/ci/retry-gradle.sh"
+      - "scripts/ci/apple-matches-release.sh"
       - ".github/actions/setup-gradle/**"
       - ".github/workflows/ci-expo-iap.yml"
       - ".java-version"
@@ -48,6 +49,7 @@ on:
       - ".github/actions/coverage-report/**"
       - "scripts/test-ios-log-sanitizers.sh"
       - "scripts/ci/retry-gradle.sh"
+      - "scripts/ci/apple-matches-release.sh"
       - ".github/actions/setup-gradle/**"
       - ".github/workflows/ci-expo-iap.yml"
       - ".java-version"
@@ -204,7 +206,10 @@ jobs:
 
   ios-xcode-27:
     name: iOS example (Xcode 27)
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    # A version commit builds the same source as the commit before it.
+    if: >-
+      github.actor != 'openiap-release-ci[bot]' &&
+      (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: xcode-27
     timeout-minutes: 60
     steps:
@@ -257,3 +262,16 @@ jobs:
             -configuration Debug \
             CODE_SIGNING_ALLOWED=NO \
             COMPILER_INDEX_STORE_ENABLE=NO
+
+      - name: Compare openiap-apple with its published release
+        id: apple
+        run: |
+          published="$(bash "$GITHUB_WORKSPACE/scripts/ci/apple-matches-release.sh")"
+          echo "published=$published" >> "$GITHUB_OUTPUT"
+
+      # The example above builds the local packages/apple; installed apps resolve
+      # the published Swift package. A release reuses this job instead of rebuilding.
+      - name: Build against the published OpenIAP Swift package
+        if: github.event_name == 'push' && steps.apple.outputs.published == 'true'
+        working-directory: libraries/expo-iap
+        run: bash scripts/verify-ios-swiftpm-consumer.sh

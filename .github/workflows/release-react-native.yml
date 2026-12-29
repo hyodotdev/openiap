@@ -54,6 +54,12 @@ jobs:
     name: Validate release branch
     if: ${{ !inputs.publish_only }}
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    outputs:
+      mac_verified: ${{ steps.reuse.outputs.mac_verified }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -84,6 +90,12 @@ jobs:
         run: >-
           node scripts/release-branch-policy.mjs native-gate react-native
           "$VERSION_TYPE" "$IS_PRERELEASE"
+
+      - name: Reuse the Mac build that passed on main
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/release-checks.mjs reuse react-native
 
   validate-android:
     needs: [release-branch]
@@ -131,6 +143,7 @@ jobs:
 
   validate-ios:
     needs: [release-branch]
+    if: needs.release-branch.outputs.mac_verified != 'true'
     runs-on: macos-26
     timeout-minutes: 60
     defaults:
@@ -201,7 +214,14 @@ jobs:
 
   deploy:
     environment: release
-    needs: [validate-android, validate-ios]
+    needs: [release-branch, validate-android, validate-ios]
+    # A reused Mac build leaves its job skipped, which would skip this one too.
+    if: >-
+      ${{ !cancelled() &&
+      needs.release-branch.result == 'success' &&
+      needs.validate-android.result == 'success' &&
+      (needs.validate-ios.result == 'success' ||
+      (needs.validate-ios.result == 'skipped' && needs.release-branch.outputs.mac_verified == 'true')) }}
     permissions:
       actions: write
       contents: write

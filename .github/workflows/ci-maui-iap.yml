@@ -170,6 +170,8 @@ jobs:
 
   app-store-artifact:
     name: App Store artifact (pinned Xcode)
+    # A version commit builds the same source as the commit before it.
+    if: github.actor != 'openiap-release-ci[bot]'
     runs-on: macos-26
     timeout-minutes: 30
     steps:
@@ -198,7 +200,10 @@ jobs:
     # This lane proves source compatibility with the upcoming Xcode 27 SDK.
     # The separate app-store-artifact lane guards the XCFramework that can be
     # packed into a stable NuGet release.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    # A version commit builds the same source as the commit before it.
+    if: >-
+      github.actor != 'openiap-release-ci[bot]' &&
+      (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
