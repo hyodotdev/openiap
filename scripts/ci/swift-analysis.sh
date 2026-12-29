@@ -13,13 +13,15 @@ usage() {
   exit 2
 }
 
-# Usage: xcodebuild_example <action> <destination> <workspace> <scheme> [argument...]
+# Usage: xcodebuild_example <action> <destination> <workspace|project.xcodeproj> <scheme> [argument...]
 # One simulator architecture is enough here.
 xcodebuild_example() {
-  local action="$1" destination="$2" workspace="$3" scheme="$4"
+  local action="$1" destination="$2" scheme="$4"
+  local container=(-workspace "$3.xcworkspace")
+  [[ "$3" != *.xcodeproj ]] || container=(-project "$3")
   shift 4
   xcodebuild "$action" \
-    -workspace "$workspace.xcworkspace" \
+    "${container[@]}" \
     -scheme "$scheme" \
     -destination "$destination" \
     -configuration Debug \
@@ -129,8 +131,7 @@ case "$phase:$component" in
     ;;
   build:crosstive)
     cd libraries/crosstive-iap/example/ios
-    # The project has no workspace of its own; Xcode keeps one inside it.
-    build_example CrosstiveIapExample.xcodeproj/project CrosstiveIapExample
+    build_example CrosstiveIapExample.xcodeproj CrosstiveIapExample
     ;;
   prepare:flutter) flutter --version ;;
   build:flutter)

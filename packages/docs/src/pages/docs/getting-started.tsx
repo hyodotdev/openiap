@@ -471,6 +471,7 @@ await iap.request_purchase(props)`}</CodeBlock>
               — install + native config per framework (
               <Link to="/docs/setup/expo">Expo</Link>,{' '}
               <Link to="/docs/setup/react-native">React Native</Link>,{' '}
+              <Link to="/docs/setup/crosstive">Crosstive</Link>,{' '}
               <Link to="/docs/setup/flutter">Flutter</Link>,{' '}
               <Link to="/docs/setup/kmp">Kotlin Multiplatform</Link>,{' '}
               <Link to="/docs/setup/maui">.NET MAUI</Link>,{' '}

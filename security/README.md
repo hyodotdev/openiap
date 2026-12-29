@@ -80,7 +80,7 @@ CI installs and scans every committed dependency lock: the root Bun workspace,
 the standalone Expo and Crosstive packages and examples, the Expo and React Native Vega
 examples, the agent toolchain, and the React Native Yarn and Ruby projects.
 OSV-Scanner also covers the Apple package's Bundler lock. The
-eight Bun graphs are also submitted as exact GitHub dependency snapshots.
+nine Bun graphs are also submitted as exact GitHub dependency snapshots.
 Dependabot version-update pull requests cover `packages/kit`, GitHub Actions,
 the kit Dockerfile, and the React Native CocoaPods toolchain:
 
@@ -122,7 +122,7 @@ git grep -n ignoreUntil -- '*osv-scanner.toml'
 
 GitHub does not parse `bun.lock` directly. The
 [`dependency-submission.yml`](../.github/workflows/dependency-submission.yml)
-workflow converts every exact npm resolution in all eight Bun locks into
+workflow converts every exact npm resolution in all nine Bun locks into
 commit-bound dependency snapshots. Pull requests validate the snapshot with a
 read-only token. Submission runs only after changes reach `main`, on the weekly
 schedule, or through a manual dispatch. React Native's Yarn lock remains covered
