@@ -38,6 +38,12 @@ jobs:
   release-branch:
     name: Validate release branch
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    outputs:
+      mac_verified: ${{ steps.reuse.outputs.mac_verified }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -68,6 +74,12 @@ jobs:
         run: >-
           node scripts/release-branch-policy.mjs native-gate flutter
           "$VERSION_TYPE" "$IS_PRERELEASE"
+
+      - name: Reuse the Mac build that passed on main
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/release-checks.mjs reuse flutter
 
   validate-android:
     needs: [release-branch]
@@ -122,6 +134,7 @@ jobs:
 
   validate-apple-swiftpm:
     needs: [release-branch]
+    if: needs.release-branch.outputs.mac_verified != 'true'
     runs-on: xcode-27
     timeout-minutes: 60
     defaults:
@@ -146,7 +159,14 @@ jobs:
         run: bash scripts/verify-apple-swiftpm-consumer-build.sh
 
   deploy:
-    needs: [validate-android, validate-apple-swiftpm]
+    needs: [release-branch, validate-android, validate-apple-swiftpm]
+    # A reused Mac build leaves its job skipped, which would skip this one too.
+    if: >-
+      ${{ !cancelled() &&
+      needs.release-branch.result == 'success' &&
+      needs.validate-android.result == 'success' &&
+      (needs.validate-apple-swiftpm.result == 'success' ||
+      (needs.validate-apple-swiftpm.result == 'skipped' && needs.release-branch.outputs.mac_verified == 'true')) }}
     environment: release
     permissions:
       actions: write

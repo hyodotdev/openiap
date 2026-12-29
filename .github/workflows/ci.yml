@@ -117,6 +117,9 @@ jobs:
       - name: Test the runner-capacity rerun helper
         run: node --test scripts/ci/rerun-runner-capacity.test.mjs
 
+      - name: Test the checks a release relies on
+        run: node --test scripts/ci/release-checks.test.mjs
+
   audit-lockfile:
     name: Audit Lockfile Sync
     needs: changes
@@ -873,7 +876,7 @@ jobs:
   test-ios:
     name: Test iOS
     needs: changes
-    if: needs.changes.outputs.ios == 'true'
+    if: needs.changes.outputs.ios == 'true' && github.actor != 'openiap-release-ci[bot]'
     runs-on: macos-26
     steps:
       - name: Checkout
@@ -919,7 +922,7 @@ jobs:
   test-ios-compiler-boundaries:
     name: Build iOS guard boundary (Xcode 16.3)
     needs: changes
-    if: needs.changes.outputs.ios == 'true'
+    if: needs.changes.outputs.ios == 'true' && github.actor != 'openiap-release-ci[bot]'
     runs-on: macos-15
     steps:
       - name: Checkout

@@ -158,7 +158,10 @@ jobs:
 
   apple-xcode-27:
     name: Apple examples (Flutter 3.44 + Xcode 27)
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    # A version commit builds the same source as the commit before it.
+    if: >-
+      github.actor != 'openiap-release-ci[bot]' &&
+      (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: xcode-27
     timeout-minutes: 60
     steps:

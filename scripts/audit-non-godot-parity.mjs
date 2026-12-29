@@ -5385,6 +5385,7 @@ function checkFrameworkDependencyHygiene() {
       },
       "publish-nuget": {
         needs: ["publish"],
+        if: "${{ !cancelled() && needs.publish.result == 'success' }}",
         name: "Publish to NuGet.org",
         environment: "release",
         permissions: { "id-token": "write" },
@@ -5433,6 +5434,15 @@ function checkFrameworkDependencyHygiene() {
     const needsOf = (job) => [].concat(job?.needs ?? []);
     const publish =
       jobs.publish && typeof jobs.publish === "object" ? jobs.publish : {};
+    // Only a Mac build that main already passed may leave validation skipped.
+    const publishGate = [
+      "${{ !cancelled() &&",
+      "needs.release-branch.result == 'success' &&",
+      "needs.validate.result == 'success' &&",
+      "needs.nuget-login-check.result == 'success' &&",
+      "(needs.validate-multitarget.result == 'success' ||",
+      "(needs.validate-multitarget.result == 'skipped' && needs.release-branch.outputs.mac_verified == 'true')) }}",
+    ].join(" ");
     const publishSteps = Array.isArray(publish.steps) ? publish.steps : [];
     const [checkNuget, upload, tag] = [
       "Check if NuGet package already published",
@@ -5445,7 +5455,7 @@ function checkFrameworkDependencyHygiene() {
         ([id, job]) => canonical(jobs[id]) !== canonical(job),
       ) ||
       !needsOf(publish).includes("nuget-login-check") ||
-      "if" in publish ||
+      canonical(publish.if) !== canonical(publishGate) ||
       "continue-on-error" in publish ||
       canonical(publish.permissions) !== canonical({ contents: "read" }) ||
       !(checkNuget >= 0 && checkNuget < upload && upload < tag) ||
@@ -8730,7 +8740,8 @@ function checkXcode27StoreKitCoverage() {
       workflowPath,
       [
         "ios-xcode-27:",
-        "if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository",
+        "github.actor != 'openiap-release-ci[bot]' &&",
+        "(github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)",
         "runs-on: xcode-27",
         "generic/platform=iOS Simulator",
         "CODE_SIGNING_ALLOWED=NO",
@@ -8783,7 +8794,7 @@ function checkXcode27StoreKitCoverage() {
     ".github/workflows/release-flutter.yml",
     [
       "validate-apple-swiftpm",
-      "needs: [validate-android, validate-apple-swiftpm]",
+      "needs: [release-branch, validate-android, validate-apple-swiftpm]",
     ],
     "Flutter release Apple Swift package coverage",
   );
@@ -8823,7 +8834,8 @@ function checkXcode27StoreKitCoverage() {
     ".github/workflows/ci-maui-iap.yml",
     [
       "ios-binding:",
-      "if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository",
+      "github.actor != 'openiap-release-ci[bot]' &&",
+      "(github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)",
       "runs-on: xcode-27",
     ],
     "MAUI Xcode 27 runner fork guard",

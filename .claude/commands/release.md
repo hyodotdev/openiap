@@ -230,8 +230,9 @@ release starts from the preceding version commit. After an Apple or Google
 release, confirm the native workflow has synchronized its package metadata before
 dispatching the
 next package or docs release. Do not dispatch the full list in parallel.
-Before each later dispatch, wait for the previous version commit's checks as
-`knowledge/internal/06-git-deployment.md#main-and-release-channels` requires.
+Before each dispatch, `node scripts/ci/release-checks.mjs ready` must print
+`READY`, as `knowledge/internal/06-git-deployment.md#main-and-release-channels`
+requires.
 
 ## Published but the Workflow Failed
 

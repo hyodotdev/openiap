@@ -63,6 +63,11 @@ export const pushAlwaysFilters = Object.freeze([
   "parity",
 ]);
 
+// Mac jobs skip the release App's version commits, which build the same source
+// as the commit before them.
+const NOT_VERSION_COMMIT = "github.actor != 'openiap-release-ci[bot]'";
+const macFilters = Object.freeze(["ios"]);
+
 export const unconditionalCiJobs = Object.freeze([
   "audit-release-state",
   "changes",
@@ -768,9 +773,11 @@ export const cases = Object.freeze([
     name: "xcode-pin",
     files: [".github/actions/setup-xcode/action.yml"],
     jobs: [
+      "ci-expo-iap.yml",
       "ci-godot-iap.yml",
       "ci-kmp-iap.yml",
       "ci-maui-iap.yml",
+      "ci-react-native-iap.yml",
       "ci:audit-lockfile",
       "ci:audit-parity",
       "ci:test-ios",
@@ -1296,7 +1303,10 @@ function findCoverageViolations(root) {
         continue;
       }
 
-      const gate = `needs.changes.outputs.${name} == 'true'`;
+      const gate = [
+        `needs.changes.outputs.${name} == 'true'`,
+        ...(macFilters.includes(name) ? [NOT_VERSION_COMMIT] : []),
+      ].join(" && ");
       if (job.if !== gate) {
         findings.push(
           `ci.yml: job ${jobId} must gate on needs.changes.outputs.${name}`,

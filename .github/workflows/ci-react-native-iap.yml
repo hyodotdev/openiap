@@ -11,6 +11,7 @@ on:
       - "scripts/test-android-gradle-compatibility.mjs"
       - "scripts/ci/wait-for-openiap-natives.mjs"
       - "scripts/ci/retry-gradle.sh"
+      - "scripts/ci/apple-matches-release.sh"
       - ".github/actions/setup-gradle/**"
       - "specs/client/generated/types.ts"
       - "packages/apple/Sources/**"
@@ -30,6 +31,7 @@ on:
       - ".github/actions/coverage-report/**"
       - "scripts/test-ios-log-sanitizers.sh"
       - "scripts/test-rn-error-serialization.sh"
+      - ".github/actions/setup-xcode/**"
       - ".github/workflows/ci-react-native-iap.yml"
       - ".github/actions/setup-ruby/action.yml"
       - ".java-version"
@@ -45,6 +47,7 @@ on:
       - "scripts/test-android-gradle-compatibility.mjs"
       - "scripts/ci/wait-for-openiap-natives.mjs"
       - "scripts/ci/retry-gradle.sh"
+      - "scripts/ci/apple-matches-release.sh"
       - ".github/actions/setup-gradle/**"
       - "specs/client/generated/types.ts"
       - "packages/apple/Sources/**"
@@ -64,6 +67,7 @@ on:
       - ".github/actions/coverage-report/**"
       - "scripts/test-ios-log-sanitizers.sh"
       - "scripts/test-rn-error-serialization.sh"
+      - ".github/actions/setup-xcode/**"
       - ".github/workflows/ci-react-native-iap.yml"
       - ".github/actions/setup-ruby/action.yml"
       - ".java-version"
@@ -275,7 +279,10 @@ jobs:
 
   ios-xcode-27:
     name: iOS example (Xcode 27)
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    # A version commit builds the same source as the commit before it.
+    if: >-
+      github.actor != 'openiap-release-ci[bot]' &&
+      (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -331,3 +338,54 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             ARCHS=arm64 \
             COMPILER_INDEX_STORE_ENABLE=NO
+
+  ios-published-package:
+    name: Published Swift package (Xcode 26.6)
+    # Installed apps resolve the published Swift package, which the example jobs
+    # do not build. A release reuses this job, so it runs once per source push.
+    if: github.event_name == 'push' && github.actor != 'openiap-release-ci[bot]'
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Compare openiap-apple with its published release
+        id: apple
+        run: |
+          published="$(bash "$GITHUB_WORKSPACE/scripts/ci/apple-matches-release.sh")"
+          echo "published=$published" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 20
+
+      - name: Setup Ruby
+        uses: ./.github/actions/setup-ruby
+        with:
+          working-directory: libraries/react-native-iap/example
+
+      - name: Enable Corepack
+        run: corepack enable && corepack prepare yarn@3.6.1 --activate
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Generate Nitro bridge
+        run: yarn nitrogen
+
+      - name: Install Ruby dependencies
+        working-directory: libraries/react-native-iap/example
+        run: BUNDLE_FROZEN=true bundle install
+
+      - name: Set up Xcode
+        uses: ./.github/actions/setup-xcode
+
+      - name: Build against the published OpenIAP Swift package
+        if: steps.apple.outputs.published == 'true'
+        working-directory: libraries/react-native-iap
+        env:
+          POD: bundle exec pod
+        run: bash scripts/verify-ios-swiftpm-consumer.sh
