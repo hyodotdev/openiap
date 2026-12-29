@@ -79,12 +79,18 @@ class QueryPurchasesRaceTest {
     @Test
     fun `getAvailableItems reads both product types only for All`() = runBlocking {
         val module = OpenIapModule(ApplicationProvider.getApplicationContext<android.content.Context>())
-        OpenIapModule::class.java.getDeclaredField("billingClient").apply { isAccessible = true }
-            .set(module, DuplicateBillingClient(purchases = listOf(billingPurchase("coins", "token"))))
+        for ((type, queried) in listOf(
+            ProductQueryType.All to setOf(BillingClient.ProductType.INAPP, BillingClient.ProductType.SUBS),
+            ProductQueryType.Subs to setOf(BillingClient.ProductType.SUBS),
+            ProductQueryType.InApp to setOf(BillingClient.ProductType.INAPP),
+        )) {
+            val client = DuplicateBillingClient(purchases = listOf(billingPurchase("coins", "token")))
+            OpenIapModule::class.java.getDeclaredField("billingClient").apply { isAccessible = true }
+                .set(module, client)
 
-        assertEquals(2, module.getAvailableItems(ProductQueryType.All).size)
-        assertEquals(1, module.getAvailableItems(ProductQueryType.Subs).size)
-        assertEquals(1, module.getAvailableItems(ProductQueryType.InApp).size)
+            assertEquals(queried.size, module.getAvailableItems(type).size)
+            assertEquals(queried, client.queriedTypes.toSet())
+        }
     }
 
     @Test
@@ -369,6 +375,7 @@ class QueryPurchasesRaceTest {
     ) : BillingClient() {
         val callbackFailures = Collections.synchronizedList(mutableListOf<Throwable>())
         val productDetailsQueryCount = AtomicInteger(0)
+        val queriedTypes = java.util.concurrent.CopyOnWriteArrayList<String>()
         var lastQueryPurchasesParams: QueryPurchasesParams? = null
             private set
         private val purchaseResponseCodes =
@@ -379,6 +386,7 @@ class QueryPurchasesRaceTest {
             listener: PurchasesResponseListener
         ) {
             lastQueryPurchasesParams = params
+            queriedTypes += params.zza()
             if (throwsOnQueryPurchases) {
                 throw IllegalStateException("query failed")
             }

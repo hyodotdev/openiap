@@ -1202,25 +1202,27 @@ function Releases() {
             </Link>{' '}
             shows how to name one.
           </p>
-          <h5 style={{ margin: '0 0 0.5rem 0' }}>Also fixed</h5>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Common changes</h5>
+          <p>
+            In every framework library, a store delivery repeated from an
+            earlier purchase no longer answers a newer purchase request.
+          </p>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>
+            Protocols and native packages
+          </h5>
           <ul>
             <li>
-              <strong>Meta Horizon</strong>
+              <strong>openiap-google 4.5.4</strong>
               <ul>
                 <li>
-                  Requesting a product the user already owns returns that
-                  purchase at once. It used to wait five minutes and refuse
-                  every other purchase meanwhile.
+                  On Meta Horizon, requesting a product the user already owns
+                  returns that purchase at once. It used to wait five minutes
+                  and refuse every other purchase meanwhile.
                 </li>
                 <li>
-                  A second billing client in one process connects instead of
-                  crashing the app when it reads purchases.
+                  On Meta Horizon, a second billing client in one process
+                  connects instead of crashing the app when it reads purchases.
                 </li>
-              </ul>
-            </li>
-            <li>
-              <strong>Google Play and OpenIapStore on Android</strong>
-              <ul>
                 <li>
                   <code>OpenIapStore</code> reports a purchase that still awaits
                   payment as <code>Info</code> with &quot;Purchase
@@ -1241,7 +1243,7 @@ function Releases() {
               </ul>
             </li>
             <li>
-              <strong>Apple</strong>
+              <strong>openiap-apple 4.5.4</strong>
               <ul>
                 <li>
                   A subscriber in billing grace stays active when StoreKit
@@ -1263,15 +1265,24 @@ function Releases() {
                 </li>
               </ul>
             </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Framework libraries</h5>
+          <ul>
             <li>
-              <strong>Vega OS (react-native-iap and expo-iap)</strong>
+              <strong>
+                react-native-iap 17.7.6, expo-iap 6.8.6 and crosstive-iap 0.1.1
+              </strong>
               <ul>
                 <li>
-                  The Vega entry exports the same error helpers as the other
-                  platforms.
+                  A payload cache without <code>removeItem</code> no longer
+                  keeps a payload IAPKit has deleted.
                 </li>
                 <li>
-                  In react-native-iap, listeners keep working after{' '}
+                  On Vega OS, react-native-iap and expo-iap export the same
+                  error helpers as on the other platforms.
+                </li>
+                <li>
+                  On Vega OS, react-native-iap listeners keep working after{' '}
                   <code>endConnection</code> and a new{' '}
                   <code>initConnection</code>, and a cancelled purchase no
                   longer reports other products the user owns.
@@ -1279,26 +1290,13 @@ function Releases() {
               </ul>
             </li>
             <li>
-              <strong>Framework SDKs</strong>
-              <ul>
-                <li>
-                  A store delivery repeated from an earlier purchase no longer
-                  answers a newer purchase request.
-                </li>
-                <li>
-                  A payload cache without <code>removeItem</code> no longer
-                  keeps a payload IAPKit has deleted.
-                </li>
-                <li>
-                  <strong>kmp-iap</strong>: on iOS,{' '}
-                  <code>getReceiptDataIOS</code> throws when StoreKit fails
-                  instead of returning <code>null</code>.
-                </li>
-                <li>
-                  <strong>OpenIap.Maui</strong>: an unexpected IAPKit answer
-                  throws <code>KitApiError</code>.
-                </li>
-              </ul>
+              <strong>kmp-iap 4.6.5</strong>: on iOS,{' '}
+              <code>getReceiptDataIOS</code> throws when StoreKit fails instead
+              of returning <code>null</code>.
+            </li>
+            <li>
+              <strong>OpenIap.Maui 3.6.5</strong>: an unexpected IAPKit answer
+              throws <code>KitApiError</code>.
             </li>
           </ul>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>

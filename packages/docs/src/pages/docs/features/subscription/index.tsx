@@ -1451,19 +1451,18 @@ const purchaseSubscription = async (subscriptionId: string) => {
   const subscription = subscriptions.find((s) => s.id === subscriptionId);
   if (!subscription) return;
 
-  // Sell the first offer; pick another one here if your screen shows it
+  // Sell the first offer; pick another one here if your screen shows it.
+  // Amazon offers have no token, so the request names none there.
   const offerToken = subscription.subscriptionOffers?.[0]?.offerTokenAndroid;
-  if (!offerToken) {
-    console.error('No subscription offers available');
-    return;
-  }
 
   await requestPurchase({
     request: {
       apple: { sku: subscriptionId },
       google: {
         skus: [subscriptionId],
-        subscriptionOffers: [{ sku: subscriptionId, offerToken }],
+        subscriptionOffers: offerToken
+          ? [{ sku: subscriptionId, offerToken }]
+          : undefined,
       },
     },
     type: 'subs',
@@ -1641,16 +1640,19 @@ async Task PurchaseSubscriptionAsync(string subscriptionId, ProductSubscriptionA
         print("No subscription offers available")
         return
 
-    # Sell the first offer; pick another one here if your screen shows it
-    var offer = Types.AndroidSubscriptionOfferInput.new()
-    offer.sku = subscription_id
-    offer.offer_token = subscription.subscription_offers[0].offer_token_android
-
     var props = Types.RequestPurchaseProps.new()
     props.request_subscription = Types.RequestSubscriptionPropsByPlatforms.new()
     props.request_subscription.google = Types.RequestSubscriptionAndroidProps.new()
     props.request_subscription.google.skus.assign([subscription_id])
-    props.request_subscription.google.subscription_offers.assign([offer])
+
+    # Sell the first offer; pick another one here if your screen shows it.
+    # Amazon offers have no token, so the request names none there.
+    var offer_token = subscription.subscription_offers[0].offer_token_android
+    if offer_token:
+        var offer = Types.AndroidSubscriptionOfferInput.new()
+        offer.sku = subscription_id
+        offer.offer_token = offer_token
+        props.request_subscription.google.subscription_offers.assign([offer])
     props.type = Types.ProductQueryType.SUBS
 
     await iap.request_purchase(props)`}</CodeBlock>

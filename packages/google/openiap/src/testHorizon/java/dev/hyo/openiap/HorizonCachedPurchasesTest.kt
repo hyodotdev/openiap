@@ -29,10 +29,13 @@ class HorizonCachedPurchasesTest {
         private val responseCode: Int,
         private val purchases: List<HorizonPurchase>?,
     ) : RecordingBillingClient() {
+        val queriedTypes = java.util.concurrent.CopyOnWriteArrayList<String>()
+
         override fun queryPurchasesAsync(
             queryPurchasesParams: QueryPurchasesParams,
             listener: PurchasesResponseListener,
         ) {
+            queriedTypes += queryPurchasesParams.productType
             listener.onQueryPurchasesResponse(
                 BillingResult.newBuilder()
                     .setResponseCode(responseCode)
@@ -104,12 +107,18 @@ class HorizonCachedPurchasesTest {
     @Test
     fun `getAvailableItems reads both product types only for All`() = runBlocking {
         val module = OpenIapModule(ApplicationProvider.getApplicationContext<android.content.Context>())
-        OpenIapModule::class.java.getDeclaredField("billingClient").apply { isAccessible = true }
-            .set(module, RespondingClient(BillingClient.BillingResponseCode.OK, listOf(horizonPurchase("coins"))))
+        for ((type, queried) in listOf(
+            ProductQueryType.All to setOf(BillingClient.ProductType.INAPP, BillingClient.ProductType.SUBS),
+            ProductQueryType.Subs to setOf(BillingClient.ProductType.SUBS),
+            ProductQueryType.InApp to setOf(BillingClient.ProductType.INAPP),
+        )) {
+            val client = RespondingClient(BillingClient.BillingResponseCode.OK, listOf(horizonPurchase("coins")))
+            OpenIapModule::class.java.getDeclaredField("billingClient").apply { isAccessible = true }
+                .set(module, client)
 
-        assertEquals(2, module.getAvailableItems(ProductQueryType.All).size)
-        assertEquals(1, module.getAvailableItems(ProductQueryType.Subs).size)
-        assertEquals(1, module.getAvailableItems(ProductQueryType.InApp).size)
+            assertEquals(queried.size, module.getAvailableItems(type).size)
+            assertEquals(queried, client.queriedTypes.toSet())
+        }
     }
 
     @Test

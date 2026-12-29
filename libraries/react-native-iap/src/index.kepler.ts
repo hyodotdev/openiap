@@ -184,9 +184,10 @@ export const initConnection: MutationField<'initConnection'> = async (
 };
 
 export const endConnection: MutationField<'endConnection'> = async () => {
-  const ended = await getModule().endConnection();
+  const ending = getModule().endConnection();
+  // The adapter has dropped them by now; one added while it finishes stays attached.
   for (const entry of vegaListeners) entry.detach = undefined;
-  return ended;
+  return ending;
 };
 
 export const fetchProducts = async (

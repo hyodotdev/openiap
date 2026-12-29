@@ -321,13 +321,13 @@ bridges.
 These are published behavior. Change one only as a reviewed public change, not
 while moving code into a shared file:
 
-| Behavior                                                     | `react-native-iap`                             | `expo-iap`                                  | `crosstive-iap`                         |
-| ------------------------------------------------------------ | ---------------------------------------------- | ------------------------------------------- | --------------------------------------- |
-| `requestPurchase` that failed, was cancelled, or was refused | Resolves with `[]`; an invalid request rejects, and so does any failure on Vega OS | Rejects with the error                      | Rejects with the error                  |
-| `getActiveSubscriptions` from `useIAP`                       | Returns the list                               | Returns nothing; read `activeSubscriptions` | Returns the list                        |
-| `deepLinkToSubscriptionsIOS`                                 | Resolves with a boolean                        | Resolves with nothing                       | Resolves with nothing                   |
-| `deepLinkToSubscriptionsAndroid`                             | Not exported                                   | Resolves with nothing                       | Resolves with nothing                   |
-| IAPKit key when a call passes none                           | From Info.plist or the Android manifest        | From the config plugin                      | From Info.plist or the Android manifest |
+| Behavior                                                     | `react-native-iap`                                                                                                                        | `expo-iap`                                  | `crosstive-iap`                         |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | --------------------------------------- |
+| `requestPurchase` that failed, was cancelled, or was refused | Resolves with `[]`; an invalid request rejects. On Vega OS a failure rejects too, unless the store reports the requested product as owned | Rejects with the error                      | Rejects with the error                  |
+| `getActiveSubscriptions` from `useIAP`                       | Returns the list                                                                                                                          | Returns nothing; read `activeSubscriptions` | Returns the list                        |
+| `deepLinkToSubscriptionsIOS`                                 | Resolves with a boolean                                                                                                                   | Resolves with nothing                       | Resolves with nothing                   |
+| `deepLinkToSubscriptionsAndroid`                             | Not exported                                                                                                                              | Resolves with nothing                       | Resolves with nothing                   |
+| IAPKit key when a call passes none                           | From Info.plist or the Android manifest                                                                                                   | From the config plugin                      | From Info.plist or the Android manifest |
 
 ### Order of work
 
