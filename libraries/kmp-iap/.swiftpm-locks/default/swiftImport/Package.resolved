@@ -1,0 +1,14 @@
+{
+  "pins" : [
+    {
+      "identity" : "openiap",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/hyodotdev/openiap.git",
+      "state" : {
+        "revision" : "3e9f9c9ab8a433f69e088726aecd97ab61feb502",
+        "version" : "4.5.3"
+      }
+    }
+  ],
+  "version" : 2
+}
