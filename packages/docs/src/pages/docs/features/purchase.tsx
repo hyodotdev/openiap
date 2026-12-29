@@ -1728,37 +1728,27 @@ useEffect(() => {
   });
 }, []);
 
-// --- Or via the useIAP() hook (also exported from react-native-iap) ---
-// useIAP's getAvailablePurchases() returns Promise<void> and writes into the
-// reactive availablePurchases array — react to it in an effect to process
-// any pending transactions found at launch.
+// --- Or with the useIAP() hook (also exported from react-native-iap) ---
+// The callback handles new purchases; the effect handles the ones left
+// unfinished before launch. A store can report one to both, so handlePurchase
+// must be safe to run again for the same purchase.
 import { useIAP } from 'expo-iap';
 
 function PendingPurchaseHandler() {
-  const { connected, availablePurchases, getAvailablePurchases } = useIAP({
+  const { connected } = useIAP({
     // Return the promise, so owned purchases refresh once you finish.
     onPurchaseSuccess: (purchase) =>
       handlePurchase(purchase).catch((error) => {
-        console.warn('Pending purchase processing failed:', error);
+        console.warn('Purchase processing failed:', error);
       }),
   });
 
   useEffect(() => {
     if (!connected) return;
-    void getAvailablePurchases().catch((error) =>
-      console.warn('Pending purchase lookup failed:', error),
+    void checkPendingPurchases().catch((error) =>
+      console.warn('Pending purchase processing failed:', error),
     );
-  }, [connected, getAvailablePurchases]);
-
-  // Owned products stay in this list after you finish them, so handlePurchase
-  // must be safe to run again for the same purchase.
-  useEffect(() => {
-    availablePurchases.forEach((purchase) => {
-      void handlePurchase(purchase).catch((error) => {
-        console.warn('Pending purchase processing failed:', error);
-      });
-    });
-  }, [availablePurchases]);
+  }, [connected]);
 
   return null;
 }`}</CodeBlock>

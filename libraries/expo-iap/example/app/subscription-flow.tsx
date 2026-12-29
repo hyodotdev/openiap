@@ -1555,13 +1555,7 @@ function SubscriptionFlowContainer() {
     try {
       await getActiveSubscriptions();
     } catch (error) {
-      console.log(
-        'Error checking subscription status:',
-        extractErrorMessage(error),
-      );
-      console.log(
-        'Subscription status check failed, but existing state preserved',
-      );
+      setPurchaseResult(`Status check failed: ${extractErrorMessage(error)}`);
     } finally {
       isCheckingStatusRef.current = false;
       setIsCheckingStatus(false);

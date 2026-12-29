@@ -1744,10 +1744,7 @@ function SubscriptionFlowContainer() {
         console.log('===================================\n');
       }
     } catch (error) {
-      console.log(
-        'Error checking subscription status:',
-        getErrorMessage(error),
-      );
+      setPurchaseResult(`Status check failed: ${getErrorMessage(error)}`);
     } finally {
       setIsCheckingStatus(false);
     }

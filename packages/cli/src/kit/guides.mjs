@@ -46,6 +46,10 @@ const iapkitPublishableKey = ${apiKeyLiteral};
 const expectedProductId = ${productIdLiteral};
 
 export async function verifyAndGrant(purchase: Purchase) {
+  // Amazon and Meta Horizon purchases take their own payload.
+  if (purchase.store !== 'apple' && purchase.store !== 'google') {
+    throw new Error(\`This example cannot verify store \${purchase.store}\`);
+  }
   const token = purchase.purchaseToken ?? '';
   const result = await verifyPurchaseWithProvider({
     provider: 'iapkit',
