@@ -21,7 +21,6 @@ import {
   isTransactionVerifiedIOS,
   latestTransactionIOS,
   subscriptionStatusIOS,
-  ErrorCode,
   type ProductQueryType,
   type Purchase,
 } from 'crosstive-iap';
@@ -161,15 +160,8 @@ const IOS_CHECKS: Check[] = [
       );
     },
   ],
-  // A development build has no receipt file, which this API reports as an error.
-  [
-    'getReceiptDataIOS',
-    () =>
-      getReceiptDataIOS().then(
-        Boolean,
-        (error) => error.code === ErrorCode.PurchaseVerificationFailed,
-      ),
-  ],
+  // Null when the app has no receipt file, as in a development build.
+  ['getReceiptDataIOS', async () => (await getReceiptDataIOS()) !== ''],
   // Null unless the app was opened from a promoted product.
   ['getPromotedProductIOS', async () => !(await getPromotedProductIOS())],
   [
