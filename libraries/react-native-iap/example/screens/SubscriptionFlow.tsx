@@ -1779,7 +1779,7 @@ function SubscriptionFlowContainer() {
       setProcessingProductId(itemId);
       setPurchaseResult('Processing subscription...');
 
-      // Horizon needs an offer named when a plan has several; Amazon has none.
+      // Buy the offer whose price is shown. Amazon has no offer token.
       const firstOffer = subscriptions.find(({id}) => id === itemId)
         ?.subscriptionOffers?.[0];
       const offerToken = firstOffer?.offerTokenAndroid;
