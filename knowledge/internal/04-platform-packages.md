@@ -676,6 +676,14 @@ must not silently disappear or turn into a separate test app. A Kit-only change
 may reuse existing example flows, but does not count as completing missing
 example parity.
 
+Every example's All Products screen (the store panel in Godot) loads the catalog
+with one `type: 'all'` query and has a **Check Store APIs** button. It calls
+each store API that needs no purchase, sign-in or store screen, and checks the
+answer, because a broken bridge can return an empty list without an error. When
+the schema gains an operation, list it in `scripts/e2e/api-coverage.mjs`, which
+records the scenario that covers it or why none can; its test, which CI runs,
+fails until every example that offers the operation calls it.
+
 Do not install a standalone API probe or replace an example's entry point with
 a task-only probe. A normal bundle id on a probe does not make it an example.
 Keep automation drivers separate from the app; they must navigate the same

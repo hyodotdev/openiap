@@ -7,10 +7,6 @@ import com.margelo.nitro.core.NullType
 import com.margelo.nitro.core.Promise
 import dev.hyo.openiap.AndroidSubscriptionOfferInput as OpenIapAndroidSubscriptionOfferInput
 import dev.hyo.openiap.DeepLinkOptions as OpenIapDeepLinkOptions
-import dev.hyo.openiap.FetchProductsResult
-import dev.hyo.openiap.FetchProductsResultAll
-import dev.hyo.openiap.FetchProductsResultProducts
-import dev.hyo.openiap.FetchProductsResultSubscriptions
 import dev.hyo.openiap.PurchaseError as OpenIapPurchaseError
 import dev.hyo.openiap.OpenIapError
 import dev.hyo.openiap.OpenIapProvider
@@ -1363,12 +1359,6 @@ class HybridRnIap : HybridRnIapSpec() {
             SubscriptionReplacementModeAndroid.KEEP_EXISTING -> OpenIapSubscriptionReplacementMode.KeepExisting
             SubscriptionReplacementModeAndroid.UNKNOWN_REPLACEMENT_MODE -> OpenIapSubscriptionReplacementMode.UnknownReplacementMode
         }
-    }
-
-    private fun FetchProductsResult.productsOrEmpty(): List<ProductCommon> = when (this) {
-        is FetchProductsResultProducts -> this.value.orEmpty().filterIsInstance<ProductCommon>()
-        is FetchProductsResultSubscriptions -> this.value.orEmpty().filterIsInstance<ProductCommon>()
-        is FetchProductsResultAll -> this.value.orEmpty().filterIsInstance<ProductCommon>()
     }
 
     private fun dev.hyo.openiap.RequestPurchaseResult?.purchasesOrEmpty(): List<OpenIapPurchase> = when (this) {

@@ -6,6 +6,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_inapp_purchase/flutter_inapp_purchase.dart';
 import '../app_purchase_flow.dart';
 import '../widgets/product_detail_modal.dart';
+import '../widgets/store_api_check.dart';
 import '../constants.dart';
 
 class AllProductsScreen extends StatefulWidget {
@@ -475,6 +476,7 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
                             ],
                           ),
                         ),
+                      const StoreApiCheck(),
                       // Display all products grouped by type
                       if (_allProducts.isNotEmpty) ...[
                         // Group and display products by type

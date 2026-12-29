@@ -33,6 +33,8 @@
                            VerticalOptions="Center" />
                 </Border>
 
+                <components:StoreApiCheck />
+
                 <!-- In-App products -->
                 <VerticalStackLayout Spacing="6">
                     <Label Text="Products (In-App)" FontSize="18" FontAttributes="Bold" TextColor="#1A1A1A" />

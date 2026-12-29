@@ -213,6 +213,24 @@ const CROSSTIVE_RELEASES: readonly ReleaseMetadata[] = [
   { name: '@hyodotdev/openiap', version: '0.6.2', tag: 'openiap-0.6.2' },
 ];
 
+const ANDROID_ALL_PRODUCTS_RELEASES: readonly ReleaseMetadata[] = [
+  { name: 'openiap-google', version: '4.5.3', tag: 'google-4.5.3' },
+  {
+    name: 'react-native-iap',
+    version: '17.7.4',
+    tag: 'react-native-iap-17.7.4',
+  },
+  { name: 'expo-iap', version: '6.8.4', tag: 'expo-iap-6.8.4' },
+  {
+    name: 'flutter_inapp_purchase',
+    version: '11.8.4',
+    tag: 'flutter-iap-11.8.4',
+  },
+  { name: 'godot-iap', version: '4.7.4', tag: 'godot-iap-4.7.4' },
+  { name: 'kmp-iap', version: '4.6.4', tag: 'kmp-iap-4.6.4' },
+  { name: 'OpenIap.Maui', version: '3.6.4', tag: 'maui-iap-3.6.4' },
+];
+
 const LOWER_ANDROID_REQUIREMENT_RELEASES: readonly ReleaseMetadata[] = [
   { name: 'openiap-apple', version: '4.5.3', tag: '4.5.3' },
   { name: 'openiap-google', version: '4.5.2', tag: 'google-4.5.2' },
@@ -1138,15 +1156,15 @@ function Releases() {
 
   const allNotes: Note[] = [
     {
-      id: 'crosstive-iap-2026-12-27',
-      date: new Date('2026-12-27'),
+      id: 'crosstive-iap-2026-12-29',
+      date: new Date('2026-12-29'),
       element: (
-        <div key="crosstive-iap-2026-12-27" style={noteCardStyle}>
+        <div key="crosstive-iap-2026-12-29" style={noteCardStyle}>
           {CROSSTIVE_RELEASES.map((release) => (
             <span key={release.tag} id={release.tag} aria-hidden="true" />
           ))}
-          <AnchorLink id="crosstive-iap-2026-12-27" level="h4">
-            December 27, 2026 - In-app purchases for Crosstive apps
+          <AnchorLink id="crosstive-iap-2026-12-29" level="h4">
+            December 29, 2026 - In-app purchases for Crosstive apps
           </AnchorLink>
           <p>
             Apps built with Crosstive can now use OpenIAP through{' '}
@@ -1183,6 +1201,58 @@ function Releases() {
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
           <ul>
             {CROSSTIVE_RELEASES.map((release) => (
+              <li key={release.tag}>
+                <a
+                  href={`https://github.com/hyodotdev/openiap/releases/tag/${release.tag}`}
+                >
+                  {getReleaseLabel(release)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ),
+    },
+    {
+      id: 'android-all-products-2026-12-28',
+      date: new Date('2026-12-28'),
+      element: (
+        <div key="android-all-products-2026-12-28" style={noteCardStyle}>
+          {ANDROID_ALL_PRODUCTS_RELEASES.map((release) => (
+            <span key={release.tag} id={release.tag} aria-hidden="true" />
+          ))}
+          <AnchorLink id="android-all-products-2026-12-28" level="h4">
+            December 28, 2026 - Fetching all products on Android
+          </AnchorLink>
+          <p>
+            React Native apps on Android can load products and subscriptions in
+            one call again, and checking for a billing program Google Play does
+            not offer your app no longer fails.
+          </p>
+          <ul>
+            <li>
+              <strong>react-native-iap 17.7.4</strong>:{' '}
+              <Link to="/docs/apis/fetch-products">
+                <code>fetchProducts</code>
+              </Link>{' '}
+              with <code>type: 'all'</code> returns every product on Android
+              instead of an empty list (
+              <a href="https://github.com/hyodotdev/openiap/issues/686">#686</a>
+              ).
+            </li>
+            <li>
+              <strong>openiap-google 4.5.3</strong>:{' '}
+              <Link to="/docs/apis/android/is-billing-program-available-android">
+                <code>isBillingProgramAvailableAndroid</code>
+              </Link>{' '}
+              returns <code>isAvailable: false</code> when your app is not
+              enrolled or the user's country is not eligible, instead of failing
+              with <code>billing-unavailable</code>.
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
+          <ul style={{ marginBottom: 0 }}>
+            {ANDROID_ALL_PRODUCTS_RELEASES.map((release) => (
               <li key={release.tag}>
                 <a
                   href={`https://github.com/hyodotdev/openiap/releases/tag/${release.tag}`}

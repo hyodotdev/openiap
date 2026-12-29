@@ -675,6 +675,9 @@ jobs:
       - name: Run non-Godot SDK parity audit
         run: node scripts/audit-non-godot-parity.mjs
 
+      - name: Test device API coverage
+        run: node --test scripts/e2e/api-check.test.mjs scripts/e2e/api-coverage.test.mjs
+
       # Kit and the spec deploy on separate workflows, so check their contract here.
       - name: Test IAPKit spec contract audit
         run: node --test scripts/audit-kit-spec-contract.test.mjs

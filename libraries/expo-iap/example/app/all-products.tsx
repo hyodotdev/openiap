@@ -11,6 +11,7 @@ import {useIAP, type Product, type ProductSubscription} from 'expo-iap';
 import {useRouter} from 'expo-router';
 import Loading from '../src/components/Loading';
 import ExampleButton from '../src/components/ExampleButton';
+import StoreApiCheck from '../src/components/StoreApiCheck';
 import StoreProductCard from '../src/components/StoreProductCard';
 import {
   PRODUCT_IDS,
@@ -22,8 +23,8 @@ import {extractErrorMessage} from '../src/utils/errorUtils';
 import {subscriptionDisplay} from '../src/utils/subscriptionDisplay';
 
 /**
- * All Products example: fetches in-app products and subscriptions separately
- * and lists them in one view.
+ * All Products example: fetches in-app products and subscriptions with one
+ * `type: 'all'` query and lists them in one view.
  *
  * handleShowDetails and getProductTypeLabel show how to narrow the product
  * union by its discriminators:
@@ -45,36 +46,13 @@ function AllProducts() {
   useEffect(() => {
     console.log('[AllProducts] useEffect - connected:', connected);
     if (connected) {
-      console.log('[AllProducts] Fetching product groups');
-
-      const fetchProductGroup = async (
-        label: string,
-        skus: string[],
-        type: 'in-app' | 'subs',
-      ): Promise<string | null> => {
-        try {
-          await fetchProducts({skus, type});
-          return null;
-        } catch (error) {
-          const message = extractErrorMessage(error);
-          console.log(`[AllProducts] ${label} fetch error:`, message);
-          return `${label}: ${message}`;
-        }
-      };
-
-      Promise.all([
-        fetchProductGroup('in-app products', PRODUCT_IDS, 'in-app'),
-        fetchProductGroup('subscriptions', SUBSCRIPTION_PRODUCT_IDS, 'subs'),
-      ]).then((errors) => {
-        const messages = errors.filter(
-          (message): message is string => message != null,
-        );
-        setLoadError(messages.length ? messages.join('\n') : null);
-        if (messages.length === 0) {
-          console.log('[AllProducts] fetchProducts completed');
-          return;
-        }
-      });
+      setLoadError(null);
+      fetchProducts({
+        skus: [...PRODUCT_IDS, ...SUBSCRIPTION_PRODUCT_IDS],
+        type: 'all',
+      })
+        .then(() => console.log('[AllProducts] fetchProducts completed'))
+        .catch((error) => setLoadError(extractErrorMessage(error)));
     }
   }, [connected, fetchProducts]);
 
@@ -181,6 +159,8 @@ function AllProducts() {
             <Text style={styles.errorText}>{loadError}</Text>
           </View>
         ) : null}
+
+        <StoreApiCheck />
 
         {/* Products List */}
         <View style={styles.section}>
