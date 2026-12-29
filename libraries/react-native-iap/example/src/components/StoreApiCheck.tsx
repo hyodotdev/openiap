@@ -105,7 +105,10 @@ const ANDROID_CHECKS: Check[] = [
 ];
 
 const IOS_CHECKS: Check[] = [
-  ['canMakePaymentsIOS', () => canMakePaymentsIOS()],
+  [
+    'canMakePaymentsIOS',
+    async () => typeof (await canMakePaymentsIOS()) === 'boolean',
+  ],
   [
     'currentEntitlementIOS',
     async () =>

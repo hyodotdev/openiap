@@ -1,7 +1,7 @@
 # OpenIAP Project Context
 
 > **Auto-generated shared context for AI assistants**
-> Last updated: 2026-12-29T05:34:15.380Z
+> Last updated: 2026-12-29T06:27:40.945Z
 >
 > Canonical file: `knowledge/_agent-context/context.md`
 
@@ -317,7 +317,7 @@ openiap/
 └── .github/workflows/ # CI/CD workflows
 ```
 
-Libraries reference local `packages/apple` and `packages/google` source directly (not published CocoaPods/Maven artifacts), enabling immediate development without waiting for native releases.
+Libraries reference local `packages/apple` and `packages/google` source directly (not published CocoaPods/Maven artifacts), enabling immediate development without waiting for native releases. `crosstive-iap` is the exception: it links the published packages.
 
 ## Ownership Model
 

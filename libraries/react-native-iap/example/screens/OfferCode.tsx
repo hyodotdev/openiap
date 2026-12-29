@@ -169,9 +169,9 @@ export default function OfferCodeScreen() {
           <View style={styles.androidNote}>
             <Text style={styles.androidNoteTitle}>⚠️ Android Note</Text>
             <Text style={styles.androidNoteText}>
-              openRedeemOfferCode opens the Play Store redemption page and
-              resolves null. Keep the listener active and reconcile available
-              purchases when you return to the app.
+              openRedeemOfferCode resolves null. On Google Play it opens the
+              redemption page; Amazon and Meta Horizon have none, so nothing
+              opens. Refresh available purchases when you return to the app.
             </Text>
           </View>
         )}

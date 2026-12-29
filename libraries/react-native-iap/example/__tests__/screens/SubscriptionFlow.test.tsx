@@ -135,7 +135,10 @@ describe('SubscriptionFlow Screen', () => {
         type: 'subs',
       });
     });
-    expect(getAvailablePurchases).toHaveBeenCalledTimes(1);
+    // The status check that runs after connecting reads them.
+    await waitFor(() => {
+      expect(getAvailablePurchases).toHaveBeenCalledTimes(1);
+    });
     expect(options?.purchaseFlow).toBe(purchaseFlow);
   });
 

@@ -1553,14 +1553,15 @@ function SubscriptionFlowContainer() {
     isCheckingStatusRef.current = true;
     setIsCheckingStatus(true);
     try {
-      await getActiveSubscriptions();
+      // The purchases show a plan change that is still pending.
+      await Promise.all([getActiveSubscriptions(), getAvailablePurchases()]);
     } catch (error) {
-      setPurchaseResult(`Status check failed: ${extractErrorMessage(error)}`);
+      Alert.alert('Status Check Failed', extractErrorMessage(error));
     } finally {
       isCheckingStatusRef.current = false;
       setIsCheckingStatus(false);
     }
-  }, [connected, getActiveSubscriptions]);
+  }, [connected, getActiveSubscriptions, getAvailablePurchases]);
 
   useEffect(() => {
     if (!connected) return;
@@ -1570,11 +1571,7 @@ function SubscriptionFlowContainer() {
         setPurchaseResult(`Subscription loading failed: ${message}`);
       },
     );
-    // Shows a plan change still pending from an earlier session.
-    getAvailablePurchases().catch((error) => {
-      console.log('[SubscriptionFlow] getAvailablePurchases error:', error);
-    });
-  }, [connected, fetchProducts, getAvailablePurchases]);
+  }, [connected, fetchProducts]);
 
   // ============================================================
   // On App Launch - Check Existing Subscriptions

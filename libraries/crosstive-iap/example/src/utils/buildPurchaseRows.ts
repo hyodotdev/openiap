@@ -68,7 +68,7 @@ export const buildPurchaseRows = (purchase: Purchase): PurchaseDetailRow[] => {
     typeof purchaseWithTransaction.transactionId === 'string' &&
     purchaseWithTransaction.transactionId.length > 0
       ? purchaseWithTransaction.transactionId
-      : purchase.id;
+      : undefined;
 
   const normalizedState = purchase.purchaseState
     ? `${purchase.purchaseState

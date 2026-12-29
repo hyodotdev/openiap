@@ -38,7 +38,7 @@ openiap/
 └── .github/workflows/ # CI/CD workflows
 ```
 
-Libraries reference local `packages/apple` and `packages/google` source directly (not published CocoaPods/Maven artifacts), enabling immediate development without waiting for native releases.
+Libraries reference local `packages/apple` and `packages/google` source directly (not published CocoaPods/Maven artifacts), enabling immediate development without waiting for native releases. `crosstive-iap` is the exception: it links the published packages.
 
 ## Ownership Model
 

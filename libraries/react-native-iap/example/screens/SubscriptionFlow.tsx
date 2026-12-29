@@ -1596,11 +1596,7 @@ function SubscriptionFlowContainer() {
         );
       },
     );
-    // Shows a plan change still pending from an earlier session.
-    getAvailablePurchases().catch((error) => {
-      console.log('[SubscriptionFlow] getAvailablePurchases error:', error);
-    });
-  }, [connected, fetchProducts, getAvailablePurchases]);
+  }, [connected, fetchProducts]);
 
   // Log discount and promotional offer data
   useEffect(() => {
@@ -1655,7 +1651,11 @@ function SubscriptionFlowContainer() {
     setIsCheckingStatus(true);
     try {
       // The key status API; results carry platform-specific renewal info.
-      const activeSubs = await getActiveSubscriptions();
+      // The purchases show a plan change that is still pending.
+      const [activeSubs] = await Promise.all([
+        getActiveSubscriptions(),
+        getAvailablePurchases(),
+      ]);
       console.log('\n===== Active Subscriptions Check =====');
       console.log('Total subscriptions:', activeSubs.length);
       console.log(
@@ -1744,11 +1744,16 @@ function SubscriptionFlowContainer() {
         console.log('===================================\n');
       }
     } catch (error) {
-      setPurchaseResult(`Status check failed: ${getErrorMessage(error)}`);
+      Alert.alert('Status Check Failed', getErrorMessage(error));
     } finally {
       setIsCheckingStatus(false);
     }
-  }, [connected, getActiveSubscriptions, isCheckingStatus]);
+  }, [
+    connected,
+    getActiveSubscriptions,
+    getAvailablePurchases,
+    isCheckingStatus,
+  ]);
 
   useEffect(() => {
     if (connected && !statusAutoCheckedRef.current) {

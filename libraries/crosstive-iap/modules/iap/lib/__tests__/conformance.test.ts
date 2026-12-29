@@ -74,16 +74,19 @@ const installFakeStore = (): void => {
   });
 
   Iap.requestPurchase.mockImplementation(async (request) => {
-    const {requestPurchase} = request as {
-      requestPurchase: {google: {skus: string[]}};
+    const {type, requestPurchase, requestSubscription} = request as {
+      type: string;
+      requestPurchase?: {google: {skus: string[]}};
+      requestSubscription?: {google: {skus: string[]}};
     };
-    const [sku] = requestPurchase.google.skus;
+    const own = type === 'subs' ? requestSubscription : requestPurchase;
+    const [sku] = own?.google.skus ?? [];
     const outcome = forced.get(sku);
     forced.delete(sku);
     const isOwned = [...owned.values()].some(
       (record) => record.sku === sku && record.state === 'purchased',
     );
-    if (!CATALOG[sku]) {
+    if (CATALOG[sku] !== type) {
       throw new IapError({code: 'sku-not-found', message: 'unknown sku'});
     }
     if (isOwned && CATALOG[sku] === 'in-app') {
@@ -153,11 +156,12 @@ type TokenizedPurchase = Purchase & {purchaseToken: string};
 
 // The fake store resolves one tokenized purchase per request.
 const buy = async (sku: string): Promise<TokenizedPurchase> => {
-  const purchase = await IAP.requestPurchase({
+  const result = await IAP.requestPurchase({
     request: {google: {skus: [sku]}},
-    type: 'in-app',
+    type: CATALOG[sku] === 'subs' ? 'subs' : 'in-app',
   });
-  if (!purchase || Array.isArray(purchase) || !purchase.purchaseToken) {
+  const [purchase] = Array.isArray(result) ? result : [result];
+  if (!purchase?.purchaseToken) {
     throw new Error(`Expected one tokenized purchase for ${sku}`);
   }
   return purchase as TokenizedPurchase;
@@ -249,9 +253,15 @@ describe('conformance: crosstive-iap', () => {
   });
 
   it('purchases.pending-purchase-is-not-delivered-as-purchased', async () => {
+    const delivered = jest.fn();
+    const subscription = IAP.purchaseUpdatedListener(delivered);
     forced.set('dev.hyo.martie.10bulbs', 'pending');
     const purchase = await buy('dev.hyo.martie.10bulbs');
+    subscription.remove();
     expect(purchase.purchaseState).toBe('pending');
+    expect(delivered.mock.calls).toEqual([
+      [expect.objectContaining({purchaseState: 'pending'})],
+    ]);
   });
 
   it('purchases.unknown-sku-surfaces-sku-not-found', async () => {
