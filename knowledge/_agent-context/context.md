@@ -1,7 +1,7 @@
 # OpenIAP Project Context
 
 > **Auto-generated shared context for AI assistants**
-> Last updated: 2026-12-29T07:05:12.500Z
+> Last updated: 2026-12-29T18:34:30.687Z
 >
 > Canonical file: `knowledge/_agent-context/context.md`
 
@@ -1494,7 +1494,7 @@ while moving code into a shared file:
 
 | Behavior                                                     | `react-native-iap`                             | `expo-iap`                                  | `crosstive-iap`                         |
 | ------------------------------------------------------------ | ---------------------------------------------- | ------------------------------------------- | --------------------------------------- |
-| `requestPurchase` that failed, was cancelled, or was refused | Resolves with `[]`; an invalid request rejects | Rejects with the error                      | Rejects with the error                  |
+| `requestPurchase` that failed, was cancelled, or was refused | Resolves with `[]`; an invalid request rejects, and so does any failure on Vega OS | Rejects with the error                      | Rejects with the error                  |
 | `getActiveSubscriptions` from `useIAP`                       | Returns the list                               | Returns nothing; read `activeSubscriptions` | Returns the list                        |
 | `deepLinkToSubscriptionsIOS`                                 | Resolves with a boolean                        | Resolves with nothing                       | Resolves with nothing                   |
 | `deepLinkToSubscriptionsAndroid`                             | Not exported                                   | Resolves with nothing                       | Resolves with nothing                   |

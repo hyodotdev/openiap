@@ -393,6 +393,24 @@ class OpenIapStoreConnectionLifecycleTest {
     }
 
     @Test
+    fun `a purchase that awaits payment is not reported as successful`() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val module = FakeOpenIapProtocol()
+        val store = OpenIapStore(module.protocol)
+        fun result() = store.status.value.lastPurchaseResult?.let { it.status to it.message }
+
+        try {
+            module.emitPurchase(purchase("coins").copy(purchaseState = PurchaseState.Pending))
+            assertEquals(PurchaseResultStatus.Info to "Purchase pending", result())
+            module.emitPurchase(purchase("coins"))
+            assertEquals(PurchaseResultStatus.Success to "Purchase successful", result())
+        } finally {
+            store.clear()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun `a service drop clears isConnected`() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val module = FakeOpenIapProtocol()

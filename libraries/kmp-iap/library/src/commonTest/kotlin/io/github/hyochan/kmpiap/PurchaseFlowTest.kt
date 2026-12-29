@@ -410,6 +410,25 @@ class PurchaseFlowTest {
     }
 
     @Test
+    fun aRepeatedPurchaseLeavesTheNewerRequestMarked() {
+        val requests = PurchaseRequests()
+        val request = RequestPurchaseProps(
+            request = RequestPurchaseProps.Request.Purchase(
+                RequestPurchasePropsByPlatforms(google = RequestPurchaseAndroidProps(skus = listOf("coins")))
+            ),
+            type = ProductQueryType.InApp,
+        )
+        val now = Clock.System.now().toEpochMilliseconds().toDouble()
+        val first = purchase(id = "GPA.1", productId = "coins", transactionDate = now)
+
+        requests.mark(request)
+        assertTrue(requests.wasRequested(first))
+        requests.mark(request)
+        assertFalse(requests.wasRequested(first))
+        assertTrue(requests.wasRequested(purchase(id = "GPA.2", productId = "coins", transactionDate = now)))
+    }
+
+    @Test
     fun confirmationRequestCarriesOnlyAppleOrGoogleEvidence() {
         assertEquals(
             PurchaseConfirmationRequest(IapStore.Google, "token-tx-1", "premium"),

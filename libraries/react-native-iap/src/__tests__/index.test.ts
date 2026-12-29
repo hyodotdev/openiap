@@ -659,6 +659,44 @@ describe('Public API (src/index.ts)', () => {
       flow.dispose();
     });
 
+    it('does not let a repeated purchase answer a newer request', async () => {
+      const flow = IAP.createPurchaseFlow({
+        confirmWithBackend: async () => ({status: 'invalid' as const}),
+        isConsumable: () => false,
+      });
+      const statuses: unknown[] = [];
+      flow.subscribe((outcome: {status: unknown}) =>
+        statuses.push(outcome.status),
+      );
+      const request = {
+        request: {apple: {sku: 'fresh'}},
+        type: 'in-app',
+      } as const;
+      const first = {
+        ...nitroPurchase('fresh', 'tx-repeated'),
+        transactionDate: Date.now(),
+      };
+
+      await IAP.requestPurchase(request);
+      deliver(first);
+      await settle();
+      await IAP.requestPurchase(request);
+      deliver(first);
+      await settle();
+      deliver({
+        ...nitroPurchase('fresh', 'tx-newer'),
+        transactionDate: Date.now(),
+      });
+      await settle();
+
+      expect(statuses).toEqual([
+        {status: 'invalid'},
+        {status: 'invalid', recovered: true},
+        {status: 'invalid'},
+      ]);
+      flow.dispose();
+    });
+
     it('forgets a request the store answered with an error', async () => {
       const flow = IAP.createPurchaseFlow({
         confirmWithBackend: async () => ({status: 'invalid' as const}),

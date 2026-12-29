@@ -625,7 +625,7 @@ internal class InAppPurchaseIOS : KmpInAppPurchase {
     override suspend fun getReceiptDataIOS(): String? = suspendCancellableCoroutine { continuation ->
         openIapModule.getReceiptDataIOSWithCompletion { result, error ->
             if (error != null) {
-                continuation.resumeIfActive(null)
+                continuation.resumeWithExceptionIfActive(error.toPurchaseException())
             } else {
                 continuation.resumeIfActive(result)
             }

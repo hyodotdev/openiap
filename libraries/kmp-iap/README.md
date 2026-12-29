@@ -145,7 +145,7 @@ kmpIAP.finishTransaction(
 )
 ```
 
-Keep one live client per process. On Meta Horizon a second live client kills the process when it queries purchases.
+Keep one live client per process. On Meta Horizon all clients share one connection, so ending one disconnects the others.
 
 ### Confirm and finish purchases
 

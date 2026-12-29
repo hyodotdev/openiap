@@ -172,6 +172,27 @@ final class VerifyPurchaseTests: XCTestCase {
     }
 
     @MainActor
+    func testRestoreDropsRefundedAndReplacedSubscriptions() async throws {
+        let now = Date().timeIntervalSince1970 * 1000
+        let hour: Double = 3_600_000
+        var refunded = makePurchase(id: "refunded", productId: "a", expirationDate: now + hour)
+        refunded.revocationDateIOS = now - hour
+        var replaced = makePurchase(id: "replaced", productId: "b", expirationDate: now + hour)
+        replaced.isUpgradedIOS = true
+        let module = FakeOpenIapModule(
+            validateResult: .verifyPurchaseResultIos(makeVerifyPurchaseResult()),
+            availablePurchasesResult: [
+                refunded, replaced, makePurchase(id: "active", productId: "c", expirationDate: now + hour)
+            ].map { .purchaseIos($0) }
+        )
+        let store = OpenIapStore(module: module)
+
+        try await store.restorePurchases()
+
+        XCTAssertEqual(store.iosAvailablePurchases.map(\.id), ["active"])
+    }
+
+    @MainActor
     func testRestoreListsAReplayedOneTimePurchaseOnce() async throws {
         let module = FakeOpenIapModule(
             validateResult: .verifyPurchaseResultIos(makeVerifyPurchaseResult()),

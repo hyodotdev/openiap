@@ -106,7 +106,34 @@ class HorizonPurchaseFlowTest {
             listOf(horizonPurchase(purchaseTime = System.currentTimeMillis())),
         )
 
+        awaitCondition { client.queries.get() > 0 }
+        repeat(20) { ShadowLooper.idleMainLooper(); Thread.sleep(10) }
+
         assertTrue("an earlier purchase must not resolve the request: $results", results.isEmpty())
+    }
+
+    @Test
+    fun `an owned purchase Meta answers with resolves the request once per listener`() {
+        val owned = horizonPurchase(purchaseTime = 1L)
+        val client = FlowBillingClient(owned = listOf(owned))
+        val module = module(client)
+        val updates = CopyOnWriteArrayList<Purchase>()
+        val errors = CopyOnWriteArrayList<OpenIapError>()
+        module.addPurchaseUpdateListener(OpenIapPurchaseUpdateListener { updates += it })
+        module.addPurchaseErrorListener(OpenIapPurchaseErrorListener { errors += it })
+
+        // The second request finds the purchase already delivered and gets it again.
+        for (request in 1..2) {
+            val results = CopyOnWriteArrayList<Result<List<Purchase>>>()
+            installLaunchedPurchase(module, client, tokensBeforeLaunch = setOf("purchase-token")) { results += it }
+            module.onPurchasesUpdated(client, 0L, billingResult(BillingClient.BillingResponseCode.OK), listOf(owned))
+            awaitCondition { results.isNotEmpty() }
+
+            assertEquals(listOf("purchase-token"), results.single().getOrThrow().map { it.purchaseToken })
+            assertEquals("one event per request", request, updates.size)
+            assertNull(pendingPurchaseField().get(module))
+        }
+        assertTrue("an owned purchase is not an error: $errors", errors.isEmpty())
     }
 
     @Test

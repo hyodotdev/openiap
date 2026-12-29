@@ -913,15 +913,18 @@ func test_refused_double_tap_removes_only_its_own_marks() -> void:
 
 	# Each purchase answers only its own request for the same SKU.
 	GodotIapPlugin.request_purchase({"requestPurchase": {"google": {"skus": ["premium"]}}, "type": "in-app"})
-	var bought := {"productId": "premium", "transactionDate": Time.get_unix_time_from_system() * 1000.0}
-	_assert_true(GodotIapPlugin._take_requested(bought) and GodotIapPlugin._take_requested(bought), "Two same-SKU requests should each answer a purchase")
-	_assert_false(GodotIapPlugin._take_requested(bought), "A third purchase should find no request left")
+	var bought_at := Time.get_unix_time_from_system() * 1000.0
+	var bought := func(id: String) -> Dictionary: return {"id": id, "productId": "premium", "transactionDate": bought_at}
+	_assert_true(GodotIapPlugin._take_requested(bought.call("GPA.1")), "The first purchase should answer the first request")
+	_assert_false(GodotIapPlugin._take_requested(bought.call("GPA.1")), "A repeated purchase should not answer the newer request")
+	_assert_true(GodotIapPlugin._take_requested(bought.call("GPA.2")), "The second purchase should answer the second request")
+	_assert_false(GodotIapPlugin._take_requested(bought.call("GPA.3")), "A third purchase should find no request left")
 
 	# A plan change within the same product answers one request.
 	GodotIapPlugin.request_purchase({"requestPurchase": {"google": {"skus": ["premium"]}}, "type": "in-app"})
 	GodotIapPlugin.request_purchase({"requestPurchase": {"google": {"skus": ["premium"]}}, "type": "in-app"})
-	var base_change := bought.merged({"pendingPurchaseUpdateAndroid": {"products": ["premium"]}})
-	_assert_true(GodotIapPlugin._take_requested(base_change) and GodotIapPlugin._take_requested(bought), "A same-product plan change should leave the other request marked")
+	var base_change: Dictionary = bought.call("GPA.4").merged({"pendingPurchaseUpdateAndroid": {"products": ["premium"]}})
+	_assert_true(GodotIapPlugin._take_requested(base_change) and GodotIapPlugin._take_requested(bought.call("GPA.5")), "A same-product plan change should leave the other request marked")
 
 	# Undos of answered requests go once nothing is marked.
 	GodotIapPlugin.request_purchase({"requestPurchase": {"google": {"skus": ["premium"]}}, "type": "in-app"})

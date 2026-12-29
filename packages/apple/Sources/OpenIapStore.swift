@@ -737,7 +737,9 @@ public final class OpenIapStore: ObservableObject {
                     || iosPurchase.purchaseState == .purchased
             }
 
-            guard isActive, iosPurchase.purchaseState == .purchased else {
+            // A refunded or replaced subscription keeps its future expiry.
+            guard isActive, iosPurchase.purchaseState == .purchased,
+                  iosPurchase.revocationDateIOS == nil, iosPurchase.isUpgradedIOS != true else {
                 skippedInactive += 1
                 continue
             }

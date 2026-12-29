@@ -204,6 +204,7 @@ const REACT_NATIVE_NITRO_CAUSE_RELEASES: readonly ReleaseMetadata[] = [
 
 const HORIZON_DEFAULT_OFFER_RELEASES: readonly ReleaseMetadata[] = [
   { name: 'openiap-google', version: '4.5.4', tag: 'google-4.5.4' },
+  { name: 'openiap-apple', version: '4.5.4', tag: '4.5.4' },
   {
     name: 'react-native-iap',
     version: '17.7.6',
@@ -1183,7 +1184,8 @@ function Releases() {
             <span key={release.tag} id={release.tag} aria-hidden="true" />
           ))}
           <AnchorLink id="horizon-default-offer-2026-12-30" level="h4">
-            December 30, 2026 - Default subscription offer on Meta Horizon
+            December 30, 2026 - Default subscription offer on Meta Horizon, and
+            purchase fixes
           </AnchorLink>
           <p>
             On Meta Horizon, a subscription request without{' '}
@@ -1200,6 +1202,105 @@ function Releases() {
             </Link>{' '}
             shows how to name one.
           </p>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Also fixed</h5>
+          <ul>
+            <li>
+              <strong>Meta Horizon</strong>
+              <ul>
+                <li>
+                  Requesting a product the user already owns returns that
+                  purchase at once. It used to wait five minutes and refuse
+                  every other purchase meanwhile.
+                </li>
+                <li>
+                  A second billing client in one process connects instead of
+                  crashing the app when it reads purchases.
+                </li>
+              </ul>
+            </li>
+            <li>
+              <strong>Google Play and OpenIapStore on Android</strong>
+              <ul>
+                <li>
+                  <code>OpenIapStore</code> reports a purchase that still awaits
+                  payment as <code>Info</code> with &quot;Purchase
+                  pending&quot;, not as a success. It reports the success once
+                  the payment completes.
+                </li>
+                <li>
+                  <code>getAvailableItems</code> with <code>All</code> returns
+                  subscriptions as well as one-time products, on Play and
+                  Horizon.
+                </li>
+                <li>
+                  Subscription periods that mix units, such as{' '}
+                  <code>P12W6D</code>, are read correctly, and{' '}
+                  <code>OpenIapStore.products</code> keeps{' '}
+                  <code>productStatusAndroid</code>.
+                </li>
+              </ul>
+            </li>
+            <li>
+              <strong>Apple</strong>
+              <ul>
+                <li>
+                  A subscriber in billing grace stays active when StoreKit
+                  cannot read the subscription status.
+                </li>
+                <li>
+                  <code>OpenIapStore</code> no longer lists refunded or replaced
+                  subscriptions as active.
+                </li>
+                <li>
+                  A promoted product is kept for a retry after a network
+                  failure, and a failed App Transaction read is reported as a{' '}
+                  <code>PurchaseError</code>.
+                </li>
+                <li>
+                  An offer the user cannot use now fails with{' '}
+                  <code>sku-offer-mismatch</code>, and an app without the needed
+                  entitlement with <code>developer-error</code>.
+                </li>
+              </ul>
+            </li>
+            <li>
+              <strong>Vega OS (react-native-iap and expo-iap)</strong>
+              <ul>
+                <li>
+                  The Vega entry exports the same error helpers as the other
+                  platforms.
+                </li>
+                <li>
+                  In react-native-iap, listeners keep working after{' '}
+                  <code>endConnection</code> and a new{' '}
+                  <code>initConnection</code>, and a cancelled purchase no
+                  longer reports other products the user owns.
+                </li>
+              </ul>
+            </li>
+            <li>
+              <strong>Framework SDKs</strong>
+              <ul>
+                <li>
+                  A store delivery repeated from an earlier purchase no longer
+                  answers a newer purchase request.
+                </li>
+                <li>
+                  A payload cache without <code>removeItem</code> no longer
+                  keeps a payload IAPKit has deleted.
+                </li>
+                <li>
+                  <strong>kmp-iap</strong>: on iOS,{' '}
+                  <code>getReceiptDataIOS</code> throws when StoreKit fails
+                  instead of returning <code>null</code>.
+                </li>
+                <li>
+                  <strong>OpenIap.Maui</strong>: an unexpected IAPKit answer
+                  throws <code>KitApiError</code>.
+                </li>
+              </ul>
+            </li>
+          </ul>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
           <ul style={{ marginBottom: 0 }}>
             {HORIZON_DEFAULT_OFFER_RELEASES.map((release) => (

@@ -954,6 +954,30 @@ void main() {
       flow.dispose();
     });
 
+    test('does not let a repeated purchase answer a newer request', () async {
+      final iap = await connected('android');
+      final flow = iap.createPurchaseFlow(
+        confirmWithBackend: (purchase, {required isConsumable}) async =>
+            const PurchaseInvalid(reason: 'expired'),
+        isConsumable: (_) => false,
+      );
+      final outcomes = flow.outcomes.take(3).toList();
+      final now = DateTime.now().millisecondsSinceEpoch.toDouble();
+      final first = _play('GPA.1', transactionDate: now);
+
+      await requestPurchase(iap, 'premium');
+      await deliver(first);
+      await requestPurchase(iap, 'premium');
+      await deliver(first);
+      await deliver(_play('GPA.2', transactionDate: now));
+
+      expect(
+        (await outcomes).map((o) => (o.status as PurchaseInvalid).recovered),
+        [false, true, false],
+      );
+      flow.dispose();
+    });
+
     test('drops request marks on dispose, whatever listens', () async {
       final iap = await connected('android');
       PurchaseFlow create([
@@ -975,20 +999,23 @@ void main() {
         return !status.recovered;
       }
 
-      for (final listen in [null, iap.purchaseUpdatedListener.listen]) {
+      for (final (name, listen) in [
+        ('own', null),
+        ('custom', iap.purchaseUpdatedListener.listen),
+      ]) {
         await requestPurchase(iap, 'premium');
         create(listen).dispose();
-        expect(await requested('GPA.1'), isFalse);
+        expect(await requested('GPA.1.$name'), isFalse);
         // Cleared synchronously: a request right after dispose survives it.
         create(listen).dispose();
         final asked = requestPurchase(iap, 'premium');
-        expect(await requested('GPA.2'), isTrue);
+        expect(await requested('GPA.2.$name'), isTrue);
         await asked;
         // A second dispose leaves the next flow's requests alone.
         final old = create(listen)..dispose();
         final askedAgain = requestPurchase(iap, 'premium');
         old.dispose();
-        expect(await requested('GPA.3'), isTrue);
+        expect(await requested('GPA.3.$name'), isTrue);
         await askedAgain;
       }
     });

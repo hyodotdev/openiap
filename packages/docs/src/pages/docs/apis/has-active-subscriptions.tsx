@@ -22,8 +22,8 @@ function HasActiveSubscriptions() {
       <p>
         <strong>iOS:</strong> Convenience over{' '}
         <code>getActiveSubscriptions</code> — returns <code>true</code> if at
-        least one matching subscription has the active flag set (expiration in
-        the future); a subscriber in billing grace reads inactive.{' '}
+        least one matching subscription has the active flag set: it has not
+        expired, or it is in billing grace.{' '}
         <a
           href="https://developer.apple.com/documentation/storekit/transaction/currententitlements"
           target="_blank"

@@ -521,7 +521,7 @@ test("the has-active-subscriptions page states the iOS active flag and grace", (
   const page = normalize(source);
   assert.ok(
     page.includes(
-      "has the active flag set (expiration in the future); a subscriber in billing grace reads inactive",
+      "has the active flag set: it has not expired, or it is in billing grace",
     ),
     "page is missing the iOS active-flag and grace statement",
   );

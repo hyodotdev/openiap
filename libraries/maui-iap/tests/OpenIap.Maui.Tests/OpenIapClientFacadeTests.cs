@@ -165,6 +165,14 @@ public class OpenIapClientFacadeTests
             Assert.True(PurchaseRequests.Take(Bought("GPA.6", "premium")));
             Assert.False(PurchaseRequests.Take(Bought("GPA.7", "premium")));
 
+            // A repeated purchase leaves the newer request for the next one.
+            var first = Bought("GPA.first", "premium");
+            await PurchaseRequests.Track(SubscriptionRequest("premium"), () => Task.FromResult(0));
+            Assert.True(PurchaseRequests.Take(first));
+            await PurchaseRequests.Track(SubscriptionRequest("premium"), () => Task.FromResult(0));
+            Assert.False(PurchaseRequests.Take(first));
+            Assert.True(PurchaseRequests.Take(Bought("GPA.second", "premium")));
+
             // A plan change within the same product answers one request.
             await PurchaseRequests.Track(SubscriptionRequest("premium"), () => Task.FromResult(0));
             await PurchaseRequests.Track(SubscriptionRequest("premium"), () => Task.FromResult(0));

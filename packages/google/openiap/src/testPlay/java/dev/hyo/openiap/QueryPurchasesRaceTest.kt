@@ -3,6 +3,7 @@
 package dev.hyo.openiap
 
 import android.app.Activity
+import androidx.test.core.app.ApplicationProvider
 import com.android.billingclient.api.AcknowledgePurchaseParams
 import com.android.billingclient.api.AcknowledgePurchaseResponseListener
 import com.android.billingclient.api.AlternativeBillingOnlyAvailabilityListener
@@ -49,6 +50,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -72,6 +74,17 @@ class QueryPurchasesRaceTest {
                 client.callbackFailures.joinToString { it::class.java.simpleName },
             client.callbackFailures.isEmpty()
         )
+    }
+
+    @Test
+    fun `getAvailableItems reads both product types only for All`() = runBlocking {
+        val module = OpenIapModule(ApplicationProvider.getApplicationContext<android.content.Context>())
+        OpenIapModule::class.java.getDeclaredField("billingClient").apply { isAccessible = true }
+            .set(module, DuplicateBillingClient(purchases = listOf(billingPurchase("coins", "token"))))
+
+        assertEquals(2, module.getAvailableItems(ProductQueryType.All).size)
+        assertEquals(1, module.getAvailableItems(ProductQueryType.Subs).size)
+        assertEquals(1, module.getAvailableItems(ProductQueryType.InApp).size)
     }
 
     @Test

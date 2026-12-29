@@ -20,7 +20,7 @@ const PURCHASE_IN_PROGRESS_DELIVERY: PurchaseInProgressDeliveryRow[] = [
     sdk: 'react-native-iap',
     call: (
       <>
-        Resolves with <code>[]</code>
+        Resolves with <code>[]</code>; rejects with the error on Vega OS
       </>
     ),
     event: (

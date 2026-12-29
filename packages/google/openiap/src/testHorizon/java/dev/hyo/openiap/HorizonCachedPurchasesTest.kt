@@ -1,5 +1,6 @@
 package dev.hyo.openiap
 
+import androidx.test.core.app.ApplicationProvider
 import com.meta.horizon.billingclient.api.BillingClient
 import com.meta.horizon.billingclient.api.BillingResult
 import com.meta.horizon.billingclient.api.Purchase as HorizonPurchase
@@ -98,6 +99,17 @@ class HorizonCachedPurchasesTest {
                 listOf(horizonPurchase("dev.hyo.martie.10bulbs")),
             )
         }
+    }
+
+    @Test
+    fun `getAvailableItems reads both product types only for All`() = runBlocking {
+        val module = OpenIapModule(ApplicationProvider.getApplicationContext<android.content.Context>())
+        OpenIapModule::class.java.getDeclaredField("billingClient").apply { isAccessible = true }
+            .set(module, RespondingClient(BillingClient.BillingResponseCode.OK, listOf(horizonPurchase("coins"))))
+
+        assertEquals(2, module.getAvailableItems(ProductQueryType.All).size)
+        assertEquals(1, module.getAvailableItems(ProductQueryType.Subs).size)
+        assertEquals(1, module.getAvailableItems(ProductQueryType.InApp).size)
     }
 
     @Test

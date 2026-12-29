@@ -389,7 +389,10 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
         } catch is CancellationError {
             throw CancellationError()
         } catch {
-            await state.clearPromotedProduct(sku, tapCount: promotedTapCount)
+            // Only an unknown product ends the promotion; a network failure can be retried.
+            if (error as? PurchaseError)?.code == .skuNotFound {
+                await state.clearPromotedProduct(sku, tapCount: promotedTapCount)
+            }
             throw error
         }
         #else
@@ -631,9 +634,11 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
                 statusCache: statusCache
             )
             if onlyActive, let expirationDate = purchase.expirationDateIOS,
-               !StoreKitTypesBridge.isWithinAccessPeriodIOS(
+               !StoreKitTypesBridge.isActiveEntitlementIOS(
                    expirationDate: expirationDate,
-                   renewalInfo: purchase.renewalInfoIOS
+                   renewalInfo: purchase.renewalInfoIOS,
+                   subscriptionGroupId: purchase.subscriptionGroupIdIOS,
+                   statusCache: statusCache
                ) {
                 return nil
             }
@@ -1099,7 +1104,14 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
     @available(iOS 16.0, macOS 14.0, tvOS 16.0, watchOS 9.0, *)
     public func getAppTransactionIOS() async throws -> AppTransaction? {
         try await ensureConnection()
-        let verification = try await StoreKit.AppTransaction.shared
+        let verification: VerificationResult<StoreKit.AppTransaction>
+        do {
+            verification = try await StoreKit.AppTransaction.shared
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            throw PurchaseError.wrap(error, fallback: .serviceError)
+        }
         switch verification {
         case .verified(let transaction):
             return mapAppTransaction(transaction)
@@ -1179,9 +1191,11 @@ final class OpenIapStoreKitModule: NSObject, OpenIapModuleProtocol {
             )
             // Without an expiration date the subscription counts as inactive.
             let isActive = expiration.map {
-                StoreKitTypesBridge.isWithinAccessPeriodIOS(
+                StoreKitTypesBridge.isActiveEntitlementIOS(
                     expirationDate: $0.milliseconds,
-                    renewalInfo: renewalInfo
+                    renewalInfo: renewalInfo,
+                    subscriptionGroupId: transaction.subscriptionGroupID,
+                    statusCache: statusCache
                 )
             } ?? false
 

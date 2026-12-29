@@ -2,6 +2,7 @@ package dev.hyo.openiap
 
 import androidx.test.core.app.ApplicationProvider
 import com.meta.horizon.billingclient.api.BillingClient.BillingResponseCode
+import com.meta.horizon.billingclient.api.BillingClientStateListener
 import com.meta.horizon.billingclient.api.BillingResult
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancelAndJoin
@@ -10,6 +11,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -31,6 +33,23 @@ class HorizonConnectionSetupErrorTest {
     fun `a connected setup and DEVELOPER_ERROR have no error`() {
         assertNull(horizonSetupError(BillingResponseCode.OK, null))
         assertNull(horizonSetupError(BillingResponseCode.DEVELOPER_ERROR, "bad request"))
+    }
+
+    @Test
+    fun `a client starts even when another client left Meta's shared state connected`() {
+        val calls = mutableListOf<String>()
+        val client = object : RecordingBillingClient() {
+            override fun endConnection() { calls += "end" }
+            override fun startConnection(listener: BillingClientStateListener) { calls += "start" }
+        }
+        assertTrue(client.isReady())
+
+        startBillingConnection(client, object : BillingClientStateListener {
+            override fun onBillingSetupFinished(result: BillingResult) = Unit
+            override fun onBillingServiceDisconnected() = Unit
+        })
+
+        assertEquals(listOf("end", "start"), calls)
     }
 
     @Test

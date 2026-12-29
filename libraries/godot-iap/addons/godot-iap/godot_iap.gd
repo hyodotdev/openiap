@@ -128,6 +128,9 @@ var _shell_open: Callable = Callable(OS, "shell_open")
 # When each live request_purchase got each SKU, oldest first, so the flow can tell the user's
 # purchase from a redelivery.
 var _requested_skus := {}
+# Purchases that answered a request. A store can deliver one again, and the repeat must not
+# answer a newer request for the same SKU.
+var _answered_purchases := {}
 # Undos of the Android requests still marked, oldest first: Android refuses a double tap after the
 # call returned pending.
 var _request_unmarks: Array[Callable] = []
@@ -1711,8 +1714,12 @@ func _take_requested(purchase: Dictionary) -> bool:
 	var live: Array = _requested_skus.get(purchase.get("productId"), [])
 	var asked_at = null if live.is_empty() else live[0]
 	var bought_at = purchase.get("transactionDate")
+	var delivery := "%s@%s" % [purchase.get("id"), bought_at]
 	var bought: bool = asked_at != null and (bought_at is int or bought_at is float) \
+		and not _answered_purchases.has(delivery) \
 		and bought_at >= asked_at - PURCHASE_REQUEST_CLOCK_SKEW_MS and _take_mark(purchase.productId)
+	if bought:
+		_answered_purchases[delivery] = true
 	var changed := false
 	var change = purchase.get("pendingPurchaseUpdateAndroid")
 	if change is Dictionary:

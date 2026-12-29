@@ -1206,18 +1206,19 @@ export function createVegaIapModule(service: VegaPurchasingService): RnIap {
         continue;
       }
 
-      const matchesRequestedSku = receiptMatchesRequestedSku(receipt, sku);
+      if (!receiptMatchesRequestedSku(receipt, sku)) {
+        continue;
+      }
+
       const purchase = mapReceipt(
         receipt,
         receipt.productType ??
           getCachedProductType(receipt, productTypesBySku, sku) ??
-          (matchesRequestedSku ? fallbackProductType : undefined),
-        resolveReceiptProductId(receipt, matchesRequestedSku ? sku : undefined),
+          fallbackProductType,
+        resolveReceiptProductId(receipt, sku),
         cachedUserData,
       );
-      if (matchesRequestedSku) {
-        requestedPurchases.push(purchase);
-      }
+      requestedPurchases.push(purchase);
       emitPurchaseUpdated(purchase);
     }
 

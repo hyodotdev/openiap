@@ -31,6 +31,25 @@ import com.android.billingclient.api.ProductDetails
 import com.android.billingclient.api.UnfetchedProduct
 import com.android.billingclient.api.Purchase as BillingPurchase
 
+private val isoBillingPeriod = Regex("""^P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)W)?(?:(\d+)D)?$""")
+
+/**
+ * Reads an ISO 8601 duration such as `P1M`. Play writes a 90-day trial as `P12W6D`, which becomes 90 days;
+ * a mix without an exact unit, such as `P1M3D`, is null.
+ */
+internal fun String.toSubscriptionPeriod(): SubscriptionPeriod? {
+    val groups = isoBillingPeriod.matchEntire(this)?.groupValues ?: return null
+    val (years, months, weeks, days) = groups.drop(1).map { if (it.isEmpty()) 0 else it.toIntOrNull() ?: return null }
+    val (unit, value) = when {
+        months + weeks + days == 0 -> SubscriptionPeriodUnit.Year to years
+        weeks + days == 0 -> SubscriptionPeriodUnit.Month to years * 12 + months
+        years + months > 0 -> return null
+        days == 0 -> SubscriptionPeriodUnit.Week to weeks
+        else -> SubscriptionPeriodUnit.Day to weeks * 7 + days
+    }
+    return if (value > 0) SubscriptionPeriod(unit, value) else null
+}
+
 internal object BillingConverters {
     internal fun productStatusFromUnfetchedStatus(statusCode: Int): ProductStatusAndroid =
         when (statusCode) {
@@ -122,27 +141,6 @@ internal object BillingConverters {
     }
 
     /**
-     * Parses ISO 8601 duration format (e.g., "P1W", "P1M", "P1Y") to SubscriptionPeriod.
-     */
-    private fun parseBillingPeriod(billingPeriod: String): SubscriptionPeriod? {
-        if (billingPeriod.isEmpty()) return null
-
-        val regex = Regex("P(\\d+)([DWMY])")
-        val match = regex.find(billingPeriod) ?: return null
-
-        val value = match.groupValues[1].toIntOrNull() ?: return null
-        val unit = when (match.groupValues[2]) {
-            "D" -> SubscriptionPeriodUnit.Day
-            "W" -> SubscriptionPeriodUnit.Week
-            "M" -> SubscriptionPeriodUnit.Month
-            "Y" -> SubscriptionPeriodUnit.Year
-            else -> SubscriptionPeriodUnit.Unknown
-        }
-
-        return SubscriptionPeriod(unit = unit, value = value)
-    }
-
-    /**
      * Finds the base/recurring pricing phase from subscription offers.
      * recurrenceMode: 1 = INFINITE_RECURRING (base price), 2 = FINITE_RECURRING, 3 = NON_RECURRING (trial/intro)
      *
@@ -184,7 +182,7 @@ internal object BillingConverters {
         val currency = firstPhase?.priceCurrencyCode.orEmpty()
         val price = firstPhase?.priceAmountMicros?.toDouble()?.div(1_000_000.0) ?: 0.0
 
-        val period = firstPhase?.billingPeriod?.let { parseBillingPeriod(it) }
+        val period = firstPhase?.billingPeriod?.toSubscriptionPeriod()
         val paymentMode = firstPhase?.let {
             determinePaymentMode(it.recurrenceMode, it.priceAmountMicros)
         }

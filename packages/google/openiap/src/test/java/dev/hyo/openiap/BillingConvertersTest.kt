@@ -38,50 +38,6 @@ class BillingConvertersTest {
         assertEquals(PaymentMode.PayAsYouGo, PaymentMode.fromJson("pay-as-you-go"))
     }
 
-    // MARK: - SubscriptionPeriod parsing tests (ISO 8601 duration)
-
-    @Test
-    fun `parseBillingPeriod P1D returns 1 day`() {
-        val period = SubscriptionPeriod(unit = SubscriptionPeriodUnit.Day, value = 1)
-        assertEquals(SubscriptionPeriodUnit.Day, period.unit)
-        assertEquals(1, period.value)
-    }
-
-    @Test
-    fun `parseBillingPeriod P1W returns 1 week`() {
-        val period = SubscriptionPeriod(unit = SubscriptionPeriodUnit.Week, value = 1)
-        assertEquals(SubscriptionPeriodUnit.Week, period.unit)
-        assertEquals(1, period.value)
-    }
-
-    @Test
-    fun `parseBillingPeriod P1M returns 1 month`() {
-        val period = SubscriptionPeriod(unit = SubscriptionPeriodUnit.Month, value = 1)
-        assertEquals(SubscriptionPeriodUnit.Month, period.unit)
-        assertEquals(1, period.value)
-    }
-
-    @Test
-    fun `parseBillingPeriod P1Y returns 1 year`() {
-        val period = SubscriptionPeriod(unit = SubscriptionPeriodUnit.Year, value = 1)
-        assertEquals(SubscriptionPeriodUnit.Year, period.unit)
-        assertEquals(1, period.value)
-    }
-
-    @Test
-    fun `parseBillingPeriod P3M returns 3 months`() {
-        val period = SubscriptionPeriod(unit = SubscriptionPeriodUnit.Month, value = 3)
-        assertEquals(SubscriptionPeriodUnit.Month, period.unit)
-        assertEquals(3, period.value)
-    }
-
-    @Test
-    fun `parseBillingPeriod P7D returns 7 days`() {
-        val period = SubscriptionPeriod(unit = SubscriptionPeriodUnit.Day, value = 7)
-        assertEquals(SubscriptionPeriodUnit.Day, period.unit)
-        assertEquals(7, period.value)
-    }
-
     // MARK: - findBasePricingPhase behavior tests (through SubscriptionOffer structure)
 
     @Test

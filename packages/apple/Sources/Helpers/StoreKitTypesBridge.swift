@@ -139,6 +139,7 @@ enum StoreKitTypesBridge {
         typealias Status = StoreKit.Product.SubscriptionInfo.Status
         private let load: (String) async throws -> [Status]
         private var statusesByGroup: [String: [Status]] = [:]
+        private var failedGroups: Set<String> = []
 
         init(load: @escaping (String) async throws -> [Status] = StoreKit.Product.SubscriptionInfo.status(for:)) {
             self.load = load
@@ -149,13 +150,18 @@ enum StoreKitTypesBridge {
             do {
                 let statuses = try await load(groupId)
                 statusesByGroup[groupId] = statuses
+                failedGroups.remove(groupId)
                 return statuses
             } catch {
                 // Not cached: one transient failure must not blank the group for the rest of the read.
                 OpenIapLog.debug("⚠️ Failed to fetch renewalInfo: \(error.localizedDescription)")
+                failedGroups.insert(groupId)
                 return []
             }
         }
+
+        /// Whether the group's last lookup failed, so its empty statuses mean "unknown".
+        func isUnknown(_ groupId: String) -> Bool { failedGroups.contains(groupId) }
     }
 
     static func purchase(
@@ -680,6 +686,18 @@ enum StoreKitTypesBridge {
         now: Date = Date()
     ) -> Bool {
         max(expirationDate, renewalInfo?.gracePeriodExpirationDate ?? 0) > now.milliseconds
+    }
+
+    /// Whether an entry of `Transaction.currentEntitlements` gives access. StoreKit lists an expired
+    /// subscription only during billing grace, so its listing stands when the status can't be read.
+    static func isActiveEntitlementIOS(
+        expirationDate: Double,
+        renewalInfo: RenewalInfoIOS?,
+        subscriptionGroupId: String?,
+        statusCache: SubscriptionStatusCache
+    ) -> Bool {
+        isWithinAccessPeriodIOS(expirationDate: expirationDate, renewalInfo: renewalInfo)
+            || subscriptionGroupId.map(statusCache.isUnknown) == true
     }
 
     /// Whether the transaction's subscription group reports its product in billing grace; throws when StoreKit can't say.

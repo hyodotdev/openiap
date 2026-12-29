@@ -474,6 +474,10 @@ internal class PurchaseRequests {
     // errors arrive on different threads, so a list may not be in time order.
     private val requestedAt = MutableStateFlow(emptyMap<String, List<Long>>())
 
+    // Purchases that answered a request. A store can deliver one again, and the
+    // repeat must not answer a newer request for the same product.
+    private val answered = MutableStateFlow(emptySet<Pair<String, Double>>())
+
     /** Marks what [params] asks for; the undo removes only this request's marks, as a refused double tap must. */
     fun mark(params: RequestPurchaseProps): () -> Unit {
         val requested = when (val request = params.request) {
@@ -507,21 +511,26 @@ internal class PurchaseRequests {
      */
     fun wasRequested(purchase: Purchase): Boolean {
         var matched = false
+        var answers = false
+        val delivery = purchase.id to purchase.transactionDate
+        val repeated = delivery in answered.value
         requestedAt.update { marks ->
             // A receipt older than the request is the store redelivering an earlier purchase.
             val bought = marks[purchase.productId]?.minOrNull()
-                ?.takeIf { purchase.transactionDate >= it - PURCHASE_REQUEST_CLOCK_SKEW_MS }
+                ?.takeIf { !repeated && purchase.transactionDate >= it - PURCHASE_REQUEST_CLOCK_SKEW_MS }
                 ?.let { purchase.productId }
             val changed = purchase.pendingPurchaseUpdate()?.products.orEmpty().filter { it in marks }
             // A plan change within the same product answers one request, not two.
             val hits = (listOfNotNull(bought) + changed).distinct()
             matched = hits.isNotEmpty()
+            answers = bought != null
             // Each match clears only the oldest mark, which belongs to the request it answers.
             hits.fold(marks) { acc, productId ->
                 val live = acc[productId].orEmpty().let { stamps -> stamps.minOrNull()?.let { stamps - it } ?: stamps }
                 if (live.isEmpty()) acc - productId else acc + (productId to live)
             }
         }
+        if (answers) answered.update { it + delivery }
         return matched
     }
 

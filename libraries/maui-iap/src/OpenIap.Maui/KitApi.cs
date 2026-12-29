@@ -412,11 +412,19 @@ public sealed class KitApiClient
                 $"kit {path} returned an empty {(int)response.StatusCode} body");
         }
 
-        return parsed.Deserialize<T>(JsonOptions.Default)
-            ?? throw new KitApiError(
-                (int)response.StatusCode,
-                parsed,
-                $"kit {path} returned an unexpected body");
+        try
+        {
+            if (parsed.Deserialize<T>(JsonOptions.Default) is { } result) return result;
+        }
+        catch (JsonException)
+        {
+            // JSON of another shape, such as a proxy's own body, fails like any other unexpected answer.
+        }
+
+        throw new KitApiError(
+            (int)response.StatusCode,
+            parsed,
+            $"kit {path} returned an unexpected body");
     }
 
     private static JsonNode? ParseBody(string text, out JsonException? parseError)

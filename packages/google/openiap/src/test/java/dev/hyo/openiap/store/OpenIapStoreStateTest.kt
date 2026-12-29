@@ -6,6 +6,7 @@ import dev.hyo.openiap.IapStore
 import dev.hyo.openiap.ProductAndroid
 import dev.hyo.openiap.ProductOrSubscription
 import dev.hyo.openiap.ProductRequest
+import dev.hyo.openiap.ProductStatusAndroid
 import dev.hyo.openiap.ProductSubscriptionAndroid
 import dev.hyo.openiap.PurchaseAndroid
 import dev.hyo.openiap.PurchaseState
@@ -67,6 +68,21 @@ class OpenIapStoreStateTest {
 
         assertEquals(listOf("coins" to "$2.00", "premium" to "$6.00"), store.products.value.map { it.id to it.displayPrice })
         assertEquals(listOf("premium" to "$6.00"), store.subscriptions.value.map { it.id to it.displayPrice })
+    }
+
+    @Test
+    fun `a missing subscription keeps its status in products`() = runBlocking {
+        val missing = subscription("premium", "").copy(productStatusAndroid = ProductStatusAndroid.NotFound)
+        module.fetchProductsResult = FetchProductsResultAll(
+            listOf(ProductOrSubscription.ProductSubscriptionItem(missing))
+        )
+
+        store.fetchProducts(ProductRequest(listOf("premium")))
+
+        assertEquals(
+            listOf(ProductStatusAndroid.NotFound),
+            store.products.value.map { (it as ProductAndroid).productStatusAndroid },
+        )
     }
 
     @Test

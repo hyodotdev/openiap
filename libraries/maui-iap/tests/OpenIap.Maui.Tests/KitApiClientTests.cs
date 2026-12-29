@@ -477,4 +477,16 @@ public class KitApiClientTests
         Assert.Null(error.Body);
     }
 
+    [Fact]
+    public async Task SuccessWithAnotherJsonShape_ThrowsKitApiError()
+    {
+        using var handler = new RecordingHttpMessageHandler("{}");
+        using var httpClient = new HttpClient(handler);
+        var client = CreateClient(httpClient);
+
+        var error = await Assert.ThrowsAsync<KitApiError>(() => client.ProductsAsync());
+
+        Assert.Equal(200, error.Status);
+        Assert.Contains("unexpected body", error.Message, StringComparison.Ordinal);
+    }
 }

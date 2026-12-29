@@ -53,6 +53,7 @@ import {
 
 export * from './types';
 export * from './utils/error';
+export {getUserFriendlyErrorMessage} from './utils/errorMapping';
 export {isVegaOS} from './vega';
 // The first-purchase flag is internal, as in the main entry.
 export const getVegaIapModule = (): Omit<
@@ -159,14 +160,33 @@ export const isTVOS = (): boolean => false;
 export const isMacOS = (): boolean => false;
 export const isStandardIOS = (): boolean => false;
 
+// The adapter drops its listeners in endConnection. The app's stay here and
+// reattach on the next initConnection, as in the main entry.
+type VegaListener = {attach: () => () => void; detach?: () => void};
+const vegaListeners = new Set<VegaListener>();
+
+const addVegaListener = (attach: VegaListener['attach']): EventSubscription => {
+  const entry: VegaListener = {attach, detach: attach()};
+  vegaListeners.add(entry);
+  return {
+    remove: () => {
+      if (vegaListeners.delete(entry)) entry.detach?.();
+    },
+  };
+};
+
 export const initConnection: MutationField<'initConnection'> = async (
   config,
 ) => {
-  return getModule().initConnection(config ?? null);
+  const connected = await getModule().initConnection(config ?? null);
+  for (const entry of vegaListeners) entry.detach ??= entry.attach();
+  return connected;
 };
 
 export const endConnection: MutationField<'endConnection'> = async () => {
-  return getModule().endConnection();
+  const ended = await getModule().endConnection();
+  for (const entry of vegaListeners) entry.detach = undefined;
+  return ended;
 };
 
 export const fetchProducts = async (
@@ -274,21 +294,15 @@ export const hasActiveSubscriptions: QueryField<
 export const purchaseUpdatedListener = (
   listener: (purchase: Purchase) => void,
   options?: PurchaseUpdatedListenerOptions | null,
-): EventSubscription => {
-  const token = getModule().addPurchaseUpdatedListener((purchase) => {
-    if (validateNitroPurchase(purchase)) {
-      listener(convertNitroPurchaseToPurchase(purchase));
-    }
-  }, options ?? undefined);
-
-  return {
-    remove: () => {
-      if (typeof token === 'number') {
-        getModule().removePurchaseUpdatedListener(token);
+): EventSubscription =>
+  addVegaListener(() => {
+    const token = getModule().addPurchaseUpdatedListener((purchase) => {
+      if (validateNitroPurchase(purchase)) {
+        listener(convertNitroPurchaseToPurchase(purchase));
       }
-    },
-  };
-};
+    }, options ?? undefined);
+    return () => getModule().removePurchaseUpdatedListener(token);
+  });
 
 export const purchaseErrorListener = (
   listener: (error: PurchaseError) => void,
@@ -303,10 +317,10 @@ export const purchaseErrorListener = (
     );
   };
 
-  getModule().addPurchaseErrorListener(nativeListener);
-  return {
-    remove: () => getModule().removePurchaseErrorListener(nativeListener),
-  };
+  return addVegaListener(() => {
+    getModule().addPurchaseErrorListener(nativeListener);
+    return () => getModule().removePurchaseErrorListener(nativeListener);
+  });
 };
 
 export const getStorefront: QueryField<'getStorefront'> = async () => {
