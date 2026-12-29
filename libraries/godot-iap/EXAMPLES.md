@@ -249,7 +249,7 @@ func purchase_subscription(subscription_id: String):
     props.request_subscription = Types.RequestSubscriptionPropsByPlatforms.new()
     props.type = Types.ProductQueryType.SUBS
 
-    # Android configuration with offer token (required for subscriptions)
+    # Android: name the offer to sell; without one the store sells the first
     props.request_subscription.google = Types.RequestSubscriptionAndroidProps.new()
     var skus: Array[String] = [subscription_id]
     props.request_subscription.google.skus = skus

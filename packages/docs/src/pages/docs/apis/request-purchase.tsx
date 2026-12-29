@@ -282,8 +282,9 @@ type RequestPurchaseProps =
             <code>{`{ sku: string; offerToken: string }[]`}</code>)
           </em>{' '}
           — <strong>Android.</strong> Pair each SKU with an offerToken from{' '}
-          <code>fetchProducts</code>. When omitted, Play uses the first offer
-          returned for the SKU, which may not be the base plan you intend.
+          <code>fetchProducts</code>. When omitted, Google Play and Meta Horizon
+          sell the first offer returned for the SKU, which may not be the plan
+          you intend. Meta Horizon takes one offer per SKU.
         </li>
         <li>
           <code>request.google.obfuscatedAccountId</code>{' '}

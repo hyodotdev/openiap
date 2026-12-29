@@ -209,8 +209,14 @@ public sealed record PurchaseError
               <td>
                 <code>SkuOfferMismatch</code>
               </td>
-              <td>SKU offer ID mismatch</td>
-              <td>Check offer configuration for the SKU</td>
+              <td>
+                The store has no offer with the token you sent, or the
+                subscription has no offers
+              </td>
+              <td>
+                Fetch the product again and send one of its offer tokens. On
+                Meta Horizon, send only one per SKU
+              </td>
             </tr>
             <tr>
               <td>

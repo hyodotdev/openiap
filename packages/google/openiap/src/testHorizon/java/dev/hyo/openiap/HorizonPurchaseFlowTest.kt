@@ -188,27 +188,9 @@ class HorizonPurchaseFlowTest {
     @Test
     fun `an active subscription owned under its virtual sku reports its base plan`() = runBlocking {
         // Horizon merges each term into one base-SKU product whose offers carry that base plan.
-        val premium = HorizonProductDetails(
-            "premium",
-            "Premium",
-            "Premium",
-            "Premium",
-            BillingClient.ProductType.SUBS,
-            null,
-            listOf(
-                HorizonProductDetails.SubscriptionOfferDetails(
-                    "premium",
-                    HorizonProductDetails.InstallmentPlanDetails(0, 0),
-                    null,
-                    emptyList(),
-                    "SUBSCRIPTION__MONTHLY",
-                    HorizonProductDetails.PricingPhases(emptyList()),
-                )
-            ),
-        )
         val client = FlowBillingClient(
             owned = listOf(horizonPurchase(purchaseTime = 1L, productId = VIRTUAL_SUBSCRIPTION_SKU)),
-            details = listOf(premium),
+            details = listOf(premium("SUBSCRIPTION__MONTHLY")),
         )
         val module = module(client)
 
@@ -216,6 +198,49 @@ class HorizonPurchaseFlowTest {
 
         assertEquals(VIRTUAL_SUBSCRIPTION_SKU, subscription.productId)
         assertEquals("premium", subscription.basePlanIdAndroid)
+    }
+
+    @Test
+    fun `a subscription request that names no offer buys the first one`() {
+        val client = FlowBillingClient(details = listOf(premium("", "monthly", "yearly")))
+        val errors = CopyOnWriteArrayList<OpenIapError>()
+
+        requestSubscription(client, offers = null, errors)
+        requestSubscription(client, offers = emptyList(), errors)
+
+        assertEquals(listOf("monthly", "monthly"), client.launchedOfferTokens)
+        assertTrue("the default offer must not fail: $errors", errors.none { it is OpenIapError.SkuOfferMismatchFailure })
+    }
+
+    @Test
+    fun `a subscription request buys the offer it names`() {
+        val client = FlowBillingClient(details = listOf(premium("monthly", "yearly")))
+
+        requestSubscription(client, offers = listOf("yearly"))
+
+        assertEquals(listOf("yearly"), client.launchedOfferTokens)
+    }
+
+    @Test
+    fun `an offer the product does not have is refused instead of replaced by the first`() {
+        val client = FlowBillingClient(details = listOf(premium("monthly", "yearly")))
+        val errors = CopyOnWriteArrayList<OpenIapError>()
+
+        requestSubscription(client, offers = listOf("expired"), errors)
+
+        assertEquals(emptyList<String?>(), client.launchedOfferTokens)
+        assertTrue("$errors", errors.single() is OpenIapError.SkuOfferMismatchFailure)
+    }
+
+    @Test
+    fun `a subscription without offers is refused`() {
+        val client = FlowBillingClient(details = listOf(premium()))
+        val errors = CopyOnWriteArrayList<OpenIapError>()
+
+        requestSubscription(client, offers = null, errors)
+
+        assertEquals(emptyList<String?>(), client.launchedOfferTokens)
+        assertTrue("$errors", errors.single() is OpenIapError.SkuOfferMismatchFailure)
     }
 
     @Test
@@ -404,19 +429,55 @@ class HorizonPurchaseFlowTest {
         return purchasesOf(outcome)
     }
 
+    /** Requests "premium" with [offers]; the launch is refused, so the request ends at once. */
+    private fun requestSubscription(
+        client: FlowBillingClient,
+        offers: List<String>?,
+        errors: MutableList<OpenIapError> = mutableListOf(),
+    ) {
+        client.launchResponseCode = BillingClient.BillingResponseCode.ITEM_UNAVAILABLE
+        val module = module(client)
+        module.addPurchaseErrorListener(OpenIapPurchaseErrorListener { errors += it })
+        val outcome = startPurchase(
+            module,
+            RequestPurchaseProps(
+                request = RequestPurchaseProps.Request.Subscription(
+                    RequestSubscriptionPropsByPlatforms(
+                        google = RequestSubscriptionAndroidProps(
+                            skus = listOf("premium"),
+                            subscriptionOffers = offers?.map {
+                                AndroidSubscriptionOfferInput(offerToken = it, sku = "premium")
+                            },
+                        ),
+                    ),
+                ),
+                type = ProductQueryType.Subs,
+            ),
+        )
+        awaitCondition { outcome.get() != null }
+        purchasesOf(outcome)
+    }
+
     private fun startPurchase(
         module: OpenIapModule,
         skus: List<String> = listOf("product-id"),
-    ): AtomicReference<Result<RequestPurchaseResult?>> {
-        module.setActivity(Robolectric.buildActivity(Activity::class.java).create().get())
-        val props = RequestPurchaseProps(
+    ): AtomicReference<Result<RequestPurchaseResult?>> = startPurchase(
+        module,
+        RequestPurchaseProps(
             request = RequestPurchaseProps.Request.Purchase(
                 RequestPurchasePropsByPlatforms(
                     google = RequestPurchaseAndroidProps(skus = skus),
                 ),
             ),
             type = ProductQueryType.InApp,
-        )
+        ),
+    )
+
+    private fun startPurchase(
+        module: OpenIapModule,
+        props: RequestPurchaseProps,
+    ): AtomicReference<Result<RequestPurchaseResult?>> {
+        module.setActivity(Robolectric.buildActivity(Activity::class.java).create().get())
         val outcome = AtomicReference<Result<RequestPurchaseResult?>>()
         thread(isDaemon = true) {
             outcome.set(runCatching { runBlocking { module.requestPurchase(props) } })
@@ -484,6 +545,26 @@ class HorizonPurchaseFlowTest {
             .setDebugMessage("")
             .build()
 
+    /** The "premium" subscription with one offer per token. */
+    private fun premium(vararg offerTokens: String) = HorizonProductDetails(
+        "premium",
+        "Premium",
+        "Premium",
+        "Premium",
+        BillingClient.ProductType.SUBS,
+        null,
+        offerTokens.map { token ->
+            HorizonProductDetails.SubscriptionOfferDetails(
+                "premium",
+                HorizonProductDetails.InstallmentPlanDetails(0, 0),
+                null,
+                emptyList(),
+                token,
+                HorizonProductDetails.PricingPhases(emptyList()),
+            )
+        },
+    )
+
     private fun horizonPurchase(
         purchaseTime: Long,
         productId: String = "product-id",
@@ -526,9 +607,11 @@ class HorizonPurchaseFlowTest {
         var purchaseOnLaunch: HorizonPurchase? = null
 
         @Volatile var launches = 0
+        val launchedOfferTokens = CopyOnWriteArrayList<String?>()
 
         override fun launchBillingFlow(activity: Activity, params: BillingFlowParams): BillingResult {
             launches += 1
+            launchedOfferTokens += params.productDetailsParamsList.orEmpty().map { it.offerToken }
             purchaseOnLaunch?.let { owned = owned + it }
             return result(launchResponseCode)
         }

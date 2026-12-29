@@ -220,9 +220,6 @@ internal fun hasInvalidHorizonSubscriptionOffer(
 internal fun uniqueHorizonBasePlanId(values: Collection<String?>): String? =
     values.mapNotNull { it?.takeIf(String::isNotBlank) }.distinct().singleOrNull()
 
-internal fun uniqueHorizonOfferToken(values: Collection<String?>): String? =
-    values.mapNotNull { it?.takeIf(String::isNotBlank) }.distinct().singleOrNull()
-
 internal fun resolveHorizonProductType(
     productIds: Collection<String>,
     pendingRequestSkus: Set<String>,
@@ -1160,9 +1157,8 @@ class OpenIapModule(
                             val fromQueue = requestedOffersBySku[productDetails.productId]?.let { queue ->
                                 if (queue.isNotEmpty()) queue.removeAt(0) else null
                             }
-                            val resolved = fromQueue ?: uniqueHorizonOfferToken(
-                                productDetails.subscriptionOfferDetails.orEmpty().map { it.offerToken }
-                            )
+                            // The first offer when the request names none, as on Play.
+                            val resolved = fromQueue ?: availableTokens.firstOrNull(String::isNotBlank)
 
                             OpenIapLog.debug(
                                 "Resolved offer token for ${productDetails.productId}: present=${!resolved.isNullOrEmpty()}",

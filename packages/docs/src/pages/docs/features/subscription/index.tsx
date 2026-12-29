@@ -306,8 +306,8 @@ await iap.request_purchase(props)`}</CodeBlock>
                 <Link to="/docs/apis/fetch-products">
                   <code>fetchProducts()</code>
                 </Link>{' '}
-                to choose the base plan or offer. When omitted, Play uses the
-                first offer returned for the SKU.
+                to choose the base plan or offer. When omitted, Google Play and
+                Meta Horizon sell the first offer returned for the SKU.
               </td>
             </tr>
             <tr>
@@ -1055,26 +1055,27 @@ async Task PurchaseSubscriptionAsync(string subscriptionId)
                   Android Overview
                 </AnchorLink>
                 <p>
-                  Android requires explicit specification of subscription offers
-                  when purchasing. Read each offer&apos;s{' '}
+                  A subscription can have several offers: base plans, trials,
+                  and discounts. To choose which one to sell, read its{' '}
                   <code>offerTokenAndroid</code> from{' '}
                   <Link to="/docs/apis/fetch-products">
                     <code>fetchProducts()</code>
-                  </Link>
-                  , then pass that value as <code>offerToken</code> in the
-                  request&apos;s <code>subscriptionOffers</code> entry.
+                  </Link>{' '}
+                  and pass that value as <code>offerToken</code> in the
+                  request&apos;s <code>subscriptionOffers</code>.
                 </p>
 
-                <Callout kind="important" title="Required">
+                <Callout kind="important" title="Name the offer you show">
                   <p>
-                    Android subscriptions must include{' '}
-                    <code>subscriptionOffers</code> in the purchase request.
-                    Without it, the purchase will fail with:
+                    Without <code>subscriptionOffers</code>, Google Play and
+                    Meta Horizon sell the first offer returned for the SKU,
+                    which may not be the plan or price on your screen. On Meta
+                    Horizon a monthly and a yearly plan can share one SKU; see{' '}
+                    <Link to="/docs/setup/store/horizon#subscription-offers">
+                      Horizon subscription offers
+                    </Link>
+                    .
                   </p>
-                  <code>
-                    The number of skus (1) must match: the number of offerTokens
-                    (0)
-                  </code>
                 </Callout>
 
                 <AnchorLink id="android-offer-structure" level="h3">
@@ -1450,17 +1451,9 @@ const purchaseSubscription = async (subscriptionId: string) => {
   const subscription = subscriptions.find((s) => s.id === subscriptionId);
   if (!subscription) return;
 
-  // Build subscriptionOffers from fetched data
-  const subscriptionOffers = (
-    subscription.subscriptionOffers ?? []
-  )
-    .filter((offer) => offer?.offerTokenAndroid)
-    .map((offer) => ({
-      sku: subscriptionId,
-      offerToken: offer!.offerTokenAndroid!,
-    }));
-
-  if (subscriptionOffers.length === 0) {
+  // Sell the first offer; pick another one here if your screen shows it
+  const offerToken = subscription.subscriptionOffers?.[0]?.offerTokenAndroid;
+  if (!offerToken) {
     console.error('No subscription offers available');
     return;
   }
@@ -1470,7 +1463,7 @@ const purchaseSubscription = async (subscriptionId: string) => {
       apple: { sku: subscriptionId },
       google: {
         skus: [subscriptionId],
-        subscriptionOffers, // Android: recommended; Play uses the first offer if omitted
+        subscriptionOffers: [{ sku: subscriptionId, offerToken }],
       },
     },
     type: 'subs',
@@ -1489,18 +1482,9 @@ suspend fun purchaseSubscription(subscriptionId: String) {
         .find { it.id == subscriptionId }
         ?: return
 
-    // Build subscriptionOffers from fetched data
-    val subscriptionOffers = subscription.subscriptionOffers
-        ?.mapNotNull { offer ->
-            offer.offerTokenAndroid?.let { token ->
-                AndroidSubscriptionOfferInput(
-                    sku = subscriptionId,
-                    offerToken = token
-                )
-            }
-        } ?: emptyList()
-
-    if (subscriptionOffers.isEmpty()) {
+    // Sell the first offer; pick another one here if your screen shows it
+    val offerToken = subscription.subscriptionOffers.firstOrNull()?.offerTokenAndroid
+    if (offerToken == null) {
         println("No subscription offers available")
         return
     }
@@ -1510,7 +1494,12 @@ suspend fun purchaseSubscription(subscriptionId: String) {
             RequestSubscriptionPropsByPlatforms(
                 google = RequestSubscriptionAndroidProps(
                     skus = listOf(subscriptionId),
-                    subscriptionOffers = subscriptionOffers // Recommended; Play uses the first offer if omitted
+                    subscriptionOffers = listOf(
+                        AndroidSubscriptionOfferInput(
+                            sku = subscriptionId,
+                            offerToken = offerToken
+                        )
+                    )
                 )
             )
         ),
@@ -1535,18 +1524,9 @@ suspend fun purchaseSubscription(subscriptionId: String) {
         .find { it.id == subscriptionId }
         ?: return
 
-    // Build subscriptionOffers from fetched data
-    val subscriptionOffers = subscription.subscriptionOffers
-        ?.mapNotNull { offer ->
-            offer.offerTokenAndroid?.let { token ->
-                AndroidSubscriptionOfferInput(
-                    sku = subscriptionId,
-                    offerToken = token
-                )
-            }
-        } ?: emptyList()
-
-    if (subscriptionOffers.isEmpty()) {
+    // Sell the first offer; pick another one here if your screen shows it
+    val offerToken = subscription.subscriptionOffers.firstOrNull()?.offerTokenAndroid
+    if (offerToken == null) {
         println("No subscription offers available")
         return
     }
@@ -1556,7 +1536,12 @@ suspend fun purchaseSubscription(subscriptionId: String) {
             RequestSubscriptionPropsByPlatforms(
                 google = RequestSubscriptionAndroidProps(
                     skus = listOf(subscriptionId),
-                    subscriptionOffers = subscriptionOffers // Recommended; Play uses the first offer if omitted
+                    subscriptionOffers = listOf(
+                        AndroidSubscriptionOfferInput(
+                            sku = subscriptionId,
+                            offerToken = offerToken
+                        )
+                    )
                 )
             )
         ),
@@ -1576,16 +1561,10 @@ suspend fun purchaseSubscription(subscriptionId: String) {
     (s) => s.id == subscriptionId,
   );
 
-  // Build subscriptionOffers from fetched data
-  final subscriptionOffers = subscription.subscriptionOffers
-      .where((offer) => offer.offerTokenAndroid != null)
-      .map((offer) => AndroidSubscriptionOfferInput(
-            sku: subscriptionId,
-            offerToken: offer.offerTokenAndroid!,
-          ))
-      .toList();
-
-  if (subscriptionOffers.isEmpty) {
+  // Sell the first offer; pick another one here if your screen shows it
+  final offerToken =
+      subscription.subscriptionOffers.firstOrNull?.offerTokenAndroid;
+  if (offerToken == null) {
     print('No subscription offers available');
     return;
   }
@@ -1595,7 +1574,12 @@ suspend fun purchaseSubscription(subscriptionId: String) {
       apple: null,
       google: RequestSubscriptionAndroidProps(
         skus: [subscriptionId],
-        subscriptionOffers: subscriptionOffers,
+        subscriptionOffers: [
+          AndroidSubscriptionOfferInput(
+            sku: subscriptionId,
+            offerToken: offerToken,
+          ),
+        ],
       ),
     )),
   );
@@ -1609,18 +1593,8 @@ using System.Linq;
 
 async Task PurchaseSubscriptionAsync(string subscriptionId, ProductSubscriptionAndroid subscription)
 {
-    // Build subscriptionOffers from fetched data.
-    var subscriptionOffers = (subscription.SubscriptionOffers
-            ?? Enumerable.Empty<SubscriptionOffer>())
-        .Where(offer => offer.OfferTokenAndroid is not null)
-        .Select(offer => new AndroidSubscriptionOfferInput
-        {
-            Sku = subscriptionId,
-            OfferToken = offer.OfferTokenAndroid!,
-        })
-        .ToArray();
-
-    if (subscriptionOffers.Length == 0)
+    // Sell the first offer; pick another one here if your screen shows it.
+    if (subscription.SubscriptionOffers.FirstOrDefault()?.OfferTokenAndroid is not { } offerToken)
     {
         Console.WriteLine("No subscription offers available");
         return;
@@ -1634,7 +1608,14 @@ async Task PurchaseSubscriptionAsync(string subscriptionId, ProductSubscriptionA
             Google = new RequestSubscriptionAndroidProps
             {
                 Skus = new[] { subscriptionId },
-                SubscriptionOffers = subscriptionOffers, // Recommended; Play uses the first offer if omitted
+                SubscriptionOffers = new[]
+                {
+                    new AndroidSubscriptionOfferInput
+                    {
+                        Sku = subscriptionId,
+                        OfferToken = offerToken,
+                    },
+                },
             },
         },
     });
@@ -1656,25 +1637,20 @@ async Task PurchaseSubscriptionAsync(string subscriptionId, ProductSubscriptionA
     if not subscription:
         return
 
-    # Build subscription_offers from fetched data
-    var subscription_offers: Array[Types.AndroidSubscriptionOfferInput] = []
-    if subscription.subscription_offers:
-        for offer in subscription.subscription_offers:
-            if offer.offer_token_android:
-                var offer_input = Types.AndroidSubscriptionOfferInput.new()
-                offer_input.sku = subscription_id
-                offer_input.offer_token = offer.offer_token_android
-                subscription_offers.append(offer_input)
-
-    if subscription_offers.is_empty():
+    if not subscription.subscription_offers:
         print("No subscription offers available")
         return
+
+    # Sell the first offer; pick another one here if your screen shows it
+    var offer = Types.AndroidSubscriptionOfferInput.new()
+    offer.sku = subscription_id
+    offer.offer_token = subscription.subscription_offers[0].offer_token_android
 
     var props = Types.RequestPurchaseProps.new()
     props.request_subscription = Types.RequestSubscriptionPropsByPlatforms.new()
     props.request_subscription.google = Types.RequestSubscriptionAndroidProps.new()
     props.request_subscription.google.skus.assign([subscription_id])
-    props.request_subscription.google.subscription_offers = subscription_offers  # Recommended; Play uses the first offer if omitted
+    props.request_subscription.google.subscription_offers.assign([offer])
     props.type = Types.ProductQueryType.SUBS
 
     await iap.request_purchase(props)`}</CodeBlock>

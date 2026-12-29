@@ -389,6 +389,43 @@ openiap/horizon_app_id="YOUR_HORIZON_APP_ID"`}</CodeBlock>
       </section>
 
       <section>
+        <AnchorLink id="subscription-offers" level="h2">
+          Subscription Offers
+        </AnchorLink>
+        <p>
+          Horizon returns a subscription&apos;s billing periods as offers of one
+          product, so a monthly and a yearly plan can share one SKU. Tell them
+          apart by <code>billingPeriod</code>: <code>basePlanIdAndroid</code> is
+          the SKU for both. Then name the one the user picked.
+        </p>
+        <CodeBlock language="typescript">{`const yearly = subscription.subscriptionOffers?.find((offer) =>
+  offer.pricingPhasesAndroid?.pricingPhaseList.some(
+    (phase) => phase.billingPeriod === 'P1Y',
+  ),
+);
+if (!yearly?.offerTokenAndroid) throw new Error('No yearly plan');
+
+await requestPurchase({
+  request: {
+    google: {
+      skus: [subscription.id],
+      subscriptionOffers: [
+        { sku: subscription.id, offerToken: yearly.offerTokenAndroid },
+      ],
+    },
+  },
+  type: 'subs',
+});`}</CodeBlock>
+        <p>
+          Without <code>subscriptionOffers</code>, Horizon sells the first
+          offer, as Google Play does. Before openiap-google 4.5.4, such a
+          request failed with <code>sku-offer-mismatch</code> when the
+          subscription had more than one offer. Send one offer per SKU: two or
+          more still fail with that error.
+        </p>
+      </section>
+
+      <section>
         <AnchorLink id="verification" level="h2">
           Verification
         </AnchorLink>

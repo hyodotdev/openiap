@@ -173,7 +173,8 @@ const requestHelp = (field: string, store: string): string =>
  * return value.
  *
  * @param args `type` is `'in-app'` or `'subs'`; `request` holds `apple.sku` and
- *   `google.skus`. A Google subscription also needs `subscriptionOffers`.
+ *   `google.skus`. `google.subscriptionOffers` names the subscription offer to
+ *   sell; without it, the store sells the first.
  *
  * @example
  * ```ts

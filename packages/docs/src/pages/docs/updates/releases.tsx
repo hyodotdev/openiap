@@ -202,6 +202,25 @@ const REACT_NATIVE_NITRO_CAUSE_RELEASES: readonly ReleaseMetadata[] = [
   },
 ];
 
+const HORIZON_DEFAULT_OFFER_RELEASES: readonly ReleaseMetadata[] = [
+  { name: 'openiap-google', version: '4.5.4', tag: 'google-4.5.4' },
+  {
+    name: 'react-native-iap',
+    version: '17.7.6',
+    tag: 'react-native-iap-17.7.6',
+  },
+  { name: 'expo-iap', version: '6.8.6', tag: 'expo-iap-6.8.6' },
+  { name: 'crosstive-iap', version: '0.1.1', tag: 'crosstive-iap-0.1.1' },
+  {
+    name: 'flutter_inapp_purchase',
+    version: '11.8.5',
+    tag: 'flutter-iap-11.8.5',
+  },
+  { name: 'godot-iap', version: '4.7.5', tag: 'godot-iap-4.7.5' },
+  { name: 'kmp-iap', version: '4.6.5', tag: 'kmp-iap-4.6.5' },
+  { name: 'OpenIap.Maui', version: '3.6.5', tag: 'maui-iap-3.6.5' },
+];
+
 const CROSSTIVE_RELEASES: readonly ReleaseMetadata[] = [
   { name: 'crosstive-iap', version: '0.1.0', tag: 'crosstive-iap-0.1.0' },
   {
@@ -1155,6 +1174,47 @@ function Releases() {
   }
 
   const allNotes: Note[] = [
+    {
+      id: 'horizon-default-offer-2026-12-30',
+      date: new Date('2026-12-30'),
+      element: (
+        <div key="horizon-default-offer-2026-12-30" style={noteCardStyle}>
+          {HORIZON_DEFAULT_OFFER_RELEASES.map((release) => (
+            <span key={release.tag} id={release.tag} aria-hidden="true" />
+          ))}
+          <AnchorLink id="horizon-default-offer-2026-12-30" level="h4">
+            December 30, 2026 - Default subscription offer on Meta Horizon
+          </AnchorLink>
+          <p>
+            On Meta Horizon, a subscription request without{' '}
+            <code>subscriptionOffers</code> now sells the first offer, as Google
+            Play does. It used to fail with <code>sku-offer-mismatch</code> when
+            the subscription had more than one offer.
+          </p>
+          <p>
+            Check any Quest screen that lets the user pick a plan: a monthly and
+            a yearly plan can share one SKU, and a request that names neither
+            now opens the checkout for the first.{' '}
+            <Link to="/docs/setup/store/horizon#subscription-offers">
+              Horizon subscription offers
+            </Link>{' '}
+            shows how to name one.
+          </p>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
+          <ul style={{ marginBottom: 0 }}>
+            {HORIZON_DEFAULT_OFFER_RELEASES.map((release) => (
+              <li key={release.tag}>
+                <a
+                  href={`https://github.com/hyodotdev/openiap/releases/tag/${release.tag}`}
+                >
+                  {getReleaseLabel(release)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ),
+    },
     {
       id: 'crosstive-iap-2026-12-29',
       date: new Date('2026-12-29'),

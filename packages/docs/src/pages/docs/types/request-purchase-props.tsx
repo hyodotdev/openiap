@@ -667,8 +667,9 @@ await iap.request_purchase(subs_props)`}</CodeBlock>
                         <code>subscriptionOffers</code>
                       </td>
                       <td>
-                        Array of offers to apply. Each contains:{' '}
-                        <code>sku</code>, <code>offerToken</code>
+                        The offer to sell for each SKU: <code>sku</code> and{' '}
+                        <code>offerToken</code>. When omitted, Google Play and
+                        Meta Horizon sell the first offer.
                       </td>
                     </tr>
                     <tr>
