@@ -178,9 +178,9 @@ const addVegaListener = (attach: VegaListener['attach']): EventSubscription => {
 export const initConnection: MutationField<'initConnection'> = async (
   config,
 ) => {
-  const connected = await getModule().initConnection(config ?? null);
+  // Before connecting, so an endConnection called meanwhile still drops them.
   for (const entry of vegaListeners) entry.detach ??= entry.attach();
-  return connected;
+  return getModule().initConnection(config ?? null);
 };
 
 export const endConnection: MutationField<'endConnection'> = async () => {

@@ -65,6 +65,21 @@ describe('Amazon Vega listeners across a reconnect', () => {
     expect(updated).toHaveBeenCalledTimes(1);
   });
 
+  it('stays disconnected when the connection ends while it starts', async () => {
+    const updated = jest.fn();
+    IAP.purchaseUpdatedListener(updated);
+
+    const starting = IAP.initConnection();
+    await IAP.endConnection();
+    await starting;
+    await buy('coins');
+    expect(updated).not.toHaveBeenCalled();
+
+    await IAP.initConnection();
+    await buy('gems');
+    expect(updated).toHaveBeenCalledTimes(1);
+  });
+
   it('forgets a listener removed while disconnected', async () => {
     const updated = jest.fn();
     const subscription = IAP.purchaseUpdatedListener(updated);
