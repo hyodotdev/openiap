@@ -197,6 +197,14 @@ export const GENERATED_SYNC_MANIFEST = Object.freeze({
       crosstive: target('libraries/crosstive-iap/modules/iap/lib/utils/purchaseDelivery.ts', 'purchaseDelivery → crosstive-iap'),
     },
   }),
+  readOrder: group({
+    source: 'libraries/react-native-iap/src/utils/readOrder.ts',
+    generated: false,
+    targets: {
+      expo: target('libraries/expo-iap/src/utils/readOrder.ts', 'readOrder → expo-iap'),
+      crosstive: target('libraries/crosstive-iap/modules/iap/lib/utils/readOrder.ts', 'readOrder → crosstive-iap'),
+    },
+  }),
   purchaseDeliveryTests: group({
     source: 'libraries/react-native-iap/src/__tests__/purchaseDelivery.shared.test.ts',
     generated: false,

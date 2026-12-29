@@ -1,8 +1,16 @@
 // External dependencies
-import {useCallback, useEffect, useLayoutEffect, useState, useRef} from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {Platform} from 'react-native';
 import {RnIapConsole} from '../utils/debug';
 import {deliverPurchase} from '../utils/purchaseDelivery';
+import {ReadOrder} from '../utils/readOrder';
 import {
   restorePurchasesNative,
   toRestorePurchaseError,
@@ -303,6 +311,7 @@ export interface UseIapOptions {
   /**
    * Verify, grant and finish the purchase here. Return the promise of that work,
    * so `availablePurchases` and `activeSubscriptions` refresh once it is done.
+   * A list the callback reads itself is left as read.
    */
   onPurchaseSuccess?: (purchase: Purchase) => void;
   /**
@@ -375,23 +384,6 @@ const isRefusedRebuild = (error: unknown): boolean =>
   'code' in error &&
   error.code === ErrorCode.DeveloperError;
 
-// Store reads can resolve out of order. A result publishes only when no newer
-// read has published, so a failed newer read lets an older result through,
-// and a purchase makes every read that started before it stale.
-interface ReadOrder {
-  started: number;
-  published: number;
-}
-const startRead = (order: ReadOrder): number => ++order.started;
-const claimPublish = (order: ReadOrder, read: number): boolean => {
-  if (read <= order.published) return false;
-  order.published = read;
-  return true;
-};
-const invalidateReads = (order: ReadOrder): void => {
-  order.published = ++order.started;
-};
-
 /**
  * React Hook for managing In-App Purchases.
  * See documentation at https://openiap.dev/docs/setup/react-native#useIAP-hook
@@ -431,11 +423,8 @@ export function useIAP(options?: UseIapOptions): UseIap {
   const isMountedRef = useRef<boolean>(false);
   const initializationGenerationRef = useRef(0);
   const productRequestGenerationRef = useRef(0);
-  const availablePurchasesReads = useRef<ReadOrder>({started: 0, published: 0});
-  const activeSubscriptionsReads = useRef<ReadOrder>({
-    started: 0,
-    published: 0,
-  });
+  const [purchaseReads] = useState(() => new ReadOrder());
+  const [subscriptionReads] = useState(() => new ReadOrder());
   // The request whose result each product shows; an older one never replaces it.
   const productSourcesRef = useRef(new Map<string, number>());
 
@@ -537,7 +526,7 @@ export function useIAP(options?: UseIapOptions): UseIap {
 
   const getAvailablePurchasesInternal = useCallback(
     async (options?: PurchaseOptions): Promise<void> => {
-      const read = startRead(availablePurchasesReads.current);
+      const mayPublish = purchaseReads.start();
       try {
         const result = await getAvailablePurchases({
           alsoPublishToEventListenerIOS:
@@ -545,10 +534,7 @@ export function useIAP(options?: UseIapOptions): UseIap {
           onlyIncludeActiveItemsIOS: options?.onlyIncludeActiveItemsIOS ?? true,
           includeSuspendedAndroid: options?.includeSuspendedAndroid ?? false,
         });
-        if (
-          isMountedRef.current &&
-          claimPublish(availablePurchasesReads.current, read)
-        ) {
+        if (isMountedRef.current && mayPublish()) {
           setAvailablePurchases(result);
         }
       } catch (error) {
@@ -557,18 +543,15 @@ export function useIAP(options?: UseIapOptions): UseIap {
         throw error;
       }
     },
-    [invokeOnError],
+    [invokeOnError, purchaseReads],
   );
 
   const getActiveSubscriptionsInternal = useCallback(
     async (subscriptionIds?: string[]): Promise<ActiveSubscription[]> => {
-      const read = startRead(activeSubscriptionsReads.current);
+      const mayPublish = subscriptionReads.start();
       try {
         const result = await getActiveSubscriptions(subscriptionIds);
-        if (
-          isMountedRef.current &&
-          claimPublish(activeSubscriptionsReads.current, read)
-        ) {
+        if (isMountedRef.current && mayPublish()) {
           setActiveSubscriptions(result);
         }
         return result;
@@ -578,22 +561,36 @@ export function useIAP(options?: UseIapOptions): UseIap {
         throw error;
       }
     },
-    [invokeOnError],
+    [invokeOnError, subscriptionReads],
   );
 
-  const refreshOwnership = useCallback(async (): Promise<void> => {
-    if (!isMountedRef.current) return;
-    try {
-      await getActiveSubscriptionsInternal();
-    } catch (e) {
-      RnIapConsole.warn('[useIAP] post-purchase refresh failed:', e);
-    }
-    try {
-      await getAvailablePurchasesInternal();
-    } catch (e) {
-      RnIapConsole.warn('[useIAP] post-purchase refresh failed:', e);
-    }
-  }, [getActiveSubscriptionsInternal, getAvailablePurchasesInternal]);
+  // The lists of what the user owns, in the order a purchase refreshes them.
+  const ownership = useMemo(
+    () => [subscriptionReads, purchaseReads],
+    [purchaseReads, subscriptionReads],
+  );
+
+  const refreshOwnership = useCallback(
+    async (lists: readonly ReadOrder[]): Promise<void> => {
+      if (!isMountedRef.current) return;
+      for (const list of lists) {
+        try {
+          await list.refresh<Promise<unknown>>(() =>
+            list === purchaseReads
+              ? getAvailablePurchasesInternal()
+              : getActiveSubscriptionsInternal(),
+          );
+        } catch (e) {
+          RnIapConsole.warn('[useIAP] post-purchase refresh failed:', e);
+        }
+      }
+    },
+    [
+      getActiveSubscriptionsInternal,
+      getAvailablePurchasesInternal,
+      purchaseReads,
+    ],
+  );
 
   const hasActiveSubscriptionsInternal = useCallback(
     async (subscriptionIds?: string[]): Promise<boolean> => {
@@ -700,16 +697,19 @@ export function useIAP(options?: UseIapOptions): UseIap {
         async (purchase: Purchase) => {
           // A read that started before this purchase is stale; the refresh
           // below publishes a newer one.
-          invalidateReads(availablePurchasesReads.current);
-          invalidateReads(activeSubscriptionsReads.current);
+          purchaseReads.invalidate();
+          subscriptionReads.invalidate();
           await deliverPurchase({
             deliver: () => optionsRef.current?.onPurchaseSuccess?.(purchase),
             onDeliverFailed: (e) =>
               RnIapConsole.error('[useIAP] onPurchaseSuccess failed:', e),
             // With a purchase flow, its outcome refreshes once the purchase is
             // finished instead.
-            refresh: async () => {
-              if (!optionsRef.current?.purchaseFlow) await refreshOwnership();
+            lists: ownership,
+            refresh: async (lists) => {
+              if (!optionsRef.current?.purchaseFlow) {
+                await refreshOwnership(lists);
+              }
             },
           });
         },
@@ -774,7 +774,7 @@ export function useIAP(options?: UseIapOptions): UseIap {
           optionsRef.current?.onSubscriptionBillingIssue?.(purchase);
         });
     }
-  }, [refreshOwnership]);
+  }, [ownership, purchaseReads, refreshOwnership, subscriptionReads]);
 
   const requestPurchase = useCallback(
     async (requestObj: RequestPurchaseProps): Promise<void> => {
@@ -907,16 +907,22 @@ export function useIAP(options?: UseIapOptions): UseIap {
     () =>
       purchaseFlow?.subscribe((outcome) => {
         // Reads that started before the purchase settled are stale.
-        invalidateReads(availablePurchasesReads.current);
-        invalidateReads(activeSubscriptionsReads.current);
+        purchaseReads.invalidate();
+        subscriptionReads.invalidate();
         try {
           optionsRef.current?.onPurchaseFlowOutcome?.(outcome);
         } catch (e) {
           RnIapConsole.error('[useIAP] onPurchaseFlowOutcome failed:', e);
         }
-        void refreshOwnership();
+        void refreshOwnership(ownership);
       }),
-    [purchaseFlow, refreshOwnership],
+    [
+      ownership,
+      purchaseFlow,
+      purchaseReads,
+      refreshOwnership,
+      subscriptionReads,
+    ],
   );
 
   // Once connected, and again for a new account's flow.

@@ -1182,7 +1182,8 @@ function Releases() {
               consumable you finished in <code>onPurchaseSuccess</code> no
               longer stays in <code>availablePurchases</code>. Return the
               promise of your work from the callback, and <code>useIAP</code>{' '}
-              refreshes owned purchases again once it is done.
+              refreshes owned purchases again once it is done, except a list the
+              callback read itself.
             </li>
             <li>
               <strong>expo-iap 6.8.5</strong>:{' '}

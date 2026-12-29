@@ -370,6 +370,58 @@ describe('hooks/useIAP (renderer)', () => {
     expect(mockGetAvailablePurchases).toHaveBeenCalledTimes(refreshes);
   });
 
+  it('keeps the lists onPurchaseSuccess read with its own options', async () => {
+    let hook: ReturnType<typeof useIAP> | undefined;
+    const bought = {transactionDate: 1, transactionId: 't0'};
+    mockGetAvailablePurchases.mockImplementation(async (options) =>
+      options?.onlyIncludeActiveItemsIOS
+        ? []
+        : [
+            {
+              ...bought,
+              id: 'coins',
+              isAutoRenewing: false,
+              platform: 'ios',
+              productId: 'coins',
+              purchaseState: 'purchased',
+              quantity: 1,
+              store: 'apple',
+              storeId: 'apple',
+            },
+          ],
+    );
+    mockGetActiveSubscriptions.mockImplementation(async (ids) =>
+      (ids ?? ['pro', 'other']).map((productId) => ({
+        ...bought,
+        isActive: true,
+        productId,
+      })),
+    );
+    const onPurchaseSuccess = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await hook?.getAvailablePurchases({onlyIncludeActiveItemsIOS: false});
+      await hook?.getActiveSubscriptions(['pro']);
+    };
+    const Harness = () => {
+      const value = useIAP({onPurchaseSuccess});
+      React.useEffect(() => {
+        hook = value;
+      });
+      return null;
+    };
+    await act(async () => {
+      TestRenderer.create(React.createElement(Harness));
+    });
+    await act(async () => {
+      await capturedPurchaseListener?.({id: 't1', productId: 'p1'});
+    });
+
+    expect(hook?.availablePurchases.map(({id}) => id)).toEqual(['coins']);
+    expect(hook?.activeSubscriptions.map(({productId}) => productId)).toEqual([
+      'pro',
+    ]);
+  });
+
   it('reports a post-purchase refresh failure after delivering success', async () => {
     const refreshError = new Error('refresh failed');
     const onPurchaseSuccess = jest.fn();

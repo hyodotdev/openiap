@@ -1,5 +1,12 @@
 // External dependencies
-import {useCallback, useEffect, useLayoutEffect, useState, useRef} from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {Platform} from 'react-native';
 import type {EventSubscription} from 'expo-modules-core';
 
@@ -30,6 +37,7 @@ import {
 import ExpoIapModule from './ExpoIapModule';
 import {ExpoIapConsole} from './utils/debug';
 import {deliverPurchase} from './utils/purchaseDelivery';
+import {ReadOrder} from './utils/readOrder';
 import type {PurchaseFlow, PurchaseFlowOutcome} from './purchase-flow-core';
 import {getPromotedProductIOS} from './modules/ios';
 import {restorePurchasesNative} from './utils/restorePurchases';
@@ -138,6 +146,7 @@ export interface UseIAPOptions {
   /**
    * Verify, grant and finish the purchase here. Return the promise of that work,
    * so `availablePurchases` and `activeSubscriptions` refresh once it is done.
+   * A list the callback reads itself is left as read.
    */
   onPurchaseSuccess?: (purchase: Purchase) => void;
   /**
@@ -207,23 +216,6 @@ function mergeByKey<T>(
   return Array.from(merged.values());
 }
 
-// Store reads can resolve out of order. A result publishes only when no newer
-// read has published, so a failed newer read lets an older result through,
-// and a purchase makes every read that started before it stale.
-interface ReadOrder {
-  started: number;
-  published: number;
-}
-const startRead = (order: ReadOrder): number => ++order.started;
-const claimPublish = (order: ReadOrder, read: number): boolean => {
-  if (read <= order.published) return false;
-  order.published = read;
-  return true;
-};
-const invalidateReads = (order: ReadOrder): void => {
-  order.published = ++order.started;
-};
-
 /**
  * React Hook for managing In-App Purchases. Mounted hooks share one store
  * connection, which ends when the last of them unmounts.
@@ -246,11 +238,8 @@ export function useIAP(options?: UseIAPOptions): UseIap {
   const initializationGenerationRef = useRef(0);
   const startedInitializationGenerationRef = useRef(0);
   const connectAttemptRef = useRef(0);
-  const availablePurchasesReads = useRef<ReadOrder>({started: 0, published: 0});
-  const activeSubscriptionsReads = useRef<ReadOrder>({
-    started: 0,
-    published: 0,
-  });
+  const [purchaseReads] = useState(() => new ReadOrder());
+  const [subscriptionReads] = useState(() => new ReadOrder());
 
   // Before any effect runs, so a purchase never reaches a stale callback.
   useLayoutEffect(() => {
@@ -429,7 +418,7 @@ export function useIAP(options?: UseIAPOptions): UseIap {
    */
   const getAvailablePurchasesInternal = useCallback(
     async (options?: PurchaseOptions): Promise<void> => {
-      const read = startRead(availablePurchasesReads.current);
+      const mayPublish = purchaseReads.start();
       try {
         const result = await getAvailablePurchases({
           alsoPublishToEventListenerIOS:
@@ -437,7 +426,7 @@ export function useIAP(options?: UseIAPOptions): UseIap {
           onlyIncludeActiveItemsIOS: options?.onlyIncludeActiveItemsIOS ?? true,
           includeSuspendedAndroid: options?.includeSuspendedAndroid ?? false,
         });
-        if (claimPublish(availablePurchasesReads.current, read)) {
+        if (mayPublish()) {
           setAvailablePurchases(result);
         }
       } catch (error) {
@@ -446,7 +435,7 @@ export function useIAP(options?: UseIAPOptions): UseIap {
         throw error;
       }
     },
-    [invokeOnError],
+    [invokeOnError, purchaseReads],
   );
 
   /**
@@ -456,10 +445,10 @@ export function useIAP(options?: UseIAPOptions): UseIap {
    */
   const getActiveSubscriptionsInternal = useCallback(
     async (subscriptionIds?: string[]): Promise<void> => {
-      const read = startRead(activeSubscriptionsReads.current);
+      const mayPublish = subscriptionReads.start();
       try {
         const result = await getActiveSubscriptions(subscriptionIds);
-        if (claimPublish(activeSubscriptionsReads.current, read)) {
+        if (mayPublish()) {
           setActiveSubscriptions(result);
         }
       } catch (error) {
@@ -468,7 +457,7 @@ export function useIAP(options?: UseIAPOptions): UseIap {
         throw error;
       }
     },
-    [invokeOnError],
+    [invokeOnError, subscriptionReads],
   );
 
   /**
@@ -528,29 +517,37 @@ export function useIAP(options?: UseIAPOptions): UseIap {
     [toPurchaseInput],
   );
 
+  // The lists of what the user owns, in the order a purchase refreshes them.
+  const ownership = useMemo(
+    () =>
+      // OnsideKit cannot say which subscriptions are active.
+      ExpoIapModule.USING_ONSIDE_SDK
+        ? [purchaseReads]
+        : [purchaseReads, subscriptionReads],
+    [purchaseReads, subscriptionReads],
+  );
+
   // Replaces the reads a purchase invalidated; a known subscription also
   // refreshes its catalog entry first.
   const refreshAfterPurchase = useCallback(
-    async (productId: string) => {
+    async (productId: string, lists: readonly ReadOrder[]) => {
       const generation = initializationGenerationRef.current;
       const isCurrent = (): boolean =>
         isMountedRef.current &&
         initializationGenerationRef.current === generation;
-      const ownership = [
-        getAvailablePurchasesInternal,
-        // OnsideKit cannot say which subscriptions are active.
-        ...(ExpoIapModule.USING_ONSIDE_SDK
-          ? []
-          : [getActiveSubscriptionsInternal]),
-      ];
-      const refreshes = subscriptionsRefState.current.some(
-        (sub) => sub.id === productId,
-      )
-        ? [
-            () => fetchProductsInternal({skus: [productId], type: 'subs'}),
-            ...ownership,
-          ]
-        : ownership;
+      const refreshes = lists.map(
+        (list) => () =>
+          list.refresh(() =>
+            list === purchaseReads
+              ? getAvailablePurchasesInternal()
+              : getActiveSubscriptionsInternal(),
+          ),
+      );
+      if (subscriptionsRefState.current.some((sub) => sub.id === productId)) {
+        refreshes.unshift(() =>
+          fetchProductsInternal({skus: [productId], type: 'subs'}),
+        );
+      }
       for (const refresh of refreshes) {
         if (!isCurrent()) return;
         try {
@@ -566,6 +563,7 @@ export function useIAP(options?: UseIAPOptions): UseIap {
       fetchProductsInternal,
       getAvailablePurchasesInternal,
       getActiveSubscriptionsInternal,
+      purchaseReads,
     ],
   );
 
@@ -594,14 +592,14 @@ export function useIAP(options?: UseIAPOptions): UseIap {
           await restorePurchasesNative();
         }
 
-        const read = startRead(availablePurchasesReads.current);
+        const mayPublish = purchaseReads.start();
         const purchases = await getAvailablePurchases({
           alsoPublishToEventListenerIOS:
             options?.alsoPublishToEventListenerIOS ?? false,
           onlyIncludeActiveItemsIOS: options?.onlyIncludeActiveItemsIOS ?? true,
           includeSuspendedAndroid: options?.includeSuspendedAndroid ?? false,
         });
-        if (claimPublish(availablePurchasesReads.current, read)) {
+        if (mayPublish()) {
           setAvailablePurchases(purchases);
         }
       } catch (error) {
@@ -610,7 +608,7 @@ export function useIAP(options?: UseIAPOptions): UseIap {
         throw error;
       }
     },
-    [invokeOnError],
+    [invokeOnError, purchaseReads],
   );
 
   /**
@@ -657,22 +655,23 @@ export function useIAP(options?: UseIAPOptions): UseIap {
     async (purchase: Purchase): Promise<void> => {
       // Before the callback, which may read again: a read that started before
       // this purchase is stale.
-      invalidateReads(availablePurchasesReads.current);
-      invalidateReads(activeSubscriptionsReads.current);
+      purchaseReads.invalidate();
+      subscriptionReads.invalidate();
       await deliverPurchase({
         deliver: () => optionsRef.current?.onPurchaseSuccess?.(purchase),
         onDeliverFailed: (error) =>
           ExpoIapConsole.error('[useIAP] onPurchaseSuccess failed:', error),
         // With a purchase flow, its outcome refreshes once the purchase is
         // finished instead.
-        refresh: async () => {
+        lists: ownership,
+        refresh: async (lists) => {
           if (!optionsRef.current?.purchaseFlow) {
-            await refreshAfterPurchase(purchase.productId);
+            await refreshAfterPurchase(purchase.productId, lists);
           }
         },
       });
     },
-    [refreshAfterPurchase],
+    [ownership, purchaseReads, refreshAfterPurchase, subscriptionReads],
   );
 
   // Registers only missing listeners, so reconnect can restore removed ones.
@@ -856,16 +855,22 @@ export function useIAP(options?: UseIAPOptions): UseIap {
     () =>
       purchaseFlow?.subscribe((outcome) => {
         // Reads that started before the purchase settled are stale.
-        invalidateReads(availablePurchasesReads.current);
-        invalidateReads(activeSubscriptionsReads.current);
+        purchaseReads.invalidate();
+        subscriptionReads.invalidate();
         try {
           optionsRef.current?.onPurchaseFlowOutcome?.(outcome);
         } catch (error) {
           ExpoIapConsole.error('[useIAP] onPurchaseFlowOutcome failed:', error);
         }
-        void refreshAfterPurchase(outcome.purchase.productId);
+        void refreshAfterPurchase(outcome.purchase.productId, ownership);
       }),
-    [purchaseFlow, refreshAfterPurchase],
+    [
+      ownership,
+      purchaseFlow,
+      purchaseReads,
+      refreshAfterPurchase,
+      subscriptionReads,
+    ],
   );
 
   // Once connected, and again for a new account's flow.

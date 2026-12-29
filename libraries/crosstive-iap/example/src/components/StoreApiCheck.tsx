@@ -163,7 +163,10 @@ const IOS_CHECKS: Check[] = [
   // Null when the app has no receipt file, as in a development build.
   ['getReceiptDataIOS', async () => (await getReceiptDataIOS()) !== ''],
   // Null unless the app was opened from a promoted product.
-  ['getPromotedProductIOS', async () => !(await getPromotedProductIOS())],
+  [
+    'getPromotedProductIOS',
+    async () => (await getPromotedProductIOS())?.id !== '',
+  ],
   [
     'canPresentExternalPurchaseNoticeIOS',
     async () =>

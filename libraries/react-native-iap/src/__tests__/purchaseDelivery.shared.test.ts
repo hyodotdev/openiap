@@ -1,4 +1,5 @@
 import {deliverPurchase} from '../utils/purchaseDelivery';
+import {ReadOrder} from '../utils/readOrder';
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
@@ -12,6 +13,7 @@ describe('deliverPurchase', () => {
         return deliver();
       },
       onDeliverFailed,
+      lists: [new ReadOrder()],
       refresh: async () => {
         order.push('refresh');
       },
@@ -58,5 +60,36 @@ describe('deliverPurchase', () => {
     expect(onDeliverFailed).toHaveBeenCalledTimes(1);
     expect(onDeliverFailed).toHaveBeenCalledWith(error);
     expect(order).toEqual(['deliver', 'refresh', 'refresh']);
+  });
+
+  it('refreshes again only the lists the app did not read itself', async () => {
+    const [owned, active] = [new ReadOrder(), new ReadOrder()];
+    const refreshed: (readonly ReadOrder[])[] = [];
+    await deliverPurchase({
+      deliver: async () => {
+        await flush();
+        owned.start();
+        active.refresh(() => active.start());
+      },
+      onDeliverFailed: jest.fn(),
+      lists: [owned, active],
+      refresh: async (lists) => {
+        refreshed.push(lists);
+      },
+    });
+    expect(refreshed).toEqual([[owned, active], [active]]);
+    expect(refreshed[1]?.[0]).toBe(active);
+  });
+
+  it('does not refresh again when the app read every list', async () => {
+    const list = new ReadOrder();
+    const refresh = jest.fn(async () => {});
+    await deliverPurchase({
+      deliver: async () => list.start(),
+      onDeliverFailed: jest.fn(),
+      lists: [list],
+      refresh,
+    });
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 });

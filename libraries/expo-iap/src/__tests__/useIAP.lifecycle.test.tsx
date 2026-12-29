@@ -205,6 +205,38 @@ describe('useIAP lifecycle', () => {
     expect(ExpoIapModule.getAvailableItems).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps the lists onPurchaseSuccess read with its own options', async () => {
+    let hook: Hook | undefined;
+    const coins = purchase({id: 'coins', productId: 'coins'});
+    jest
+      .mocked(ExpoIapModule.getAvailableItems)
+      .mockImplementation(async (_publish: boolean, activeOnly: boolean) =>
+        activeOnly ? [] : [coins],
+      );
+    jest
+      .mocked(ExpoIapModule.getActiveSubscriptions)
+      .mockImplementation(async (ids: string[] | null) =>
+        (ids ?? ['pro', 'other']).map((productId) => ({productId})),
+      );
+    const onPurchaseSuccess = async () => {
+      await flush();
+      await hook?.getAvailablePurchases({onlyIncludeActiveItemsIOS: false});
+      await hook?.getActiveSubscriptions(['pro']);
+    };
+    await mount(
+      <Harness
+        onHook={(value) => (hook = value)}
+        options={{onPurchaseSuccess}}
+      />,
+    );
+    await React.act(async () => purchaseHandler!(purchase()));
+
+    expect(hook?.availablePurchases.map(({id}) => id)).toEqual(['coins']);
+    expect(hook?.activeSubscriptions.map(({productId}) => productId)).toEqual([
+      'pro',
+    ]);
+  });
+
   it('refreshes only purchases on Onside, which cannot list active subscriptions', async () => {
     Object.assign(ExpoIapModule, {USING_ONSIDE_SDK: true});
     try {

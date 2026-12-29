@@ -44,6 +44,7 @@ import {
   type PurchaseError,
 } from './utils/errorMapping';
 import {deliverPurchase} from './utils/purchaseDelivery';
+import {ReadOrder} from './utils/readOrder';
 
 const report = (
   level: 'warn' | 'error',
@@ -66,6 +67,7 @@ export interface UseIAPOptions {
   /**
    * Verify, grant and finish the purchase here. Return the promise of that work,
    * so `availablePurchases` and `activeSubscriptions` refresh once it is done.
+   * A list the callback reads itself is left as read.
    */
   onPurchaseSuccess?: (purchase: Purchase) => void;
   /**
@@ -183,29 +185,6 @@ const merge = <T extends {id: string}>(current: T[], loaded: T[]): T[] => {
   for (const item of loaded) merged.set(item.id, item);
   return [...merged.values()];
 };
-
-// Store reads can resolve out of order. A result publishes only when no newer
-// read has published, so a failed newer read lets an older result through,
-// and a purchase makes every read that started before it stale.
-class ReadOrder {
-  private started = 0;
-  private published = 0;
-
-  /** Starts a read; the returned function says whether its result may publish. */
-  start(): () => boolean {
-    const read = ++this.started;
-    return () => {
-      if (read <= this.published) return false;
-      this.published = read;
-      return true;
-    };
-  }
-
-  /** Makes every read that has started stale. */
-  invalidate(): void {
-    this.published = ++this.started;
-  }
-}
 
 /**
  * Connects to the store while the component is mounted and keeps products,
@@ -355,16 +334,23 @@ export function useIAP(options?: UseIAPOptions): UseIAP {
     [purchaseReads, reporting],
   );
 
+  // The lists of what the user owns, in the order a purchase refreshes them.
+  const [ownership] = useState(() => [purchaseReads, subscriptionReads]);
+
   // Replaces the reads a purchase made stale. A loaded subscription first loads
   // again, because its offers can change.
   const refreshAfterPurchase = useCallback(
-    async (productId: string): Promise<void> => {
+    async (productId: string, lists: readonly ReadOrder[]): Promise<void> => {
       const mount = mountRef.current;
       const isCurrent = () => mountedRef.current && mountRef.current === mount;
-      const refreshes: (() => Promise<unknown>)[] = [
-        getAvailablePurchases,
-        getActiveSubscriptions,
-      ];
+      const refreshes = lists.map(
+        (list) => () =>
+          list.refresh<Promise<unknown>>(() =>
+            list === purchaseReads
+              ? getAvailablePurchases()
+              : getActiveSubscriptions(),
+          ),
+      );
       if (subscriptionsRef.current.some(({id}) => id === productId)) {
         refreshes.unshift(() =>
           fetchProducts({skus: [productId], type: 'subs'}),
@@ -381,7 +367,12 @@ export function useIAP(options?: UseIAPOptions): UseIAP {
         }
       }
     },
-    [fetchProducts, getActiveSubscriptions, getAvailablePurchases],
+    [
+      fetchProducts,
+      getActiveSubscriptions,
+      getAvailablePurchases,
+      purchaseReads,
+    ],
   );
 
   const handlePurchase = useCallback(
@@ -394,14 +385,15 @@ export function useIAP(options?: UseIAPOptions): UseIAP {
         onDeliverFailed: (error) =>
           report('error', 'onPurchaseSuccess failed:', error),
         // A purchase flow refreshes when it settles the purchase instead.
-        refresh: async () => {
+        lists: ownership,
+        refresh: async (lists) => {
           if (!optionsRef.current?.purchaseFlow) {
-            await refreshAfterPurchase(purchase.productId);
+            await refreshAfterPurchase(purchase.productId, lists);
           }
         },
       });
     },
-    [purchaseReads, refreshAfterPurchase, subscriptionReads],
+    [ownership, purchaseReads, refreshAfterPurchase, subscriptionReads],
   );
 
   const handlePurchaseError = useCallback((error: PurchaseError): void => {
@@ -533,9 +525,15 @@ export function useIAP(options?: UseIAPOptions): UseIAP {
         } catch (error) {
           report('error', 'onPurchaseFlowOutcome failed:', error);
         }
-        void refreshAfterPurchase(outcome.purchase.productId);
+        void refreshAfterPurchase(outcome.purchase.productId, ownership);
       }),
-    [purchaseFlow, purchaseReads, refreshAfterPurchase, subscriptionReads],
+    [
+      ownership,
+      purchaseFlow,
+      purchaseReads,
+      refreshAfterPurchase,
+      subscriptionReads,
+    ],
   );
 
   // Once connected, and again for a new account's flow.
