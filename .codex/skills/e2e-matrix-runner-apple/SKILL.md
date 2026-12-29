@@ -25,7 +25,7 @@ adds only the narrowed matrix.
 | iOS   | Expo Onside (`EXPO_IAP_ONSIDE=1`) | generic iOS build | build-only                |
 
 That is the 8 iOS cells plus the Expo Onside build-only cell of the full
-matrix. All six example apps share the bundle id `dev.hyo.martie`, so
+matrix. All seven example apps share the bundle id `dev.hyo.martie`, so
 install, purchase, and move to the next framework strictly one at a time.
 
 ## Parallel-run rules

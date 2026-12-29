@@ -216,7 +216,13 @@ function AmazonStoreSetup() {
                 Resolved at build time by the shared Gradle resolver;{' '}
                 <code>openiapStore=amazon</code> pins it.
               </td>
-              <td>Not a Kepler target.</td>
+              <td>
+                Not a Kepler target. crosstive-iap runs on Vega OS in a{' '}
+                <a href="#crosstive-vega-os">
+                  separate React Native for Vega project
+                </a>
+                .
+              </td>
             </tr>
             <tr>
               <td>Flutter</td>

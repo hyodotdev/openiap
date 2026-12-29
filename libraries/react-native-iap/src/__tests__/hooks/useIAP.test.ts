@@ -370,10 +370,7 @@ describe('hooks/useIAP (renderer)', () => {
     expect(mockGetAvailablePurchases).toHaveBeenCalledTimes(refreshes);
   });
 
-  it.each([
-    ['at once', undefined],
-    ['later', () => new Promise<void>((resolve) => setTimeout(resolve, 0))],
-  ])('keeps the lists onPurchaseSuccess read %s', async (_, wait) => {
+  it('keeps the lists onPurchaseSuccess read after other work', async () => {
     let hook: ReturnType<typeof useIAP> | undefined;
     const bought = {transactionDate: 1, transactionId: 't0'};
     mockGetAvailablePurchases.mockImplementation(async (options) =>
@@ -401,12 +398,11 @@ describe('hooks/useIAP (renderer)', () => {
       })),
     );
     const onPurchaseSuccess = async () => {
-      const both = () =>
-        Promise.all([
-          hook?.getAvailablePurchases({onlyIncludeActiveItemsIOS: false}),
-          hook?.getActiveSubscriptions(['pro']),
-        ]);
-      await (wait ? wait().then(both) : both());
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      await Promise.all([
+        hook?.getAvailablePurchases({onlyIncludeActiveItemsIOS: false}),
+        hook?.getActiveSubscriptions(['pro']),
+      ]);
     };
     const Harness = () => {
       const value = useIAP({onPurchaseSuccess});

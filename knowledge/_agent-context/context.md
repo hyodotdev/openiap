@@ -1,7 +1,7 @@
 # OpenIAP Project Context
 
 > **Auto-generated shared context for AI assistants**
-> Last updated: 2026-12-29T06:27:40.945Z
+> Last updated: 2026-12-29T07:05:12.500Z
 >
 > Canonical file: `knowledge/_agent-context/context.md`
 
@@ -1939,8 +1939,9 @@ cd packages/apple && swift build && swift test --filter OpenIapTests
 `crosstive-iap` is not in this list: its example compiles the published natives
 only. For such a change, also read `libraries/crosstive-iap/modules/iap/ios` and
 `android` against the new signatures. The native release commit then builds the
-example through `ci-crosstive-iap.yml`; fix a failure there before releasing
-`crosstive-iap`.
+Android example through `ci-crosstive-iap.yml`, and `release-crosstive.yml`
+builds the iOS example before it publishes; fix a failure in either before
+releasing `crosstive-iap`.
 
 ### Mechanical grep guard
 

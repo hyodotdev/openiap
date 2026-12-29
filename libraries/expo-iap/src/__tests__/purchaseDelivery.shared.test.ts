@@ -91,7 +91,7 @@ describe('deliverPurchase', () => {
         const pass: string[] = [];
         passes.push(pass);
         for (const [name, list] of Object.entries({owned, active})) {
-          if (!isUnread(list)) continue;
+          if (isUnread && !isUnread(list)) continue;
           pass.push(name);
           void list.refresh(() => read(list));
           whileLoading(name, active);
@@ -102,12 +102,12 @@ describe('deliverPurchase', () => {
     return passes;
   };
 
-  it('leaves a list the app reads at once out of both refreshes', async () => {
+  it('leaves a list the app reads at once out of the second refresh', async () => {
     expect(
       await setupLists(async (owned) => {
         await read(owned);
       }),
-    ).toEqual([['active'], ['active']]);
+    ).toEqual([['owned', 'active'], ['active']]);
   });
 
   it('leaves a list the app reads later out of the second refresh', async () => {
@@ -124,12 +124,12 @@ describe('deliverPurchase', () => {
   it('leaves out a list the app reads while an earlier one loads', async () => {
     expect(
       await setupLists(
-        () => undefined,
+        async () => undefined,
         (name, active) => {
           if (name === 'owned') void read(active);
         },
       ),
-    ).toEqual([['owned']]);
+    ).toEqual([['owned', 'active'], ['owned']]);
   });
 
   it('does not refresh again when the app read every list', async () => {
@@ -137,7 +137,7 @@ describe('deliverPurchase', () => {
       await setupLists(async (owned, active) => {
         await Promise.all([read(owned), read(active)]);
       }),
-    ).toEqual([[]]);
+    ).toEqual([['owned', 'active']]);
   });
 
   it('refreshes a list whose read by the app failed', async () => {
@@ -145,7 +145,7 @@ describe('deliverPurchase', () => {
       await setupLists(async (owned, active) => {
         await Promise.all([failedRead(owned), read(active)]);
       }),
-    ).toEqual([[], ['owned']]);
+    ).toEqual([['owned', 'active'], ['owned']]);
   });
 
   it('keeps a list the app read before another read failed', async () => {
@@ -153,7 +153,7 @@ describe('deliverPurchase', () => {
       await setupLists(async (owned, active) => {
         await Promise.all([read(owned), failedRead(owned), read(active)]);
       }),
-    ).toEqual([[]]);
+    ).toEqual([['owned', 'active']]);
   });
 
   it('ignores a read from before the purchase that fails later', async () => {

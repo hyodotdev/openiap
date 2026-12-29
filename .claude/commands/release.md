@@ -154,7 +154,8 @@ unscoped tags stay immutable. Client and CLI use
 is not versioned and cuts no tag.
 
 `crosstive-iap` starts at `0.1.0`: dispatch its first stable release with
-`version=minor`. Before that, Hyo claims the npm name with a one-time
+`version=minor`. Before any release, prereleases included, Hyo claims the npm
+name with a one-time
 `0.0.0-bootstrap.0` placeholder on the `bootstrap` dist-tag, which is the only
 publish allowed outside CI, and sets the package's Trusted Publisher to
 workflow `release-crosstive.yml` with the owner, repository, and settings above.

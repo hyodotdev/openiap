@@ -395,21 +395,21 @@ describe('purchases', () => {
     ]);
   });
 
-  it('leaves the lists onPurchaseSuccess reads at once alone', async () => {
+  it('refreshes when a read that onPurchaseSuccess did not wait for fails', async () => {
+    const read = deferred<never>();
     const {hook} = await mount({
       onPurchaseSuccess: () => {
-        void hook().getAvailablePurchases({onlyIncludeActiveItemsIOS: false});
-        void hook().getActiveSubscriptions(['pro']);
+        hook()
+          .getAvailablePurchases()
+          .catch(() => {});
       },
     });
+    Iap.getAvailablePurchases.mockReturnValueOnce(read.promise);
     Iap.getAvailablePurchases.mockResolvedValueOnce([purchase('coins')]);
-    Iap.getActiveSubscriptions.mockResolvedValueOnce([{productId: 'pro'}]);
     await act(() => emit('onPurchaseUpdated', purchase('1')));
+    await act(async () => read.reject(new Error('store')));
 
     expect(hook().availablePurchases.map(({id}) => id)).toEqual(['coins']);
-    expect(hook().activeSubscriptions.map(({productId}) => productId)).toEqual([
-      'pro',
-    ]);
   });
 
   it('stops refreshing when it unmounts during onPurchaseSuccess', async () => {

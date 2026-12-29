@@ -9,18 +9,18 @@ interface PurchaseDelivery {
   /** The lists of what the user owns, invalidated when the purchase arrived. */
   lists: readonly ReadOrder[];
   /**
-   * Reads the lists again; must not throw. Asks `isUnread` right before each
-   * read, because the app can read a list while an earlier one loads.
+   * Reads the lists again; must not throw. Asks `isUnread`, when given, right
+   * before each read, because the app can read a list while an earlier one
+   * loads.
    */
-  refresh: (isUnread: (list: ReadOrder) => boolean) => Promise<void>;
+  refresh: (isUnread?: (list: ReadOrder) => boolean) => Promise<void>;
 }
 
 /**
  * The app hears first, so a refresh cannot delay finishing the purchase. When
  * `deliver` returns a promise, ownership refreshes again once it settles,
- * because the app may have finished the purchase by then. A list the app reads
- * itself keeps that result, which its own options may have shaped; a read that
- * failed does not count.
+ * because the app may have finished the purchase by then. That second refresh
+ * leaves out a list the app read itself, whose options may have shaped it.
  */
 export async function deliverPurchase({
   deliver,
@@ -28,7 +28,6 @@ export async function deliverPurchase({
   lists,
   refresh,
 }: PurchaseDelivery): Promise<void> {
-  const isUnread = (list: ReadOrder) => !list.isReadByApp;
   let settled: Promise<unknown> | undefined;
   try {
     const result = deliver();
@@ -39,8 +38,9 @@ export async function deliverPurchase({
     onDeliverFailed(error);
   }
 
-  await refresh(isUnread);
+  await refresh();
   if (!settled) return;
   await settled;
+  const isUnread = (list: ReadOrder) => !list.isReadByApp;
   if (lists.some(isUnread)) await refresh(isUnread);
 }

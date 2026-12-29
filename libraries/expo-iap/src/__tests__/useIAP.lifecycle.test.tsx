@@ -205,10 +205,7 @@ describe('useIAP lifecycle', () => {
     expect(ExpoIapModule.getAvailableItems).toHaveBeenCalledTimes(2);
   });
 
-  it.each([
-    ['at once', undefined],
-    ['later', flush],
-  ])('keeps the lists onPurchaseSuccess read %s', async (_, wait) => {
+  it('keeps the lists onPurchaseSuccess read after other work', async () => {
     let hook: Hook | undefined;
     const coins = purchase({id: 'coins', productId: 'coins'});
     jest
@@ -222,12 +219,11 @@ describe('useIAP lifecycle', () => {
         (ids ?? ['pro', 'other']).map((productId) => ({productId})),
       );
     const onPurchaseSuccess = async () => {
-      const both = () =>
-        Promise.all([
-          hook?.getAvailablePurchases({onlyIncludeActiveItemsIOS: false}),
-          hook?.getActiveSubscriptions(['pro']),
-        ]);
-      await (wait ? wait().then(both) : both());
+      await flush();
+      await Promise.all([
+        hook?.getAvailablePurchases({onlyIncludeActiveItemsIOS: false}),
+        hook?.getActiveSubscriptions(['pro']),
+      ]);
     };
     await mount(
       <Harness

@@ -979,6 +979,8 @@ Current NuGet package version: ${versions.maui}
 - \`expo-iap\`: Expo Modules wrapper, same OpenIAP API as React Native.
 - \`react-native-iap\`: Nitro Modules wrapper for React Native CLI apps.
 - \`crosstive-iap\`: Crosstive module, same OpenIAP API as React Native.
+  \`requestPurchase\` rejects when a purchase fails or is canceled, as in
+  expo-iap; react-native-iap resolves with an empty array.
 - \`flutter_inapp_purchase\`: Dart API with generated OpenIAP types and streams.
 - \`godot-iap\`: Godot 4.x plugin with GDScript functions and signals.
 - \`kmp-iap\`: Kotlin Multiplatform API with Flow-based purchase events.

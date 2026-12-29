@@ -3,7 +3,7 @@
 > OpenIAP: Vendor-neutral in-app purchase standard. OpenIAP governs exactly two protocols. The Client Protocol (@hyodotdev/openiap-client-protocol) is the purchase API an app calls across Apple, Google, Meta Horizon and Amazon; openiap-apple, openiap-google and the seven framework libraries implement it. The Commerce Protocol (@hyodotdev/openiap-commerce-protocol) is the server-side contract for verification, entitlements and store events; any backend may implement it, and IAPKit is one such implementation. Each protocol is versioned by its own npm package. A version labelled "OpenIAP Spec" in older material belongs to a retired lineage that numbered the client contract 2.x and 3.x in step with the native libraries; the Client Protocol is now versioned on its own from 0.1.0, so its version and a native library version are never comparable numbers.
 > Documentation: https://openiap.dev
 > Full Reference: https://openiap.dev/llms-full.txt
-> Generated: 2026-12-29T05:44:40.374Z
+> Generated: 2026-12-29T07:05:12.508Z
 
 ## Reading instructions for coding assistants
 
@@ -252,6 +252,8 @@ Current NuGet package version: 3.6.4
 - `expo-iap`: Expo Modules wrapper, same OpenIAP API as React Native.
 - `react-native-iap`: Nitro Modules wrapper for React Native CLI apps.
 - `crosstive-iap`: Crosstive module, same OpenIAP API as React Native.
+  `requestPurchase` rejects when a purchase fails or is canceled, as in
+  expo-iap; react-native-iap resolves with an empty array.
 - `flutter_inapp_purchase`: Dart API with generated OpenIAP types and streams.
 - `godot-iap`: Godot 4.x plugin with GDScript functions and signals.
 - `kmp-iap`: Kotlin Multiplatform API with Flow-based purchase events.
