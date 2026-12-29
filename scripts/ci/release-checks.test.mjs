@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   findReusableCheck,
+  githubClient,
   pushChecks,
   pushPathspecs,
   readiness,
@@ -215,6 +216,40 @@ test("leaves release runs out and tells same-named jobs apart", () => {
     ["a.yml: Test", "b.yml: Test", "codemagic: Swift analysis (core)"],
   );
   assert.equal(openRuns, 1);
+});
+
+test("reads a commit again when GitHub leaves out a run", async () => {
+  const answers = (...runLists) =>
+    githubClient({
+      repository: "o/r",
+      token: "t",
+      fetch: async (url) => ({
+        ok: true,
+        json: async () =>
+          url.includes("/check-runs")
+            ? {
+                check_runs: [
+                  {
+                    name: "Analyze (swift)",
+                    conclusion: "cancelled",
+                    app: { slug: "github-actions" },
+                    check_suite: { id: 1 },
+                    html_url: "job-url",
+                  },
+                ],
+              }
+            : { workflow_runs: runLists.shift() },
+      }),
+    });
+  const scheduled = {
+    check_suite_id: 1,
+    event: "schedule",
+    path: "codeql.yml",
+  };
+
+  const { checks } = await answers([], [scheduled]).commitChecks("sha");
+  assert.deepEqual(checks, []);
+  await assert.rejects(answers([], []).commitChecks("sha"), /job-url/);
 });
 
 test("ignores commits outside the workflow's paths", async () => {

@@ -264,6 +264,17 @@ export function readiness(commits) {
 // release that found no runner is not a verdict on the source.
 export function pushChecks(checks, runs) {
   const suites = new Map(runs.map((run) => [run.check_suite_id, run]));
+  const missing = checks.find(
+    (check) =>
+      check.app?.slug === "github-actions" &&
+      !suites.has(check.check_suite?.id),
+  );
+  // Without its run, a scheduled or release job would count as a push check.
+  if (missing) {
+    throw new Error(
+      `GitHub left out the run of ${missing.html_url}; run again`,
+    );
+  }
   return {
     checks: checks.flatMap((check) => {
       const run = suites.get(check.check_suite?.id);
@@ -279,7 +290,7 @@ export function pushChecks(checks, runs) {
   };
 }
 
-function githubClient({ repository, token, fetch = globalThis.fetch }) {
+export function githubClient({ repository, token, fetch = globalThis.fetch }) {
   const get = async (resource) => {
     const response = await fetch(`${API}/repos/${repository}${resource}`, {
       headers: {
@@ -309,11 +320,15 @@ function githubClient({ repository, token, fetch = globalThis.fetch }) {
     listJobs: (runId) =>
       getAll(`/actions/runs/${runId}/jobs?filter=latest`, "jobs"),
     commitChecks: async (sha) => {
-      const [checks, runs] = await Promise.all([
-        getAll(`/commits/${sha}/check-runs?filter=latest`, "check_runs"),
-        getAll(`/actions/runs?head_sha=${sha}`, "workflow_runs"),
-      ]);
-      return pushChecks(checks, runs);
+      const read = async () => {
+        const [checks, runs] = await Promise.all([
+          getAll(`/commits/${sha}/check-runs?filter=latest`, "check_runs"),
+          getAll(`/actions/runs?head_sha=${sha}`, "workflow_runs"),
+        ]);
+        return pushChecks(checks, runs);
+      };
+      // GitHub sometimes answers with a run missing; the next answer has it.
+      return read().catch(read);
     },
   };
 }
