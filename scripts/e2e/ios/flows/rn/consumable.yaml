@@ -8,6 +8,6 @@ appId: dev.hyo.martie
     optional: true
 - tapOn: "Purchase Flow"
 - extendedWaitUntil:
-    visible: "10 Bulbs"
+    visible: "[0-9]+ product.s. available"
     timeout: 30000
-# The runner then taps the Purchase button under 10 Bulbs (cells.mjs): the order varies.
+# The runner then scrolls to 10 Bulbs and taps its Purchase button (cells.mjs): the order varies.

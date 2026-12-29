@@ -1779,10 +1779,10 @@ function SubscriptionFlowContainer() {
       setProcessingProductId(itemId);
       setPurchaseResult('Processing subscription...');
 
-      // Without subscriptionOffers Play sells the first offer; Amazon
-      // subscriptions have none.
-      const defaultOffer = subscriptions.find(({id}) => id === itemId)
+      // Horizon needs an offer named when a plan has several; Amazon has none.
+      const firstOffer = subscriptions.find(({id}) => id === itemId)
         ?.subscriptionOffers?.[0];
+      const offerToken = firstOffer?.offerTokenAndroid;
 
       currentPlayPlan(itemId)
         .then((playPlan) =>
@@ -1791,11 +1791,14 @@ function SubscriptionFlowContainer() {
               apple: {sku: itemId},
               google: {
                 skus: [itemId],
+                ...(offerToken && {
+                  subscriptionOffers: [{sku: itemId, offerToken}],
+                }),
                 ...(playPlan && {
                   purchaseToken: playPlan.purchaseToken,
                   subscriptionProductReplacementParams: {
                     oldProductId: playPlan.productId,
-                    replacementMode: replacementModeFor(defaultOffer),
+                    replacementMode: replacementModeFor(firstOffer),
                   },
                 }),
               },
