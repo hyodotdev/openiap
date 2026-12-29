@@ -26,9 +26,12 @@ const APPLE_SOURCES = [
 export const reusableChecks = Object.freeze({
   "react-native": {
     workflow: "ci-react-native-iap.yml",
-    jobs: ["iOS example (Xcode 27)"],
+    jobs: ["iOS example (Xcode 27)", "Published Swift package (Xcode 26.6)"],
   },
-  expo: { workflow: "ci-expo-iap.yml", jobs: ["iOS example (Xcode 27)"] },
+  expo: {
+    workflow: "ci-expo-iap.yml",
+    jobs: ["iOS example (Xcode 27)", "Published Swift package (Xcode 26.6)"],
+  },
   flutter: {
     workflow: "ci-flutter-inapp-purchase.yml",
     jobs: ["Apple examples (Flutter 3.44 + Xcode 27)"],
@@ -227,18 +230,18 @@ export function readiness(commits) {
   const decided = new Set();
   const failed = [];
   const open = [];
-  for (const { version, checks } of commits) {
-    for (const check of checks) {
-      if (decided.has(check.key)) continue;
+  for (const commit of commits) {
+    for (const check of commit.checks) {
+      const seen = decided.has(check.key);
       if (check.status !== "completed") {
-        // A version commit's own run does not hold up the next release.
-        if (version) continue;
-        open.push(check);
-      } else if (["skipped", "neutral"].includes(check.conclusion)) {
+        // A version commit's run holds up nothing, and finishing a check there
+        // does not finish the one its source commit still runs.
+        if (commit === source || !(commit.version || seen)) open.push(check);
+        if (!commit.version) decided.add(check.key);
         continue;
-      } else if (check.conclusion !== "success") {
-        failed.push(check);
       }
+      if (seen || ["skipped", "neutral"].includes(check.conclusion)) continue;
+      if (check.conclusion !== "success") failed.push(check);
       decided.add(check.key);
     }
   }

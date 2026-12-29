@@ -122,3 +122,13 @@ jobs:
 
       - name: Verify SwiftPM library, Xcode app, and Maven consumer without CocoaPods
         run: bash scripts/verify-swiftpm-build.sh --allow-unreleased-apple
+
+      # A release reuses this job, so main also links what only a release did.
+      - name: Link the release frameworks and the x64 tests
+        if: github.event_name == 'push'
+        run: >-
+          ./gradlew
+          :library:linkReleaseFrameworkIosArm64
+          :library:linkReleaseFrameworkIosSimulatorArm64
+          :library:linkReleaseFrameworkIosX64
+          :library:iosX64Test

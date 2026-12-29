@@ -24,6 +24,7 @@ on:
       - "scripts/ci/retry-gradle.sh"
       - "scripts/ci/apple-matches-release.sh"
       - ".github/actions/setup-gradle/**"
+      - ".github/actions/setup-xcode/**"
       - ".github/workflows/ci-expo-iap.yml"
       - ".java-version"
       - "package.json"
@@ -51,6 +52,7 @@ on:
       - "scripts/ci/retry-gradle.sh"
       - "scripts/ci/apple-matches-release.sh"
       - ".github/actions/setup-gradle/**"
+      - ".github/actions/setup-xcode/**"
       - ".github/workflows/ci-expo-iap.yml"
       - ".java-version"
       - "package.json"
@@ -263,15 +265,47 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             COMPILER_INDEX_STORE_ENABLE=NO
 
+  ios-published-package:
+    name: Published Swift package (Xcode 26.6)
+    # Installed apps resolve the published Swift package, which the example jobs
+    # do not build. A release reuses this job, so it runs once per source push.
+    if: github.event_name == 'push' && github.actor != 'openiap-release-ci[bot]'
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
       - name: Compare openiap-apple with its published release
         id: apple
         run: |
           published="$(bash "$GITHUB_WORKSPACE/scripts/ci/apple-matches-release.sh")"
           echo "published=$published" >> "$GITHUB_OUTPUT"
 
-      # The example above builds the local packages/apple; installed apps resolve
-      # the published Swift package. A release reuses this job instead of rebuilding.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install example dependencies
+        working-directory: libraries/expo-iap/example
+        run: bun install --frozen-lockfile
+
+      - name: Build config plugin
+        run: bun run build:plugin
+
+      - name: Set up Xcode
+        uses: ./.github/actions/setup-xcode
+
       - name: Build against the published OpenIAP Swift package
-        if: github.event_name == 'push' && steps.apple.outputs.published == 'true'
+        if: steps.apple.outputs.published == 'true'
         working-directory: libraries/expo-iap
         run: bash scripts/verify-ios-swiftpm-consumer.sh

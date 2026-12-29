@@ -748,9 +748,11 @@ export const cases = Object.freeze([
     name: "xcode-pin",
     files: [".github/actions/setup-xcode/action.yml"],
     jobs: [
+      "ci-expo-iap.yml",
       "ci-godot-iap.yml",
       "ci-kmp-iap.yml",
       "ci-maui-iap.yml",
+      "ci-react-native-iap.yml",
       "ci:audit-lockfile",
       "ci:audit-parity",
       "ci:test-ios",

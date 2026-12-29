@@ -294,6 +294,10 @@ test("a train waits for its source commit and stops at any failure", () => {
   assert.equal(state({ ...source, openRuns: 1 }), "WAITING");
   assert.equal(state(plus(check("iOS", "cancelled"))), "FAILED");
   assert.equal(state(release(check("CI", null)), source), "READY");
+  assert.equal(
+    state(release(check("iOS", "success")), plus(check("iOS", null))),
+    "WAITING",
+  );
   assert.equal(state(release(check("CI", "failure")), source), "FAILED");
 
   // A skipped job keeps the result an earlier commit gave it.
