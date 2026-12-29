@@ -1364,7 +1364,8 @@ export function createVegaIapModule(service: VegaPurchasingService): RnIap {
     const payloadCount =
       Number(Boolean(iapkit?.amazon)) +
       Number(Boolean(iapkit?.apple)) +
-      Number(Boolean(iapkit?.google));
+      Number(Boolean(iapkit?.google)) +
+      Number(Boolean(iapkit?.horizon));
     const amazon = iapkit?.amazon;
     if (payloadCount !== 1 || !amazon) {
       throw createVegaError(

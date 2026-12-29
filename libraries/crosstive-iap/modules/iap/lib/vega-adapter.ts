@@ -780,9 +780,7 @@ function mapReceipt(
   };
 }
 
-export function createVegaModule(
-  service: VegaPurchasingService,
-): VegaModule {
+export function createVegaModule(service: VegaPurchasingService): VegaModule {
   const productTypesBySku = new Map<string, unknown>();
   const subscriptionBasesBySku = new Map<string, string>();
   const subscriptionParentsBySku = new Map<string, string>();
@@ -1276,7 +1274,8 @@ export function createVegaModule(
     const payloadCount =
       Number(Boolean(iapkit?.amazon)) +
       Number(Boolean(iapkit?.apple)) +
-      Number(Boolean(iapkit?.google));
+      Number(Boolean(iapkit?.google)) +
+      Number(Boolean(iapkit?.horizon));
     const amazon = iapkit?.amazon;
     if (payloadCount !== 1 || !amazon) {
       throw createVegaError(

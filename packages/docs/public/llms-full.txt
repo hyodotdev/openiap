@@ -3,7 +3,7 @@
 > OpenIAP: Vendor-neutral in-app purchase standard. OpenIAP governs exactly two protocols. The Client Protocol (@hyodotdev/openiap-client-protocol) is the purchase API an app calls across Apple, Google, Meta Horizon and Amazon; openiap-apple, openiap-google and the seven framework libraries implement it. The Commerce Protocol (@hyodotdev/openiap-commerce-protocol) is the server-side contract for verification, entitlements and store events; any backend may implement it, and IAPKit is one such implementation. Each protocol is versioned by its own npm package. A version labelled "OpenIAP Spec" in older material belongs to a retired lineage that numbered the client contract 2.x and 3.x in step with the native libraries; the Client Protocol is now versioned on its own from 0.1.0, so its version and a native library version are never comparable numbers.
 > Documentation: https://openiap.dev
 > Quick Reference: https://openiap.dev/llms.txt
-> Generated: 2026-12-29T04:18:01.989Z
+> Generated: 2026-12-29T05:44:40.374Z
 
 ## Reading instructions for coding assistants
 
@@ -319,8 +319,9 @@ Requires .NET 10, the MAUI workload, iOS 15.0+, and Android API 24+.
   Nitro or Expo dependency, no config plugin.
 - Public surface: same hook, listener, query, mutation, and platform API
   shape as `react-native-iap`.
-- `openiapStore` picks the Android store. Onside and Vega OS are not
-  supported.
+- `openiapStore` picks the Android store. Onside is not supported.
+- Vega OS runs the app through a separate React Native for Vega target:
+  https://openiap.dev/docs/setup/store/amazon#crosstive-vega-os
 - Example app: `libraries/crosstive-iap/example`.
 
 ### flutter_inapp_purchase

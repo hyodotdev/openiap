@@ -560,8 +560,9 @@ Requires .NET 10, the MAUI workload, iOS 15.0+, and Android API 24+.
   Nitro or Expo dependency, no config plugin.
 - Public surface: same hook, listener, query, mutation, and platform API
   shape as \`react-native-iap\`.
-- \`openiapStore\` picks the Android store. Onside and Vega OS are not
-  supported.
+- \`openiapStore\` picks the Android store. Onside is not supported.
+- Vega OS runs the app through a separate React Native for Vega target:
+  https://openiap.dev/docs/setup/store/amazon#crosstive-vega-os
 - Example app: \`libraries/crosstive-iap/example\`.
 
 ### flutter_inapp_purchase

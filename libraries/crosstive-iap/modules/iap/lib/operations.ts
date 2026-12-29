@@ -218,11 +218,18 @@ export const requestPurchase: MutationField<'requestPurchase'> = async ({
     productIds = [apple.sku];
     own = {apple};
   } else {
-    if (!google?.skus?.length) {
+    // JavaScript callers can pass anything.
+    const skus: unknown = google?.skus;
+    if (
+      !google ||
+      !Array.isArray(skus) ||
+      skus.length === 0 ||
+      skus.some((sku) => typeof sku !== 'string' || !sku.trim())
+    ) {
       throw createPurchaseError({
         code: ErrorCode.EmptySkuList,
         message: requestHelp(
-          'The `skus` property is required and must be a non-empty array.',
+          'The `skus` property is required and must contain only non-empty strings.',
           'Google',
         ),
       });

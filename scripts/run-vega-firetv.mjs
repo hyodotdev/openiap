@@ -172,8 +172,8 @@ if (!fs.existsSync(packageFile)) {
 
 const deviceId = resolveDeviceId();
 await waitForDevice(deviceId);
-const appTesterCatalog = path.join(exampleRoot, "amazon.sdktester.json");
-const appSandboxConfig = path.join(exampleRoot, "amazon.config.json");
+const appTesterCatalog = path.resolve(exampleRoot, "amazon.sdktester.json");
+const appSandboxConfig = path.resolve(exampleRoot, "amazon.config.json");
 const launchApp = () => {
   run(["device", "-d", deviceId, "launch-app", "--appName", appId], {
     allowFailure: true,

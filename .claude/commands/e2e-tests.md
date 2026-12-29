@@ -751,9 +751,10 @@ kepler device is-app-running \
 
 ## Crosstive Checks
 
-The example links the published openiap-google and openiap-apple that
-`openiap-versions.json` names, so report those versions as `registry` and do not
-count this row as coverage of unreleased native changes.
+The example links the published openiap-google that `openiap-versions.json`
+names, and the newest compatible openiap-apple, whose version is in the Xcode
+build's resolved packages. Report both as `registry` and do not count this row
+as coverage of unreleased native changes.
 
 ```bash
 cd libraries/crosstive-iap
@@ -770,14 +771,17 @@ cd libraries/crosstive-iap/example
 : "${ANDROID_SERIAL:?Set ANDROID_SERIAL to the target Android device serial}"
 bunx crosstive build android --no-compile
 cd android
-./gradlew :app:assembleDebug | grep -F 'openiap: store='
+build_log="$(./gradlew :app:assembleDebug)"
+# Expect `store=amazon` on Fire OS and `store=horizon` on a Quest.
+printf '%s\n' "$build_log" | grep -F 'openiap: store=play (source=device;'
 # Build-only regression can stop here.
 adb -s "$ANDROID_SERIAL" install -r app/build/outputs/apk/debug/app-debug.apk
 adb -s "$ANDROID_SERIAL" shell monkey -p dev.hyo.martie 1
 ```
 
 With no Quest attached, build with `ORG_GRADLE_PROJECT_openiapStore=horizon` and
-no `ANDROID_SERIAL`, as in the React Native section.
+no `ANDROID_SERIAL`, as in the React Native section, and expect
+`openiap: store=horizon (source=explicit;`.
 
 VegaOS/Kepler path:
 

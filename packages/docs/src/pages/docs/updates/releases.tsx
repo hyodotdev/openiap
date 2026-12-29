@@ -1183,7 +1183,9 @@ function Releases() {
               longer stays in <code>availablePurchases</code>. Return the
               promise of your work from the callback, and <code>useIAP</code>{' '}
               refreshes owned purchases again once it is done, except a list the
-              callback read itself.
+              callback read itself. On Vega OS, IAPKit verification now rejects
+              a request with both an <code>amazon</code> and a{' '}
+              <code>horizon</code> payload.
             </li>
             <li>
               <strong>expo-iap 6.8.5</strong>:{' '}

@@ -182,9 +182,11 @@ const IOS_CHECKS: Check[] = [
   ],
 ];
 
+const isVegaOS = String(Platform.OS) === 'kepler';
+
 const CHECKS = [
   ...SHARED_CHECKS,
-  ...(Platform.OS === 'ios' ? IOS_CHECKS : ANDROID_CHECKS),
+  ...(Platform.OS === 'ios' ? IOS_CHECKS : isVegaOS ? [] : ANDROID_CHECKS),
 ];
 
 type Result = {name: string; error?: string};

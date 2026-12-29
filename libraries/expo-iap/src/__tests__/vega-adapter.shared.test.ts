@@ -1907,7 +1907,10 @@ describe('Amazon Vega Expo adapter', () => {
     }
   });
 
-  it('rejects mixed IAPKit payloads on the Amazon Vega adapter', async () => {
+  it.each([
+    ['google', {google: {purchaseToken: 'google-token'}}],
+    ['horizon', {horizon: {sku: 'premium', userId: 'horizon-user'}}],
+  ])('rejects mixed IAPKit payloads on the Amazon Vega adapter: %s', async (_, other) => {
     const service = createService();
     const module = createVegaModule(service);
 
@@ -1919,9 +1922,7 @@ describe('Amazon Vega Expo adapter', () => {
             userId: 'amazon-user',
             receiptId: 'receipt-vega-1',
           },
-          google: {
-            purchaseToken: 'google-token',
-          },
+          ...other,
         },
       }),
     ).rejects.toMatchObject({

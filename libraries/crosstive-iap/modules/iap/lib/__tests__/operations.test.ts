@@ -126,6 +126,17 @@ describe('requestPurchase', () => {
     ]);
   });
 
+  it.each(['"coins"', '[""]', '[1]'])(
+    'rejects %s as the SKUs of a JavaScript caller',
+    async (skus) => {
+      setPlatform('android');
+      const request = JSON.parse(`{"google": {"skus": ${skus}}}`);
+      await expect(
+        IAP.requestPurchase({request, type: 'in-app'}),
+      ).rejects.toMatchObject({code: ErrorCode.EmptySkuList});
+    },
+  );
+
   it('rejects a request without a SKU for this platform', async () => {
     await expect(
       IAP.requestPurchase({request: {google: both.google}, type: 'in-app'}),

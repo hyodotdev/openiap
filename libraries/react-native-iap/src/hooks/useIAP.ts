@@ -571,9 +571,10 @@ export function useIAP(options?: UseIapOptions): UseIap {
   );
 
   const refreshOwnership = useCallback(
-    async (lists: readonly ReadOrder[]): Promise<void> => {
+    async (isUnread: (list: ReadOrder) => boolean = () => true) => {
       if (!isMountedRef.current) return;
-      for (const list of lists) {
+      for (const list of ownership) {
+        if (!isUnread(list)) continue;
         try {
           await list.refresh<Promise<unknown>>(() =>
             list === purchaseReads
@@ -588,6 +589,7 @@ export function useIAP(options?: UseIapOptions): UseIap {
     [
       getActiveSubscriptionsInternal,
       getAvailablePurchasesInternal,
+      ownership,
       purchaseReads,
     ],
   );
@@ -706,9 +708,9 @@ export function useIAP(options?: UseIapOptions): UseIap {
             // With a purchase flow, its outcome refreshes once the purchase is
             // finished instead.
             lists: ownership,
-            refresh: async (lists) => {
+            refresh: async (isUnread) => {
               if (!optionsRef.current?.purchaseFlow) {
-                await refreshOwnership(lists);
+                await refreshOwnership(isUnread);
               }
             },
           });
@@ -914,15 +916,9 @@ export function useIAP(options?: UseIapOptions): UseIap {
         } catch (e) {
           RnIapConsole.error('[useIAP] onPurchaseFlowOutcome failed:', e);
         }
-        void refreshOwnership(ownership);
+        void refreshOwnership();
       }),
-    [
-      ownership,
-      purchaseFlow,
-      purchaseReads,
-      refreshOwnership,
-      subscriptionReads,
-    ],
+    [purchaseFlow, purchaseReads, refreshOwnership, subscriptionReads],
   );
 
   // Once connected, and again for a new account's flow.

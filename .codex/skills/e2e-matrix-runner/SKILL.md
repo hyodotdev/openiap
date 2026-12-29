@@ -131,8 +131,9 @@ error exactly, not as a generic input block. Record verified checkout navigation
 even when payment cannot proceed; mark the missing completion step `BLOCKED`.
 
 **iOS.** `bun run e2e:ios` (`scripts/e2e/ios/run.mjs`) runs the iOS cells
-unattended. Per example it builds against this checkout, installs, and runs the
-scenarios `consumable`, `non-consumable`, `subscription`, `restore`, `api-check`
+unattended. Per example it builds against this checkout (`crosstive` links the
+published openiap-apple instead), installs, and runs the scenarios `consumable`,
+`non-consumable`, `subscription`, `restore`, `api-check`
 (the example's Check Store APIs button; needs no purchase) and
 `cancel-subscription` (`upgrade` is opt-in: its yearly sandbox plan takes an
 hour to expire). Maestro drives the app with `scripts/e2e/ios/flows/<cell>/`,

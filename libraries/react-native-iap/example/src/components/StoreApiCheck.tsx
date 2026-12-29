@@ -19,6 +19,7 @@ import {
   isEligibleForIntroOfferIOS,
   isExternalPurchaseLinkAvailable,
   isTransactionVerifiedIOS,
+  isVegaOS,
   latestTransactionIOS,
   subscriptionStatusIOS,
   ErrorCode,
@@ -189,7 +190,7 @@ const IOS_CHECKS: Check[] = [
 
 const CHECKS = [
   ...SHARED_CHECKS,
-  ...(Platform.OS === 'ios' ? IOS_CHECKS : ANDROID_CHECKS),
+  ...(Platform.OS === 'ios' ? IOS_CHECKS : isVegaOS() ? [] : ANDROID_CHECKS),
 ];
 
 type Result = {name: string; error?: string};

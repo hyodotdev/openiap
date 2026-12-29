@@ -1750,6 +1750,8 @@ function PendingPurchaseHandler() {
     );
   }, [connected, getAvailablePurchases]);
 
+  // Owned products stay in this list after you finish them, so handlePurchase
+  // must be safe to run again for the same purchase.
   useEffect(() => {
     availablePurchases.forEach((purchase) => {
       void handlePurchase(purchase).catch((error) => {

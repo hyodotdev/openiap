@@ -62,34 +62,68 @@ describe('deliverPurchase', () => {
     expect(order).toEqual(['deliver', 'refresh', 'refresh']);
   });
 
-  it('refreshes again only the lists the app did not read itself', async () => {
+  /** Refreshes two lists as the hooks do; `reads` names what each pass read. */
+  const setupLists = async (
+    deliver: (owned: ReadOrder, active: ReadOrder) => unknown,
+    whileLoading: (list: string, active: ReadOrder) => void = () => {},
+  ) => {
     const [owned, active] = [new ReadOrder(), new ReadOrder()];
-    const refreshed: (readonly ReadOrder[])[] = [];
+    const passes: string[][] = [];
     await deliverPurchase({
-      deliver: async () => {
-        await flush();
-        owned.start();
-        active.refresh(() => active.start());
-      },
+      deliver: () => deliver(owned, active),
       onDeliverFailed: jest.fn(),
       lists: [owned, active],
-      refresh: async (lists) => {
-        refreshed.push(lists);
+      refresh: async (isUnread) => {
+        const pass: string[] = [];
+        passes.push(pass);
+        for (const [name, list] of Object.entries({owned, active})) {
+          if (!isUnread(list)) continue;
+          pass.push(name);
+          list.refresh(() => list.start());
+          whileLoading(name, active);
+          await flush();
+        }
       },
     });
-    expect(refreshed).toEqual([[owned, active], [active]]);
-    expect(refreshed[1]?.[0]).toBe(active);
+    return passes;
+  };
+
+  it('leaves a list the app reads at once out of both refreshes', async () => {
+    expect(
+      await setupLists(async (owned) => {
+        owned.start();
+      }),
+    ).toEqual([['active'], ['active']]);
+  });
+
+  it('leaves a list the app reads later out of the second refresh', async () => {
+    expect(
+      await setupLists(async (owned) => {
+        await flush();
+        await flush();
+        await flush();
+        owned.start();
+      }),
+    ).toEqual([['owned', 'active'], ['active']]);
+  });
+
+  it('leaves out a list the app reads while an earlier one loads', async () => {
+    expect(
+      await setupLists(
+        () => undefined,
+        (name, active) => {
+          if (name === 'owned') active.start();
+        },
+      ),
+    ).toEqual([['owned']]);
   });
 
   it('does not refresh again when the app read every list', async () => {
-    const list = new ReadOrder();
-    const refresh = jest.fn(async () => {});
-    await deliverPurchase({
-      deliver: async () => list.start(),
-      onDeliverFailed: jest.fn(),
-      lists: [list],
-      refresh,
-    });
-    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(
+      await setupLists(async (owned, active) => {
+        owned.start();
+        active.start();
+      }),
+    ).toEqual([[]]);
   });
 });

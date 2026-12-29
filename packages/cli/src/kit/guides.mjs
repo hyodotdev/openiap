@@ -18,7 +18,7 @@ export const SETUP_FRAMEWORKS = [
 ];
 
 const SETUP_COVERAGE =
-  "The example covers one purchase: verify with IAPKit, grant on a valid result, then finish the transaction; follow https://openiap.dev/docs/lifecycle for when to finish, restore and duplicate deliveries.";
+  "The example covers one App Store or Google Play purchase; Amazon and Meta Horizon take their own payload, described at https://openiap.dev/docs/types/verify-purchase-with-provider-props. Verify with IAPKit, grant on a valid result, then finish the transaction; follow https://openiap.dev/docs/lifecycle for when to finish, restore and duplicate deliveries.";
 
 export function renderSetupGuide(framework, apiKey, productId) {
   return {

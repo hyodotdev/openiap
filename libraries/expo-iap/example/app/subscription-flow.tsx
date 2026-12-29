@@ -83,6 +83,16 @@ function subscriptionProductId(purchase: Purchase): string | undefined {
     : undefined;
 }
 
+// The plans a change asked for that Play has not applied; it reports them on the
+// current plan's purchase.
+function pendingProductIds(purchase: Purchase): string[] {
+  return (
+    ('pendingPurchaseUpdateAndroid' in purchase
+      ? purchase.pendingPurchaseUpdateAndroid?.products
+      : null) ?? []
+  );
+}
+
 // Without the current plan's token, Play sells a second subscription, so this
 // asks the store instead of trusting a list that may not have loaded. The
 // target itself is no replacement: Play reports it as already owned.
@@ -1483,8 +1493,9 @@ function SubscriptionFlowContainer() {
       if (!productId) return;
       observeOutcome(purchase, receiptOutcome(status));
       setLastPurchase(purchase);
+      const settled = [productId, ...pendingProductIds(purchase)];
       setProcessingProductId((current) =>
-        current === productId ? null : current,
+        current && settled.includes(current) ? null : current,
       );
       setPurchaseResult(describePurchaseOutcome(status));
       alertPurchaseOutcome(status);
@@ -1497,13 +1508,10 @@ function SubscriptionFlowContainer() {
   // note stays until the store applies it.
   const pendingPlanChange = useMemo(() => {
     for (const purchase of availablePurchases) {
-      const change =
-        'pendingPurchaseUpdateAndroid' in purchase
-          ? purchase.pendingPurchaseUpdateAndroid
-          : null;
-      if (change && subscriptionProductId(purchase)) {
+      const pending = pendingProductIds(purchase);
+      if (pending.length > 0 && subscriptionProductId(purchase)) {
         return (
-          `Plan change to ${change.products.join(', ')} is pending. ` +
+          `Plan change to ${pending.join(', ')} is pending. ` +
           `${purchase.productId} stays active until it applies.`
         );
       }
