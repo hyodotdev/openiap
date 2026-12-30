@@ -39,7 +39,7 @@ Pod::Spec.new do |s|
   unless Pod::Config.instance.podfile_path.read.include?('platform :tvos')
     spm_dependency(s,
       url: 'https://github.com/hyodotdev/openiap',
-      requirement: { kind: 'upToNextMajorVersion', minimumVersion: '4.5.3' },
+      requirement: { kind: 'upToNextMajorVersion', minimumVersion: '4.5.4' },
       products: ['OpenIAP'])
   end
   install_modules_dependencies(s)

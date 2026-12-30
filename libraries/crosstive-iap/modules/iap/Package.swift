@@ -12,7 +12,7 @@ let package = Package(
         .package(name: "ReactNative", path: "../../../../xcframeworks"),
         .package(name: "React-GeneratedCode", path: "../../../ios"),
         .package(name: "CrosstiveRuntime", path: "../CrosstiveRuntime"),
-        .package(url: "https://github.com/hyodotdev/openiap", from: "4.5.3"),
+        .package(url: "https://github.com/hyodotdev/openiap", from: "4.5.4"),
     ],
     targets: [
         .target(
