@@ -22,3 +22,8 @@ reason = "The fix is minimatch 11.0.8. Glob 11, glob 13, test-exclude and Expo f
 id = "GHSA-wp8c-jm64-5g84"
 ignoreUntil = 2027-01-07
 reason = "The fix is parse5 8.1.1. This lock resolves parse5 7 for jsdom 26 under jest-environment-jsdom 30 and for @types/jsdom 21, which require parse5 ^7. The bug is a denial of service on crafted HTML; these copies run unit tests in the trusted checkout on fixtures the repository writes, and the example app bundle does not import parse5. Recheck jsdom before expiry: https://github.com/advisories/GHSA-wp8c-jm64-5g84. Rechecked 2026-12-22: jest-environment-jsdom 30.5.2 requires jsdom ^26.1.0, which requires parse5 ^7.2.1."
+
+[[IgnoredVulns]]
+id = "GHSA-ph72-6qx5-m2gq"
+ignoreUntil = 2027-01-07
+reason = "The fix is glob 15.0.5. This lock resolves glob 13 for Jest 30, glob 10 for its coverage tooling, and glob 11 for the React Native TV config plugin; each still requires its line. The flaw needs includeChildMatches: false, which nothing in this lock sets. The example mobile entry points and published expo-iap runtime do not import glob. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-ph72-6qx5-m2gq. Checked 2026-12-31: Jest 30.5.2 requires glob 13 and the React Native TV config plugin 0.1.7 requires glob 11."
