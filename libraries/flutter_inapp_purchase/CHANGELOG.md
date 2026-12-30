@@ -1,5 +1,12 @@
 # Changelog
 
+## 11.8.5 (2026-12-30)
+
+- fix: sell the default Horizon offer and batch purchase fixes across the SDKs (#689)
+- feat(crosstive): add crosstive-iap (#685)
+- See the consolidated OpenIAP release notes: https://openiap.dev/docs/updates/releases#flutter-iap-11.8.5
+
+
 ## 11.8.4 (2026-12-28)
 
 - fix(rn): return all products on Android (#687)
