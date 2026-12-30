@@ -1,7 +1,7 @@
 # OpenIAP Project Context
 
 > **Auto-generated shared context for AI assistants**
-> Last updated: 2026-12-29T19:10:56.961Z
+> Last updated: 2026-12-30T23:58:40.577Z
 >
 > Canonical file: `knowledge/_agent-context/context.md`
 
@@ -2962,7 +2962,8 @@ merging a PR does not publish a package.
 - The seven "Swift analysis" checks come from Codemagic (`codemagic.yaml`), which
   hides a check until its build starts and reports an unaffected one as skipped.
   Start a failed or missing one again in Codemagic. The React Native check also
-  runs the iOS bridge tests.
+  runs the iOS bridge tests. On a branch, a new push cancels the older builds
+  and its own cover their changes too; on `main` every push finishes.
 - Version commits pushed by the release App skip CI's Mac jobs, because they
   build the same source as the commit before them. A release also skips its own
   Mac validation when `release-checks.mjs reuse` finds that main already built

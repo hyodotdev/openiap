@@ -1280,7 +1280,12 @@ test("Swift CodeQL runs on hosted runners and on Codemagic without secrets", () 
   const wrappers = jobs["analyze-swift-wrappers"].strategy.matrix.component;
   assert.deepEqual(
     Object.keys(workflows).sort(),
-    ["core", ...wrappers].map((component) => `swift-${component}`).sort(),
+    ["core", ...wrappers]
+      .flatMap((component) => [
+        `swift-${component}`,
+        `swift-${component}-branch`,
+      ])
+      .sort(),
   );
 
   const xcode = parseYaml(read(".github/actions/setup-xcode/action.yml"));
@@ -1291,11 +1296,24 @@ test("Swift CodeQL runs on hosted runners and on Codemagic without secrets", () 
   for (const [name, workflow] of Object.entries(workflows)) {
     const { environment, triggering } = workflow;
     const component = environment.vars.COMPONENT;
-    assert.equal(name, `swift-${component}`);
+    const onMain = name === `swift-${component}`;
+    const main = workflows[`swift-${component}`];
+    // A branch build differs from main's only in when it starts.
+    assert.deepEqual({ ...workflow, triggering: main.triggering }, main, name);
     // Push events alone: a fork's pull request must not reach these machines.
     assert.deepEqual(triggering.events, ["push"], name);
     // A release needs every check of its commit, so a later push cancels none.
-    assert.equal(triggering.cancel_previous_builds, false, name);
+    assert.equal(triggering.cancel_previous_builds, !onMain, name);
+    assert.deepEqual(
+      triggering.branch_patterns,
+      onMain
+        ? [{ pattern: "main", include: true }]
+        : [
+            { pattern: "*", include: true },
+            { pattern: "main", include: false },
+          ],
+      name,
+    );
     assert.equal(environment.groups, undefined, name);
     assert.equal(workflow.integrations, undefined, name);
     assert.equal(workflow.publishing, undefined, name);
