@@ -1198,7 +1198,8 @@ function Releases() {
           <ul>
             <li>
               <strong>crosstive-iap 0.2.0</strong> requires Crosstive 0.3. On
-              Crosstive 0.2, stay on <code>crosstive-iap@0.1.1</code>.
+              Crosstive 0.2.1 or a later 0.2 release, stay on{' '}
+              <code>crosstive-iap@0.1.1</code>.
             </li>
           </ul>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>

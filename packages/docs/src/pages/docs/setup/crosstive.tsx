@@ -52,7 +52,8 @@ function CrosstiveSetup() {
           {CROSSTIVE_PACKAGE.installCommand}
         </CodeBlock>
         <p>
-          On Crosstive 0.2, install <code>crosstive-iap@0.1.1</code> instead.
+          On Crosstive 0.2.1 or a later 0.2 release, install{' '}
+          <code>crosstive-iap@0.1.1</code> instead.
         </p>
         <p>
           Then build the app again. Crosstive links the module and adds the

@@ -17,7 +17,7 @@ The functions, types, error codes, and `useIAP` hook match [react-native-iap](ht
 npm install crosstive-iap
 ```
 
-On Crosstive 0.2, install `crosstive-iap@0.1.1` instead.
+On Crosstive 0.2.1 or a later 0.2 release, install `crosstive-iap@0.1.1` instead.
 
 Then rebuild the app with `crosstive run ios` or `crosstive run android`. Crosstive links the module and adds the store libraries.
 
