@@ -25,5 +25,5 @@ reason = "The fix is parse5 8.1.1. This lock resolves parse5 7 for jsdom 20 unde
 
 [[IgnoredVulns]]
 id = "GHSA-ph72-6qx5-m2gq"
-ignoreUntil = 2027-01-07
-reason = "The fix is glob 15.0.5. This lock resolves glob 13 for expo-module-scripts, which still requires it. The flaw needs includeChildMatches: false, which nothing in this lock sets. The published expo-iap mobile entry points do not import glob. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-ph72-6qx5-m2gq. Checked 2026-12-31: expo-module-scripts 56.0.3 requires glob 13."
+ignoreUntil = 2027-01-30
+reason = "The fix is glob 15.0.5. This lock resolves glob 13 for expo-module-scripts, which still requires it. The flaw needs includeChildMatches: false, and nothing in this lock sets that option. These copies read the trusted checkout; the published expo-iap mobile entry points do not import glob. Do not run this tooling on untrusted directory trees. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-ph72-6qx5-m2gq."
