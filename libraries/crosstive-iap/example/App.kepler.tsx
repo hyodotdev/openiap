@@ -8,6 +8,9 @@ import PurchaseFlow from './app/purchase-flow';
 import SubscriptionFlow from './app/subscription-flow';
 import {VegaRouter} from './vega-shims/crosstive-router';
 
+// On Vega OS a native alert takes the remote's focus and blocks the screen.
+Object.assign(globalThis, {CROSSTIVE_IAP_SUPPRESS_NATIVE_ALERTS: true});
+
 const NotOnVega = () => (
   <Text>The Amazon Appstore on Vega OS does not support this flow.</Text>
 );

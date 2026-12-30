@@ -143,9 +143,9 @@ class PurchaseFlowBindingTest {
         val requests = PurchaseRequests()
         requests.mark(premiumRequest())
         requests.mark(premiumRequest())
-        assertTrue(requests.wasRequested(premiumPurchase()))
-        assertTrue(requests.wasRequested(premiumPurchase()))
-        assertFalse(requests.wasRequested(premiumPurchase()))
+        assertTrue(requests.wasRequested(premiumPurchase("first")))
+        assertTrue(requests.wasRequested(premiumPurchase("second")))
+        assertFalse(requests.wasRequested(premiumPurchase("third")))
     }
 
     @Test
@@ -160,11 +160,11 @@ class PurchaseFlowBindingTest {
             ),
         )
         assertTrue(requests.wasRequested(baseChange))
-        assertTrue(requests.wasRequested(premiumPurchase()))
+        assertTrue(requests.wasRequested(premiumPurchase("next")))
     }
 
-    private fun premiumPurchase() = io.github.hyochan.kmpiap.openiap.PurchaseAndroid(
-        id = "in-flight",
+    private fun premiumPurchase(id: String = "in-flight") = io.github.hyochan.kmpiap.openiap.PurchaseAndroid(
+        id = id,
         isAutoRenewing = false,
         productId = "premium",
         purchaseState = io.github.hyochan.kmpiap.openiap.PurchaseState.Purchased,

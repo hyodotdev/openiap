@@ -31,6 +31,7 @@ final class ErrorNormalizationTests: XCTestCase {
         XCTAssertEqual(PurchaseError.errorCode(for: .invalidOfferIdentifier), .skuOfferMismatch)
         XCTAssertEqual(PurchaseError.errorCode(for: .invalidOfferPrice), .skuOfferMismatch)
         XCTAssertEqual(PurchaseError.errorCode(for: .missingOfferParams), .skuOfferMismatch)
+        XCTAssertEqual(PurchaseError.errorCode(for: .ineligibleForOffer), .skuOfferMismatch)
     }
 
     func testSignatureProblemsNormalizeToTransactionValidationFailed() {
@@ -63,6 +64,12 @@ final class ErrorNormalizationTests: XCTestCase {
                 "SKError.Code(\(code.rawValue)) must not normalize to Android-only \(mapped)"
             )
         }
+    }
+
+    // MARK: - StoreKit 2 (StoreKitError)
+
+    func testMissingAppEntitlementNormalizesToDeveloperError() {
+        XCTAssertEqual(PurchaseError.wrap(StoreKitError.notEntitled).code, .developerError)
     }
 
     // MARK: - StoreKit 2 (Product.PurchaseError)

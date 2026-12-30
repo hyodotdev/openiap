@@ -579,9 +579,7 @@ function Store() {
           <Link to="/docs/errors">
             <code>ErrorCode</code>
           </Link>{' '}
-          enum. The default SDK entry point exports the helper set below.{' '}
-          <code>isRecoverableError</code> is also available from the Vega entry
-          point.
+          enum. Every platform, Vega OS included, exports the helpers below.
         </p>
         <CodeBlock language="typescript">
           {`import {

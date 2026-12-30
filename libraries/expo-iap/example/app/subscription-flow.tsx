@@ -1624,8 +1624,8 @@ function SubscriptionFlowContainer() {
   // ============================================================
   // Apple: { sku: productId }
   // Google: { skus: [productId], subscriptionOffers: [...] }
-  //   - subscriptionOffers required for subscription purchases
-  //   - Contains offerToken from subscriptionOffers
+  //   - subscriptionOffers names the offer to sell by its offerToken
+  //   - Without it, the store sells the first offer
   // ============================================================
   const handleSubscription = useCallback(
     (itemId: string) => {
@@ -1664,7 +1664,7 @@ function SubscriptionFlowContainer() {
                 apple: {
                   sku: itemId,
                 },
-                // Google subscription request (requires subscriptionOffers)
+                // Google subscription request
                 google: {
                   skus: [itemId],
                   subscriptionOffers: offerToken

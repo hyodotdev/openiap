@@ -216,8 +216,9 @@ public final class OpenIapStore: ObservableObject {
         guard shouldRefresh else { return }
 
         // Optimistic fast path; the provider refresh below replaces it with the authoritative list.
-        // Skip if this transaction is upgraded - it means it's been replaced by a new subscription
-        if let expirationDate = ios.expirationDateIOS, ios.isUpgradedIOS != true {
+        // A refunded or replaced transaction only removes its earlier copy.
+        activeSubscriptions.removeAll { $0.transactionId == ios.transactionId }
+        if let expirationDate = ios.expirationDateIOS, ios.revocationDateIOS == nil, ios.isUpgradedIOS != true {
             let isActive = StoreKitTypesBridge.isWithinAccessPeriodIOS(
                 expirationDate: expirationDate,
                 renewalInfo: ios.renewalInfoIOS
@@ -237,10 +238,7 @@ public final class OpenIapStore: ObservableObject {
                 transactionId: ios.transactionId
             )
 
-            // Remove duplicates by transactionId
-            activeSubscriptions = activeSubscriptions.filter { existing in
-                existing.transactionId != ios.transactionId
-            } + [newSubscription]
+            activeSubscriptions.append(newSubscription)
         }
 
         guard endConnectionTask == nil else { return }
@@ -737,7 +735,12 @@ public final class OpenIapStore: ObservableObject {
                     || iosPurchase.purchaseState == .purchased
             }
 
-            guard isActive, iosPurchase.purchaseState == .purchased else {
+            // A refunded or replaced subscription keeps its future expiry.
+            guard isActive, iosPurchase.purchaseState == .purchased,
+                  iosPurchase.revocationDateIOS == nil, iosPurchase.isUpgradedIOS != true else {
+                if latestSubscriptionByProduct[iosPurchase.productId]?.asIOS()?.transactionId == iosPurchase.transactionId {
+                    latestSubscriptionByProduct[iosPurchase.productId] = nil
+                }
                 skippedInactive += 1
                 continue
             }

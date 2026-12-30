@@ -96,6 +96,30 @@ describe('kitApi client payload caching', () => {
     ).rejects.toBeInstanceOf(KitApiError);
     expect(cache.removeItem).toHaveBeenCalledTimes(1);
   });
+
+  it('drops a deleted payload from a cache without removeItem', async () => {
+    const {getItem, setItem} = memoryCache();
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce(Response.json(payload))
+      .mockImplementation(() =>
+        Promise.resolve(Response.json({error: 'missing'}, {status: 404})),
+      );
+    const api = kitApi({
+      apiKey: 'openiap-kit_pk_mobile',
+      baseUrl: 'https://kit.test',
+      fetchImpl,
+      clientPayloadCache: {getItem, setItem},
+    });
+
+    await api.clientPayload('premium', 'IOS');
+    await expect(
+      api.clientPayload('premium', 'IOS', {refresh: true}),
+    ).rejects.toBeInstanceOf(KitApiError);
+    await expect(api.clientPayload('premium', 'IOS')).rejects.toBeInstanceOf(
+      KitApiError,
+    );
+  });
 });
 
 describe('kitApi requests', () => {

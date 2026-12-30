@@ -35,7 +35,19 @@ import {
 } from './utils/errorMapping';
 
 export * from './types';
-export {isRecoverableError} from './utils/errorMapping';
+export {
+  ErrorCodeUtils,
+  ErrorCodeMapping,
+  createPurchaseError,
+  createPurchaseErrorFromPlatform,
+  getUserFriendlyErrorMessage,
+  isRecoverableError,
+  isUserCancelledError,
+} from './utils/errorMapping';
+export type {
+  PurchaseError as ExpoPurchaseError,
+  PurchaseErrorProps,
+} from './utils/errorMapping';
 export * from './vega';
 export * from './useIAP';
 export {kitApi, KitApiError, resolveLocalizedPayload} from './kit-api';

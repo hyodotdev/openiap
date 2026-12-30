@@ -12,6 +12,10 @@ import {ErrorCode, type Purchase} from '../types';
 // tell the user's own purchase from one the store redelivers.
 const requested = new Map<string, number[]>();
 
+// Purchases that answered a request. A store can deliver one again, and the
+// repeat must not answer a newer request for the same SKU.
+const answered = new Set<string>();
+
 // Returns the undo for a request that fails, which keeps other requests' marks.
 export function markRequested(skus: (string | null | undefined)[]): () => void {
   const marked = new Set(skus.filter((sku): sku is string => !!sku));
@@ -47,10 +51,13 @@ function takeMark(sku: string): boolean {
 // asked for; clears that request's mark.
 function takeRequested(purchase: Purchase): boolean {
   const askedAt = requested.get(purchase.productId)?.[0];
+  const delivery = `${purchase.id}@${purchase.transactionDate}`;
   const bought =
     askedAt !== undefined &&
+    !answered.has(delivery) &&
     purchase.transactionDate >= askedAt - PURCHASE_REQUEST_CLOCK_SKEW_MS &&
     takeMark(purchase.productId);
+  if (bought) answered.add(delivery);
   // A plan change within the same product answers one request, not two.
   const changeTargets = new Set(
     ('pendingPurchaseUpdateAndroid' in purchase &&

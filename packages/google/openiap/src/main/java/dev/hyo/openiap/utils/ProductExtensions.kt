@@ -20,6 +20,7 @@ fun ProductSubscriptionAndroid.toProduct(): Product = ProductAndroid(
     nameAndroid = nameAndroid,
     platform = platform,
     price = price,
+    productStatusAndroid = productStatusAndroid,
     subscriptionOffers = subscriptionOffers,
     title = title,
     type = type

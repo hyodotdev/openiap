@@ -1,5 +1,6 @@
 package dev.hyo.openiap
 
+import androidx.test.core.app.ApplicationProvider
 import com.meta.horizon.billingclient.api.BillingClient
 import com.meta.horizon.billingclient.api.BillingResult
 import com.meta.horizon.billingclient.api.Purchase as HorizonPurchase
@@ -28,10 +29,13 @@ class HorizonCachedPurchasesTest {
         private val responseCode: Int,
         private val purchases: List<HorizonPurchase>?,
     ) : RecordingBillingClient() {
+        val queriedTypes = java.util.concurrent.CopyOnWriteArrayList<String>()
+
         override fun queryPurchasesAsync(
             queryPurchasesParams: QueryPurchasesParams,
             listener: PurchasesResponseListener,
         ) {
+            queriedTypes += queryPurchasesParams.productType
             listener.onQueryPurchasesResponse(
                 BillingResult.newBuilder()
                     .setResponseCode(responseCode)
@@ -97,6 +101,23 @@ class HorizonCachedPurchasesTest {
                 BillingClient.BillingResponseCode.DEVELOPER_ERROR,
                 listOf(horizonPurchase("dev.hyo.martie.10bulbs")),
             )
+        }
+    }
+
+    @Test
+    fun `getAvailableItems reads both product types only for All`() = runBlocking {
+        val module = OpenIapModule(ApplicationProvider.getApplicationContext<android.content.Context>())
+        for ((type, queried) in listOf(
+            ProductQueryType.All to setOf(BillingClient.ProductType.INAPP, BillingClient.ProductType.SUBS),
+            ProductQueryType.Subs to setOf(BillingClient.ProductType.SUBS),
+            ProductQueryType.InApp to setOf(BillingClient.ProductType.INAPP),
+        )) {
+            val client = RespondingClient(BillingClient.BillingResponseCode.OK, listOf(horizonPurchase("coins")))
+            OpenIapModule::class.java.getDeclaredField("billingClient").apply { isAccessible = true }
+                .set(module, client)
+
+            assertEquals(queried.size, module.getAvailableItems(type).size)
+            assertEquals(queried, client.queriedTypes.toSet())
         }
     }
 

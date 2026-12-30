@@ -172,6 +172,64 @@ final class VerifyPurchaseTests: XCTestCase {
     }
 
     @MainActor
+    func testRestoreDropsRefundedAndReplacedSubscriptions() async throws {
+        let now = Date().timeIntervalSince1970 * 1000
+        let hour: Double = 3_600_000
+        var refunded = makePurchase(id: "refunded", productId: "a", expirationDate: now + hour)
+        refunded.revocationDateIOS = now - hour
+        var replaced = makePurchase(id: "replaced", productId: "b", expirationDate: now + hour)
+        replaced.isUpgradedIOS = true
+        let module = FakeOpenIapModule(
+            validateResult: .verifyPurchaseResultIos(makeVerifyPurchaseResult()),
+            availablePurchasesResult: [
+                refunded, replaced, makePurchase(id: "active", productId: "c", expirationDate: now + hour)
+            ].map { .purchaseIos($0) }
+        )
+        let store = OpenIapStore(module: module)
+
+        try await store.restorePurchases()
+
+        XCTAssertEqual(store.iosAvailablePurchases.map(\.id), ["active"])
+    }
+
+    @MainActor
+    func testRefundedAndReplacedCopiesRemoveTheSubscriptionTheyUpdate() async throws {
+        let expiry = Date().timeIntervalSince1970 * 1000 + 3_600_000
+        let owned = ["a", "b", "c"].map { makePurchase(id: $0, productId: $0, expirationDate: expiry) }
+        let module = FakeOpenIapModule(
+            validateResult: .verifyPurchaseResultIos(makeVerifyPurchaseResult()),
+            availablePurchasesResult: owned.map { .purchaseIos($0) }
+        )
+        // Only the copies themselves can correct the lists.
+        module.onGetActiveSubscriptions = { throw PurchaseError.make(code: .networkError) }
+        let store = OpenIapStore(module: module)
+        owned.forEach { module.emitPurchaseUpdate(.purchaseIos($0)) }
+        await waitUntil { store.activeSubscriptions.count == 3 }
+        module.onGetAvailablePurchases = { throw PurchaseError.make(code: .networkError) }
+
+        var refunded = owned[0]
+        refunded.revocationDateIOS = 1
+        var replaced = owned[1]
+        replaced.isUpgradedIOS = true
+        var handled = 0
+        store.onPurchaseSuccess = { _ in handled += 1 }
+        [refunded, replaced].forEach { module.emitPurchaseUpdate(.purchaseIos($0)) }
+        await waitUntil { handled == 2 }
+        await Task.yield()
+
+        XCTAssertEqual(store.iosAvailablePurchases.map(\.id), ["c"])
+        XCTAssertEqual(store.activeSubscriptions.map(\.transactionId), ["c"])
+    }
+
+    @MainActor
+    private func waitUntil(_ condition: () -> Bool) async {
+        for _ in 0..<200 where !condition() {
+            try? await Task.sleep(nanoseconds: 5_000_000)
+        }
+        XCTAssertTrue(condition())
+    }
+
+    @MainActor
     func testRestoreListsAReplayedOneTimePurchaseOnce() async throws {
         let module = FakeOpenIapModule(
             validateResult: .verifyPurchaseResultIos(makeVerifyPurchaseResult()),
@@ -451,6 +509,9 @@ private final class FakeOpenIapModule: OpenIapModuleProtocol {
     private(set) var lastPurchaseOptions: PurchaseOptions?
     private(set) var lastRequestPurchaseProps: RequestPurchaseProps?
     var onFetchProducts: (() async throws -> Void)?
+    var onGetAvailablePurchases: (() throws -> Void)?
+    var onGetActiveSubscriptions: (() throws -> Void)?
+    private var purchaseUpdatedHandler: PurchaseUpdatedListener?
 
     init(
         validateResult: VerifyPurchaseResult,
@@ -492,6 +553,7 @@ private final class FakeOpenIapModule: OpenIapModuleProtocol {
     func restorePurchases() async throws -> Void { restorePurchasesCallCount += 1 }
     func getAvailablePurchases(_ options: PurchaseOptions?) async throws -> [Purchase] {
         lastPurchaseOptions = options
+        try onGetAvailablePurchases?()
         return availablePurchasesResult
     }
     func getAllTransactionsIOS() async throws -> [PurchaseIOS] { allTransactionsResult }
@@ -523,7 +585,10 @@ private final class FakeOpenIapModule: OpenIapModuleProtocol {
     func getAppTransactionIOS() async throws -> AppTransaction? { nil }
 
     // MARK: - Subscription Management
-    func getActiveSubscriptions(_ subscriptionIds: [String]?) async throws -> [ActiveSubscription] { [] }
+    func getActiveSubscriptions(_ subscriptionIds: [String]?) async throws -> [ActiveSubscription] {
+        try onGetActiveSubscriptions?()
+        return []
+    }
     func hasActiveSubscriptions(_ subscriptionIds: [String]?) async throws -> Bool { false }
     func subscriptionStatusIOS(sku: String) async throws -> [SubscriptionStatusIOS] { [] }
     func isEligibleForIntroOfferIOS(groupID: String) async throws -> Bool { true }
@@ -545,7 +610,12 @@ private final class FakeOpenIapModule: OpenIapModuleProtocol {
         _ listener: @escaping PurchaseUpdatedListener,
         options: PurchaseUpdatedListenerOptions?
     ) -> Subscription {
-        Subscription(eventType: .purchaseUpdated)
+        purchaseUpdatedHandler = listener
+        return Subscription(eventType: .purchaseUpdated)
+    }
+
+    func emitPurchaseUpdate(_ purchase: Purchase) {
+        purchaseUpdatedHandler?(purchase)
     }
 
     func purchaseErrorListener(_ listener: @escaping PurchaseErrorListener) -> Subscription {

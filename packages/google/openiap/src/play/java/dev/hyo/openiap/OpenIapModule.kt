@@ -2298,8 +2298,11 @@ class OpenIapModule(
 
     override suspend fun getAvailableItems(type: ProductQueryType): List<Purchase> = withContext(Dispatchers.IO) {
         val client = billingClient ?: throw OpenIapError.NotPrepared
-        val billingType = if (type == ProductQueryType.Subs) BillingClient.ProductType.SUBS else BillingClient.ProductType.INAPP
-        queryPurchases(client, activeOperations, billingType)
+        when (type) {
+            ProductQueryType.All -> restorePurchasesHelper(client, activeOperations)
+            ProductQueryType.Subs -> queryPurchases(client, activeOperations, BillingClient.ProductType.SUBS)
+            ProductQueryType.InApp -> queryPurchases(client, activeOperations, BillingClient.ProductType.INAPP)
+        }
     }
 
     override val finishTransaction: MutationFinishTransactionHandler = { purchase, isConsumable ->

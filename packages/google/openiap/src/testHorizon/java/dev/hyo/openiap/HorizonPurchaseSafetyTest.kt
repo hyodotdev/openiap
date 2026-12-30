@@ -177,8 +177,6 @@ class HorizonPurchaseSafetyTest {
         )
         assertEquals("base", uniqueHorizonBasePlanId(listOf(null, "", "base", "base")))
         assertNull(uniqueHorizonBasePlanId(listOf("monthly", "yearly")))
-        assertEquals("offer", uniqueHorizonOfferToken(listOf(null, "", "offer", "offer")))
-        assertNull(uniqueHorizonOfferToken(listOf("intro", "standard")))
 
         assertEquals(
             ProductQueryType.Subs,

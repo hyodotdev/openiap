@@ -245,9 +245,8 @@ func _purchase(product_id: String, offer_token: String = "", developer_billing_o
 		props.request_subscription.apple = Types.RequestSubscriptionIosProps.new()
 		props.request_subscription.apple.sku = product_id
 
-		# For subscriptions on Android, an offer token is normally required.
+		# Without an offer the store sells the first one, so name that one.
 		if offer_token.is_empty():
-			# Get default offer token from product if not provided
 			offer_token = _get_default_offer_token(product_id)
 
 		if not offer_token.is_empty():
@@ -351,7 +350,7 @@ func _get_default_offer_token(product_id: String) -> String:
 
 
 ## Price of what a purchase of [param product_id] buys. display_price names the first plan
-## that renews, and Play sells the first offer.
+## that renews, and the store sells the first offer.
 func sold_price(product_id: String) -> String:
 	var product = products[product_id]
 	var phases := _offer_phases(product_id, _get_default_offer_token(product_id))

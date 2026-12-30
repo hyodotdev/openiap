@@ -491,7 +491,7 @@ public partial class SubscriptionFlowPage : ContentPage
                     Google = new RequestSubscriptionAndroidProps
                     {
                         Skus = new[] { sub.Id },
-                        SubscriptionOffers = BuildAndroidSubscriptionOffers(sub),
+                        SubscriptionOffers = FirstAndroidOffer(sub),
                         // Without the current plan's token, Play sells a second subscription instead of changing plans.
                         PurchaseToken = playPlan?.PurchaseToken,
                         SubscriptionProductReplacementParams = playPlan is null ? null : new SubscriptionProductReplacementParamsAndroid
@@ -776,23 +776,13 @@ public partial class SubscriptionFlowPage : ContentPage
             : SubscriptionReplacementModeAndroid.WithTimeProration;
     }
 
-    private static IReadOnlyList<AndroidSubscriptionOfferInput>? BuildAndroidSubscriptionOffers(ProductSubscription sub)
-    {
-        if (sub is not ProductSubscriptionAndroid android) return null;
+    // Horizon takes one offer per SKU, so name only the offer the card shows.
+    private static IReadOnlyList<AndroidSubscriptionOfferInput>? FirstAndroidOffer(ProductSubscription sub)
+        => (sub as ProductSubscriptionAndroid)?.SubscriptionOffers.FirstOrDefault()?.OfferTokenAndroid is { Length: > 0 } offerToken
+            ? new[] { new AndroidSubscriptionOfferInput { Sku = sub.Id, OfferToken = offerToken } }
+            : null;
 
-        var offers = android.SubscriptionOffers
-            .Where(o => !string.IsNullOrEmpty(o.OfferTokenAndroid))
-            .Select(o => new AndroidSubscriptionOfferInput
-            {
-                Sku = android.Id,
-                OfferToken = o.OfferTokenAndroid!,
-            })
-            .ToList();
-
-        return offers.Count > 0 ? offers : null;
-    }
-
-    // Play sells the first offer, and DisplayPrice names the first plan that renews,
+    // The first offer is the one sold, and DisplayPrice names the first plan that renews,
     // so the card shows the price and period of the offer being sold.
     private static string GetSoldPrice(ProductSubscription sub)
         => (sub as ProductSubscriptionAndroid)?.SubscriptionOffers.FirstOrDefault()

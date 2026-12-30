@@ -448,7 +448,7 @@ export function kitApi(options: KitApiOptions) {
         !isClientPayload(candidate.clientPayload) ||
         (candidate.etag !== undefined && typeof candidate.etag !== "string")
       ) {
-        await options.clientPayloadCache.removeItem?.(cacheKey);
+        await removeCachedClientPayload(cacheKey);
         return null;
       }
       return candidate as CachedClientPayload;
@@ -473,8 +473,11 @@ export function kitApi(options: KitApiOptions) {
   }
 
   async function removeCachedClientPayload(cacheKey: string): Promise<void> {
+    const cache = options.clientPayloadCache;
     try {
-      await options.clientPayloadCache?.removeItem?.(cacheKey);
+      // Without removeItem, an empty value is read as no entry.
+      if (cache?.removeItem) await cache.removeItem(cacheKey);
+      else await cache?.setItem(cacheKey, "");
     } catch {
       // See writeCachedClientPayload: cache maintenance is best effort.
     }

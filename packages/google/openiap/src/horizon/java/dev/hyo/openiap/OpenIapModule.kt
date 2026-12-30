@@ -80,6 +80,15 @@ internal fun horizonSetupError(responseCode: Int, debugMessage: String?): OpenIa
         else -> OpenIapError.fromBillingResponseCode(responseCode, debugMessage)
     }
 
+/**
+ * Starts [client] even while another client in the process is connected. Meta shares one connection state
+ * between all clients: a new client reports ready without starting, then crashes on its first purchases query.
+ */
+internal fun startBillingConnection(client: BillingClient, listener: BillingClientStateListener) {
+    client.endConnection()
+    client.startConnection(listener)
+}
+
 internal fun resolveHorizonAppId(metaData: android.os.Bundle?): String? =
     metaData?.getString(HORIZON_APP_ID_META_DATA)?.takeIf { it.isNotBlank() }
 
@@ -218,9 +227,6 @@ internal fun hasInvalidHorizonSubscriptionOffer(
 }
 
 internal fun uniqueHorizonBasePlanId(values: Collection<String?>): String? =
-    values.mapNotNull { it?.takeIf(String::isNotBlank) }.distinct().singleOrNull()
-
-internal fun uniqueHorizonOfferToken(values: Collection<String?>): String? =
     values.mapNotNull { it?.takeIf(String::isNotBlank) }.distinct().singleOrNull()
 
 internal fun resolveHorizonProductType(
@@ -470,14 +476,18 @@ class OpenIapModule(
         return true
     }
 
-    /** An owned purchase of the requested SKU satisfies a request rejected as already owned. */
+    /**
+     * An owned purchase of the requested SKU satisfies a request the store answers as already owned.
+     * When Meta reports none, the request fails with [error], or keeps waiting without one.
+     */
     private fun recoverAlreadyOwnedPurchase(
         client: BillingClient,
         callback: (Result<List<Purchase>>) -> Unit,
         requestedSkus: Set<String>,
         requestedType: ProductQueryType?,
         selectedBasePlanIds: Map<String, String>,
-        error: OpenIapError,
+        error: OpenIapError?,
+        redeliver: Boolean = true,
     ) {
         val productType = if (requestedType == ProductQueryType.Subs) {
             BillingClient.ProductType.SUBS
@@ -499,10 +509,10 @@ class OpenIapModule(
                 OpenIapLog.warn("Horizon already-owned recovery failed: ${queryError.message}", TAG)
                 emptyList()
             }
-            if (owned.isEmpty()) {
+            if (owned.isNotEmpty()) {
+                completePurchaseRequest(client, callback, owned, selectedBasePlanIds, redeliver)
+            } else if (error != null) {
                 finishPurchaseCallback(client, callback, error)
-            } else {
-                completePurchaseRequest(client, callback, owned, selectedBasePlanIds, redeliver = true)
             }
         }
     }
@@ -689,11 +699,6 @@ class OpenIapModule(
                 previous.endConnection()
             }
 
-            if (client.isReady()) {
-                finishConnectionAttempt(attempt, client, true)
-                return@withContext attempt.completion.await()
-            }
-
             val startResult = synchronized(connectionLifecycleLock) {
                 if (
                     connectionAttempt !== attempt ||
@@ -703,7 +708,7 @@ class OpenIapModule(
                     null
                 } else {
                     runCatching {
-                        client.startConnection(object : BillingClientStateListener {
+                        startBillingConnection(client, object : BillingClientStateListener {
                     override fun onBillingSetupFinished(result: BillingResult) =
                         handleBillingSetupFinished(attempt, client, result)
 
@@ -917,8 +922,11 @@ class OpenIapModule(
      */
     override suspend fun getAvailableItems(type: ProductQueryType): List<Purchase> = withContext(Dispatchers.IO) {
         val client = billingClient ?: throw OpenIapError.NotPrepared
-        val billingType = if (type == ProductQueryType.Subs) BillingClient.ProductType.SUBS else BillingClient.ProductType.INAPP
-        queryPurchasesHorizon(client, activeOperations, billingType)
+        when (type) {
+            ProductQueryType.All -> restorePurchasesHorizon(client, activeOperations)
+            ProductQueryType.Subs -> queryPurchasesHorizon(client, activeOperations, BillingClient.ProductType.SUBS)
+            ProductQueryType.InApp -> queryPurchasesHorizon(client, activeOperations, BillingClient.ProductType.INAPP)
+        }
     }
 
     override val getActiveSubscriptions: QueryGetActiveSubscriptionsHandler = { subscriptionIds ->
@@ -1160,9 +1168,8 @@ class OpenIapModule(
                             val fromQueue = requestedOffersBySku[productDetails.productId]?.let { queue ->
                                 if (queue.isNotEmpty()) queue.removeAt(0) else null
                             }
-                            val resolved = fromQueue ?: uniqueHorizonOfferToken(
-                                productDetails.subscriptionOfferDetails.orEmpty().map { it.offerToken }
-                            )
+                            // The first offer when the request names none, as on Play.
+                            val resolved = fromQueue ?: availableTokens.firstOrNull(String::isNotBlank)
 
                             OpenIapLog.debug(
                                 "Resolved offer token for ${productDetails.productId}: present=${!resolved.isNullOrEmpty()}",
@@ -1785,6 +1792,14 @@ class OpenIapModule(
                     val matched = correlatedPurchases
                         .filter { (_, isForRequest) -> isForRequest }
                         .map { (purchase, _) -> purchase }
+                    // Asked for an owned SKU, Meta shows no checkout and answers with the earlier purchase.
+                    val ownedAnswer = purchases.filter { purchase ->
+                        pendingRequest?.launchStartedAtMillis != null &&
+                            purchase.purchaseToken in pendingRequest.tokensBeforeLaunch &&
+                            purchase.products.any { horizonBaseSku(it) in pendingRequest.requestedSkus }
+                    }
+                    val ownedAnswerWasDelivered =
+                        ownedAnswer.any { purchaseDeliveryClaims.hasDelivered(it.toPurchase()) }
                     // Take the callback before notifying listeners, so a listener that
                     // starts another purchase cannot race the resolution. If the take fails
                     // (completed or cleared by polling/disconnect), still deliver the store's
@@ -1834,6 +1849,17 @@ class OpenIapModule(
 
                     if (completedCallback != null) {
                         completedCallback(Result.success(matched))
+                    } else if (ownedAnswer.isNotEmpty() && pendingRequest != null) {
+                        // A late callback for a purchase the app has since consumed leaves the request waiting.
+                        recoverAlreadyOwnedPurchase(
+                            client = expectedClient,
+                            callback = pendingRequest.callback,
+                            requestedSkus = pendingRequest.requestedSkus,
+                            requestedType = pendingRequest.requestedType,
+                            selectedBasePlanIds = emptyMap(),
+                            error = null,
+                            redeliver = ownedAnswerWasDelivered,
+                        )
                     } else if (matched.isNotEmpty() && pendingRequest != null) {
                         OpenIapLog.warn(
                             "Purchase request completed elsewhere; delivered purchase update to listeners only",

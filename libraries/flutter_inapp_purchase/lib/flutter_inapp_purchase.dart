@@ -125,6 +125,10 @@ class _SharedNativeState {
   /// can tell the user's own purchase from a redelivery.
   final requestedProductIds = <String, List<int>>{};
 
+  /// Purchases that answered a request. A store can deliver one again, and the
+  /// repeat must not answer a newer request for the same product.
+  final _answeredPurchases = <(String, double)>{};
+
   /// Marks [productIds] and returns an undo for a request that fails to start,
   /// which leaves the marks of other requests alone.
   void Function() markRequested(Iterable<String> productIds) {
@@ -153,6 +157,7 @@ class _SharedNativeState {
   bool boughtAfterRequest(gentype.Purchase purchase) {
     final askedAt = requestedProductIds[purchase.productId]?.first;
     return askedAt != null &&
+        !_answeredPurchases.contains((purchase.id, purchase.transactionDate)) &&
         purchase.transactionDate >= askedAt - _purchaseRequestClockSkewMs;
   }
 
@@ -161,6 +166,7 @@ class _SharedNativeState {
   bool wasRequested(gentype.Purchase purchase) {
     final bought =
         boughtAfterRequest(purchase) && _takeMark(purchase.productId);
+    if (bought) _answeredPurchases.add((purchase.id, purchase.transactionDate));
     final changeTargets = purchase is gentype.PurchaseAndroid
         ? purchase.pendingPurchaseUpdateAndroid?.products
         : null;

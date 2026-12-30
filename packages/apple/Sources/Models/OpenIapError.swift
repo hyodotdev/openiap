@@ -178,7 +178,8 @@ public extension PurchaseError {
             case .notAvailableInStorefront:
                 mappedCode = .itemUnavailable
             case .notEntitled:
-                mappedCode = .itemNotOwned
+                // The app lacks a required entitlement; it says nothing about what the user owns.
+                mappedCode = .developerError
             case .systemError(let underlyingError):
                 if let skErrorCode = skErrorCode(from: underlyingError) {
                     mappedCode = errorCode(for: skErrorCode) ?? .serviceError
@@ -265,7 +266,7 @@ public extension PurchaseError {
             return .networkError
         case .cloudServicePermissionDenied, .cloudServiceRevoked, .privacyAcknowledgementRequired:
             return .serviceError
-        case .invalidOfferIdentifier, .invalidOfferPrice, .missingOfferParams:
+        case .ineligibleForOffer, .invalidOfferIdentifier, .invalidOfferPrice, .missingOfferParams:
             return .skuOfferMismatch
         case .invalidSignature, .unauthorizedRequestData:
             return .transactionValidationFailed

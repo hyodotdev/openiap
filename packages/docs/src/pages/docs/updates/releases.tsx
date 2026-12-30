@@ -202,6 +202,26 @@ const REACT_NATIVE_NITRO_CAUSE_RELEASES: readonly ReleaseMetadata[] = [
   },
 ];
 
+const HORIZON_DEFAULT_OFFER_RELEASES: readonly ReleaseMetadata[] = [
+  { name: 'openiap-google', version: '4.5.4', tag: 'google-4.5.4' },
+  { name: 'openiap-apple', version: '4.5.4', tag: '4.5.4' },
+  {
+    name: 'react-native-iap',
+    version: '17.7.6',
+    tag: 'react-native-iap-17.7.6',
+  },
+  { name: 'expo-iap', version: '6.8.6', tag: 'expo-iap-6.8.6' },
+  { name: 'crosstive-iap', version: '0.1.1', tag: 'crosstive-iap-0.1.1' },
+  {
+    name: 'flutter_inapp_purchase',
+    version: '11.8.5',
+    tag: 'flutter-iap-11.8.5',
+  },
+  { name: 'godot-iap', version: '4.7.5', tag: 'godot-iap-4.7.5' },
+  { name: 'kmp-iap', version: '4.6.5', tag: 'kmp-iap-4.6.5' },
+  { name: 'OpenIap.Maui', version: '3.6.5', tag: 'maui-iap-3.6.5' },
+];
+
 const CROSSTIVE_RELEASES: readonly ReleaseMetadata[] = [
   { name: 'crosstive-iap', version: '0.1.0', tag: 'crosstive-iap-0.1.0' },
   {
@@ -1155,6 +1175,145 @@ function Releases() {
   }
 
   const allNotes: Note[] = [
+    {
+      id: 'horizon-default-offer-2026-12-30',
+      date: new Date('2026-12-30'),
+      element: (
+        <div key="horizon-default-offer-2026-12-30" style={noteCardStyle}>
+          {HORIZON_DEFAULT_OFFER_RELEASES.map((release) => (
+            <span key={release.tag} id={release.tag} aria-hidden="true" />
+          ))}
+          <AnchorLink id="horizon-default-offer-2026-12-30" level="h4">
+            December 30, 2026 - Default subscription offer on Meta Horizon, and
+            purchase fixes
+          </AnchorLink>
+          <p>
+            On Meta Horizon, a subscription request without{' '}
+            <code>subscriptionOffers</code> now sells the first offer, as Google
+            Play does. It used to fail with <code>sku-offer-mismatch</code> when
+            the subscription had more than one offer.
+          </p>
+          <p>
+            Check any Quest screen that lets the user pick a plan: a monthly and
+            a yearly plan can share one SKU, and a request that names neither
+            now opens the checkout for the first.{' '}
+            <Link to="/docs/setup/store/horizon#subscription-offers">
+              Horizon subscription offers
+            </Link>{' '}
+            shows how to name one.
+          </p>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Common changes</h5>
+          <p>
+            In every framework library, a store delivery repeated from an
+            earlier purchase no longer answers a newer purchase request.
+          </p>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>
+            Protocols and native packages
+          </h5>
+          <ul>
+            <li>
+              <strong>openiap-google 4.5.4</strong>
+              <ul>
+                <li>
+                  On Meta Horizon, requesting a product the user already owns
+                  returns that purchase at once. It used to wait five minutes
+                  and refuse every other purchase meanwhile.
+                </li>
+                <li>
+                  On Meta Horizon, a second billing client in one process
+                  connects instead of crashing the app when it reads purchases.
+                </li>
+                <li>
+                  <code>OpenIapStore</code> reports a purchase that still awaits
+                  payment as <code>Info</code> with &quot;Purchase
+                  pending&quot;, not as a success. It reports the success once
+                  the payment completes.
+                </li>
+                <li>
+                  <code>getAvailableItems</code> with <code>All</code> returns
+                  subscriptions as well as one-time products, on Play and
+                  Horizon.
+                </li>
+                <li>
+                  Subscription periods that mix units, such as{' '}
+                  <code>P12W6D</code>, are read correctly, and{' '}
+                  <code>OpenIapStore.products</code> keeps{' '}
+                  <code>productStatusAndroid</code>.
+                </li>
+              </ul>
+            </li>
+            <li>
+              <strong>openiap-apple 4.5.4</strong>
+              <ul>
+                <li>
+                  A subscriber in billing grace stays active when StoreKit
+                  cannot read the subscription status.
+                </li>
+                <li>
+                  <code>OpenIapStore</code> no longer lists refunded or replaced
+                  subscriptions as active.
+                </li>
+                <li>
+                  A promoted product is kept for a retry after a network
+                  failure, and a failed App Transaction read is reported as a{' '}
+                  <code>PurchaseError</code>.
+                </li>
+                <li>
+                  An offer the user cannot use now fails with{' '}
+                  <code>sku-offer-mismatch</code>, and an app without the needed
+                  entitlement with <code>developer-error</code>.
+                </li>
+              </ul>
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Framework libraries</h5>
+          <ul>
+            <li>
+              <strong>
+                react-native-iap 17.7.6, expo-iap 6.8.6 and crosstive-iap 0.1.1
+              </strong>
+              <ul>
+                <li>
+                  A payload cache without <code>removeItem</code> no longer
+                  keeps a payload IAPKit has deleted.
+                </li>
+                <li>
+                  On Vega OS, react-native-iap and expo-iap export the same
+                  error helpers as on the other platforms.
+                </li>
+                <li>
+                  On Vega OS, react-native-iap listeners keep working after{' '}
+                  <code>endConnection</code> and a new{' '}
+                  <code>initConnection</code>, and a cancelled purchase no
+                  longer reports other products the user owns.
+                </li>
+              </ul>
+            </li>
+            <li>
+              <strong>kmp-iap 4.6.5</strong>: on iOS,{' '}
+              <code>getReceiptDataIOS</code> throws when StoreKit fails instead
+              of returning <code>null</code>.
+            </li>
+            <li>
+              <strong>OpenIap.Maui 3.6.5</strong>: an unexpected IAPKit answer
+              throws <code>KitApiError</code>.
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
+          <ul style={{ marginBottom: 0 }}>
+            {HORIZON_DEFAULT_OFFER_RELEASES.map((release) => (
+              <li key={release.tag}>
+                <a
+                  href={`https://github.com/hyodotdev/openiap/releases/tag/${release.tag}`}
+                >
+                  {getReleaseLabel(release)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ),
+    },
     {
       id: 'crosstive-iap-2026-12-29',
       date: new Date('2026-12-29'),

@@ -3,6 +3,7 @@
 package dev.hyo.openiap
 
 import android.app.Activity
+import androidx.test.core.app.ApplicationProvider
 import com.android.billingclient.api.AcknowledgePurchaseParams
 import com.android.billingclient.api.AcknowledgePurchaseResponseListener
 import com.android.billingclient.api.AlternativeBillingOnlyAvailabilityListener
@@ -49,6 +50,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -72,6 +74,23 @@ class QueryPurchasesRaceTest {
                 client.callbackFailures.joinToString { it::class.java.simpleName },
             client.callbackFailures.isEmpty()
         )
+    }
+
+    @Test
+    fun `getAvailableItems reads both product types only for All`() = runBlocking {
+        val module = OpenIapModule(ApplicationProvider.getApplicationContext<android.content.Context>())
+        for ((type, queried) in listOf(
+            ProductQueryType.All to setOf(BillingClient.ProductType.INAPP, BillingClient.ProductType.SUBS),
+            ProductQueryType.Subs to setOf(BillingClient.ProductType.SUBS),
+            ProductQueryType.InApp to setOf(BillingClient.ProductType.INAPP),
+        )) {
+            val client = DuplicateBillingClient(purchases = listOf(billingPurchase("coins", "token")))
+            OpenIapModule::class.java.getDeclaredField("billingClient").apply { isAccessible = true }
+                .set(module, client)
+
+            assertEquals(queried.size, module.getAvailableItems(type).size)
+            assertEquals(queried, client.queriedTypes.toSet())
+        }
     }
 
     @Test
@@ -356,6 +375,7 @@ class QueryPurchasesRaceTest {
     ) : BillingClient() {
         val callbackFailures = Collections.synchronizedList(mutableListOf<Throwable>())
         val productDetailsQueryCount = AtomicInteger(0)
+        val queriedTypes = java.util.concurrent.CopyOnWriteArrayList<String>()
         var lastQueryPurchasesParams: QueryPurchasesParams? = null
             private set
         private val purchaseResponseCodes =
@@ -366,6 +386,7 @@ class QueryPurchasesRaceTest {
             listener: PurchasesResponseListener
         ) {
             lastQueryPurchasesParams = params
+            queriedTypes += params.zza()
             if (throwsOnQueryPurchases) {
                 throw IllegalStateException("query failed")
             }

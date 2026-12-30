@@ -45,9 +45,10 @@ function RestorePurchases() {
         UI prompt. React Native, Expo, Flutter, MAUI, Godot, and KMP call the
         provider&apos;s restore. Play and Amazon restores deliver nothing by
         themselves, while Horizon&apos;s restore delivers each owned purchase to
-        the purchase listeners (React Native, Expo, Flutter, MAUI, and KMP).
-        Godot emits no <code>purchase_updated</code> signal; read owned
-        purchases with <code>get_available_purchases_result</code>.{' '}
+        the purchase listeners (React Native, Expo, Flutter, MAUI, and KMP), as
+        does react-native-iap&apos;s restore on Vega OS. Godot emits no{' '}
+        <code>purchase_updated</code> signal; read owned purchases with{' '}
+        <code>get_available_purchases_result</code>.{' '}
         <a
           href="https://developer.android.com/google/play/billing/integrate"
           target="_blank"

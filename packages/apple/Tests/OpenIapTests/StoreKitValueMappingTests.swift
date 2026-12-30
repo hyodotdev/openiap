@@ -80,5 +80,22 @@ final class SubscriptionStatusCacheTests: XCTestCase {
         _ = await cache.statuses(for: "group")
 
         XCTAssertEqual(calls.count, 2, "a failure is retried; a success is loaded once")
+        XCTAssertFalse(cache.isUnknown("group"), "a later success clears the failure")
+    }
+
+    /// StoreKit lists an expired subscription only in billing grace, so an unreadable status keeps access.
+    func testExpiredEntitlementStaysActiveWhenItsStatusIsUnknown() async {
+        let past = Date().addingTimeInterval(-60).timeIntervalSince1970 * 1000
+        func isActive(_ cache: StoreKitTypesBridge.SubscriptionStatusCache) async -> Bool {
+            _ = await cache.statuses(for: "group")
+            return StoreKitTypesBridge.isActiveEntitlementIOS(
+                expirationDate: past, renewalInfo: nil, subscriptionGroupId: "group", statusCache: cache
+            )
+        }
+
+        let failing = await isActive(.init { _ in throw TransientFailure() })
+        let answering = await isActive(.init { _ in [] })
+        XCTAssertTrue(failing)
+        XCTAssertFalse(answering)
     }
 }

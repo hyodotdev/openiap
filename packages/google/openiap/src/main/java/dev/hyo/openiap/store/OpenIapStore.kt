@@ -18,6 +18,7 @@ import dev.hyo.openiap.ProductRequest
 import dev.hyo.openiap.ProductSubscription
 import dev.hyo.openiap.ProductSubscriptionAndroid
 import dev.hyo.openiap.Purchase
+import dev.hyo.openiap.PurchaseState
 import dev.hyo.openiap.PurchaseAndroid
 import dev.hyo.openiap.PurchaseInput
 import dev.hyo.openiap.PurchaseOptions
@@ -155,9 +156,11 @@ class OpenIapStore(private val module: OpenIapProtocol) {
 
     private val purchaseUpdateListener = OpenIapPurchaseUpdateListener { purchase ->
         _currentPurchase.value = purchase
+        // Play delivers a purchase that still awaits payment, such as cash at a shop, here too.
+        val awaitsPayment = purchase.purchaseState == PurchaseState.Pending
         setStatusMessage(
-            message = "Purchase successful",
-            status = PurchaseResultStatus.Success,
+            message = if (awaitsPayment) "Purchase pending" else "Purchase successful",
+            status = if (awaitsPayment) PurchaseResultStatus.Info else PurchaseResultStatus.Success,
             productId = purchase.productId,
             transactionId = purchase.id,
             lastError = null,
