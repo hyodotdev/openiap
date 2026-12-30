@@ -1,6 +1,6 @@
 {
   "name": "crosstive-iap",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "In-app purchases for Crosstive apps, on the OpenIAP Client Protocol",
   "main": "lib/index.ts",
   "types": "dist/lib/index.d.ts",
