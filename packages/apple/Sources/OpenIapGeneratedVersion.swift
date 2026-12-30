@@ -4,5 +4,5 @@
 enum OpenIapGeneratedVersion {
     static let clientProtocol = "1.8.1"
     static let apple = "4.5.4"
-    static let google = "4.5.3"
+    static let google = "4.5.4"
 }
