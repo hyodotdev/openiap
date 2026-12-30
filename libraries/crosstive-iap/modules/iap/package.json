@@ -54,7 +54,7 @@
   ],
   "peerDependencies": {
     "@amazon-devices/keplerscript-appstore-iap-lib": "~2.13.0",
-    "crosstive": ">=0.2.1 <0.3.0",
+    "crosstive": ">=0.3.0 <0.4.0",
     "react": ">=19.0.0",
     "react-native": ">=0.88.0"
   },
