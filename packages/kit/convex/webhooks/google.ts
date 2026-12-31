@@ -12,6 +12,7 @@ import { publicBaseUrl } from "../utils/helpers";
 import {
   getProjectByApiKey,
   googlePlayEnvironment,
+  replacementMetadata,
   selectGoogleSubscriptionLineItem,
 } from "../purchases/shared";
 import {
@@ -520,21 +521,6 @@ function parseEpochMs(input: string | undefined | null): number | undefined {
   if (!input) return undefined;
   const ms = Date.parse(input);
   return Number.isFinite(ms) ? ms : undefined;
-}
-
-function replacementMetadata(item: unknown): {
-  productId?: string;
-  mode?: string;
-} {
-  const replacement = (item as { itemReplacement?: unknown } | null)
-    ?.itemReplacement;
-  if (!replacement || typeof replacement !== "object") return {};
-  const productId = (replacement as { productId?: unknown }).productId;
-  const mode = (replacement as { replacementMode?: unknown }).replacementMode;
-  return {
-    ...(typeof productId === "string" ? { productId } : {}),
-    ...(typeof mode === "string" ? { mode } : {}),
-  };
 }
 
 export function selectSubscriptionMoney<T>(

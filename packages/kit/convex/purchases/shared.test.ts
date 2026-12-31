@@ -300,6 +300,37 @@ describe("selectGoogleSubscriptionLineItem", () => {
     },
   );
 
+  it("follows an ended plan to the one plan that replaced it", () => {
+    const ended = { productId: "basic", expiryTime: "2020-01-01T00:00:00Z" };
+    const premium = {
+      productId: "premium",
+      expiryTime: "2099-01-01T00:00:00Z",
+      itemReplacement: { productId: "basic", replacementMode: "DEFERRED" },
+    };
+    expect(
+      selectGoogleSubscriptionLineItem([ended, addon, premium], "basic"),
+    ).toBe(premium);
+    // A current plan, an unrelated add-on, or two candidates settle nothing.
+    expect(selectGoogleSubscriptionLineItem([basic, premium], "basic")).toBe(
+      basic,
+    );
+    expect(selectGoogleSubscriptionLineItem([ended, addon], "basic")).toBe(
+      ended,
+    );
+    expect(
+      selectGoogleSubscriptionLineItem(
+        [ended, premium, { ...premium, productId: "family" }],
+        "basic",
+      ),
+    ).toBe(ended);
+    expect(
+      selectGoogleSubscriptionLineItem(
+        [ended, { ...premium, expiryTime: "2020-02-01T00:00:00Z" }],
+        "basic",
+      ),
+    ).toBe(ended);
+  });
+
   it("falls back to the lines it has when none carries a usable expiry", () => {
     const first = { productId: "first", expiryTime: "invalid" };
     expect(selectGoogleSubscriptionLineItem([first, scheduled])).toBe(first);

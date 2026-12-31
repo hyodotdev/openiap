@@ -1,4 +1,4 @@
-import { google, type Common } from "googleapis";
+import { google, type androidpublisher_v3, type Common } from "googleapis";
 import { describe, expect, it, vi } from "vitest";
 import {
   isProductNotFoundError,
@@ -1069,6 +1069,36 @@ describe("expectedProductId hand-off", () => {
       ).toBe("GPA.basic");
     },
   );
+
+  // A re-sync asks for the product it stored, which a deferred change may
+  // have replaced since.
+  it("reads the plan that replaced a stored one as the current plan", () => {
+    const receipt = mapSubscriptionResponseToReceiptData({
+      packageName,
+      purchaseToken: "renewed",
+      expectedProductId: "basic",
+      subscriptionResponse: {
+        subscriptionState: "SUBSCRIPTION_STATE_ACTIVE",
+        acknowledgementState: "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
+        lineItems: [
+          { productId: "basic", expiryTime: "2020-01-01T00:00:00Z" },
+          {
+            productId: "premium",
+            expiryTime: "2099-01-01T00:00:00Z",
+            itemReplacement: {
+              productId: "basic",
+              replacementMode: "DEFERRED",
+            },
+          } as androidpublisher_v3.Schema$SubscriptionPurchaseLineItem,
+        ],
+      },
+    });
+    expect(mapToGooglePlayReceiptResponse(receipt)).toMatchObject({
+      isValid: true,
+      state: HarmonizedPurchaseState.ENTITLED,
+      productId: "premium",
+    });
+  });
 
   it("forwards the expected product to a multi-item subscription", async () => {
     let calls = 0;
