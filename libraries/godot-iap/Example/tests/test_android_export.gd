@@ -40,6 +40,10 @@ func _run() -> void:
 	_directory = template_directory.path_join("build")
 	DirAccess.make_dir_recursive_absolute(_directory.path_join("gradle/wrapper"))
 	_write("gradle/wrapper/gradle-wrapper.properties", WRAPPER)
+	var engine := Engine.get_version_info()
+	var template_version: String = engine.string.get_slice(" ", 0).replace("-", ".")
+	var version_path := template_directory.path_join(".build_version")
+	_store(version_path, template_version + "\n")
 	var stock := "versions = [\n    androidGradlePlugin: '8.2.0',\n    compileSdk: 34,\n    targetSdk: 34,\n    kotlinVersion: '1.9.20'\n]\n"
 	var upgraded := stock.replace("8.2.0", "8.6.0").replace("compileSdk: 34", "compileSdk: 35")
 	_write("config.gradle", stock)
@@ -123,7 +127,15 @@ func _run() -> void:
 	_check("incompatible custom settings preserved", FileAccess.get_file_as_string(_directory.path_join("config.gradle")) == custom)
 	_write("config.gradle", "versions = [androidGradlePlugin: customAgp]\n")
 	_check("unrecognized version diagnosed", AndroidExport.prepare(_directory).has("error"))
-	_check("missing template diagnosed", AndroidExport.prepare(_directory.path_join("missing")).has("error"))
+	var godot_installs: bool = engine.hex >= 0x040800
+	_check("missing template left to an engine that installs it", AndroidExport.prepare(template_directory.path_join("missing/build")).has("error") != godot_installs)
+	_store(version_path, "4.3.stable\n")
+	_check("outdated template left to an engine that replaces it", AndroidExport.prepare(_directory).has("error") != godot_installs)
+	DirAccess.remove_absolute(version_path)
+	_check("unversioned template left to an engine that replaces it", AndroidExport.prepare(_directory).has("error") != godot_installs)
+	_store(version_path, "/templates/custom.zip [0123456789abcdef0123456789abcdef]\n")
+	_check("installed custom source template still checked", AndroidExport.prepare(_directory).has("error"))
+	DirAccess.remove_absolute(version_path)
 	for path in ["config.gradle", "gradle/wrapper/gradle-wrapper.properties"]:
 		DirAccess.remove_absolute(_directory.path_join(path))
 	for path in ["gradle/wrapper", "gradle", ""]:
@@ -143,6 +155,7 @@ func _check_real_export(stock: String, upgraded: String) -> void:
 	for template in [selected, unselected]:
 		DirAccess.make_dir_recursive_absolute(template.path_join("gradle/wrapper"))
 		_store(template.get_base_dir().path_join(".gdignore"), "")
+		_store(template.get_base_dir().path_join(".build_version"), Engine.get_version_info().string.get_slice(" ", 0).replace("-", ".") + "\n")
 		_store(template.path_join("config.gradle"), stock)
 		_store(template.path_join("gradle/wrapper/gradle-wrapper.properties"), WRAPPER)
 	var addon := project.path_join("addons/godot-iap")

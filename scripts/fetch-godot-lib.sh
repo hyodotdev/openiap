@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [ "$#" -ne 2 ]; then
-  echo "Usage: $0 <4.3-stable|4.7.1-stable> <destination>" >&2
+  echo "Usage: $0 <4.3-stable|4.8-stable> <destination>" >&2
   exit 1
 fi
 
@@ -13,9 +13,9 @@ case "$version" in
     asset="godot-lib.4.3.stable.template_release.aar"
     digest="89b8466051cd471ca0c4fc5b90f0248bca9a7e108f4f6b87a1bb63f8ebaf337c"
     ;;
-  4.7.1-stable)
-    asset="godot-lib.4.7.1.stable.template_release.aar"
-    digest="9c4bc60f915095a4f75f306340023c4519a1975e7886ffd5cdccb9a594fadd81"
+  4.8-stable)
+    asset="godot-lib.4.8.stable.template_release.aar"
+    digest="a7e308917ebb6e39ef584d4d36b06cd7b5c8cd8b74bb42e9973eb1c079a9c6d9"
     ;;
   *)
     echo "Unsupported Godot release: $version" >&2

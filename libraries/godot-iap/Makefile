@@ -8,7 +8,7 @@
 #   make run-android  - Export and run Android APK on device
 #   make run-ios      - Export iOS project and open in Xcode
 
-GODOT_VERSION ?= 4.7.1
+GODOT_VERSION ?= 4.8
 SWIFT_GODOT_VERSION ?= v0.79.0
 SWIFT_GODOT_COMMIT ?= 2b0e39dc1c23454408f83c0a83ddf9c2516624c0
 
@@ -245,7 +245,7 @@ prepare-android-export-template:
 		echo "$(RED)Unable to run Godot to read its version.$(NC)"; \
 		exit 1; \
 	}; \
-	actual_version="$$(printf '%s\n' "$$version_output" | cut -d. -f1-3)"; \
+	actual_version="$$(printf '%s\n' "$$version_output" | sed 's/\.stable.*//')"; \
 	if [ "$$actual_version" != "$(GODOT_VERSION)" ]; then \
 		echo "$(RED)Godot $$actual_version found; $(GODOT_VERSION) is required for source exports.$(NC)"; \
 		exit 1; \

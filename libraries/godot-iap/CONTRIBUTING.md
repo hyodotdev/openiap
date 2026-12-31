@@ -5,7 +5,7 @@ pull requests. This page covers what is specific to this library.
 
 ## Setup
 
-You need [Godot 4.7.1](https://godotengine.org/download); the released plugin
+You need [Godot 4.8](https://godotengine.org/download); the released plugin
 still supports Godot 4.3 and newer. Android work needs Android Studio and
 JDK 17. iOS and macOS work needs macOS with Xcode 26.5 or newer.
 
@@ -53,7 +53,7 @@ make run-ios       # Export the iOS project and open it in Xcode
 ```
 
 Running on a device needs that device connected. `make run-android` needs the
-Godot 4.7.1 export templates (Editor > Manage Export Templates) and calls `adb`
+Godot 4.8 export templates (Editor > Manage Export Templates) and calls `adb`
 from `~/Library/Android/sdk`, the macOS Android Studio default. Product fetch
 and purchases also need a store test account and a configured catalog.
 
