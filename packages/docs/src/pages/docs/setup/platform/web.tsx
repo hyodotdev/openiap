@@ -61,11 +61,6 @@ const PADDLE_DIFFERENCES: PaddleDifference[] = [
       'Paddle lists the new plan at once and bills it at the renewal. Your server grants the paid plan until then',
   },
   {
-    topic: 'Cancel while a downgrade waits',
-    paddle:
-      'The downgrade is dropped, and turning renewal back on renews the current plan',
-  },
-  {
     topic: 'Management page',
     paddle: 'Paddle’s customer portal, which has no link back to your app',
   },

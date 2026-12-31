@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import AnchorLink from '../../../components/AnchorLink';
 import SEO from '../../../components/SEO';
 import { useScrollToHash } from '../../../hooks/useScrollToHash';
@@ -146,8 +146,22 @@ const EXAMPLES: Example[] = [
   },
 ];
 
+/** Sections that moved to Framework Setup; a host redirect cannot see a hash. */
+const MOVED_TO_FRAMEWORK = [
+  '#frameworks',
+  '#before-you-start',
+  '#cross-cutting',
+];
+
 function SetupGuide() {
+  const { hash } = useLocation();
   useScrollToHash();
+
+  if (MOVED_TO_FRAMEWORK.includes(hash)) {
+    return (
+      <Navigate to={{ pathname: '/docs/setup/framework', hash }} replace />
+    );
+  }
 
   return (
     <div className="doc-page">

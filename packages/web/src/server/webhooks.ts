@@ -162,13 +162,14 @@ export class Webhooks {
       this.#ledger.holdReversal(subscriptionId, reversal);
       return;
     }
-    if (record.revocation || reversal === "none") return;
-    // Billing stops before access does.
-    await this.#provider.cancelSubscription(record.id);
-    this.#ledger.reverseSubscription(record.id, reversal);
-    this.#log(
-      `purchase ${record.transactionId} revoked: ${reversal} (${source})`,
-    );
+    const { id, transactionId } = record;
+    if (!record.revocation && reversal !== "none") {
+      // Billing stops before access does; the mark refuses a finish meanwhile.
+      this.#ledger.beginHandoff(transactionId);
+      await this.#provider.cancelSubscription(id);
+      this.#log(`purchase ${transactionId} revoked: ${reversal} (${source})`);
+    }
+    this.#ledger.reverseSubscription(id, reversal);
   }
 
   async #reversePurchase(

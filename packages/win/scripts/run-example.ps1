@@ -71,7 +71,8 @@ try {
 
   $env:SERVER_URL = "http://localhost:$port"
   Write-Host 'Opening the Windows example. Close its window to stop.'
-  Start-Process $exe.FullName -Wait
+  # -Wait would also wait for a browser the app started.
+  Start-Process $exe.FullName -PassThru | Wait-Process
 } finally {
   $ErrorActionPreference = 'Continue'
   foreach ($name in $savedEnv.Keys) { [Environment]::SetEnvironmentVariable($name, $savedEnv[$name]) }

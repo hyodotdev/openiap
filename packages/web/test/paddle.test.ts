@@ -1232,8 +1232,8 @@ describe("PaddleCheckoutProvider", () => {
     expect(Object.fromEntries(list.searchParams)).toEqual({
       subscription_id: "sub_1",
       status: "billed,paid,completed,past_due",
-      origin:
-        "api,web,subscription_recurring,subscription_update,subscription_charge",
+      // Not subscription_charge: an extra the seller billed is not the plan's payment.
+      origin: "api,web,subscription_recurring,subscription_update",
       order_by: "billed_at[DESC]",
       per_page: "1",
     });

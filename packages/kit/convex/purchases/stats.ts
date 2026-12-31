@@ -49,6 +49,11 @@ function isLaterStore(store: PurchaseStore): store is LaterStore {
   return (LATER_STORES as readonly string[]).includes(store);
 }
 
+/** A direct store's counter, left out while zero: a schema from before those stores refuses the field, which would block a rollback. */
+function directCount(value: number): number | undefined {
+  return value > 0 ? value : undefined;
+}
+
 export async function readPurchaseStats(
   ctx: QueryCtx,
   projectId: Id<"projects">,
@@ -153,9 +158,9 @@ export async function applyPurchaseStatsDelta(
       google: Math.max(delta.google ?? 0, 0),
       horizon: Math.max(delta.horizon ?? 0, 0),
       amazon: Math.max(delta.amazon ?? 0, 0),
-      stripe: Math.max(delta.stripe ?? 0, 0),
-      paddle: Math.max(delta.paddle ?? 0, 0),
-      microsoft: Math.max(delta.microsoft ?? 0, 0),
+      stripe: directCount(delta.stripe ?? 0),
+      paddle: directCount(delta.paddle ?? 0),
+      microsoft: directCount(delta.microsoft ?? 0),
       googleOrders: Math.max(delta.googleOrders ?? 0, 0),
       valid: nextValid,
       invalid: Math.max(delta.invalid ?? 0, 0),
@@ -179,9 +184,9 @@ export async function applyPurchaseStatsDelta(
     google: Math.max(row.google + (delta.google ?? 0), 0),
     horizon: Math.max((row.horizon ?? 0) + (delta.horizon ?? 0), 0),
     amazon: Math.max((row.amazon ?? 0) + (delta.amazon ?? 0), 0),
-    stripe: Math.max((row.stripe ?? 0) + (delta.stripe ?? 0), 0),
-    paddle: Math.max((row.paddle ?? 0) + (delta.paddle ?? 0), 0),
-    microsoft: Math.max((row.microsoft ?? 0) + (delta.microsoft ?? 0), 0),
+    stripe: directCount((row.stripe ?? 0) + (delta.stripe ?? 0)),
+    paddle: directCount((row.paddle ?? 0) + (delta.paddle ?? 0)),
+    microsoft: directCount((row.microsoft ?? 0) + (delta.microsoft ?? 0)),
     googleOrders: Math.max(
       (row.googleOrders ?? 0) + (delta.googleOrders ?? 0),
       0,
@@ -362,10 +367,16 @@ export async function recomputePurchaseStatsForProject(
 
   const now = Date.now();
   const organizationId = project.organizationId;
+  const counters = {
+    ...totals,
+    stripe: directCount(totals.stripe),
+    paddle: directCount(totals.paddle),
+    microsoft: directCount(totals.microsoft),
+  };
 
   if (existing) {
     await ctx.db.patch(existing._id, {
-      ...totals,
+      ...counters,
       ...(organizationId ? { organizationId } : {}),
       updatedAt: now,
     });
@@ -373,7 +384,7 @@ export async function recomputePurchaseStatsForProject(
     await ctx.db.insert("purchaseStats", {
       projectId,
       organizationId,
-      ...totals,
+      ...counters,
       updatedAt: now,
     });
   }

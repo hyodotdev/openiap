@@ -1957,6 +1957,45 @@ describe("consumables and subscriptions", () => {
     expect(again.status).toBe(201);
   });
 
+  it("refuses to finish a subscription purchase from the moment its refund is handled", async () => {
+    const context = setup();
+    const { id, sessionId } = await paid(context, MONTHLY.id);
+    const subscriptionId = context.provider.subscriptionOf(sessionId);
+    const finish = () => context.call("POST", `/v1/purchases/${id}/finish`);
+    const refused = { status: 404, json: { code: "item-not-owned" } };
+    context.provider.setPayment("pi_sub", { subscriptionId }, "refunded");
+
+    context.provider.cancelFails = true;
+    expect((await reverse(context, "evt_1", "pi_sub")).status).toBe(502);
+    expect(await finish()).toMatchObject(refused);
+
+    context.provider.cancelFails = false;
+    expect((await reverse(context, "evt_1", "pi_sub")).status).toBe(200);
+    expect(await finish()).toMatchObject(refused);
+    expect(context.server.ledger.purchase(id)).toMatchObject({
+      revocation: "refunded",
+      isFinished: false,
+    });
+    expect(context.server.ledger.isHandoffOpen(id)).toBe(false);
+    expect(context.hooks).toEqual([]);
+  });
+
+  it("finishes a subscription purchase whose dispute was won before the subscription could be ended", async () => {
+    const context = setup();
+    const { id, sessionId } = await paid(context, MONTHLY.id);
+    const subscriptionId = context.provider.subscriptionOf(sessionId);
+    context.provider.setPayment("pi_sub", { subscriptionId }, "disputed");
+    context.provider.cancelFails = true;
+    expect((await reverse(context, "evt_1", "pi_sub")).status).toBe(502);
+
+    context.provider.setPayment("pi_sub", { subscriptionId }, "none");
+    expect((await reverse(context, "evt_2", "pi_sub")).status).toBe(200);
+    expect(
+      await context.call("POST", `/v1/purchases/${id}/finish`),
+    ).toMatchObject({ status: 200, json: { isFinishedWeb: true } });
+    expect(await list(context, "/v1/subscriptions")).toHaveLength(1);
+  });
+
   it("leaves the account's subscription alone when the refunded payment belongs to one this server never sold", async () => {
     const context = setup();
     await paid(context, MONTHLY.id);

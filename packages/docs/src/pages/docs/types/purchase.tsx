@@ -1119,8 +1119,9 @@ function routeOf(purchase: Purchase): string {
                         <code>number?</code>
                       </td>
                       <td>
-                        When the license expires (epoch ms); null for a license
-                        that never expires
+                        When the license expires (epoch ms); null when it never
+                        expires or its expiry is not known yet, as for a
+                        subscription just bought
                       </td>
                     </tr>
                   </tbody>

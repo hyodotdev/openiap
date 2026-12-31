@@ -49,9 +49,8 @@ const PENDING_PAYMENTS = new Set([
 ]);
 /** Billed states; a draft or cancelled transaction bills nothing. */
 const BILLED_STATUSES = "billed,paid,completed,past_due";
-/** Origins that bill; a payment-method update does not. */
-const BILLING_ORIGINS =
-  "api,web,subscription_recurring,subscription_update,subscription_charge";
+/** Origins that bill the plan; a one-off charge or a payment-method update does not. */
+const PLAN_ORIGINS = "api,web,subscription_recurring,subscription_update";
 
 type CustomData = Record<string, unknown> | null;
 
@@ -364,7 +363,7 @@ export class PaddleCheckoutProvider implements CheckoutProvider {
     }
   }
 
-  /** Whether this transaction is the newest one the subscription billed; an earlier period's is not. */
+  /** Whether this transaction is the newest one that billed the plan; an earlier period's or an extra's is not. */
   async #isLatestBilled(
     transactionId: string,
     subscriptionId: string,
@@ -372,7 +371,7 @@ export class PaddleCheckoutProvider implements CheckoutProvider {
     const query = new URLSearchParams({
       subscription_id: subscriptionId,
       status: BILLED_STATUSES,
-      origin: BILLING_ORIGINS,
+      origin: PLAN_ORIGINS,
       order_by: "billed_at[DESC]",
       per_page: "1",
     });

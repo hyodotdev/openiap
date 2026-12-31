@@ -88,7 +88,7 @@ export interface LedgerState {
   events: Record<string, number>;
   /** Payments taken back before their purchase or subscription existed, by session or subscription id. */
   reversals: Record<string, Revocation>;
-  /** One-time purchases whose hook began and whose change is not saved yet, by purchase id. */
+  /** Purchases being taken back or given back, until that change is saved, by purchase id. */
   handoffs: Record<string, true>;
 }
 
@@ -429,7 +429,7 @@ export class Ledger {
     return true;
   }
 
-  /** Saved before a revoke or restore hook runs: if the change is never saved, the next notice still tells the app where the purchase stands. */
+  /** Saved before a revoke or restore begins: until its change is saved the purchase cannot be finished, and the next notice settles where it stands. */
   beginHandoff(purchaseId: string): void {
     if (this.isHandoffOpen(purchaseId)) return;
     this.#commit({ handoffs: { ...this.#state.handoffs, [purchaseId]: true } });
@@ -462,19 +462,27 @@ export class Ledger {
     this.#commit({ reversals });
   }
 
-  /** Marks a subscription this ledger holds as taken back; the first reason stays. */
-  reverseSubscription(subscriptionId: string, revocation: Revocation): void {
+  /** Applies the provider's report of a subscription's latest payment and ends its handoff; the first revocation stays. */
+  reverseSubscription(subscriptionId: string, reversal: Reversal): void {
     const record = this.#state.subscriptions[subscriptionId];
-    if (!record || record.revocation) return;
-    this.#replaceSubscription({ ...record, revocation });
+    if (!record) return;
+    const { [record.transactionId]: _done, ...handoffs } = this.#state.handoffs;
+    if (!record.revocation && reversal !== "none")
+      this.#replaceSubscription({ ...record, revocation: reversal }, handoffs);
+    else if (this.isHandoffOpen(record.transactionId))
+      this.#commit({ handoffs });
   }
 
-  /** Saves a changed subscription and what its purchase repeats of it: the plan and whether it renews. */
-  #replaceSubscription(changed: SubscriptionRecord): void {
+  /** Saves a changed subscription and what its purchase repeats of it: the plan, whether it renews, and whether it was taken back. */
+  #replaceSubscription(
+    changed: SubscriptionRecord,
+    handoffs = this.#state.handoffs,
+  ): void {
     const record = { ...changed, updatedAt: Date.now() };
     const purchase = this.#state.purchases[record.transactionId];
     this.#commit({
       subscriptions: { ...this.#state.subscriptions, [record.id]: record },
+      handoffs,
       ...(purchase
         ? {
             purchases: {
@@ -483,6 +491,7 @@ export class Ledger {
                 ...purchase,
                 productId: record.productId,
                 isAutoRenewing: snapshotOf(record).willRenew,
+                ...(record.revocation && { revocation: record.revocation }),
               },
             },
           }

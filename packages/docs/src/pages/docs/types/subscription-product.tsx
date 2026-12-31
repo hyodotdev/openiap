@@ -520,7 +520,8 @@ function SubscriptionProduct() {
                         <code>SubscriptionOffer[]?</code>
                       </td>
                       <td>
-                        Standardized offers; null when the add-on has none
+                        Standardized offers; always null for now, since the
+                        adapter does not read trials
                       </td>
                     </tr>
                   </tbody>

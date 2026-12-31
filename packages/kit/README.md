@@ -1066,10 +1066,11 @@ production target back to the default URL, and deploy again.
 
 ### Rolling back past the direct stores
 
-Once a Stripe, Paddle or Microsoft purchase or a checkout with no app store is
-saved, a Convex schema from before them no longer fits those rows, so
-`convex deploy` refuses it. Roll back the functions and the Fly binary, but
-keep the newer schema deployed.
+Once anyone has sent a Stripe, Paddle or Microsoft purchase, even one that was
+refused, or registered a checkout with no app store, a Convex schema from before
+them no longer fits the saved rows, so `convex deploy` refuses it. Roll back the
+functions and the Fly binary, but keep the newer schema deployed. Purchases from
+the other stores do not block a plain revert.
 
 ### Verification source cutover
 

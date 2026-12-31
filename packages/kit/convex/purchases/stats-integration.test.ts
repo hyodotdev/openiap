@@ -311,6 +311,34 @@ describe("stats helpers — round-trip integration", () => {
     });
   });
 
+  it("writes a direct store's counter only while it counts something, so an older schema still fits", async () => {
+    const direct = ["stripe", "paddle", "microsoft"];
+    const written = async () => {
+      const row = await ctx.db.query("purchaseStats").first();
+      return Object.entries(row ?? {})
+        .filter(([key, value]) => direct.includes(key) && value !== undefined)
+        .map(([key]) => key);
+    };
+    const apply = (store: "apple" | "stripe", count: 1 | -1) =>
+      applyPurchaseStatsDelta(ctx, PROJECT_ID as never, {
+        total: count,
+        [store]: count,
+        valid: count,
+      });
+
+    await apply("apple", 1);
+    expect(await written()).toEqual([]);
+    await apply("apple", 1);
+    expect(await written()).toEqual([]);
+    await recomputePurchaseStatsForProject(ctx, PROJECT_ID as never);
+    expect(await written()).toEqual([]);
+
+    await apply("stripe", 1);
+    expect(await written()).toEqual(["stripe"]);
+    await apply("stripe", -1);
+    expect(await written()).toEqual([]);
+  });
+
   it("accumulates correctly across multiple insert-deltas for mixed stores/validity", async () => {
     await applyPurchaseStatsDelta(
       ctx,

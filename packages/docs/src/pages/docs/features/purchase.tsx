@@ -1782,7 +1782,9 @@ func _exit_tree() -> void:
         <p>
           Paddle’s checkout page is on your own server, so while that server
           runs on <code>http://localhost</code> the shell has to allow that
-          address too.
+          address too. To open Paddle’s management page, add{' '}
+          <code>customer-portal.paddle.com</code> and{' '}
+          <code>sandbox-customer-portal.paddle.com</code> to <code>HOSTS</code>.
         </p>
         <p>
           The window loads the page from the checkout server: set its{' '}

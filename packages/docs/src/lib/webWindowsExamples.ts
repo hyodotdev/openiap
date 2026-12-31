@@ -138,8 +138,9 @@ import {
 } from './iap'; // see initConnection
 
 const handlePurchase = async (purchase: PurchaseWeb) => {
-  // Your own call: save purchase.id with the grant, so a second call adds nothing.
-  await grantProductToUser(purchase.id, purchase.productId);
+  // Your own call, without an id: your server reads GET /v1/purchases with this
+  // buyer's session and grants what it lists, once per purchase id.
+  await askServerToGrant();
 
   // Consumes a consumable and acknowledges anything else.
   await finishTransaction({ purchase });
@@ -222,7 +223,7 @@ import {
 } from './iap'; // see "Setup Purchase Listeners"
 
 const handlePurchase = async (purchase: PurchaseWeb) => {
-  await grantProductToUser(purchase.id, purchase.productId);
+  await askServerToGrant(); // your own call; your server reads what to grant itself
   await finishTransaction({ purchase });
 };
 
@@ -230,8 +231,13 @@ const handlePurchase = async (purchase: PurchaseWeb) => {
 const params = new URLSearchParams(location.search);
 const attemptId = params.get('attempt');
 if (attemptId) {
-  if (params.get('result') === 'cancel') await cancelAttempt(attemptId);
-  else await waitForAttempt(attemptId);
+  try {
+    if (params.get('result') === 'cancel') await cancelAttempt(attemptId);
+    else await waitForAttempt(attemptId, { timeoutMs: 30_000 });
+  } catch (error) {
+    // Step 2 still finds the purchase if it was paid.
+    console.error('Checkout not settled:', error);
+  }
   history.replaceState(null, '', location.pathname);
 }
 
@@ -262,16 +268,16 @@ for (const product of products) {
 
 export const WINDOWS_COMPLETE = `use openiap_win::store::{tracking_id, MicrosoftStore};
 use openiap_win::{ConsumableManager, PurchaseError, PurchaseStatus};
-use windows::Win32::Foundation::HWND;
 
 /// Buys an add-on and grants it. Returns false when the buyer closed the sheet.
-/// Run it on a worker thread: every Store call blocks.
+/// store comes from init_connection. Run this on a worker thread: every Store call blocks.
 /// saved_tracking_id is a GUID you stored before this purchase began.
-fn buy(window: HWND, store_id: &str, saved_tracking_id: &str) -> Result<bool, PurchaseError> {
-    // Step 1: bind the Store to the app's own top-level window
-    let store = MicrosoftStore::new(window)?;
-
-    // Step 2: read the add-on
+fn buy(
+    store: &MicrosoftStore,
+    store_id: &str,
+    saved_tracking_id: &str,
+) -> Result<bool, PurchaseError> {
+    // Step 1: read the add-on
     let product = store
         .fetch_products(&[store_id.to_owned()])?
         .into_iter()
@@ -279,7 +285,7 @@ fn buy(window: HWND, store_id: &str, saved_tracking_id: &str) -> Result<bool, Pu
         .ok_or_else(|| PurchaseError::developer("the Store has no such add-on"))?;
     println!("{}: {}", product.title, product.display_price);
 
-    // Step 3: buy it
+    // Step 2: buy it
     let result = store.request_purchase(store_id);
     match result.status {
         PurchaseStatus::Succeeded => {}
@@ -291,10 +297,10 @@ fn buy(window: HWND, store_id: &str, saved_tracking_id: &str) -> Result<bool, Pu
         }
     }
 
-    // Step 4: grant it, once per tracking id (your own code)
+    // Step 3: grant it, once per tracking id (your own code)
     grant_product_to_user(saved_tracking_id);
 
-    // Step 5: report a developer-managed consumable as used, so it can be bought again
+    // Step 4: report a developer-managed consumable as used, so it can be bought again
     if product.consumable_managed_by == Some(ConsumableManager::Developer) {
         store.fulfill_consumable(store_id, 1, tracking_id(saved_tracking_id)?)?;
     }
@@ -395,8 +401,10 @@ export const WEB_RESTORE_PURCHASES = `import {
 
 // The server holds the account's purchases, so signing in restores them.
 const handleRestore = async () => {
-  for (const purchase of await getAvailablePurchases()) {
-    await grantProductToUser(purchase.id, purchase.productId);
+  const purchases = await getAvailablePurchases();
+  // Your own call: your server reads the same list itself and grants from it.
+  await askServerToGrant();
+  for (const purchase of purchases) {
     if (!purchase.isFinishedWeb) await finishTransaction({ purchase });
   }
 };`;
