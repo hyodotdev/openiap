@@ -1,6 +1,6 @@
 {
   "clientProtocol": "2.0.0",
-  "google": "4.5.4",
+  "google": "5.0.0",
   "apple": "5.0.0",
   "plugin": "0.1.3"
 }
