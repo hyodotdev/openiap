@@ -27,3 +27,8 @@ reason = "The fix is parse5 8.1.1. This lock resolves parse5 7 for jsdom 26 unde
 id = "GHSA-ph72-6qx5-m2gq"
 ignoreUntil = 2027-01-30
 reason = "The fix is glob 15.0.5. This lock resolves glob 13 for Jest, glob 11 for @react-native-tvos/config-tv and glob 10 for test-exclude, which still require them. The flaw needs includeChildMatches: false, and nothing in this lock sets that option. These copies read the trusted checkout; the published expo-iap mobile entry points do not import glob. Do not run this tooling on untrusted directory trees. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-ph72-6qx5-m2gq."
+
+[[IgnoredVulns]]
+id = "GHSA-w4g8-mp59-hhc3"
+ignoreUntil = 2027-01-30
+reason = "The fix is glob 15.0.14. This lock resolves glob 13 for Jest, glob 11 for @react-native-tvos/config-tv and glob 10 for test-exclude, which still require them. The flaw needs a custom ignore object that relies on childrenIgnored, and no caller of these copies passes one; string ignore patterns still filter every match. These copies read the trusted checkout; the published expo-iap mobile entry points do not import glob. Do not run this tooling on untrusted directory trees. Recheck compatible upstream upgrades before expiry: https://github.com/advisories/GHSA-w4g8-mp59-hhc3."
