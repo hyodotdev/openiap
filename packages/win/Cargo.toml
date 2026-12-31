@@ -1,6 +1,6 @@
 [package]
 name = "openiap-win"
-version = "0.0.0"
+version = "0.0.1"
 edition = "2021"
 description = "Experimental Microsoft Store (Windows.Services.Store) adapter for durable, consumable, and subscription add-ons"
 license = "MIT"
