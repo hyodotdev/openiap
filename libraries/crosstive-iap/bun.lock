@@ -8,7 +8,7 @@
         "@types/jest": "^29.5.14",
         "@types/node": "^26.2.0",
         "@types/react": "~19.3.3",
-        "crosstive": "0.2.1",
+        "crosstive": "0.3.0",
         "eslint": "^9.39.5",
         "eslint-config-prettier": "^10.1.8",
         "eslint-plugin-react-hooks": "^7.0.1",
@@ -96,15 +96,15 @@
 
     "@bcoe/v8-coverage": ["@bcoe/v8-coverage@0.2.3", "", {}, "sha512-0hYQ8SB4Db5zvZB4axdMHGwEaQjkZzFjQiN9LVYvIFB2nSUHW9tYpxWriPrWDASIxiaXax83REcLxuSdnGPZtw=="],
 
-    "@crosstive/cli-darwin-arm64": ["@crosstive/cli-darwin-arm64@0.2.1", "", { "os": "darwin", "cpu": "arm64" }, "sha512-DT2jhmnQCIQFqBMq90T4l2iHuOiznoGx/RfZGgtFhUQr0DKUucHoKlAknRA6rGY2hoxxMIlPUamfnEeLDuvVWA=="],
+    "@crosstive/cli-darwin-arm64": ["@crosstive/cli-darwin-arm64@0.3.0", "", { "os": "darwin", "cpu": "arm64" }, "sha512-JhsQbeh2EvK8OD1vCB8NeUOKZL3IFe3SZ6jDUhei3SxICDy5CyIKLPhThB/MLCGw9+oqz4abKuLDfJWbMD/j2A=="],
 
-    "@crosstive/cli-darwin-x64": ["@crosstive/cli-darwin-x64@0.2.1", "", { "os": "darwin", "cpu": "x64" }, "sha512-QeMBLEoV1NrFi++OtWubSTTdQEJQeCcaq+fyxCPVHhUugp7k/S5P5/5mssaE6iRd27Rm3b0S+3rMVnT1QViA1w=="],
+    "@crosstive/cli-darwin-x64": ["@crosstive/cli-darwin-x64@0.3.0", "", { "os": "darwin", "cpu": "x64" }, "sha512-ebVlKPEsTCdm0E++3BNy6o/vUGRQNPITSlhitzHR809KII9TH/w5gxcO5HEw0IQoHptZkxqdMggj9dukerVqmA=="],
 
-    "@crosstive/cli-linux-arm64": ["@crosstive/cli-linux-arm64@0.2.1", "", { "os": "linux", "cpu": "arm64" }, "sha512-9wMMLFW27v8/7kp27lMHaVKMhcPtbJHq1Ee80AUSRP7mFDA1wWVumfI2oJ2vrkQEC9h+id4UwcxTXrKrIOb9Pw=="],
+    "@crosstive/cli-linux-arm64": ["@crosstive/cli-linux-arm64@0.3.0", "", { "os": "linux", "cpu": "arm64" }, "sha512-FDKgNwGE4bQYukhH6RugP2DPlbuascyqytHo9x4EOyyf11dvB3qG6m0w7R4JrRm2txk8VXZCTnHU3yiqZRPDWA=="],
 
-    "@crosstive/cli-linux-x64": ["@crosstive/cli-linux-x64@0.2.1", "", { "os": "linux", "cpu": "x64" }, "sha512-qUMHHsuuU2MVbd45RDGzW/by3jR1NCfsPuxnb60k/XtZyX7QDis6VRR0ofw0JoItooad1XSlnmEao2NHa47QhQ=="],
+    "@crosstive/cli-linux-x64": ["@crosstive/cli-linux-x64@0.3.0", "", { "os": "linux", "cpu": "x64" }, "sha512-wfie6iYV+hbe6vFG5RLPoIeJWQsWcTVpEOXVNNqHwOovt8S3erjrjGdQN/MkLb+t++vqCTipdwnVIKIaR67Sig=="],
 
-    "@crosstive/cli-win32-x64": ["@crosstive/cli-win32-x64@0.2.1", "", { "os": "win32", "cpu": "x64" }, "sha512-T1xTDZxUPJhh5kulZC4WFiNF4YUc4aj+C55DO9nbhRSL7DDzf+LbDaYXzREKQ3FdjwkR3+vFgatCDx1IwVWDTw=="],
+    "@crosstive/cli-win32-x64": ["@crosstive/cli-win32-x64@0.3.0", "", { "os": "win32", "cpu": "x64" }, "sha512-77duiFiQAegoscZfjq2t54tXiCXDqcATFEXXRgIowBV0DGSIkwn/hTJGVyiNWcRSbeAfbSYCVSIJt/VDuHR/nw=="],
 
     "@eslint-community/eslint-utils": ["@eslint-community/eslint-utils@4.10.1", "", { "dependencies": { "eslint-visitor-keys": "^3.4.3" }, "peerDependencies": { "eslint": "^6.0.0 || ^7.0.0 || >=8.0.0" } }, "sha512-cuadcxVFE8sDK6iWJbs8Sn0av2Nrh2QSGQhVlBW9AaAHqHwjWsZHT8LJ4hFGPh7ASBV2deFdM7H/DPjulmh8rg=="],
 
@@ -350,7 +350,7 @@
 
     "cross-spawn": ["cross-spawn@7.1.2", "", { "dependencies": { "path-key": "^3.1.0", "shebang-command": "^2.0.0", "which": "^2.0.1" } }, "sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg=="],
 
-    "crosstive": ["crosstive@0.2.1", "", { "optionalDependencies": { "@crosstive/cli-darwin-arm64": "0.2.1", "@crosstive/cli-darwin-x64": "0.2.1", "@crosstive/cli-linux-arm64": "0.2.1", "@crosstive/cli-linux-x64": "0.2.1", "@crosstive/cli-win32-x64": "0.2.1" }, "peerDependencies": { "react": ">=19.0.0", "react-native": ">=0.88.0" }, "optionalPeers": ["react", "react-native"], "bin": { "crosstive": "bin/crosstive.js" } }, "sha512-CXaaMgSKNnHYS8QV94Oyw21BNGTeT+agTWS+g89kgzgvxaVfmVRL6zqFUAmmu+OxHQtX8DYSgYe60G3HzHrfIw=="],
+    "crosstive": ["crosstive@0.3.0", "", { "optionalDependencies": { "@crosstive/cli-darwin-arm64": "0.3.0", "@crosstive/cli-darwin-x64": "0.3.0", "@crosstive/cli-linux-arm64": "0.3.0", "@crosstive/cli-linux-x64": "0.3.0", "@crosstive/cli-win32-x64": "0.3.0" }, "peerDependencies": { "react": ">=19.0.0", "react-native": ">=0.88.0" }, "optionalPeers": ["react", "react-native"], "bin": { "crosstive": "bin/crosstive.js" } }, "sha512-BngyXrE4UwlRaL9DfgRL63FNSb7fek3jBLmtcA45ELXLtGTVoz1vbkunDPVCYHdrm69BbA7LhIA2VeslyV4a0w=="],
 
     "csstype": ["csstype@3.2.4", "", {}, "sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ=="],
 

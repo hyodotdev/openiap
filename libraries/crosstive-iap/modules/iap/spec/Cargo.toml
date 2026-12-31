@@ -7,4 +7,4 @@ license = "MIT"
 publish = false
 
 [dependencies]
-crosstive = "0.2.1"
+crosstive = "0.3.0"

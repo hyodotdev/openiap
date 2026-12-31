@@ -34,8 +34,8 @@ function CrosstiveSetup() {
         <a href="#limits">limits</a> below.
       </p>
       <p>
-        You need Crosstive 0.2.1 or a later 0.2 release, React Native 0.88 or
-        later, iOS 15.1 or later, and Android API 24 or later.
+        You need Crosstive 0.3, React Native 0.88 or later, iOS 15.1 or later,
+        and Android API 24 or later.
       </p>
 
       <Callout kind="important" title="Before you start">
@@ -51,6 +51,10 @@ function CrosstiveSetup() {
         <CodeBlock language="bash">
           {CROSSTIVE_PACKAGE.installCommand}
         </CodeBlock>
+        <p>
+          On Crosstive 0.2.1 or a later 0.2 release, install{' '}
+          <code>crosstive-iap@0.1.1</code> instead.
+        </p>
         <p>
           Then build the app again. Crosstive links the module and adds the
           store libraries; there is no config plugin and nothing to add to{' '}
