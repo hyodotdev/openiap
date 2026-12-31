@@ -584,7 +584,10 @@ export default function ApiReferencePage() {
             </tr>
             <tr>
               <td className="px-3 py-2 font-mono text-xs">CANCELED</td>
-              <td className="px-3 py-2">Refunded, revoked, or cancelled.</td>
+              <td className="px-3 py-2">
+                Refunded, revoked, cancelled, or replaced by an App Store
+                upgrade.
+              </td>
               <td className="px-3 py-2 text-center">false</td>
             </tr>
             <tr>

@@ -142,7 +142,9 @@ export default function VerificationGooglePage() {
         <code>productId</code> that Google verifies. If you already know which
         product the user is trying to unlock, send{" "}
         <code>expectedProductId</code> and IAPKit rejects the verification if
-        Google's product id differs.
+        Google's product id differs. After a plan change made with the{" "}
+        <code>DEFERRED</code> replacement mode, that is the current plan until
+        the next renewal.
       </p>
 
       <h2 className="mt-10 text-2xl font-semibold">Transient retries</h2>

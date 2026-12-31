@@ -13,7 +13,12 @@ import {
 } from "./android";
 import { createPlayStoreError } from "./errors";
 import { HarmonizedPurchaseState } from "./purchaseState";
-import { mapToGooglePlayReceiptResponse } from "./shared";
+import {
+  applyExpectedProductId,
+  extractOrderIdFromRemoteResponse,
+  extractProductIdFromRemoteResponse,
+  mapToGooglePlayReceiptResponse,
+} from "./shared";
 
 const packageName = "com.example.app";
 
@@ -1007,6 +1012,63 @@ describe("expectedProductId hand-off", () => {
 
     expect(result.receiptData.productId).toBe("dev.hyo.martie.10bulbs");
   });
+
+  it.each(["scheduled plan last", "scheduled plan first"])(
+    "does not verify a plan a deferred change only scheduled (%s)",
+    (order) => {
+      const lineItems = [
+        {
+          productId: "basic",
+          expiryTime: "2099-01-01T00:00:00Z",
+          latestSuccessfulOrderId: "GPA.basic",
+          deferredItemReplacement: { productId: "premium" },
+        },
+        { productId: "premium" },
+      ];
+      if (order === "scheduled plan first") lineItems.reverse();
+      const verify = (expectedProductId: string) => {
+        const receipt = mapSubscriptionResponseToReceiptData({
+          packageName,
+          purchaseToken: "deferred",
+          expectedProductId,
+          subscriptionResponse: {
+            subscriptionState: "SUBSCRIPTION_STATE_ACTIVE",
+            acknowledgementState: "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
+            lineItems,
+          },
+        });
+        expect(receipt).toMatchObject({
+          productId: "basic",
+          orderId: "GPA.basic",
+          expiryTime: Date.parse("2099-01-01T00:00:00Z"),
+        });
+        return applyExpectedProductId(
+          mapToGooglePlayReceiptResponse(receipt),
+          expectedProductId,
+        );
+      };
+
+      expect(verify("premium")).toMatchObject({
+        isValid: false,
+        state: HarmonizedPurchaseState.INAUTHENTIC,
+        productId: "basic",
+      });
+      expect(verify("basic")).toMatchObject({
+        isValid: true,
+        state: HarmonizedPurchaseState.ENTITLED,
+        productId: "basic",
+      });
+
+      // The stored purchase reads its product and order from the raw response.
+      const stored = JSON.stringify({ lineItems });
+      expect(
+        extractProductIdFromRemoteResponse("google", stored, "premium"),
+      ).toBe("basic");
+      expect(
+        extractOrderIdFromRemoteResponse("google", stored, "premium"),
+      ).toBe("GPA.basic");
+    },
+  );
 
   it("forwards the expected product to a multi-item subscription", async () => {
     let calls = 0;

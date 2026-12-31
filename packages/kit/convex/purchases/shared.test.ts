@@ -8,6 +8,7 @@ import {
   mapGooglePlayPurchaseState,
   mapToGooglePlayReceiptResponse,
   mapToPurchaseType,
+  selectGoogleSubscriptionLineItem,
   PurchaseType,
   isValidState,
 } from "./shared";
@@ -129,6 +130,22 @@ describe("mapGooglePlayPurchaseState", () => {
     });
 
     expect(state).toBe(HarmonizedPurchaseState.EXPIRED);
+  });
+
+  it.each([
+    "SUBSCRIPTION_STATE_ACTIVE",
+    "SUBSCRIPTION_STATE_CANCELED",
+    "SUBSCRIPTION_STATE_IN_GRACE_PERIOD",
+  ])("never entitles a %s subscription without an expiry", (state) => {
+    for (const acknowledgementState of ["ACKNOWLEDGED", "PENDING"]) {
+      expect(
+        mapGooglePlayPurchaseState({
+          type: "Subscription",
+          subscriptionState: state,
+          acknowledgementState,
+        }),
+      ).toBe(HarmonizedPurchaseState.UNKNOWN);
+    }
   });
 
   it("keeps canceled-but-not-expired subscriptions entitled", () => {
@@ -253,6 +270,43 @@ describe("mapToGooglePlayReceiptResponse", () => {
       state: HarmonizedPurchaseState.INAUTHENTIC,
       productId: "monthly",
     });
+  });
+});
+
+describe("selectGoogleSubscriptionLineItem", () => {
+  const basic = { productId: "basic", expiryTime: "2099-01-01T00:00:00Z" };
+  const addon = { productId: "addon", expiryTime: "2099-02-01T00:00:00Z" };
+  // What Play returns for the new plan until a deferred change starts.
+  const scheduled = { productId: "premium" };
+
+  it("picks the expected plan, else the one that ends last", () => {
+    expect(selectGoogleSubscriptionLineItem([basic, addon], "basic")).toBe(
+      basic,
+    );
+    expect(selectGoogleSubscriptionLineItem([basic, addon])).toBe(addon);
+    expect(selectGoogleSubscriptionLineItem([basic, addon], "other")).toBe(
+      addon,
+    );
+  });
+
+  it.each([[[basic, scheduled]], [[scheduled, basic]]])(
+    "keeps the current plan while a deferred change is scheduled",
+    (lineItems) => {
+      for (const expected of ["premium", "basic", undefined]) {
+        expect(selectGoogleSubscriptionLineItem(lineItems, expected)).toBe(
+          basic,
+        );
+      }
+    },
+  );
+
+  it("falls back to the lines it has when none carries a usable expiry", () => {
+    const first = { productId: "first", expiryTime: "invalid" };
+    expect(selectGoogleSubscriptionLineItem([first, scheduled])).toBe(first);
+    expect(
+      selectGoogleSubscriptionLineItem([first, scheduled], "premium"),
+    ).toBe(scheduled);
+    expect(selectGoogleSubscriptionLineItem([])).toBeUndefined();
   });
 });
 
