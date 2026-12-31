@@ -36,7 +36,7 @@ gives the endpoint, configuration, and limits.
 
 ## Task for the AI
 
-Use the [purchase walkthrough](https://openiap.dev/commerce-protocol/getting-started)
+Use the [purchase walkthrough](https://openiap.dev/protocols/commerce/getting-started)
 to compare this example with [IAPKit's service implementation](https://github.com/hyodotdev/openiap/tree/main/packages/kit)
 at each step. This repository shows the small local implementation; IAPKit shows
 store adapters, project credentials, erasure, and both API bindings. Follow the
@@ -48,7 +48,7 @@ Install `@hyodotdev/openiap-commerce-protocol` with this repository's package ma
 Read its `SPEC.md`, generated bindings and schemas, and signature/lifecycle
 vectors for the role being implemented. Its `DESIGN.md` (also published as the
 [whitepaper](https://openiap.dev/commerce-protocol-rationale.pdf)) and the
-[role guide](https://openiap.dev/commerce-protocol/ecosystem) give context.
+[role guide](https://openiap.dev/protocols/commerce/ecosystem) give context.
 
 Implement the selected role using the product's existing framework and design
 system. Deliver usable code and a short connection example, not a list of work

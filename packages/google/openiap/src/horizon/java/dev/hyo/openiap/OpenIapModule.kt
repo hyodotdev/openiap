@@ -106,6 +106,9 @@ private fun RequestVerifyPurchaseWithIapkitProps.withHorizon(
     google = google,
     includeClientPayload = includeClientPayload,
     horizon = horizon,
+    microsoft = microsoft,
+    paddle = paddle,
+    stripe = stripe,
 )
 
 internal fun withResolvedHorizonUserId(

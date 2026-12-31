@@ -52,6 +52,8 @@ function CodeBlock({ children, language = 'text' }: CodeBlockProps) {
         return 'yaml';
       case 'groovy':
         return 'groovy';
+      case 'rust':
+        return 'rs';
       case 'toml':
         return 'toml';
       case 'properties':

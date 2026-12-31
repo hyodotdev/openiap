@@ -618,7 +618,7 @@ function CommerceBuildWalkthrough({
                   .
                 </p>
               </div>
-              <Link to="/commerce-protocol/implementation#local-example">
+              <Link to="/protocols/commerce/implementation#local-example">
                 Full setup instructions →
               </Link>
               <small className="commerce-startup-note">
@@ -943,7 +943,7 @@ function CommerceBuildWalkthrough({
               >
                 Example code
               </a>
-              <Link to="/commerce-protocol/implementation#local-example">
+              <Link to="/protocols/commerce/implementation#local-example">
                 Run the recorded example →
               </Link>
               <Link to={`#build-step-${step.step}`}>Link to this step</Link>
@@ -1055,7 +1055,7 @@ function CommerceBuildWalkthrough({
         locally.
       </p>
       <p>
-        <Link to="/commerce-protocol/implementation#build-brief">
+        <Link to="/protocols/commerce/implementation#build-brief">
           Build this into your product with AI →
         </Link>
       </p>

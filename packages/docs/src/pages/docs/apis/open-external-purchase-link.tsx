@@ -53,7 +53,7 @@ function OpenExternalPurchaseLink() {
           returns <code>unavailable</code> without showing anything. An app that
           still links out on iOS 16 to 17.3 keeps the deprecated{' '}
           <code>presentExternalPurchaseLinkIOS</code> for those versions until
-          client protocol 2.0.0.
+          client protocol 3.0.0.
         </li>
       </ul>
 

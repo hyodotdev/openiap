@@ -61,8 +61,8 @@ const IAPKIT_FEATURES: IapKitFeature[] = [
 ];
 
 const STORE_MATRIX = [
-  { name: 'StoreKit 2', to: '/docs/ios-setup' },
-  { name: 'Play Billing', to: '/docs/android-setup' },
+  { name: 'StoreKit 2', to: '/docs/setup/platform/ios' },
+  { name: 'Play Billing', to: '/docs/setup/platform/android' },
   { name: 'Amazon', to: '/docs/setup/store/amazon' },
   { name: 'Horizon', to: '/docs/setup/store/horizon' },
   { name: 'Vega OS', to: '/docs/setup/store/amazon#vega-os' },
@@ -503,7 +503,7 @@ function Home() {
               IAPKit verifies purchases with each store, keeps entitlements
               current from store notifications, syncs products through MCP, and
               reports revenue. It is one open-source implementation of the{' '}
-              <Link to="/commerce-protocol">Commerce Protocol</Link>, so your
+              <Link to="/protocols/commerce">Commerce Protocol</Link>, so your
               backend can call it, another provider, or your own server through
               the same protocol.
             </p>

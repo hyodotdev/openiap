@@ -12,7 +12,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { compareSemVer } from "./release-branch-policy.mjs";
+import { compareSemVer, publishedRange } from "./release-branch-policy.mjs";
 import { parseXml, XmlParseError } from "./xml-document.mjs";
 
 export class PublishedMetadataUnavailableError extends Error {}
@@ -954,8 +954,8 @@ function extractNpm(root, { manifest }) {
   const dependencies = Object.entries(packageJson.dependencies ?? {});
   return dependencies
     .map(([name, rawVersion]) => {
-      const version = String(rawVersion).trim();
-      if (!version || /^(?:file|git|github|https?|workspace):/u.test(version)) {
+      const version = publishedRange(name, String(rawVersion).trim(), root);
+      if (!version || /^(?:file|git|github|https?):/u.test(version)) {
         throw new Error(
           `Unsupported npm dependency '${name}@${version}' in ${manifest}`,
         );
@@ -970,6 +970,38 @@ function extractNpm(root, { manifest }) {
       });
     })
     .sort((left, right) => left.name.localeCompare(right.name));
+}
+
+/** Runtime dependencies of a crate; a bare Cargo version is a caret range. */
+function extractCargo(root, { manifest }) {
+  const found = [];
+  for (const section of readText(root, manifest).split(/^(?=\[)/mu)) {
+    const [header, ...lines] = section.split("\n");
+    if (!/^\[(?:target\..+\.)?dependencies\]\s*$/u.test(header)) continue;
+    const body = lines
+      .filter((line) => !line.startsWith("#"))
+      .join("\n")
+      .trim();
+    for (const entry of body.split(/\n(?=[\w-]+\s*=)/u).filter(Boolean)) {
+      const match = entry.match(
+        /^([\w-]+)\s*=\s*(?:"|\{\s*version\s*=\s*")(\d[\d.]*)"/u,
+      );
+      if (!match) {
+        throw new Error(
+          `Unsupported Cargo dependency in ${manifest}: ${entry}`,
+        );
+      }
+      const [, name, version] = match;
+      found.push(
+        dependencyEntry({
+          name,
+          version: `^${version}`,
+          purl: `pkg:cargo/${name}@${encodePurlVersion(`^${version}`)}`,
+        }),
+      );
+    }
+  }
+  return found.sort((left, right) => left.name.localeCompare(right.name));
 }
 
 function extractSwift(root, { manifest }) {
@@ -1204,6 +1236,7 @@ function extractEmbeddedBinary(root, { file, name, spdxLicense, supplier }) {
 }
 
 const EXTRACTORS = {
+  cargo: extractCargo,
   declared: extractDeclared,
   gradle: extractGradle,
   "embedded-binary": extractEmbeddedBinary,
@@ -1321,6 +1354,7 @@ export function mergeResolved(direct, resolvedEntries) {
 }
 
 export const __testing = {
+  extractCargo,
   extractGradle,
   extractNpm,
   extractPub,

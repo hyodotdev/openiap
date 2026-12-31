@@ -23,14 +23,19 @@ import {
 } from "./stats";
 import { getProjectById } from "../projects/helpers";
 import { reserveAmazonRvsSequenceHandler } from "./internal";
-import { makePurchaseBindingRoom } from "./binding";
+import { findRecheckedPurchase, makePurchaseBindingRoom } from "./binding";
 import { recordBindIssue } from "../purchaseIssues/internal";
 
 export const bindVerifiedPurchaseAsServer = mutation({
   args: {
     apiKey: v.string(),
     userId: v.string(),
-    store: v.union(v.literal("amazon"), v.literal("horizon")),
+    store: v.union(
+      v.literal("amazon"),
+      v.literal("horizon"),
+      v.literal("stripe"),
+      v.literal("paddle"),
+    ),
     remoteId: v.string(),
   },
   returns: v.object({ bound: v.boolean() }),
@@ -66,13 +71,14 @@ export const bindVerifiedPurchaseAsServer = mutation({
       args.store,
       args.remoteId,
     );
-    const purchase = await ctx.db
-      .query("purchases")
-      .withIndex("by_project_and_remote", (q) =>
-        q.eq("projectId", resolved.project._id).eq("remoteId", args.remoteId),
-      )
-      .filter((q) => q.eq(q.field("store"), args.store))
-      .unique();
+    const purchase = await findRecheckedPurchase(
+      ctx,
+      resolved.project._id,
+      args.store,
+      args.remoteId,
+    );
+    // Issues name the row as its purchase page does, whichever id was sent.
+    const savedId = purchase?.remoteId ?? args.remoteId;
     if (!hasRoom) {
       // Only a purchase IAPKit verified is logged, so random ids cannot fill
       // the issue log.
@@ -85,7 +91,7 @@ export const bindVerifiedPurchaseAsServer = mutation({
             limitReached: true,
             store: args.store,
             productId: purchase.productId,
-            remoteId: args.remoteId,
+            remoteId: savedId,
           },
           { evidence: args.remoteId, userId: args.userId },
         );
@@ -101,7 +107,7 @@ export const bindVerifiedPurchaseAsServer = mutation({
           reason: "bound_to_other_user",
           store: args.store,
           productId: purchase.productId,
-          remoteId: args.remoteId,
+          remoteId: savedId,
         },
         { evidence: args.remoteId, userId: args.userId },
       );

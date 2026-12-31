@@ -31,8 +31,10 @@ import type {
 import {resolveStoreId} from '../types';
 import {RnIapConsole} from './debug';
 
-const PLATFORM_IOS: IapPlatform = 'ios';
-const PLATFORM_ANDROID: IapPlatform = 'android';
+// The native bridges report Apple and Android stores only.
+type StorePlatform = Exclude<IapPlatform, 'web' | 'windows'>;
+const PLATFORM_IOS: StorePlatform = 'ios';
+const PLATFORM_ANDROID: StorePlatform = 'android';
 const STORE_UNKNOWN: IapStore = 'unknown';
 const STORE_APPLE: IapStore = 'apple';
 const STORE_GOOGLE: IapStore = 'google';
@@ -56,7 +58,7 @@ const DEFAULT_JSON_REPR = '{}';
 
 type Nullable<T> = T | null | undefined;
 
-function normalizePlatform(value?: Nullable<string>): IapPlatform {
+function normalizePlatform(value?: Nullable<string>): StorePlatform {
   return value?.toLowerCase() === PLATFORM_IOS
     ? PLATFORM_IOS
     : PLATFORM_ANDROID;

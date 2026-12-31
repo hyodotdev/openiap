@@ -1,6 +1,7 @@
 import { withVerificationSource } from "../../../convex/purchases/verificationSource";
 import { Hono } from "hono";
 import type { Context } from "hono";
+import { cors } from "hono/cors";
 import { html, raw } from "hono/html";
 import { describeRoute, openAPIRouteHandler, resolver } from "hono-openapi";
 import * as crypto from "node:crypto";
@@ -8,11 +9,13 @@ import * as util from "node:util";
 
 import { api } from "@/convex";
 
+import type { VerificationInput } from "../../../convex/purchases/verificationInput";
 import { verifyPurchaseInputSchema } from "./route-input-schemas";
 import { client, handleConvexError } from "../../convex";
 import {
   apiErrorResponseSchema,
   FALLBACK_PURCHASE_STATE,
+  microsoftServiceTicketsResponseSchema,
   verifyPurchaseSuccessResponseSchema,
 } from "./route-response-schemas";
 import {
@@ -20,7 +23,11 @@ import {
   type VerificationReceipt,
 } from "./verification-result";
 import { verificationJobRoutes } from "./verification-jobs";
-import { apiKeyMiddleware } from "./middleware";
+import {
+  apiKeyMiddleware,
+  browserSafeApiKeyMiddleware,
+  publishableApiKeyMiddleware,
+} from "./middleware";
 import { getRequestIp, multiAxisRateLimitMiddleware } from "./rate-limit";
 import {
   isStableRejection,
@@ -233,11 +240,26 @@ const verifyPurchaseRouteDescription = describeRoute({
     " label: true shows the purchase as Sandbox, false clears it)\n" +
     '  • Amazon — `{ store: "amazon", userId, receiptId, sandbox?, expectedProductId? }`' +
     " (Amazon Appstore SDK RVS; IAPKit holds the shared secret; sandbox " +
-    "requires an explicit project opt-in)\n\n" +
-    "`expectedProductId` is optional for Apple / Google / Amazon. When present, " +
+    "requires an explicit project opt-in)\n" +
+    '  • Stripe — `{ store: "stripe", checkoutSessionId, expectedProductId? }`' +
+    " (hosted checkout; IAPKit reads the Checkout Session with the" +
+    " project's Stripe key)\n" +
+    '  • Paddle — `{ store: "paddle", transactionId, expectedProductId? }`' +
+    " (hosted checkout; IAPKit reads the transaction with the project's" +
+    " Paddle key)\n" +
+    '  • Microsoft — `{ store: "microsoft", productId, storeProductId, collectionsKey, purchaseKey? }`' +
+    " (Store ID keys the app makes with tickets from" +
+    " `POST /v1/microsoft/service-tickets`; a subscription also needs" +
+    " `purchaseKey`)\n\n" +
+    "`expectedProductId` is optional for Apple / Google / Amazon / Stripe / " +
+    "Paddle. When present, " +
     "IAPKit compares it against the product id verified by the upstream " +
     'store and returns `isValid: false`, `state: "INAUTHENTIC"` on ' +
-    "mismatch without changing the persisted store verdict. Successful " +
+    "mismatch without changing the persisted store verdict; for Stripe and " +
+    "Paddle a purchase that names no product is a mismatch too. Microsoft's " +
+    "`productId` is checked the same way against the Store's add-on for " +
+    "`storeProductId`, except a subscription, which the Store names only by " +
+    "its Store ID: that verdict carries no `productId`. Successful " +
     "responses include `productId` when the store " +
     "response exposes one; for Horizon this is the checked `sku`.\n\n" +
     "Set `includeClientPayload: true` on Apple or Google requests to " +
@@ -249,12 +271,20 @@ const verifyPurchaseRouteDescription = describeRoute({
     "not secrets or server-authoritative entitlement rules.\n\n" +
     "Set `includeTransactionDetails: true` to add `transactionId`, " +
     "`originalTransactionId`, `expiresAt`, the checkout account id " +
-    "(`appAccountToken` on Apple, `obfuscatedAccountId` on Google Play), " +
+    "(`appAccountToken` on Apple, Stripe, Paddle and Microsoft; " +
+    "`obfuscatedAccountId` on Google Play), " +
     "`commerceEnvironment` and " +
     "`correlationId`, to match a verification with commerce events. A rejection " +
     "also carries `finalVerdict`: true when retrying the same evidence " +
     "will not change it. Apple returns " +
     "the transaction ids; Google returns its order id as `transactionId`; " +
+    "Stripe, Paddle and Microsoft return the payment (PaymentIntent or " +
+    "Checkout Session, Paddle transaction, Store transaction or " +
+    "recurrence), so grant once per `transactionId`. A Stripe session id " +
+    "or a Store ID key verifies for whoever holds it, so grant only to the " +
+    "account `appAccountToken` names. On Paddle the buyer can edit that " +
+    "value, so it can only rule a purchase out: grant from your own record " +
+    "of which account started the transaction; " +
     "`expiresAt` is set for subscriptions only. Without the flag the body " +
     "is unchanged. Raw JWS, tokens and receipts are never returned.\n\n" +
     "Rate limit: each Fly process enforces bounded, in-memory token buckets " +
@@ -284,6 +314,11 @@ const verifyPurchaseRouteDescription = describeRoute({
     "`purchaseToken` ≤ 2,000 chars, `expectedProductId` ≤ 256 chars, " +
     "Meta `userId` ≤ 256 chars, `sku` ≤ 256 chars. " +
     "Amazon `userId` ≤ 512 chars and `receiptId` ≤ 4,096 chars. " +
+    "Stripe `checkoutSessionId` is `cs_test_` or `cs_live_` plus 10–250 " +
+    "letters or digits; Paddle `transactionId` is `txn_` plus 26 lowercase " +
+    "letters or digits. Microsoft `productId` ≤ 256 chars, " +
+    "`storeProductId` exactly 12 uppercase letters or digits, and " +
+    "`collectionsKey` / `purchaseKey` 100–8,000 chars. " +
     "Oversized fields return `400 INVALID_INPUT`; oversized request " +
     "bodies return `413 PAYLOAD_TOO_LARGE`. Neither hits the upstream store.",
   security: [{ apiKey: [] }],
@@ -332,7 +367,8 @@ const verifyPurchaseRouteDescription = describeRoute({
       },
     },
     403: {
-      description: "Malformed bearer token or wrong scheme (format check only)",
+      description:
+        "Malformed bearer token or wrong scheme (format check only), or a secret `openiap-kit_sk_` key on a request with an `Origin` header (`SECRET_KEY_NOT_ALLOWED`): pages verify with a publishable key.",
       content: {
         "application/json": {
           schema: resolver(apiErrorResponseSchema),
@@ -410,27 +446,11 @@ const verifyPurchaseRouteDescription = describeRoute({
   },
 });
 
-type VerifyPurchaseJson = {
-  includeClientPayload?: boolean;
-  includeTransactionDetails?: boolean;
-} & (
-  | { store: "apple"; jws: string; expectedProductId?: string }
-  | { store: "google"; purchaseToken: string; expectedProductId?: string }
-  | { store: "horizon"; userId: string; sku: string; sandbox?: boolean }
-  | {
-      store: "amazon";
-      userId: string;
-      receiptId: string;
-      sandbox?: boolean;
-      expectedProductId?: string;
-    }
-);
-
 // Types `c.req.valid("json")` for this route so the handler needs no cast;
 // declaring `in` and `out` keeps validator → handler type-checked.
 type VerifyPurchaseInput = {
-  in: { json: VerifyPurchaseJson };
-  out: { json: VerifyPurchaseJson };
+  in: { json: VerificationInput };
+  out: { json: VerificationInput };
 };
 
 type VerifyContext = Context<
@@ -442,7 +462,7 @@ type VerifyContext = Context<
 // Answers with a store's verdict, or with the rejection the replay guard kept.
 const sendReceiptResponse = async (
   c: VerifyContext,
-  store: VerifyPurchaseJson["store"],
+  store: VerificationInput["store"],
   receipt: VerificationReceipt,
 ) => {
   const setOutcome = (outcome: V1AppVariables["verifyOutcome"]) => {
@@ -575,45 +595,90 @@ const verifyPurchaseHandler = async (c: VerifyContext) => {
 
         return await sendReceiptResponse(c, "amazon", amazon);
       }
+      case "stripe": {
+        const stripe = await client.action(
+          api.purchases.stripe.verifyStripeReceiptInternalV1,
+          withVerificationSource("stripe", {
+            apiKey,
+            checkoutSessionId: json.checkoutSessionId,
+            expectedProductId: json.expectedProductId,
+            requestIp,
+            correlationId,
+          }),
+        );
+        return await sendReceiptResponse(c, "stripe", stripe);
+      }
+      case "paddle": {
+        const paddle = await client.action(
+          api.purchases.paddle.verifyPaddleReceiptInternalV1,
+          withVerificationSource("paddle", {
+            apiKey,
+            transactionId: json.transactionId,
+            expectedProductId: json.expectedProductId,
+            requestIp,
+            correlationId,
+          }),
+        );
+        return await sendReceiptResponse(c, "paddle", paddle);
+      }
+      case "microsoft": {
+        const microsoft = await client.action(
+          api.purchases.microsoft.verifyMicrosoftReceiptInternalV1,
+          withVerificationSource("microsoft", {
+            apiKey,
+            productId: json.productId,
+            storeProductId: json.storeProductId,
+            collectionsKey: json.collectionsKey,
+            purchaseKey: json.purchaseKey ?? undefined,
+            requestIp,
+            correlationId,
+          }),
+        );
+        return await sendReceiptResponse(c, "microsoft", microsoft);
+      }
     }
   } catch (error) {
-    const convexError = handleConvexError(error);
-
-    if (convexError !== null) {
-      if (convexError.code === "RATE_LIMITED") {
-        c.header("Retry-After", String(convexError.retryAfterSec ?? 1));
-        return c.json({ errors: [convexError] }, 429);
-      }
-      // The store could not answer: no verdict, so not a permanent 400, and
-      // the replay guard refunds the attempt as it does for SERVICE_BUSY.
-      if (isStoreOutageError(convexError)) {
-        c.set("verifyCapacityRejected", true);
-        c.header("Retry-After", String(Math.max(1, convexError.retryAfterSec)));
-        return c.json({ errors: [convexError] }, 503);
-      }
-      return c.json({ errors: [convexError] }, 400);
-    }
-
-    const errorId = crypto.randomUUID();
-    const errorType = error instanceof Error ? error.name : typeof error;
-    console.error(
-      "Unexpected error (%s) when verifying purchase: %s",
-      errorId,
-      errorType,
-    );
-
-    return c.json(
-      {
-        errors: [
-          {
-            code: "UNKNOWN_ERROR",
-            message: util.format("Unknown error: %s", errorId),
-          },
-        ],
-      },
-      500,
-    );
+    return failureResponse(c, error, "verifying purchase");
   }
+};
+
+const failureResponse = (
+  c: Context<{ Variables: V1AppVariables }>,
+  error: unknown,
+  task: string,
+) => {
+  const convexError = handleConvexError(error);
+
+  if (convexError !== null) {
+    if (convexError.code === "RATE_LIMITED") {
+      c.header("Retry-After", String(convexError.retryAfterSec ?? 1));
+      return c.json({ errors: [convexError] }, 429);
+    }
+    // The store could not answer: no verdict, so not a permanent 400, and
+    // the replay guard refunds the attempt as it does for SERVICE_BUSY.
+    if (isStoreOutageError(convexError)) {
+      c.set("verifyCapacityRejected", true);
+      c.header("Retry-After", String(Math.max(1, convexError.retryAfterSec)));
+      return c.json({ errors: [convexError] }, 503);
+    }
+    return c.json({ errors: [convexError] }, 400);
+  }
+
+  const errorId = crypto.randomUUID();
+  const errorType = error instanceof Error ? error.name : typeof error;
+  console.error(`Unexpected error (%s) when ${task}: %s`, errorId, errorType);
+
+  return c.json(
+    {
+      errors: [
+        {
+          code: "UNKNOWN_ERROR",
+          message: util.format("Unknown error: %s", errorId),
+        },
+      ],
+    },
+    500,
+  );
 };
 
 const verifyRateLimit = multiAxisRateLimitMiddleware();
@@ -642,6 +707,7 @@ const verifyInFlightLimit = inFlightLimitMiddleware();
 // One tuple, so `purchase/verify` and its `verify-purchase` alias can't drift.
 const verifyMiddleware = [
   apiKeyMiddleware,
+  browserSafeApiKeyMiddleware,
   verifyRequestLogger,
   verifyRateLimit,
   validator(verifyPurchaseInputSchema),
@@ -650,6 +716,26 @@ const verifyMiddleware = [
   verifyPurchaseHandler,
 ] as const;
 
+// Web and WebView apps verify with a publishable key straight from the page; a secret key with an Origin is refused.
+const browserCors = cors({
+  origin: "*",
+  allowMethods: ["POST"],
+  allowHeaders: ["Authorization", "Content-Type"],
+  exposeHeaders: [
+    "Retry-After",
+    "X-Correlation-Id",
+    "X-RateLimit-Limit",
+    "X-RateLimit-Remaining",
+    "X-RateLimit-Scope",
+    "X-Concurrency-Limit",
+    "X-Concurrency-Remaining",
+    "X-Concurrency-Scope",
+  ],
+  maxAge: 600,
+});
+app.use("/purchase/verify", browserCors);
+app.use("/microsoft/service-tickets", browserCors);
+
 app.post(
   "/purchase/verify",
   verifyPurchaseRouteDescription,
@@ -657,6 +743,80 @@ app.post(
 );
 
 app.route("/purchase/verification-jobs", verificationJobRoutes);
+
+// A Windows app needs these to make its Store ID keys; only the publisher's Entra app can mint them.
+app.post(
+  "/microsoft/service-tickets",
+  describeRoute({
+    operationId: "issueMicrosoftServiceTickets",
+    description:
+      "Entra ID service tickets for the Microsoft Store. Pass " +
+      "`collectionsTicket` to `StoreContext.GetCustomerCollectionsIdAsync` " +
+      "and `purchaseTicket` to `GetCustomerPurchaseIdAsync`, then send the " +
+      'keys to `/v1/purchase/verify` with `store: "microsoft"`. A ticket ' +
+      "only lets the device create keys for this publisher; it reads " +
+      "nothing. Tickets last about an hour; never cache them past " +
+      "`expiresAt`. Takes the app's publishable `openiap-kit_pk_` key only; " +
+      "a secret key is refused. Issuance has its own per-project rate " +
+      "bucket, apart from verification. Needs the project's Microsoft Store " +
+      "credentials in the deployment.",
+    security: [{ apiKey: [] }],
+    responses: {
+      200: {
+        description: "Fresh service tickets.",
+        content: {
+          "application/json": {
+            schema: resolver(microsoftServiceTicketsResponseSchema),
+          },
+        },
+      },
+      400: {
+        description:
+          "Invalid API key, or the project has no Microsoft Store credentials.",
+        content: {
+          "application/json": { schema: resolver(apiErrorResponseSchema) },
+        },
+      },
+      403: {
+        description:
+          "Malformed bearer token, or a secret key (`SECRET_KEY_NOT_ALLOWED`).",
+        content: {
+          "application/json": { schema: resolver(apiErrorResponseSchema) },
+        },
+      },
+      429: {
+        description: "Rate limited; retry after `Retry-After`.",
+        content: {
+          "application/json": { schema: resolver(apiErrorResponseSchema) },
+        },
+      },
+      503: {
+        description:
+          "Entra ID did not answer, or verification capacity is full; retry after `Retry-After`.",
+        content: {
+          "application/json": { schema: resolver(apiErrorResponseSchema) },
+        },
+      },
+    },
+  }),
+  apiKeyMiddleware,
+  publishableApiKeyMiddleware,
+  verifyRequestLogger,
+  verifyRateLimit,
+  verifyInFlightLimit,
+  async (c) => {
+    try {
+      const tickets = await client.action(
+        api.purchases.microsoft.issueMicrosoftServiceTicketsInternalV1,
+        withVerificationSource("microsoft", { apiKey: c.var.apiKey }),
+      );
+      c.header("Cache-Control", "no-store");
+      return c.json(tickets);
+    } catch (error) {
+      return failureResponse(c, error, "issuing Microsoft Store tickets");
+    }
+  },
+);
 
 // Compatibility alias for older clients.
 app.post("/verify-purchase", ...verifyMiddleware);

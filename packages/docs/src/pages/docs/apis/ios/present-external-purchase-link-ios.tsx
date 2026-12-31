@@ -28,7 +28,7 @@ function PresentExternalPurchaseLinkIOS() {
         </Link>{' '}
         instead. It runs the required store disclosure and opens the link in one
         call on iOS 17.4+. Keep this API for iOS 16 to 17.3; it works until
-        client protocol 2.0.0.
+        client protocol 3.0.0.
       </Callout>
       <p>Open an external purchase URL outside the app (iOS 16+).</p>
       <p>
@@ -64,7 +64,7 @@ struct ExternalPurchaseLinkResultIOS {
     let success: Bool
 }`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`suspend fun presentExternalPurchaseLinkIOS(url: String): ExternalPurchaseLinkResultIOS`}</CodeBlock>
           ),
           typescript: (
@@ -112,7 +112,7 @@ struct ExternalPurchaseLinkResultIOS {
           swift: (
             <CodeBlock language="swift">{`let result = try await OpenIapModule.shared.presentExternalPurchaseLinkIOS("https://yourstore.com/checkout")`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`// kmp-iap (iOS targets only — no-op on Android)
 val result = kmpIAP.presentExternalPurchaseLinkIOS(url = "https://yourstore.com/checkout")`}</CodeBlock>
           ),

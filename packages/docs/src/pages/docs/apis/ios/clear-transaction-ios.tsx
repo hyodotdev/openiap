@@ -40,7 +40,7 @@ function ClearTransactionIOS() {
           swift: (
             <CodeBlock language="swift">{`func clearTransactionIOS() async throws -> Bool`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`suspend fun clearTransactionIOS(): Boolean`}</CodeBlock>
           ),
           typescript: (
@@ -72,7 +72,7 @@ function ClearTransactionIOS() {
           swift: (
             <CodeBlock language="swift">{`try await OpenIapModule.shared.clearTransactionIOS()`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`// kmp-iap (iOS targets only — no-op on Android)
 kmpIAP.clearTransactionIOS()`}</CodeBlock>
           ),

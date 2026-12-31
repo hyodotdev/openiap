@@ -46,13 +46,15 @@
       <_OpenIapStoreName Include="play;google;gplay;googleplay;google-play;gms" Store="play" />
       <_OpenIapStoreName Include="horizon;meta;quest" Store="horizon" />
       <_OpenIapStoreName Include="amazon;fire;fireos;fire-os" Store="amazon" />
+      <_OpenIapOtherPlatformStore Include="apple;microsoft;stripe;paddle;ios;android;windows;web" />
     </ItemGroup>
     <PropertyGroup>
       <_OpenIapPinValue>$([MSBuild]::ValueOrDefault('$(OpenIapStore.Trim().ToLowerInvariant())', 'auto'))</_OpenIapPinValue>
       <_OpenIapAliasValue>$([MSBuild]::ValueOrDefault('$(OpenIapAndroidStore.Trim().ToLowerInvariant())', 'auto'))</_OpenIapAliasValue>
       <_OpenIapPinStore>@(_OpenIapStoreName->WithMetadataValue('Identity', '$(_OpenIapPinValue)')->Metadata('Store'))</_OpenIapPinStore>
       <_OpenIapAliasStore>@(_OpenIapStoreName->WithMetadataValue('Identity', '$(_OpenIapAliasValue)')->Metadata('Store'))</_OpenIapAliasStore>
-      <_OpenIapCommunity Condition="'$(_OpenIapPinStore)' != 'auto' and '$(_OpenIapPinStore)' != 'play' and '$(_OpenIapPinStore)' != 'horizon' and '$(_OpenIapPinStore)' != 'amazon' and '$(OpenIapProvider.Trim())' != '' and $([System.Text.RegularExpressions.Regex]::IsMatch('$(_OpenIapPinValue)', '^[a-z][a-z0-9_]*$')) and '$(_OpenIapPinValue)' != 'apple' and '$(_OpenIapPinValue)' != 'none' and '$(_OpenIapPinValue)' != 'unknown'">true</_OpenIapCommunity>
+      <_OpenIapOtherPlatform>@(_OpenIapOtherPlatformStore->WithMetadataValue('Identity', '$(_OpenIapPinValue)'))</_OpenIapOtherPlatform>
+      <_OpenIapCommunity Condition="'$(_OpenIapPinStore)' != 'auto' and '$(_OpenIapPinStore)' != 'play' and '$(_OpenIapPinStore)' != 'horizon' and '$(_OpenIapPinStore)' != 'amazon' and '$(OpenIapProvider.Trim())' != '' and $([System.Text.RegularExpressions.Regex]::IsMatch('$(_OpenIapPinValue)', '^[a-z][a-z0-9_]*$')) and '$(_OpenIapOtherPlatform)' == '' and '$(_OpenIapPinValue)' != 'none' and '$(_OpenIapPinValue)' != 'unknown'">true</_OpenIapCommunity>
       <_OpenIapPinStore Condition="'$(_OpenIapCommunity)' == 'true' and '$(_OpenIapPinStore)' == ''">$(_OpenIapPinValue)</_OpenIapPinStore>
       <_OpenIapUnknownStore Condition="'$(_OpenIapAliasStore)' == ''">OpenIapAndroidStore='$(OpenIapAndroidStore)'</_OpenIapUnknownStore>
       <_OpenIapUnknownStore Condition="'$(_OpenIapPinStore)' == ''">OpenIapStore='$(OpenIapStore)'</_OpenIapUnknownStore>

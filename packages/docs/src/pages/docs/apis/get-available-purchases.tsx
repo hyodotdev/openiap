@@ -5,6 +5,11 @@ import LanguageTabs from '../../../components/LanguageTabs';
 import SEO from '../../../components/SEO';
 import StoreConnectionCallout from '../../../components/StoreConnectionCallout';
 import { useScrollToHash } from '../../../hooks/useScrollToHash';
+import {
+  WEB_AVAILABLE_PURCHASES,
+  WINDOWS_AVAILABLE_PURCHASES,
+} from '../../../lib/webWindowsExamples';
+import { ExperimentalApiNote } from '../../../components/ExperimentalPlatformNotes';
 
 function GetAvailablePurchases() {
   useScrollToHash();
@@ -50,6 +55,8 @@ function GetAvailablePurchases() {
         .
       </p>
 
+      <ExperimentalApiNote />
+
       <h2>Signature</h2>
       <LanguageTabs>
         {{
@@ -89,6 +96,13 @@ interface PurchaseOptions {
 func get_available_purchases_result(options = null) -> Dictionary
 # { "success": true, "purchases": Array[Purchase] }
 # { "success": false, "code": String, "error": String }`}</CodeBlock>
+          ),
+          web: (
+            <CodeBlock language="typescript">{`getAvailablePurchases(): Promise<PurchaseWeb[]>`}</CodeBlock>
+          ),
+          rust: (
+            <CodeBlock language="rust">{`fn store_ownership(&self) -> Result<Vec<StoreOwnership>, PurchaseError>
+fn unfulfilled_consumables(&self) -> Result<Vec<UnfulfilledConsumable>, PurchaseError>`}</CodeBlock>
           ),
         }}
       </LanguageTabs>
@@ -275,6 +289,15 @@ if not result.success:
 
 # An empty array here is a confirmed, successful store result.
 var purchases: Array = result.purchases`}</CodeBlock>
+          ),
+          web: (
+            <CodeBlock
+              language="typescript"
+              children={WEB_AVAILABLE_PURCHASES}
+            />
+          ),
+          rust: (
+            <CodeBlock language="rust" children={WINDOWS_AVAILABLE_PURCHASES} />
           ),
         }}
       </LanguageTabs>

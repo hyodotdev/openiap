@@ -15,6 +15,7 @@ on:
           - client-protocol
           - commerce-protocol
           - cli
+          - web
         default: client-protocol
       version:
         description: "Version bump, current (in-tree version or retry), or exact target"
@@ -79,6 +80,10 @@ jobs:
       - name: Configure package identity
         run: node scripts/release-openiap.mjs "$PACKAGE_ID"
 
+      # Trusted publishing works only for a package that already exists.
+      - name: Require the package on npm
+        run: npm view "$PACKAGE_NAME" name
+
       - name: Enforce stable and prerelease branches
         env:
           VERSION_TYPE: ${{ inputs.version }}
@@ -95,6 +100,15 @@ jobs:
           VERSION_TYPE: ${{ inputs.version }}
           TARGET_VERSION: ${{ inputs.target_version }}
         run: node scripts/scheduled-removals.mjs release-gate @hyodotdev/openiap-client-protocol "$VERSION_TYPE" "$TARGET_VERSION"
+
+      - name: Require the released Client Protocol
+        if: inputs.package == 'web'
+        env:
+          VERSION_TYPE: ${{ inputs.version }}
+        run: |
+          node scripts/release-branch-policy.mjs client-protocol-gate "$VERSION_TYPE"
+          VERSION=$(node -p "require('./specs/client/package.json').version")
+          test -n "$(npm view "@hyodotdev/openiap-client-protocol@$VERSION" version)"
 
   validate:
     name: Verify selected package
@@ -136,7 +150,14 @@ jobs:
               (cd packages/kit && bunx vitest run convex/commerce/spec.conformance.test.ts server/api/commerce/)
               ;;
             cli) bun run --cwd packages/cli test ;;
+            web)
+              bun run --cwd packages/web typecheck
+              bun run --cwd packages/web test
+              ;;
           esac
+
+      - name: Resolve workspace dependencies
+        run: node scripts/release-openiap.mjs "$PACKAGE_ID" resolve-workspace
 
       - name: Inspect the published package
         working-directory: ${{ env.PACKAGE_DIR }}
@@ -562,6 +583,9 @@ jobs:
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
+
+      - name: Resolve workspace dependencies
+        run: node scripts/release-openiap.mjs "$PACKAGE_ID" resolve-workspace
 
       - name: Inspect the package at the release tag
         working-directory: ${{ env.PACKAGE_DIR }}

@@ -185,6 +185,11 @@ public class BridgePayloadDecoderTests
     [InlineData("")]
     [InlineData("play")]
     [InlineData("unknown")]
+    [InlineData("microsoft")]
+    [InlineData("stripe")]
+    [InlineData("paddle")]
+    [InlineData("web")]
+    [InlineData("android")]
     [InlineData("Bad Store")]
     [InlineData("with-hyphen")]
     public void CommunityPurchaseRequiresAValidIndependentId(string storeId)

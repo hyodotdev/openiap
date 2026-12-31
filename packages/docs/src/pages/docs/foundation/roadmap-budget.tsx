@@ -52,7 +52,7 @@ const ROADMAP: Phase[] = [
         note: (
           <>
             The Commerce Protocol{' '}
-            <Link to="/commerce-protocol/profiles">verification profile</Link>
+            <Link to="/protocols/commerce/profiles">verification profile</Link>
           </>
         ),
       },
@@ -97,7 +97,7 @@ const ROADMAP: Phase[] = [
         description:
           'Standardized handoff protocol between stores, apps, and verification services',
         status: 'Done',
-        note: <Link to="/commerce-protocol">Commerce Protocol</Link>,
+        note: <Link to="/protocols/commerce">Commerce Protocol</Link>,
       },
       {
         name: 'Formal spec versioning',

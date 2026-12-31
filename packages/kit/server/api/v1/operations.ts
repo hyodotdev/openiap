@@ -1,11 +1,11 @@
 import { Hono, type Context } from "hono";
 
 import { api } from "@/convex";
-import { COMMERCE_STORES } from "../../../convex/commerce/contract";
 import {
   DELIVERY_STATUSES,
   purchaseIssueCauseValidator,
 } from "../../../convex/utils/validation";
+import { purchaseStoreValidator } from "../../../convex/schema";
 import { client, handleConvexError } from "../../convex";
 import { apiKeyMiddleware, secretAdminApiKeyMiddleware } from "./middleware";
 import { multiAxisRateLimitMiddleware } from "./rate-limit";
@@ -26,6 +26,9 @@ const MAX_ID_LENGTH = 256;
 const MAX_CURSOR_LENGTH = 4096;
 const MAX_RESYNC_BODY_BYTES = 4 * 1024;
 const ISSUE_CAUSES = purchaseIssueCauseValidator.members.map(
+  (member) => member.value,
+);
+const ISSUE_STORES = purchaseStoreValidator.members.map(
   (member) => member.value,
 );
 
@@ -139,8 +142,8 @@ operations.get(
       return invalidInput(c, `cause must be ${ISSUE_CAUSES.join(", ")}`);
     }
     const store = c.req.query("store");
-    if (store !== undefined && !oneOf(COMMERCE_STORES, store)) {
-      return invalidInput(c, `store must be ${COMMERCE_STORES.join(", ")}`);
+    if (store !== undefined && !oneOf(ISSUE_STORES, store)) {
+      return invalidInput(c, `store must be ${ISSUE_STORES.join(", ")}`);
     }
     const filters: Record<string, string> = {};
     for (const name of ["productId", "appUserId"] as const) {

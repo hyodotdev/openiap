@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import {
   auditRepositoryLayout,
   findDocumentedTreePaths,
+  findPackageNameViolations,
 } from "./audit-repo-layout.mjs";
 
 function withTemporaryRepository(run) {
@@ -201,6 +202,52 @@ test("rejects root directories with canonical owners", () => {
       "remove duplicate root openiap/; use plugins/openiap/ instead",
     ]);
   });
+});
+
+test("a package is named after its folder unless its name was published", () => {
+  withTemporaryRepository((root) => {
+    writeCanonicalSpecifications(root);
+    const manifests = {
+      "packages/win/package.json": '{"name":"@hyodotdev/openiap-win"}',
+      "packages/win/Cargo.toml":
+        '[package]\nname = "openiap-win"\n\n[lib]\nname = "store"\n',
+      "packages/win/Example/Cargo.toml":
+        '[package]\nname = "openiap-win-example"\n',
+      "packages/cli/package.json": '{"name":"@hyodotdev/openiap"}',
+      "packages/conformance/package.json": '{"name":"openiap-conformance"}',
+      "specs/client/package.json":
+        '{"name":"@hyodotdev/openiap-client-protocol"}',
+      "specs/commerce-protocol/package.json":
+        '{"name":"@hyodotdev/openiap-commerce-protocol"}',
+    };
+    for (const [file, text] of Object.entries(manifests)) {
+      fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      fs.writeFileSync(path.join(root, file), text);
+    }
+    assert.deepEqual(findPackageNameViolations(root), []);
+
+    fs.writeFileSync(
+      path.join(root, "packages/win/package.json"),
+      '{"name":"@hyodotdev/openiap-windows"}',
+    );
+    fs.writeFileSync(
+      path.join(root, "packages/win/Cargo.toml"),
+      '[package]\nname = "openiap-microsoft-store"\n',
+    );
+    fs.writeFileSync(
+      path.join(root, "packages/win/Example/Cargo.toml"),
+      '[package]\nname = "win-example"\n',
+    );
+    assert.deepEqual(auditRepositoryLayout(root), [
+      "rename packages/win/Cargo.toml from openiap-microsoft-store to openiap-win; a package is named after its folder",
+      "rename packages/win/Example/Cargo.toml from win-example to openiap-win-example; a package is named after its folder",
+      "rename packages/win/package.json from @hyodotdev/openiap-windows to @hyodotdev/openiap-win; a package is named after its folder",
+    ]);
+  });
+});
+
+test("the repository's own packages follow the naming rule", () => {
+  assert.deepEqual(findPackageNameViolations(), []);
 });
 
 test("keeps lockfile workspace names aligned with package manifests", () => {

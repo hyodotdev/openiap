@@ -14,6 +14,8 @@ import {
   FALLBACK_VALUE,
   getPurchaseStateDisplay,
   NO_PRODUCT_REASON,
+  isStoreIndicatorKey,
+  storeIndicatorConfig,
 } from "./receipt-utils";
 
 interface ProjectData {
@@ -115,21 +117,10 @@ export default function PurchaseDetail() {
   // Returning keeps the list's filters.
   const purchasesHref = `/${orgSlug}/project/${projectSlug}/purchases${search}`;
 
-  const getStoreLabel = (store?: string) => {
-    if (store === "apple") {
-      return "App Store";
-    }
-    if (store === "google") {
-      return "Google Play";
-    }
-    if (store === "horizon") {
-      return "Meta Horizon";
-    }
-    if (store === "amazon") {
-      return "Amazon Appstore";
-    }
-    return store ?? FALLBACK_VALUE;
-  };
+  const getStoreLabel = (store?: string) =>
+    store && isStoreIndicatorKey(store)
+      ? storeIndicatorConfig[store].label
+      : (store ?? FALLBACK_VALUE);
 
   if (!project || purchase === undefined) {
     return <PageLoading />;

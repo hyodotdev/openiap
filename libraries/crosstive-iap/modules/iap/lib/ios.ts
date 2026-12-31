@@ -259,7 +259,7 @@ export const deepLinkToSubscriptionsIOS = (): Promise<void> =>
 /**
  * Whether the external purchase notice can show (iOS 17.4+).
  *
- * @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.
+ * @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.
  * @platform iOS
  * @see {@link https://openiap.dev/docs/apis/ios/can-present-external-purchase-notice-ios}
  */
@@ -273,7 +273,7 @@ export const canPresentExternalPurchaseNoticeIOS: QueryField<
 /**
  * Show the external purchase notice (iOS 17.4+).
  *
- * @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.
+ * @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.
  * @platform iOS
  * @see {@link https://openiap.dev/docs/apis/ios/present-external-purchase-notice-sheet-ios}
  */
@@ -287,7 +287,7 @@ export const presentExternalPurchaseNoticeSheetIOS: MutationField<
 /**
  * Open an external purchase link.
  *
- * @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 2.0.0.
+ * @deprecated Use openExternalPurchaseLink instead. Scheduled for removal in client protocol 3.0.0.
  * @platform iOS
  * @see {@link https://openiap.dev/docs/apis/ios/present-external-purchase-link-ios}
  */
@@ -303,7 +303,7 @@ export const presentExternalPurchaseLinkIOS: MutationField<
 /**
  * Whether the app may use custom external purchase links (iOS 18.1+).
  *
- * @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 2.0.0.
+ * @deprecated Use isExternalPurchaseLinkAvailable instead. Scheduled for removal in client protocol 3.0.0.
  * @platform iOS
  * @see {@link https://openiap.dev/docs/apis/ios/is-eligible-for-external-purchase-custom-link-ios}
  */

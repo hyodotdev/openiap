@@ -19,7 +19,7 @@ import {
   PURCHASE_ISSUE_CAUSES,
 } from "@/lib/purchaseIssues";
 import { formatUtcDateTime, utcDayEnd, utcDayStart } from "@/lib/utils";
-import { COMMERCE_STORES } from "../../../../../convex/commerce/contract";
+import { isStoreIndicatorKey, storeIndicatorConfig } from "./receipt-utils";
 
 type OutletContext = { project: { _id: Id<"projects"> } };
 
@@ -39,9 +39,8 @@ export default function PurchaseIssues() {
   const [searchParams, setSearchParams] = useSearchParams();
   const causeParam = searchParams.get("cause") ?? "";
   const cause = isPurchaseIssueCause(causeParam) ? causeParam : undefined;
-  const store = COMMERCE_STORES.find(
-    (value) => value === searchParams.get("store"),
-  );
+  const storeParam = searchParams.get("store") ?? "";
+  const store = isStoreIndicatorKey(storeParam) ? storeParam : undefined;
   const productId = searchParams.get("productId")?.trim() || undefined;
   const appUserId = searchParams.get("appUserId")?.trim() || undefined;
   const fromDay = searchParams.get("from") ?? "";
@@ -104,7 +103,10 @@ export default function PurchaseIssues() {
           className={FILTER_SELECT_CLASS}
           options={[
             { value: "", label: "All stores" },
-            ...COMMERCE_STORES.map((value) => ({ value, label: value })),
+            ...Object.keys(storeIndicatorConfig).map((value) => ({
+              value,
+              label: value,
+            })),
           ]}
         />
         <input

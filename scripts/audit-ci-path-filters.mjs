@@ -50,8 +50,11 @@ export const ciFilterJobs = Object.freeze({
   docs: ["ci:test-docs"],
   gql: ["ci:test-gql"],
   ios: ["ci:test-ios", "ci:test-ios-compiler-boundaries"],
+  linux: ["ci:test-linux"],
   parity: ["ci:audit-parity"],
   web: ["ci:web-e2e"],
+  "web-checkout": ["ci:test-web-checkout"],
+  win: ["ci:test-win"],
 });
 
 // Filters whose jobs ran on every event before path filtering; pushes still run them.
@@ -570,6 +573,7 @@ export const cases = Object.freeze([
       "ci:audit-parity",
       "ci:test-commerce-protocol",
       "ci:test-docs",
+      "ci:test-web-checkout",
       "ci:web-e2e",
     ],
   },
@@ -621,6 +625,7 @@ export const cases = Object.freeze([
       "ci:test-ios",
       "ci:test-ios-compiler-boundaries",
       "ci:test-docs",
+      "ci:test-web-checkout",
       "ci:web-e2e",
     ],
   },
@@ -639,6 +644,7 @@ export const cases = Object.freeze([
       "ci:test-ios",
       "ci:test-ios-compiler-boundaries",
       "ci:test-docs",
+      "ci:test-web-checkout",
       "ci:web-e2e",
     ],
   },

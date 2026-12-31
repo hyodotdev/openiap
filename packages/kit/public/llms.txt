@@ -2,7 +2,8 @@
 
 > Open-source purchase validation and entitlement infrastructure for the
 > OpenIAP ecosystem, managed by OpenIAP. Hosted at https://kit.openiap.dev.
-> One Bearer-authed endpoint for Apple / Google / Horizon / Amazon;
+> One Bearer-authed endpoint for Apple / Google / Horizon / Amazon, and in alpha
+> Stripe / Paddle / Microsoft Store;
 > harmonized response shape with `{ store, isValid, state, productId?, environment?, clientPayload? }` so your backend has a single code path for
 > entitlement + refund detection.
 
@@ -35,7 +36,7 @@ Bearer header and out of URLs.
 - [GET /v2/subscriptions/entitlements?userId=...](https://kit.openiap.dev/docs/api) — secret-only, tokenless active product snapshot; supports up to 200 indexed subscription rows and fails closed on overflow
 - [POST /v2/subscriptions/user-erasure](https://kit.openiap.dev/docs/api) — schedule durable removal of an app user ID from IAPKit subscription and commerce-event rows; poll `GET /v2/subscriptions/user-erasure/{jobId}` (completed jobs stay readable for seven days); erase downstream copies separately
 - [GET /v1/subscriptions/{list|metrics|revenue}](https://kit.openiap.dev/docs/api) — administrative subscription data with `Authorization: Bearer <secret-key>`; `revenue` takes `fromDay`/`toDay` (UTC `YYYY-MM-DD`) spanning at most 92 days inclusive
-- [POST /v1/external-checkouts and POST /v1/external-purchase-tokens](https://kit.openiap.dev/docs/api#external-checkouts) — secret-key registration of a Stripe checkout paid outside the stores, with `POST /v1/external-checkouts/{checkoutId}/verify` and `GET /v1/external-checkouts/{checkoutId}` for `paymentStatus`, `reportingStatus` and `entitlement`; needs a reporting profile enabled by the deployment
+- [POST /v1/external-checkouts and POST /v1/external-purchase-tokens](https://kit.openiap.dev/docs/api#external-checkouts) — secret-key registration of a Stripe checkout paid outside the stores, with `POST /v1/external-checkouts/{checkoutId}/verify` and `GET /v1/external-checkouts/{checkoutId}` for `paymentStatus`, `reportingStatus`, `entitlement` and, for a checkout with no store, the `unverified` Stripe IDs a `verify` call retries; needs a reporting profile enabled by the deployment, or only the Stripe integration when `reporting` is left out for a web or desktop app with no store
 - [GET /v1/webhooks/{deliveries|notifications}, POST /v1/webhooks/deliveries/{deliveryId}/resend](https://kit.openiap.dev/docs/webhooks) — secret-key outbound delivery history with attempts, re-send with the same `eventId` (30 per project per minute), and inbound store notification history without raw payloads. While a destination is disabled, new events get no delivery row for it and cannot be re-sent later
 - [POST /v1/subscriptions/resync, GET /v1/subscriptions/timeline?userId=...](https://kit.openiap.dev/docs/operations) — secret-key Apple/Google re-sync of one purchase or subscription, and one app user's purchases, subscriptions, commerce events, and purchase issues
 - [GET /v1/purchase/issues](https://kit.openiap.dev/docs/operations#purchase-issues) — secret-key log of failed verifications and links from the last 30 days, with cause, count, products, and correlation ID; filters `cause`, `store`, `productId`, `appUserId`, `from`/`to` (epoch ms). Only per-purchase causes (product mismatch, pending payment, bind conflict or limit) carry a keyed evidence fingerprint; other causes are counted per store and cause, at most once a minute, so their count is a lower bound. Never the token, JWS, or receipt
@@ -101,6 +102,25 @@ limits, statuses and fulfillment requirements.
   LAT uses real RVS (`sandbox: false`) with Sandbox verdicts. For the SDK
   purchase flow set `amazon.expectedEnvironment: "Sandbox"` in the test build
   only; omit it for production. This expectation is not a wire field.
+- Stripe (alpha) — `{ store: "stripe", checkoutSessionId, expectedProductId? }` (`cs_test_…` / `cs_live_…`)
+- Paddle (alpha) — `{ store: "paddle", transactionId, expectedProductId? }` (`txn_…`)
+- Microsoft Store (alpha) — `{ store: "microsoft", productId, storeProductId, collectionsKey, purchaseKey? }`.
+  The device makes the Store ID keys from the tickets
+  `POST /v1/microsoft/service-tickets` returns; a subscription also needs
+  `purchaseKey`. A `productId` that is not the Store's add-on for
+  `storeProductId` is `INAUTHENTIC`. `environment` is always `Production`.
+  The tickets route takes a publishable key only.
+  Credentials for these three live in the deployment's
+  `IAPKIT_DIRECT_STORES_CONFIG`; they get purchase rows but no subscription
+  rows or commerce events.
+- A session id or Store ID key verifies for whoever holds it: with
+  `includeTransactionDetails: true`, compare `appAccountToken` (Stripe
+  `metadata.accountId`, else `client_reference_id`, Paddle `custom_data.accountId`,
+  Microsoft `publisherUserId`) with your own account before granting, and grant
+  once per `transactionId`. The buyer can edit Paddle's value, so it only rules
+  a purchase out: keep your own record of which account started the
+  transaction. A secret key sent with an `Origin` header is
+  refused (`403 SECRET_KEY_NOT_ALLOWED`).
 
 ## Success response
 
@@ -174,12 +194,13 @@ permission. This operator tool does not accept API keys and is not part of
 Hosted `/v1` responses evolve additively. Existing fields keep their meaning,
 new response data is optional or request-gated, and a breaking contract would
 use `/v2` while `/v1` keeps serving. Gate on `isValid`, require the
-store-verified `productId`, and allow optional metadata to be absent or
-unknown.
+store-verified `productId` (a Microsoft Store subscription carries none and is
+bound to the `storeProductId` the app sent), and allow optional metadata to be
+absent or unknown.
 
 ## Status codes
 
-- `200` — verification ran; require `isValid`, an operation-appropriate `state`, and an exact store-verified `productId` match
+- `200` — verification ran; require `isValid`, an operation-appropriate `state`, and an exact store-verified `productId` match (a Microsoft Store subscription: the `storeProductId` sent)
 - `400 INVALID_INPUT` — malformed body / unknown store / oversized field
 - `400 INVALID_API_KEY` — well-formed key that fails project lookup (unknown or rotated), on verification, product, and subscription routes
 - `404 NOT_FOUND` — product sync job read or cancel for a job this key's project does not have
@@ -222,13 +243,16 @@ assuming DAU implies safe request volume.
 - [/docs/verification/google](https://kit.openiap.dev/docs/verification/google) — package name, service account JSON
 - [/docs/verification/horizon](https://kit.openiap.dev/docs/verification/horizon) — App ID + App Secret (write-only)
 - [/docs/verification/amazon](https://kit.openiap.dev/docs/verification/amazon) — RVS shared secret, App Tester sandbox, and background rechecks
+- [/docs/verification/stripe](https://kit.openiap.dev/docs/verification/stripe) — alpha: restricted key, product and account metadata, states, errors
+- [/docs/verification/paddle](https://kit.openiap.dev/docs/verification/paddle) — alpha: API key, price custom data, states, errors
+- [/docs/verification/microsoft](https://kit.openiap.dev/docs/verification/microsoft) — alpha: Entra credentials, service tickets, Store ID keys, states, errors
 - [/docs/api](https://kit.openiap.dev/docs/api) — request shapes, responses, errors, headers, and Amazon RVS payloads
 - [/docs/purchase-flow](https://kit.openiap.dev/docs/purchase-flow) — backend-confirmed purchases: responsibility split, status model, finish rules, recovery, ownership, and a reference backend
 - [/docs/compatibility](https://kit.openiap.dev/docs/compatibility) — additive `/v1` policy and older-SDK behavior
 - [/docs/webhooks](https://kit.openiap.dev/docs/webhooks) — store notification setup (Apple ASN v2, Google RTDN, Amazon RTN) and signed lifecycle events to your backend: retries, secret rotation, event coverage
-- [/docs/commerce-protocol](https://kit.openiap.dev/docs/commerce-protocol) — the OpenIAP Commerce Protocol surface at `/commerce/v1` (publishable key = verification role, secret key = server role; `bindPurchase` links Amazon and Horizon purchases, and Apple and Google subscriptions only; Apple and Google one-time purchases link through `/v1/subscriptions/bind-user`)
+- [/docs/commerce-protocol](https://kit.openiap.dev/docs/commerce-protocol) — the OpenIAP Commerce Protocol surface at `/commerce/v1` (publishable key = verification role, secret key = server role; `bindPurchase` links Amazon, Horizon and, in alpha, Stripe and Paddle purchases, not Microsoft Store ones, and Apple and Google subscriptions only; Apple and Google one-time purchases link through `/v1/subscriptions/bind-user`)
 - [/docs/operations](https://kit.openiap.dev/docs/operations) — fair use, capacity, rate and concurrency limits, purchase issues, store re-sync, logs, `/health`, graceful shutdown
-- [OpenIAP Commerce Protocol webhook contract](https://openiap.dev/commerce-protocol/webhooks) — vendor-neutral signed outbound delivery semantics; IAPKit setup remains in the local guide above
+- [OpenIAP Commerce Protocol webhook contract](https://openiap.dev/protocols/commerce/webhooks) — vendor-neutral signed outbound delivery semantics; IAPKit setup remains in the local guide above
 - [/docs/ai-assistants](https://kit.openiap.dev/docs/ai-assistants) — how to point Codex / Claude / Cursor / etc. at this file
 - [/docs/ai-assistants/codex-plugin](https://kit.openiap.dev/docs/ai-assistants/codex-plugin) — Codex plugin setup and self-hosted IAPKit MCP server option
 - [/docs/ai-assistants/claude-plugin](https://kit.openiap.dev/docs/ai-assistants/claude-plugin) — Claude Code plugin setup (marketplace install or claude mcp add)

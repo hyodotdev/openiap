@@ -7,9 +7,7 @@ function Layout() {
   const location = useLocation();
   // Both documentation sections lay out their own full-height sidebar, so
   // the site footer would sit under an empty column.
-  const hasSidebar = /^\/(?:docs|commerce-protocol)(?:\/|$)/.test(
-    location.pathname
-  );
+  const hasSidebar = /^\/(?:docs|protocols)(?:\/|$)/.test(location.pathname);
   // DocsShell marks its content column as the page's one main landmark.
   const Content = hasSidebar ? 'div' : 'main';
 

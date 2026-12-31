@@ -200,6 +200,159 @@
         "surface": "Appstore Reporting API sales report",
         "notes": "Neither Receipt Verification Service nor a Real-Time Notification payload carries an amount. The sales report is per-transaction — Sales Price, Estimated Earnings and Marketplace Currency, keyed by Receipt ID where one is present, with a transaction type of charge, refund, chargeback or chargeback reversal — but it is a batch export on a reporting cadence, not a value available at verification time."
       }
+    },
+    "stripe": {
+      "initialValidation": {
+        "available": true,
+        "delivery": "pull",
+        "surface": "Retrieve a Checkout Session"
+      },
+      "serverNotifications": {
+        "available": true,
+        "delivery": "push",
+        "surface": "Stripe webhooks"
+      },
+      "subscriptions": {
+        "available": true,
+        "delivery": "pull",
+        "surface": "Subscription object",
+        "notes": "The Checkout Session that started it names it in `subscription`."
+      },
+      "renewalEvents": {
+        "available": true,
+        "delivery": "push",
+        "surface": "invoice.paid event with billing_reason subscription_cycle"
+      },
+      "refundEvents": {
+        "available": true,
+        "delivery": "push",
+        "surface": "charge.refunded and charge.dispute.closed events",
+        "notes": "charge.refunded also reports a partial refund. A dispute takes the payment back only when it closes as `lost`."
+      },
+      "expiration": {
+        "available": true,
+        "delivery": "push",
+        "surface": "customer.subscription.deleted event"
+      },
+      "reconciliation": {
+        "available": true,
+        "delivery": "pull",
+        "surface": "Retrieve a Checkout Session and the Subscription object"
+      },
+      "entitlements": {
+        "available": true,
+        "delivery": "pull",
+        "surface": "Retrieve a Checkout Session and the Subscription object",
+        "notes": "Stripe reports payment and subscription state. Which product a payment unlocks is the seller's own data, such as Checkout Session metadata."
+      },
+      "revenueAmount": {
+        "available": true,
+        "delivery": "push",
+        "surface": "amount_paid and currency on the invoice in invoice.paid",
+        "notes": "For a one-time payment the Checkout Session carries amount_total."
+      }
+    },
+    "paddle": {
+      "initialValidation": {
+        "available": true,
+        "delivery": "pull",
+        "surface": "Get a transaction"
+      },
+      "serverNotifications": {
+        "available": true,
+        "delivery": "push",
+        "surface": "Paddle webhooks"
+      },
+      "subscriptions": {
+        "available": true,
+        "delivery": "pull",
+        "surface": "Get a subscription"
+      },
+      "renewalEvents": {
+        "available": true,
+        "delivery": "push",
+        "surface": "transaction.completed event with origin subscription_recurring"
+      },
+      "refundEvents": {
+        "available": true,
+        "delivery": "push",
+        "surface": "adjustment.created and adjustment.updated events",
+        "notes": "An adjustment's `action` separates refund, chargeback, chargeback_warning and their reversals. A refund takes effect when its `status` becomes `approved`."
+      },
+      "expiration": {
+        "available": true,
+        "delivery": "push",
+        "surface": "subscription.canceled event",
+        "notes": "A cancellation scheduled for the period's end arrives first as subscription.updated with a scheduled_change."
+      },
+      "reconciliation": {
+        "available": true,
+        "delivery": "pull",
+        "surface": "Get a transaction, Get a subscription and List adjustments"
+      },
+      "entitlements": {
+        "available": true,
+        "delivery": "pull",
+        "surface": "Get a transaction, Get a subscription and List adjustments",
+        "notes": "Paddle reports payment and subscription state. Which product a price unlocks is the seller's own data, such as the price's custom_data. A buyer can edit the transaction's custom_data at checkout."
+      },
+      "revenueAmount": {
+        "available": true,
+        "delivery": "push",
+        "surface": "details.totals.grand_total and currency_code on the transaction"
+      }
+    },
+    "microsoft": {
+      "initialValidation": {
+        "available": true,
+        "delivery": "pull",
+        "surface": "Query for products",
+        "notes": "Reads one user's add-ons with a Store ID key the app makes on the device. A subscription is listed by Get subscriptions for a user instead."
+      },
+      "serverNotifications": {
+        "available": true,
+        "delivery": "pull",
+        "surface": "Clawback event service",
+        "notes": "A queue the backend reads, not a push to it. It reports refunds, returns and chargebacks only, never a purchase, a renewal or a cancellation. Microsoft documents it for its game services and does not say whether it covers other Windows apps."
+      },
+      "subscriptions": {
+        "available": true,
+        "delivery": "pull",
+        "surface": "Get subscriptions for a user",
+        "notes": "Returns recurrenceState, expirationTime and expirationTimeWithGrace. It names the add-on by Store ID only."
+      },
+      "renewalEvents": {
+        "available": false,
+        "delivery": "none",
+        "notes": "Examined the service-to-service pages Query for products and Get subscriptions for a user, and the Clawback event service. None reports a renewal as an event; expirationTime moves forward on the next read."
+      },
+      "refundEvents": {
+        "available": true,
+        "delivery": "pull",
+        "surface": "Clawback event service",
+        "notes": "A queue the backend reads, not a push to it. It reports refunds, returns and chargebacks only, never a purchase, a renewal or a cancellation. Microsoft documents it for its game services and does not say whether it covers other Windows apps."
+      },
+      "expiration": {
+        "available": true,
+        "delivery": "pull",
+        "surface": "recurrenceState and expirationTime in Get subscriptions for a user"
+      },
+      "reconciliation": {
+        "available": true,
+        "delivery": "pull",
+        "surface": "Query for products and Get subscriptions for a user",
+        "notes": "Each read needs the user's own Store ID key, which Microsoft documents as valid for 30 days and renewable. Microsoft asks services not to poll every user on a schedule."
+      },
+      "entitlements": {
+        "available": true,
+        "delivery": "pull",
+        "surface": "Query for products and Get subscriptions for a user"
+      },
+      "revenueAmount": {
+        "available": false,
+        "delivery": "none",
+        "notes": "Examined Query for products, Get subscriptions for a user, the Clawback event service and the analytics method Get add-on acquisitions. The first three carry no amount and the last aggregates acquisitions by date, so none attributes an amount to a purchase. Payouts are a report downloaded from Partner Center."
+      }
     }
   }
 }

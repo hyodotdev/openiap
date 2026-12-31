@@ -25,7 +25,7 @@ describe("generated LLM references", () => {
   test("connects SDK selection to current implementation inputs and evidence", () => {
     for (const reference of [quickReference, fullReference]) {
       expect(reference).toContain("https://openiap.dev/languages");
-      expect(reference).toContain("https://openiap.dev/docs/setup");
+      expect(reference).toContain("https://openiap.dev/docs/setup/framework");
       expect(reference).toContain(
         "https://openiap.dev/commerce-example/build-brief.md",
       );
@@ -63,10 +63,10 @@ describe("generated LLM references", () => {
     for (const generatedReference of [quickReference, fullReference]) {
       expect(generatedReference).toContain("OpenIAP Commerce Protocol");
       expect(generatedReference).toContain(
-        "https://openiap.dev/commerce-protocol",
+        "https://openiap.dev/protocols/commerce",
       );
       expect(generatedReference).toContain(
-        "https://openiap.dev/commerce-protocol/webhooks",
+        "https://openiap.dev/protocols/commerce/webhooks",
       );
       expect(generatedReference).toContain(
         "https://github.com/hyodotdev/openiap/tree/main/specs/commerce-protocol/schema",

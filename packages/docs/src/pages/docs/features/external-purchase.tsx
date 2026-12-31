@@ -244,7 +244,7 @@ if (await isExternalPurchaseLinkAvailable()) {
           The store entitlement or program enrollment is still required. On
           Android, use the platform calls below for alternative billing and
           billing choice. The step-by-step iOS calls are deprecated and are
-          removed in client protocol 2.0.0.
+          removed in client protocol 3.0.0.
         </p>
       </section>
 
@@ -277,7 +277,7 @@ if (await isExternalPurchaseLinkAvailable()) {
                   <code>isEligibleForExternalPurchaseCustomLinkIOS</code>,{' '}
                   <code>presentExternalPurchaseNoticeSheetIOS</code>, and{' '}
                   <code>presentExternalPurchaseLinkIOS</code>) are deprecated
-                  and keep working until client protocol 2.0.0.
+                  and keep working until client protocol 3.0.0.
                 </p>
 
                 <h4>Requirements</h4>

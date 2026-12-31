@@ -3,6 +3,10 @@ import AnchorLink from '../../../components/AnchorLink';
 import PlatformTabs from '../../../components/PlatformTabs';
 import SEO from '../../../components/SEO';
 import { useScrollToHash } from '../../../hooks/useScrollToHash';
+import {
+  WebPlatformNote,
+  WindowsPlatformNote,
+} from '../../../components/ExperimentalPlatformNotes';
 
 function SubscriptionProduct() {
   useScrollToHash();
@@ -402,6 +406,121 @@ function SubscriptionProduct() {
                         <code>offerTokenAndroid</code>,{' '}
                         <code>pricingPhasesAndroid</code>, and{' '}
                         <code>offerTagsAndroid</code>.
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </>
+            ),
+            web: (
+              <>
+                <AnchorLink id="subscription-product-web" level="h4">
+                  Web Fields
+                </AnchorLink>
+                <WebPlatformNote />
+                <p>
+                  <code>ProductSubscriptionWeb</code> is a subscription plan
+                  sold through hosted checkout. Available in Client Protocol
+                  2.0.0.
+                </p>
+                <table className="doc-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Type</th>
+                      <th>Summary</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>
+                        <code>subscriptionPeriodWeb</code>
+                      </td>
+                      <td>
+                        <code>SubscriptionPeriod</code>
+                      </td>
+                      <td>Billing period of the plan</td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <code>subscriptionTierWeb</code>
+                      </td>
+                      <td>
+                        <code>number?</code>
+                      </td>
+                      <td>
+                        Orders the plans of one subscription: moving to a higher
+                        tier is an upgrade. Null when plans are unordered
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <code>subscriptionOffers</code>
+                      </td>
+                      <td>
+                        <code>SubscriptionOffer[]?</code>
+                      </td>
+                      <td>
+                        Standardized offers, such as a trial; null when the plan
+                        has none
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </>
+            ),
+            windows: (
+              <>
+                <AnchorLink id="subscription-product-windows" level="h4">
+                  Windows Fields
+                </AnchorLink>
+                <WindowsPlatformNote />
+                <p>
+                  <code>ProductSubscriptionWindows</code> is a subscription
+                  add-on sold through the Microsoft Store. Available in Client
+                  Protocol 2.0.0.
+                </p>
+                <table className="doc-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Type</th>
+                      <th>Summary</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>
+                        <code>storeProductIdWindows</code>
+                      </td>
+                      <td>
+                        <code>string</code>
+                      </td>
+                      <td>
+                        Store ID of the add-on, the id the Store APIs take
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <code>subscriptionPeriodWindows</code>
+                      </td>
+                      <td>
+                        <code>SubscriptionPeriod</code>
+                      </td>
+                      <td>
+                        Billing period; a unit shorter than a day reads as
+                        unknown
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <code>subscriptionOffers</code>
+                      </td>
+                      <td>
+                        <code>SubscriptionOffer[]?</code>
+                      </td>
+                      <td>
+                        Standardized offers; null when the add-on has none
                       </td>
                     </tr>
                   </tbody>

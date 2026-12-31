@@ -33,7 +33,7 @@ import {
   normalizeReportingCurrencyOrDefault,
 } from "../utils/currency";
 import { storeOf } from "../commerce/internal";
-import { purchaseStoreValidator } from "../schema";
+import { notifyingStoreValidator, purchaseStoreValidator } from "../schema";
 import {
   purchaseIssueCauseValidator,
   receiptEnvironmentValidator,
@@ -63,7 +63,7 @@ const subscriptionV2Shape = v.object({
   id: v.id("subscriptions"),
   productId: v.string(),
   platform: v.union(v.literal("IOS"), v.literal("Android")),
-  store: v.optional(purchaseStoreValidator),
+  store: v.optional(notifyingStoreValidator),
   state: subscriptionStateValidator,
   expiresAt: v.optional(v.number()),
   renewsAt: v.optional(v.number()),
@@ -1263,7 +1263,7 @@ const timelineItemValidator = v.union(
     kind: v.literal("subscription"),
     id: v.id("subscriptions"),
     at: v.number(),
-    store: purchaseStoreValidator,
+    store: notifyingStoreValidator,
     productId: v.string(),
     state: subscriptionStateValidator,
     expiresAt: v.optional(v.number()),
@@ -1273,7 +1273,7 @@ const timelineItemValidator = v.union(
     kind: v.literal("event"),
     id: v.id("commerceEvents"),
     at: v.number(),
-    store: purchaseStoreValidator,
+    store: notifyingStoreValidator,
     eventType: v.string(),
     productId: v.optional(v.string()),
   }),

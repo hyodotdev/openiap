@@ -35,7 +35,7 @@ The root export provides TypeScript types and runtime enums. The `/kit-api`
 export provides the portable IAPKit client helper, `/purchase-flow` the
 backend-confirmed purchase pipeline with the result types an app backend
 returns. Its legacy low-level confirmation helpers remain deprecated until
-Client Protocol 2.0; use the framework SDK’s `confirmWithIapkit` or
+Client Protocol 3.0; use the framework SDK’s `confirmWithIapkit` or
 `confirmOnDeviceIOS`, or supply another service’s confirmer. The extracted
 confirmer implementation is internal, with no new public package entry point.
 Generated native types are
@@ -52,9 +52,10 @@ into `openiap-versions.json` as `clientProtocol`, alongside the independent
 
 ## Common store provider contract
 
-Apple and Android providers share `StoreProviderDescriptor`, frozen `IapStore`
+Apple and Android providers share `StoreProviderDescriptor`, `IapStore`
 values, concrete `storeId` identity, purchase lifecycle and capability rules.
-A new store uses `store = unknown` with its stable provider id. External
+`IapStore` has a case for each store this repository ships; a store shipped
+elsewhere uses `store = unknown` with its stable provider id. External
 providers are selected with a community id; a provider that serves an existing
 store reports that store's canonical `storeId` and legacy `store` value in its
 purchases. Platform bindings preserve `PurchaseIOS` or `PurchaseAndroid`; `request.apple` and

@@ -92,6 +92,7 @@ export const admissionBucketValidator = v.union(
   v.literal("verification"),
   v.literal("entitlementRecheck"),
   v.literal("storeResync"),
+  v.literal("microsoftServiceTickets"),
 );
 
 // Why a verification or link failed. Each value maps from an error or verdict

@@ -31,7 +31,8 @@ export const checkoutInput = v.object({
   productId: v.string(),
   payment,
   price,
-  reporting,
+  reporting: v.optional(reporting),
+  integrationId: v.optional(v.string()),
   // The checkout whose subscription this one changes to a new plan.
   changeOf: v.optional(v.string()),
 });
@@ -69,6 +70,10 @@ export const paymentEvents: Readonly<
   Partial<Record<string, Infer<typeof payment>["kind"]>>
 > = { "payment_intent.succeeded": "payment_intent", "invoice.paid": "invoice" };
 
+// The key of a job a verify call queued, not a Stripe event.
+export const RETRY_KEY = "verify:";
+export const isRetry = (job: { key: string }) => job.key.startsWith(RETRY_KEY);
+
 export const task = v.union(
   v.object({
     kind: v.literal("verify"),
@@ -104,8 +109,8 @@ export const externalTables = {
   externalCheckouts: defineTable({
     projectId: v.id("projects"),
     integrationId: v.string(),
-    profileId: v.string(),
-    store: v.union(v.literal("apple"), v.literal("google")),
+    profileId: v.optional(v.string()),
+    store: v.optional(v.union(v.literal("apple"), v.literal("google"))),
     orderId: v.string(),
     userId: v.optional(v.string()),
     productId: v.string(),
@@ -135,14 +140,15 @@ export const externalTables = {
       v.literal("retrying"),
       v.literal("reported"),
       v.literal("action_required"),
+      v.literal("not_required"),
     ),
     active: v.boolean(),
     expiresAt: v.optional(v.number()),
     pendingReports: v.number(),
     retryingReports: v.number(),
     failedReports: v.number(),
-    // Stripe invoices and refunds IAPKit couldn't verify, each left for a
-    // manual report.
+    // Stripe invoices, refunds and disputes IAPKit couldn't verify. Each needs
+    // a manual report, or a verify call when the checkout has no store.
     unverified: v.optional(v.array(v.string())),
   })
     .index("by_project", ["projectId"])
@@ -219,7 +225,7 @@ export const externalTables = {
     dueAt: v.optional(v.number()),
     startedAt: v.optional(v.number()),
     lastError: v.optional(v.string()),
-    // The checkout a Stripe payment event resolved to.
+    // The checkout a Stripe payment event resolved to, or a verify call retries.
     checkoutId: v.optional(v.id("externalCheckouts")),
   })
     .index("by_project", ["projectId"])
@@ -229,6 +235,17 @@ export const externalTables = {
 
 export function fail(code: string, message: string): never {
   throw new ConvexError({ code, message });
+}
+
+// A checkout reports to a store through a profile and has both, or neither.
+export function storeOf(checkout: {
+  store?: Infer<typeof reporting>["store"];
+  profileId?: string;
+}) {
+  const { store, profileId } = checkout;
+  return store !== undefined && profileId !== undefined
+    ? { store, profileId }
+    : undefined;
 }
 
 export function total(value: Infer<typeof price>): number {

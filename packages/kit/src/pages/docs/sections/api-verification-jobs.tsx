@@ -9,10 +9,10 @@ export function VerificationJobsReference() {
       </h2>
       <p>
         Use the optional job API when verification must survive a disconnected
-        caller or a server restart. It accepts the same Apple, Google Play,
-        Amazon and Horizon request bodies as synchronous verification. Existing
-        SDK calls continue to use <code>/v1/purchase/verify</code>; integrate
-        these job endpoints explicitly to use the queue.
+        caller or a server restart. It accepts the same request bodies as
+        synchronous verification, for every store. Existing SDK calls continue
+        to use <code>/v1/purchase/verify</code>; integrate these job endpoints
+        explicitly to use the queue.
       </p>
       <ol className="list-decimal space-y-2 pl-6">
         <li>

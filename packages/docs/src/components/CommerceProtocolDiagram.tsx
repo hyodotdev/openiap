@@ -31,7 +31,7 @@ const PARTS = {
     title: 'The store is the purchase authority',
     description:
       'Apple, Google, Meta, and Amazon issue their own purchase evidence. A provider verifies it with the appropriate store adapter and processes the lifecycle signals that store supports.',
-    reference: '/commerce-protocol/capabilities',
+    reference: '/protocols/commerce/capabilities',
     referenceLabel: 'Store capabilities',
   },
   verify: {
@@ -39,7 +39,7 @@ const PARTS = {
     title: 'Is this purchase evidence valid?',
     description:
       'The provider checks store evidence and returns isValid. A successful verification does not attach a user or grant account access.',
-    reference: '/commerce-protocol/operations#verifyPurchase',
+    reference: '/protocols/commerce/operations#verifyPurchase',
     referenceLabel: 'Verification contract',
     step: 2,
   },
@@ -48,7 +48,7 @@ const PARTS = {
     title: 'Which user owns the purchase?',
     description:
       'Your backend selects a user from its authenticated session and ownership policy. The provider binds the purchase to that user and refuses transfer to another user.',
-    reference: '/commerce-protocol/operations#bindPurchase',
+    reference: '/protocols/commerce/operations#bindPurchase',
     referenceLabel: 'Binding contract',
     step: 3,
   },
@@ -57,7 +57,7 @@ const PARTS = {
     title: 'What can this user access now?',
     description:
       'Entitlements combine the stored subscription state with the current time. Cancellation keeps the paid period open; access closes at its expiry deadline.',
-    reference: '/commerce-protocol/operations#entitlements',
+    reference: '/protocols/commerce/operations#entitlements',
     referenceLabel: 'Entitlement contract',
     step: 6,
   },
@@ -66,7 +66,7 @@ const PARTS = {
     title: 'Keep the backend informed',
     description:
       'Store lifecycle changes become signed server-to-server webhooks. The receiver persists and deduplicates events, then refreshes current access when needed.',
-    reference: '/commerce-protocol/webhooks',
+    reference: '/protocols/commerce/webhooks',
     referenceLabel: 'Webhook contract',
     step: 5,
   },
@@ -75,7 +75,7 @@ const PARTS = {
     title: 'Your backend owns the access decision',
     description:
       'Authenticate the app user, authorize binding, and read entitlements through REST or GraphQL. Receive webhooks here; mobile apps do not consume a project-wide event stream.',
-    reference: '/commerce-protocol/getting-started',
+    reference: '/protocols/commerce/getting-started',
     referenceLabel: 'Connect a provider',
     step: 3,
   },
@@ -84,7 +84,7 @@ const PARTS = {
     title: 'The contract your AI implements',
     description:
       'Install the specification, schemas, API bindings, and conformance tools in your own project. Your AI builds the runtime; the package itself does not start a server.',
-    reference: '/commerce-protocol/implementation',
+    reference: '/protocols/commerce/implementation',
     referenceLabel: 'Build with AI',
     step: 1,
     packageName: COMMERCE_PROTOCOL_INSTALL,

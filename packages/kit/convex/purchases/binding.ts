@@ -6,9 +6,11 @@ import type { BindOutcome } from "../subscriptions/internal";
 import { MAX_BOUND_PURCHASES_PER_USER } from "../subscriptions/limits";
 import { AppStoreProductType, isValidState } from "./shared";
 
-type RecheckedStore = "amazon" | "horizon";
+// Stores whose purchases IAPKit can read again without the app's help.
+const RECHECKED_STORES = ["amazon", "horizon", "stripe", "paddle"] as const;
+type RecheckedStore = (typeof RECHECKED_STORES)[number];
 
-/** The user's bound Amazon and Horizon rows, at most `limit` per store. */
+/** The user's bound rows IAPKit can recheck, at most `limit` per store. */
 export async function recheckedBoundPurchases(
   ctx: QueryCtx,
   projectId: Id<"projects">,
@@ -16,7 +18,7 @@ export async function recheckedBoundPurchases(
   limit: number,
 ): Promise<Doc<"purchases">[]> {
   const perStore = await Promise.all(
-    (["amazon", "horizon"] as const).map((store) =>
+    RECHECKED_STORES.map((store) =>
       ctx.db
         .query("purchases")
         .withIndex("by_project_and_app_user_and_store", (q) =>
@@ -45,7 +47,13 @@ export async function makePurchaseBindingRoom(
     MAX_BOUND_PURCHASES_PER_USER,
   );
   if (bound.length < MAX_BOUND_PURCHASES_PER_USER) return true;
-  if (bound.some((row) => row.store === store && row.remoteId === remoteId))
+  if (
+    bound.some(
+      (row) =>
+        row.store === store &&
+        (row.remoteId === remoteId || row.earlyRemoteId === remoteId),
+    )
+  )
     return true;
   // Reclaim only the caller's invalid receipts when the cap is contended.
   const reclaimed = bound.filter((row) => !(row.isValid ?? false));
@@ -69,6 +77,33 @@ export async function makePurchaseBindingRoom(
     store,
   });
   return false;
+}
+
+/**
+ * The verified purchase this evidence names. A hosted checkout's subscription
+ * is saved under its own id, so its checkout id is looked up second.
+ */
+export async function findRecheckedPurchase(
+  ctx: QueryCtx,
+  projectId: Id<"projects">,
+  store: RecheckedStore,
+  remoteId: string,
+): Promise<Doc<"purchases"> | null> {
+  const saved = await ctx.db
+    .query("purchases")
+    .withIndex("by_project_and_remote", (q) =>
+      q.eq("projectId", projectId).eq("remoteId", remoteId),
+    )
+    .filter((q) => q.eq(q.field("store"), store))
+    .unique();
+  if (saved || store === "amazon" || store === "horizon") return saved;
+  return await ctx.db
+    .query("purchases")
+    .withIndex("by_project_and_early_remote", (q) =>
+      q.eq("projectId", projectId).eq("earlyRemoteId", remoteId),
+    )
+    .filter((q) => q.eq(q.field("store"), store))
+    .first();
 }
 
 /** The `remoteId` of the purchase row a subscription mirrors. */

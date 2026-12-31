@@ -10,6 +10,8 @@ export interface DocsNavEntry {
   title: string;
   /** One-line description for sub-section hover / landing tiles. */
   summary?: string;
+  /** Release stage shown next to the title; omit for a stable page. */
+  badge?: "Alpha";
   /** Child entries — nested once; deeper nesting would be a smell. */
   children?: DocsNavEntry[];
 }
@@ -64,6 +66,24 @@ export const DOCS_NAV: DocsNavEntry[] = [
         slug: "verification/amazon",
         title: "Amazon Appstore",
         summary: "RVS, signed SNS lifecycle delivery, and testing limits.",
+      },
+      {
+        slug: "verification/stripe",
+        title: "Stripe",
+        summary: "Restricted key and product metadata for Checkout Sessions.",
+        badge: "Alpha",
+      },
+      {
+        slug: "verification/paddle",
+        title: "Paddle",
+        summary: "API key and price custom data for Paddle transactions.",
+        badge: "Alpha",
+      },
+      {
+        slug: "verification/microsoft",
+        title: "Microsoft Store",
+        summary: "Entra credentials and Store ID keys for Windows add-ons.",
+        badge: "Alpha",
       },
     ],
   },

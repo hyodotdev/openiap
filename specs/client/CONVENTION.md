@@ -55,6 +55,8 @@ them requires a separately reviewed major design.
 - `schema/type.graphql`: common cross‑platform SDL only.
 - `schema/type-ios.graphql`: iOS‑specific SDL only.
 - `schema/type-android.graphql`: Android‑specific SDL only.
+- `schema/type-web.graphql`: hosted‑checkout SDL only.
+- `schema/type-windows.graphql`: Microsoft Store SDL only.
 
 ## Released compatibility
 

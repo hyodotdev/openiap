@@ -37,6 +37,8 @@ import io.github.hyochan.kmpiap.openiap.ActiveSubscription
 import io.github.hyochan.kmpiap.openiap.SubscriptionOffer
 import io.github.hyochan.kmpiap.openiap.ProductSubscriptionAndroid
 import io.github.hyochan.kmpiap.openiap.ProductSubscriptionIOS
+import io.github.hyochan.kmpiap.openiap.ProductSubscriptionWeb
+import io.github.hyochan.kmpiap.openiap.ProductSubscriptionWindows
 import io.github.hyochan.kmpiap.openiap.IapStore
 import io.github.hyochan.kmpiap.openiap.Purchase
 import io.github.hyochan.kmpiap.openiap.PurchaseState
@@ -886,6 +888,14 @@ fun SubscriptionCard(
                             }
                         }
                     }
+                    is ProductSubscriptionWeb -> {
+                        println("--- Web Specific ---")
+                        println("Period: ${subscription.subscriptionPeriodWeb.value} ${subscription.subscriptionPeriodWeb.unit}")
+                    }
+                    is ProductSubscriptionWindows -> {
+                        println("--- Windows Specific ---")
+                        println("Period: ${subscription.subscriptionPeriodWindows.value} ${subscription.subscriptionPeriodWindows.unit}")
+                    }
                 }
 
                 println("Is Subscribed: $isSubscribed")
@@ -980,6 +990,8 @@ fun SubscriptionCard(
             val subscriptionOffers: List<SubscriptionOffer>? = when (subscription) {
                 is ProductSubscriptionAndroid -> subscription.subscriptionOffers.takeIf { it.isNotEmpty() }
                 is ProductSubscriptionIOS -> subscription.subscriptionOffers
+                is ProductSubscriptionWeb -> subscription.subscriptionOffers
+                is ProductSubscriptionWindows -> subscription.subscriptionOffers
             }
 
             subscriptionOffers?.let { offers ->

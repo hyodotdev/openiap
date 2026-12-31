@@ -43,7 +43,7 @@ function IsEligibleForIntroOfferIOS() {
           swift: (
             <CodeBlock language="swift">{`func isEligibleForIntroOfferIOS(groupID: String) async throws -> Bool`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`suspend fun isEligibleForIntroOfferIOS(groupID: String): Boolean`}</CodeBlock>
           ),
           typescript: (
@@ -93,7 +93,7 @@ function IsEligibleForIntroOfferIOS() {
           swift: (
             <CodeBlock language="swift">{`let ok = try await OpenIapModule.shared.isEligibleForIntroOfferIOS(groupID: "com.app.subgroup")`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`// kmp-iap (iOS targets only — no-op on Android)
 val ok = kmpIAP.isEligibleForIntroOfferIOS(groupID = "com.app.subgroup")`}</CodeBlock>
           ),

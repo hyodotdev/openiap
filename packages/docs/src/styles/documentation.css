@@ -636,6 +636,8 @@
 
 /* Prevent any content from overflowing */
 .doc-page {
+  /* Keeps the last margin inside, so useScrollToHash can size the page. */
+  display: flow-root;
   overflow-wrap: break-word;
   word-break: break-word;
   min-width: 0;

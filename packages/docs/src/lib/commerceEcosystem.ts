@@ -11,7 +11,7 @@ export const COMMERCE_ROLES = [
     output: 'A selected product for the app to purchase with OpenIAP',
     contract: 'Client purchase API; provider-specific presentation API',
     rule: 'Use the app’s purchase callback and store-returned product details. A paywall impression or button click cannot grant access.',
-    start: '/commerce-protocol/ecosystem#experience',
+    start: '/protocols/commerce/ecosystem#experience',
   },
   {
     id: 'commerce',
@@ -25,7 +25,7 @@ export const COMMERCE_ROLES = [
       'Verification results, tokenless access reads, and supported lifecycle events',
     contract: 'Core + complete declared profiles and bindings',
     rule: 'Declare only implemented profiles. Keep account authority, time-based access, erasure, and event delivery obligations intact when delegating work.',
-    start: '/commerce-protocol/implementation',
+    start: '/protocols/commerce/implementation',
   },
   {
     id: 'data',
@@ -40,7 +40,7 @@ export const COMMERCE_ROLES = [
     contract:
       'Webhook receiver rules; no emitter-profile claim merely for receiving',
     rule: 'Authenticate the raw body, deduplicate within the emitter’s identity scope, and preserve unknown values. Lifecycle events alone are not a revenue ledger.',
-    start: '/commerce-protocol/getting-started#receive-events',
+    start: '/protocols/commerce/getting-started#receive-events',
   },
 ] as const;
 

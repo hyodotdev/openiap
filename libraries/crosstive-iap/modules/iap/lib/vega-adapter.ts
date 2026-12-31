@@ -1271,6 +1271,13 @@ export function createVegaModule(service: VegaPurchasingService): VegaModule {
     }
 
     const iapkit = options.iapkit;
+    // Vega has no transport for these payloads, so never verify a request without them.
+    if (iapkit?.stripe || iapkit?.paddle || iapkit?.microsoft) {
+      throw createVegaError(
+        ErrorCode.FeatureNotSupported,
+        'This SDK cannot verify Stripe, Paddle or Microsoft Store purchases',
+      );
+    }
     const payloadCount =
       Number(Boolean(iapkit?.amazon)) +
       Number(Boolean(iapkit?.apple)) +

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-close-checkout-return"
+description = "Enables the close_checkout_return command without any pre-configured scope."
+commands.allow = ["close_checkout_return"]
+
+[[permission]]
+identifier = "deny-close-checkout-return"
+description = "Denies the close_checkout_return command without any pre-configured scope."
+commands.deny = ["close_checkout_return"]

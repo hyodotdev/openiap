@@ -60,11 +60,17 @@ import {
   extractOrderIdFromRemoteResponse,
   extractProductIdFromRemoteResponse,
   isValidState,
+  type PurchaseStore,
 } from "./shared";
 
-type PurchaseStore = Infer<typeof purchaseStoreValidator>;
 type PurchaseRequestData = Infer<typeof purchaseRequestDataValidator>;
 type ReceiptEnvironment = Infer<typeof receiptEnvironmentValidator>;
+
+const providerReadValidator = v.object({
+  startedAt: v.number(),
+  endedAt: v.number(),
+});
+type ProviderRead = Infer<typeof providerReadValidator>;
 
 export type SavePurchaseArgs = {
   ctx: MutationCtx;
@@ -72,6 +78,12 @@ export type SavePurchaseArgs = {
   store: PurchaseStore;
   applicationId: string;
   remoteId?: string;
+  // The id an unfinished checkout was saved under before its subscription existed.
+  earlyRemoteId?: string;
+  // earlyRemoteId is a later payment of the subscription: it only finds a row to fold, it names none.
+  laterPayment?: boolean;
+  // When a direct store was read; overlapping reads have no order, so different answers are read again.
+  providerRead?: ProviderRead;
   requestData: PurchaseRequestData;
   remoteResponse?: string;
   state: HarmonizedPurchaseState;
@@ -87,12 +99,16 @@ export type SavePurchaseArgs = {
   correlationId?: string;
 };
 
+/** The row's id, or null when nothing was saved because the store must be read again: see `providerRead`. */
 export async function savePurchaseInternal({
   ctx,
   projectId,
   store,
   applicationId,
   remoteId,
+  earlyRemoteId,
+  laterPayment,
+  providerRead,
   requestData,
   remoteResponse,
   state,
@@ -104,7 +120,7 @@ export async function savePurchaseInternal({
   amazonRvsSequence,
   amazonNotice,
   correlationId: requestCorrelationId,
-}: SavePurchaseArgs) {
+}: SavePurchaseArgs): Promise<Id<"purchases"> | null> {
   // Verification can outlive the request that resolved its API key. Recheck
   // deletion here so a late write cannot recreate purchases the project or
   // account deletion cascade already drained.
@@ -143,18 +159,51 @@ export async function savePurchaseInternal({
         extractEnvironmentFromRemoteResponse(store, remoteResponse) ??
         undefined);
 
+  // The checkout this subscription was bought under, when it is saved under another id.
+  const startedUnder =
+    laterPayment || earlyRemoteId === remoteId ? undefined : earlyRemoteId;
+
   // Primary dedup on (projectId, remoteId): most Apple and Horizon flows, and
   // Google replays of the same purchaseToken, stay on one row here.
   if (remoteId) {
-    const existing = await ctx.db
-      .query("purchases")
-      .withIndex("by_project_and_remote", (q) =>
-        q.eq("projectId", projectId).eq("remoteId", remoteId),
-      )
-      .filter((q) => q.eq(q.field("store"), store))
-      .first();
+    const rowSavedUnder = (id: string) =>
+      ctx.db
+        .query("purchases")
+        .withIndex("by_project_and_remote", (q) =>
+          q.eq("projectId", projectId).eq("remoteId", id),
+        )
+        .filter((q) => q.eq(q.field("store"), store))
+        .first();
+    const current = await rowSavedUnder(remoteId);
+    const early =
+      earlyRemoteId !== undefined && earlyRemoteId !== remoteId
+        ? await rowSavedUnder(earlyRemoteId)
+        : null;
+    // An answer without the subscription still belongs to the row that moved to it.
+    const moved =
+      !current && earlyRemoteId === remoteId
+        ? await ctx.db
+            .query("purchases")
+            .withIndex("by_project_and_early_remote", (q) =>
+              q.eq("projectId", projectId).eq("earlyRemoteId", remoteId),
+            )
+            .filter((q) => q.eq(q.field("store"), store))
+            .first()
+        : null;
+    // The early row moves to the new id, or folds into the row already there.
+    const existing = current ?? early ?? moved;
 
     if (existing) {
+      const lastReadEndedAt = existing.providerReadEndedAt ?? 0;
+      // The same millisecond may hide an overlap, so it counts as one.
+      if (providerRead && lastReadEndedAt >= providerRead.startedAt) {
+        if (existing.remoteResponse !== remoteResponse) return null;
+        if (providerRead.endedAt > lastReadEndedAt)
+          await ctx.db.patch(existing._id, {
+            providerReadEndedAt: providerRead.endedAt,
+          });
+        return existing._id;
+      }
       if (
         store === "amazon" &&
         amazonRvsSequence !== undefined &&
@@ -164,14 +213,23 @@ export async function savePurchaseInternal({
       // Amazon rechecks also refresh lifecycle metadata, such as auto-renew.
       if (
         persistIfChanged &&
+        !early &&
         store !== "amazon" &&
         existing.state === state &&
         (existing.isValid ?? false) === isValid &&
         (existing.productId ?? null) === productId
       ) {
         // A repeat unrecognized verdict restarts the row's retention window.
-        if (existing.unrecognizedAt !== undefined)
-          await ctx.db.patch(existing._id, { unrecognizedAt: now });
+        if (existing.unrecognizedAt !== undefined || providerRead)
+          await ctx.db.patch(existing._id, {
+            ...(existing.unrecognizedAt !== undefined
+              ? { unrecognizedAt: now }
+              : {}),
+            ...(providerRead
+              ? // Overlapping reads compare with this answer, so a new period must be in it.
+                { providerReadEndedAt: providerRead.endedAt, remoteResponse }
+              : {}),
+          });
         return existing._id;
       }
       // At most one row may own an orderId per (projectId, applicationId), or
@@ -180,6 +238,8 @@ export async function savePurchaseInternal({
       // then a T1 replay also resolves to O1.
       let conflictDelta: PurchaseStatsDelta = {};
       let savedOrderId = orderId;
+      if (current && early && !ownedByTwoUsers(current, early))
+        conflictDelta = await collapseDuplicateRow(ctx, early, current);
       if (
         store === "google" &&
         orderId !== null &&
@@ -195,20 +255,12 @@ export async function savePurchaseInternal({
           )
           .first();
         if (conflict && conflict._id !== existing._id) {
-          if (
-            conflict.appUserId &&
-            existing.appUserId &&
-            conflict.appUserId !== existing.appUserId
-          ) {
+          if (ownedByTwoUsers(conflict, existing)) {
             // Two owners: deleting either row would drop a link, so the
             // order stays on the row that holds it.
             savedOrderId = null;
           } else {
-            conflictDelta = await collapseConflictingOrderIdRow(
-              ctx,
-              conflict,
-              existing,
-            );
+            conflictDelta = await collapseDuplicateRow(ctx, conflict, existing);
           }
         }
       }
@@ -220,7 +272,10 @@ export async function savePurchaseInternal({
         {
           store,
           applicationId,
-          remoteId,
+          remoteId: moved?.remoteId ?? remoteId,
+          earlyRemoteId:
+            existing.earlyRemoteId && !early ? undefined : startedUnder,
+          providerRead,
           requestData,
           remoteResponse,
           state,
@@ -302,6 +357,8 @@ export async function savePurchaseInternal({
     store,
     applicationId,
     remoteId,
+    ...(startedUnder !== undefined ? { earlyRemoteId: startedUnder } : {}),
+    ...(providerRead ? { providerReadEndedAt: providerRead.endedAt } : {}),
     requestData,
     remoteResponse,
     state,
@@ -347,6 +404,8 @@ type PurchasePatchArgs = {
   store: PurchaseStore;
   applicationId: string;
   remoteId?: string;
+  earlyRemoteId?: string;
+  providerRead?: ProviderRead;
   requestData: PurchaseRequestData;
   remoteResponse?: string;
   state: HarmonizedPurchaseState;
@@ -362,8 +421,8 @@ type PurchasePatchArgs = {
   correlationId?: string;
 };
 
-/** Stats rollback for the row collapseConflictingOrderIdRow deletes. */
-function deltaForConflictingRowRemoval(
+/** Stats rollback for the row collapseDuplicateRow deletes. */
+function deltaForDuplicateRowRemoval(
   row: Doc<"purchases">,
 ): PurchaseStatsDelta {
   const isValid = row.isValid ?? false;
@@ -379,20 +438,24 @@ function deltaForConflictingRowRemoval(
   );
 }
 
+/** Rows linked to two users are never merged: deleting either would drop a link. */
+function ownedByTwoUsers(a: Doc<"purchases">, b: Doc<"purchases">): boolean {
+  return !!a.appUserId && !!b.appUserId && a.appUserId !== b.appUserId;
+}
+
 /**
- * Delete the row that already owns the orderId being patched onto the
- * primary-dedup hit, which always survives and inherits the deleted row's
- * owner. Returns the stats delta to merge into that patch, so `purchaseStats`
- * is written once.
+ * Delete another row of the same purchase as the primary-dedup hit, which
+ * always survives and inherits the deleted row's owner. Returns the stats
+ * delta to merge into that patch, so `purchaseStats` is written once.
  */
-async function collapseConflictingOrderIdRow(
+async function collapseDuplicateRow(
   ctx: MutationCtx,
   row: Doc<"purchases">,
   survivor: Doc<"purchases">,
 ): Promise<PurchaseStatsDelta> {
   await inheritPurchaseOwner(ctx, survivor, row);
   await ctx.db.delete(row._id);
-  return deltaForConflictingRowRemoval(row);
+  return deltaForDuplicateRowRemoval(row);
 }
 
 /**
@@ -469,6 +532,12 @@ async function patchExistingPurchase(
     store: args.store,
     applicationId: args.applicationId,
     ...(args.remoteId !== undefined ? { remoteId: args.remoteId } : {}),
+    ...(args.earlyRemoteId !== undefined
+      ? { earlyRemoteId: args.earlyRemoteId }
+      : {}),
+    ...(args.providerRead
+      ? { providerReadEndedAt: args.providerRead.endedAt }
+      : {}),
     requestData: args.requestData,
     remoteResponse: args.remoteResponse,
     state: args.state,
@@ -485,7 +554,10 @@ async function patchExistingPurchase(
     ...(args.amazonRvsSequence !== undefined
       ? { lastAmazonRvsSequence: args.amazonRvsSequence }
       : {}),
-    ...(args.productId !== null ? { productId: args.productId } : {}),
+    // A direct store that stops naming the product must not leave the old one granted.
+    ...(args.productId !== null || args.providerRead
+      ? { productId: args.productId ?? undefined }
+      : {}),
     ...(args.orderId !== null ? { orderId: args.orderId } : {}),
     ...(args.verificationDurationMs !== undefined
       ? { verificationDurationMs: args.verificationDurationMs }
@@ -598,7 +670,7 @@ export async function saveAmazonVerdictHandler(
     store: "amazon",
     isValid: isValidState(args.state),
   });
-  const row = await ctx.db.get(id);
+  const row = id && (await ctx.db.get(id));
   if (!row) throw new Error("Amazon purchase was not persisted");
   return {
     isValid: row.isValid === true,
@@ -741,6 +813,9 @@ export const saveReceiptInternal = internalMutation({
     store: purchaseStoreValidator,
     applicationId: v.string(),
     remoteId: v.optional(v.string()),
+    earlyRemoteId: v.optional(v.string()),
+    laterPayment: v.optional(v.boolean()),
+    providerRead: v.optional(providerReadValidator),
     requestData: purchaseRequestDataValidator,
     remoteResponse: v.optional(v.string()),
     state: harmonizedPurchaseStateValidator,
@@ -760,6 +835,9 @@ export const saveReceiptInternal = internalMutation({
       store: args.store,
       applicationId: args.applicationId,
       remoteId: args.remoteId,
+      earlyRemoteId: args.earlyRemoteId,
+      laterPayment: args.laterPayment,
+      providerRead: args.providerRead,
       requestData: args.requestData,
       remoteResponse: args.remoteResponse,
       state: args.state,

@@ -10,7 +10,8 @@ REST and GraphQL bindings, one event envelope, one webhook contract — so a
 backend or an analytics pipeline can verify purchases, read entitlements, and
 handle renewals, refunds, and entitlement changes from Apple, Google, Meta
 Horizon, and Amazon without parsing any store-native payload, and can replace
-the provider behind those calls without rewriting the integration.
+the provider behind those calls without rewriting the integration. Evidence from
+Stripe, Paddle, and the Microsoft Store is in alpha.
 
 Nothing in this contract routes through infrastructure the OpenIAP project
 operates. Two parties exchange events directly, using a secret they share
@@ -23,7 +24,7 @@ it does not sit in the path of anyone's commerce.
 
 A paywall specialist can supply the experience, a commerce service the purchase
 and access decisions, and an analytics platform the event processing. An
-integrated platform can supply several roles. Explore the [role map](https://openiap.dev/commerce-protocol#architecture)
+integrated platform can supply several roles. Explore the [role map](https://openiap.dev/protocols/commerce#architecture)
 and [AI integration brief](https://openiap.dev/commerce-example/integration-brief.md)
 to connect your product to apps using OpenIAP. These product roles do not add
 protocol profiles or a universal paywall API.
@@ -39,14 +40,14 @@ Or use `pnpm add`, `yarn add`, or `bun add` with the same package name.
 Give your AI the installed package's `SPEC.md`, `DESIGN.md`, and `generated/`
 artifacts. The package supplies the contract; your AI implements the backend.
 
-- **See what AI built:** the [recorded walkthrough](https://openiap.dev/commerce-protocol#build-walkthrough)
+- **See what AI built:** the [recorded walkthrough](https://openiap.dev/protocols/commerce#build-walkthrough)
   shows a real local HTTP + SQLite backend in seven milestones, with captured
-  responses. The [IAPKit comparison](https://openiap.dev/commerce-protocol/ecosystem#composition-proof) explains what was tested. Give the
+  responses. The [IAPKit comparison](https://openiap.dev/protocols/commerce/ecosystem#composition-proof) explains what was tested. Give the
   [build brief](https://openiap.dev/commerce-example/build-brief.md)
   to your AI to build the same flow in your own stack.
-- **Integrate your backend:** [Use a provider](https://openiap.dev/commerce-protocol/getting-started)
+- **Integrate your backend:** [Use a provider](https://openiap.dev/protocols/commerce/getting-started)
   walks through discovery, verification, account binding, and entitlement reads.
-- **Build a provider:** [Build with AI](https://openiap.dev/commerce-protocol/implementation)
+- **Build a provider:** [Build with AI](https://openiap.dev/protocols/commerce/implementation)
   provides the brief, runnable example, and next implementation steps.
   [DESIGN.md §5](./DESIGN.md#5-implementation-blueprint) contains the architecture
   blueprint, storage keys, transaction boundaries, and recovery design.
@@ -67,7 +68,7 @@ The contract sits between the stores and everything downstream of a backend:
 
 ```mermaid
 flowchart TB
-  stores["Apple / Google<br/>/ Meta / Amazon<br/>the stores"]
+  stores["Apple / Google<br/>/ Meta / Amazon<br/>Stripe / Paddle / Microsoft (alpha)<br/>the stores"]
   backend["A backend that<br/>implements this spec<br/>IAPKit, another<br/>provider, or the<br/>adopter's own<br/>— in any language<br/><br/>verify → normalize<br/>→ lifecycle → entitle"]
   app["shipped application<br/>verification role (§5)"]
   server["the adopter's backend<br/>server role (§5)"]

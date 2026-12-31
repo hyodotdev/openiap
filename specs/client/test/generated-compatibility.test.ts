@@ -285,7 +285,7 @@ describe('generated compatibility', () => {
     );
 
     expect(duplicateBlocks).toEqual([]);
-    expect(typescript).not.toContain('Scheduled for removal in client protocol 3.0.');
+    expect(typescript).not.toContain('Scheduled for removal in client protocol 2.0.');
   });
 
   it('keeps generated TypeScript aliases separated by one blank line', () => {
@@ -302,11 +302,11 @@ describe('generated compatibility', () => {
     expect(gdscript).not.toContain('Legacy nullable compatibility field.');
   });
 
-  it('contains no scheduled OpenIAP 3 deprecation guidance in generated languages', () => {
+  it('contains no client protocol 2.0 removal guidance in generated languages', () => {
     const generatedFiles = ['types.ts', 'Types.swift', 'Types.kt', 'types.dart', 'types.gd', 'Types.cs'];
     for (const file of generatedFiles) {
       const source = generated(file);
-      expect(source).not.toContain('Scheduled for removal in client protocol 3.0.');
+      expect(source).not.toContain('Scheduled for removal in client protocol 2.0.');
     }
   });
 
@@ -485,7 +485,7 @@ export interface WrongOwner {
       kotlin.indexOf('public data class RequestVerifyPurchaseWithIapkitAppleProps('),
     );
     const iapkitProps = kotlin.slice(
-      kotlin.indexOf('public data class RequestVerifyPurchaseWithIapkitProps('),
+      kotlin.indexOf('public class RequestVerifyPurchaseWithIapkitProps('),
       kotlin.indexOf('public data class SubscriptionProductReplacementParamsAndroid('),
     );
     const withoutDocComments = (value: string) => value.replace(/\/\*\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
@@ -525,7 +525,7 @@ export interface WrongOwner {
     );
     expect(iapkitAmazonProps).toContain('if (receiptId == null) return null');
     expect(iapkitPropsPrimary).toContain(
-      'public data class RequestVerifyPurchaseWithIapkitProps( val amazon: RequestVerifyPurchaseWithIapkitAmazonProps? = null, val apiKey: String? = null, val apple: RequestVerifyPurchaseWithIapkitAppleProps? = null, val baseUrl: String? = null, val google: RequestVerifyPurchaseWithIapkitGoogleProps? = null ) {',
+      'public class RequestVerifyPurchaseWithIapkitProps( val amazon: RequestVerifyPurchaseWithIapkitAmazonProps? = null, val apiKey: String? = null, val apple: RequestVerifyPurchaseWithIapkitAppleProps? = null, val baseUrl: String? = null, val google: RequestVerifyPurchaseWithIapkitGoogleProps? = null ) {',
     );
     expect(iapkitProps).toContain('var includeClientPayload: Boolean? = null');
     expect(iapkitProps).toContain('var horizon: RequestVerifyPurchaseWithIapkitHorizonProps? = null');
@@ -534,11 +534,22 @@ export interface WrongOwner {
     expect(iapkitProps).toContain(`        includeClientPayload: Boolean? = null,
         horizon: RequestVerifyPurchaseWithIapkitHorizonProps?,
     ) : this(`);
+    // Client Protocol 2.0.0 adds the direct stores in a third constructor.
+    expect(iapkitProps).toContain(`        horizon: RequestVerifyPurchaseWithIapkitHorizonProps? = null,
+        stripe: RequestVerifyPurchaseWithIapkitStripeProps? = null,
+        paddle: RequestVerifyPurchaseWithIapkitPaddleProps? = null,
+        microsoft: RequestVerifyPurchaseWithIapkitMicrosoftProps?,
+    ) : this(`);
+    expect(iapkitPropsPrimary).not.toContain('stripe');
     expect(iapkitResult).toContain('private set');
     expect(iapkitAmazonProps).toContain('private set');
     expect(iapkitProps).toContain('private set');
     expect(iapkitPropsPrimary).not.toContain('includeClientPayload');
     expect(iapkitPropsPrimary).not.toContain('horizon');
+    for (const payload of ['stripe', 'paddle', 'microsoft']) {
+      expect(iapkitProps).toContain(`        ${payload} = this.${payload},`);
+      expect(iapkitProps).toContain(`${payload} == other.${payload}`);
+    }
   });
 
   it('preserves the Kotlin ownership constructor and copies nested Apple options', () => {
@@ -562,7 +573,7 @@ export interface WrongOwner {
     const kotlin = generated('Types.kt');
     const horizon = kotlin.slice(
       kotlin.indexOf('public class RequestVerifyPurchaseWithIapkitHorizonProps('),
-      kotlin.indexOf('public data class RequestVerifyPurchaseWithIapkitProps('),
+      kotlin.indexOf('public class RequestVerifyPurchaseWithIapkitProps('),
     );
     const primary = horizon.slice(0, horizon.indexOf(') {')).replace(/\/\*\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
 

@@ -368,38 +368,51 @@
   color: var(--primary-color);
 }
 
-/* ---------- independent server contract -------------------------------- */
-
-.doc-page .eco-diagram .eco-band--protocol {
+/* Core packages no library bundles: their own band when stacked, the lower half of Core in two columns. */
+.doc-page .eco-diagram .eco-band--direct {
   margin-top: 1.5rem;
-  border-style: dashed;
 }
 
-.doc-page .eco-diagram .eco-protocol-body {
+.eco-band-title-wide {
+  display: none;
+}
+
+/* ---------- server side: the dashed rule says it does not depend on the SDKs above ---------- */
+
+.doc-page .eco-diagram .eco-server {
   display: grid;
-  gap: 0.85rem;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 1.75rem;
 }
 
-/* Each role reads as a caption over its own row, so the contract node stays
-   the subject and the implementations under it stay subordinate to it. */
-.doc-page .eco-diagram .eco-protocol-role {
-  display: grid;
-  gap: 0.4rem;
-}
-
-.doc-page .eco-diagram .eco-protocol-role-label {
+.doc-page .eco-diagram .eco-server-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  border: 0;
   color: var(--text-secondary);
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.14em;
   line-height: 1.2;
+  text-align: center;
   text-transform: uppercase;
 }
 
-.doc-page .eco-diagram .eco-protocol-role-body {
+.doc-page .eco-diagram .eco-server-title::before,
+.doc-page .eco-diagram .eco-server-title::after {
+  content: '';
+  flex: 1;
+  border-top: 1px dashed var(--eco-line);
+}
+
+.doc-page .eco-diagram .eco-server-roles {
   display: grid;
-  gap: 0.55rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 1.2rem;
+  /* room for the band label that rides the top border */
+  padding-top: 0.6rem;
 }
 
 /* ---------- artwork -------------------------------------------------------
@@ -564,7 +577,8 @@
 
 @container eco (min-width: 700px) {
   .eco-grid {
-    --eco-gutter: 78px;
+    /* wide enough for "implemented" plus air on both sides of every label */
+    --eco-gutter: 108px;
 
     grid-template-columns:
       minmax(0, 0.92fr) var(--eco-gutter)
@@ -602,6 +616,55 @@
     align-self: start;
   }
 
+  .eco-band--direct {
+    grid-column: 1;
+    grid-row: 6;
+    align-self: start;
+  }
+
+  /* One Core box out of the two bands; the lower title becomes a divider inside it. */
+  .doc-page .eco-diagram .eco-band--core {
+    padding-bottom: 0.5rem;
+    border-bottom: 0;
+    border-bottom-right-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+
+  .doc-page .eco-diagram .eco-band--direct {
+    margin-top: 0;
+    padding-top: 0.25rem;
+    border-top: 0;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+
+  .doc-page .eco-diagram .eco-band--direct .eco-band-title {
+    position: static;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0 0 0.65rem;
+    padding: 0;
+    background: none;
+    font-size: 0.625rem;
+    letter-spacing: 0.12em;
+  }
+
+  .doc-page .eco-diagram .eco-band--direct .eco-band-title::before,
+  .doc-page .eco-diagram .eco-band--direct .eco-band-title::after {
+    content: '';
+    flex: 1;
+    border-top: 1px dashed var(--eco-line);
+  }
+
+  .eco-band-title-stacked {
+    display: none;
+  }
+
+  .eco-band-title-wide {
+    display: inline;
+  }
+
   /* openiap-gql -> Libraries, level with openiap-gql itself */
   .eco-rail--bypass {
     display: flex;
@@ -623,24 +686,35 @@
     align-self: center;
   }
 
-  .eco-band--protocol {
+  /* Same three tracks as .eco-grid, so the contract lines up under Core. */
+  .doc-page .eco-diagram .eco-server {
     grid-column: 1 / -1;
     grid-row: 7;
+    grid-template-columns:
+      minmax(0, 0.92fr) var(--eco-gutter)
+      minmax(0, 1.13fr);
+    align-items: center;
+  }
+
+  .doc-page .eco-diagram .eco-server-title {
+    grid-column: 1 / -1;
   }
 
   /* Gutter rails turn horizontal: line left-to-right, label above it. */
   .eco-rail--bypass,
-  .eco-rail--b {
+  .eco-rail--b,
+  .eco-rail--server {
     height: 44px;
     align-self: center;
   }
 
   .eco-rail--bypass::before,
-  .eco-rail--b::before {
+  .eco-rail--b::before,
+  .eco-rail--server::before {
     top: 50%;
-    right: 10px;
+    right: 18px;
     bottom: auto;
-    left: 0;
+    left: 8px;
     width: auto;
     height: 2px;
     margin-top: -1px;
@@ -648,9 +722,10 @@
   }
 
   .eco-rail--bypass::after,
-  .eco-rail--b::after {
+  .eco-rail--b::after,
+  .eco-rail--server::after {
     top: 50%;
-    right: 0;
+    right: 8px;
     bottom: auto;
     left: auto;
     margin: -5px 0 0;
@@ -661,16 +736,22 @@
   }
 
   .eco-rail--bypass .eco-rail-label,
-  .eco-rail--b .eco-rail-label {
+  .eco-rail--b .eco-rail-label,
+  .eco-rail--server .eco-rail-label {
     position: absolute;
-    right: 0;
-    bottom: calc(50% + 7px);
-    left: 0;
+    right: 12px;
+    bottom: calc(50% + 9px);
+    left: 12px;
     padding: 0;
     background: none;
-    line-height: 1.25;
+    line-height: 1.3;
     text-align: center;
     white-space: normal;
+  }
+
+  /* "implemented" is the one word that needs tighter tracking to fit */
+  .eco-rail--server .eco-rail-label {
+    letter-spacing: 0.06em;
   }
 
   /* the gutter arrows now carry this meaning graphically */

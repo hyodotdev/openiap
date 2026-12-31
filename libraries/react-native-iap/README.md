@@ -13,7 +13,7 @@
 
 ## 📚 Documentation
 
-**[📖 Visit our comprehensive documentation site →](https://openiap.dev/docs/setup/react-native)**
+**[📖 Visit our comprehensive documentation site →](https://openiap.dev/docs/setup/framework/react-native)**
 
 ## ⚠️ Notice
 
@@ -23,8 +23,8 @@
 
 - `react-native-iap` 14 and later (Nitro) requires **React Native 0.79+**.
 - Stuck on **RN 0.75.x or lower**? Use the last pre‑Nitro version: `npm i react-native-iap@13.1.0`.
-- iOS builds need CocoaPods. React Native 0.87 and later creates new apps with Swift Package Manager, which is [not supported yet](https://github.com/hyodotdev/openiap/issues/655): create the app with `--skip-spm`, or follow [the setup guide](https://openiap.dev/docs/setup/react-native#ios-setup) to switch an existing one.
-- Seeing Swift 6 C++ interop errors in Nitro (e.g., `AnyMap.swift` with `cppPart.pointee.*`)? Update `react-native-nitro-modules` to latest, run `pod install` and do a clean build. If they persist, see [Troubleshooting](https://openiap.dev/docs/setup/react-native#troubleshooting) for the Podfile workaround.
+- iOS builds need CocoaPods. React Native 0.87 and later creates new apps with Swift Package Manager, which is [not supported yet](https://github.com/hyodotdev/openiap/issues/655): create the app with `--skip-spm`, or follow [the setup guide](https://openiap.dev/docs/setup/framework/react-native#ios-setup) to switch an existing one.
+- Seeing Swift 6 C++ interop errors in Nitro (e.g., `AnyMap.swift` with `cppPart.pointee.*`)? Update `react-native-nitro-modules` to latest, run `pod install` and do a clean build. If they persist, see [Troubleshooting](https://openiap.dev/docs/setup/framework/react-native#troubleshooting) for the Podfile workaround.
 
 ## ✨ Features
 
@@ -46,7 +46,7 @@ npm install react-native-iap react-native-nitro-modules
 yarn add react-native-iap react-native-nitro-modules
 ```
 
-**[📖 See the complete installation guide and quick start tutorial →](https://openiap.dev/docs/setup/react-native#installation)**
+**[📖 See the complete installation guide and quick start tutorial →](https://openiap.dev/docs/setup/framework/react-native#installation)**
 
 ## 🏗️ Architecture
 
@@ -68,7 +68,7 @@ React Native IAP is built with a modern architecture that emphasizes:
 | Expo Dev Client   | ❌      | Use `expo-iap` in an Expo development build |
 | Bare React Native | ✅      | Full support                                |
 
-For Expo projects, use [`expo-iap`](https://openiap.dev/docs/setup/expo) in a native development build (with or without `expo-dev-client`). Neither library runs in Expo Go. `react-native-iap` reports this when you initialize it in Expo Go.
+For Expo projects, use [`expo-iap`](https://openiap.dev/docs/setup/framework/expo) in a native development build (with or without `expo-dev-client`). Neither library runs in Expo Go. `react-native-iap` reports this when you initialize it in Expo Go.
 
 ## 📦 Installation & Configuration
 
@@ -86,7 +86,7 @@ Before installing React Native IAP, make sure you have:
 
 #### Android Configuration
 
-**Kotlin compatibility:** React Native IAP uses the Kotlin and Android Gradle Plugin versions supplied by the host React Native project. Published OpenIAP Android artifacts are validated against Kotlin `2.1.20`, while the standalone source-build fallback is Kotlin `2.2.0`. React Native 0.79 projects must raise Kotlin to `2.1.20`, as the [setup guide](https://openiap.dev/docs/setup/react-native#android-setup) shows; React Native 0.80 and later need no change.
+**Kotlin compatibility:** React Native IAP uses the Kotlin and Android Gradle Plugin versions supplied by the host React Native project. Published OpenIAP Android artifacts are validated against Kotlin `2.1.20`, while the standalone source-build fallback is Kotlin `2.2.0`. React Native 0.79 projects must raise Kotlin to `2.1.20`, as the [setup guide](https://openiap.dev/docs/setup/framework/react-native#android-setup) shows; React Native 0.80 and later need no change.
 
 #### iOS Configuration
 
@@ -111,8 +111,8 @@ Use [`expo-iap`](https://github.com/hyodotdev/openiap/tree/main/libraries/expo-i
 
 React Native IAP is **OpenIAP compliant**. For detailed store configuration:
 
-- **[iOS Setup →](https://openiap.dev/docs/ios-setup)** - App Store Connect configuration
-- **[Android Setup →](https://openiap.dev/docs/android-setup)** - Google Play Console configuration
+- **[iOS Setup →](https://openiap.dev/docs/setup/platform/ios)** - App Store Connect configuration
+- **[Android Setup →](https://openiap.dev/docs/setup/platform/android)** - Google Play Console configuration
 
 ## 🤖 Using with AI Assistants
 
@@ -127,11 +127,11 @@ Quick links:
 
 ## 🎯 What's Next?
 
-**[📖 Visit our comprehensive documentation site →](https://openiap.dev/docs/setup/react-native)**
+**[📖 Visit our comprehensive documentation site →](https://openiap.dev/docs/setup/framework/react-native)**
 
 ### Key Resources
 
-- **[Installation & Quick Start](https://openiap.dev/docs/setup/react-native#installation)** - Get started in minutes
+- **[Installation & Quick Start](https://openiap.dev/docs/setup/framework/react-native#installation)** - Get started in minutes
 - **[API Reference](https://openiap.dev/docs/apis)** - Complete useIAP hook documentation
 - **[Examples](https://openiap.dev/docs/example)** - Production-ready implementations
 - **[Error Handling](https://openiap.dev/docs/errors)** - OpenIAP compliant error codes

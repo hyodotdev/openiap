@@ -233,7 +233,7 @@ function AppTransactionIos() {
     let storeType: String?
 }`}</CodeBlock>
             ),
-            kotlin: (
+            kmp: (
               <CodeBlock language="kotlin">{`data class AppTransaction(
     val bundleId: String,
     val appVersion: String,
@@ -380,7 +380,7 @@ if let transaction = appTransaction {
     }
 }`}</CodeBlock>
             ),
-            kotlin: (
+            kmp: (
               <CodeBlock language="kotlin">{`import io.github.hyochan.kmpiap.kmpIapInstance
 
 // Get app transaction (iOS only via KMP)

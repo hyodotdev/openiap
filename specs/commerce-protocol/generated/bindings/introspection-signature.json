@@ -93,6 +93,12 @@
     "StoreReceiptId": {
       "kind": "SCALAR"
     },
+    "CheckoutReference": {
+      "kind": "SCALAR"
+    },
+    "MicrosoftStoreIdKey": {
+      "kind": "SCALAR"
+    },
     "AppleEvidence": {
       "kind": "INPUT_OBJECT",
       "inputFields": {
@@ -120,6 +126,27 @@
         "sandbox": "Boolean"
       }
     },
+    "StripeEvidence": {
+      "kind": "INPUT_OBJECT",
+      "inputFields": {
+        "checkoutSessionId": "CheckoutReference!"
+      }
+    },
+    "PaddleEvidence": {
+      "kind": "INPUT_OBJECT",
+      "inputFields": {
+        "transactionId": "CheckoutReference!"
+      }
+    },
+    "MicrosoftEvidence": {
+      "kind": "INPUT_OBJECT",
+      "inputFields": {
+        "productId": "StoreSku!",
+        "storeProductId": "StoreSku!",
+        "collectionsKey": "MicrosoftStoreIdKey!",
+        "purchaseKey": "MicrosoftStoreIdKey"
+      }
+    },
     "VerifyPurchaseInput": {
       "kind": "INPUT_OBJECT",
       "inputFields": {
@@ -127,7 +154,10 @@
         "apple": "AppleEvidence",
         "google": "GoogleEvidence",
         "horizon": "HorizonEvidence",
-        "amazon": "AmazonEvidence"
+        "amazon": "AmazonEvidence",
+        "stripe": "StripeEvidence",
+        "paddle": "PaddleEvidence",
+        "microsoft": "MicrosoftEvidence"
       }
     },
     "VerifyPurchaseResult": {
@@ -158,7 +188,9 @@
         "apple": "AppleEvidence",
         "google": "GoogleEvidence",
         "horizon": "HorizonEvidence",
-        "amazon": "AmazonEvidence"
+        "amazon": "AmazonEvidence",
+        "stripe": "StripeEvidence",
+        "paddle": "PaddleEvidence"
       }
     },
     "BindPurchaseResult": {

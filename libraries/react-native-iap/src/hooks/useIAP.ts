@@ -386,7 +386,7 @@ const isRefusedRebuild = (error: unknown): boolean =>
 
 /**
  * React Hook for managing In-App Purchases.
- * See documentation at https://openiap.dev/docs/setup/react-native#useIAP-hook
+ * See documentation at https://openiap.dev/docs/setup/framework/react-native#useIAP-hook
  */
 export function useIAP(options?: UseIapOptions): UseIap {
   const [connected, setConnected] = useState<boolean>(false);

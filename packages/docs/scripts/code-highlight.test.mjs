@@ -3168,7 +3168,65 @@ const KEYWORDS = {
   groovy: words(
     'abstract as assert break case catch class const continue def default do else enum extends false final finally for goto if implements import in instanceof interface native new null package private protected public return static strictfp super switch synchronized this threadsafe throw throws trait transient true try var void volatile while boolean byte char double float int long short'
   ),
+  rust: words(
+    'as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type union unsafe use where while ' +
+      'bool char str u8 u16 u32 u64 u128 usize i8 i16 i32 i64 i128 isize f32 f64'
+  ),
 };
+
+test('colors Rust code', () => {
+  const forms = [
+    [
+      'use openiap_win::{PurchaseError, PurchaseStatus};',
+      '⟦keyword:use⟧ openiap_win::{⟦class-name:PurchaseError⟧, ⟦class-name:PurchaseStatus⟧};',
+    ],
+    [
+      'fn buy(id: &str) -> Result<bool, PurchaseError> {',
+      '⟦keyword:fn⟧ ⟦function:buy⟧(id: &⟦keyword:str⟧) -> ⟦class-name:Result⟧<⟦keyword:bool⟧, ⟦class-name:PurchaseError⟧> {',
+    ],
+    [
+      '/// Doc. /* a /* b */ c */ let n = 1_000u32; // end',
+      '⟦comment:/// Doc. /* a /* b */ c */ let n = 1_000u32; // end⟧',
+    ],
+    [
+      '/* a /* b */ c */ let n = 1_000u32 + 0xFF + 2.5f64;',
+      '⟦comment:/* a /* b */ c */⟧ ⟦keyword:let⟧ n = ⟦number:1_000u32⟧ + ⟦number:0xFF⟧ + ⟦number:2.5f64⟧;',
+    ],
+    [
+      'println!("{} \\"x\\"", a); vec![1]; a != (b)',
+      '⟦function:println!⟧(⟦string:"{} \\"x\\""⟧, a); ⟦function:vec!⟧[⟦number:1⟧]; a != (b)',
+    ],
+    // A string may span lines; a raw one closes at a quote with its hashes.
+    ['let s = "a\nb";', '⟦keyword:let⟧ s = ⟦string:"a\nb"⟧;'],
+    [
+      'r#"a "b" \\"# + br"c\\" + bar',
+      '⟦string:r#"a "b" \\"#⟧ + ⟦string:br"c\\"⟧ + bar',
+    ],
+    // A lifetime is no character literal.
+    [
+      "fn f<'a>(x: &'a str) -> char { 'x' } '\\n' '\\u{1F600}' 'static",
+      "⟦keyword:fn⟧ f<'a>(x: &'a ⟦keyword:str⟧) -> ⟦keyword:char⟧ { ⟦string:'x'⟧ } ⟦string:'\\n'⟧ ⟦string:'\\u{1F600}'⟧ 'static",
+    ],
+    [
+      '#[derive(Debug)]\n#![allow(unused)]\nstruct A;',
+      '⟦decorator:#[derive(Debug)]⟧\n⟦decorator:#![allow(unused)]⟧\n⟦keyword:struct⟧ ⟦class-name:A⟧;',
+    ],
+    // `.await` is a keyword after a dot; a field named like one is not.
+    [
+      'x.fetch().await?; y.type; Self::new(self.0)',
+      'x.⟦function:fetch⟧().⟦keyword:await⟧?; y.type; ⟦keyword:Self⟧::⟦function:new⟧(⟦keyword:self⟧.⟦number:0⟧)',
+    ],
+    // An unclosed string, raw string or attribute ends at its line.
+    ['"a\nlet', '⟦string:"a⟧\n⟦keyword:let⟧'],
+    ['r#"a\nlet', '⟦string:r#"a⟧\n⟦keyword:let⟧'],
+    ['#[a\nlet', '⟦decorator:#[a⟧\n⟦keyword:let⟧'],
+  ];
+  for (const [source, expected] of forms) {
+    assert.equal(highlightCode(source, 'rust'), marked(expected), source);
+  }
+  // A Rust type name does not link to a Client Protocol type page.
+  assert.equal(highlightCode('Purchase', 'rust'), t('class-name', 'Purchase'));
+});
 
 test('colors the reserved words of each language', () => {
   for (const [language, list] of Object.entries(KEYWORDS)) {
@@ -3302,9 +3360,18 @@ test('stays fast on long runs of openers that never close', () => {
     ["`${a /'b'}`".repeat(20000), ['typescript']],
     ['`${/*'.repeat(40000) + '*/', ['typescript']],
     [('x' + ' '.repeat(190) + '/a/').repeat(500), ['typescript']],
-    ['/*\n'.repeat(60000), ['typescript', 'csharp', 'kotlin', 'swift', 'dart']],
-    ['/*\n'.repeat(40000) + '*/\n'.repeat(20000), ['kotlin', 'swift', 'dart']],
-    ['*/* /*\n'.repeat(15000), ['kotlin', 'swift', 'dart']],
+    [
+      '/*\n'.repeat(60000),
+      ['typescript', 'csharp', 'kotlin', 'swift', 'dart', 'rust'],
+    ],
+    [
+      '/*\n'.repeat(40000) + '*/\n'.repeat(20000),
+      ['kotlin', 'swift', 'dart', 'rust'],
+    ],
+    ['*/* /*\n'.repeat(15000), ['kotlin', 'swift', 'dart', 'rust']],
+    ['"a\n\\'.repeat(40000), ['rust']],
+    ['r#"\n'.repeat(40000), ['rust']],
+    ['#[\n'.repeat(40000), ['rust']],
     ['<!--'.repeat(100000), ['xml']],
     ['<!--\n'.repeat(60000), ['xml']],
     ['<' + 'k'.repeat(100000), ['xml']],

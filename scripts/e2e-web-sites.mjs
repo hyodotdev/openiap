@@ -31,19 +31,23 @@ const SITES = [
       "/languages",
       "/docs/getting-started",
       "/docs/setup",
+      "/docs/setup/platform",
+      "/docs/setup/framework",
       "/docs/setup/store",
       "/docs/setup/store/amazon",
       "/docs/setup/store/horizon",
       "/docs/setup/store/onside",
       "/docs/updates/releases",
       "/docs/features/validation",
-      "/commerce-protocol",
-      "/commerce-protocol/client",
-      "/commerce-protocol/getting-started",
-      "/commerce-protocol/implementation",
-      "/commerce-protocol/operations",
-      "/commerce-protocol/authentication",
-      "/commerce-protocol/webhooks",
+      "/protocols",
+      "/protocols/client",
+      "/protocols/commerce",
+      "/protocols/commerce/client",
+      "/protocols/commerce/getting-started",
+      "/protocols/commerce/implementation",
+      "/protocols/commerce/operations",
+      "/protocols/commerce/authentication",
+      "/protocols/commerce/webhooks",
     ],
     apiRoutes: ["/llms.txt", "/llms-full.txt"],
   },
@@ -807,7 +811,7 @@ export async function checkDocsInitialHtml(request, baseUrl) {
     "maui",
   ]) {
     assert(
-      urls.includes(`https://openiap.dev/docs/setup/${name}`),
+      urls.includes(`https://openiap.dev/docs/setup/framework/${name}`),
       `${name} setup missing from sitemap`,
     );
   }
@@ -835,7 +839,7 @@ export async function checkDocsInitialHtml(request, baseUrl) {
       /<h1\b[^>]*>[\s\S]*?<\/h1>/.test(html),
       `${route}: empty client-only page`,
     );
-    if (route === "/commerce-protocol/getting-started") {
+    if (route === "/protocols/commerce/getting-started") {
       assert(
         html.includes("<noscript>"),
         "Purchase steps need a readable fallback",
@@ -862,7 +866,7 @@ export async function checkCommerceJourney(browser, baseUrl) {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
-      await page.goto(`${baseUrl}/commerce-protocol/getting-started`);
+      await page.goto(`${baseUrl}/protocols/commerce/getting-started`);
       for (const [index, topic] of [
         "buy",
         "verify",
@@ -927,7 +931,7 @@ export async function checkCommerceJourney(browser, baseUrl) {
           document.head
             .querySelector('link[rel="canonical"]')
             ?.getAttribute("href") ===
-          "https://openiap.dev/commerce-protocol/implementation",
+          "https://openiap.dev/protocols/commerce/implementation",
       );
       assert.equal(await page.locator('head link[rel="canonical"]').count(), 1);
       assert.equal(
