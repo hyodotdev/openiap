@@ -16,7 +16,7 @@ definitions:
       events:
         - push
       branch_patterns:
-        - pattern: "*"
+        - pattern: main
           include: true
       # A release waits for this commit's checks, so a later push must not cancel them.
       cancel_previous_builds: false
@@ -82,8 +82,23 @@ definitions:
     artifacts:
       - swift.sarif
 
+  # Elsewhere a push replaces the builds still waiting; a running one finishes.
+  # Changes are compared with the last successful build, so the next one also
+  # covers what a cancelled one missed.
+  branch_pushes: &branch_pushes
+    events:
+      - push
+    branch_patterns:
+      - pattern: "*"
+        include: true
+      - pattern: main
+        include: false
+    cancel_previous_builds: true
+    cancel_phases:
+      - pending
+
 workflows:
-  swift-core:
+  swift-core: &swift_core
     <<: *swift_analysis
     name: Swift analysis (core)
     when:
@@ -105,7 +120,11 @@ workflows:
         COMPONENT: core
         SOURCES: packages/apple/Sources packages/conformance/apple/Sources
 
-  swift-react-native:
+  swift-core-branch:
+    <<: *swift_core
+    triggering: *branch_pushes
+
+  swift-react-native: &swift_react_native
     <<: *swift_analysis
     name: Swift analysis (react-native)
     when:
@@ -131,7 +150,11 @@ workflows:
         COMPONENT: react-native
         SOURCES: libraries/react-native-iap/ios
 
-  swift-expo:
+  swift-react-native-branch:
+    <<: *swift_react_native
+    triggering: *branch_pushes
+
+  swift-expo: &swift_expo
     <<: *swift_analysis
     name: Swift analysis (expo)
     when:
@@ -154,7 +177,11 @@ workflows:
         COMPONENT: expo
         SOURCES: libraries/expo-iap/ios
 
-  swift-expo-onside:
+  swift-expo-branch:
+    <<: *swift_expo
+    triggering: *branch_pushes
+
+  swift-expo-onside: &swift_expo_onside
     <<: *swift_analysis
     name: Swift analysis (expo-onside)
     when:
@@ -177,7 +204,11 @@ workflows:
         COMPONENT: expo-onside
         SOURCES: libraries/expo-iap/ios
 
-  swift-crosstive:
+  swift-expo-onside-branch:
+    <<: *swift_expo_onside
+    triggering: *branch_pushes
+
+  swift-crosstive: &swift_crosstive
     <<: *swift_analysis
     name: Swift analysis (crosstive)
     when:
@@ -198,7 +229,11 @@ workflows:
         COMPONENT: crosstive
         SOURCES: libraries/crosstive-iap/modules/iap/ios
 
-  swift-flutter:
+  swift-crosstive-branch:
+    <<: *swift_crosstive
+    triggering: *branch_pushes
+
+  swift-flutter: &swift_flutter
     <<: *swift_analysis
     name: Swift analysis (flutter)
     when:
@@ -221,7 +256,11 @@ workflows:
         SOURCES: libraries/flutter_inapp_purchase/ios libraries/flutter_inapp_purchase/macos
         EXPECTED_XCODE_MAJOR: "26"
 
-  swift-godot:
+  swift-flutter-branch:
+    <<: *swift_flutter
+    triggering: *branch_pushes
+
+  swift-godot: &swift_godot
     <<: *swift_analysis
     name: Swift analysis (godot)
     when:
@@ -240,3 +279,7 @@ workflows:
         <<: *tool_versions
         COMPONENT: godot
         SOURCES: libraries/godot-iap/ios-gdextension/Sources
+
+  swift-godot-branch:
+    <<: *swift_godot
+    triggering: *branch_pushes

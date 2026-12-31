@@ -139,6 +139,8 @@ export function readScopes(root = repositoryRoot) {
     { merge: true },
   );
   for (const [name, workflow] of Object.entries(workflows)) {
+    // audit-security.test.mjs keeps each branch copy equal to its main workflow.
+    if (name.endsWith("-branch")) continue;
     scopes.set(`codemagic:${name}`, codemagicPatterns(workflow.when.changeset));
   }
 
