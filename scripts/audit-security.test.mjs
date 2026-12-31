@@ -1305,6 +1305,11 @@ test("Swift CodeQL runs on hosted runners and on Codemagic without secrets", () 
     // A release needs every check of its commit, so a later push cancels none.
     assert.equal(triggering.cancel_previous_builds, !onMain, name);
     assert.deepEqual(
+      triggering.cancel_phases,
+      onMain ? undefined : ["pending"],
+      name,
+    );
+    assert.deepEqual(
       triggering.branch_patterns,
       onMain
         ? [{ pattern: "main", include: true }]

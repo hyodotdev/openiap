@@ -82,8 +82,9 @@ definitions:
     artifacts:
       - swift.sarif
 
-  # Elsewhere only the newest push matters. Changes are compared with the last
-  # successful build, so the next one also covers what a cancelled one missed.
+  # Elsewhere a push replaces the builds still waiting; a running one finishes.
+  # Changes are compared with the last successful build, so the next one also
+  # covers what a cancelled one missed.
   branch_pushes: &branch_pushes
     events:
       - push
@@ -93,6 +94,8 @@ definitions:
       - pattern: main
         include: false
     cancel_previous_builds: true
+    cancel_phases:
+      - pending
 
 workflows:
   swift-core: &swift_core
