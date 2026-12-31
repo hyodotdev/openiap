@@ -30,6 +30,10 @@ export const commerceGraphqlSchema = buildSchema(operationsSdl.sdl);
 // introspection query, far below anything abusive.
 const MAX_QUERY_DEPTH = 20;
 const MAX_FIELD_NODES = 1_000;
+// Validation compares fields pairwise, unused fragments included, so its cost
+// is bounded by the size of the whole document. Standard introspection is
+// under 200 tokens.
+const MAX_QUERY_TOKENS = 1_000;
 
 type CommerceRole = "none" | "verification" | "server";
 
@@ -194,6 +198,7 @@ function boundsError(document: DocumentNode): string | null {
   const walk = (
     selectionSet: SelectionSetNode | undefined,
     depth: number,
+    introspection: boolean,
   ): string | null => {
     if (depth > MAX_QUERY_DEPTH) return "Query is too deep";
     if (!selectionSet?.selections) return null;
@@ -208,25 +213,33 @@ function boundsError(document: DocumentNode): string | null {
             return "Send exactly one operation field per request";
           }
         }
-        const nested = walk(selection.selectionSet, depth + 1);
+        // Each alias would repeat its value for every type in the schema.
+        if (introspection && selection.alias) {
+          return "Introspection does not accept aliases";
+        }
+        const nested = walk(
+          selection.selectionSet,
+          depth + 1,
+          introspection || selection.name.value.startsWith("__"),
+        );
         if (nested) return nested;
       } else if (selection.kind === Kind.INLINE_FRAGMENT) {
         // An inline fragment does not add a level: its members select on the
         // same object at the current depth.
-        const nested = walk(selection.selectionSet, depth);
+        const nested = walk(selection.selectionSet, depth, introspection);
         if (nested) return nested;
       } else {
         const name = selection.name.value;
         if (seenFragments.has(name)) continue; // cycle guard
         seenFragments.add(name);
-        const nested = walk(fragments.get(name), depth);
+        const nested = walk(fragments.get(name), depth, introspection);
         seenFragments.delete(name);
         if (nested) return nested;
       }
     }
     return null;
   };
-  const exceeded = walk(operation.selectionSet, 1);
+  const exceeded = walk(operation.selectionSet, 1, false);
   if (exceeded) return exceeded;
 
   // A field-free operation (only fragment spreads that resolve to nothing) is
@@ -319,7 +332,7 @@ export async function executeCommerceGraphql(
 
   let document: DocumentNode;
   try {
-    document = parse(query);
+    document = parse(query, { maxTokens: MAX_QUERY_TOKENS });
   } catch {
     // A syntax message can echo document text, and evidence pasted as a
     // literal is document text — fixed message only.

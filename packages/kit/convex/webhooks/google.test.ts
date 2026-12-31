@@ -28,7 +28,6 @@ vi.mock("googleapis", () => ({
 import {
   ingestGoogleRtdn as registeredIngestGoogleRtdn,
   projectPubSubOidcAudiences,
-  selectLongestDatedLineItem,
   selectSubscriptionMoney,
   verifyPubSubOidcPrincipal,
 } from "./google";
@@ -141,26 +140,6 @@ afterAll(() => {
   } else {
     process.env.APP_ENV = originalAppEnv;
   }
-});
-
-describe("selectLongestDatedLineItem", () => {
-  it("selects the line item whose product owns the latest entitlement", () => {
-    expect(
-      selectLongestDatedLineItem([
-        { productId: "base", expiryTime: "2026-09-01T00:00:00Z" },
-        { productId: "addon", expiryTime: "2026-10-01T00:00:00Z" },
-      ]),
-    ).toMatchObject({ productId: "addon" });
-  });
-
-  it("falls back to the first item when every expiry is absent or invalid", () => {
-    expect(
-      selectLongestDatedLineItem([
-        { productId: "first", expiryTime: "invalid" },
-        { productId: "second" },
-      ]),
-    ).toMatchObject({ productId: "first" });
-  });
 });
 
 describe("selectSubscriptionMoney", () => {
@@ -961,6 +940,68 @@ describe("ingestGoogleRtdn preflight", () => {
       event: {
         productId: "premium_monthly",
         linkedPurchaseToken: "old_token",
+        expiresAt: Date.parse("2026-09-01T00:00:00Z"),
+      },
+    });
+  });
+
+  it("keeps the current plan when the stored product is only scheduled", async () => {
+    playMocks.subscriptionsGet.mockResolvedValueOnce({
+      data: {
+        subscriptionState: "SUBSCRIPTION_STATE_ACTIVE",
+        lineItems: [
+          {
+            productId: "premium_monthly",
+            expiryTime: "2026-09-01T00:00:00Z",
+            deferredItemReplacement: { productId: "premium_yearly" },
+          },
+          { productId: "premium_yearly" },
+        ],
+      },
+    });
+    const runQuery = vi
+      .fn()
+      .mockResolvedValueOnce({
+        _id: "project_scheduled_plan",
+        androidPackageName: "dev.openiap.test",
+      })
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ _id: "files_service_account" })
+      .mockResolvedValueOnce("premium_yearly");
+    const runMutation = vi
+      .fn()
+      .mockResolvedValueOnce({
+        eventId: "event_scheduled_plan",
+        deduped: false,
+      })
+      .mockResolvedValueOnce({ transition: null, active: true });
+
+    await ingestGoogleRtdn._handler(
+      {
+        runAction: vi
+          .fn()
+          .mockResolvedValue({ content: serviceAccountContent }),
+        runMutation,
+        runQuery,
+      },
+      {
+        apiKey: "test_key",
+        rawMessage: "raw",
+        payload: {
+          messageId: "message_scheduled_plan",
+          packageName: "dev.openiap.test",
+          eventTimeMillis: 1_000,
+          subscriptionNotification: {
+            notificationType: 3,
+            purchaseToken: "new_token",
+          },
+        },
+      },
+    );
+
+    expect(runMutation.mock.calls[0]?.[1]).toMatchObject({
+      event: {
+        productId: "premium_monthly",
         expiresAt: Date.parse("2026-09-01T00:00:00Z"),
       },
     });

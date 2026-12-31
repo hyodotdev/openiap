@@ -25,10 +25,26 @@ const RELEASES: ReleaseEntry[] = [
   {
     id: "week-2026-12-28",
     weekStart: "2026-12-28",
-    date: "2026-12-29",
+    date: "2026-12-31",
     pullRequests: [685],
-    tagline: "Projects can be set up for Crosstive apps.",
+    tagline:
+      "Verification follows the plan a subscriber has now, and projects can be set up for Crosstive apps.",
     items: [
+      {
+        kind: "security",
+        topic: "Verification",
+        text: "A Google Play plan change scheduled for the next renewal verifies as the current plan until the new one starts. Sending the scheduled plan as expectedProductId is refused until then, and a Play subscription without an expiry date is no longer valid.",
+      },
+      {
+        kind: "security",
+        topic: "Verification",
+        text: "An App Store transaction that an upgrade replaced now returns isValid: false with the state CANCELED. Verify the transaction of the new plan instead.",
+      },
+      {
+        kind: "security",
+        topic: "Commerce Protocol",
+        text: "The GraphQL endpoint accepts documents of up to 1,000 tokens and refuses aliases in introspection. The protocol's own documents and standard introspection queries are well within the limit.",
+      },
       {
         kind: "feature",
         topic: "Dashboard",

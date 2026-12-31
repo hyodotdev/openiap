@@ -84,6 +84,7 @@ export const appStoreReceiptDataValidator = v.object({
   gracePeriodExpiresDate: v.optional(v.number()),
   revocationDate: v.optional(v.number()),
   revocationReason: v.optional(v.number()),
+  isUpgraded: v.optional(v.boolean()),
   deviceVerification: v.optional(v.string()),
   deviceVerificationNonce: v.optional(v.string()),
   inAppOwnershipType: v.optional(v.string()),
@@ -249,6 +250,7 @@ export function mapToAppStoreReceiptResponse(
     receiptData.expiresDate,
     normalizeAppStoreProductType(receiptData.type),
     receiptData.revocationDate,
+    receiptData.isUpgraded,
   );
 
   return {
@@ -391,10 +393,6 @@ export function mapGooglePlayPurchaseState(
     const subscriptionState = receipt.subscriptionState?.toUpperCase();
 
     switch (subscriptionState) {
-      case "SUBSCRIPTION_STATE_CANCELED":
-        return isAcknowledged(receipt.acknowledgementState)
-          ? HarmonizedPurchaseState.ENTITLED
-          : HarmonizedPurchaseState.PENDING_ACKNOWLEDGMENT;
       case "SUBSCRIPTION_STATE_EXPIRED":
         return HarmonizedPurchaseState.EXPIRED;
       case "SUBSCRIPTION_STATE_PENDING":
@@ -402,7 +400,12 @@ export function mapGooglePlayPurchaseState(
       case "SUBSCRIPTION_STATE_PAUSED":
         return HarmonizedPurchaseState.PENDING;
       case "SUBSCRIPTION_STATE_ACTIVE":
+      case "SUBSCRIPTION_STATE_CANCELED":
       case "SUBSCRIPTION_STATE_IN_GRACE_PERIOD":
+        // Play dates every plan that has started; no date is never access.
+        if (receipt.expiryTime === undefined) {
+          return HarmonizedPurchaseState.UNKNOWN;
+        }
         return isAcknowledged(receipt.acknowledgementState)
           ? HarmonizedPurchaseState.ENTITLED
           : HarmonizedPurchaseState.PENDING_ACKNOWLEDGMENT;
@@ -451,8 +454,10 @@ export function mapAppStorePurchaseState(
   expiresDate?: number,
   type?: AppStoreProductType,
   revocationDate?: number,
+  isUpgraded?: boolean,
 ): HarmonizedPurchaseState {
-  if (revocationDate !== undefined) {
+  // An upgrade ends the replaced transaction at once, whatever its expiresDate.
+  if (revocationDate !== undefined || isUpgraded) {
     return HarmonizedPurchaseState.CANCELED;
   }
 
@@ -603,7 +608,7 @@ export function extractOrderIdFromRemoteResponse(
     // mapSubscriptionResponseToReceiptData selects it.
     if ("lineItems" in parsed && Array.isArray(parsed.lineItems)) {
       const lineItem = selectGoogleSubscriptionLineItem(
-        parsed.lineItems,
+        parsed.lineItems.filter(isRecord),
         expectedProductId,
       );
       if (
@@ -677,7 +682,7 @@ export function extractProductIdFromRemoteResponse(
 
         if ("lineItems" in parsed && Array.isArray(parsed.lineItems)) {
           const lineItem = selectGoogleSubscriptionLineItem(
-            parsed.lineItems,
+            parsed.lineItems.filter(isRecord),
             expectedProductId,
           );
           if (
@@ -773,33 +778,81 @@ function selectGoogleProductLineItem(
   return fallback;
 }
 
-function selectGoogleSubscriptionLineItem(
-  lineItems: unknown[],
-  expectedProductId?: string,
-): Record<string, unknown> | null {
-  let fallback: Record<string, unknown> | null = null;
-  let selected: Record<string, unknown> | null = null;
-  let selectedScore = -Infinity;
+/** The product a Google line item replaced, and how. */
+export function replacementMetadata(item: unknown): {
+  productId?: string;
+  mode?: string;
+} {
+  const replacement = (item as { itemReplacement?: unknown } | null)
+    ?.itemReplacement;
+  if (!replacement || typeof replacement !== "object") return {};
+  const productId = (replacement as { productId?: unknown }).productId;
+  const mode = (replacement as { replacementMode?: unknown }).replacementMode;
+  return {
+    ...(typeof productId === "string" ? { productId } : {}),
+    ...(typeof mode === "string" ? { mode } : {}),
+  };
+}
 
-  for (const lineItem of lineItems) {
-    if (!isRecord(lineItem)) continue;
-    fallback ??= lineItem;
-    if (
-      expectedProductId !== undefined &&
-      lineItem.productId === expectedProductId
-    ) {
-      return lineItem;
-    }
+function googleExpiryOf({ expiryTime }: { expiryTime?: unknown }): number {
+  return typeof expiryTime === "string" ? Date.parse(expiryTime) : NaN;
+}
 
-    if (typeof lineItem.expiryTime !== "string") continue;
-    const score = Date.parse(lineItem.expiryTime);
-    if (!Number.isFinite(score) || score <= selectedScore) continue;
-
-    selected = lineItem;
-    selectedScore = score;
+/**
+ * The product a stored Google subscription is on now. Once its plan has ended,
+ * that is the one active plan that names it as replaced; none or several leave
+ * the stored product. Call it after the store read, whose wait a plan can start in.
+ */
+export function currentGoogleProductId(
+  lineItems: { productId?: string | null; expiryTime?: string | null }[],
+  storedProductId: string,
+): string {
+  const now = Date.now();
+  const stored = lineItems.filter((item) => item.productId === storedProductId);
+  if (!stored.some((item) => googleExpiryOf(item) <= now)) {
+    return storedProductId;
   }
+  const successors = lineItems.filter(
+    (item) =>
+      googleExpiryOf(item) > now &&
+      replacementMetadata(item).productId === storedProductId,
+  );
+  return (
+    (successors.length === 1 ? successors[0].productId : undefined) ??
+    storedProductId
+  );
+}
 
-  return selected ?? fallback;
+/**
+ * Picks the line item a Google subscription verification is about: the expected
+ * product when the caller names one, else the one that ends last. A deferred
+ * plan change lists the new plan with no expiryTime until it starts, so an
+ * undated item is never picked over a dated one. A stored response is read again
+ * later, so the choice never depends on the clock.
+ */
+export function selectGoogleSubscriptionLineItem<
+  T extends { productId?: unknown; expiryTime?: unknown },
+>(lineItems: T[], expectedProductId?: string): T | undefined {
+  const dated = lineItems.filter((item) =>
+    Number.isFinite(googleExpiryOf(item)),
+  );
+  const expected =
+    expectedProductId === undefined
+      ? undefined
+      : (dated.length > 0 ? dated : lineItems).find(
+          (item) => item.productId === expectedProductId,
+        );
+  return (
+    expected ??
+    dated.reduce<T | undefined>(
+      (latest, item) =>
+        latest && googleExpiryOf(latest) >= googleExpiryOf(item)
+          ? latest
+          : item,
+      undefined,
+    ) ??
+    lineItems[0]
+  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

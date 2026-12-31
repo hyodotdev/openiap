@@ -166,6 +166,29 @@ describe("verifyAppStoreReceiptInternalV1 handler", () => {
     });
   });
 
+  it("refuses a transaction Apple marks as upgraded", async () => {
+    const upgraded = {
+      ...verifiedTransaction,
+      type: "Auto-Renewable Subscription",
+      expiresDate: Date.now() + 86_400_000,
+      isUpgraded: true,
+    };
+    appleMocks.verifyAndDecodeTransaction.mockResolvedValue(upgraded);
+    appleMocks.getTransactionInfo.mockResolvedValue({
+      signedTransactionInfo: "server.signed.transaction",
+    });
+
+    await expect(
+      verifyAppStoreReceipt._handler(
+        context() as never,
+        withVerificationSource("apple", {
+          apiKey: "openiap-kit_pk_mobile",
+          jws: compactJws(verifiedTransaction),
+        }),
+      ),
+    ).resolves.toMatchObject({ isValid: false, state: "CANCELED" });
+  });
+
   it("never asks the Server API about a client JWS that fails signature verification", async () => {
     const forgedJws = compactJws({
       transactionId: verifiedTransaction.transactionId,

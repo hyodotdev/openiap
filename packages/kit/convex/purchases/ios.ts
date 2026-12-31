@@ -244,10 +244,12 @@ export async function recordAppStoreVerifiedSubscription(
   },
 ): Promise<void> {
   // Non-renewing passes carry no expiry, so a subscription row would stay
-  // entitled forever; they remain purchases, as on the webhook path.
+  // entitled forever; they remain purchases, as on the webhook path. An
+  // upgraded transaction shares its row with the plan that replaced it.
   if (
     params.transactionData.type !==
-    AppStoreProductType.AUTO_RENEWABLE_SUBSCRIPTION
+      AppStoreProductType.AUTO_RENEWABLE_SUBSCRIPTION ||
+    params.transactionData.isUpgraded
   ) {
     return;
   }
@@ -358,6 +360,7 @@ export async function verifyJWSTransaction(
       gracePeriodExpiresDate: verifiedTransaction.gracePeriodExpiresDate,
       revocationDate: verifiedTransaction.revocationDate,
       revocationReason: verifiedTransaction.revocationReason,
+      isUpgraded: verifiedTransaction.isUpgraded,
       deviceVerification: verifiedTransaction.deviceVerification,
       deviceVerificationNonce: verifiedTransaction.deviceVerificationNonce,
       inAppOwnershipType: verifiedTransaction.inAppOwnershipType,

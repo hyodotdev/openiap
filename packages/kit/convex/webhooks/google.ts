@@ -9,7 +9,12 @@ import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { moneyToMicros } from "../products/play";
 import { publicBaseUrl } from "../utils/helpers";
-import { getProjectByApiKey, googlePlayEnvironment } from "../purchases/shared";
+import {
+  getProjectByApiKey,
+  googlePlayEnvironment,
+  replacementMetadata,
+  selectGoogleSubscriptionLineItem,
+} from "../purchases/shared";
 import {
   assertVerificationSource,
   verificationSourceValidator,
@@ -518,35 +523,6 @@ function parseEpochMs(input: string | undefined | null): number | undefined {
   return Number.isFinite(ms) ? ms : undefined;
 }
 
-export function selectLongestDatedLineItem<
-  T extends { expiryTime?: string | null },
->(lineItems: T[]): T | undefined {
-  return (
-    lineItems.reduce<T | undefined>((acc, item) => {
-      if (!item.expiryTime) return acc;
-      const score = Date.parse(item.expiryTime);
-      if (!Number.isFinite(score)) return acc;
-      const accScore = acc?.expiryTime ? Date.parse(acc.expiryTime) : -Infinity;
-      return score > accScore ? item : acc;
-    }, undefined) ?? lineItems[0]
-  );
-}
-
-function replacementMetadata(item: unknown): {
-  productId?: string;
-  mode?: string;
-} {
-  const replacement = (item as { itemReplacement?: unknown } | null)
-    ?.itemReplacement;
-  if (!replacement || typeof replacement !== "object") return {};
-  const productId = (replacement as { productId?: unknown }).productId;
-  const mode = (replacement as { replacementMode?: unknown }).replacementMode;
-  return {
-    ...(typeof productId === "string" ? { productId } : {}),
-    ...(typeof mode === "string" ? { mode } : {}),
-  };
-}
-
 export function selectSubscriptionMoney<T>(
   plan:
     | {
@@ -606,7 +582,7 @@ async function maybeFetchSubscriptionInfo(
     const ambiguousLineItems = lineItems.length > 1;
     let matched = ambiguousLineItems
       ? undefined
-      : selectLongestDatedLineItem(lineItems);
+      : selectGoogleSubscriptionLineItem(lineItems);
     if (ambiguousLineItems) {
       const sourceProductId =
         payload.subscriptionNotification.subscriptionId ??
@@ -656,6 +632,15 @@ async function maybeFetchSubscriptionInfo(
         matched = canonicalProductId
           ? lineItems.find((item) => item.productId === canonicalProductId)
           : undefined;
+        // A plan scheduled for the next renewal has no expiry yet; the plan it
+        // will replace is still the current one.
+        if (matched && !matched.expiryTime) {
+          matched =
+            lineItems.find(
+              (item) =>
+                item.deferredItemReplacement?.productId === canonicalProductId,
+            ) ?? matched;
+        }
         if (
           payload.subscriptionNotification.notificationType === 4 &&
           data.linkedPurchaseToken

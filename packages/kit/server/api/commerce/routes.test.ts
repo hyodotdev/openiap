@@ -681,6 +681,58 @@ describe("commerce GraphQL adapter", () => {
     expect(body.errors[0].extensions.code).toBe("INVALID_REQUEST");
   });
 
+  it.each([
+    ["direct", "{ __schema { types { a: description } } }"],
+    ["__type", '{ __type(name: "Query") { a: description } }'],
+    [
+      "inline fragment",
+      "{ __schema { types { ... on __Type { a: description } } } }",
+    ],
+    [
+      "named fragment",
+      "{ __schema { types { ...F } } } fragment F on __Type { a: description }",
+    ],
+  ])("refuses introspection aliases (%s)", async (_name, query) => {
+    const response = await post(buildApp(), "/commerce/v1/graphql", { query });
+    const body = await response.json();
+    expect(body.data).toBeUndefined();
+    expect(body.errors[0].message).toContain("does not accept aliases");
+  });
+
+  it("still accepts an alias on an operation's own fields", async () => {
+    const response = await post(buildApp(), "/commerce/v1/graphql", {
+      query:
+        "{ caps: providerCapabilities { version: commerceProtocolVersion } }",
+    });
+    const body = await response.json();
+    expect(body.errors).toBeUndefined();
+    expect(body.data.caps.version).toEqual(expect.any(String));
+  });
+
+  it.each([
+    [
+      "an unused fragment",
+      `{ __typename } fragment F on __Type { ${"name ".repeat(1_000)} }`,
+    ],
+    [
+      "repeated fields with arguments",
+      `{ __schema { types { ${"fields(includeDeprecated: true) { name } ".repeat(200)} } } }`,
+    ],
+  ])(
+    "refuses an oversized document (%s) before validation",
+    async (_name, query) => {
+      const response = await post(buildApp(), "/commerce/v1/graphql", {
+        query,
+      });
+      const body = await response.json();
+      expect(body.data).toBeUndefined();
+      expect(body.errors[0]).toEqual({
+        message: "The GraphQL document does not parse",
+        extensions: { code: "INVALID_REQUEST" },
+      });
+    },
+  );
+
   it("rejects a request with more than one operation", async () => {
     const response = await post(buildApp(), "/commerce/v1/graphql", {
       query:

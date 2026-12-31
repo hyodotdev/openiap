@@ -183,6 +183,24 @@ describe("App Store mappings (real data)", () => {
     });
   });
 
+  it("treats a transaction an upgrade replaced as canceled", () => {
+    expect(
+      mapToAppStoreReceiptResponse({
+        productId: "dev.hyo.martie.basic",
+        type: "Auto-Renewable Subscription",
+        environment: "Sandbox",
+        expiresDate: Date.now() + 86400000,
+        transactionReason: "PURCHASE",
+        isUpgraded: true,
+      }),
+    ).toEqual({
+      isValid: false,
+      state: HarmonizedPurchaseState.CANCELED,
+      productId: "dev.hyo.martie.basic",
+      environment: "Sandbox",
+    });
+  });
+
   it("treats a non-consumable without a transaction reason as entitled", () => {
     const receipt = mapToAppStoreReceiptResponse({
       transactionId: "60002463315105",
@@ -365,6 +383,27 @@ describe("recordAppStoreVerifiedSubscription", () => {
       },
     });
     expect(calls()[0]).toMatchObject({ evidenceAt: 1_767_500_000_000 });
+  });
+
+  it("leaves the shared row to the plan that replaced an upgraded one", async () => {
+    const { ctx, calls } = makeRunMutationRecorder();
+
+    await recordAppStoreVerifiedSubscription(ctx, {
+      projectId: "projects_1" as Id<"projects">,
+      remoteId: "original-transaction-1",
+      purchaseState: HarmonizedPurchaseState.CANCELED,
+      transactionData: {
+        transactionId: "transaction-1",
+        originalTransactionId: "original-transaction-1",
+        productId: "dev.hyo.martie.basic",
+        type: AppStoreProductType.AUTO_RENEWABLE_SUBSCRIPTION,
+        environment: "Sandbox",
+        expiresDate: Date.now() + 86400000,
+        isUpgraded: true,
+      },
+    });
+
+    expect(calls()).toHaveLength(0);
   });
 
   it("skips non-subscription transactions", async () => {

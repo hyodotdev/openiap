@@ -13,6 +13,12 @@ import {
   withAppleEnvironment,
 } from "./action";
 
+const { playPublisher } = vi.hoisted(() => ({ playPublisher: vi.fn() }));
+vi.mock("../purchases/android", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../purchases/android")>()),
+  playPublisher,
+}));
+
 const TOKEN = "play-token-SECRET";
 const PROJECT = "projects_1" as Id<"projects">;
 
@@ -149,6 +155,138 @@ describe("resyncFromStore", () => {
       "purchases/verificationAdmission:consume",
     );
     expect(args).toEqual({ projectId: "projects_1", bucket: "storeResync" });
+  });
+});
+
+describe("a Google re-sync after a deferred plan change started", () => {
+  const ended = {
+    productId: "basic",
+    expiryTime: "2020-01-01T00:00:00Z",
+    latestSuccessfulOrderId: "GPA.basic",
+  };
+  const premium = {
+    productId: "premium",
+    expiryTime: "2099-01-01T00:00:00Z",
+    latestSuccessfulOrderId: "GPA.premium",
+    itemReplacement: { productId: "basic", replacementMode: "DEFERRED" },
+  };
+
+  async function resync(target: Record<string, unknown>, onRead = () => {}) {
+    playPublisher.mockResolvedValueOnce({
+      purchases: {
+        productsv2: {
+          getproductpurchasev2: async () => {
+            throw Object.assign(new Error("not found"), { code: 404 });
+          },
+        },
+        subscriptionsv2: {
+          get: async () => {
+            onRead();
+            return {
+              data: {
+                subscriptionState: "SUBSCRIPTION_STATE_ACTIVE",
+                acknowledgementState: "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
+                lineItems: [ended, premium],
+              },
+            };
+          },
+        },
+      },
+    });
+    const runMutation = vi.fn().mockResolvedValue({});
+    await testableFunction(resyncFromStore)._handler(
+      {
+        runMutation,
+        runQuery: vi
+          .fn()
+          .mockResolvedValueOnce({
+            _id: "projects_1",
+            androidPackageName: "dev.example",
+          })
+          .mockResolvedValueOnce({ store: "google", ...target }),
+      },
+      { projectId: PROJECT, subscriptionId: "subscriptions_1" },
+    );
+    const saved = (name: string) =>
+      runMutation.mock.calls.find(([reference]) =>
+        getFunctionName(reference).endsWith(`:${name}`),
+      )?.[1];
+    return {
+      subscription: saved("applyStoreResync")?.snapshot,
+      purchase: saved("applyPurchaseResync"),
+    };
+  }
+
+  it("moves a subscription stored on the old plan to the new one", async () => {
+    const { subscription } = await resync({
+      kind: "subscription",
+      purchaseToken: TOKEN,
+      productId: "basic",
+    });
+    expect(subscription).toMatchObject({
+      productId: "premium",
+      state: "Active",
+    });
+  });
+
+  it.each([
+    { kind: "subscription", purchaseToken: TOKEN, productId: "basic" },
+    {
+      kind: "purchase",
+      purchaseId: "purchases_1",
+      productId: "basic",
+      requestData: {
+        store: "google",
+        purchaseToken: TOKEN,
+        expectedProductId: "basic",
+      },
+    },
+  ])("follows a plan that starts during a $kind read", async (target) => {
+    const starts = Date.parse(ended.expiryTime);
+    vi.useFakeTimers({ toFake: ["Date"], now: starts - 100 });
+    try {
+      const { subscription } = await resync(target, () =>
+        vi.setSystemTime(starts + 100),
+      );
+      expect(subscription).toMatchObject({
+        productId: "premium",
+        state: "Active",
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps a purchase's verdict on the product its request named", async () => {
+    const named = await resync({
+      kind: "purchase",
+      purchaseId: "purchases_1",
+      productId: "basic",
+      requestData: {
+        store: "google",
+        purchaseToken: TOKEN,
+        expectedProductId: "basic",
+      },
+    });
+    expect(named.purchase).toMatchObject({ state: "EXPIRED", isValid: false });
+    expect(named.subscription).toMatchObject({
+      productId: "premium",
+      state: "Active",
+    });
+
+    // With no product named, the saved row reads the current plan, so the
+    // verdict must be about that plan too.
+    const unnamed = await resync({
+      kind: "purchase",
+      purchaseId: "purchases_1",
+      productId: "basic",
+      requestData: { store: "google", purchaseToken: TOKEN },
+    });
+    expect(unnamed.purchase).toMatchObject({
+      state: "ENTITLED",
+      isValid: true,
+    });
+    expect(unnamed.subscription).toMatchObject({ productId: "premium" });
   });
 });
 

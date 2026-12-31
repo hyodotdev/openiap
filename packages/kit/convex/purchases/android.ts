@@ -13,6 +13,7 @@ import {
   getProjectByApiKey,
   mapToGooglePlayReceiptResponse,
   applyExpectedProductId,
+  selectGoogleSubscriptionLineItem,
   GooglePlayReceiptData,
   receiptResponseValidator,
   isValidState,
@@ -427,7 +428,7 @@ export function mapSubscriptionResponseToReceiptData(args: {
   subscriptionResponse: androidpublisher_v3.Schema$SubscriptionPurchaseV2;
   expectedProductId?: string;
 }): GooglePlayReceiptData {
-  const lineItem = selectSubscriptionLineItem(
+  const lineItem = selectGoogleSubscriptionLineItem(
     args.subscriptionResponse.lineItems ?? [],
     args.expectedProductId,
   );
@@ -467,34 +468,6 @@ export function mapSubscriptionResponseToReceiptData(args: {
     currency: recurringPrice?.currencyCode ?? undefined,
     priceAmountMicros: moneyToMicros(recurringPrice),
   };
-}
-
-function selectSubscriptionLineItem(
-  lineItems: NonNullable<
-    androidpublisher_v3.Schema$SubscriptionPurchaseV2["lineItems"]
-  >,
-  expectedProductId?: string,
-): androidpublisher_v3.Schema$SubscriptionPurchaseLineItem | undefined {
-  if (expectedProductId !== undefined) {
-    const expected = lineItems.find(
-      (lineItem) => lineItem.productId === expectedProductId,
-    );
-    if (expected) return expected;
-  }
-
-  return (
-    lineItems.reduce<
-      androidpublisher_v3.Schema$SubscriptionPurchaseLineItem | undefined
-    >((selected, candidate) => {
-      if (!candidate.expiryTime) return selected;
-      const score = Date.parse(candidate.expiryTime);
-      if (!Number.isFinite(score)) return selected;
-      const selectedScore = selected?.expiryTime
-        ? Date.parse(selected.expiryTime)
-        : -Infinity;
-      return score > selectedScore ? candidate : selected;
-    }, undefined) ?? lineItems[0]
-  );
 }
 
 export function mapProductResponseToReceiptData(args: {
