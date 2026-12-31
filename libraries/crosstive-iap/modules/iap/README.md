@@ -4,7 +4,7 @@ In-app purchases for [Crosstive](https://www.npmjs.com/package/crosstive) apps, 
 
 The functions, types, error codes, and `useIAP` hook match [react-native-iap](https://github.com/hyodotdev/openiap/tree/main/libraries/react-native-iap) and [expo-iap](https://github.com/hyodotdev/openiap/tree/main/libraries/expo-iap), apart from the [limits](#limits) below. This package is a Crosstive module, so your app needs neither Nitro nor Expo.
 
-**[Setup guide](https://openiap.dev/docs/setup/crosstive)** · [API reference](https://openiap.dev/docs/apis) · [Errors](https://openiap.dev/docs/errors)
+**[Setup guide](https://openiap.dev/docs/setup/framework/crosstive)** · [API reference](https://openiap.dev/docs/apis) · [Errors](https://openiap.dev/docs/errors)
 
 ## Requirements
 

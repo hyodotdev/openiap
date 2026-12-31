@@ -11,6 +11,9 @@ type VerificationScope =
   | "google"
   | "amazon"
   | "horizon"
+  | "stripe"
+  | "paddle"
+  | "microsoft"
   | "enqueue"
   | "read"
   | "webhook";

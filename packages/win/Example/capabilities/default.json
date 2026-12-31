@@ -1,0 +1,20 @@
+{
+  "identifier": "bundled-page",
+  "description": "Lets the bundled page (the packaged build) call the purchase bridge; main.rs grants the same permissions to the exact SERVER_URL origin at runtime",
+  "windows": ["main"],
+  "permissions": [
+    "core:event:default",
+    "allow-channel",
+    "allow-checkout-return-url",
+    "allow-close-checkout-return",
+    "allow-open-external",
+    "allow-store-products",
+    "allow-store-purchase",
+    "allow-store-fulfill",
+    "allow-store-unfulfilled",
+    "allow-store-ownership",
+    "allow-store-app-license",
+    "allow-store-id-keys",
+    "allow-iapkit-config"
+  ]
+}

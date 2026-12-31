@@ -76,12 +76,15 @@ describe("no central registry is required", () => {
     expect(validate()(event)).toBe(false);
   });
 
-  it("names the four stores this version knows, without closing the space", () => {
+  it("names the stores this version knows, without closing the space", () => {
     expect([...KNOWN_STORES].sort()).toEqual([
       "amazon",
       "apple",
       "google",
       "horizon",
+      "microsoft",
+      "paddle",
+      "stripe",
     ]);
   });
 

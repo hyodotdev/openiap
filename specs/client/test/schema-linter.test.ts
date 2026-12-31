@@ -350,6 +350,75 @@ input WrongInput {
     ]);
   });
 
+  test('treats missing web type suffixes as errors', () => {
+    const findings = lintSchemaSource(
+      `
+input WrongInput {
+  value: String
+}
+
+type CheckoutWeb {
+  id: String
+}
+`,
+      'type-web.graphql',
+    );
+
+    expect(findings.filter((finding) => finding.rule === 'web-type-suffix')).toEqual([
+      expect.objectContaining({
+        level: 'error',
+        file: 'type-web.graphql',
+        line: 2,
+        message: 'Type "WrongInput" in web file should end with "Web" suffix',
+      }),
+    ]);
+  });
+
+  test('treats missing windows type suffixes as errors', () => {
+    const findings = lintSchemaSource(
+      `
+input WrongInput {
+  value: String
+}
+
+type LicenseWindows {
+  id: String
+}
+`,
+      'type-windows.graphql',
+    );
+
+    expect(findings.filter((finding) => finding.rule === 'windows-type-suffix')).toEqual([
+      expect.objectContaining({
+        level: 'error',
+        file: 'type-windows.graphql',
+        line: 2,
+        message: 'Type "WrongInput" in windows file should end with "Windows" suffix',
+      }),
+    ]);
+  });
+
+  test('requires a suffix when a common type references a web type', () => {
+    const findings = lintSchemaSource(`
+type CheckoutWeb {
+  id: String
+}
+
+type Container {
+  checkout: CheckoutWeb
+  checkoutWeb: CheckoutWeb
+}
+`);
+
+    expect(findings.filter((finding) => finding.rule === 'platform-field-suffix')).toEqual([
+      expect.objectContaining({
+        level: 'error',
+        line: 7,
+        message: 'Field "Container.checkout" references platform-specific type "CheckoutWeb" and must end with "Web"',
+      }),
+    ]);
+  });
+
   test('accepts root operation names and exact platform naming exceptions', () => {
     const findings = lintSchemaSource(
       `

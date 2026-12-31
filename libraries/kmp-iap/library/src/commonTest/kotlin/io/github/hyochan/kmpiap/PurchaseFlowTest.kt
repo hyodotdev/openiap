@@ -1,5 +1,6 @@
 package io.github.hyochan.kmpiap
 
+import io.github.hyochan.kmpiap.openiap.ErrorCode
 import io.github.hyochan.kmpiap.openiap.IapStore
 import io.github.hyochan.kmpiap.openiap.IapkitPurchaseState
 import io.github.hyochan.kmpiap.openiap.PendingPurchaseUpdateAndroid
@@ -8,6 +9,8 @@ import io.github.hyochan.kmpiap.openiap.Purchase
 import io.github.hyochan.kmpiap.openiap.PurchaseAndroid
 import io.github.hyochan.kmpiap.openiap.PurchaseState
 import io.github.hyochan.kmpiap.openiap.PurchaseVerificationProvider
+import io.github.hyochan.kmpiap.openiap.PurchaseWeb
+import io.github.hyochan.kmpiap.openiap.PurchaseWindows
 import io.github.hyochan.kmpiap.openiap.RequestPurchaseAndroidProps
 import io.github.hyochan.kmpiap.openiap.RequestPurchaseIosProps
 import io.github.hyochan.kmpiap.openiap.RequestPurchaseProps
@@ -328,6 +331,42 @@ class PurchaseFlowTest {
             iapkitVerification(result, receipt, isConsumable = false, options)
         }
         assertEquals("IAPKit verified store id other_adapter, expected amazon_example", error.message)
+    }
+
+    @Test
+    fun iapkitRefusesHostedCheckoutAndMicrosoftStorePurchases() {
+        val web = PurchaseWeb(
+            id = "txn",
+            isAutoRenewing = false,
+            isFinishedWeb = false,
+            productId = "premium",
+            purchaseState = PurchaseState.Purchased,
+            purchaseToken = "cs_test_1",
+            quantity = 1,
+            store = IapStore.Stripe,
+            storeId = "stripe",
+            transactionDate = 0.0,
+            transactionId = "txn",
+        )
+        val windows = PurchaseWindows(
+            id = "license",
+            isAutoRenewing = false,
+            isFinishedWindows = true,
+            productId = "premium",
+            purchaseState = PurchaseState.Purchased,
+            quantity = 1,
+            store = IapStore.Microsoft,
+            storeId = "microsoft",
+            transactionDate = 0.0,
+        )
+        val paddle = web.copy(store = IapStore.Paddle, storeId = "paddle", purchaseToken = "txn_1")
+        for (purchase in listOf(web, paddle, windows)) {
+            val error = assertFailsWith<PurchaseException> {
+                iapkitVerificationProps(purchase, IapkitConfirmationOptions())
+            }
+            assertEquals(ErrorCode.FeatureNotSupported, error.error.code)
+            assertTrue(error.error.message.contains("@hyodotdev/openiap-web"))
+        }
     }
 
     @Test

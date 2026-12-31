@@ -54,6 +54,9 @@ struct OpenIapProviderSelection {
     let module: any OpenIapModuleProtocol
 }
 
+// Selection words, the unknown discriminator, Play's Commerce key, and the stores of other platforms.
+private let reservedStoreIds: Set<String> = ["auto", "none", "unknown", "google", "play", "horizon", "amazon", "microsoft", "stripe", "paddle", "ios", "android", "windows", "web"]
+
 @available(iOS 15.0, macOS 14.0, tvOS 16.0, watchOS 8.0, *)
 public enum OpenIapProvider {
     public static let metadataKey = "dev.hyo.openiap.PROVIDER"
@@ -87,7 +90,7 @@ public enum OpenIapProvider {
     ) throws {
         guard storeId.range(of: "^[a-z][a-z0-9_]*$", options: .regularExpression)
                 == storeId.startIndex..<storeId.endIndex,
-              !["auto", "none", "unknown", "play", "google", "horizon", "amazon"].contains(storeId) else {
+              !reservedStoreIds.contains(storeId) else {
             throw configurationError("Invalid Apple provider storeId '\(storeId)'. Use a lowercase stable store id.")
         }
         let pattern = "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-([0-9A-Za-z.-]+))?(?:\\+[0-9A-Za-z.-]+)?$"

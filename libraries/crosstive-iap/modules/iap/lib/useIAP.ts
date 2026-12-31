@@ -199,7 +199,7 @@ const merge = <T extends {id: string}>(current: T[], loaded: T[]): T[] => {
  * });
  * ```
  *
- * @see {@link https://openiap.dev/docs/setup/crosstive}
+ * @see {@link https://openiap.dev/docs/setup/framework/crosstive}
  */
 export function useIAP(options?: UseIAPOptions): UseIAP {
   const [connected, setConnected] = useState(false);

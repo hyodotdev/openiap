@@ -3,6 +3,7 @@
 import { v } from "convex/values";
 
 import { internalAction } from "../_generated/server";
+import { purchaseStoreValidator } from "../schema";
 
 /**
  * Server-side Mixpanel tracking for events the SPA can't observe. The SPA
@@ -30,12 +31,7 @@ export const trackFirstReceiptVerified = internalAction({
   args: {
     projectId: v.id("projects"),
     organizationId: v.id("organizations"),
-    store: v.union(
-      v.literal("apple"),
-      v.literal("google"),
-      v.literal("horizon"),
-      v.literal("amazon"),
-    ),
+    store: purchaseStoreValidator,
   },
   handler: async (_ctx, args) => {
     const token = process.env.MIXPANEL_TOKEN;

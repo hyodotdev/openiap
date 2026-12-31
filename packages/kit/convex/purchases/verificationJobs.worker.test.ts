@@ -15,29 +15,43 @@ import {
   verificationJobFailure,
 } from "./verificationJobs";
 import type { VerificationInput } from "./verificationInput";
+import { classifyVerdict } from "../purchaseIssues/shared";
+import { HarmonizedPurchaseState } from "./purchaseState";
 import {
   AmazonReceiptVerificationError,
   PlayStorePurchaseNotFoundError,
   PlayStoreVerificationError,
 } from "./errors";
 
+const issueContext = vi.hoisted(() => vi.fn());
 const verifiers = vi.hoisted(() => ({
   apple: vi.fn(),
   google: vi.fn(),
   amazon: vi.fn(),
   horizon: vi.fn(),
+  stripe: vi.fn(),
+  paddle: vi.fn(),
+  microsoft: vi.fn(),
 }));
 vi.mock("./ios", () => ({ verifyAppStoreReceipt: verifiers.apple }));
 vi.mock("./android", () => ({ verifyGooglePlayReceipt: verifiers.google }));
 vi.mock("./amazon", () => ({ verifyAmazonReceipt: verifiers.amazon }));
 vi.mock("./horizon", () => ({ verifyHorizonReceipt: verifiers.horizon }));
+vi.mock("./stripe", () => ({ verifyStripeReceipt: verifiers.stripe }));
+vi.mock("./paddle", () => ({ verifyPaddleReceipt: verifiers.paddle }));
+vi.mock("./microsoft", () => ({
+  verifyMicrosoftReceipt: verifiers.microsoft,
+}));
 vi.mock("../purchaseIssues/shared", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../purchaseIssues/shared")>()),
   verifyRecordingIssues: (
     _ctx: unknown,
-    _args: unknown,
+    args: unknown,
     verify: () => Promise<unknown>,
-  ) => verify(),
+  ) => {
+    issueContext(args);
+    return verify();
+  },
 }));
 
 const run = testableFunction(registeredRun);
@@ -108,6 +122,22 @@ describe("queued verification uses the existing store adapters", () => {
     },
     { store: "horizon", userId: "12345", sku: "product.test" },
     { store: "horizon", userId: "12345", sku: "product.test", sandbox: true },
+    {
+      store: "stripe",
+      checkoutSessionId: "cs_test_a1B2c3D4e5F6g7H8",
+      expectedProductId: "product.test",
+    },
+    {
+      store: "paddle",
+      transactionId: `txn_${"a".repeat(26)}`,
+      expectedProductId: "product.test",
+    },
+    {
+      store: "microsoft",
+      productId: "product.test",
+      storeProductId: "9TESTFIXTURE",
+      collectionsKey: `${"a".repeat(40)}.${"b".repeat(80)}.${"c".repeat(40)}`,
+    },
   ])(
     "authenticates and dispatches $store evidence without returning it",
     async (input) => {
@@ -150,6 +180,48 @@ describe("queued verification uses the existing store adapters", () => {
       });
     },
   );
+
+  it("records a queued Microsoft product mismatch against its productId", async () => {
+    const input = {
+      store: "microsoft",
+      productId: "product.test",
+      storeProductId: "9TESTFIXTURE",
+      collectionsKey: `${"a".repeat(40)}.${"b".repeat(80)}.${"c".repeat(40)}`,
+    };
+    const apiKeyHash = "key-hash";
+    const idempotencyHash = "idempotency-hash";
+    const requestHash = "request-hash";
+    const ctx = {
+      runMutation: vi
+        .fn()
+        .mockResolvedValueOnce({
+          apiKeyHash,
+          idempotencyHash,
+          requestHash,
+          status: "running",
+          expiresAt: Date.now() + 60_000,
+          correlationId: "fixture",
+          payload: encryptVerificationJob(
+            JSON.stringify({ apiKey: "openiap-kit_pk_fixture", input }),
+            JSON.stringify([apiKeyHash, idempotencyHash, requestHash]),
+          ),
+        })
+        .mockResolvedValue(null),
+    };
+    const receipt = {
+      isValid: false,
+      state: HarmonizedPurchaseState.INAUTHENTIC,
+      productId: "product.other",
+    };
+    verifiers.microsoft.mockResolvedValue(receipt);
+    await run._handler(ctx, { jobId, lease: "lease" });
+    expect(issueContext).toHaveBeenCalledOnce();
+    const { expectedProductId } = issueContext.mock.calls[0][0];
+    expect(expectedProductId).toBe("product.test");
+    expect(classifyVerdict(receipt, expectedProductId)).toBe(
+      "PRODUCT_MISMATCH",
+    );
+  });
 
   it("does not start store work after the job deadline", async () => {
     const ctx = {

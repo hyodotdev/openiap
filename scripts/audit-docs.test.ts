@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   auditActiveCodeExampleSource,
   auditCanonicalOfferDocs,
+  auditKotlinTabPlatform,
   auditReleaseNotePackageLinks,
   auditReleaseNoteVersionAnchors,
   auditSubscriptionFailureDocs,
@@ -9,6 +10,29 @@ import {
   findWebhookTransportDrift,
   type CanonicalOfferDocsSources,
 } from "./audit-docs";
+
+describe("Kotlin tab platforms", () => {
+  const tab = (key: string, code: string) =>
+    `<LanguageTabs>{{ ${key}: (<CodeBlock language="kotlin">{\`${code}\`}</CodeBlock>) }}</LanguageTabs>`;
+
+  test.each([
+    "kmpIAP.syncIOS()",
+    "import io.github.hyochan.kmpiap.kmpIapInstance",
+    "suspend fun syncIOS(): Boolean",
+  ])("flags KMP code under kotlin: %s", (code) => {
+    expect(auditKotlinTabPlatform("sync.tsx", tab("kotlin", code))).toEqual([
+      expect.objectContaining({ rule: "R16" }),
+    ]);
+    expect(auditKotlinTabPlatform("sync.tsx", tab("kmp", code))).toEqual([]);
+  });
+
+  test("accepts Android code that mentions KMP in a comment", () => {
+    const code = "// kmpIAP is under KMP.\nopenIapStore.fetchProducts(request)";
+    expect(auditKotlinTabPlatform("fetch.tsx", tab("kotlin", code))).toEqual(
+      [],
+    );
+  });
+});
 
 describe("subscription failure docs", () => {
   const validClaims = `
@@ -149,10 +173,15 @@ describe("verify purchase type docs", () => {
       '<AnchorLink id="verify-purchase-result-horizon"><table><tbody>',
       '<AnchorLink id="verify-purchase-result-horizon"><table><tbody><tr><td><code>success</code></td><td>Deprecated alias for <code>isValid</code></td></tr>',
     );
-    expect(auditVerifyPurchaseDocs("verify-purchase.tsx", invalid, generatedTypes))
-      .toEqual([expect.objectContaining({ rule: "R14", message: expect.stringContaining("removed") })]);
+    expect(
+      auditVerifyPurchaseDocs("verify-purchase.tsx", invalid, generatedTypes),
+    ).toEqual([
+      expect.objectContaining({
+        rule: "R14",
+        message: expect.stringContaining("removed"),
+      }),
+    ]);
   });
-
 });
 
 const VALID_GENERATED_OFFER_TYPES = {
@@ -564,7 +593,9 @@ describe("canonical offer docs audit", () => {
 
     expect(
       auditCanonicalOfferDocs(
-        validOfferDocsSources({ generatedOfferTypes: { swift: generatedSwift } }),
+        validOfferDocsSources({
+          generatedOfferTypes: { swift: generatedSwift },
+        }),
       ),
     ).toEqual([]);
   });

@@ -131,6 +131,74 @@
         }
       }
     },
+    "StripeEvidence": {
+      "description": "Experimental (alpha; SPEC.md 12). Store evidence for one purchase paid in Stripe's hosted checkout. The id is a pointer, not proof: the provider reads the session with its own Stripe credentials.",
+      "type": "object",
+      "required": [
+        "checkoutSessionId"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "checkoutSessionId": {
+          "description": "The id a hosted checkout gives one payment. Bounded to keep an oversized body off the store API.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      }
+    },
+    "PaddleEvidence": {
+      "description": "Experimental (alpha; SPEC.md 12). Store evidence for one purchase paid in Paddle's checkout. The id is a pointer, not proof: the provider reads the transaction with its own Paddle credentials.",
+      "type": "object",
+      "required": [
+        "transactionId"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "transactionId": {
+          "description": "The id a hosted checkout gives one payment. Bounded to keep an oversized body off the store API.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      }
+    },
+    "MicrosoftEvidence": {
+      "description": "Experimental (alpha; SPEC.md 12). Store evidence for one Microsoft Store add-on. The Store issues no receipt: the app makes Store ID keys for the signed-in user, and the provider reads that user's add-ons with them. Whoever holds a key gets the same answer until it expires, so a verdict does not say who is asking.",
+      "type": "object",
+      "required": [
+        "productId",
+        "storeProductId",
+        "collectionsKey"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "productId": {
+          "description": "A store add-on SKU. Bounded to a predictable identifier length.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "storeProductId": {
+          "description": "A store add-on SKU. Bounded to a predictable identifier length.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "collectionsKey": {
+          "description": "A Microsoft Store ID key: a signed token the Store makes on the device for one user. Bounded to keep an oversized body off the store API.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000
+        },
+        "purchaseKey": {
+          "description": "A Microsoft Store ID key: a signed token the Store makes on the device for one user. Bounded to keep an oversized body off the store API.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000
+        }
+      }
+    },
     "VerifyPurchaseInput": {
       "description": "One purchase's store evidence, discriminated by `store`. The store space stays open: a provider that does not integrate the named store rejects the call with UNSUPPORTED_STORE rather than failing schema validation, so a future store is a MINOR evidence-member addition, not a breaking change. For each store this version names, the matching evidence member is required.",
       "type": "object",
@@ -153,6 +221,15 @@
         },
         "amazon": {
           "$ref": "#/$defs/AmazonEvidence"
+        },
+        "stripe": {
+          "$ref": "#/$defs/StripeEvidence"
+        },
+        "paddle": {
+          "$ref": "#/$defs/PaddleEvidence"
+        },
+        "microsoft": {
+          "$ref": "#/$defs/MicrosoftEvidence"
         }
       },
       "allOf": [
@@ -233,6 +310,66 @@
             },
             "required": [
               "amazon"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "store": {
+                "const": "stripe"
+              }
+            },
+            "required": [
+              "store"
+            ]
+          },
+          "then": {
+            "properties": {
+              "stripe": {}
+            },
+            "required": [
+              "stripe"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "store": {
+                "const": "paddle"
+              }
+            },
+            "required": [
+              "store"
+            ]
+          },
+          "then": {
+            "properties": {
+              "paddle": {}
+            },
+            "required": [
+              "paddle"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "store": {
+                "const": "microsoft"
+              }
+            },
+            "required": [
+              "store"
+            ]
+          },
+          "then": {
+            "properties": {
+              "microsoft": {}
+            },
+            "required": [
+              "microsoft"
             ]
           }
         }
@@ -283,7 +420,7 @@
       }
     },
     "BindPurchaseInput": {
-      "description": "Connects verified store evidence to the adopter's own opaque user identity. Binding is a server-side account mutation: only the server role may call it, and possession of a purchase token is deliberately not proof of ownership — a provider MUST refuse to move an existing binding through this operation.",
+      "description": "Connects verified store evidence to the adopter's own opaque user identity. Binding is a server-side account mutation: only the server role may call it, and possession of a purchase token is deliberately not proof of ownership — a provider MUST refuse to move an existing binding through this operation. It has no Microsoft Store evidence: access there is read with keys that belong to the user and expire, so a binding could not be checked again.",
       "type": "object",
       "required": [
         "userId",
@@ -308,6 +445,12 @@
         },
         "amazon": {
           "$ref": "#/$defs/AmazonEvidence"
+        },
+        "stripe": {
+          "$ref": "#/$defs/StripeEvidence"
+        },
+        "paddle": {
+          "$ref": "#/$defs/PaddleEvidence"
         }
       },
       "allOf": [
@@ -390,11 +533,51 @@
               "amazon"
             ]
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "store": {
+                "const": "stripe"
+              }
+            },
+            "required": [
+              "store"
+            ]
+          },
+          "then": {
+            "properties": {
+              "stripe": {}
+            },
+            "required": [
+              "stripe"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "store": {
+                "const": "paddle"
+              }
+            },
+            "required": [
+              "store"
+            ]
+          },
+          "then": {
+            "properties": {
+              "paddle": {}
+            },
+            "required": [
+              "paddle"
+            ]
+          }
         }
       ]
     },
     "BindPurchaseResult": {
-      "description": "Whether a binding now exists between this user and the evidenced purchase. For a store the provider integrates, `bound: false` covers every non-binding outcome — unknown evidence, evidence bound to a different user — without distinguishing them, so the operation cannot be used to probe whether someone else's purchase exists. A store the provider does not integrate is UNSUPPORTED_STORE. Re-binding the same user to the same evidence is idempotent and reports `bound: true`.",
+      "description": "Whether a binding now exists between this user and the evidenced purchase. For a store the provider integrates, `bound: false` covers every non-binding outcome — unknown evidence, evidence bound to a different user — without distinguishing them, so the operation cannot be used to probe whether someone else's purchase exists. A store the provider does not integrate, or whose purchases it cannot bind, is UNSUPPORTED_STORE. Re-binding the same user to the same evidence is idempotent and reports `bound: true`.",
       "type": "object",
       "required": [
         "bound"

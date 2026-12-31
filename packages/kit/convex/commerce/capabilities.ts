@@ -110,6 +110,55 @@ export const PROVIDER_CAPABILITIES: Record<
       "unverified; App Tester does not certify them. See " +
       "https://kit.openiap.dev/docs/verification/amazon for beta limits.",
   },
+  stripe: {
+    supportsInitialValidation: true,
+    supportsServerNotifications: false,
+    supportsSubscriptions: false,
+    supportsRenewalEvents: false,
+    supportsRefundEvents: false,
+    supportsExpiration: false,
+    supportsReconciliation: false,
+    supportsEntitlements: true,
+    supportsRevenueAmount: false,
+    notes:
+      "Stripe support is in alpha. IAPKit reads the Checkout Session when the app " +
+      "verifies and again on every entitlements read of a bound purchase. It " +
+      "receives no Stripe webhook, so it sees no renewal, refund or expiration " +
+      "event and keeps no canonical subscription record.",
+  },
+  paddle: {
+    supportsInitialValidation: true,
+    supportsServerNotifications: false,
+    supportsSubscriptions: false,
+    supportsRenewalEvents: false,
+    supportsRefundEvents: false,
+    supportsExpiration: false,
+    supportsReconciliation: false,
+    supportsEntitlements: true,
+    supportsRevenueAmount: false,
+    notes:
+      "Paddle support is in alpha. IAPKit reads the transaction when the app " +
+      "verifies and again on every entitlements read of a bound purchase. It " +
+      "receives no Paddle webhook, so it sees no renewal, refund or expiration " +
+      "event and keeps no canonical subscription record.",
+  },
+  microsoft: {
+    supportsInitialValidation: true,
+    supportsServerNotifications: false,
+    supportsSubscriptions: false,
+    supportsRenewalEvents: false,
+    supportsRefundEvents: false,
+    supportsExpiration: false,
+    supportsReconciliation: false,
+    supportsEntitlements: false,
+    supportsRevenueAmount: false,
+    notes:
+      "Microsoft Store support is in alpha. IAPKit reads the user's add-ons " +
+      "with the Store ID keys in the request and keeps them only in an async " +
+      "verification job's encrypted payload until that job finishes, so it " +
+      "cannot read them again later: no binding, entitlements read or " +
+      "scheduled pass. It does not read the Clawback queue.",
+  },
 };
 
 /** Stores that can produce normalized subscription lifecycle events today. */

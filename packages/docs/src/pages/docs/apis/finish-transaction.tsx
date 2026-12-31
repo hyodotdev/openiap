@@ -6,6 +6,11 @@ import LanguageTabs from '../../../components/LanguageTabs';
 import SEO from '../../../components/SEO';
 import StoreConnectionCallout from '../../../components/StoreConnectionCallout';
 import { useScrollToHash } from '../../../hooks/useScrollToHash';
+import {
+  WEB_FINISH_TRANSACTION,
+  WINDOWS_FINISH_TRANSACTION,
+} from '../../../lib/webWindowsExamples';
+import { ExperimentalApiNote } from '../../../components/ExperimentalPlatformNotes';
 
 function FinishTransaction() {
   useScrollToHash();
@@ -50,6 +55,8 @@ function FinishTransaction() {
 
       <StoreConnectionCallout />
 
+      <ExperimentalApiNote />
+
       <h2>Signature</h2>
       <LanguageTabs>
         {{
@@ -81,6 +88,19 @@ interface MutationFinishTransactionArgs {
           ),
           csharp: (
             <CodeBlock language="csharp">{`Task<string> FinishTransactionAsync(PurchaseInput purchase, bool? isConsumable = null);`}</CodeBlock>
+          ),
+          web: (
+            <CodeBlock language="typescript">{`finishTransaction(args: {
+  purchase: Pick<PurchaseWeb, 'id'>;
+}): Promise<PurchaseWeb>`}</CodeBlock>
+          ),
+          rust: (
+            <CodeBlock language="rust">{`fn fulfill_consumable(
+    &self,
+    store_id: &str,
+    quantity: u32,
+    tracking_id: GUID,
+) -> Result<(), PurchaseError>`}</CodeBlock>
           ),
         }}
       </LanguageTabs>
@@ -217,6 +237,15 @@ using OpenIap.Maui;
 await OpenIapClient.Mutation.FinishTransactionAsync(
     purchase: new PurchaseInput(purchase),
     isConsumable: true);`}</CodeBlock>
+          ),
+          web: (
+            <CodeBlock
+              language="typescript"
+              children={WEB_FINISH_TRANSACTION}
+            />
+          ),
+          rust: (
+            <CodeBlock language="rust" children={WINDOWS_FINISH_TRANSACTION} />
           ),
         }}
       </LanguageTabs>

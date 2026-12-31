@@ -227,6 +227,9 @@ describe("stats helpers — round-trip integration", () => {
       google: 0,
       horizon: 0,
       amazon: 0,
+      stripe: 0,
+      paddle: 0,
+      microsoft: 0,
       googleOrders: 0,
       valid: 0,
       invalid: 0,
@@ -251,6 +254,9 @@ describe("stats helpers — round-trip integration", () => {
       google: 4,
       horizon: 0,
       amazon: 0,
+      stripe: 0,
+      paddle: 0,
+      microsoft: 0,
       googleOrders: 2,
       valid: 5,
       invalid: 2,
@@ -273,6 +279,9 @@ describe("stats helpers — round-trip integration", () => {
       google: 0,
       horizon: 0,
       amazon: 0,
+      stripe: 0,
+      paddle: 0,
+      microsoft: 0,
       googleOrders: 0,
       valid: 0,
       invalid: 0,
@@ -293,10 +302,41 @@ describe("stats helpers — round-trip integration", () => {
       google: 0,
       horizon: 0,
       amazon: 0,
+      stripe: 0,
+      paddle: 0,
+      microsoft: 0,
       googleOrders: 0,
       valid: 1,
       invalid: 0,
     });
+  });
+
+  it("writes a direct store's counter only while it counts something, so an older schema still fits", async () => {
+    const direct = ["stripe", "paddle", "microsoft"];
+    const written = async () => {
+      const row = await ctx.db.query("purchaseStats").first();
+      return Object.entries(row ?? {})
+        .filter(([key, value]) => direct.includes(key) && value !== undefined)
+        .map(([key]) => key);
+    };
+    const apply = (store: "apple" | "stripe", count: 1 | -1) =>
+      applyPurchaseStatsDelta(ctx, PROJECT_ID as never, {
+        total: count,
+        [store]: count,
+        valid: count,
+      });
+
+    await apply("apple", 1);
+    expect(await written()).toEqual([]);
+    await apply("apple", 1);
+    expect(await written()).toEqual([]);
+    await recomputePurchaseStatsForProject(ctx, PROJECT_ID as never);
+    expect(await written()).toEqual([]);
+
+    await apply("stripe", 1);
+    expect(await written()).toEqual(["stripe"]);
+    await apply("stripe", -1);
+    expect(await written()).toEqual([]);
   });
 
   it("accumulates correctly across multiple insert-deltas for mixed stores/validity", async () => {
@@ -340,6 +380,9 @@ describe("stats helpers — round-trip integration", () => {
       google: 2,
       horizon: 1,
       amazon: 1,
+      stripe: 0,
+      paddle: 0,
+      microsoft: 0,
       // only the second google insert had an orderId
       googleOrders: 1,
       valid: 3,
@@ -371,6 +414,9 @@ describe("stats helpers — round-trip integration", () => {
       google: 0,
       horizon: 0,
       amazon: 0,
+      stripe: 0,
+      paddle: 0,
+      microsoft: 0,
       googleOrders: 0,
       valid: 0,
       invalid: 1,
@@ -393,6 +439,9 @@ describe("stats helpers — round-trip integration", () => {
       google: 0,
       horizon: 0,
       amazon: 1,
+      stripe: 0,
+      paddle: 0,
+      microsoft: 0,
       googleOrders: 0,
       valid: 0,
       invalid: 1,
@@ -528,6 +577,9 @@ describe("stats helpers — round-trip integration", () => {
       google: 0,
       horizon: 0,
       amazon: 0,
+      stripe: 0,
+      paddle: 0,
+      microsoft: 0,
       googleOrders: 0,
       valid: 0,
       invalid: 0,
@@ -612,6 +664,9 @@ describe("stats helpers — round-trip integration", () => {
       google: 3,
       horizon: 1,
       amazon: 1,
+      stripe: 0,
+      paddle: 0,
+      microsoft: 0,
       // GPA.order-1 counted once despite two rows; pending-ack row
       // doesn't contribute.
       googleOrders: 1,
@@ -751,6 +806,9 @@ describe("stats helpers — round-trip integration", () => {
       google: 1,
       horizon: 1,
       amazon: 2,
+      stripe: 0,
+      paddle: 0,
+      microsoft: 0,
       googleOrders: 1,
       valid: 4,
       invalid: 1,
@@ -822,6 +880,9 @@ describe("stats helpers — round-trip integration", () => {
         google: 0,
         horizon: 1,
         amazon: 1,
+        stripe: 0,
+        paddle: 0,
+        microsoft: 0,
         googleOrders: 0,
         valid: 2,
         invalid: 0,

@@ -5,6 +5,13 @@ def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2/'
 def centralHosts = ['repo.maven.apache.org', 'repo1.maven.org']
 def fallbackName = 'MavenCentralFallback'
 
+// Gradle keeps downloading a module from the repository that first served it,
+// so one cached before the mirror had it stays on Central. retry-gradle.sh sets
+// this after a 429 to look the module up again, mirror first.
+if (System.getenv('OPENIAP_GRADLE_REFRESH_DEPENDENCIES') == 'true') {
+  gradle.startParameter.refreshDependencies = true
+}
+
 def useMirror = { repos ->
   repos.all { repo ->
     if (repo instanceof MavenArtifactRepository && repo.name != fallbackName &&

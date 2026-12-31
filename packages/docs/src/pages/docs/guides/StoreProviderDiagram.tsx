@@ -135,7 +135,7 @@ export default function StoreProviderDiagram() {
         </ol>
         <p>
           The store provider runs on the device. A{' '}
-          <Link to="/commerce-protocol">Commerce Protocol provider</Link> runs
+          <Link to="/protocols/commerce">Commerce Protocol provider</Link> runs
           on your backend. Selecting a store provider does not add receipt
           verification support to a backend.
         </p>

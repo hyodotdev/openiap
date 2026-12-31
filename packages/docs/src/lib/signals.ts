@@ -1,24 +1,35 @@
 import { signal } from '@preact/signals-react';
 import { readPreference, savePreference } from './storage';
 
-export const CODE_LANGUAGES = [
-  'swift',
-  'kotlin',
-  'typescript',
-  'dart',
-  'csharp',
-  'kmp',
-  'gdscript',
+/** One tab per language; each language lists the platforms its code runs on. */
+export const CODE_LANGUAGE_GROUPS = [
+  { label: 'Swift', platforms: { swift: 'iOS / macOS' } },
+  { label: 'Kotlin', platforms: { kotlin: 'Android', kmp: 'KMP' } },
+  {
+    label: 'TypeScript',
+    platforms: { typescript: 'Expo / React Native', web: 'Web / Linux' },
+  },
+  { label: 'Dart', platforms: { dart: 'Flutter' } },
+  { label: 'C#', platforms: { csharp: 'MAUI' } },
+  { label: 'GDScript', platforms: { gdscript: 'Godot' } },
+  { label: 'Rust', platforms: { rust: 'Windows' } },
 ] as const;
 
-export type CodeLanguage = (typeof CODE_LANGUAGES)[number];
+type KeysOfEach<T> = T extends unknown ? keyof T : never;
+
+export type CodeLanguage = KeysOfEach<
+  (typeof CODE_LANGUAGE_GROUPS)[number]['platforms']
+>;
 
 export const DEFAULT_CODE_LANGUAGE: CodeLanguage = 'swift';
 const CODE_LANGUAGE_STORAGE_KEY = 'openiap-docs-code-language';
 
 const getStoredCodeLanguage = (): CodeLanguage => {
   const isCodeLanguage = (value: string | null): value is CodeLanguage =>
-    CODE_LANGUAGES.some((language) => language === value);
+    value !== null &&
+    CODE_LANGUAGE_GROUPS.some(({ platforms }) =>
+      Object.keys(platforms).includes(value)
+    );
   const storedLanguage = readPreference(CODE_LANGUAGE_STORAGE_KEY);
   return isCodeLanguage(storedLanguage)
     ? storedLanguage

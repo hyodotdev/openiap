@@ -97,12 +97,13 @@ Bindings cannot move between app accounts through this operation. Only evidence
 currently in state `ENTITLED` binds. Amazon consumables verify as
 `READY_TO_CONSUME` and answer `bound: false`, because the application’s own
 ledger fulfills them once; Horizon's `verify_entitlement` returns no product type. An app
-account holds at most 20 bound Amazon and Horizon purchases per project; Apple
-and Google one-time links are never rechecked and do not count. The 21st binding answers
+account holds at most 20 bound Amazon, Horizon, Stripe and Paddle purchases per
+project; Apple and Google one-time links are never rechecked and do not count. The 21st binding answers
 `bound: false`, as §4.4 requires for every non-binding outcome, and IAPKit logs
 the refusal; a new binding can never push an account past the read bound. Before
 refusing, IAPKit releases the caller's own bound purchases the store no longer
-honours, so refunded and revoked receipts cannot hold the cap for good. A row
+honours, so refunded and revoked receipts cannot hold the cap for good. That
+includes a subscription whose payment is overdue, which may recover later. A row
 keeps its binding until the cap is actually contended, so the entitlements read
 is unchanged until then; a released row needs a fresh `bindPurchase` before it
 is read again.

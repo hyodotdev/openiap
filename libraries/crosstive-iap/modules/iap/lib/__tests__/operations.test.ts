@@ -225,6 +225,23 @@ describe('finishTransaction', () => {
 });
 
 describe('verifyPurchaseWithProvider', () => {
+  it.each([
+    ['stripe', {checkoutSessionId: 'cs_test_1'}],
+    ['paddle', {transactionId: 'txn_1'}],
+    [
+      'microsoft',
+      {productId: 'pro', storeProductId: '9NBLGGH4R315', collectionsKey: 'k'},
+    ],
+  ])('refuses a %s payload before any native call', async (store, payload) => {
+    await expect(
+      IAP.verifyPurchaseWithProvider({
+        provider: 'iapkit',
+        iapkit: {apiKey: 'key', apple: {jws: 'jws'}, [store]: payload},
+      }),
+    ).rejects.toMatchObject({code: ErrorCode.FeatureNotSupported});
+    expect(Iap.verifyPurchaseWithProvider).not.toHaveBeenCalled();
+  });
+
   it('fills storeId and leaves out empty optional fields', async () => {
     Iap.verifyPurchaseWithProvider.mockResolvedValue({
       provider: 'iapkit',

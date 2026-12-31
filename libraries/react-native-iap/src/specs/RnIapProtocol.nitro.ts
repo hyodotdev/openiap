@@ -30,6 +30,7 @@ import type {
   NitroSubscriptionStatus,
   NitroVerifyPurchaseWithProviderProps,
   NitroVerifyPurchaseWithProviderResult,
+  RequestPurchaseResult,
   RnIap,
 } from './RnIap.nitro';
 import type {
@@ -40,7 +41,6 @@ import type {
   ExternalPurchaseCustomLinkTokenTypeIOS,
   ExternalPurchaseLinkResultIOS,
   ExternalPurchaseNoticeResultIOS,
-  RequestPurchaseResult,
 } from '../types';
 
 // Explicit schema field aliases keep native constructor order stable.

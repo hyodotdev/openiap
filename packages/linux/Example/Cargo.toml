@@ -1,0 +1,18 @@
+[package]
+name = "openiap-linux-example"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "Linux example app: the web sample in a Tauri window, purchases through hosted checkout in the system browser"
+license = "MIT"
+
+[dependencies]
+getrandom = "0.3"
+serde = { version = "1", features = ["derive"] }
+tauri = "2.13"
+
+[dev-dependencies]
+serde_json = "1"
+
+[build-dependencies]
+tauri-build = "2.8"

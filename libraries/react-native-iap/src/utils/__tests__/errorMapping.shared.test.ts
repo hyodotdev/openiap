@@ -31,6 +31,10 @@ describe('shared errorMapping', () => {
       ErrorCode.ServiceDisconnected,
     );
     expect(ErrorCodeUtils.fromPlatformCode(1, 'ios')).toBe(ErrorCode.Unknown);
+    expect(ErrorCodeUtils.fromPlatformCode(1, 'web')).toBe(ErrorCode.Unknown);
+    expect(ErrorCodeUtils.fromPlatformCode(1, 'windows')).toBe(
+      ErrorCode.Unknown,
+    );
   });
 
   it.each([

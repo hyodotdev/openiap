@@ -139,7 +139,7 @@ export default function CommerceCompositionProof(): React.JSX.Element {
         {(['apple', 'google', 'amazon', 'horizon'] as const).map((store) => (
           <Link
             key={store}
-            to={`/commerce-protocol/getting-started?store=${store}#purchase-buy`}
+            to={`/protocols/commerce/getting-started?store=${store}#purchase-buy`}
           >
             Follow {COMMERCE_STORE_LABELS[store]} →
           </Link>
@@ -249,7 +249,7 @@ export default function CommerceCompositionProof(): React.JSX.Element {
         </p>
       </details>
       <p>
-        <Link to="/commerce-protocol/implementation#build-brief">
+        <Link to="/protocols/commerce/implementation#build-brief">
           Use this acceptance flow in your AI brief →
         </Link>
       </p>

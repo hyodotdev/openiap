@@ -218,8 +218,9 @@ Ask me to choose any missing store, product, or backend. Show the working flow a
         </AnchorLink>
         <p>
           You choose the store, product, and what it unlocks. AI follows your{' '}
-          <Link to="/docs/setup">framework’s setup guide</Link> and implements
-          the flow. Review the running app and test purchases before shipping.
+          <Link to="/docs/setup/framework">framework’s setup guide</Link> and
+          implements the flow. Review the running app and test purchases before
+          shipping.
         </p>
         <details>
           <summary>Before shipping: sandbox checks</summary>
@@ -253,7 +254,7 @@ Ask me to choose any missing store, product, or backend. Show the working flow a
           you also want AI to connect services with Commerce Protocol.
         </p>
         <AnchorLink id="integration" level="h2">
-          <Link to="/commerce-protocol">Commerce Protocol</Link>: build with AI
+          <Link to="/protocols/commerce">Commerce Protocol</Link>: build with AI
         </AnchorLink>
         <p>
           Keep your paywall, experiments, or analytics. Connect them to a
@@ -581,7 +582,7 @@ npm run demo:experience`}</CodeBlock>
             access after cancellation and sent updates to the same receiver.
           </p>
           <p>
-            <Link to="/commerce-protocol/ecosystem#composition-proof">
+            <Link to="/protocols/commerce/ecosystem#composition-proof">
               Compare the results and run the code
             </Link>{' '}
             ·{' '}
@@ -605,7 +606,7 @@ npm run demo:experience`}</CodeBlock>
             and authenticated customer identity stay on the backend.
           </p>
           <p>
-            Read the <Link to="/commerce-protocol/ecosystem">role guide</Link>{' '}
+            Read the <Link to="/protocols/commerce/ecosystem">role guide</Link>{' '}
             or give AI the{' '}
             <a href={COMMERCE_PROTOCOL_LINKS.buildBrief}>backend build guide</a>{' '}
             when implementing a commerce service.
@@ -630,7 +631,7 @@ npm run demo:experience`}</CodeBlock>
             <li>
               <strong>Check the result.</strong> Run the cases below. For your
               own backend, AI should also follow the{' '}
-              <Link to="/commerce-protocol/implementation#build-brief">
+              <Link to="/protocols/commerce/implementation#build-brief">
                 backend build instructions
               </Link>
               .
@@ -686,7 +687,7 @@ npm run demo:experience`}</CodeBlock>
             These seven steps explain the earlier reference backend. Each links
             a recorded task to its code changes and running result. For a
             paywall or analytics service, AI uses the{' '}
-            <Link to="/commerce-protocol/ecosystem#composition-proof">
+            <Link to="/protocols/commerce/ecosystem#composition-proof">
               app connection and event receiver
             </Link>{' '}
             around this backend.
@@ -701,7 +702,7 @@ npm run demo:experience`}</CodeBlock>
             autoScroll={false}
           />
           <p>
-            <Link to="/commerce-protocol/implementation#local-example">
+            <Link to="/protocols/commerce/implementation#local-example">
               Run this example locally
             </Link>{' '}
             without a store account or payment. Before shipping your app, repeat
@@ -711,7 +712,7 @@ npm run demo:experience`}</CodeBlock>
             <summary>Run instructions and further references</summary>
             <p>
               Follow the{' '}
-              <Link to="/commerce-protocol/implementation#local-example">
+              <Link to="/protocols/commerce/implementation#local-example">
                 local setup instructions for the recorded source
               </Link>
               . Run its install, test, and start commands, then open{' '}
@@ -720,7 +721,7 @@ npm run demo:experience`}</CodeBlock>
             </p>
             <p>
               Follow{' '}
-              <Link to="/commerce-protocol/getting-started">
+              <Link to="/protocols/commerce/getting-started">
                 one purchase from payment to access
               </Link>{' '}
               to compare the example with IAPKit’s server code and checks. The

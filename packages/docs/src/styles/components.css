@@ -40,6 +40,7 @@
 
 .btn:focus-visible,
 .language-tab:focus-visible,
+.language-platform:focus-visible,
 .platform-tab:focus-visible {
   outline: 2px solid var(--primary-color);
   outline-offset: 3px;
@@ -292,6 +293,43 @@
   right: 0;
   height: 2px;
   background: var(--primary-color);
+}
+
+/* The platforms of the open language, between its tab and the code. */
+.language-platforms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-xs);
+  padding: var(--spacing-xs) var(--spacing-md);
+  border: 1px solid var(--border-color);
+  border-top: none;
+  border-bottom: none;
+}
+
+.language-platform {
+  padding: 0.15rem 0.6rem;
+  background: none;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+button.language-platform {
+  cursor: pointer;
+}
+
+button.language-platform:hover {
+  color: var(--text-primary);
+}
+
+.language-platform.active {
+  color: var(--primary-color);
+  border-color: var(--primary-color);
 }
 
 .language-tabs-content {

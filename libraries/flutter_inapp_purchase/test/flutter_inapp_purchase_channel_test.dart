@@ -3255,6 +3255,62 @@ void main() {
   });
 
   group('verifyPurchaseWithProvider', () {
+    test('refuses web and Windows payloads before calling native', () async {
+      final calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (MethodCall call) async {
+        calls.add(call);
+        return call.method == 'initConnection' ? true : null;
+      });
+      final iap = FlutterInappPurchase.private(
+        FakePlatform(operatingSystem: 'ios'),
+      );
+      await iap.initConnection();
+
+      const apple = types.RequestVerifyPurchaseWithIapkitAppleProps(
+        jws: 'test-jws',
+      );
+      for (final props in const [
+        types.RequestVerifyPurchaseWithIapkitProps(
+          apple: apple,
+          stripe: types.RequestVerifyPurchaseWithIapkitStripeProps(
+            checkoutSessionId: 'cs_test_fixture0001',
+          ),
+        ),
+        types.RequestVerifyPurchaseWithIapkitProps(
+          apple: apple,
+          paddle: types.RequestVerifyPurchaseWithIapkitPaddleProps(
+            transactionId: 'txn_fixture',
+          ),
+        ),
+        types.RequestVerifyPurchaseWithIapkitProps(
+          microsoft: types.RequestVerifyPurchaseWithIapkitMicrosoftProps(
+            collectionsKey: 'collections-key',
+            productId: 'premium.monthly',
+            storeProductId: '9TESTFIXTURE',
+          ),
+        ),
+      ]) {
+        await expectLater(
+          iap.verifyPurchaseWithProvider(
+            provider: types.PurchaseVerificationProvider.Iapkit,
+            iapkit: props,
+          ),
+          throwsA(
+            isA<PurchaseError>().having(
+              (error) => error.code,
+              'code',
+              types.ErrorCode.FeatureNotSupported,
+            ),
+          ),
+        );
+      }
+      expect(
+        calls.where((call) => call.method == 'verifyPurchaseWithProvider'),
+        isEmpty,
+      );
+    });
+
     test('throws when connection not initialized', () async {
       final iap = FlutterInappPurchase.private(
         FakePlatform(operatingSystem: 'ios'),

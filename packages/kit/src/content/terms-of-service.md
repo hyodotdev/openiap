@@ -12,7 +12,7 @@ If you do not agree, do not use the service.
 
 ## 1. Description of the Service
 
-We provide purchase validation and entitlement infrastructure for transactions from the Apple App Store, Google Play, Amazon Appstore, and Meta Horizon.
+We provide purchase validation and entitlement infrastructure for transactions from the Apple App Store, Google Play, Amazon Appstore, and Meta Horizon, and, as an alpha feature that may change or end, from Stripe, Paddle, and the Microsoft Store.
 The service allows developers to verify purchases and subscriptions, reconcile store lifecycle state, and maintain related entitlements for their applications.
 
 ---

@@ -202,6 +202,33 @@ final class VerifyPurchaseWithProviderTests: XCTestCase {
         }
     }
 
+    func testIapkitPayloadRejectsWebAndWindowsStores() throws {
+        let apple = RequestVerifyPurchaseWithIapkitAppleProps(jws: "jws-token")
+        let stripe = RequestVerifyPurchaseWithIapkitStripeProps(checkoutSessionId: "cs_test_example")
+        let paddle = RequestVerifyPurchaseWithIapkitPaddleProps(transactionId: "txn_example")
+        let microsoft = RequestVerifyPurchaseWithIapkitMicrosoftProps(
+            collectionsKey: "collections-key",
+            productId: "premium.monthly",
+            storeProductId: "9NBLGGH4R315"
+        )
+
+        XCTAssertNoThrow(try OpenIapStoreKitModule.requireSingleIapkitPayload(in: .init(apple: apple)))
+
+        let rejected: [RequestVerifyPurchaseWithIapkitProps] = [
+            .init(apple: apple, stripe: stripe),
+            .init(apple: apple, paddle: paddle),
+            .init(apple: apple, microsoft: microsoft),
+            .init(stripe: stripe),
+            .init(paddle: paddle),
+            .init(microsoft: microsoft),
+        ]
+        for props in rejected {
+            XCTAssertThrowsError(try OpenIapStoreKitModule.requireSingleIapkitPayload(in: props)) { error in
+                XCTAssertEqual(.developerError, (error as? PurchaseError)?.code)
+            }
+        }
+    }
+
     func testIapkitAmazonPayloadForwardsExpectedProductId() throws {
         let payload = try OpenIapStoreKitModule.iapkitAmazonPayload(
             from: RequestVerifyPurchaseWithIapkitAmazonProps(

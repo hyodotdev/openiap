@@ -14,8 +14,7 @@ import {
 function Navigation() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const location = useLocation();
-  const isCommerceProtocolPath =
-    location.pathname.startsWith('/commerce-protocol');
+  const isProtocolsPath = location.pathname.startsWith('/protocols');
 
   const closeMobileMenu = () => {
     setIsMobileMenuOpen(false);
@@ -71,10 +70,10 @@ function Navigation() {
 
           <li>
             <NavLink
-              to="/commerce-protocol"
-              className={() => (isCommerceProtocolPath ? 'active' : '')}
+              to="/protocols"
+              className={() => (isProtocolsPath ? 'active' : '')}
             >
-              Commerce Protocol
+              Protocols
             </NavLink>
           </li>
 
@@ -197,11 +196,11 @@ function Navigation() {
 
             <li>
               <NavLink
-                to="/commerce-protocol"
-                className={() => (isCommerceProtocolPath ? 'active' : '')}
+                to="/protocols"
+                className={() => (isProtocolsPath ? 'active' : '')}
                 onClick={closeMobileMenu}
               >
-                Commerce Protocol
+                Protocols
               </NavLink>
             </li>
 

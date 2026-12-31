@@ -1,5 +1,12 @@
 import { Link } from "react-router-dom";
-import { Apple, Smartphone, Headset, ShoppingBag } from "lucide-react";
+import {
+  AppWindow,
+  Apple,
+  CreditCard,
+  Headset,
+  ShoppingBag,
+  Smartphone,
+} from "lucide-react";
 
 import { Callout } from "../components/Callout";
 import { DocsPage } from "../components/DocsPage";
@@ -42,10 +49,11 @@ export default function IntroductionPage() {
     >
       <p>
         It works with the App Store, Google Play, Amazon Appstore and Meta
-        Horizon. IAPKit is open source (MIT), managed by OpenIAP, and one
-        provider of the open{" "}
+        Horizon, and, in alpha, with Stripe, Paddle and the Microsoft Store.
+        IAPKit is open source (MIT), managed by OpenIAP, and one provider of the
+        open{" "}
         <a
-          href="https://openiap.dev/commerce-protocol"
+          href="https://openiap.dev/protocols/commerce"
           className="text-primary underline"
         >
           Commerce Protocol
@@ -121,6 +129,24 @@ export default function IntroductionPage() {
           title="Meta Horizon"
           detail="Quest entitlements; the App Secret stays server-side."
           slug="verification/horizon"
+        />
+        <StoreCard
+          icon={<CreditCard className="h-5 w-5" />}
+          title="Stripe (alpha)"
+          detail="Checkout Sessions from web and desktop apps."
+          slug="verification/stripe"
+        />
+        <StoreCard
+          icon={<CreditCard className="h-5 w-5" />}
+          title="Paddle (alpha)"
+          detail="Transactions from web and desktop apps."
+          slug="verification/paddle"
+        />
+        <StoreCard
+          icon={<AppWindow className="h-5 w-5" />}
+          title="Microsoft Store (alpha)"
+          detail="Add-ons a Windows app sells through the Store."
+          slug="verification/microsoft"
         />
       </div>
     </DocsPage>

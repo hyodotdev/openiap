@@ -25,7 +25,7 @@ MCP server or an IAPKit key; OpenIAP SDKs work without an IAPKit account.
   below.
 - **Connect a purchase backend, paywall, or event receiver**: read
   https://openiap.dev/commerce-example/integration-brief.md and the role guide
-  at https://openiap.dev/commerce-protocol/ecosystem. To build the purchase
+  at https://openiap.dev/protocols/commerce/ecosystem. To build the purchase
   backend itself, also read
   https://openiap.dev/commerce-example/build-brief.md.
 

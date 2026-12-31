@@ -206,7 +206,8 @@ export function auditVerifyPurchaseDocs(
       file,
       line: 1,
       rule: "R14",
-      message: "Horizon VerifyPurchaseResult docs must omit the success alias removed in Client Protocol 1.0.0.",
+      message:
+        "Horizon VerifyPurchaseResult docs must omit the success alias removed in Client Protocol 1.0.0.",
     });
   }
   return drifts;
@@ -461,6 +462,25 @@ export function auditActiveCodeExampleSource(
     }
   }
   return drifts;
+}
+
+/** R16: kmp-iap code belongs to the KMP platform, not to Kotlin's Android one. */
+export function auditKotlinTabPlatform(filePath: string, src: string): Drift[] {
+  const tabRe =
+    /\bkotlin:\s*\(?\s*<CodeBlock\b[^>]*>\s*\{`([\s\S]*?)`\}\s*<\/CodeBlock>/g;
+  return [...src.matchAll(tabRe)]
+    .filter(([, code]) =>
+      /\bkmpIAP\b|\bkmpIapInstance\b|\bkmpiap\b|\bfun \w+IOS\(/.test(
+        stripCommentsPreservingLayout(code),
+      ),
+    )
+    .map((match) => ({
+      file: filePath,
+      line: lineNumberAt(src, match.index),
+      rule: "R16",
+      message:
+        "kmp-iap code is under the `kotlin` key, which is labeled Android; use `kmp`.",
+    }));
 }
 
 function findSearchEntriesByTitle(
@@ -1775,7 +1795,7 @@ export function findWebhookTransportDrift(
   source: string,
   vectors: { headers: Record<string, string>; toleranceSeconds: number },
   specification: string,
-  file = "packages/docs/src/pages/commerce-protocol/webhooks.tsx",
+  file = "packages/docs/src/pages/protocols/commerce/webhooks.tsx",
 ): Drift[] {
   const drifts: Drift[] = [];
   const push = (message: string) =>
@@ -1855,7 +1875,7 @@ export function findWebhookTransportDrift(
 function auditWebhookTransportConstants(): Drift[] {
   const file = join(
     REPO_ROOT,
-    "packages/docs/src/pages/commerce-protocol/webhooks.tsx",
+    "packages/docs/src/pages/protocols/commerce/webhooks.tsx",
   );
   if (!statSyncSafe(file)) {
     return [
@@ -2029,6 +2049,7 @@ async function main() {
     if (resolve(file) === RELEASE_NOTES_FILE) continue;
     drifts.push(
       ...auditActiveCodeExampleSource(file, readFileSync(file, "utf8")),
+      ...auditKotlinTabPlatform(file, readFileSync(file, "utf8")),
     );
   }
 

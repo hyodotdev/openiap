@@ -82,6 +82,54 @@ it("wires checkout creation, verification and polling to the protected API", asy
   expect((await create()).status).toBe(409);
 });
 
+it("registers a checkout with no store and reads its status", async () => {
+  const action = vi
+    .spyOn(client, "action")
+    .mockResolvedValue({ checkoutId: "test" });
+  const { reporting, ...unreported } = payload;
+  const direct = { ...unreported, integrationId: "integration-test" };
+  const create = (body: object) =>
+    app.request("/v1/external-checkouts", {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+    });
+  expect((await create(direct)).status).toBe(201);
+  expect(action.mock.calls[0][1]).toEqual({
+    apiKey: "openiap-kit_sk_http_fixture",
+    key: "external-order",
+    input: direct,
+  });
+  // Convex decides which of reporting and integrationId a checkout needs.
+  expect((await create(unreported)).status).toBe(201);
+  for (const body of [
+    { ...direct, integrationId: 1 },
+    { ...direct, reporting: { ...reporting, store: "direct" } },
+    { ...direct, reporting: null },
+  ])
+    expect((await create(body)).status).toBe(400);
+  expect(action).toHaveBeenCalledTimes(2);
+  const refusal = { code: "INVALID_INPUT", message: "Not both" };
+  action.mockRejectedValueOnce(new ConvexError(refusal));
+  const both = await create({ ...direct, reporting });
+  expect(both.status).toBe(400);
+  expect(await both.json()).toEqual({ errors: [refusal] });
+  expect(action.mock.calls[2][1]).toMatchObject({
+    input: { ...direct, reporting },
+  });
+  const status = {
+    paymentStatus: "paid",
+    reportingStatus: "not_required",
+    entitlement: { active: true },
+  };
+  action.mockResolvedValueOnce(status);
+  const response = await app.request("/v1/external-checkouts/test", {
+    headers,
+  });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual(status);
+});
+
 it("passes the exact Stripe bytes to the signature check without a project key", async () => {
   const action = vi
     .spyOn(client, "action")

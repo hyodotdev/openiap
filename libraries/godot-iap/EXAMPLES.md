@@ -800,6 +800,6 @@ func setup(id: String, title: String, price: String):
 
 ## See Also
 
-- [Full Documentation](https://openiap.dev/docs/setup/godot)
+- [Full Documentation](https://openiap.dev/docs/setup/framework/godot)
 - [API Reference](https://openiap.dev/docs/apis)
 - [OpenIAP Specification](https://openiap.dev)

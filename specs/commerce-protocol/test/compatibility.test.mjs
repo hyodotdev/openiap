@@ -39,6 +39,29 @@ describe("Commerce compatibility against the base revision", () => {
     expect(findCompatibilityChanges(baseline, next)).toEqual([]);
   });
 
+  it("allows evidence for a new store, and no other change to the store rules", () => {
+    const rule = (store, member = store) => ({
+      if: { properties: { store: { const: store } }, required: ["store"] },
+      then: { properties: { [member]: {} }, required: [member] },
+    });
+    const changed = (edit) => {
+      const next = structuredClone(baseline);
+      edit(next.bundle.$defs.VerifyPurchaseInput.allOf);
+      return findCompatibilityChanges(baseline, next);
+    };
+    expect(changed((rules) => rules.push(rule("roku")))).toEqual([]);
+    for (const edit of [
+      (rules) => rules.push(rule("google", "apple")),
+      (rules) => rules.push(rule("roku"), rule("roku", "other")),
+      (rules) => rules.push({ required: ["roku"] }),
+      (rules) => rules.push({ ...rule("roku"), else: false }),
+      (rules) => rules.splice(0, 1, rule("roku")),
+      (rules) => rules.pop(),
+    ]) {
+      expect(changed(edit)).toEqual(["VerifyPurchaseInput changed allOf"]);
+    }
+  });
+
   it("rejects a renamed required member within the same protocol", () => {
     const next = structuredClone(baseline);
     const descriptor = next.bundle.$defs.ProviderCapabilities;

@@ -118,7 +118,7 @@ function publicReceiverContracts(): string[] {
     new URL("../../COMMERCE-EVENTS.md", import.meta.url),
     new URL("../../src/pages/docs/sections/webhooks.tsx", import.meta.url),
     new URL(
-      "../../../docs/src/pages/commerce-protocol/webhooks.tsx",
+      "../../../docs/src/pages/protocols/commerce/webhooks.tsx",
       import.meta.url,
     ),
   ].map((url) => readFileSync(url, "utf8"));

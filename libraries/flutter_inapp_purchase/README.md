@@ -13,7 +13,7 @@
 
 ## 📚 Documentation
 
-**[📖 Visit our comprehensive documentation site →](https://openiap.dev/docs/setup/flutter)**
+**[📖 Visit our comprehensive documentation site →](https://openiap.dev/docs/setup/framework/flutter)**
 
 ## 📦 Installation
 

@@ -10,8 +10,8 @@ const JOURNEY = [
     title: 'Configure the stores',
     description: 'Products, testers, signing, and store credentials.',
     links: [
-      { label: 'iOS setup', to: '/docs/ios-setup' },
-      { label: 'Android setup', to: '/docs/android-setup' },
+      { label: 'iOS setup', to: '/docs/setup/platform/ios' },
+      { label: 'Android setup', to: '/docs/setup/platform/android' },
     ],
   },
   {

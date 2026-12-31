@@ -3,7 +3,7 @@ import { internalMutation, internalQuery } from "../_generated/server";
 import { v, ConvexError, type Infer } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import schema, { purchaseStoreValidator } from "../schema";
+import schema, { notifyingStoreValidator } from "../schema";
 import { resolveProjectByApiKeyFromDb } from "../projects/helpers";
 import { assertProjectWritable } from "../projects/writable";
 import { seedRevenueProject } from "../subscriptions/revenueDiscovery";
@@ -174,7 +174,7 @@ const recordWebhookEventArgs = v.object({
       v.literal("StoreResync"),
     ),
     platform: v.union(v.literal("IOS"), v.literal("Android")),
-    store: v.optional(purchaseStoreValidator),
+    store: v.optional(notifyingStoreValidator),
     environment: storeEnvironmentValidator,
     environmentDefaulted: v.optional(v.boolean()),
     // Optional because TestNotification payloads carry no transaction.

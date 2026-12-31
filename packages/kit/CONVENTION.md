@@ -245,7 +245,7 @@ kit's vocabulary and emitted version are still what the protocol publishes. A
 protocol rename fails one of those on purpose. Move a golden only with a
 receiver migration, and update the receiver documentation in the same change —
 `COMMERCE-EVENTS.md`, `src/pages/docs/sections/webhooks.tsx`, and
-`packages/docs/src/pages/commerce-protocol/webhooks.tsx` all restate these
+`packages/docs/src/pages/protocols/commerce/webhooks.tsx` all restate these
 names in prose, and `contract.test.ts` holds all three to them.
 
 `COMMERCE_EVENT_SCHEMA_VERSION` is the one wire value kept as a literal,

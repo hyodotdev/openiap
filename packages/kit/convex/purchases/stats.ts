@@ -1,10 +1,7 @@
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import type { Infer } from "convex/values";
-import type { purchaseStoreValidator } from "../schema";
 import { getWritableProject } from "../projects/writable";
-
-type PurchaseStore = Infer<typeof purchaseStoreValidator>;
+import type { PurchaseStore } from "./shared";
 
 export type PurchaseStats = {
   total: number;
@@ -12,6 +9,9 @@ export type PurchaseStats = {
   google: number;
   horizon: number;
   amazon: number;
+  stripe: number;
+  paddle: number;
+  microsoft: number;
   /**
    * Distinct Google `orderId`s. savePurchaseInternal's secondary dedup keeps
    * one row per orderId; rows without one count in `google` only.
@@ -27,10 +27,32 @@ const ZERO_STATS: PurchaseStats = {
   google: 0,
   horizon: 0,
   amazon: 0,
+  stripe: 0,
+  paddle: 0,
+  microsoft: 0,
   googleOrders: 0,
   valid: 0,
   invalid: 0,
 };
+
+// Store buckets `storeStatsCounted` owns; `statsCounted` owns Apple and Google.
+const LATER_STORES = [
+  "horizon",
+  "amazon",
+  "stripe",
+  "paddle",
+  "microsoft",
+] as const;
+type LaterStore = (typeof LATER_STORES)[number];
+
+function isLaterStore(store: PurchaseStore): store is LaterStore {
+  return (LATER_STORES as readonly string[]).includes(store);
+}
+
+/** A direct store's counter, left out while zero: a schema from before those stores refuses the field, which would block a rollback. */
+function directCount(value: number): number | undefined {
+  return value > 0 ? value : undefined;
+}
 
 export async function readPurchaseStats(
   ctx: QueryCtx,
@@ -51,6 +73,9 @@ export async function readPurchaseStats(
     google: row.google,
     horizon: row.horizon ?? 0,
     amazon: row.amazon ?? 0,
+    stripe: row.stripe ?? 0,
+    paddle: row.paddle ?? 0,
+    microsoft: row.microsoft ?? 0,
     googleOrders: row.googleOrders ?? 0,
     valid: row.valid,
     invalid: row.invalid,
@@ -65,6 +90,9 @@ const PURCHASE_STATS_KEYS: (keyof PurchaseStatsDelta)[] = [
   "google",
   "horizon",
   "amazon",
+  "stripe",
+  "paddle",
+  "microsoft",
   "googleOrders",
   "valid",
   "invalid",
@@ -107,16 +135,7 @@ export async function applyPurchaseStatsDelta(
   const project = await getWritableProject(ctx, projectId);
   if (!project) return { wasFirstValidTransition: false };
 
-  if (
-    !delta.total &&
-    !delta.apple &&
-    !delta.google &&
-    !delta.horizon &&
-    !delta.amazon &&
-    !delta.googleOrders &&
-    !delta.valid &&
-    !delta.invalid
-  ) {
+  if (PURCHASE_STATS_KEYS.every((key) => !delta[key])) {
     return { wasFirstValidTransition: false };
   }
 
@@ -139,6 +158,9 @@ export async function applyPurchaseStatsDelta(
       google: Math.max(delta.google ?? 0, 0),
       horizon: Math.max(delta.horizon ?? 0, 0),
       amazon: Math.max(delta.amazon ?? 0, 0),
+      stripe: directCount(delta.stripe ?? 0),
+      paddle: directCount(delta.paddle ?? 0),
+      microsoft: directCount(delta.microsoft ?? 0),
       googleOrders: Math.max(delta.googleOrders ?? 0, 0),
       valid: nextValid,
       invalid: Math.max(delta.invalid ?? 0, 0),
@@ -162,6 +184,9 @@ export async function applyPurchaseStatsDelta(
     google: Math.max(row.google + (delta.google ?? 0), 0),
     horizon: Math.max((row.horizon ?? 0) + (delta.horizon ?? 0), 0),
     amazon: Math.max((row.amazon ?? 0) + (delta.amazon ?? 0), 0),
+    stripe: directCount((row.stripe ?? 0) + (delta.stripe ?? 0)),
+    paddle: directCount((row.paddle ?? 0) + (delta.paddle ?? 0)),
+    microsoft: directCount((row.microsoft ?? 0) + (delta.microsoft ?? 0)),
     googleOrders: Math.max(
       (row.googleOrders ?? 0) + (delta.googleOrders ?? 0),
       0,
@@ -190,6 +215,9 @@ export function deltaForInsert(
     google: store === "google" ? 1 : 0,
     horizon: store === "horizon" ? 1 : 0,
     amazon: store === "amazon" ? 1 : 0,
+    stripe: store === "stripe" ? 1 : 0,
+    paddle: store === "paddle" ? 1 : 0,
+    microsoft: store === "microsoft" ? 1 : 0,
     googleOrders: store === "google" && hasOrderId ? 1 : 0,
     valid: isValid ? 1 : 0,
     invalid: isValid ? 0 : 1,
@@ -220,10 +248,7 @@ export function deltaForMissingPurchaseStats(
     else delta.invalid = 1;
   }
 
-  if (!storeStatsCounted) {
-    if (store === "horizon") delta.horizon = 1;
-    if (store === "amazon") delta.amazon = 1;
-  }
+  if (!storeStatsCounted && isLaterStore(store)) delta[store] = 1;
 
   return delta;
 }
@@ -247,10 +272,7 @@ export function deltaForCountedPurchaseRemoval(
     else delta.invalid = -1;
   }
 
-  if (storeStatsCounted) {
-    if (store === "horizon") delta.horizon = -1;
-    if (store === "amazon") delta.amazon = -1;
-  }
+  if (storeStatsCounted && isLaterStore(store)) delta[store] = -1;
 
   return delta;
 }
@@ -271,14 +293,8 @@ export function deltaForUpdate(
   const delta: PurchaseStatsDelta = {};
 
   if (prevStore !== nextStore) {
-    if (prevStore === "apple") delta.apple = (delta.apple ?? 0) - 1;
-    if (prevStore === "google") delta.google = (delta.google ?? 0) - 1;
-    if (prevStore === "horizon") delta.horizon = (delta.horizon ?? 0) - 1;
-    if (prevStore === "amazon") delta.amazon = (delta.amazon ?? 0) - 1;
-    if (nextStore === "apple") delta.apple = (delta.apple ?? 0) + 1;
-    if (nextStore === "google") delta.google = (delta.google ?? 0) + 1;
-    if (nextStore === "horizon") delta.horizon = (delta.horizon ?? 0) + 1;
-    if (nextStore === "amazon") delta.amazon = (delta.amazon ?? 0) + 1;
+    delta[prevStore] = (delta[prevStore] ?? 0) - 1;
+    delta[nextStore] = (delta[nextStore] ?? 0) + 1;
   }
 
   if (prevIsValid !== nextIsValid) {
@@ -337,8 +353,7 @@ export async function recomputePurchaseStatsForProject(
       if (purchase.orderId) {
         distinctGoogleOrders.add(purchase.orderId);
       }
-    } else if (purchase.store === "horizon") totals.horizon += 1;
-    else if (purchase.store === "amazon") totals.amazon += 1;
+    } else totals[purchase.store] += 1;
     if (purchase.isValid) totals.valid += 1;
     else totals.invalid += 1;
   }
@@ -352,10 +367,16 @@ export async function recomputePurchaseStatsForProject(
 
   const now = Date.now();
   const organizationId = project.organizationId;
+  const counters = {
+    ...totals,
+    stripe: directCount(totals.stripe),
+    paddle: directCount(totals.paddle),
+    microsoft: directCount(totals.microsoft),
+  };
 
   if (existing) {
     await ctx.db.patch(existing._id, {
-      ...totals,
+      ...counters,
       ...(organizationId ? { organizationId } : {}),
       updatedAt: now,
     });
@@ -363,7 +384,7 @@ export async function recomputePurchaseStatsForProject(
     await ctx.db.insert("purchaseStats", {
       projectId,
       organizationId,
-      ...totals,
+      ...counters,
       updatedAt: now,
     });
   }

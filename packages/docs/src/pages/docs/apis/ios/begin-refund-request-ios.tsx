@@ -52,7 +52,7 @@ function BeginRefundRequestIOS() {
           swift: (
             <CodeBlock language="swift">{`func beginRefundRequestIOS(sku: String) async throws -> String?`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`suspend fun beginRefundRequestIOS(sku: String): String?`}</CodeBlock>
           ),
           typescript: (
@@ -101,7 +101,7 @@ function BeginRefundRequestIOS() {
           swift: (
             <CodeBlock language="swift">{`let status = try await OpenIapModule.shared.beginRefundRequestIOS(sku: "com.app.premium")`}</CodeBlock>
           ),
-          kotlin: (
+          kmp: (
             <CodeBlock language="kotlin">{`// kmp-iap (iOS targets only — no-op on Android)
 val status = kmpIAP.beginRefundRequestIOS(sku = "com.app.premium")`}</CodeBlock>
           ),

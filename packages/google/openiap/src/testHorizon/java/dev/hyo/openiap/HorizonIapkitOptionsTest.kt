@@ -102,6 +102,35 @@ class HorizonIapkitOptionsTest {
     }
 
     @Test
+    fun webAndWindowsPayloadsSurviveSoTheValidatorRefusesThem() {
+        val horizon = RequestVerifyPurchaseWithIapkitHorizonProps(sku = "dev.hyo.martie.premium")
+        val stripe = RequestVerifyPurchaseWithIapkitStripeProps(checkoutSessionId = "cs_test_fixture0001")
+        val paddle = RequestVerifyPurchaseWithIapkitPaddleProps(transactionId = "txn_fixture")
+        val microsoft = RequestVerifyPurchaseWithIapkitMicrosoftProps(
+            collectionsKey = "collections-key",
+            productId = "dev.hyo.martie.premium",
+            storeProductId = "9TESTFIXTURE",
+        )
+        val options = RequestVerifyPurchaseWithIapkitProps(
+            horizon = horizon,
+            microsoft = microsoft,
+            paddle = paddle,
+            stripe = stripe,
+        )
+
+        for (
+            resolved in listOf(
+                withDefaultHorizonSandbox(options, isDebuggable = true),
+                withResolvedHorizonUserId(options, "123456789"),
+            )
+        ) {
+            assertEquals(stripe, resolved.stripe)
+            assertEquals(paddle, resolved.paddle)
+            assertEquals(microsoft, resolved.microsoft)
+        }
+    }
+
+    @Test
     fun otherStorePayloadsAreLeftUntouched() {
         val options = RequestVerifyPurchaseWithIapkitProps(
             google = RequestVerifyPurchaseWithIapkitGoogleProps(purchaseToken = "token-123"),
