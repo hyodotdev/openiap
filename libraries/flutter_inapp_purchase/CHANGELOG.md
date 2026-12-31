@@ -1,5 +1,12 @@
 # Changelog
 
+## 11.9.0 (2026-12-31)
+
+- feat: add web, Windows and Linux checkout support (experimental) (#664)
+- chore(deps): recheck the dependency exceptions that expire January 7
+- See the consolidated OpenIAP release notes: https://openiap.dev/docs/updates/releases#flutter-iap-11.9.0
+
+
 ## 11.8.5 (2026-12-30)
 
 - fix: sell the default Horizon offer and batch purchase fixes across the SDKs (#689)
