@@ -91,13 +91,13 @@ it('forgets a request that ended, except a refused double tap', async () => {
   const {statuses} = flowOf({status: 'invalid'});
   await request('fresh');
   emit('onPurchaseError', {code: ErrorCode.PurchaseInProgress});
-  emit('onPurchaseUpdated', purchase('fresh', 'tx-1', Date.now()));
+  emit('onPurchaseUpdated', purchase('fresh', 'tx-ended-1', Date.now()));
   await request('fresh');
   emit('onPurchaseError', {code: ErrorCode.UserCancelled});
-  emit('onPurchaseUpdated', purchase('fresh', 'tx-2', Date.now()));
+  emit('onPurchaseUpdated', purchase('fresh', 'tx-ended-2', Date.now()));
   Iap.requestPurchase.mockRejectedValueOnce(new Error('bridge gone'));
   await expect(request('fresh')).rejects.toThrow('bridge gone');
-  emit('onPurchaseUpdated', purchase('fresh', 'tx-3', Date.now()));
+  emit('onPurchaseUpdated', purchase('fresh', 'tx-ended-3', Date.now()));
   await settle();
   expect(statuses).toEqual([
     {status: 'invalid'},
@@ -111,10 +111,10 @@ it('ends requests with their flow, but not the next flow’s', async () => {
   await request('fresh');
   first.dispose();
   const {statuses} = flowOf({status: 'invalid'});
-  emit('onPurchaseUpdated', purchase('fresh', 'tx-1', Date.now()));
+  emit('onPurchaseUpdated', purchase('fresh', 'tx-disposed-1', Date.now()));
   await request('fresh');
   first.dispose();
-  emit('onPurchaseUpdated', purchase('fresh', 'tx-2', Date.now()));
+  emit('onPurchaseUpdated', purchase('fresh', 'tx-disposed-2', Date.now()));
   await settle();
   expect(statuses).toEqual([
     {status: 'invalid', recovered: true},

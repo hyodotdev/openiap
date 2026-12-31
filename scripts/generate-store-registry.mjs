@@ -88,7 +88,8 @@ update("libraries/expo-iap/plugin/src/withIAP.ts", (source) =>
       `const ANDROID_STORE_ALIASES: Record<string, string> = {\n${[...aliases, ...controls].map(([alias, id]) => `  "${alias}": "${id}",`).join("\n")}\n};`,
       "Expo plugin aliases",
     ),
-    /const OTHER_PLATFORM_STORE_IDS = \[[^\n]*\];/,
+    // The Expo release runs prettier first, which wraps this list.
+    /const OTHER_PLATFORM_STORE_IDS = \[[^\]]*\];/,
     `const OTHER_PLATFORM_STORE_IDS = [${quoted(otherPlatform, "'")}];`,
     "Expo plugin other-platform stores",
   ),
