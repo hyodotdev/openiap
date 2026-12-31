@@ -16,6 +16,7 @@ import {
 } from "@apple/app-store-server-library";
 import type { FunctionReturnType } from "convex/server";
 import { ConvexError, v, type Infer } from "convex/values";
+import type { androidpublisher_v3 } from "googleapis";
 
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
@@ -41,6 +42,7 @@ import {
 import { extractHttpStatus, retryOnTransient } from "../purchases/retry";
 import {
   AppStoreProductType,
+  currentGoogleProductId,
   mapToAppStoreReceiptResponse,
   mapToGooglePlayReceiptResponse,
   type AppStoreReceiptData,
@@ -539,7 +541,11 @@ async function resyncGoogle(
       packageName,
       purchaseToken: target.purchaseToken,
       subscriptionResponse: response.data,
-      expectedProductId: target.productId,
+      expectedProductId: currentGoogleProductId(
+        response.data.lineItems ?? [],
+        target.productId,
+        observedAt,
+      ),
     });
     return {
       target: "subscription",
@@ -566,8 +572,8 @@ async function resyncGoogle(
     {
       packageName,
       purchaseToken: target.requestData.purchaseToken,
-      expectedProductId:
-        target.requestData.expectedProductId ?? target.productId,
+      // Saving the verdict re-reads the response for this same product.
+      expectedProductId: target.requestData.expectedProductId,
     },
   );
   // Same catalog consult as verification, so consumables keep their state.
@@ -589,21 +595,35 @@ async function resyncGoogle(
     response,
     observedAt,
   });
+  if (receiptData.type !== "Subscription") {
+    return { target: "purchase", store: "google", purchase };
+  }
+  // The purchase keeps its verdict; the subscription follows a plan change.
+  const subscriptionResponse: androidpublisher_v3.Schema$SubscriptionPurchaseV2 =
+    JSON.parse(remoteResponse);
+  const current = mapSubscriptionResponseToReceiptData({
+    packageName,
+    purchaseToken: receiptData.purchaseToken,
+    subscriptionResponse,
+    expectedProductId: currentGoogleProductId(
+      subscriptionResponse.lineItems ?? [],
+      target.requestData.expectedProductId ??
+        target.productId ??
+        receiptData.productId,
+      observedAt,
+    ),
+  });
   return {
     target: "purchase",
     store: "google",
     purchase,
-    ...(receiptData.type === "Subscription"
-      ? {
-          subscription: await applyGoogleSubscription(
-            ctx,
-            project,
-            receiptData,
-            response,
-            observedAt,
-          ),
-        }
-      : {}),
+    subscription: await applyGoogleSubscription(
+      ctx,
+      project,
+      current,
+      mapToGooglePlayReceiptResponse(current),
+      observedAt,
+    ),
   };
 }
 

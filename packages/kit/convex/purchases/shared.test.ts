@@ -8,6 +8,7 @@ import {
   mapGooglePlayPurchaseState,
   mapToGooglePlayReceiptResponse,
   mapToPurchaseType,
+  currentGoogleProductId,
   selectGoogleSubscriptionLineItem,
   PurchaseType,
   isValidState,
@@ -273,6 +274,39 @@ describe("mapToGooglePlayReceiptResponse", () => {
   });
 });
 
+describe("currentGoogleProductId", () => {
+  const at = Date.parse("2026-06-01T00:00:00Z");
+  const past = "2026-05-01T00:00:00Z";
+  const future = "2026-07-01T00:00:00Z";
+  const basic = { productId: "basic", expiryTime: past };
+  const addon = { productId: "addon", expiryTime: future };
+  const premium = {
+    productId: "premium",
+    expiryTime: future,
+    itemReplacement: { productId: "basic", replacementMode: "DEFERRED" },
+  };
+
+  it("follows an ended plan to the one plan that replaced it", () => {
+    expect(currentGoogleProductId([basic, addon, premium], "basic", at)).toBe(
+      "premium",
+    );
+  });
+
+  it.each([
+    ["the plan is still running", [{ ...basic, expiryTime: future }, premium]],
+    ["the plan is not listed", [premium]],
+    ["only an unrelated add-on is active", [basic, addon]],
+    [
+      "the replacement has ended too",
+      [basic, { ...premium, expiryTime: past }],
+    ],
+    ["it has not started", [basic, { ...premium, expiryTime: undefined }]],
+    ["two plans name it", [basic, premium, { ...premium, productId: "pro" }]],
+  ])("keeps the stored product when %s", (_name, lineItems) => {
+    expect(currentGoogleProductId(lineItems, "basic", at)).toBe("basic");
+  });
+});
+
 describe("selectGoogleSubscriptionLineItem", () => {
   const basic = { productId: "basic", expiryTime: "2099-01-01T00:00:00Z" };
   const addon = { productId: "addon", expiryTime: "2099-02-01T00:00:00Z" };
@@ -300,35 +334,23 @@ describe("selectGoogleSubscriptionLineItem", () => {
     },
   );
 
-  it("follows an ended plan to the one plan that replaced it", () => {
-    const ended = { productId: "basic", expiryTime: "2020-01-01T00:00:00Z" };
+  it("reads a stored response the same way at any time", () => {
     const premium = {
       productId: "premium",
       expiryTime: "2099-01-01T00:00:00Z",
       itemReplacement: { productId: "basic", replacementMode: "DEFERRED" },
     };
-    expect(
-      selectGoogleSubscriptionLineItem([ended, addon, premium], "basic"),
-    ).toBe(premium);
-    // A current plan, an unrelated add-on, or two candidates settle nothing.
-    expect(selectGoogleSubscriptionLineItem([basic, premium], "basic")).toBe(
-      basic,
-    );
-    expect(selectGoogleSubscriptionLineItem([ended, addon], "basic")).toBe(
-      ended,
-    );
-    expect(
-      selectGoogleSubscriptionLineItem(
-        [ended, premium, { ...premium, productId: "family" }],
-        "basic",
-      ),
-    ).toBe(ended);
-    expect(
-      selectGoogleSubscriptionLineItem(
-        [ended, { ...premium, expiryTime: "2020-02-01T00:00:00Z" }],
-        "basic",
-      ),
-    ).toBe(ended);
+    const read = () =>
+      selectGoogleSubscriptionLineItem([basic, premium], "basic");
+    vi.useFakeTimers();
+    try {
+      for (const at of ["2000-01-01", "2098-01-01", "2100-01-01"]) {
+        vi.setSystemTime(new Date(at));
+        expect(read()).toBe(basic);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("falls back to the lines it has when none carries a usable expiry", () => {

@@ -794,39 +794,61 @@ export function replacementMetadata(item: unknown): {
   };
 }
 
+function googleExpiryOf({ expiryTime }: { expiryTime?: unknown }): number {
+  return typeof expiryTime === "string" ? Date.parse(expiryTime) : NaN;
+}
+
+/**
+ * The product a stored Google subscription is on now. Once its plan has ended,
+ * that is the one active plan that names it as replaced; none or several leave
+ * the stored product.
+ */
+export function currentGoogleProductId(
+  lineItems: { productId?: string | null; expiryTime?: string | null }[],
+  storedProductId: string,
+  at: number,
+): string {
+  const stored = lineItems.filter((item) => item.productId === storedProductId);
+  if (!stored.some((item) => googleExpiryOf(item) <= at)) {
+    return storedProductId;
+  }
+  const successors = lineItems.filter(
+    (item) =>
+      googleExpiryOf(item) > at &&
+      replacementMetadata(item).productId === storedProductId,
+  );
+  return (
+    (successors.length === 1 ? successors[0].productId : undefined) ??
+    storedProductId
+  );
+}
+
 /**
  * Picks the line item a Google subscription verification is about: the expected
  * product when the caller names one, else the one that ends last. A deferred
  * plan change lists the new plan with no expiryTime until it starts, so an
- * undated item is never picked over a dated one. Once it has started, the plan
- * it replaced has ended and gives way to it.
+ * undated item is never picked over a dated one. A stored response is read again
+ * later, so the choice never depends on the clock.
  */
 export function selectGoogleSubscriptionLineItem<
   T extends { productId?: unknown; expiryTime?: unknown },
 >(lineItems: T[], expectedProductId?: string): T | undefined {
-  const expiryOf = ({ expiryTime }: T) =>
-    typeof expiryTime === "string" ? Date.parse(expiryTime) : NaN;
-  const dated = lineItems.filter((item) => Number.isFinite(expiryOf(item)));
+  const dated = lineItems.filter((item) =>
+    Number.isFinite(googleExpiryOf(item)),
+  );
   const expected =
     expectedProductId === undefined
       ? undefined
       : (dated.length > 0 ? dated : lineItems).find(
           (item) => item.productId === expectedProductId,
         );
-  const now = Date.now();
-  if (expected && expiryOf(expected) <= now) {
-    const successors = dated.filter(
-      (item) =>
-        expiryOf(item) > now &&
-        replacementMetadata(item).productId === expectedProductId,
-    );
-    if (successors.length === 1) return successors[0];
-  }
   return (
     expected ??
     dated.reduce<T | undefined>(
       (latest, item) =>
-        latest && expiryOf(latest) >= expiryOf(item) ? latest : item,
+        latest && googleExpiryOf(latest) >= googleExpiryOf(item)
+          ? latest
+          : item,
       undefined,
     ) ??
     lineItems[0]
