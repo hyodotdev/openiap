@@ -12,9 +12,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@crosstive/clipboard": "0.2.1",
-    "@crosstive/router": "0.2.1",
-    "crosstive": "0.2.1",
+    "@crosstive/clipboard": "0.3.0",
+    "@crosstive/router": "0.3.0",
+    "crosstive": "0.3.0",
     "crosstive-iap": "workspace:*",
     "react": "19.3.0",
     "react-native": "0.88.1",

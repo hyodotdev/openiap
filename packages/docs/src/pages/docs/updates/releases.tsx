@@ -222,6 +222,10 @@ const HORIZON_DEFAULT_OFFER_RELEASES: readonly ReleaseMetadata[] = [
   { name: 'OpenIap.Maui', version: '3.6.5', tag: 'maui-iap-3.6.5' },
 ];
 
+const CROSSTIVE_0_3_RELEASES: readonly ReleaseMetadata[] = [
+  { name: 'crosstive-iap', version: '0.2.0', tag: 'crosstive-iap-0.2.0' },
+];
+
 const CROSSTIVE_RELEASES: readonly ReleaseMetadata[] = [
   { name: 'crosstive-iap', version: '0.1.0', tag: 'crosstive-iap-0.1.0' },
   {
@@ -1175,6 +1179,44 @@ function Releases() {
   }
 
   const allNotes: Note[] = [
+    {
+      id: 'crosstive-0-3-2026-12-31',
+      date: new Date('2026-12-31'),
+      element: (
+        <div key="crosstive-0-3-2026-12-31" style={noteCardStyle}>
+          {CROSSTIVE_0_3_RELEASES.map((release) => (
+            <span key={release.tag} id={release.tag} aria-hidden="true" />
+          ))}
+          <AnchorLink id="crosstive-0-3-2026-12-31" level="h4">
+            December 31, 2026 - Crosstive 0.3 support
+          </AnchorLink>
+          <p>
+            <code>crosstive-iap</code> now installs in Crosstive 0.3 apps, where
+            npm refused it with <code>ERESOLVE</code>. Its API is unchanged.
+          </p>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Integration notes</h5>
+          <ul>
+            <li>
+              <strong>crosstive-iap 0.2.0</strong> requires Crosstive 0.3. On
+              Crosstive 0.2.1 or a later 0.2 release, stay on{' '}
+              <code>crosstive-iap@0.1.1</code>.
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
+          <ul style={{ marginBottom: 0 }}>
+            {CROSSTIVE_0_3_RELEASES.map((release) => (
+              <li key={release.tag}>
+                <a
+                  href={`https://github.com/hyodotdev/openiap/releases/tag/${release.tag}`}
+                >
+                  {getReleaseLabel(release)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ),
+    },
     {
       id: 'horizon-default-offer-2026-12-30',
       date: new Date('2026-12-30'),

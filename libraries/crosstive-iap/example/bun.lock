@@ -5,9 +5,9 @@
     "": {
       "name": "crosstive-iap-example",
       "dependencies": {
-        "@crosstive/clipboard": "0.2.1",
-        "@crosstive/router": "0.2.1",
-        "crosstive": "0.2.1",
+        "@crosstive/clipboard": "0.3.0",
+        "@crosstive/router": "0.3.0",
+        "crosstive": "0.3.0",
         "crosstive-iap": "workspace:*",
         "react": "19.3.0",
         "react-native": "0.88.1",
@@ -30,12 +30,16 @@
     },
     "../modules/iap": {
       "name": "crosstive-iap",
-      "version": "0.0.0",
+      "version": "0.1.1",
       "peerDependencies": {
-        "crosstive": ">=0.2.1 <0.3.0",
+        "@amazon-devices/keplerscript-appstore-iap-lib": "~2.13.0",
+        "crosstive": ">=0.3.0 <0.4.0",
         "react": ">=19.0.0",
         "react-native": ">=0.88.0",
       },
+      "optionalPeers": [
+        "@amazon-devices/keplerscript-appstore-iap-lib",
+      ],
     },
   },
   "packages": {
@@ -157,19 +161,19 @@
 
     "@babel/types": ["@babel/types@7.29.20", "", { "dependencies": { "@babel/helper-string-parser": "^7.29.20", "@babel/helper-validator-identifier": "^7.29.20" } }, "sha512-Ba/6lOf3owPUZdMZL2e28M8VRCJ9MTC8Kni0sIdTAneihvp+frPRIuVDBMktmpx2Wpk74ZH7OYQ+SZq+KN58Kg=="],
 
-    "@crosstive/cli-darwin-arm64": ["@crosstive/cli-darwin-arm64@0.2.1", "", { "os": "darwin", "cpu": "arm64" }, "sha512-DT2jhmnQCIQFqBMq90T4l2iHuOiznoGx/RfZGgtFhUQr0DKUucHoKlAknRA6rGY2hoxxMIlPUamfnEeLDuvVWA=="],
+    "@crosstive/cli-darwin-arm64": ["@crosstive/cli-darwin-arm64@0.3.0", "", { "os": "darwin", "cpu": "arm64" }, "sha512-JhsQbeh2EvK8OD1vCB8NeUOKZL3IFe3SZ6jDUhei3SxICDy5CyIKLPhThB/MLCGw9+oqz4abKuLDfJWbMD/j2A=="],
 
-    "@crosstive/cli-darwin-x64": ["@crosstive/cli-darwin-x64@0.2.1", "", { "os": "darwin", "cpu": "x64" }, "sha512-QeMBLEoV1NrFi++OtWubSTTdQEJQeCcaq+fyxCPVHhUugp7k/S5P5/5mssaE6iRd27Rm3b0S+3rMVnT1QViA1w=="],
+    "@crosstive/cli-darwin-x64": ["@crosstive/cli-darwin-x64@0.3.0", "", { "os": "darwin", "cpu": "x64" }, "sha512-ebVlKPEsTCdm0E++3BNy6o/vUGRQNPITSlhitzHR809KII9TH/w5gxcO5HEw0IQoHptZkxqdMggj9dukerVqmA=="],
 
-    "@crosstive/cli-linux-arm64": ["@crosstive/cli-linux-arm64@0.2.1", "", { "os": "linux", "cpu": "arm64" }, "sha512-9wMMLFW27v8/7kp27lMHaVKMhcPtbJHq1Ee80AUSRP7mFDA1wWVumfI2oJ2vrkQEC9h+id4UwcxTXrKrIOb9Pw=="],
+    "@crosstive/cli-linux-arm64": ["@crosstive/cli-linux-arm64@0.3.0", "", { "os": "linux", "cpu": "arm64" }, "sha512-FDKgNwGE4bQYukhH6RugP2DPlbuascyqytHo9x4EOyyf11dvB3qG6m0w7R4JrRm2txk8VXZCTnHU3yiqZRPDWA=="],
 
-    "@crosstive/cli-linux-x64": ["@crosstive/cli-linux-x64@0.2.1", "", { "os": "linux", "cpu": "x64" }, "sha512-qUMHHsuuU2MVbd45RDGzW/by3jR1NCfsPuxnb60k/XtZyX7QDis6VRR0ofw0JoItooad1XSlnmEao2NHa47QhQ=="],
+    "@crosstive/cli-linux-x64": ["@crosstive/cli-linux-x64@0.3.0", "", { "os": "linux", "cpu": "x64" }, "sha512-wfie6iYV+hbe6vFG5RLPoIeJWQsWcTVpEOXVNNqHwOovt8S3erjrjGdQN/MkLb+t++vqCTipdwnVIKIaR67Sig=="],
 
-    "@crosstive/cli-win32-x64": ["@crosstive/cli-win32-x64@0.2.1", "", { "os": "win32", "cpu": "x64" }, "sha512-T1xTDZxUPJhh5kulZC4WFiNF4YUc4aj+C55DO9nbhRSL7DDzf+LbDaYXzREKQ3FdjwkR3+vFgatCDx1IwVWDTw=="],
+    "@crosstive/cli-win32-x64": ["@crosstive/cli-win32-x64@0.3.0", "", { "os": "win32", "cpu": "x64" }, "sha512-77duiFiQAegoscZfjq2t54tXiCXDqcATFEXXRgIowBV0DGSIkwn/hTJGVyiNWcRSbeAfbSYCVSIJt/VDuHR/nw=="],
 
-    "@crosstive/clipboard": ["@crosstive/clipboard@0.2.1", "", { "peerDependencies": { "crosstive": "0.2.1", "react-native": ">=0.88.0" } }, "sha512-7G8na7FD4HnGF5gEbC195H5ATsrWwoZthqNZqsudcNAb9Y5ajc0jhQmWSfcRMKrGLByuDNqU3nkcice3tEXgVg=="],
+    "@crosstive/clipboard": ["@crosstive/clipboard@0.3.0", "", { "peerDependencies": { "crosstive": "0.3.0", "react-native": ">=0.88.0" } }, "sha512-OqpdLUxQ9is8dHC+47hlxRtPnNN94XUxfLBHcnF3DebbWLTrRgF6g+nTtaC/G/fE7k+RgNvtjHWww3JOHE3TNg=="],
 
-    "@crosstive/router": ["@crosstive/router@0.2.1", "", { "dependencies": { "@react-navigation/bottom-tabs": "~7.23.0", "@react-navigation/core": "^7.25.2", "@react-navigation/elements": "^2.9.48", "@react-navigation/native": "^7.5.4", "@react-navigation/native-stack": "^7.21.3" }, "peerDependencies": { "@react-navigation/drawer": "^7.14.0", "react": ">=19.0.0", "react-dom": ">=19.0.0", "react-native": ">=0.88.0", "react-native-safe-area-context": ">=5.0.0", "react-native-screens": ">=4.0.0" }, "optionalPeers": ["@react-navigation/drawer", "react-dom"] }, "sha512-+/fY40O4o8Ds9MwoxX6T26ZyGJIPps2lcl9wAtK0pqWTgGI5B1sQkokV3cuprojl2QGPiIHcKi3cAnrwkbZ9lw=="],
+    "@crosstive/router": ["@crosstive/router@0.3.0", "", { "dependencies": { "@react-navigation/bottom-tabs": "~7.23.0", "@react-navigation/core": "^7.25.2", "@react-navigation/elements": "^2.9.48", "@react-navigation/native": "^7.5.4", "@react-navigation/native-stack": "^7.21.3" }, "peerDependencies": { "@react-navigation/drawer": "^7.14.0", "crosstive": "0.3.0", "react": ">=19.0.0", "react-dom": ">=19.0.0", "react-native": ">=0.88.0", "react-native-safe-area-context": ">=5.0.0", "react-native-screens": ">=4.0.0" }, "optionalPeers": ["@react-navigation/drawer", "react-dom"] }, "sha512-Vnp90J3lm4Jrc9am+36Yz6OBf/ZRKJzf7bBTOVzqJ2VRi7Fq22KZ8Eatr23PjcwdfaaCR5AdELXNm5jvrQKdbQ=="],
 
     "@hapi/hoek": ["@hapi/hoek@9.3.0", "", {}, "sha512-/c6rf4UJlmHlC9b5BaNvzAcFv7HZ2QHaV0D4/HNlBdvFnvQq8RI4kYdhyPCl7Xj+oWvTWQ8ujhqS53LIgAe6KQ=="],
 
@@ -397,7 +401,7 @@
 
     "cross-spawn": ["cross-spawn@7.1.2", "", { "dependencies": { "path-key": "^3.1.0", "shebang-command": "^2.0.0", "which": "^2.0.1" } }, "sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg=="],
 
-    "crosstive": ["crosstive@0.2.1", "", { "optionalDependencies": { "@crosstive/cli-darwin-arm64": "0.2.1", "@crosstive/cli-darwin-x64": "0.2.1", "@crosstive/cli-linux-arm64": "0.2.1", "@crosstive/cli-linux-x64": "0.2.1", "@crosstive/cli-win32-x64": "0.2.1" }, "peerDependencies": { "react": ">=19.0.0", "react-native": ">=0.88.0" }, "optionalPeers": ["react", "react-native"], "bin": { "crosstive": "bin/crosstive.js" } }, "sha512-CXaaMgSKNnHYS8QV94Oyw21BNGTeT+agTWS+g89kgzgvxaVfmVRL6zqFUAmmu+OxHQtX8DYSgYe60G3HzHrfIw=="],
+    "crosstive": ["crosstive@0.3.0", "", { "optionalDependencies": { "@crosstive/cli-darwin-arm64": "0.3.0", "@crosstive/cli-darwin-x64": "0.3.0", "@crosstive/cli-linux-arm64": "0.3.0", "@crosstive/cli-linux-x64": "0.3.0", "@crosstive/cli-win32-x64": "0.3.0" }, "peerDependencies": { "react": ">=19.0.0", "react-native": ">=0.88.0" }, "optionalPeers": ["react", "react-native"], "bin": { "crosstive": "bin/crosstive.js" } }, "sha512-BngyXrE4UwlRaL9DfgRL63FNSb7fek3jBLmtcA45ELXLtGTVoz1vbkunDPVCYHdrm69BbA7LhIA2VeslyV4a0w=="],
 
     "crosstive-iap": ["crosstive-iap@workspace:../modules/iap"],
 

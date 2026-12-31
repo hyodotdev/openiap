@@ -17,7 +17,7 @@
     "@types/jest": "^29.5.14",
     "@types/node": "^26.2.0",
     "@types/react": "~19.3.3",
-    "crosstive": "0.2.1",
+    "crosstive": "0.3.0",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-react-hooks": "^7.0.1",
