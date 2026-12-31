@@ -171,7 +171,7 @@ describe("a Google re-sync after a deferred plan change started", () => {
     itemReplacement: { productId: "basic", replacementMode: "DEFERRED" },
   };
 
-  async function resync(target: Record<string, unknown>) {
+  async function resync(target: Record<string, unknown>, onRead = () => {}) {
     playPublisher.mockResolvedValueOnce({
       purchases: {
         productsv2: {
@@ -180,13 +180,16 @@ describe("a Google re-sync after a deferred plan change started", () => {
           },
         },
         subscriptionsv2: {
-          get: async () => ({
-            data: {
-              subscriptionState: "SUBSCRIPTION_STATE_ACTIVE",
-              acknowledgementState: "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
-              lineItems: [ended, premium],
-            },
-          }),
+          get: async () => {
+            onRead();
+            return {
+              data: {
+                subscriptionState: "SUBSCRIPTION_STATE_ACTIVE",
+                acknowledgementState: "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
+                lineItems: [ended, premium],
+              },
+            };
+          },
         },
       },
     });
@@ -224,6 +227,34 @@ describe("a Google re-sync after a deferred plan change started", () => {
       productId: "premium",
       state: "Active",
     });
+  });
+
+  it.each([
+    { kind: "subscription", purchaseToken: TOKEN, productId: "basic" },
+    {
+      kind: "purchase",
+      purchaseId: "purchases_1",
+      productId: "basic",
+      requestData: {
+        store: "google",
+        purchaseToken: TOKEN,
+        expectedProductId: "basic",
+      },
+    },
+  ])("follows a plan that starts during a $kind read", async (target) => {
+    const starts = Date.parse(ended.expiryTime);
+    vi.useFakeTimers({ toFake: ["Date"], now: starts - 100 });
+    try {
+      const { subscription } = await resync(target, () =>
+        vi.setSystemTime(starts + 100),
+      );
+      expect(subscription).toMatchObject({
+        productId: "premium",
+        state: "Active",
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps a purchase's verdict on the product its request named", async () => {

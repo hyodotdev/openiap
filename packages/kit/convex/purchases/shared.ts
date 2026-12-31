@@ -801,20 +801,20 @@ function googleExpiryOf({ expiryTime }: { expiryTime?: unknown }): number {
 /**
  * The product a stored Google subscription is on now. Once its plan has ended,
  * that is the one active plan that names it as replaced; none or several leave
- * the stored product.
+ * the stored product. Call it after the store read, whose wait a plan can start in.
  */
 export function currentGoogleProductId(
   lineItems: { productId?: string | null; expiryTime?: string | null }[],
   storedProductId: string,
-  at: number,
 ): string {
+  const now = Date.now();
   const stored = lineItems.filter((item) => item.productId === storedProductId);
-  if (!stored.some((item) => googleExpiryOf(item) <= at)) {
+  if (!stored.some((item) => googleExpiryOf(item) <= now)) {
     return storedProductId;
   }
   const successors = lineItems.filter(
     (item) =>
-      googleExpiryOf(item) > at &&
+      googleExpiryOf(item) > now &&
       replacementMetadata(item).productId === storedProductId,
   );
   return (

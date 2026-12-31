@@ -544,7 +544,6 @@ async function resyncGoogle(
       expectedProductId: currentGoogleProductId(
         response.data.lineItems ?? [],
         target.productId,
-        observedAt,
       ),
     });
     return {
@@ -610,7 +609,6 @@ async function resyncGoogle(
       target.requestData.expectedProductId ??
         target.productId ??
         receiptData.productId,
-      observedAt,
     ),
   });
   return {

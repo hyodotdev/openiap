@@ -275,9 +275,8 @@ describe("mapToGooglePlayReceiptResponse", () => {
 });
 
 describe("currentGoogleProductId", () => {
-  const at = Date.parse("2026-06-01T00:00:00Z");
-  const past = "2026-05-01T00:00:00Z";
-  const future = "2026-07-01T00:00:00Z";
+  const past = "2020-01-01T00:00:00Z";
+  const future = "2099-01-01T00:00:00Z";
   const basic = { productId: "basic", expiryTime: past };
   const addon = { productId: "addon", expiryTime: future };
   const premium = {
@@ -287,7 +286,7 @@ describe("currentGoogleProductId", () => {
   };
 
   it("follows an ended plan to the one plan that replaced it", () => {
-    expect(currentGoogleProductId([basic, addon, premium], "basic", at)).toBe(
+    expect(currentGoogleProductId([basic, addon, premium], "basic")).toBe(
       "premium",
     );
   });
@@ -303,7 +302,7 @@ describe("currentGoogleProductId", () => {
     ["it has not started", [basic, { ...premium, expiryTime: undefined }]],
     ["two plans name it", [basic, premium, { ...premium, productId: "pro" }]],
   ])("keeps the stored product when %s", (_name, lineItems) => {
-    expect(currentGoogleProductId(lineItems, "basic", at)).toBe("basic");
+    expect(currentGoogleProductId(lineItems, "basic")).toBe("basic");
   });
 });
 
@@ -335,18 +334,19 @@ describe("selectGoogleSubscriptionLineItem", () => {
   );
 
   it("reads a stored response the same way at any time", () => {
+    const ended = { productId: "basic", expiryTime: "2020-01-01T00:00:00Z" };
     const premium = {
       productId: "premium",
       expiryTime: "2099-01-01T00:00:00Z",
       itemReplacement: { productId: "basic", replacementMode: "DEFERRED" },
     };
     const read = () =>
-      selectGoogleSubscriptionLineItem([basic, premium], "basic");
+      selectGoogleSubscriptionLineItem([ended, premium], "basic");
     vi.useFakeTimers();
     try {
       for (const at of ["2000-01-01", "2098-01-01", "2100-01-01"]) {
         vi.setSystemTime(new Date(at));
-        expect(read()).toBe(basic);
+        expect(read()).toBe(ended);
       }
     } finally {
       vi.useRealTimers();
