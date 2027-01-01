@@ -1243,11 +1243,13 @@ function Releases() {
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Integration notes</h5>
           <ul>
             <li>
-              When you move a project to Godot 4.8, delete its{' '}
-              <code>android/build</code> folder, or turn on{' '}
+              When you move a project to Godot 4.8, delete the Gradle build
+              directory your Android export preset uses (
+              <code>android/build</code> by default), or turn on{' '}
               <strong>Automatically Delete Build Directory</strong> in the
               editor settings. Godot 4.8 refuses to export with the template of
-              an older version.
+              an older version. Both discard your own changes to that template,
+              so back them up first and apply them to the new one.
             </li>
           </ul>
           <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
