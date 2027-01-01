@@ -105,6 +105,10 @@ const COMMERCE_CONFORMANCE_RELEASES: readonly ReleaseMetadata[] = [
   },
 ];
 
+const GODOT_4_8_RELEASES: readonly ReleaseMetadata[] = [
+  { name: 'godot-iap', version: '4.8.1', tag: 'godot-iap-4.8.1' },
+];
+
 const WEB_PLATFORM_TYPES_RELEASES: readonly ReleaseMetadata[] = [
   { name: '@hyodotdev/openiap', version: '0.7.0', tag: 'openiap-0.7.0' },
   {
@@ -1216,6 +1220,53 @@ function Releases() {
   }
 
   const allNotes: Note[] = [
+    {
+      id: 'godot-4-8-2027-01-01',
+      date: new Date('2027-01-01'),
+      element: (
+        <div key="godot-4-8-2027-01-01" style={noteCardStyle}>
+          {GODOT_4_8_RELEASES.map((release) => (
+            <span key={release.tag} id={release.tag} aria-hidden="true" />
+          ))}
+          <AnchorLink id="godot-4-8-2027-01-01" level="h4">
+            January 1, 2027 - Godot 4.8 support
+          </AnchorLink>
+          <p>
+            <strong>godot-iap 4.8.1</strong> no longer reports{' '}
+            <code>
+              Install the Android Gradle build template before exporting
+            </code>{' '}
+            on Godot 4.8, which installs that template itself during the export.
+            The export succeeded despite the message. Godot 4.3 and later stay
+            supported.
+          </p>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Integration notes</h5>
+          <ul>
+            <li>
+              When you move a project to Godot 4.8, delete the Gradle build
+              directory your Android export preset uses (
+              <code>android/build</code> by default), or turn on{' '}
+              <strong>Automatically Delete Build Directory</strong> in the
+              editor settings. Godot 4.8 refuses to export with the template of
+              an older version. Both discard your own changes to that template,
+              so back them up first and apply them to the new one.
+            </li>
+          </ul>
+          <h5 style={{ margin: '0 0 0.5rem 0' }}>Package Releases</h5>
+          <ul style={{ marginBottom: 0 }}>
+            {GODOT_4_8_RELEASES.map((release) => (
+              <li key={release.tag}>
+                <a
+                  href={`https://github.com/hyodotdev/openiap/releases/tag/${release.tag}`}
+                >
+                  {getReleaseLabel(release)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ),
+    },
     {
       id: 'web-platform-types-2026-12-31',
       date: new Date('2026-12-31'),

@@ -29,6 +29,8 @@ static func resolve_build_directory(preset_directory: Variant) -> String:
 
 
 static func prepare(build_directory: String) -> Dictionary:
+	if _godot_installs_template(build_directory):
+		return {"changed": false}
 	var config_path := build_directory.path_join("config.gradle")
 	var wrapper_path := build_directory.path_join("gradle/wrapper/gradle-wrapper.properties")
 	if not FileAccess.file_exists(config_path) or not FileAccess.file_exists(wrapper_path):
@@ -63,6 +65,22 @@ static func prepare(build_directory: String) -> Dictionary:
 	file.store_string(updated)
 	file.close()
 	return {"changed": true}
+
+
+# Godot 4.8 and later install a missing build folder, and replace or refuse an outdated
+# one, after export plugins begin. Their own template already meets the floors above.
+static func _godot_installs_template(build_directory: String) -> bool:
+	var engine := Engine.get_version_info()
+	if engine.hex < 0x040800:
+		return false
+	if not DirAccess.dir_exists_absolute(build_directory):
+		return true
+	var version_path := build_directory.get_base_dir().path_join(".build_version")
+	if not FileAccess.file_exists(version_path):
+		return true
+	var installed := FileAccess.get_file_as_string(version_path).strip_edges()
+	# A custom source template records its zip path and hash instead of a version.
+	return not installed.ends_with("]") and not installed.begins_with(engine.string.get_slice(" ", 0).replace("-", "."))
 
 
 static func _required_gradle(agp: String) -> String:

@@ -32,7 +32,7 @@ from that directory. CI runs the same commands.
 | `libraries/expo-iap`                          | Bun, Node.js 22               | `bun install && bun run lint:tsc && bun run test`                                                                             |
 | `libraries/crosstive-iap`                     | Bun; Rust to edit the spec    | `bun install && bun run typecheck && bun run lint && bun run test`                                                            |
 | `libraries/flutter_inapp_purchase`            | Flutter 3.44                  | `flutter pub get && flutter analyze && flutter test`                                                                          |
-| `libraries/godot-iap`                         | Godot 4.7.1                   | `make test`                                                                                                                   |
+| `libraries/godot-iap`                         | Godot 4.8                     | `make test`                                                                                                                   |
 | `libraries/kmp-iap`                           | JDK 17, Android SDK           | `./gradlew :library:testPlayDebugUnitTest`                                                                                    |
 | `libraries/maui-iap`                          | .NET 10 SDK                   | `dotnet test tests/OpenIap.Maui.Tests/OpenIap.Maui.Tests.csproj -p:TargetFrameworks=net10.0`                                  |
 
